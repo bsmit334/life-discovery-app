@@ -107,6 +107,8 @@ export interface Media {
   gradient: string; // CSS gradient for placeholder cards
   url?: string; // grid-size image
   large?: string; // detail-size image
+  /** The place's own website preview photo, credited and linked back. Shown first; url/large are the fallback. */
+  site?: { image: string; label: string; url: string };
 }
 
 export interface Activity {

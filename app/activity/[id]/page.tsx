@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { after } from "next/server";
+import { ensureSitePhoto } from "@/lib/sitephoto";
 import Nav from "@/components/Nav";
 import Img from "@/components/Img";
 import Icon from "@/components/Icon";
@@ -39,6 +41,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const a = await getActivity(id, u.id);
   if (!a) notFound();
   if (a.status === "published") await recordView(u.id, a.id);
+  // Look up the place's own website photo after the page is sent, so next time it shows.
+  if (a.website && !a.media.site) after(() => ensureSitePhoto(a).catch(() => {}));
   const [feed, board, posts, related, all] = await Promise.all([getFeed(u.id), listBoard(u.id), postsForActivity(a.id, u.id), relatedPosts(a, u.id, 12), allPublished()]);
   const rec = feed.find((r) => r.activity.id === a.id);
   const item = board.find((b) => b.activityId === a.id);
@@ -68,7 +72,10 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       <div className="mid">
         <Link href="/discover" className="icon-btn" aria-label="Back" style={{ marginBottom: 8 }}><Icon name="back" /></Link>
         <article className="closeup">
-          <div className="closeup-media"><Img media={a.media} large alt={a.title} /></div>
+          <div className="closeup-media">
+            <Img media={a.media} large alt={a.title} />
+            {a.media.site && <a className="photo-credit" href={a.media.site.url} target="_blank" rel="noopener noreferrer">Photo: {a.media.site.label}</a>}
+          </div>
           <div className="closeup-body">
             <span className="muted small">
               {CATEGORY_LABELS[a.category]}
@@ -141,7 +148,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
             <ActionBar activityId={a.id} onBoard={!!item} />
             {(a.category === "travel" || g?.kind === "team" || g?.kind === "recipe" || a.placeKind) && <PlanButton activityId={a.id} planDate={item?.planDate} label={g?.kind === "recipe" ? "Pick a night to cook it" : "Plan a date"} />}
             {a.isDemo && <p className="muted small" style={{ margin: 0 }}>Demo listing: prices, times and links are illustrative. Photo via Unsplash.</p>}
-            {a.permission === "listing" && <p className="muted small" style={{ margin: 0 }}>Illustrative photo via Unsplash. Location © OpenStreetMap contributors.</p>}
+            {a.permission === "listing" && <p className="muted small" style={{ margin: 0 }}>{a.media.site ? `Photo from ${a.media.site.label}, shown with credit. Businesses can ask us to remove it.` : "Illustrative photo via Unsplash."} Location © OpenStreetMap contributors.</p>}
             {g && <p className="muted small" style={{ margin: 0 }}>{g.photoNote ?? "Photo via Unsplash."} Check official sites for current prices and rules.</p>}
           </div>
         </article>

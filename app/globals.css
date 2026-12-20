@@ -578,3 +578,12 @@ h3 { font-size: 15px; }
 .closeup > * { min-width: 0; }
 .closeup-title, .closeup-summary { overflow-wrap: anywhere; }
 @media (max-width: 799px) { .closeup-media img { max-height: 36vh; } }
+.closeup-media { position: relative; }
+.photo-credit { position: absolute; left: 10px; bottom: 10px; background: rgba(0,0,0,.55); color: #fff; font-size: 11px; font-weight: 600; padding: 4px 8px; border-radius: 6px; }
+.photo-credit:hover { background: rgba(0,0,0,.75); }
+.eat-credit { position: absolute; right: 6px; top: 6px; background: rgba(0,0,0,.55); color: #fff; font-size: 10px; padding: 2px 6px; border-radius: 6px; }
+.bg-photo { position: absolute; inset: 0; background-size: cover; background-position: center; }
+.site-photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.site-photo-card { display: flex; flex-direction: column; gap: 4px; }
+.site-photo-card img { width: 100%; aspect-ratio: 1.6; object-fit: cover; border-radius: 8px; background: var(--soft); }
+.site-photo-card.off img { opacity: .3; }

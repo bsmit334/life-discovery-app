@@ -4,6 +4,7 @@ import crypto from "node:crypto";
 import { db, newId, now, type Tx } from "./db";
 import { hashPassword, verifyPassword } from "./password";
 import { buildFeed, defaultPreferences, learnFromFeedback, learnFromReflection, learnFromSignal, type Signal } from "./recommend";
+import { sitePhotoMap, withSitePhoto } from "./sitephoto";
 import { feedHistory, track, trackFromClient, viewedBefore, type EventType } from "./analytics";
 import {
   insertActivity, insertBoard, insertBusiness, insertUser, savePrefsRow, toActivity, toBoard, toBusiness, toFeedback,
@@ -116,7 +117,8 @@ export async function resetLearning(userId: string) {
 // ---------- feed & feedback ----------
 
 export async function allPublished(): Promise<Activity[]> {
-  return (await (await db()).query("select * from activities where status = 'published'")).map(toActivity);
+  const [rows, photos] = await Promise.all([(await db()).query("select * from activities where status = 'published'"), sitePhotoMap()]);
+  return rows.map((r) => withSitePhoto(toActivity(r), photos));
 }
 
 export async function getFeed(userId: string) {
@@ -184,7 +186,7 @@ export async function getActivity(activityId: string, viewerId?: string): Promis
   const d = await db();
   const [row] = await d.query("select * from activities where id = $1", [activityId]);
   if (!row) return null;
-  const a = toActivity(row);
+  const a = withSitePhoto(toActivity(row), await sitePhotoMap());
   if (a.status === "published") return a;
   // Unpublished content is only visible to admins and the submitter.
   if (!viewerId) return null;

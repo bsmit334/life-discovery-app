@@ -1,3 +1,5 @@
+import { after } from "next/server";
+import { warmSitePhotos } from "@/lib/sitephoto";
 import Link from "next/link";
 import Nav from "@/components/Nav";
 import GuideCards from "@/components/GuideCards";
@@ -16,6 +18,7 @@ const TABS = [
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ tab?: string; kind?: string }> }) {
   const u = await requirePageUser();
+  after(() => warmSitePhotos());
   const sp = await searchParams;
   const tab = TABS.some((t) => t.id === sp.tab) ? sp.tab! : "workouts";
   const all = await allPublished();
@@ -52,7 +55,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
           <div className="eat-grid">
             {shownGyms.map((a) => (
               <Link key={a.id} href={`/activity/${a.id}`} className="eat-card">
-                <span className="eat-photo"><img src={a.media.url} alt="" loading="lazy" /><span className="eat-tag">{kindOf(a)}</span></span>
+                <span className="eat-photo"><span className="bg-photo" style={{ backgroundImage: a.media.site ? `url("${a.media.site.image}"), url("${a.media.url}")` : `url("${a.media.url}")` }} />{a.media.site && <span className="eat-credit">Photo: {a.media.site.label}</span>}<span className="eat-tag">{kindOf(a)}</span></span>
                 <span className="eat-body">
                   <b className="ellipsis">{a.title}</b>
                   <span className="small ellipsis">{a.address}</span>

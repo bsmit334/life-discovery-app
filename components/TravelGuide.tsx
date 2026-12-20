@@ -10,6 +10,8 @@ export interface TripCard {
   title: string;
   summary: string;
   photo: string; // full image url
+  sitePhoto?: string;
+  credit?: string; // "Photo: site.com" when it is the place's own website photo
   website?: string;
   driveMins: number;
   how: string;
@@ -146,9 +148,10 @@ export default function TravelGuide({ trips, bigTrips, plans: initialPlans }: { 
           <div className="trip-grid">
             {shown.map((t) => (
               <article key={t.id} className="trip-card">
-                <Link href={`/activity/${t.id}`} className="trip-photo" style={{ backgroundImage: `url(${t.photo})` }}>
+                <Link href={`/activity/${t.id}`} className="trip-photo" style={{ backgroundImage: t.sitePhoto ? `url("${t.sitePhoto}"), url("${t.photo}")` : `url("${t.photo}")` }}>
                   <span className="trip-badge">{t.how === "Train" ? "Train" : "Drive"} {fmtDrive(t.driveMins)}</span>
                   <span className="trip-len">{t.length}</span>
+                  {t.credit && <span className="eat-credit" style={{ top: "auto", bottom: 6 }}>Photo: {t.credit}</span>}
                 </Link>
                 <div className="trip-body">
                   <span className="muted small">{t.region} · {t.seasons.map((s) => s[0].toUpperCase() + s.slice(1)).join(", ")}</span>

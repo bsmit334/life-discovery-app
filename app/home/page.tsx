@@ -1,3 +1,5 @@
+import { after } from "next/server";
+import { warmSitePhotos } from "@/lib/sitephoto";
 import Link from "next/link";
 import { unsplash } from "@/lib/photos";
 import Nav from "@/components/Nav";
@@ -14,6 +16,7 @@ export const dynamic = "force-dynamic";
 
 export default async function Home() {
   const u = await requirePageUser();
+  after(() => warmSitePhotos());
   const feed = await getFeed(u.id);
   const board = await listBoard(u.id);
   // Rotating banner: a few "something different" picks mixed with top matches.

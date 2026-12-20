@@ -5,6 +5,8 @@ import { allPublished } from "@/lib/services";
 import { unsplash } from "@/lib/photos";
 import Nav from "@/components/Nav";
 import { cuisinePhoto, EATERIES } from "@/lib/eateries";
+import { after } from "next/server";
+import { sitePhotoMap, siteLabel, warmSitePhotos } from "@/lib/sitephoto";
 import { requirePageUser } from "@/lib/session";
 import { listBoard } from "@/lib/services";
 
@@ -39,9 +41,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
   const board = await listBoard(u.id);
   const saved = board.filter((b) => b.activityId?.startsWith("eat_")).map((b) => b.activityId!);
   const tried = board.filter((b) => b.activityId?.startsWith("eat_") && b.state === "tried").map((b) => b.activityId!);
+  const photos = await sitePhotoMap();
+  after(() => warmSitePhotos());
   const places: EatCard[] = EATERIES.map((e) => ({
     id: e.id, name: e.name, kind: e.kind, cuisine: e.cuisine, area: e.area, address: e.address, lat: e.lat, lng: e.lng,
     website: e.website, hours: e.hours, chain: e.chain, diet: e.diet, patio: e.patio, photo: cuisinePhoto(e.cuisine),
+    ...(e.website && photos.has(e.id) ? { sitePhoto: photos.get(e.id), siteLabel: siteLabel(e.website) } : {}),
   }));
   // Local spots first, in a different order each day so the top of the list isn't always "A".
   const day = new Date().toISOString().slice(0, 10);

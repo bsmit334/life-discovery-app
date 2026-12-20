@@ -1,0 +1,196 @@
+// Website photos for real places.
+// For a place with its own website, we show the "link preview" image the site picked for
+// sharing (its og:image), credited and linked back to the site. Admins can hide any of them
+// (for example when a business asks), and the place falls back to its usual photo.
+import { db, type Tx } from "./db";
+import { AppError } from "./errors";
+import type { Activity, Media } from "./types";
+
+const STALE_DAYS = 30;
+const FETCH_TIMEOUT_MS = 5000;
+const MAX_HTML_BYTES = 400_000;
+
+export interface SitePhoto { activityId: string; image: string; hidden: boolean }
+
+/** The site's own host name, for the credit line ("Photo: goodlifefitness.com"). */
+export const siteLabel = (url: string) => {
+  try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return url; }
+};
+
+// City, government and social sites share one generic preview across many places, so skip them.
+const GENERIC_HOSTS = /(^|\.)(london\.ca|ontario\.ca|canada\.ca|gc\.ca|facebook\.com|instagram\.com|linktr\.ee|google\.com)$/i;
+// Only one place per website: chains and city pages would show the same photo everywhere.
+const UNIQUE_SITE = "(select count(*) from activities b where b.website = a.website) = 1";
+
+/** Only fetch ordinary public https/http sites, never local or raw-IP addresses. */
+function safeUrl(raw: string): URL | null {
+  try {
+    const u = new URL(raw);
+    if (u.protocol !== "https:" && u.protocol !== "http:") return null;
+    const h = u.hostname.toLowerCase();
+    if (GENERIC_HOSTS.test(h)) return null;
+    if (h === "localhost" || h.endsWith(".local") || h.endsWith(".internal") || /^[\d.]+$/.test(h) || h.includes(":")) return null;
+    return u;
+  } catch {
+    return null;
+  }
+}
+
+/** Pull og:image (or twitter:image) out of a page's <head>. */
+export function extractPreviewImage(html: string, pageUrl: string): string | null {
+  const metas = html.match(/<meta\b[^>]*>/gi) ?? [];
+  const found: Record<string, string> = {};
+  for (const m of metas) {
+    const key = /\b(?:property|name)\s*=\s*["']([^"']+)["']/i.exec(m)?.[1]?.toLowerCase();
+    const content = /\bcontent\s*=\s*["']([^"']+)["']/i.exec(m)?.[1];
+    if (key && content && !found[key]) found[key] = content.trim();
+  }
+  const raw = found["og:image:secure_url"] || found["og:image"] || found["og:image:url"] || found["twitter:image"] || found["twitter:image:src"];
+  if (!raw) return null;
+  try {
+    const abs = new URL(raw.replace(/&amp;/g, "&"), pageUrl);
+    if (abs.protocol === "http:") abs.protocol = "https:"; // the app is served over https
+    if (abs.protocol !== "https:") return null;
+    if (/\.svg(\?|$)/i.test(abs.pathname) || /logo|favicon|icon/i.test(abs.pathname.split("/").pop() ?? "")) return null; // logos look bad as a cover photo
+    return abs.toString();
+  } catch {
+    return null;
+  }
+}
+
+async function fetchPreviewImage(website: string): Promise<string | null> {
+  const u = safeUrl(website);
+  if (!u) return null;
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), FETCH_TIMEOUT_MS);
+  try {
+    const res = await fetch(u, { signal: ctl.signal, redirect: "follow", headers: { "user-agent": "Mozilla/5.0 (compatible; LivelyLinkPreview/1.0)", accept: "text/html" } });
+    if (!res.ok || !(res.headers.get("content-type") ?? "").includes("html") || !res.body) return null;
+    // Read only the start of the page; the preview tags live in <head>.
+    const reader = res.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    while (size < MAX_HTML_BYTES) {
+      const { done, value } = await reader.read();
+      if (done || !value) break;
+      chunks.push(value);
+      size += value.length;
+      if (new TextDecoder().decode(value).includes("</head>")) break;
+    }
+    reader.cancel().catch(() => {});
+    const html = new TextDecoder().decode(Buffer.concat(chunks));
+    return extractPreviewImage(html, res.url || u.toString());
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function save(tx: Tx, activityId: string, image: string | null) {
+  await tx.query(
+    `insert into site_photos (activity_id, image, status, fetched_at) values ($1,$2,$3,now())
+     on conflict (activity_id) do update set image = excluded.image, status = excluded.status, fetched_at = excluded.fetched_at`,
+    [activityId, image, image ? "ok" : "none"],
+  );
+}
+
+// ---------- reading ----------
+let cache: { at: number; map: Map<string, string> } | null = null;
+
+/** Visible website photos by activity id (cached for a minute). */
+export async function sitePhotoMap(): Promise<Map<string, string>> {
+  if (cache && Date.now() - cache.at < 60_000) return cache.map;
+  const rows = await (await db()).query("select activity_id, image from site_photos where status = 'ok' and not hidden").catch(() => []);
+  cache = { at: Date.now(), map: new Map(rows.map((r) => [r.activity_id as string, r.image as string])) };
+  return cache.map;
+}
+
+/** Media with the place's website photo in front; the usual photo stays as the fallback. */
+export function withSitePhoto(a: Activity, map: Map<string, string>): Activity {
+  const image = a.website ? map.get(a.id) : undefined;
+  if (!image || !a.website) return a;
+  const media: Media = { ...a.media, site: { image, label: siteLabel(a.website), url: a.website } };
+  return { ...a, media };
+}
+
+// ---------- fetching ----------
+/** Fetch one place's preview image if we never have, or it's over a month old. */
+export async function ensureSitePhoto(a: Pick<Activity, "id" | "website">) {
+  if (!a.website) return;
+  const d = await db();
+  const [row] = await d.query("select fetched_at from site_photos where activity_id = $1", [a.id]);
+  const [{ n }] = await d.query("select count(*)::int as n from activities where website = $1", [a.website]);
+  if (n > 1) return;
+  if (row && Date.now() - new Date(row.fetched_at).getTime() < STALE_DAYS * 864e5) return;
+  const image = await fetchPreviewImage(a.website);
+  await d.transaction((tx) => save(tx, a.id, image));
+  cache = null;
+}
+
+async function requireAdmin(userId: string) {
+  const [row] = await (await db()).query("select role from users where id = $1", [userId]);
+  if (!row || row.role !== "admin") throw new AppError(403, "Admins only.");
+}
+
+/** Admin: fetch preview images for places that don't have one checked yet, a batch at a time. */
+export async function adminRefreshSitePhotos(adminId: string, batch = 40) {
+  await requireAdmin(adminId);
+  await refreshBatch(batch);
+  return adminSitePhotos(adminId);
+}
+
+let lastWarm = 0;
+/** Quietly check a few more websites in the background (at most every 5 minutes per server). */
+export async function warmSitePhotos(batch = 15) {
+  if (Date.now() - lastWarm < 5 * 60_000) return;
+  lastWarm = Date.now();
+  await refreshBatch(batch).catch(() => {});
+}
+
+async function refreshBatch(batch: number) {
+  const d = await db();
+  const todo = await d.query(
+    `select a.id, a.website from activities a left join site_photos s on s.activity_id = a.id
+     where a.status = 'published' and a.website is not null and a.website <> '' and ${UNIQUE_SITE} and (s.activity_id is null or s.fetched_at < now() - interval '${STALE_DAYS} days')
+     order by a.id limit $1`,
+    [batch],
+  );
+  let i = 0;
+  const worker = async () => {
+    while (i < todo.length) {
+      const r = todo[i++];
+      const image = await fetchPreviewImage(r.website);
+      await d.transaction((tx) => save(tx, r.id, image));
+    }
+  };
+  await Promise.all(Array.from({ length: 10 }, worker));
+  cache = null;
+}
+
+/** Admin: every website photo found, with on/off state, plus how many places are left to check. */
+export async function adminSitePhotos(adminId: string) {
+  await requireAdmin(adminId);
+  const d = await db();
+  const photos = await d.query(
+    `select s.activity_id, s.image, s.hidden, a.title, a.website from site_photos s join activities a on a.id = s.activity_id
+     where s.status = 'ok' order by s.hidden desc, a.title`,
+  );
+  const [{ left }] = await d.query(
+    `select count(*)::int as left from activities a left join site_photos s on s.activity_id = a.id
+     where a.status = 'published' and a.website is not null and a.website <> '' and ${UNIQUE_SITE} and s.activity_id is null`,
+  );
+  const [{ none }] = await d.query("select count(*)::int as none from site_photos where status = 'none'");
+  return {
+    left, none,
+    photos: photos.map((r) => ({ activityId: r.activity_id, title: r.title, image: r.image, hidden: r.hidden, site: siteLabel(r.website ?? "") })),
+  };
+}
+
+/** Admin: hide a website photo (e.g. the business asked) or show it again. */
+export async function adminSetSitePhotoHidden(adminId: string, activityId: string, hidden: boolean) {
+  await requireAdmin(adminId);
+  await (await db()).query("update site_photos set hidden = $2 where activity_id = $1", [activityId, hidden]);
+  cache = null;
+  return { ok: true };
+}

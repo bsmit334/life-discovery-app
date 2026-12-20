@@ -20,6 +20,9 @@ export interface EatCard {
   diet: string[];
   patio: boolean;
   photo: string;
+  /** The place's own website preview photo, when it has one (credited). */
+  sitePhoto?: string;
+  siteLabel?: string;
 }
 
 const KINDS = [
@@ -140,7 +143,14 @@ export default function FoodGuide({ places, saved: savedIds, tried: triedIds, cu
         {shown.slice(0, limit).map(({ p, d }) => (
           <article key={p.id} className="eat-card">
             <Link href={`/activity/${p.id}`} className="eat-photo">
-              <img src={unsplash(p.photo, 400, 0.7)} alt="" loading="lazy" />
+              <img
+                src={p.sitePhoto ?? unsplash(p.photo, 400, 0.7)}
+                alt=""
+                loading="lazy"
+                referrerPolicy="no-referrer"
+                onError={(e) => { const t = e.currentTarget; if (p.sitePhoto && t.dataset.fallback !== "1") { t.dataset.fallback = "1"; t.src = unsplash(p.photo, 400, 0.7); } }}
+              />
+              {p.sitePhoto && <span className="eat-credit">Photo: {p.siteLabel}</span>}
               <span className="eat-tag">{p.cuisine}</span>
             </Link>
             <div className="eat-body">

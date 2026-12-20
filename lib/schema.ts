@@ -169,6 +169,14 @@ create table if not exists events (
 );
 create index if not exists events_user_idx on events(user_id, created_at desc);
 create index if not exists events_type_idx on events(type, created_at desc);
+-- website preview photos for real places (og:image), credited and linked back, and admins can hide any
+create table if not exists site_photos (
+  activity_id text primary key references activities(id) on delete cascade,
+  image text,
+  status text not null default 'none',
+  hidden boolean not null default false,
+  fetched_at timestamptz not null default now()
+);
 alter table users enable row level security;
 alter table sessions enable row level security;
 alter table preferences enable row level security;
@@ -183,4 +191,5 @@ alter table follows enable row level security;
 alter table post_likes enable row level security;
 alter table post_reports enable row level security;
 alter table events enable row level security;
+alter table site_photos enable row level security;
 `;
