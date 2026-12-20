@@ -16,6 +16,20 @@ The database is already set up: Supabase project **life-discovery-pilot** (regio
 
 From then on, every change pushed to the `main` branch on GitHub goes live automatically.
 
+## Turning on photo and video uploads (Reels, profile pictures)
+
+Uploads go to a free Supabase Storage bucket called `media` (already created).
+The app needs two more environment variables in Vercel (Settings → Environment Variables):
+
+| Name | Value |
+| --- | --- |
+| `SUPABASE_URL` | `https://idypjvkiwcppnftsvgap.supabase.co` |
+| `SUPABASE_SECRET_KEY` | Supabase → Project Settings → API Keys → **Secret keys** → copy (starts `sb_secret_`) |
+
+Then redeploy (Deployments → ⋯ → Redeploy). The secret key is server-only: never put it in
+code or share it. Until both are set, the app works but the New post page says uploads are
+not switched on yet. Free plan limits: 1 GB of files, 50 MB per file.
+
 ## Sharing with pilot testers
 Send them the link. On iPhone: open it in Safari → Share → **Add to Home Screen**. On Android: Chrome menu → **Add to Home screen** / **Install app**.
 
