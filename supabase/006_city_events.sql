@@ -1,4 +1,4 @@
--- 005: What's on. Dated events and promotions (curated list, official feeds, member posts),
+-- 006: What's on. Dated events and promotions (curated list, official feeds, member posts),
 -- RSVPs, member notes on events, reports, and the list of feed sources. Run once in the Supabase SQL editor.
 -- what's on: dated events and promotions from the curated list, official feeds and members
 create table if not exists city_events (
