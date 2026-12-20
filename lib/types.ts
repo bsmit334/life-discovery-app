@@ -98,7 +98,8 @@ export interface Preferences {
 }
 
 export type ActivityStatus = "published" | "pending" | "rejected" | "hidden";
-export type Permission = "demo" | "owned" | "licensed" | "embed-permitted";
+export type Permission = "demo" | "owned" | "licensed" | "embed-permitted" | "listing";
+export type PlaceKind = "venue" | "court" | "park" | "club" | "trip";
 
 export interface Media {
   kind: "placeholder" | "image" | "video";
@@ -133,6 +134,12 @@ export interface Activity {
   accessibility?: string;
   quality: number; // 0..1, curator-set
   createdAt: string;
+  // Real places (London pilot): where it is and how to reach them.
+  address?: string;
+  lat?: number;
+  lng?: number;
+  website?: string;
+  placeKind?: PlaceKind;
 }
 
 export interface Business {

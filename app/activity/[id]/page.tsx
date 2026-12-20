@@ -7,6 +7,7 @@ import ActionBar from "@/components/ActionBar";
 import PinGrid from "@/components/PinGrid";
 import { requirePageUser } from "@/lib/session";
 import { getActivity, getFeed, listBoard } from "@/lib/services";
+import { postsForActivity } from "@/lib/social";
 import { CATEGORY_LABELS } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -22,6 +23,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const feed = await getFeed(u.id);
   const rec = feed.find((r) => r.activity.id === a.id);
   const onBoard = (await listBoard(u.id)).some((b) => b.activityId === a.id);
+  const posts = await postsForActivity(a.id, u.id);
   const more = feed.filter((r) => r.activity.id !== a.id && (r.activity.category === a.category || r.activity.tags.some((t) => a.tags.includes(t)))).slice(0, 15);
 
   return (
@@ -34,7 +36,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           <div className="closeup-body">
             <span className="muted small">
               {CATEGORY_LABELS[a.category]}
-              {a.isDemo ? " · Demo listing (fictional)" : ""}
+              {a.isDemo ? " · Demo listing (fictional)" : a.permission === "listing" ? " · Real place in London" : ""}
               {a.status !== "published" ? ` · ${a.status}` : ""}
             </span>
             <h1 style={{ fontSize: 32 }}>{a.title}</h1>
@@ -46,17 +48,41 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
               <span className="fact">{ENERGY[a.energy]}</span>
               <span className="fact">{SOCIAL[a.social]}</span>
               <span className="fact">Skill: {a.skillLevel}</span>
-              {a.location && <span className="fact">{a.location}</span>}
+              {a.location && !a.address && <span className="fact">{a.location}</span>}
             </div>
             <div>
               <h3>How to begin</h3>
               <ol className="steps">{a.howToBegin.map((s) => <li key={s}>{s}</li>)}</ol>
             </div>
             {a.accessibility && <p className="small"><b>Accessibility:</b> {a.accessibility}</p>}
-            {a.bookingUrl && <a className="btn" href={a.bookingUrl} target="_blank" rel="noopener noreferrer">Booking & details ↗</a>}
+            {a.address && (
+              <div className="place-box">
+                <div><b>📍 {a.address}</b></div>
+                <div className="row">
+                  {a.website && <a className="btn dark sm" href={a.website} target="_blank" rel="noopener noreferrer">Website ↗</a>}
+                  {a.lat != null && <a className="btn sm" href={`https://www.google.com/maps/dir/?api=1&destination=${a.lat},${a.lng}`} target="_blank" rel="noopener noreferrer">Directions ↗</a>}
+                  {a.lat != null && <Link className="btn sm" href={`/map?place=${a.id}`}>See on map</Link>}
+                </div>
+                <p className="muted small" style={{ margin: 0 }}>Check the website for current hours and prices.</p>
+              </div>
+            )}
+            {a.bookingUrl && !a.address && <a className="btn" href={a.bookingUrl} target="_blank" rel="noopener noreferrer">Booking & details ↗</a>}
+            {posts.length > 0 && (
+              <div>
+                <h3>Posts here</h3>
+                <div className="post-strip">
+                  {posts.map((p) => (
+                    <Link key={p.id} href={`/p/${p.id}`} className="tile" aria-label={`Post by ${p.author.username}`}>
+                      {p.mediaKind === "video" ? <video src={`${p.mediaUrl}#t=0.1`} muted playsInline preload="metadata" /> : <img src={p.mediaUrl.replace(/w=\d+/, "w=300")} alt="" loading="lazy" />}
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
             <div style={{ flex: 1 }} />
             <ActionBar activityId={a.id} onBoard={onBoard} />
             {a.isDemo && <p className="muted small" style={{ margin: 0 }}>Demo listing: prices, times and links are illustrative. Photo via Unsplash.</p>}
+            {a.permission === "listing" && <p className="muted small" style={{ margin: 0 }}>Illustrative photo via Unsplash. Location © OpenStreetMap contributors.</p>}
           </div>
         </article>
       </div>

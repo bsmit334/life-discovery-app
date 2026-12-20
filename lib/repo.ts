@@ -27,6 +27,8 @@ export const toActivity = (r: Row): Activity => ({
   howToBegin: r.how_to_begin ?? [], bookingUrl: opt(r.booking_url), media: r.media, sourceUrl: opt(r.source_url), permission: r.permission,
   businessId: opt(r.business_id), submittedBy: opt(r.submitted_by), status: r.status, isDemo: r.is_demo, accessibility: opt(r.accessibility),
   quality: Math.round(Number(r.quality) * 100) / 100, createdAt: iso(r.created_at),
+  address: opt(r.address), lat: r.lat == null ? undefined : Number(r.lat), lng: r.lng == null ? undefined : Number(r.lng),
+  website: opt(r.website), placeKind: opt(r.place_kind),
 });
 
 export const toBusiness = (r: Row): Business => ({ id: r.id, name: r.name, contactEmail: r.contact_email, website: opt(r.website), ownerUserId: r.owner_user_id, createdAt: iso(r.created_at) });
@@ -51,10 +53,11 @@ export async function insertBusiness(tx: Tx, b: Business) {
 
 export async function insertActivity(tx: Tx, a: Activity) {
   await tx.query(
-    `insert into activities (id,title,summary,category,tags,cost_tier,cost_text,time_text,skill_level,energy,social,location,how_to_begin,booking_url,media,source_url,permission,business_id,submitted_by,status,is_demo,accessibility,quality,created_at)
-     values ($1,$2,$3,$4,$5::jsonb,$6,$7,$8,$9,$10,$11,$12,$13::jsonb,$14,$15::jsonb,$16,$17,$18,$19,$20,$21,$22,$23,$24)`,
+    `insert into activities (id,title,summary,category,tags,cost_tier,cost_text,time_text,skill_level,energy,social,location,how_to_begin,booking_url,media,source_url,permission,business_id,submitted_by,status,is_demo,accessibility,quality,created_at,address,lat,lng,website,place_kind)
+     values ($1,$2,$3,$4,$5::jsonb,$6,$7,$8,$9,$10,$11,$12,$13::jsonb,$14,$15::jsonb,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29) on conflict (id) do nothing`,
     [a.id, a.title, a.summary, a.category, json(a.tags), a.costTier, a.costText, a.timeText, a.skillLevel, a.energy, a.social, a.location ?? null, json(a.howToBegin),
-      a.bookingUrl ?? null, json(a.media), a.sourceUrl ?? null, a.permission, a.businessId ?? null, a.submittedBy ?? null, a.status, a.isDemo, a.accessibility ?? null, a.quality, a.createdAt],
+      a.bookingUrl ?? null, json(a.media), a.sourceUrl ?? null, a.permission, a.businessId ?? null, a.submittedBy ?? null, a.status, a.isDemo, a.accessibility ?? null, a.quality, a.createdAt,
+      a.address ?? null, a.lat ?? null, a.lng ?? null, a.website ?? null, a.placeKind ?? null],
   );
 }
 

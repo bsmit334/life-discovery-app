@@ -17,10 +17,10 @@ describe("feedback persistence", () => {
 
   it("Want to Try saves to the life board", async () => {
     const u = await signup({ email: "b@test.dev", name: "B", password: "password1" });
-    await recordFeedback(u.id, "act_006", "want_to_try");
+    await recordFeedback(u.id, "act_001", "want_to_try");
     const board = await listBoard(u.id);
     expect(board).toHaveLength(1);
-    expect(board[0]).toMatchObject({ activityId: "act_006", state: "want_to_try", isPrivate: true });
+    expect(board[0]).toMatchObject({ activityId: "act_001", state: "want_to_try", isPrivate: true });
   });
 
   it("Not for Me removes the item from the feed", async () => {

@@ -6,6 +6,7 @@ import { insertActivity, insertBusiness, insertUser } from "./repo";
 import { hashPassword } from "./password";
 import { unsplash } from "./photos";
 import { assignUsername } from "./social";
+import { LONDON_PLACES, RELINK_DEMO_POSTS, SUPERSEDED_DEMO } from "./london";
 
 const G: Record<Category, string> = {
   food: "linear-gradient(160deg,#ff9a62,#ff5e62)",
@@ -218,6 +219,7 @@ export async function seedDatabase(db: Database) {
 
 /** Things added after launch: demo social content, and usernames for older accounts. */
 async function seedExtras(db: Database) {
+  await seedLondon(db);
   await seedSocial(db);
   for (const u of await db.query("select id, name from users where username is null")) {
     await db.transaction((tx) => assignUsername(tx, u.id, u.name)).catch(() => {});
@@ -305,7 +307,7 @@ export async function seedSocial(db: Database) {
           postIds.push(pid);
           await tx.query(
             "insert into posts (id,user_id,media_kind,media_url,caption,activity_id,is_demo,created_at) values ($1,$2,'image',$3,$4,$5,true,$6)",
-            [pid, id, media.large, caption, actId, new Date(t).toISOString()],
+            [pid, id, media.large, caption, RELINK_DEMO_POSTS[pid] ?? actId, new Date(t).toISOString()],
           );
         }
       }
@@ -320,4 +322,55 @@ export async function seedSocial(db: Database) {
     const [{ n: after }] = await db.query<{ n: number }>("select count(*)::int as n from users where is_demo");
     if (after === 0) throw e;
   }
+}
+
+// ---------- real London places ----------
+
+export function londonActivities(): Activity[] {
+  const createdAt = new Date().toISOString();
+  return LONDON_PLACES.map((p) => {
+    const id = p.photo?.startsWith("@") ? PHOTO_IDS[Number(p.photo.slice(1)) - 1] : p.photo;
+    return {
+      id: `ldn_${p.key}`,
+      title: p.title,
+      summary: p.summary,
+      category: p.category,
+      tags: p.tags,
+      costTier: p.costTier,
+      costText: p.costText,
+      timeText: p.timeText,
+      skillLevel: "beginner",
+      energy: p.energy,
+      social: p.social,
+      location: p.address,
+      howToBegin: p.howToBegin,
+      bookingUrl: p.website,
+      media: { kind: "image", emoji: KIND_EMOJI[p.kind] ?? "📍", gradient: G[p.category], ...(id ? { url: unsplash(id, 600, 1.25), large: unsplash(id, 1100) } : {}) },
+      sourceUrl: p.website,
+      permission: "listing",
+      status: "published",
+      isDemo: false,
+      quality: 0.85,
+      createdAt,
+      address: p.address,
+      lat: p.lat,
+      lng: p.lng,
+      website: p.website,
+      placeKind: p.kind,
+    };
+  });
+}
+const KIND_EMOJI: Record<string, string> = { court: "🏀", park: "🌳", trip: "🚗", club: "🤝", venue: "📍" };
+
+/** Adds any real places not yet in the database. The first time, it also retires the fictional duplicates. */
+export async function seedLondon(db: Database) {
+  const [{ n }] = await db.query<{ n: number }>("select count(*)::int as n from activities where id like 'ldn\\_%'");
+  if (n >= LONDON_PLACES.length) return;
+  await db.transaction(async (tx) => {
+    for (const a of londonActivities()) await insertActivity(tx, a); // "on conflict do nothing"
+    if (n === 0) {
+      await tx.query("update activities set status = 'hidden' where id = any($1) and is_demo and status = 'published'", [SUPERSEDED_DEMO]);
+      for (const [post, act] of Object.entries(RELINK_DEMO_POSTS)) await tx.query("update posts set activity_id = $2 where id = $1", [post, act]);
+    }
+  }).catch((e) => console.error("seedLondon", e));
 }

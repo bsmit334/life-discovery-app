@@ -28,3 +28,20 @@ Format: date · decision · why · reversible? Items marked **OPEN** need the fo
 - **Crisis resources copy**: confirm wording and local London/Western resources.
 - **Employment/IP**: brief notes reviewing outside-business and IP provisions; keep this project on personal devices/accounts.
 - **Competitive research** before any uniqueness claims (Meetup, etc.).
+
+## 14. Social layer: public profiles, Reels, follows (Dec 20, 2026, Brenden's request)
+Instagram-style profiles, photo/video posts, follows, likes and an archive. Posts go live immediately
+(like Instagram); anyone can report a post and curators can hide it from the admin page. Life Boards,
+journeys and reflections stay private. Saving a post puts it on your own board.
+**Open question:** should posts by new accounts be reviewed before they appear, given the 18–30 audience?
+
+## 15. Real London places replace most fictional demo content (Dec 20, 2026, Brenden's request)
+61 real places (courts, gyms, markets, venues, clubs, day trips) in lib/london.ts, researched from
+OpenStreetMap (ODbL, attributed) and each venue's own site or London Tourism. No scraping of social media.
+Seven fictional activities that duplicated a real place are hidden. Photos on real places are
+illustrative Unsplash stock, labelled as such. Prices/hours are general; the app links to the venue.
+
+## 16. Map and "near me"
+Leaflet with free OpenStreetMap tiles (CARTO now needs an API key). Fine for a small pilot; move to a
+hosted tile provider before a wide launch. "Near me" uses the browser's location, which never leaves the
+device; if it's off, we fall back to downtown London.

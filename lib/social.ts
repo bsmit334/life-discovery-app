@@ -270,7 +270,8 @@ export async function savePost(userId: string, postId: string): Promise<BoardIte
   const post = await getPost(postId, userId);
   if (!post) throw new AppError(404, "Post not found.");
   return (await db()).transaction(async (tx) => {
-    const [existing] = await tx.query("select * from board_items where user_id = $1 and (post_id = $2 or ($3::text is not null and activity_id = $3))", [userId, postId, post.activityId ?? null]);
+    const activityId = post.activityTitle ? post.activityId : undefined; // only link ideas that are live
+    const [existing] = await tx.query("select * from board_items where user_id = $1 and (post_id = $2 or ($3::text is not null and activity_id = $3))", [userId, postId, activityId ?? null]);
     if (existing) {
       const item = toBoard(existing);
       if (!item.postId) {
@@ -282,12 +283,12 @@ export async function savePost(userId: string, postId: string): Promise<BoardIte
     }
     let title = post.caption.split("\n")[0].trim().slice(0, 80) || `Post by @${post.author.username}`;
     let theme = "saved posts";
-    if (post.activityId) {
-      const [a] = await tx.query("select * from activities where id = $1", [post.activityId]);
+    if (activityId) {
+      const [a] = await tx.query("select * from activities where id = $1", [activityId]);
       if (a) ({ title, category: theme } = toActivity(a));
     }
     const item: BoardItem = {
-      id: newId("brd"), userId, activityId: post.activityId, postId: post.id, title, state: "curious", theme, notes: "",
+      id: newId("brd"), userId, activityId, postId: post.id, title, state: "curious", theme, notes: "",
       links: [], isPrivate: true, createdAt: now(), updatedAt: now(),
     };
     await insertBoard(tx, item);
@@ -330,4 +331,26 @@ export async function getOwnProfile(userId: string): Promise<Profile> {
   const [row] = await (await db()).query("select * from users where id = $1", [userId]);
   if (!row) throw new AppError(404, "Not found.");
   return toProfile(row);
+}
+
+/** Posts tagged with an idea or place (for its detail page and the map). */
+export async function postsForActivity(activityId: string, viewerId: string, limit = 12): Promise<PostView[]> {
+  const rows = await (await db()).query(
+    `${POST_VIEW_SQL} where p.activity_id = $2 and p.status = 'published' and not p.archived order by p.created_at desc limit $3`,
+    [viewerId, activityId, limit],
+  );
+  return rows.map(toView);
+}
+
+/** Everything the map shows: places with a location, and posts tagged at those places. */
+export async function mapData(viewerId: string) {
+  const d = await db();
+  const places = (await d.query("select * from activities where status = 'published' and lat is not null and lng is not null")).map(toActivity);
+  const posts = (
+    await d.query(
+      `${POST_VIEW_SQL} where p.status = 'published' and not p.archived and a.lat is not null order by p.created_at desc limit 300`,
+      [viewerId],
+    )
+  ).map(toView);
+  return { places, posts };
 }

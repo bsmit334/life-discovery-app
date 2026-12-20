@@ -51,7 +51,7 @@ describe("recommendations", () => {
 
   it("a happy reflection boosts related content", async () => {
     const u = await signup({ email: "r5@test.dev", name: "R", password: "password1" });
-    const item = await saveToBoard(u.id, "act_012", "planning"); // pottery
+    const item = await saveToBoard(u.id, "act_001", "planning"); // pasta class
     const score = async () => (await getFeed(u.id)).find((r) => r.activity.id === "act_015")!.score; // woodworking (shares hands-on, class)
     const before = await score();
     await addReflection(u.id, { boardItemId: item.id, enjoyment: 5, wouldDoAgain: true, text: "Loved it" });

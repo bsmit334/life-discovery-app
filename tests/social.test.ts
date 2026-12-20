@@ -46,7 +46,7 @@ describe("profiles, posts, follows", () => {
     const notUploaded = (await createUpload(a.id, "video/mp4", 10)).path;
     await expect(createPost(a.id, { path: notUploaded })).rejects.toThrow(/finish uploading/);
     const vid = await upload(a.id, "video/mp4");
-    const post = await createPost(a.id, { path: vid, caption: "first!", activityId: "act_012" });
+    const post = await createPost(a.id, { path: vid, caption: "first!", activityId: "act_015" });
     expect(post.mediaKind).toBe("video");
     expect((await reelsFeed(b.id))[0].id).toBe(post.id); // new real videos lead Reels
     expect((await getProfile("alice", b.id))!.stats.posts).toBe(1);
@@ -92,8 +92,8 @@ describe("profiles, posts, follows", () => {
     expect(item.title).toBe("Sunset paddle");
     expect(item.postId).toBe(plain.id);
     expect(await listBoard(a.id)).toHaveLength(0);
-    const linked = await savePost(b.id, "pst_demo_12"); // demo post linked to the pottery activity
-    expect(linked.activityId).toBe("act_012");
+    const linked = await savePost(b.id, "pst_demo_13"); // demo post linked to the film photo walk
+    expect(linked.activityId).toBe("act_013");
     expect((await savePost(b.id, plain.id)).id).toBe(item.id); // no duplicates
   });
 
@@ -114,5 +114,20 @@ describe("profiles, posts, follows", () => {
     await deleteMyAccount(a.id);
     expect(await getPost(post.id, b.id)).toBeNull();
     expect((await getProfile("bob", b.id))!.stats.followers).toBe(0);
+  });
+});
+
+describe("real London places", () => {
+  beforeEach(freshDB);
+  it("are seeded with addresses, websites and map locations, and replace fictional duplicates", async () => {
+    const { allPublished } = await import("@/lib/services");
+    const all = await allPublished();
+    const real = all.filter((a) => a.id.startsWith("ldn_"));
+    expect(real.length).toBeGreaterThan(50);
+    expect(real.every((a) => a.website?.startsWith("http") && a.address)).toBe(true);
+    expect(real.filter((a) => a.lat && a.lng).length).toBeGreaterThan(50);
+    expect(all.some((a) => a.id === "act_006")).toBe(false); // fictional bouldering gym retired
+    const u = await signup({ email: "map@test.dev", name: "Map", password: "password1" });
+    expect((await getPost("pst_demo_7", u.id))!.activityId).toBe("ldn_tvp");
   });
 });

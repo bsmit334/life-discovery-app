@@ -1,6 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { DOWNTOWN_LONDON, fmtKm, km, locate } from "@/lib/geo";
 import PinGrid from "./PinGrid";
 import Avatar from "./Avatar";
 import type { Recommendation } from "@/lib/recommend";
@@ -8,6 +10,25 @@ import { CATEGORIES, CATEGORY_LABELS, type Category, type Profile } from "@/lib/
 
 export default function Discover({ recs, q, cat, accounts = [] }: { recs: Recommendation[]; q: string; cat: Category | "all"; accounts?: (Profile & { followers: number })[] }) {
   const router = useRouter();
+  const [near, setNear] = useState<{ lat: number; lng: number; label: string } | null>(null);
+  const [radius, setRadius] = useState(10);
+  const [asking, setAsking] = useState(false);
+  useEffect(() => {
+    const saved = sessionStorage.getItem("near");
+    if (saved) setNear(JSON.parse(saved));
+  }, []);
+  const setNearAndSave = (v: typeof near) => {
+    setNear(v);
+    if (v) sessionStorage.setItem("near", JSON.stringify(v));
+    else sessionStorage.removeItem("near");
+  };
+  async function nearMe() {
+    if (near) return setNearAndSave(null);
+    setAsking(true);
+    const here = await locate();
+    setAsking(false);
+    setNearAndSave(here ? { ...here, label: "you" } : { ...DOWNTOWN_LONDON, label: "downtown London" });
+  }
   const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
   const shown = recs.filter((r) => {
     const a = r.activity;
@@ -16,11 +37,21 @@ export default function Discover({ recs, q, cat, accounts = [] }: { recs: Recomm
     const hay = `${a.title} ${a.summary} ${a.tags.join(" ")} ${CATEGORY_LABELS[a.category]} ${a.location ?? ""}`.toLowerCase();
     return terms.every((t) => hay.includes(t));
   });
+  const located = near
+    ? shown
+        .filter((r) => r.activity.lat != null && r.activity.lng != null)
+        .map((r) => ({ r, d: km(near, { lat: r.activity.lat!, lng: r.activity.lng! }) }))
+        .filter((x) => x.d <= radius)
+        .sort((a, b) => a.d - b.d)
+        .map(({ r, d }) => ({ ...r, reasons: [`${fmtKm(d)}${r.activity.address ? ` · ${r.activity.address}` : ""}`, ...r.reasons] }))
+    : shown;
   const go = (c: Category | "all") => router.push(`/discover?${new URLSearchParams({ ...(q ? { q } : {}), ...(c !== "all" ? { cat: c } : {}) })}`);
 
   return (
     <>
       <div className="pills">
+        <button className={`pill ${near ? "on" : ""}`} onClick={nearMe} disabled={asking}>📍 {asking ? "Finding you…" : "Near me"}</button>
+        <Link className="pill" href="/map">🗺️ Map</Link>
         <button className={`pill ${cat === "all" ? "on" : ""}`} onClick={() => go("all")}>For you</button>
         {CATEGORIES.map((c) => <button key={c} className={`pill ${cat === c ? "on" : ""}`} onClick={() => go(c)}>{CATEGORY_LABELS[c]}</button>)}
       </div>
@@ -40,9 +71,17 @@ export default function Discover({ recs, q, cat, accounts = [] }: { recs: Recomm
           <h2 className="section-title" style={{ margin: "18px 4px 6px" }}>Ideas</h2>
         </section>
       )}
+      {near && (
+        <div className="row" style={{ margin: "0 4px 12px" }}>
+          <span className="muted small">Real places within</span>
+          {[2, 5, 10, 25].map((r) => <button key={r} className={`chip ${radius === r ? "on" : ""}`} onClick={() => setRadius(r)}>{r} km</button>)}
+          <span className="muted small">of {near.label}</span>
+          {near.label !== "you" && <span className="muted small">(location off, so we used downtown)</span>}
+        </div>
+      )}
       {q && <p className="muted" style={{ margin: "4px 4px 14px" }}>{shown.length} result{shown.length === 1 ? "" : "s"} for “{q}” · <Link href="/discover" style={{ textDecoration: "underline" }}>clear</Link></p>}
       <PinGrid
-        recs={shown}
+        recs={located}
         empty={
           <div className="center" style={{ padding: "60px 20px" }}>
             <h2>Nothing here yet</h2>

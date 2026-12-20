@@ -8,6 +8,7 @@ const LINKS = [
   { href: "/home", label: "Home", icon: "home" },
   { href: "/discover", label: "Explore", icon: "search" },
   { href: "/reels", label: "Reels", icon: "reels" },
+  { href: "/map", label: "Map", icon: "map" },
   { href: "/board", label: "Life Board", icon: "board" },
 ];
 const DESKTOP_ONLY = [{ href: "/journey", label: "Journey" }];

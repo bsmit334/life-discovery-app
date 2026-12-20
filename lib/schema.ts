@@ -152,6 +152,12 @@ create table if not exists post_reports (
   created_at timestamptz not null default now()
 );
 alter table board_items add column if not exists post_id text references posts(id) on delete set null;
+-- real places: map location and contact details
+alter table activities add column if not exists address text;
+alter table activities add column if not exists lat double precision;
+alter table activities add column if not exists lng double precision;
+alter table activities add column if not exists website text;
+alter table activities add column if not exists place_kind text;
 alter table users enable row level security;
 alter table sessions enable row level security;
 alter table preferences enable row level security;
