@@ -4,6 +4,7 @@
 // right away and can be reported and hidden.
 import { DEFAULT_CITY, eventCitySql, TORONTO_PREFIX, type CityId } from "./cities";
 import curated from "./data/city-events.json";
+import torontoCurated from "./data/toronto/city-events.json";
 import { db, newId, now, type Row, type Tx } from "./db";
 import { AppError } from "./errors";
 import { CATEGORIES, type Category } from "./types";
@@ -82,7 +83,7 @@ const TYPE_CAT: Record<string, Category> = { Music: "creative", Theatre: "creati
 // ---------- seeding the researched list ----------
 type Curated = { id: string; startsOn: string; endsOn: string | null; title: string; type: string; venue: string; address: string; url: string; source: string; verification: string };
 export function curatedEvents(): CityEvent[] {
-  return (curated as Curated[]).map((c) => ({
+  return ([...curated, ...torontoCurated] as Curated[]).map((c) => ({
     id: c.id, title: c.title, summary: "", kind: "event", category: TYPE_CAT[c.type] ?? guessCategory(c.title), tags: [c.type.toLowerCase()], startsOn: c.startsOn,
     endsOn: c.endsOn ?? undefined, timeText: "", venue: c.venue, address: c.address || undefined, url: c.url || undefined, priceText: "",
     source: "curated", sourceId: "curated", externalId: c.id, verification: `${c.verification} (source: ${c.source})`, status: "published", createdAt: now(),

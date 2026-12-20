@@ -11,6 +11,7 @@ import curated from "../data/toronto/places.json";
 import eateriesRaw from "../data/toronto/eateries.json";
 import gymsRaw from "../data/toronto/gyms.json";
 import venuesRaw from "../data/toronto/venues.json";
+import festivalsRaw from "../data/toronto/festivals.json";
 import type { Database } from "../db";
 import { eateryActivities, type Eatery } from "../eateries";
 import { gymActivities, type Gym } from "../gyms";
@@ -19,6 +20,8 @@ import { unsplash } from "../photos";
 import { insertActivities } from "../repo";
 import type { Activity, Category, Energy, PlaceKind } from "../types";
 import { TORONTO_TRIPS } from "./trips";
+import { IDEAS, ideaActivity } from "../master";
+import { LONDON_ONLY_IDEAS, TORONTO_STARTS, TORONTO_SUMMARIES } from "./ideas";
 
 export const TORONTO_PLACES = curated as unknown as LondonPlace[];
 export const TORONTO_EATERIES = eateriesRaw as unknown as Eatery[];
@@ -73,6 +76,36 @@ export function venueActivities(list: Venue[] = TORONTO_VENUES): Activity[] {
   });
 }
 
+interface Festival { name: string; type: string; timing: string; last: string; venue: string; website: string; status: string }
+export const TORONTO_FESTIVALS = festivalsRaw as Festival[];
+
+/** Toronto's big annual festivals, as ideas to plan around ("tor_fest_<slug>"). */
+export function festivalActivities(): Activity[] {
+  const createdAt = new Date().toISOString();
+  const photo = "1533174072545-7a4b6ad7a6c3";
+  return TORONTO_FESTIVALS.map((f) => {
+    const category: Category = /music|film|theatre|art|comic/i.test(f.type) ? "creative" : /food/i.test(f.type) ? "food" : /running/i.test(f.type) ? "movement" : "community";
+    return {
+      id: `tor_fest_${kebab(f.name).slice(0, 48)}`, title: f.name,
+      summary: `${f.type} in Toronto, usually ${f.timing.toLowerCase()}. ${f.last ? `Last held ${f.last}. ` : ""}${f.status}.`,
+      category, tags: ["festival", "annual", kebab(f.type), "toronto"], costTier: 0, costText: "Often free entry", timeText: f.timing, skillLevel: "any",
+      energy: "medium", social: "social", location: f.venue || undefined,
+      howToBegin: ["Check the website closer to the date", "Volunteer a shift to get in free", "Bring friends"],
+      bookingUrl: f.website || undefined, media: { kind: "image", emoji: "", gradient: "linear-gradient(160deg,#141e30,#7b4397)", url: unsplash(photo, 600, 1.2), large: unsplash(photo, 1100) },
+      sourceUrl: f.website || undefined, permission: "listing", status: "published", isDemo: false, quality: 0.65, createdAt, address: f.venue || undefined, placeKind: "venue",
+    };
+  });
+}
+
+export const TORONTO_IDEAS = IDEAS.filter((i) => !LONDON_ONLY_IDEAS.has(i.key));
+
+/** The master-list ideas with Toronto places to start ("tor_idea_<key>"). */
+export async function torontoIdeaActivities(): Promise<Activity[]> {
+  const { demoPhoto } = await import("../seed");
+  const createdAt = new Date().toISOString();
+  return TORONTO_IDEAS.map((i) => ideaActivity(i, demoPhoto, TORONTO_STARTS[i.key] ?? "", "Toronto", "tor_idea_", createdAt, TORONTO_SUMMARIES[i.key] ?? i.summary));
+}
+
 /** Everything Toronto adds to the activities table. */
 export async function torontoActivities(): Promise<Activity[]> {
   const { placeActivity } = await import("../seed");
@@ -82,14 +115,16 @@ export async function torontoActivities(): Promise<Activity[]> {
     ...eateryActivities(TORONTO_EATERIES),
     ...gymActivities(TORONTO_GYMS, "Toronto"),
     ...venueActivities(),
+    ...(await torontoIdeaActivities()),
+    ...festivalActivities(),
   ];
 }
-export const TORONTO_COUNT = TORONTO_PLACES.length + TORONTO_TRIPS.length + TORONTO_EATERIES.length + TORONTO_GYMS.length + TORONTO_VENUES.length;
+export const TORONTO_COUNT = TORONTO_PLACES.length + TORONTO_TRIPS.length + TORONTO_EATERIES.length + TORONTO_GYMS.length + TORONTO_VENUES.length + TORONTO_IDEAS.length + TORONTO_FESTIVALS.length;
 
 /** Adds any Toronto listings not in the database yet. Cheap when nothing is missing. */
 export async function seedToronto(db: Database) {
   try {
-    const [{ n }] = await db.query<{ n: number }>("select count(*)::int as n from activities where id like 'tor\\_%' and id not like 'tor\\_idea\\_%'");
+    const [{ n }] = await db.query<{ n: number }>("select count(*)::int as n from activities where id like 'tor\\_%'");
     if (n >= TORONTO_COUNT) return;
     const list = await torontoActivities();
     // Big list: insert in a few transactions so one slow chunk doesn't hold everything.

@@ -3,7 +3,7 @@ import { freshDB } from "./helpers";
 import { allPublished, getFeed, signup } from "@/lib/services";
 import { mapData } from "@/lib/social";
 import { cityOfId, inCity } from "@/lib/cities";
-import { TORONTO_COUNT, TORONTO_EATERIES, TORONTO_GYMS, TORONTO_PLACES, TORONTO_VENUES } from "@/lib/toronto";
+import { festivalActivities, TORONTO_COUNT, TORONTO_EATERIES, TORONTO_GYMS, TORONTO_IDEAS, TORONTO_PLACES, TORONTO_VENUES } from "@/lib/toronto";
 import { TORONTO_TRIPS } from "@/lib/toronto/trips";
 import { tripMeta } from "@/lib/trips";
 import { createEvent, listEvents } from "@/lib/cityEvents";
@@ -23,7 +23,7 @@ describe("cities: London and Toronto", () => {
   });
 
   it("Toronto data is well formed: unique tor_ ids, coordinates inside the city", () => {
-    const ids = [...TORONTO_EATERIES, ...TORONTO_GYMS, ...TORONTO_VENUES].map((x) => x.id).concat([...TORONTO_PLACES, ...TORONTO_TRIPS].map((p) => `tor_${p.key}`));
+    const ids = [...TORONTO_EATERIES, ...TORONTO_GYMS, ...TORONTO_VENUES].map((x) => x.id).concat([...TORONTO_PLACES, ...TORONTO_TRIPS].map((p) => `tor_${p.key}`), TORONTO_IDEAS.map((i) => `tor_idea_${i.key}`), festivalActivities().map((f) => f.id));
     expect(new Set(ids).size).toBe(ids.length);
     expect(ids.length).toBe(TORONTO_COUNT);
     for (const id of ids) expect(id.startsWith("tor_")).toBe(true);
@@ -42,6 +42,7 @@ describe("cities: London and Toronto", () => {
     expect(tor.some((a) => cityOfId(a.id) === "london")).toBe(false);
     expect(ldn.some((a) => a.id.startsWith("tor_"))).toBe(false);
     expect(tor.some((a) => a.id.startsWith("gd_recipe-"))).toBe(true);
+    expect(tor.filter((a) => a.id.startsWith("tor_idea_")).some((a) => /London|Thames|Fanshawe|Richmond Row/.test(a.summary))).toBe(false);
     expect((await getFeed(u.id, "toronto")).some((r) => cityOfId(r.activity.id) === "london")).toBe(false);
     expect((await getFeed(u.id, "london")).some((r) => r.activity.id.startsWith("tor_"))).toBe(false);
     const torMap = await mapData(u.id, "toronto");
@@ -56,5 +57,9 @@ describe("cities: London and Toronto", () => {
     expect(e.id.startsWith("tor_")).toBe(true);
     expect((await listEvents(u.id, { city: "toronto" })).map((x) => x.id)).toContain(e.id);
     expect((await listEvents(u.id, { city: "london" })).map((x) => x.id)).not.toContain(e.id);
+    const tor = await listEvents(u.id, { city: "toronto", limit: 500 });
+    expect(tor.some((x) => x.id === "tor_cev_comicon-2027")).toBe(true);
+    expect(tor.every((x) => x.id.startsWith("tor_"))).toBe(true);
+    expect((await listEvents(u.id, { city: "london", limit: 500 })).some((x) => x.id.startsWith("tor_"))).toBe(false);
   });
 });
