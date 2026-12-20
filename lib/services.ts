@@ -10,6 +10,7 @@ import {
   insertActivity, insertBoard, insertBusiness, insertUser, savePrefsRow, toActivity, toBoard, toBusiness, toFeedback,
   toPrefs, toReflection, toReport, toUser, updateBoardRow,
 } from "./repo";
+import { getBoardStyle } from "./boardStyle";
 import type { Activity, BoardItem, BoardState, Category, FeedbackAction, Preferences, Reflection, User } from "./types";
 import { BOARD_STATES, CATEGORIES } from "./types";
 
@@ -391,6 +392,7 @@ export async function exportMyData(userId: string) {
     likedPosts: (await q("post_likes")).map((r) => r.post_id),
     ...(await exportPlansAndGoals(userId)),
     ...(await exportTrust(userId)),
+    boardStyle: (await getBoardStyle(userId)).style,
     activityLog: await q("events").then((rows) => rows.map((r) => ({ type: r.type, activityId: r.activity_id, slot: r.slot, at: r.created_at }))).catch(() => []),
   };
 }

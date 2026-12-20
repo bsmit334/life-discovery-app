@@ -329,4 +329,11 @@ insert into user_trust (user_id, email_verified_at) select id, created_at from u
 alter table user_trust enable row level security;
 alter table auth_tokens enable row level security;
 alter table pilot_surveys enable row level security;
+-- how each person's Life Board looks: title, theme, layout, cover, tile order, sizes and photos (private to the user)
+create table if not exists board_styles (
+  user_id text primary key references users(id) on delete cascade,
+  style jsonb not null default '{}',
+  updated_at timestamptz not null default now()
+);
+alter table board_styles enable row level security;
 `;

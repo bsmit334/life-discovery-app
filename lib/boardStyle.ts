@@ -1,0 +1,41 @@
+// Saves how each person's Life Board looks. Private: every call takes the owner's userId and
+// only reads or writes that user's row. Online the table arrives with supabase/010_board_styles.sql;
+// until then reads say available: false and the board keeps the look on the device.
+import { db, now } from "./db";
+import { cleanStyle, DEFAULT_STYLE, type BoardStyle } from "./boardTheme";
+
+const missingTable = (e: unknown) => /does not exist|undefined_table|42P01/i.test(String((e as { message?: string })?.message ?? "") + String((e as { code?: string })?.code ?? ""));
+
+export async function getBoardStyle(userId: string): Promise<{ available: boolean; style: BoardStyle }> {
+  try {
+    const [row] = await (await db()).query("select style from board_styles where user_id = $1", [userId]);
+    const raw = row ? (typeof row.style === "string" ? JSON.parse(row.style) : row.style) : {};
+    return { available: true, style: cleanStyle(raw) };
+  } catch (e) {
+    if (missingTable(e)) return { available: false, style: DEFAULT_STYLE };
+    throw e;
+  }
+}
+
+/** Merges the changed fields into the saved style. */
+export async function saveBoardStyle(userId: string, patch: unknown): Promise<{ available: boolean; style: BoardStyle }> {
+  const cur = await getBoardStyle(userId);
+  if (!cur.available) return { available: false, style: cleanStyle(patch, cur.style) };
+  const style = cleanStyle(patch, cur.style);
+  await (await db()).query(
+    "insert into board_styles (user_id, style, updated_at) values ($1, $2::jsonb, $3) on conflict (user_id) do update set style = excluded.style, updated_at = excluded.updated_at",
+    [userId, JSON.stringify(style), now()],
+  );
+  return { available: true, style };
+}
+
+export interface LibraryPhoto { url: string; large: string; category: string }
+
+/** Photos already in the app, for picking a board or tile cover. Unsplash only (free licence). */
+export async function photoLibrary(): Promise<LibraryPhoto[]> {
+  const rows = await (await db()).query(
+    `select distinct on (split_part(media->>'url', '?', 1)) category, media->>'url' as url, coalesce(media->>'large', media->>'url') as large
+       from activities where status = 'published' and media->>'url' like 'https://images.unsplash.com/%' order by split_part(media->>'url', '?', 1) limit 400`,
+  );
+  return rows.map((r) => ({ url: r.url, large: r.large, category: r.category }));
+}
