@@ -3,7 +3,9 @@ import { useState } from "react";
 import { call } from "@/lib/client";
 import { CATEGORY_LABELS, type Activity, type Report } from "@/lib/types";
 
-export default function AdminPanel({ initial }: { initial: { pending: Activity[]; activities: Activity[]; reports: Report[]; stats: Record<string, number> } }) {
+type PostReport = { id: string; reason: string; postId: string; mediaUrl: string; mediaKind: string; caption: string; status: string; username: string };
+
+export default function AdminPanel({ initial }: { initial: { pending: Activity[]; activities: Activity[]; reports: Report[]; stats: Record<string, number>; postReports: PostReport[] } }) {
   const [data, setData] = useState(initial);
   const [q, setQ] = useState("");
 
@@ -18,6 +20,10 @@ export default function AdminPanel({ initial }: { initial: { pending: Activity[]
   async function resolve(id: string, hide: boolean) {
     await call("/api/admin/report", { reportId: id, hide });
     setData((d) => ({ ...d, reports: d.reports.filter((r) => r.id !== id) }));
+  }
+  async function resolvePost(id: string, hide: boolean) {
+    await call("/api/admin/post-report", { reportId: id, hide });
+    setData((d) => ({ ...d, postReports: d.postReports.filter((r) => r.id !== id) }));
   }
   const title = (id: string) => data.activities.find((a) => a.id === id)?.title ?? id;
   const s = data.stats;
@@ -63,6 +69,23 @@ export default function AdminPanel({ initial }: { initial: { pending: Activity[]
             <div className="row">
               <button className="btn danger sm" onClick={() => resolve(r.id, true)}>Hide content</button>
               <button className="btn sm" onClick={() => resolve(r.id, false)}>Dismiss</button>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="panel">
+        <h2>Reported posts ({data.postReports.length})</h2>
+        {data.postReports.length === 0 && <p className="muted">No reported posts.</p>}
+        {data.postReports.map((r) => (
+          <div key={r.id} className="row between" style={{ padding: "8px 0", borderBottom: "1px solid var(--line)", flexWrap: "nowrap" }}>
+            <a href={`/p/${r.postId}`} className="row" style={{ flexWrap: "nowrap", minWidth: 0 }}>
+              {r.mediaKind === "video" ? <video className="thumb" src={`${r.mediaUrl}#t=0.1`} muted preload="metadata" /> : <img className="thumb" src={r.mediaUrl} alt="" />}
+              <div style={{ minWidth: 0 }}><b>@{r.username}</b><div className="muted small ellipsis">{r.caption || "(no caption)"}</div><div className="small">Reason: {r.reason || "(none given)"}</div></div>
+            </a>
+            <div className="row" style={{ flexWrap: "nowrap" }}>
+              <button className="btn danger sm" onClick={() => resolvePost(r.id, true)}>Hide post</button>
+              <button className="btn sm" onClick={() => resolvePost(r.id, false)}>Dismiss</button>
             </div>
           </div>
         ))}

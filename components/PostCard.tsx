@@ -1,0 +1,84 @@
+"use client";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { call, timeAgo } from "@/lib/client";
+import type { PostView } from "@/lib/types";
+import Avatar from "./Avatar";
+import Icon from "./Icon";
+import PostMenu from "./PostMenu";
+
+/** Single post page, laid out like an Instagram post. */
+export default function PostCard({ initial, meId, isFollowing }: { initial: PostView; meId: string; isFollowing: boolean }) {
+  const router = useRouter();
+  const [p, setP] = useState(initial);
+  const [following, setFollowing] = useState(isFollowing);
+  const [menu, setMenu] = useState(false);
+  const [toast, setToast] = useState("");
+  const flash = (m: string) => {
+    setToast(m);
+    setTimeout(() => setToast(""), 1800);
+  };
+  const mine = p.author.id === meId;
+
+  async function like() {
+    const value = !p.liked;
+    setP({ ...p, liked: value, likes: p.likes + (value ? 1 : -1) });
+    const r = await call<{ liked: boolean; likes: number }>(`/api/posts/${p.id}/like`, { like: value }).catch(() => null);
+    if (r) setP((x) => ({ ...x, ...r }));
+  }
+
+  return (
+    <div className="post-page">
+      <div className="post-media">
+        {p.mediaKind === "video"
+          ? <video src={p.mediaUrl} controls playsInline loop autoPlay muted />
+          : <img src={p.mediaUrl} alt="" onDoubleClick={() => !p.liked && like()} />}
+      </div>
+      <div className="post-side">
+        <div className="post-head">
+          <Link href={`/u/${p.author.username}`} className="row" style={{ flexWrap: "nowrap", gap: 10, flex: 1 }}>
+            <Avatar p={p.author} size={36} />
+            <b>{p.author.username}</b>
+          </Link>
+          {!mine && (
+            <button className={`btn sm ${following ? "" : "primary"}`} onClick={async () => {
+              setFollowing(!following);
+              await call(`/api/users/${p.author.username}/follow`, { follow: !following }).catch(() => setFollowing(following));
+            }}>{following ? "Following" : "Follow"}</button>
+          )}
+          <button className="icon-btn" onClick={() => setMenu(true)} aria-label="More"><Icon name="dots" size={22} /></button>
+        </div>
+        <div className="post-body">
+          {p.archived && <p className="notice">Archived: only you can see this post.</p>}
+          {p.status === "hidden" && <p className="notice">Hidden by a curator.</p>}
+          {p.caption && <p><Link href={`/u/${p.author.username}`}><b>{p.author.username}</b></Link> {p.caption}</p>}
+          {p.activityId && p.activityTitle && <Link href={`/activity/${p.activityId}`} className="idea-chip">✨ Try it: {p.activityTitle} ›</Link>}
+        </div>
+        <div className="post-actions">
+          <div className="row">
+            <button className={`icon-btn ${p.liked ? "liked" : ""}`} onClick={like} aria-label="Like"><Icon name={p.liked ? "heart" : "heartline"} size={26} /></button>
+            <button className="icon-btn" aria-label="Share" onClick={async () => {
+              await navigator.clipboard?.writeText(location.href).catch(() => {});
+              flash("Link copied");
+            }}><Icon name="share" size={24} /></button>
+            <Link className="icon-btn" href={`/reels?start=${p.id}`} aria-label="Watch in Reels"><Icon name="reels" size={24} /></Link>
+            <button className="icon-btn" style={{ marginLeft: "auto" }} aria-label="Save to Life Board" onClick={async () => {
+              await call(`/api/posts/${p.id}/save`).then(() => flash("Saved to your Life Board"), (e) => flash(e.message));
+            }}><Icon name="bookmark" size={24} /></button>
+          </div>
+          <b className="small">{p.likes} like{p.likes === 1 ? "" : "s"}</b>
+          <div className="muted small">{timeAgo(p.createdAt)}</div>
+        </div>
+      </div>
+      {menu && (
+        <PostMenu post={p} mine={mine} onClose={() => setMenu(false)} onDone={(m, removed, patch) => {
+          flash(m);
+          if (patch) setP((x) => ({ ...x, ...patch }));
+          else if (removed) router.push(`/u/${p.author.username}`);
+        }} />
+      )}
+      {toast && <div className="toast">{toast}</div>}
+    </div>
+  );
+}

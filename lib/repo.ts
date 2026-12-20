@@ -1,12 +1,20 @@
 // Row <-> object mapping. Column names are snake_case in SQL, camelCase in TS.
 import type { Tx, Row } from "./db";
-import type { Activity, BoardItem, Business, Feedback, Preferences, Reflection, Report, User } from "./types";
+import type { Activity, BoardItem, Business, Feedback, Post, Preferences, Profile, Reflection, Report, User } from "./types";
 
 const iso = (v: unknown) => (v instanceof Date ? v.toISOString() : v ? new Date(String(v)).toISOString() : "");
 const opt = <T>(v: T | null | undefined) => (v === null ? undefined : v);
 const json = (v: unknown) => JSON.stringify(v ?? null);
 
-export const toUser = (r: Row): User => ({ id: r.id, email: r.email, name: r.name, passwordHash: r.password_hash, role: r.role, createdAt: iso(r.created_at) });
+export const toUser = (r: Row): User => ({ id: r.id, email: r.email, name: r.name, passwordHash: r.password_hash, role: r.role, createdAt: iso(r.created_at), username: opt(r.username) });
+export const toProfile = (r: Row): Profile => ({
+  id: r.id, username: r.username ?? "", name: r.name, bio: r.bio ?? "", avatarUrl: opt(r.avatar_url), website: opt(r.website),
+  accountType: r.account_type === "business" ? "business" : "person", isDemo: !!r.is_demo,
+});
+export const toPost = (r: Row): Post => ({
+  id: r.id, userId: r.user_id, mediaKind: r.media_kind, mediaUrl: r.media_url, storagePath: opt(r.storage_path), caption: r.caption,
+  activityId: opt(r.activity_id), archived: !!r.archived, status: r.status, isDemo: !!r.is_demo, createdAt: iso(r.created_at),
+});
 
 export const toPrefs = (r: Row): Preferences => ({
   userId: r.user_id, onboarded: r.onboarded, interests: r.interests ?? [], curiousAbout: r.curious_about, typicalDay: r.typical_day,
@@ -24,7 +32,7 @@ export const toActivity = (r: Row): Activity => ({
 export const toBusiness = (r: Row): Business => ({ id: r.id, name: r.name, contactEmail: r.contact_email, website: opt(r.website), ownerUserId: r.owner_user_id, createdAt: iso(r.created_at) });
 export const toFeedback = (r: Row): Feedback => ({ id: r.id, userId: r.user_id, activityId: r.activity_id, action: r.action, createdAt: iso(r.created_at) });
 export const toBoard = (r: Row): BoardItem => ({
-  id: r.id, userId: r.user_id, activityId: opt(r.activity_id), title: r.title, state: r.state, theme: r.theme, notes: r.notes, links: r.links ?? [],
+  id: r.id, userId: r.user_id, activityId: opt(r.activity_id), postId: opt(r.post_id), title: r.title, state: r.state, theme: r.theme, notes: r.notes, links: r.links ?? [],
   planDate: opt(r.plan_date), isPrivate: true, createdAt: iso(r.created_at), updatedAt: iso(r.updated_at),
 });
 export const toReflection = (r: Row): Reflection => ({
@@ -63,11 +71,18 @@ export async function savePrefsRow(tx: Tx, p: Preferences) {
 
 export async function insertBoard(tx: Tx, b: BoardItem) {
   await tx.query(
-    "insert into board_items (id,user_id,activity_id,title,state,theme,notes,links,plan_date,created_at,updated_at) values ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10,$11)",
-    [b.id, b.userId, b.activityId ?? null, b.title, b.state, b.theme, b.notes, json(b.links), b.planDate ?? null, b.createdAt, b.updatedAt],
+    "insert into board_items (id,user_id,activity_id,post_id,title,state,theme,notes,links,plan_date,created_at,updated_at) values ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10,$11,$12)",
+    [b.id, b.userId, b.activityId ?? null, b.postId ?? null, b.title, b.state, b.theme, b.notes, json(b.links), b.planDate ?? null, b.createdAt, b.updatedAt],
   );
 }
 
 export async function updateBoardRow(tx: Tx, b: BoardItem) {
   await tx.query("update board_items set title=$2,state=$3,theme=$4,notes=$5,links=$6::jsonb,plan_date=$7,updated_at=$8 where id=$1", [b.id, b.title, b.state, b.theme, b.notes, json(b.links), b.planDate ?? null, b.updatedAt]);
+}
+
+export async function insertPost(tx: Tx, p: Post) {
+  await tx.query(
+    "insert into posts (id,user_id,media_kind,media_url,storage_path,caption,activity_id,archived,status,is_demo,created_at) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)",
+    [p.id, p.userId, p.mediaKind, p.mediaUrl, p.storagePath ?? null, p.caption, p.activityId ?? null, p.archived, p.status, p.isDemo, p.createdAt],
+  );
 }

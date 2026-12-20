@@ -38,6 +38,42 @@ export interface User {
   passwordHash: string;
   role: Role;
   createdAt: string;
+  username?: string;
+}
+
+export type AccountType = "person" | "business";
+
+/** What anyone signed in can see about an account. */
+export interface Profile {
+  id: string;
+  username: string;
+  name: string;
+  bio: string;
+  avatarUrl?: string;
+  website?: string;
+  accountType: AccountType;
+  isDemo: boolean;
+}
+
+export interface Post {
+  id: string;
+  userId: string;
+  mediaKind: "image" | "video";
+  mediaUrl: string;
+  storagePath?: string;
+  caption: string;
+  activityId?: string;
+  archived: boolean;
+  status: "published" | "hidden";
+  isDemo: boolean;
+  createdAt: string;
+}
+
+export interface PostView extends Post {
+  author: Profile;
+  likes: number;
+  liked: boolean;
+  activityTitle?: string;
 }
 
 export interface Session {
@@ -132,6 +168,7 @@ export interface BoardItem {
   id: string;
   userId: string;
   activityId?: string;
+  postId?: string; // saved from someone's post
   title: string;
   state: BoardState;
   theme: string;

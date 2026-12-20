@@ -7,9 +7,10 @@ import Icon from "./Icon";
 const LINKS = [
   { href: "/home", label: "Home", icon: "home" },
   { href: "/discover", label: "Explore", icon: "search" },
+  { href: "/reels", label: "Reels", icon: "reels" },
   { href: "/board", label: "Life Board", icon: "board" },
-  { href: "/journey", label: "Journey", icon: "journey" },
 ];
+const DESKTOP_ONLY = [{ href: "/journey", label: "Journey" }];
 
 function Search() {
   const router = useRouter();
@@ -24,30 +25,31 @@ function Search() {
       }}
     >
       <Icon name="search" size={18} />
-      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search pottery, day trips, climbing…" aria-label="Search" />
+      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search ideas or accounts" aria-label="Search" />
     </form>
   );
 }
 
-export default function Nav({ admin, name = "" }: { admin?: boolean; name?: string }) {
+export default function Nav({ admin, name = "", immersive }: { admin?: boolean; name?: string; immersive?: boolean }) {
   const path = usePathname();
   const active = (h: string) => (path.startsWith(h) ? "active" : "");
+  const onProfile = /^\/(u\/|profile|settings)/.test(path) ? "active" : "";
   return (
     <>
-      <header className="topbar">
+      <header className={`topbar ${immersive ? "hide-mobile" : ""}`}>
         <Link href="/home" className="logo" aria-label="Home">F</Link>
         <nav className="top-links">
-          {LINKS.map((l) => <Link key={l.href} href={l.href} className={active(l.href)}>{l.label}</Link>)}
+          {[...LINKS, ...DESKTOP_ONLY].map((l) => <Link key={l.href} href={l.href} className={active(l.href)}>{l.label}</Link>)}
           {admin && <Link href="/admin" className={active("/admin")}>Admin</Link>}
         </nav>
         <Suspense fallback={<div className="search" />}><Search /></Suspense>
         <Link href="/profile" className="icon-btn" aria-label="Your profile"><span className="avatar">{name.slice(0, 1).toUpperCase() || "?"}</span></Link>
       </header>
-      <nav className="bottomnav">
+      <nav className={`bottomnav ${immersive ? "dark" : ""}`}>
         {LINKS.map((l) => <Link key={l.href} href={l.href} className={active(l.href)} aria-label={l.label}><Icon name={l.icon} size={26} /></Link>)}
         {admin
           ? <Link href="/admin" className={active("/admin")} aria-label="Admin"><Icon name="tools" size={24} /></Link>
-          : <Link href="/profile" className={active("/profile")} aria-label="Profile"><Icon name="user" size={26} /></Link>}
+          : <Link href="/profile" className={onProfile} aria-label="Profile"><Icon name="user" size={26} /></Link>}
       </nav>
     </>
   );

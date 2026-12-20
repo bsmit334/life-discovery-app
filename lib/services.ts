@@ -11,16 +11,15 @@ import {
 import type { Activity, BoardItem, BoardState, Category, FeedbackAction, Preferences, Reflection, User } from "./types";
 import { BOARD_STATES, CATEGORIES } from "./types";
 
-export class AppError extends Error {
-  constructor(public status: number, message: string) {
-    super(message);
-  }
-}
+import { AppError } from "./errors";
+import { assignUsername } from "./social";
+import { removeObject } from "./storage";
+export { AppError };
 
 const SESSION_DAYS = 30;
 
-export type PublicUser = Pick<User, "id" | "email" | "name" | "role">;
-const toPublic = (u: User): PublicUser => ({ id: u.id, email: u.email, name: u.name, role: u.role });
+export type PublicUser = Pick<User, "id" | "email" | "name" | "role"> & { username: string };
+const toPublic = (u: User): PublicUser => ({ id: u.id, email: u.email, name: u.name, role: u.role, username: u.username ?? "" });
 
 // ---------- auth ----------
 
@@ -35,6 +34,7 @@ export async function signup(input: { email: string; name: string; password: str
     if ((await tx.query("select 1 from users where email = $1", [email])).length) throw new AppError(409, "An account with that email already exists.");
     const user: User = { id: newId("usr"), email, name, passwordHash: hashPassword(input.password), role: "user", createdAt: now() };
     await insertUser(tx, user);
+    user.username = await assignUsername(tx, user.id, name);
     await savePrefsRow(tx, defaultPreferences(user.id));
     return toPublic(user);
   });
@@ -310,10 +310,15 @@ export async function exportMyData(userId: string) {
     board: (await q("board_items")).map(toBoard),
     reflections: (await q("reflections")).map(toReflection),
     reports: (await q("reports")).map(toReport),
+    profile: { username: u.username, bio: u.bio, website: u.website, accountType: u.account_type, avatarUrl: u.avatar_url },
+    posts: await q("posts"),
+    following: (await d.query("select u.username from follows f join users u on u.id = f.followee_id where f.follower_id = $1", [userId])).map((r) => r.username),
+    likedPosts: (await q("post_likes")).map((r) => r.post_id),
   };
 }
 
 export async function deleteMyAccount(userId: string) {
+  let paths: string[] = [];
   await (await db()).transaction(async (tx) => {
     const [u] = await tx.query("select role from users where id = $1", [userId]);
     if (!u) throw new AppError(404, "Not found.");
@@ -321,9 +326,11 @@ export async function deleteMyAccount(userId: string) {
       const [{ n }] = await tx.query("select count(*)::int as n from users where role = 'admin'");
       if (n === 1) throw new AppError(400, "Can't delete the only admin account.");
     }
-    // Everything the user owns cascades from the users row.
+    paths = (await tx.query("select storage_path from posts where user_id = $1 and storage_path is not null", [userId])).map((r) => r.storage_path);
+    // Everything the user owns (posts, follows, likes, board, reflections) cascades from the users row.
     await tx.query("delete from users where id = $1", [userId]);
   });
+  for (const p of paths) await removeObject(p);
 }
 
 // ---------- business submissions ----------
@@ -445,7 +452,7 @@ async function metrics(tx: Tx) {
   const planning = await one("select count(*)::int n from board_items where state in ('planning','tried','ongoing')");
   const tried = await one("select count(*)::int n from board_items where state in ('tried','ongoing')");
   return {
-    users: await one("select count(*)::int n from users where role = 'user'"),
+    users: await one("select count(*)::int n from users where role = 'user' and not is_demo"),
     activeThisWeek: await one("select count(distinct user_id)::int n from feedback where created_at > now() - interval '7 days'"),
     feedbackEvents: await one("select count(*)::int n from feedback"),
     saved,

@@ -1,0 +1,325 @@
+// Social layer: public profiles (Instagram-style), photo/video posts, Reels feed,
+// follows, likes, account search and post reports. Life Boards stay private: saving
+// a post puts it on the saver's own board, which nobody else can see.
+import { db, newId, now, type Tx } from "./db";
+import { AppError } from "./errors";
+import { insertBoard, insertPost, toActivity, toBoard, toPost, toProfile } from "./repo";
+import { objectExists, ownsPath, kindOfPath, publicUrl, removeObject } from "./storage";
+import type { AccountType, BoardItem, Post, PostView, Profile } from "./types";
+
+// ---------- usernames ----------
+
+const USERNAME_RE = /^[a-z0-9._]{3,24}$/;
+const RESERVED = new Set(["admin", "support", "help", "settings", "reels", "explore", "discover", "about", "api", "new", "firsts"]);
+
+function slug(name: string): string {
+  const s = name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9._]+/g, "").replace(/^[._]+|[._]+$/g, "").slice(0, 18);
+  return s.length >= 3 ? s : `${s || "user"}${"000".slice(s.length)}`;
+}
+
+/** Give a new account a unique handle based on their name (they can change it later). */
+export async function assignUsername(tx: Tx, userId: string, name: string): Promise<string> {
+  const base = slug(name);
+  for (let i = 0; i < 50; i++) {
+    const candidate = i === 0 && !RESERVED.has(base) ? base : `${base}${Math.floor(100 + Math.random() * 9900)}`;
+    if (!(await tx.query("select 1 from users where username = $1", [candidate])).length) {
+      await tx.query("update users set username = $2 where id = $1", [userId, candidate]);
+      return candidate;
+    }
+  }
+  throw new AppError(500, "Couldn't pick a username.");
+}
+
+/** Accounts created before profiles existed get a handle the first time it's needed. */
+export async function ensureUsername(userId: string): Promise<string> {
+  const d = await db();
+  const [u] = await d.query("select username, name from users where id = $1", [userId]);
+  if (!u) throw new AppError(404, "Not found.");
+  return u.username || d.transaction((tx) => assignUsername(tx, userId, u.name));
+}
+
+// ---------- profiles ----------
+
+async function profileRow(tx: Tx, username: string) {
+  const [row] = await tx.query("select * from users where username = $1", [username.toLowerCase()]);
+  return row ?? null;
+}
+
+export async function getProfile(username: string, viewerId: string) {
+  const d = await db();
+  const row = await profileRow(d, username);
+  if (!row) return null;
+  const profile = toProfile(row);
+  const isMe = profile.id === viewerId;
+  const [c] = await d.query(
+    `select (select count(*)::int from posts where user_id = $1 and not archived and status = 'published') as posts,
+            (select count(*)::int from follows where followee_id = $1) as followers,
+            (select count(*)::int from follows where follower_id = $1) as following,
+            exists(select 1 from follows where follower_id = $2 and followee_id = $1) as is_following`,
+    [profile.id, viewerId],
+  );
+  return { profile, isMe, isFollowing: !!c.is_following, stats: { posts: c.posts, followers: c.followers, following: c.following } };
+}
+
+export async function updateProfile(
+  userId: string,
+  input: { username?: string; name?: string; bio?: string; website?: string; accountType?: AccountType; avatarPath?: string | null },
+): Promise<Profile> {
+  return (await db()).transaction(async (tx) => {
+    const [row] = await tx.query("select * from users where id = $1", [userId]);
+    if (!row) throw new AppError(404, "Not found.");
+    const p = toProfile(row);
+    if (typeof input.username === "string" && input.username.trim().toLowerCase() !== p.username) {
+      const u = input.username.trim().toLowerCase().replace(/^@/, "");
+      if (!USERNAME_RE.test(u)) throw new AppError(400, "Usernames are 3–24 characters: letters, numbers, dots and underscores.");
+      if (RESERVED.has(u)) throw new AppError(400, "That username is reserved.");
+      if ((await tx.query("select 1 from users where username = $1 and id <> $2", [u, userId])).length) throw new AppError(409, "That username is taken.");
+      p.username = u;
+    }
+    if (typeof input.name === "string" && input.name.trim()) p.name = input.name.trim().slice(0, 60);
+    if (typeof input.bio === "string") p.bio = input.bio.slice(0, 300);
+    if (typeof input.website === "string") {
+      const w = input.website.trim();
+      if (w && !/^https:\/\/[^\s]+$/.test(w)) throw new AppError(400, "Website must start with https://");
+      p.website = w || undefined;
+    }
+    if (input.accountType === "person" || input.accountType === "business") p.accountType = input.accountType;
+    if (input.avatarPath === null) p.avatarUrl = undefined;
+    else if (typeof input.avatarPath === "string") {
+      if (!ownsPath(userId, input.avatarPath) || kindOfPath(input.avatarPath) !== "image") throw new AppError(400, "Pick a photo for your profile picture.");
+      if (!(await objectExists(input.avatarPath))) throw new AppError(400, "That photo didn't finish uploading. Try again.");
+      p.avatarUrl = publicUrl(input.avatarPath);
+    }
+    await tx.query("update users set username=$2, name=$3, bio=$4, website=$5, account_type=$6, avatar_url=$7 where id=$1", [
+      userId, p.username, p.name, p.bio, p.website ?? null, p.accountType, p.avatarUrl ?? null,
+    ]);
+    return p;
+  });
+}
+
+export async function searchAccounts(q: string, viewerId: string, limit = 20): Promise<(Profile & { followers: number; isFollowing: boolean })[]> {
+  const term = q.trim().replace(/^@/, "").toLowerCase();
+  if (!term) return [];
+  const like = `%${term.replace(/[\\%_]/g, (c) => "\\" + c)}%`;
+  const rows = await (await db()).query(
+    `select u.*, (select count(*)::int from follows where followee_id = u.id) as followers,
+            exists(select 1 from follows where follower_id = $2 and followee_id = u.id) as is_following
+       from users u
+      where u.username is not null and u.role = 'user'
+        and (u.username ilike $1 or u.name ilike $1 or u.bio ilike $1)
+      order by (u.username ilike $3) desc, followers desc, u.username
+      limit $4`,
+    [like, viewerId, `${term}%`, limit],
+  );
+  return rows.map((r) => ({ ...toProfile(r), followers: r.followers, isFollowing: !!r.is_following }));
+}
+
+// ---------- follows ----------
+
+export async function setFollow(userId: string, username: string, follow: boolean) {
+  const d = await db();
+  const row = await profileRow(d, username);
+  if (!row) throw new AppError(404, "Account not found.");
+  if (row.id === userId) throw new AppError(400, "You can't follow yourself.");
+  if (follow) await d.query("insert into follows (follower_id, followee_id) values ($1,$2) on conflict do nothing", [userId, row.id]);
+  else await d.query("delete from follows where follower_id = $1 and followee_id = $2", [userId, row.id]);
+  const [{ n }] = await d.query("select count(*)::int as n from follows where followee_id = $1", [row.id]);
+  return { following: follow, followers: n };
+}
+
+export async function listFollows(username: string, type: "followers" | "following"): Promise<Profile[]> {
+  const d = await db();
+  const row = await profileRow(d, username);
+  if (!row) throw new AppError(404, "Account not found.");
+  const sql = type === "followers"
+    ? "select u.* from follows f join users u on u.id = f.follower_id where f.followee_id = $1 order by f.created_at desc limit 200"
+    : "select u.* from follows f join users u on u.id = f.followee_id where f.follower_id = $1 order by f.created_at desc limit 200";
+  return (await d.query(sql, [row.id])).map(toProfile);
+}
+
+// ---------- posts ----------
+
+const POST_VIEW_SQL = `
+  select p.*, a.title as activity_title, u.id as a_id, u.username as a_username, u.name as a_name, u.bio as a_bio,
+         u.avatar_url as a_avatar_url, u.website as a_website, u.account_type as a_account_type, u.is_demo as a_is_demo,
+         (select count(*)::int from post_likes l where l.post_id = p.id) as likes,
+         exists(select 1 from post_likes l where l.post_id = p.id and l.user_id = $1) as liked
+    from posts p
+    join users u on u.id = p.user_id
+    left join activities a on a.id = p.activity_id and a.status = 'published'`;
+
+function toView(r: Record<string, any>): PostView {
+  return {
+    ...toPost(r),
+    author: toProfile({ id: r.a_id, username: r.a_username, name: r.a_name, bio: r.a_bio, avatar_url: r.a_avatar_url, website: r.a_website, account_type: r.a_account_type, is_demo: r.a_is_demo }),
+    likes: r.likes,
+    liked: !!r.liked,
+    activityTitle: r.activity_title ?? undefined,
+  };
+}
+
+/** Grid for a profile. The archive tab is only ever shown to the owner. */
+export async function profilePosts(username: string, viewerId: string, tab: "posts" | "videos" | "archive" = "posts"): Promise<PostView[]> {
+  const d = await db();
+  const row = await profileRow(d, username);
+  if (!row) return [];
+  const isMe = row.id === viewerId;
+  if (tab === "archive" && !isMe) throw new AppError(403, "Only you can see your archive.");
+  const where = [
+    "p.user_id = $2",
+    tab === "archive" ? "p.archived" : "not p.archived",
+    isMe ? "true" : "p.status = 'published'",
+    tab === "videos" ? "p.media_kind = 'video'" : "true",
+  ].join(" and ");
+  return (await d.query(`${POST_VIEW_SQL} where ${where} order by p.created_at desc limit 300`, [viewerId, row.id])).map(toView);
+}
+
+/** Reels: everything public, newest first, with accounts you follow pulled forward. */
+export async function reelsFeed(viewerId: string, opts: { startId?: string; limit?: number } = {}): Promise<PostView[]> {
+  const d = await db();
+  const rows = await d.query(
+    `${POST_VIEW_SQL}
+      left join follows f on f.follower_id = $1 and f.followee_id = p.user_id
+     where p.status = 'published' and not p.archived
+     order by (p.media_kind = 'video' and not p.is_demo) desc,
+              (extract(epoch from p.created_at) + case when f.follower_id is not null then 3*86400 else 0 end) desc
+     limit $2`,
+    [viewerId, opts.limit ?? 60],
+  );
+  const posts = rows.map(toView);
+  if (opts.startId) {
+    const i = posts.findIndex((p) => p.id === opts.startId);
+    if (i > 0) return [...posts.slice(i), ...posts.slice(0, i)];
+    if (i < 0) {
+      const start = await getPost(opts.startId, viewerId);
+      if (start) return [start, ...posts];
+    }
+  }
+  return posts;
+}
+
+async function isAdmin(tx: Tx, userId: string) {
+  const [r] = await tx.query("select role from users where id = $1", [userId]);
+  return r?.role === "admin";
+}
+
+export async function getPost(postId: string, viewerId: string): Promise<PostView | null> {
+  const d = await db();
+  const [row] = await d.query(`${POST_VIEW_SQL} where p.id = $2`, [viewerId, postId]);
+  if (!row) return null;
+  const v = toView(row);
+  if (v.userId === viewerId) return v;
+  if (v.archived) return null;
+  if (v.status !== "published" && !(await isAdmin(d, viewerId))) return null;
+  return v;
+}
+
+export async function createPost(userId: string, input: { path: string; caption?: string; activityId?: string }): Promise<Post> {
+  const path = String(input.path || "");
+  if (!ownsPath(userId, path)) throw new AppError(400, "Upload a photo or video first.");
+  if (!(await objectExists(path))) throw new AppError(400, "That file didn't finish uploading. Try again.");
+  const d = await db();
+  let activityId: string | undefined;
+  if (input.activityId) {
+    const [a] = await d.query("select id from activities where id = $1 and status = 'published'", [input.activityId]);
+    activityId = a?.id;
+  }
+  const post: Post = {
+    id: newId("pst"), userId, mediaKind: kindOfPath(path), mediaUrl: publicUrl(path), storagePath: path,
+    caption: String(input.caption || "").slice(0, 2200), activityId, archived: false, status: "published", isDemo: false, createdAt: now(),
+  };
+  await insertPost(d, post);
+  return post;
+}
+
+async function ownedPost(tx: Tx, userId: string, postId: string): Promise<Post> {
+  const [row] = await tx.query("select * from posts where id = $1 and user_id = $2", [postId, userId]);
+  if (!row) throw new AppError(404, "Post not found.");
+  return toPost(row);
+}
+
+export async function updatePost(userId: string, postId: string, patch: { archived?: boolean; caption?: string }): Promise<Post> {
+  return (await db()).transaction(async (tx) => {
+    const p = await ownedPost(tx, userId, postId);
+    if (typeof patch.archived === "boolean") p.archived = patch.archived;
+    if (typeof patch.caption === "string") p.caption = patch.caption.slice(0, 2200);
+    await tx.query("update posts set archived = $2, caption = $3 where id = $1", [p.id, p.archived, p.caption]);
+    return p;
+  });
+}
+
+export async function deletePost(userId: string, postId: string) {
+  const d = await db();
+  const [row] = await d.query("select * from posts where id = $1", [postId]);
+  if (!row || (row.user_id !== userId && !(await isAdmin(d, userId)))) throw new AppError(404, "Post not found.");
+  await d.query("delete from posts where id = $1", [postId]);
+  if (row.storage_path) await removeObject(row.storage_path);
+}
+
+export async function setLike(userId: string, postId: string, like: boolean) {
+  const d = await db();
+  if (!(await getPost(postId, userId))) throw new AppError(404, "Post not found.");
+  if (like) await d.query("insert into post_likes (user_id, post_id) values ($1,$2) on conflict do nothing", [userId, postId]);
+  else await d.query("delete from post_likes where user_id = $1 and post_id = $2", [userId, postId]);
+  const [{ n }] = await d.query("select count(*)::int as n from post_likes where post_id = $1", [postId]);
+  return { liked: like, likes: n };
+}
+
+/** Saving a post puts it on your own (private) Life Board. */
+export async function savePost(userId: string, postId: string): Promise<BoardItem> {
+  const post = await getPost(postId, userId);
+  if (!post) throw new AppError(404, "Post not found.");
+  return (await db()).transaction(async (tx) => {
+    const [existing] = await tx.query("select * from board_items where user_id = $1 and (post_id = $2 or ($3::text is not null and activity_id = $3))", [userId, postId, post.activityId ?? null]);
+    if (existing) return toBoard(existing);
+    let title = post.caption.split("\n")[0].trim().slice(0, 80) || `Post by @${post.author.username}`;
+    let theme = "saved posts";
+    if (post.activityId) {
+      const [a] = await tx.query("select * from activities where id = $1", [post.activityId]);
+      if (a) ({ title, category: theme } = toActivity(a));
+    }
+    const item: BoardItem = {
+      id: newId("brd"), userId, activityId: post.activityId, postId: post.id, title, state: "curious", theme, notes: "",
+      links: [], isPrivate: true, createdAt: now(), updatedAt: now(),
+    };
+    await insertBoard(tx, item);
+    return item;
+  });
+}
+
+export async function reportPost(userId: string, postId: string, reason: string) {
+  const d = await db();
+  if (!(await getPost(postId, userId))) throw new AppError(404, "Post not found.");
+  const r = { id: newId("prp"), userId, postId, reason: String(reason || "").slice(0, 500), status: "open", createdAt: now() };
+  await d.query("insert into post_reports (id,user_id,post_id,reason,status,created_at) values ($1,$2,$3,$4,$5,$6)", [r.id, userId, postId, r.reason, r.status, r.createdAt]);
+  return r;
+}
+
+// ---------- admin ----------
+
+export async function adminPostReports(adminId: string) {
+  const d = await db();
+  if (!(await isAdmin(d, adminId))) throw new AppError(403, "Admins only.");
+  const rows = await d.query(
+    `select r.id, r.reason, r.created_at, p.id as post_id, p.media_url, p.media_kind, p.caption, p.status, u.username
+       from post_reports r join posts p on p.id = r.post_id join users u on u.id = p.user_id
+      where r.status = 'open' order by r.created_at desc`,
+  );
+  return rows.map((r) => ({ id: r.id, reason: r.reason, postId: r.post_id, mediaUrl: r.media_url, mediaKind: r.media_kind, caption: r.caption, status: r.status, username: r.username }));
+}
+
+export async function adminResolvePostReport(adminId: string, reportId: string, hide: boolean) {
+  await (await db()).transaction(async (tx) => {
+    if (!(await isAdmin(tx, adminId))) throw new AppError(403, "Admins only.");
+    const [r] = await tx.query("update post_reports set status = 'resolved' where id = $1 returning post_id", [reportId]);
+    if (!r) throw new AppError(404, "Report not found.");
+    if (hide) await tx.query("update posts set status = 'hidden' where id = $1", [r.post_id]);
+  });
+}
+
+export async function getOwnProfile(userId: string): Promise<Profile> {
+  await ensureUsername(userId);
+  const [row] = await (await db()).query("select * from users where id = $1", [userId]);
+  if (!row) throw new AppError(404, "Not found.");
+  return toProfile(row);
+}

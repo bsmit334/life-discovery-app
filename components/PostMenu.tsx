@@ -1,0 +1,54 @@
+"use client";
+import { useState } from "react";
+import { call } from "@/lib/client";
+import type { PostView } from "@/lib/types";
+
+/** "..." sheet: archive/delete your own post, or report someone else's. */
+export default function PostMenu({ post, mine, onClose, onDone }: { post: PostView; mine: boolean; onClose: () => void; onDone: (msg: string, removed?: boolean, patch?: Partial<PostView>) => void }) {
+  const [reporting, setReporting] = useState(false);
+  const [reason, setReason] = useState("");
+  const [err, setErr] = useState("");
+  const run = async (fn: () => Promise<void>) => {
+    try {
+      setErr("");
+      await fn();
+      onClose();
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  };
+  return (
+    <div className="modal-back" onClick={onClose}>
+      <div className="modal sheet-list" onClick={(e) => e.stopPropagation()}>
+        {mine ? (
+          <>
+            <button onClick={() => run(async () => {
+              await call(`/api/posts/${post.id}`, { archived: !post.archived }, "PATCH");
+              onDone(post.archived ? "Back on your profile" : "Archived. Only you can see it now.", !post.archived, { archived: !post.archived });
+            })}>{post.archived ? "Show on profile" : "Archive"}</button>
+            <button className="bad" onClick={() => confirm("Delete this post for good?") && run(async () => {
+              await call(`/api/posts/${post.id}`, undefined, "DELETE");
+              onDone("Post deleted", true);
+            })}>Delete</button>
+          </>
+        ) : reporting ? (
+          <div className="stack" style={{ padding: 8 }}>
+            <h3>Report this post</h3>
+            <textarea value={reason} onChange={(e) => setReason(e.target.value)} placeholder="What's wrong? (optional)" />
+            <button className="btn danger block" onClick={() => run(async () => {
+              await call(`/api/posts/${post.id}/report`, { reason });
+              onDone("Thanks. A curator will review it.");
+            })}>Send report</button>
+          </div>
+        ) : (
+          <>
+            <button className="bad" onClick={() => setReporting(true)}>Report</button>
+            <a href={`/u/${post.author.username}`}>About this account</a>
+          </>
+        )}
+        {err && <p className="error center">{err}</p>}
+        <button onClick={onClose}>Cancel</button>
+      </div>
+    </div>
+  );
+}

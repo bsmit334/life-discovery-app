@@ -7,11 +7,16 @@ import Icon from "./Icon";
 import ReflectionForm from "./ReflectionForm";
 import { BOARD_STATES, BOARD_STATE_LABELS, CATEGORY_LABELS, type Activity, type BoardItem, type BoardState, type Category } from "@/lib/types";
 
-type Item = BoardItem & { activity: Activity | null };
+type Item = BoardItem & { activity: Activity | null; cover?: { kind: "image" | "video"; url: string; href: string } | null };
 const themeLabel = (t: string) => CATEGORY_LABELS[t as Category] ?? t.replace(/^./, (c) => c.toUpperCase());
 const IDEA_BG = "linear-gradient(160deg,#f6efe8,#e9dfd5)";
 
 function Thumb({ i, className }: { i: Item; className?: string }) {
+  if (i.cover) {
+    return i.cover.kind === "video"
+      ? <video src={`${i.cover.url}#t=0.1`} muted playsInline preload="metadata" className={className} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+      : <img src={i.cover.url} alt={i.title} className={className} loading="lazy" />;
+  }
   return i.activity
     ? <Img media={i.activity.media} alt={i.title} className={className} />
     : <div className={`fallback ${className ?? ""}`} style={{ background: IDEA_BG, fontSize: 40 }}>💡</div>;
@@ -132,6 +137,7 @@ export default function Board({ initial }: { initial: Item[] }) {
             <div className="row">
               <button className="btn primary" onClick={() => { setReflecting(editing); setEditing(null); }}>I tried it ✓</button>
               {editing.activityId && <Link className="btn" href={`/activity/${editing.activityId}`}>Details</Link>}
+              {!editing.activityId && editing.cover && <Link className="btn" href={editing.cover.href}>View post</Link>}
               <button className="btn" style={{ marginLeft: "auto", color: "var(--bad)", background: "transparent" }} onClick={() => remove(editing.id)}>Remove</button>
             </div>
           </div>

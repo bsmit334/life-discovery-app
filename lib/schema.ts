@@ -105,6 +105,53 @@ create table if not exists reports (
   status text not null default 'open',
   created_at timestamptz not null default now()
 );
+-- social: public profiles, posts (photo or video), follows, likes, post reports
+alter table users add column if not exists username text;
+alter table users add column if not exists bio text not null default '';
+alter table users add column if not exists avatar_url text;
+alter table users add column if not exists website text;
+alter table users add column if not exists account_type text not null default 'person';
+alter table users add column if not exists is_demo boolean not null default false;
+create unique index if not exists users_username_idx on users(username);
+create table if not exists posts (
+  id text primary key,
+  user_id text not null references users(id) on delete cascade,
+  media_kind text not null check (media_kind in ('image','video')),
+  media_url text not null,
+  storage_path text,
+  caption text not null default '',
+  activity_id text references activities(id) on delete set null,
+  archived boolean not null default false,
+  status text not null default 'published' check (status in ('published','hidden')),
+  is_demo boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create index if not exists posts_user_idx on posts(user_id);
+create index if not exists posts_created_idx on posts(created_at desc);
+create table if not exists follows (
+  follower_id text not null references users(id) on delete cascade,
+  followee_id text not null references users(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (follower_id, followee_id),
+  check (follower_id <> followee_id)
+);
+create index if not exists follows_followee_idx on follows(followee_id);
+create table if not exists post_likes (
+  user_id text not null references users(id) on delete cascade,
+  post_id text not null references posts(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (user_id, post_id)
+);
+create index if not exists post_likes_post_idx on post_likes(post_id);
+create table if not exists post_reports (
+  id text primary key,
+  user_id text not null references users(id) on delete cascade,
+  post_id text not null references posts(id) on delete cascade,
+  reason text not null default '',
+  status text not null default 'open',
+  created_at timestamptz not null default now()
+);
+alter table board_items add column if not exists post_id text references posts(id) on delete set null;
 alter table users enable row level security;
 alter table sessions enable row level security;
 alter table preferences enable row level security;
@@ -114,4 +161,8 @@ alter table feedback enable row level security;
 alter table board_items enable row level security;
 alter table reflections enable row level security;
 alter table reports enable row level security;
+alter table posts enable row level security;
+alter table follows enable row level security;
+alter table post_likes enable row level security;
+alter table post_reports enable row level security;
 `;
