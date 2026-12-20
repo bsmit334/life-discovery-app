@@ -10,6 +10,7 @@ export const CATEGORIES = [
   "learning",
   "community",
   "career",
+  "nightlife",
 ] as const;
 export type Category = (typeof CATEGORIES)[number];
 
@@ -22,6 +23,7 @@ export const CATEGORY_LABELS: Record<Category, string> = {
   learning: "Learning",
   community: "Community",
   career: "Career & ambition",
+  nightlife: "Nights out",
 };
 
 export type Energy = "low" | "medium" | "high";
@@ -99,7 +101,7 @@ export interface Preferences {
 
 export type ActivityStatus = "published" | "pending" | "rejected" | "hidden";
 export type Permission = "demo" | "owned" | "licensed" | "embed-permitted" | "listing";
-export type PlaceKind = "venue" | "court" | "park" | "club" | "trip" | "eatery" | "gym";
+export type PlaceKind = "venue" | "court" | "park" | "club" | "trip" | "eatery" | "gym" | "shop" | "studio" | "idea";
 
 export interface Media {
   kind: "placeholder" | "image" | "video";

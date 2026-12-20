@@ -30,6 +30,21 @@ Then redeploy (Deployments → ⋯ → Redeploy). The secret key is server-only:
 code or share it. Until both are set, the app works but the New post page says uploads are
 not switched on yet. Free plan limits: 1 GB of files, 50 MB per file.
 
+## What's on: automatic event updates
+Run `supabase/006_city_events.sql` once in the Supabase SQL editor (creates the What's on tables).
+The researched events load by themselves. To keep the list filling up automatically, add these in
+Vercel (Settings → Environment Variables), then redeploy:
+
+| Name | Value |
+| --- | --- |
+| `CRON_SECRET` | any long random text. Vercel sends it with the daily refresh (about 6 a.m. London time) so nobody else can trigger it |
+| `TICKETMASTER_API_KEY` | free: sign up at developer.ticketmaster.com → My Apps → copy the **Consumer Key** |
+| `EVENTBRITE_TOKEN` | optional, free: eventbrite.com → Account settings → Developer links → API keys → **Private token**. Then add organizers in Admin → What's on → Add a source |
+
+Admins can add calendar (.ics), RSS and other official feeds, and run any source right away, in
+Admin → What's on. Only add feeds an organization publishes for others to use: no social media and
+nothing behind a login.
+
 ## Sharing with pilot testers
 Send them the link. On iPhone: open it in Safari → Share → **Add to Home Screen**. On Android: Chrome menu → **Add to Home screen** / **Install app**.
 

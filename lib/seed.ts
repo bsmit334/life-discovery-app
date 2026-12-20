@@ -11,6 +11,8 @@ import { hashPassword } from "./password";
 import { unsplash } from "./photos";
 import { assignUsername } from "./social";
 import { LONDON_PLACES, RELINK_DEMO_POSTS, SUPERSEDED_DEMO } from "./london";
+import { MASTER_COUNT, masterActivities } from "./master";
+import { seedCityEvents } from "./cityEvents";
 
 const G: Record<Category, string> = {
   food: "linear-gradient(160deg,#ff9a62,#ff5e62)",
@@ -21,6 +23,7 @@ const G: Record<Category, string> = {
   learning: "linear-gradient(160deg,#fbc2eb,#7f7fd5)",
   community: "linear-gradient(160deg,#f6d365,#fd8064)",
   career: "linear-gradient(160deg,#30cfd0,#5b3f9c)",
+  nightlife: "linear-gradient(160deg,#141e30,#7b4397)",
 };
 
 type Row = [
@@ -225,6 +228,7 @@ export async function seedDatabase(db: Database) {
 async function seedExtras(db: Database) {
   await seedLondon(db);
   await seedEateries(db);
+  await seedCityEvents(db);
   await seedSocial(db);
   // Brand rename (Firsts -> Lively) for databases seeded before it.
   await db.query(
@@ -392,13 +396,14 @@ export async function seedLondon(db: Database) {
  * gyms and pools (lib/gyms.ts) and the guides (lib/guides). Cheap when nothing is missing.
  */
 export async function seedEateries(db: Database) {
-  const [c] = await db.query<{ eat: number; gym: number; gd: number }>(
-    "select count(*) filter (where place_kind = 'eatery')::int as eat, count(*) filter (where place_kind = 'gym')::int as gym, count(*) filter (where id like 'gd\\_%')::int as gd from activities",
+  const [c] = await db.query<{ eat: number; gym: number; gd: number; mst: number }>(
+    "select count(*) filter (where place_kind = 'eatery')::int as eat, count(*) filter (where place_kind = 'gym')::int as gym, count(*) filter (where id like 'gd\\_%')::int as gd, count(*) filter (where id like 'mst\\_%' or id like 'osm\\_%' or id like 'idea\\_%' or id like 'fest\\_%')::int as mst from activities",
   );
   const todo = [
     ...(c.eat < EATERIES.length ? eateryActivities() : []),
     ...(c.gym < GYMS.length ? gymActivities() : []),
     ...(c.gd < ALL_GUIDES.length ? guideActivities() : []),
+    ...(c.mst < MASTER_COUNT ? masterActivities(demoPhoto) : []),
   ];
   if (!todo.length) return;
   await db.transaction((tx) => insertActivities(tx, todo)).catch((e) => console.error("seedDirectories", e));

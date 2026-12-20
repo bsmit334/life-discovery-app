@@ -3,6 +3,8 @@ import AdminPanel from "@/components/AdminPanel";
 import AnalyticsPanel from "@/components/AnalyticsPanel";
 import SitePhotosPanel from "@/components/SitePhotosPanel";
 import { adminSitePhotos } from "@/lib/sitephoto";
+import EventsAdmin from "@/components/events/EventsAdmin";
+import { adminEvents } from "@/lib/cityEvents";
 import { adminAnalytics } from "@/lib/analytics";
 import { requirePageUser } from "@/lib/session";
 import { adminOverview } from "@/lib/services";
@@ -20,6 +22,7 @@ export default async function Page() {
         <p className="muted">Review business submissions, handle reports, tune tags and quality (they feed the recommendations), and watch pilot metrics.</p>
         <AnalyticsPanel initial={await adminAnalytics(u.id)} />
         <SitePhotosPanel initial={await adminSitePhotos(u.id).catch(() => null)} />
+        <EventsAdmin initial={await adminEvents(u.id).catch(() => null)} />
         <AdminPanel initial={{ ...(await adminOverview(u.id)), postReports: await adminPostReports(u.id) }} />
       </div>
     </main>
