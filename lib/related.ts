@@ -1,6 +1,7 @@
 // "Places for this" on an idea page: real London spots that help someone actually do it.
 import { km } from "./geo";
 import { EATERIES } from "./eateries";
+import { PHOTO_SPOTS } from "./guides/hobbies";
 import type { Activity } from "./types";
 
 // Recipe tag -> eatery cuisine, so a recipe can say "or try it at one of these".
@@ -29,6 +30,20 @@ export function placesFor(a: Activity, all: Activity[], max = 8): { heading: str
     const styles = new Set(a.tags);
     const places = real.filter((x) => x.placeKind === "gym" && x.tags.includes("classes") && x.tags.some((t) => styles.has(t) && t !== "classes")).slice(0, max).map((x) => link(x));
     return places.length ? { heading: "Where to try it in London", places } : null;
+  }
+  // Passion guides: independent cafés, garden centres, photo spots.
+  if (a.id === "gd_hobby-coffee-crawl") {
+    const places = real.filter((x) => x.placeKind === "eatery" && x.tags.includes("coffee") && x.tags.includes("local")).slice(0, max).map((x) => link(x));
+    return places.length ? { heading: "Independent cafés in London", places } : null;
+  }
+  if (a.id === "gd_hobby-houseplants") {
+    const places = real.filter((x) => x.tags.includes("garden-centre")).slice(0, max).map((x) => link(x));
+    return places.length ? { heading: "Where to find plants", places } : null;
+  }
+  if (a.id === "gd_hobby-photo-walk") {
+    const byId = new Map(real.map((x) => [x.id, x]));
+    const places = PHOTO_SPOTS.map((id) => byId.get(id)).filter((x): x is Activity => !!x).map((x) => link(x));
+    return places.length ? { heading: "Stops on the walk", places } : null;
   }
   // Workouts: gyms, pools and rec centres.
   if (a.id.startsWith("gd_workout-") && !a.tags.includes("outdoors")) {

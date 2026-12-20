@@ -6,9 +6,10 @@ import { CAREER_GUIDES } from "./career";
 import { WORKOUTS } from "./gym";
 import { OUTDOORS, TEAMS } from "./teams";
 import { CLASS_GUIDES } from "./classes";
+import { HOBBY_GUIDES } from "./hobbies";
 import type { Guide } from "./types";
 
-export const ALL_GUIDES: Guide[] = [...BIG_TRIPS, ...RECIPES, ...CAREER_GUIDES, ...WORKOUTS, ...CLASS_GUIDES, ...OUTDOORS, ...TEAMS];
+export const ALL_GUIDES: Guide[] = [...BIG_TRIPS, ...RECIPES, ...CAREER_GUIDES, ...WORKOUTS, ...CLASS_GUIDES, ...HOBBY_GUIDES, ...OUTDOORS, ...TEAMS];
 const BY_ID = new Map(ALL_GUIDES.map((g) => [g.id, g]));
 export const guideFor = (id: string) => BY_ID.get(id);
 
