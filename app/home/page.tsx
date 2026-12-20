@@ -1,3 +1,4 @@
+import { currentCityId } from "@/lib/city";
 import { after } from "next/server";
 import { warmSitePhotos } from "@/lib/sitephoto";
 import Link from "next/link";
@@ -17,7 +18,8 @@ export const dynamic = "force-dynamic";
 export default async function Home() {
   const u = await requirePageUser();
   after(() => warmSitePhotos());
-  const feed = await getFeed(u.id);
+  const city = await currentCityId();
+  const feed = await getFeed(u.id, city);
   const board = await listBoard(u.id);
   // Rotating banner: a few "something different" picks mixed with top matches.
   const surprises = feed.filter((r) => r.slot === "surprise").slice(0, 3);
@@ -56,7 +58,7 @@ export default async function Home() {
 
       <div className="hub-row">
         {[
-          { href: "/food", label: "Food guide", sub: "870+ places to eat · recipes", photo: "1517248135467-4c7edcad34c4" },
+          { href: "/food", label: "Food guide", sub: `${city === "toronto" ? "5,000+" : "870+"} places to eat · recipes`, photo: "1517248135467-4c7edcad34c4" },
           { href: "/travel", label: "Travel", sub: "Day trips · Florida · Mexico", photo: "1665618980645-ca9cd5e68508" },
           { href: "/gym", label: "Gym & sports", sub: "Workouts · gyms · teams · fishing", photo: "1741478551868-a17b1644228d" },
           { href: "/careers", label: "Careers", sub: `${CAREERS.length} jobs · how to get in`, photo: "1505373877841-8d25f7d46678" },

@@ -2,6 +2,7 @@
 // Three sources: the curated list researched by hand (lib/data/city-events.json), official
 // feeds and APIs fetched once a day (lib/feeds.ts), and members' own posts, which go live
 // right away and can be reported and hidden.
+import { DEFAULT_CITY, eventCitySql, TORONTO_PREFIX, type CityId } from "./cities";
 import curated from "./data/city-events.json";
 import { db, newId, now, type Row, type Tx } from "./db";
 import { AppError } from "./errors";
@@ -90,6 +91,7 @@ export function curatedEvents(): CityEvent[] {
 
 export const DEFAULT_SOURCES = [
   { id: "src_ticketmaster", name: "Ticketmaster: events within 40 km of London", kind: "ticketmaster", url: "", category: null },
+  { id: "src_tor_ticketmaster", name: "Ticketmaster: events within 25 km of downtown Toronto", kind: "ticketmaster", url: "", category: null },
 ];
 
 export async function seedCityEvents(database: Awaited<ReturnType<typeof db>>) {
@@ -120,13 +122,13 @@ export async function upsertEvent(tx: Tx, e: CityEvent, update: boolean): Promis
 }
 
 // ---------- reading ----------
-export interface ListOpts { from?: string; to?: string; category?: Category | "all"; kind?: EventKind | "all"; q?: string; limit?: number; mine?: boolean }
+export interface ListOpts { city?: CityId; from?: string; to?: string; category?: Category | "all"; kind?: EventKind | "all"; q?: string; limit?: number; mine?: boolean }
 
 export async function listEvents(viewerId: string, o: ListOpts = {}): Promise<CityEventView[]> {
   const d = await db();
   const from = o.from ?? todayInLondon();
   const params: unknown[] = [from, viewerId];
-  let where = "e.status = 'published' and coalesce(e.ends_on, e.starts_on) >= $1";
+  let where = `e.status = 'published' and coalesce(e.ends_on, e.starts_on) >= $1 and ${eventCitySql(o.city ?? DEFAULT_CITY)}`;
   if (o.to) { params.push(o.to); where += ` and e.starts_on <= $${params.length}`; }
   if (o.category && o.category !== "all") { params.push(o.category); where += ` and e.category = $${params.length}`; }
   if (o.kind && o.kind !== "all") { params.push(o.kind); where += ` and e.kind = $${params.length}`; }
@@ -195,7 +197,7 @@ export function cleanUrl(u: unknown): string | undefined {
 export interface EventInput { title: string; summary?: string; kind?: string; category?: string; startsOn: string; endsOn?: string; timeText?: string; venue: string; address?: string; url?: string; priceText?: string; activityId?: string; imageUrl?: string }
 
 /** Members' posts go live right away (Brenden's call, Dec 20 2026); anyone can report them. */
-export async function createEvent(userId: string, input: EventInput): Promise<CityEvent> {
+export async function createEvent(userId: string, input: EventInput, city: CityId = DEFAULT_CITY): Promise<CityEvent> {
   const title = String(input.title ?? "").trim().slice(0, 120);
   const venue = String(input.venue ?? "").trim().slice(0, 120);
   if (title.length < 3) throw new AppError(400, "Give it a title.");
@@ -215,7 +217,7 @@ export async function createEvent(userId: string, input: EventInput): Promise<Ci
     activityId = a?.id;
   }
   const e: CityEvent = {
-    id: newId("cev"), title, summary, kind, category, tags: [kind], startsOn: input.startsOn, endsOn: input.endsOn || undefined,
+    id: city === "toronto" ? `${TORONTO_PREFIX}${newId("cev")}` : newId("cev"), title, summary, kind, category, tags: [kind], startsOn: input.startsOn, endsOn: input.endsOn || undefined,
     timeText: String(input.timeText ?? "").trim().slice(0, 80), venue, address: String(input.address ?? "").trim().slice(0, 160) || undefined,
     url: cleanUrl(input.url), imageUrl: input.imageUrl?.startsWith("/api/media/") ? input.imageUrl : undefined, priceText: String(input.priceText ?? "").trim().slice(0, 60),
     source: "member", verification: "Posted by a member", activityId, submittedBy: userId, status: "published", createdAt: now(),

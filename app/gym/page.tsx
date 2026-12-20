@@ -1,3 +1,5 @@
+import { CITIES } from "@/lib/cities";
+import { currentCityId } from "@/lib/city";
 import { after } from "next/server";
 import { warmSitePhotos } from "@/lib/sitephoto";
 import Link from "next/link";
@@ -21,10 +23,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
   after(() => warmSitePhotos());
   const sp = await searchParams;
   const tab = TABS.some((t) => t.id === sp.tab) ? sp.tab! : "workouts";
-  const all = await allPublished();
+  const city = CITIES[await currentCityId()];
+  const all = await allPublished(city.id);
   const workouts = all.filter((a) => a.id.startsWith("gd_workout-"));
-  const outdoors = all.filter((a) => a.id.startsWith("gd_outdoor-") || ["ldn_boler", "ldn_tvp"].includes(a.id) || a.tags.includes("skating"));
-  const teams = all.filter((a) => a.id.startsWith("gd_team-") || a.id === "ldn_london-knights" || a.id === "ldn_london-majors");
+  const outdoors = all.filter((a) => a.id.startsWith("gd_outdoor-") || ["ldn_boler", "ldn_tvp", "tor_martin-goodman", "tor_lower-don", "tor_rouge-park", "tor_scarborough-bluffs", "tor_tommy-thompson", "tor_high-park"].includes(a.id) || (a.tags.includes("skating") && !a.id.startsWith("tor_osm_")));
+  const teams = all.filter((a) => a.id.startsWith("gd_team-") || ["ldn_london-knights", "ldn_london-majors", "tor_leafs", "tor_blue-jays", "tor_tfc", "tor_coliseum"].includes(a.id));
   const gyms = all.filter((a) => a.placeKind === "gym" || a.placeKind === "court" || a.tags.includes("bouldering") || a.tags.includes("climbing"));
   const kinds = ["Gym", "Pool", "Arena & rink", "Rec centre", "Yoga studio", "Courts", "Climbing"];
   const kindOf = (a: (typeof all)[number]) => (a.placeKind === "gym" ? a.costText : a.placeKind === "court" ? "Courts" : "Climbing");
@@ -34,7 +37,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
       <Nav admin={u.role === "admin"} name={u.name} />
       <section className="guide-hero" style={{ backgroundImage: `linear-gradient(180deg,rgba(0,0,0,.15),rgba(0,0,0,.65)),url(${unsplash("1741478551868-a17b1644228d", 1400, 0.4)})` }}>
         <div>
-          <span className="guide-kicker">Gym & sports · London, ON</span>
+          <span className="guide-kicker">Gym & sports · {city.full}</span>
           <h1>Get moving</h1>
           <p>Programs to follow, real places to train, local teams to cheer for, and outdoor stuff like fishing and paddling.</p>
         </div>
@@ -53,7 +56,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
             <Link href="/map?filter=active" className="pill">On the map</Link>
           </div>
           <div className="eat-grid">
-            {shownGyms.map((a) => (
+            {shownGyms.slice(0, 300).map((a) => (
               <Link key={a.id} href={`/activity/${a.id}`} className="eat-card">
                 <span className="eat-photo"><span className="bg-photo" style={{ backgroundImage: a.media.site ? `url("${a.media.site.image}"), url("${a.media.url}")` : `url("${a.media.url}")` }} />{a.media.site && <span className="eat-credit">Photo: {a.media.site.label}</span>}<span className="eat-tag">{kindOf(a)}</span></span>
                 <span className="eat-body">
@@ -64,7 +67,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
               </Link>
             ))}
           </div>
-          <p className="muted small center" style={{ margin: 20 }}>Locations from OpenStreetMap (© OpenStreetMap contributors). City pools and arenas: see london.ca for swim and skate times.</p>
+          {shownGyms.length > 300 && <p className="muted small center" style={{ margin: 12 }}>Showing 300 of {shownGyms.length}. Pick a type above or use the map to see the rest.</p>}
+          <p className="muted small center" style={{ margin: 20 }}>{city.id === "toronto" ? "Locations from Overture Maps open data." : "Locations from OpenStreetMap (© OpenStreetMap contributors)."} City pools and arenas: see <a href={city.cityHall.url} target="_blank" rel="noopener noreferrer">{city.cityHall.label}</a> for swim and skate times.</p>
         </>
       )}
     </main>

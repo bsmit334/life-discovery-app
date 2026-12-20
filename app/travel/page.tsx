@@ -1,3 +1,4 @@
+import { currentCityId } from "@/lib/city";
 import { after } from "next/server";
 import { warmSitePhotos } from "@/lib/sitephoto";
 import Nav from "@/components/Nav";
@@ -12,7 +13,7 @@ export const dynamic = "force-dynamic";
 export default async function Page() {
   const u = await requirePageUser();
   after(() => warmSitePhotos());
-  const [all, board] = await Promise.all([allPublished(), listBoard(u.id)]);
+  const [all, board] = await Promise.all([allPublished(await currentCityId()), listBoard(u.id)]);
   const byId = new Map(all.map((a) => [a.id, a]));
   const trips: TripCard[] = all.flatMap((a) => {
     const m = a.placeKind === "trip" ? tripMeta(a.id) : undefined;
@@ -25,7 +26,7 @@ export default async function Page() {
   return (
     <main className="page">
       <Nav admin={u.role === "admin"} name={u.name} />
-      <TravelGuide trips={trips} bigTrips={bigTrips} plans={plans} />
+      <TravelGuide city={await currentCityId()} trips={trips} bigTrips={bigTrips} plans={plans} />
     </main>
   );
 }

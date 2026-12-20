@@ -1,0 +1,60 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { freshDB } from "./helpers";
+import { allPublished, getFeed, signup } from "@/lib/services";
+import { mapData } from "@/lib/social";
+import { cityOfId, inCity } from "@/lib/cities";
+import { TORONTO_COUNT, TORONTO_EATERIES, TORONTO_GYMS, TORONTO_PLACES, TORONTO_VENUES } from "@/lib/toronto";
+import { TORONTO_TRIPS } from "@/lib/toronto/trips";
+import { tripMeta } from "@/lib/trips";
+import { createEvent, listEvents } from "@/lib/cityEvents";
+
+describe("cities: London and Toronto", () => {
+  beforeEach(freshDB);
+
+  it("knows which city a listing belongs to", () => {
+    expect(cityOfId("tor_eat_abc")).toBe("toronto");
+    expect(cityOfId("ldn_boler")).toBe("london");
+    expect(cityOfId("eat_n123")).toBe("london");
+    expect(cityOfId("gd_team-fc-london")).toBe("london");
+    expect(cityOfId("act_026")).toBe("london");
+    expect(cityOfId("gd_recipe-ramen")).toBe("any");
+    expect(cityOfId("act_001")).toBe("any");
+    expect(inCity("gd_recipe-ramen", "toronto")).toBe(true);
+  });
+
+  it("Toronto data is well formed: unique tor_ ids, coordinates inside the city", () => {
+    const ids = [...TORONTO_EATERIES, ...TORONTO_GYMS, ...TORONTO_VENUES].map((x) => x.id).concat([...TORONTO_PLACES, ...TORONTO_TRIPS].map((p) => `tor_${p.key}`));
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids.length).toBe(TORONTO_COUNT);
+    for (const id of ids) expect(id.startsWith("tor_")).toBe(true);
+    for (const x of [...TORONTO_EATERIES, ...TORONTO_GYMS, ...TORONTO_VENUES]) {
+      expect(x.lat).toBeGreaterThan(43.57); expect(x.lat).toBeLessThan(43.87);
+      expect(x.lng).toBeGreaterThan(-79.65); expect(x.lng).toBeLessThan(-79.1);
+    }
+    for (const t of TORONTO_TRIPS) expect(tripMeta(`tor_${t.key}`)).toBeTruthy();
+  });
+
+  it("each city's listings, feed and map only show that city (plus shared guides)", async () => {
+    const u = await signup({ email: "c@test.dev", name: "C", password: "password1" });
+    const tor = await allPublished("toronto");
+    const ldn = await allPublished("london");
+    expect(tor.filter((a) => a.id.startsWith("tor_")).length).toBe(TORONTO_COUNT);
+    expect(tor.some((a) => cityOfId(a.id) === "london")).toBe(false);
+    expect(ldn.some((a) => a.id.startsWith("tor_"))).toBe(false);
+    expect(tor.some((a) => a.id.startsWith("gd_recipe-"))).toBe(true);
+    expect((await getFeed(u.id, "toronto")).some((r) => cityOfId(r.activity.id) === "london")).toBe(false);
+    expect((await getFeed(u.id, "london")).some((r) => r.activity.id.startsWith("tor_"))).toBe(false);
+    const torMap = await mapData(u.id, "toronto");
+    expect(torMap.places.length).toBeGreaterThan(5000);
+    expect(torMap.places.every((a) => a.id.startsWith("tor_") || cityOfId(a.id) === "any")).toBe(true);
+  });
+
+  it("events posted while browsing Toronto stay in Toronto", async () => {
+    const u = await signup({ email: "e@test.dev", name: "E", password: "password1" });
+    const day = new Date(Date.now() + 5 * 86400e3).toISOString().slice(0, 10);
+    const e = await createEvent(u.id, { title: "Queen West gallery crawl", venue: "Queen St W", startsOn: day }, "toronto");
+    expect(e.id.startsWith("tor_")).toBe(true);
+    expect((await listEvents(u.id, { city: "toronto" })).map((x) => x.id)).toContain(e.id);
+    expect((await listEvents(u.id, { city: "london" })).map((x) => x.id)).not.toContain(e.id);
+  });
+});

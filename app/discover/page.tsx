@@ -1,3 +1,4 @@
+import { currentCityId } from "@/lib/city";
 import Discover from "@/components/Discover";
 import Nav from "@/components/Nav";
 import { requirePageUser } from "@/lib/session";
@@ -14,7 +15,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
   return (
     <main className="page">
       <Nav admin={u.role === "admin"} name={u.name} />
-      <Discover recs={await getFeed(u.id)} q={sp.q ?? ""} cat={cat} accounts={sp.q ? await searchAccounts(sp.q, u.id, 12) : []} />
+      <Discover city={await currentCityId()} recs={await getFeed(u.id, await currentCityId())} q={sp.q ?? ""} cat={cat} accounts={sp.q ? await searchAccounts(sp.q, u.id, 12) : []} />
     </main>
   );
 }

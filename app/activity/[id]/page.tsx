@@ -1,3 +1,5 @@
+import { CITIES, cityOfId } from "@/lib/cities";
+import { currentCityId } from "@/lib/city";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { after } from "next/server";
@@ -43,12 +45,15 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   if (a.status === "published") await recordView(u.id, a.id);
   // Look up the place's own website photo after the page is sent, so next time it shows.
   if (a.website && !a.media.site) after(() => ensureSitePhoto(a).catch(() => {}));
-  const [feed, board, posts, related, all] = await Promise.all([getFeed(u.id), listBoard(u.id), postsForActivity(a.id, u.id), relatedPosts(a, u.id, 12), allPublished()]);
+  // A listing that belongs to a city shows that city's places; anything else uses the city being browsed.
+  const own = cityOfId(a.id);
+  const city = own === "any" ? await currentCityId() : own;
+  const [feed, board, posts, related, all] = await Promise.all([getFeed(u.id, city), listBoard(u.id), postsForActivity(a.id, u.id), relatedPosts(a, u.id, 12, city), allPublished(city)]);
   const rec = feed.find((r) => r.activity.id === a.id);
   const item = board.find((b) => b.activityId === a.id);
   const g = guideFor(a.id);
   const trip = tripMeta(a.id);
-  const places = placesFor(a, all);
+  const places = placesFor(a, all, 8, CITIES[city].name);
   const isEatery = a.placeKind === "eatery";
   const more = feed.filter((r) => r.activity.id !== a.id && (r.activity.category === a.category || r.activity.tags.some((t) => a.tags.includes(t)))).slice(0, 15);
   const shownRelated = related.filter((p) => !posts.some((q) => q.id === p.id));
@@ -79,7 +84,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           <div className="closeup-body">
             <span className="muted small">
               {CATEGORY_LABELS[a.category]}
-              {a.isDemo ? " · Demo listing (fictional)" : a.permission === "listing" ? " · Real place in London" : g ? ` · ${{ recipe: "Recipe", bigtrip: "Trip guide", skill: "Skill path", cert: "Certification", business: "Side business", workout: "Workout", team: "Local team" }[g.kind]}` : ""}
+              {a.isDemo ? " · Demo listing (fictional)" : a.permission === "listing" ? ` · Real place in ${CITIES[city].name}` : g ? ` · ${{ recipe: "Recipe", bigtrip: "Trip guide", skill: "Skill path", cert: "Certification", business: "Side business", workout: "Workout", team: "Local team" }[g.kind]}` : ""}
               {a.status !== "published" ? ` · ${a.status}` : ""}
             </span>
             <h1 className="closeup-title">{a.title}</h1>
@@ -126,7 +131,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
               <div className="facts">
                 <span className="fact">{a.costText}</span>
                 <span className="fact">{a.timeText}</span>
-                {trip && <span className="fact">{trip.driveMins < 60 ? `${trip.driveMins} min` : `${Math.floor(trip.driveMins / 60)} h ${trip.driveMins % 60 || ""}`.trim()} from London</span>}
+                {trip && <span className="fact">{trip.driveMins < 60 ? `${trip.driveMins} min` : `${Math.floor(trip.driveMins / 60)} h ${trip.driveMins % 60 || ""}`.trim()} from {CITIES[city].name}</span>}
                 {!isEatery && <span className="fact">{ENERGY[a.energy]}</span>}
                 {!isEatery && <span className="fact">{SOCIAL[a.social]}</span>}
                 {a.location && !a.address && <span className="fact">{a.location}</span>}

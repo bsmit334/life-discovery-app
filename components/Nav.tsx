@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import Icon from "./Icon";
+import CitySwitcher from "./CitySwitcher";
 
 const LINKS = [
   { href: "/home", label: "Home", icon: "home" },
@@ -42,6 +43,7 @@ export default function Nav({ admin, name = "", immersive }: { admin?: boolean; 
           <img src="/brand/lively-mark.png" alt="" className="mark" />
           <img src="/brand/lively-logo.png" alt="" className="full" />
         </Link>
+        <CitySwitcher />
         <nav className="top-links">
           {[...LINKS, ...DESKTOP_ONLY].map((l) => <Link key={l.href} href={l.href} className={active(l.href)}>{l.label}</Link>)}
           {admin && <Link href="/admin" className={active("/admin")}>Admin</Link>}

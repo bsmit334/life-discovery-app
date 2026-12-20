@@ -14,7 +14,7 @@ function weekendRange(today: string): [string, string] {
   return [dow === 6 ? today : fri, addDays(fri, 2)];
 }
 
-export default function WhatsOn({ events, today }: { events: CityEventView[]; today: string }) {
+export default function WhatsOn({ events, today, cityName = "London" }: { events: CityEventView[]; today: string; cityName?: string }) {
   const [when, setWhen] = useState<When>("all");
   const [cat, setCat] = useState<Category | "all">("all");
   const [kind, setKind] = useState<"all" | "event" | "promotion" | "class" | "going">("all");
@@ -39,7 +39,7 @@ export default function WhatsOn({ events, today }: { events: CityEventView[]; to
     <div className="stack">
       <div className="row" style={{ justifyContent: "space-between" }}>
         <div>
-          <h1 style={{ fontSize: 32, margin: 0 }}>What's on in London</h1>
+          <h1 style={{ fontSize: 32, margin: 0 }}>What's on in {cityName}</h1>
           <p className="muted" style={{ margin: "4px 0 0" }}>Concerts, comedy, games, markets, classes and deals. Updated daily, plus anything members post.</p>
         </div>
         <Link href="/events/new" className="btn primary">Post an event</Link>

@@ -24,7 +24,7 @@ export default async function Landing() {
           <Link href="/signup" className="btn primary">Get started</Link>
           <Link href="/login" className="btn">Log in</Link>
         </div>
-        <p className="muted small" style={{ marginTop: 28 }}>London, Ontario pilot · all listings are fictional demo content</p>
+        <p className="muted small" style={{ marginTop: 28 }}>London and Toronto, Ontario · photos on this page are demo content</p>
       </div>
     </main>
   );

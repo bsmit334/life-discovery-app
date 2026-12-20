@@ -80,3 +80,19 @@ fear-of-missing-out prompts or optimising for time-in-app. Success = people actu
 - Members can RSVP (going / maybe) and add their own touches to any event: tips, "go together" meetups, deals and links.
 - Same show from two sources (same day, same title) is listed once.
 - **Not done:** no scraping of social media or of sites without a published feed; no paid data services.
+
+## 19. Toronto, the second city (Dec 20, 2026, Brenden's request)
+- **One app, a city switcher.** The top bar has a London / Toronto picker. The choice is a browsing cookie
+  (`lively_city`), not an account setting, so it needs no database change and works before sign-in.
+- **City comes from the id.** Every Toronto listing and event id starts with `tor_`. London content keeps its old
+  prefixes. Recipes, workouts, career and big-trip guides and most demo ideas show in both cities
+  (`lib/cities.ts`). No migration was needed.
+- **Data source.** OpenStreetMap's bulk API (Overpass) was down and Nominatim rate-limited bulk lookups, so Toronto's
+  places to eat, gyms and venues come from **Overture Maps Foundation open data** (free, CDLA-Permissive-2.0 /
+  Apache-2.0, release 2026-12-16), filtered to City of Toronto addresses with high confidence and a website or
+  phone. Chains are left out of the food list. Each listing keeps its Overture id (`src`). Neighbourhood names are
+  Overture's neighbourhood points that have a Wikidata entry.
+- **Hand-picked places** (`lib/data/toronto/places.json`) were checked against each venue's own site and matched to
+  Overture for coordinates. Day trips from Toronto are in `lib/toronto/trips.ts` and include GO and VIA options.
+- **Events:** member posts made while browsing Toronto are Toronto events. A Toronto Ticketmaster source
+  (`src_tor_ticketmaster`) runs when TICKETMASTER_API_KEY is set.
