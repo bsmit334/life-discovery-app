@@ -1,0 +1,19 @@
+import Discover from "@/components/Discover";
+import Nav from "@/components/Nav";
+import { requirePageUser } from "@/lib/session";
+import { getFeed } from "@/lib/services";
+import { CATEGORIES, type Category } from "@/lib/types";
+
+export const dynamic = "force-dynamic";
+
+export default async function Page({ searchParams }: { searchParams: Promise<{ q?: string; cat?: string }> }) {
+  const u = await requirePageUser();
+  const sp = await searchParams;
+  const cat = (CATEGORIES as readonly string[]).includes(sp.cat ?? "") ? (sp.cat as Category) : "all";
+  return (
+    <main className="page">
+      <Nav admin={u.role === "admin"} name={u.name} />
+      <Discover recs={await getFeed(u.id)} q={sp.q ?? ""} cat={cat} />
+    </main>
+  );
+}

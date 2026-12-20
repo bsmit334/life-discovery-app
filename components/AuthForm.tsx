@@ -1,0 +1,61 @@
+"use client";
+import { useState } from "react";
+import Link from "next/link";
+import { call } from "@/lib/client";
+
+export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
+  const [form, setForm] = useState({ email: "", name: "", password: "" });
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      const r = await call<{ next: string }>(`/api/auth/${mode}`, form);
+      window.location.href = r.next;
+    } catch (err) {
+      setError((err as Error).message);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <main style={{ minHeight: "100dvh", display: "flex", alignItems: "center", justifyContent: "center", padding: 16, background: "var(--soft)" }}>
+      <div className="panel" style={{ width: "100%", maxWidth: 440, padding: "32px 28px" }}>
+      <div className="center">
+        <div className="logo" style={{ margin: "0 auto 12px" }}>F</div>
+        <h1>{mode === "signup" ? "Find your next first" : "Welcome back"}</h1>
+      </div>
+      <form onSubmit={submit} style={{ marginTop: 16 }}>
+        {mode === "signup" && (
+          <div className="field">
+            <label htmlFor="name">First name</label>
+            <input id="name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} autoComplete="given-name" />
+          </div>
+        )}
+        <div className="field">
+          <label htmlFor="email">Email</label>
+          <input id="email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} autoComplete="email" />
+        </div>
+        <div className="field">
+          <label htmlFor="password">Password</label>
+          <input id="password" type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} autoComplete={mode === "signup" ? "new-password" : "current-password"} />
+          {mode === "signup" && <p className="muted small" style={{ marginTop: 6 }}>At least 8 characters.</p>}
+        </div>
+        {error && <p className="error">{error}</p>}
+        <button className="btn primary block" disabled={busy} style={{ marginTop: 20 }}>
+          {mode === "signup" ? "Sign up" : "Log in"}
+        </button>
+      </form>
+      <p className="muted small center" style={{ marginTop: 16 }}>
+        {mode === "signup" ? <>Already have an account? <Link href="/login" style={{ fontWeight: 700, color: "var(--ink)" }}>Log in</Link></> : <>New here? <Link href="/signup" style={{ fontWeight: 700, color: "var(--ink)" }}>Create an account</Link></>}
+      </p>
+      {mode === "signup" && (
+        <p className="muted small center">We only collect your name, email and the preferences you choose to share. You can export or delete everything from your profile.</p>
+      )}
+      </div>
+    </main>
+  );
+}

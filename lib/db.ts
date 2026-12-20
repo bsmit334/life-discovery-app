@@ -1,0 +1,89 @@
+// Database access. One SQL code path, two drivers:
+//  - DATABASE_URL set (e.g. Supabase in production): node-postgres connection pool.
+//  - No DATABASE_URL (local laptop, tests): PGlite, real Postgres compiled to WASM,
+//    stored in ./data/pg (or in memory when DATA_DIR=memory). Nothing to install.
+import crypto from "node:crypto";
+import path from "node:path";
+import { SCHEMA_SQL } from "./schema";
+import { seedDatabase } from "./seed";
+
+export type Row = Record<string, any>;
+export interface Tx {
+  query<T extends Row = Row>(sql: string, params?: unknown[]): Promise<T[]>;
+}
+export interface Database extends Tx {
+  transaction<T>(fn: (tx: Tx) => Promise<T>): Promise<T>;
+  close(): Promise<void>;
+}
+
+async function connectPg(url: string): Promise<Database> {
+  const { Pool } = (await import("pg")).default;
+  const pool = new Pool({ connectionString: url, max: 3, ssl: /localhost|127\.0\.0\.1/.test(url) ? undefined : { rejectUnauthorized: false } });
+  return {
+    async query(sql, params = []) {
+      return (await pool.query(sql, params as any[])).rows;
+    },
+    async transaction(fn) {
+      const client = await pool.connect();
+      try {
+        await client.query("begin");
+        const out = await fn({ query: async (s, p = []) => (await client.query(s, p as any[])).rows });
+        await client.query("commit");
+        return out;
+      } catch (e) {
+        await client.query("rollback");
+        throw e;
+      } finally {
+        client.release();
+      }
+    },
+    close: () => pool.end(),
+  };
+}
+
+async function connectPglite(dir: string): Promise<Database> {
+  const { PGlite } = await import("@electric-sql/pglite");
+  const pg = dir === "memory" ? new PGlite() : new PGlite(dir);
+  const wrap = (q: { query: (s: string, p?: any[]) => Promise<{ rows: unknown[] }> }) => async (s: string, p: unknown[] = []) => (await q.query(s, p as any[])).rows as any[];
+  return {
+    query: wrap(pg),
+    transaction: (fn) => pg.transaction((tx) => fn({ query: wrap(tx) })),
+    close: () => pg.close(),
+  };
+}
+
+const g = globalThis as unknown as { __ldpDb?: Promise<Database> };
+
+async function open(): Promise<Database> {
+  const url = process.env.DATABASE_URL;
+  if (!url && process.env.VERCEL) throw new Error("DATABASE_URL is not set. Add it in the Vercel project settings (see DEPLOY.md).");
+  const db = url ? await connectPg(url) : await connectPglite(process.env.DATA_DIR === "memory" ? "memory" : path.resolve(/* turbopackIgnore: true */ process.env.DATA_DIR || path.join(/* turbopackIgnore: true */ process.cwd(), "data", "pg")));
+  // Locally the app creates its own tables. Online, the schema is applied once by the
+  // database owner (supabase/setup.sql) and the app connects as a limited role.
+  if (!url) for (const stmt of SCHEMA_SQL.split(";").map((s) => s.trim()).filter(Boolean)) await db.query(stmt);
+  await seedDatabase(db);
+  return db;
+}
+
+export function db(): Promise<Database> {
+  g.__ldpDb ??= open().catch((e) => {
+    g.__ldpDb = undefined;
+    throw e;
+  });
+  return g.__ldpDb;
+}
+
+/** Tests: throw away the current connection so the next db() call starts fresh. */
+export async function resetConnection() {
+  const cur = g.__ldpDb;
+  g.__ldpDb = undefined;
+  if (cur) await (await cur).close().catch(() => {});
+}
+
+export function newId(prefix: string): string {
+  return `${prefix}_${crypto.randomBytes(8).toString("hex")}`;
+}
+
+export function now(): string {
+  return new Date().toISOString();
+}

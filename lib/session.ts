@@ -1,0 +1,50 @@
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { NextResponse } from "next/server";
+import { AppError, getPreferences, userFromSession, type PublicUser } from "./services";
+
+export const SESSION_COOKIE = "ldp_session";
+
+/** Cookie options: Secure whenever the site is served over https (always, online). */
+export function cookieOptions(req: Request) {
+  const https = req.headers.get("x-forwarded-proto") === "https" || new URL(req.url).protocol === "https:";
+  return { httpOnly: true, sameSite: "lax" as const, secure: https, path: "/", maxAge: 30 * 86400 };
+}
+
+export async function currentUser(): Promise<PublicUser | null> {
+  const jar = await cookies();
+  return await userFromSession(jar.get(SESSION_COOKIE)?.value);
+}
+
+/** For pages: send logged-out users to /login and un-onboarded users to /onboarding. */
+export async function requirePageUser(opts: { allowUnonboarded?: boolean; admin?: boolean } = {}): Promise<PublicUser> {
+  const u = await currentUser();
+  if (!u) redirect("/login");
+  if (opts.admin && u.role !== "admin") redirect("/home");
+  if (!opts.allowUnonboarded && u.role !== "admin" && !(await getPreferences(u.id)).onboarded) redirect("/onboarding");
+  return u;
+}
+
+/** Wrap an API handler: resolves the user (401 if missing) and maps AppErrors to JSON. */
+export function api<C = unknown>(fn: (user: PublicUser, req: Request, ctx: C) => Promise<unknown> | unknown, opts: { public?: boolean } = {}) {
+  return async (req: Request, ctx: C) => {
+    try {
+      const user = await currentUser();
+      if (!user && !opts.public) return NextResponse.json({ error: "Please log in." }, { status: 401 });
+      const out = await fn(user as PublicUser, req, ctx);
+      return out instanceof Response ? out : NextResponse.json(out ?? { ok: true });
+    } catch (e) {
+      if (e instanceof AppError) return NextResponse.json({ error: e.message }, { status: e.status });
+      console.error(e);
+      return NextResponse.json({ error: "Something went wrong." }, { status: 500 });
+    }
+  };
+}
+
+export async function body<T = Record<string, unknown>>(req: Request): Promise<T> {
+  try {
+    return (await req.json()) as T;
+  } catch {
+    throw new AppError(400, "Invalid request body.");
+  }
+}

@@ -1,0 +1,27 @@
+# Putting the app online (free tiers)
+
+**Setup:** GitHub (code) → Vercel (website, free Hobby plan) → Supabase (Postgres database, free plan, Canada region).
+
+The database is already set up: Supabase project **life-discovery-pilot** (region ca-central-1), with tables, row-level security and a limited `app_server` login the website uses. Demo content loads automatically the first time the site starts.
+
+## One-time Vercel setup (about 5 minutes)
+1. Go to https://vercel.com/signup and choose **Continue with GitHub** (Hobby plan, free).
+2. Click **Add New… → Project**, find **life-discovery-app** and click **Import**. If it isn't listed, click "Adjust GitHub App Permissions" and give Vercel access to that repo.
+3. Open **Environment Variables** and add two:
+   | Name | Value |
+   |---|---|
+   | `DATABASE_URL` | the connection string Claude gave you (keep it private) |
+   | `ADMIN_PASSWORD` | a password you choose for the admin login `admin@demo.local` |
+4. Click **Deploy**. About 1 minute later you get a link like `life-discovery-app.vercel.app`.
+
+From then on, every change pushed to the `main` branch on GitHub goes live automatically.
+
+## Sharing with pilot testers
+Send them the link. On iPhone: open it in Safari → Share → **Add to Home Screen**. On Android: Chrome menu → **Add to Home screen** / **Install app**.
+
+## Notes and limits
+- Free Supabase projects **pause after about a week with no visits**. Restore it from the Supabase dashboard if that happens.
+- Vercel's Hobby plan is meant for personal, non-commercial projects. A free pilot is fine to start; move to Pro (US$20/month) if it turns into a business.
+- Photos come from images.unsplash.com.
+- The database password is stored only in Vercel's environment variables. If it leaks, rotate it in Supabase (SQL: `alter role app_server password '…'`) and update `DATABASE_URL` in Vercel.
+- Schema reference: `supabase/setup.sql`.

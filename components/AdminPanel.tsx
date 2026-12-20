@@ -1,0 +1,106 @@
+"use client";
+import { useState } from "react";
+import { call } from "@/lib/client";
+import { CATEGORY_LABELS, type Activity, type Report } from "@/lib/types";
+
+export default function AdminPanel({ initial }: { initial: { pending: Activity[]; activities: Activity[]; reports: Report[]; stats: Record<string, number> } }) {
+  const [data, setData] = useState(initial);
+  const [q, setQ] = useState("");
+
+  async function setStatus(id: string, status: Activity["status"]) {
+    const a = await call<Activity>("/api/admin/activity", { activityId: id, status });
+    setData((d) => ({ ...d, pending: d.pending.filter((p) => p.id !== id || status === "pending"), activities: d.activities.map((x) => (x.id === id ? a : x)) }));
+  }
+  async function saveMeta(id: string, tags: string, quality: string) {
+    const a = await call<Activity>("/api/admin/activity", { activityId: id, tags: tags.split(","), quality: Number(quality) });
+    setData((d) => ({ ...d, activities: d.activities.map((x) => (x.id === id ? a : x)), pending: d.pending.map((x) => (x.id === id ? a : x)) }));
+  }
+  async function resolve(id: string, hide: boolean) {
+    await call("/api/admin/report", { reportId: id, hide });
+    setData((d) => ({ ...d, reports: d.reports.filter((r) => r.id !== id) }));
+  }
+  const title = (id: string) => data.activities.find((a) => a.id === id)?.title ?? id;
+  const s = data.stats;
+  const list = data.activities.filter((a) => !q || (a.title + a.tags.join(" ") + a.category).toLowerCase().includes(q.toLowerCase()));
+
+  return (
+    <div className="stack">
+      <div className="panel">
+        <h2>Pilot metrics</h2>
+        <div className="stats">
+          {[
+            ["Users", s.users], ["Active this week", s.activeThisWeek], ["Feedback taps", s.feedbackEvents], ["Board saves", s.saved],
+            ["Saves → plans", `${s.savesToPlans}%`], ["Plans → tried", `${s.plansToTried}%`], ["Reflections", s.reflections], ["Categories tried", s.categoriesTried],
+            ["Businesses", s.businesses], ["Live activities", s.publishedActivities],
+          ].map(([l, v]) => <div key={l as string} className="stat"><b>{v}</b><span className="muted small">{l}</span></div>)}
+        </div>
+      </div>
+
+      <div className="panel">
+        <h2>Review queue ({data.pending.length})</h2>
+        {data.pending.length === 0 && <p className="muted">Nothing waiting.</p>}
+        {data.pending.map((a) => (
+          <div key={a.id} className="stack" style={{ marginTop: 10, padding: 16, background: "var(--soft)", borderRadius: 16 }}>
+            <h3>{a.title}</h3>
+            <div className="muted small">{[CATEGORY_LABELS[a.category], a.costText, a.timeText, a.location, `rights: ${a.permission}`].filter(Boolean).join(" · ")}</div>
+            <p>{a.summary}</p>
+            {a.bookingUrl && <a href={a.bookingUrl} target="_blank" rel="noopener noreferrer" className="small">{a.bookingUrl}</a>}
+            <MetaEditor a={a} onSave={saveMeta} />
+            <div className="row">
+              <button className="btn primary sm" onClick={() => setStatus(a.id, "published")}>Approve & publish</button>
+              <button className="btn sm" onClick={() => setStatus(a.id, "rejected")}>Reject</button>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="panel">
+        <h2>Open reports ({data.reports.length})</h2>
+        {data.reports.length === 0 && <p className="muted">No open reports.</p>}
+        {data.reports.map((r) => (
+          <div key={r.id} className="row between" style={{ padding: "8px 0", borderBottom: "1px solid var(--line)" }}>
+            <div><b>{title(r.activityId)}</b><div className="muted small">{r.reason || "(no reason given)"}</div></div>
+            <div className="row">
+              <button className="btn danger sm" onClick={() => resolve(r.id, true)}>Hide content</button>
+              <button className="btn sm" onClick={() => resolve(r.id, false)}>Dismiss</button>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="panel">
+        <div className="row between"><h2>All content ({data.activities.length})</h2><input style={{ maxWidth: 220 }} placeholder="Search…" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+        <table>
+          <thead><tr><th>Title</th><th>Category</th><th>Status</th><th>Tags · quality</th><th></th></tr></thead>
+          <tbody>
+            {list.map((a) => (
+              <tr key={a.id}>
+                <td><div className="row" style={{ flexWrap: "nowrap" }}>{a.media.url ? <img className="thumb" src={a.media.url} alt="" /> : <span className="thumb" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center" }}>{a.media.emoji}</span>}<span>{a.title}{a.isDemo && <span className="muted small"> (demo)</span>}</span></div></td>
+                <td>{CATEGORY_LABELS[a.category]}</td>
+                <td>{a.status}</td>
+                <td><MetaEditor a={a} onSave={saveMeta} compact /></td>
+                <td>
+                  {a.status === "published"
+                    ? <button className="btn sm" onClick={() => setStatus(a.id, "hidden")}>Hide</button>
+                    : <button className="btn dark sm" onClick={() => setStatus(a.id, "published")}>Publish</button>}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function MetaEditor({ a, onSave, compact }: { a: Activity; onSave: (id: string, tags: string, q: string) => void; compact?: boolean }) {
+  const [tags, setTags] = useState(a.tags.join(", "));
+  const [q, setQ] = useState(String(a.quality));
+  return (
+    <div className="row" style={{ flexWrap: compact ? "nowrap" : "wrap" }}>
+      <input value={tags} onChange={(e) => setTags(e.target.value)} placeholder="tags, comma separated" style={{ padding: "6px 10px", fontSize: 12, minWidth: 140, borderRadius: 10 }} />
+      <input value={q} onChange={(e) => setQ(e.target.value)} type="number" min={0} max={1} step={0.1} style={{ padding: "6px 8px", fontSize: 12, width: 70, borderRadius: 10 }} title="Quality 0–1" />
+      <button className="btn sm" onClick={() => onSave(a.id, tags, q)}>Save</button>
+    </div>
+  );
+}

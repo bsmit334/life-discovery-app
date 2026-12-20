@@ -1,0 +1,9 @@
+node_modules
+.next
+data/*
+!data/.gitkeep
+.vercel
+.env
+.env.local
+next-env.d.ts
+*.tsbuildinfo

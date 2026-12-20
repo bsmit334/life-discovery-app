@@ -1,0 +1,164 @@
+// Core data model. Mirrors the entities suggested in the founding brief so it can
+// move to Postgres/Supabase later with one table per type.
+
+export const CATEGORIES = [
+  "food",
+  "movement",
+  "creative",
+  "collecting",
+  "travel",
+  "learning",
+  "community",
+  "career",
+] as const;
+export type Category = (typeof CATEGORIES)[number];
+
+export const CATEGORY_LABELS: Record<Category, string> = {
+  food: "Food & cooking",
+  movement: "Movement",
+  creative: "Creative pursuits",
+  collecting: "Collecting & niche interests",
+  travel: "Travel & day trips",
+  learning: "Learning",
+  community: "Community",
+  career: "Career & ambition",
+};
+
+export type Energy = "low" | "medium" | "high";
+export type Social = "solo" | "social" | "either";
+export type Budget = "free" | "low" | "medium" | "any";
+export type TimeWindow = "evening" | "weekend" | "flexible";
+
+export type Role = "user" | "admin";
+
+export interface User {
+  id: string;
+  email: string;
+  name: string;
+  passwordHash: string;
+  role: Role;
+  createdAt: string;
+}
+
+export interface Session {
+  token: string;
+  userId: string;
+  expiresAt: string;
+}
+
+export interface Preferences {
+  userId: string;
+  onboarded: boolean;
+  interests: Category[]; // explicit picks
+  curiousAbout: string; // free text "what do you want more of"
+  typicalDay: string;
+  budget: Budget;
+  energy: Energy | "any";
+  social: Social;
+  time: TimeWindow;
+  // Learned weights from feedback, keyed by "cat:<category>" or "tag:<tag>".
+  learned: Record<string, number>;
+  updatedAt: string;
+}
+
+export type ActivityStatus = "published" | "pending" | "rejected" | "hidden";
+export type Permission = "demo" | "owned" | "licensed" | "embed-permitted";
+
+export interface Media {
+  kind: "placeholder" | "image" | "video";
+  emoji: string;
+  gradient: string; // CSS gradient for placeholder cards
+  url?: string; // grid-size image
+  large?: string; // detail-size image
+}
+
+export interface Activity {
+  id: string;
+  title: string;
+  summary: string;
+  category: Category;
+  tags: string[];
+  costTier: 0 | 1 | 2 | 3; // 0 free, 1 <$25, 2 $25-75, 3 $75+
+  costText: string;
+  timeText: string;
+  skillLevel: "beginner" | "some experience" | "any";
+  energy: Energy;
+  social: Social;
+  location?: string;
+  howToBegin: string[];
+  bookingUrl?: string;
+  media: Media;
+  sourceUrl?: string;
+  permission: Permission;
+  businessId?: string;
+  submittedBy?: string; // userId of submitter (business path)
+  status: ActivityStatus;
+  isDemo: boolean;
+  accessibility?: string;
+  quality: number; // 0..1, curator-set
+  createdAt: string;
+}
+
+export interface Business {
+  id: string;
+  name: string;
+  contactEmail: string;
+  website?: string;
+  ownerUserId?: string;
+  createdAt: string;
+}
+
+export type FeedbackAction = "interested" | "want_to_try" | "not_for_me";
+
+export interface Feedback {
+  id: string;
+  userId: string;
+  activityId: string;
+  action: FeedbackAction;
+  createdAt: string;
+}
+
+export const BOARD_STATES = ["curious", "want_to_try", "planning", "tried", "ongoing"] as const;
+export type BoardState = (typeof BOARD_STATES)[number];
+export const BOARD_STATE_LABELS: Record<BoardState, string> = {
+  curious: "Curious",
+  want_to_try: "Want to try",
+  planning: "Planning",
+  tried: "Tried",
+  ongoing: "Ongoing",
+};
+
+export interface BoardItem {
+  id: string;
+  userId: string;
+  activityId?: string;
+  title: string;
+  state: BoardState;
+  theme: string;
+  notes: string;
+  links: string[];
+  planDate?: string;
+  isPrivate: true; // boards are private by default; sharing is out of MVP scope
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Reflection {
+  id: string;
+  userId: string;
+  boardItemId?: string;
+  activityId?: string;
+  enjoyment: 1 | 2 | 3 | 4 | 5;
+  wouldDoAgain: boolean;
+  text: string;
+  createdAt: string;
+}
+
+export interface Report {
+  id: string;
+  userId: string;
+  activityId: string;
+  reason: string;
+  status: "open" | "resolved";
+  createdAt: string;
+}
