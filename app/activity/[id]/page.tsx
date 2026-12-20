@@ -4,9 +4,10 @@ import Nav from "@/components/Nav";
 import Img from "@/components/Img";
 import Icon from "@/components/Icon";
 import ActionBar from "@/components/ActionBar";
+import OutLink from "@/components/OutLink";
 import PinGrid from "@/components/PinGrid";
 import { requirePageUser } from "@/lib/session";
-import { getActivity, getFeed, listBoard } from "@/lib/services";
+import { getActivity, getFeed, listBoard, recordView } from "@/lib/services";
 import { postsForActivity } from "@/lib/social";
 import { CATEGORY_LABELS } from "@/lib/types";
 
@@ -20,6 +21,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const { id } = await params;
   const a = await getActivity(id, u.id);
   if (!a) notFound();
+  if (a.status === "published") await recordView(u.id, a.id);
   const feed = await getFeed(u.id);
   const rec = feed.find((r) => r.activity.id === a.id);
   const onBoard = (await listBoard(u.id)).some((b) => b.activityId === a.id);
@@ -59,14 +61,14 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
               <div className="place-box">
                 <div><b>📍 {a.address}</b></div>
                 <div className="row">
-                  {a.website && <a className="btn dark sm" href={a.website} target="_blank" rel="noopener noreferrer">Website ↗</a>}
-                  {a.lat != null && <a className="btn sm" href={`https://www.google.com/maps/dir/?api=1&destination=${a.lat},${a.lng}`} target="_blank" rel="noopener noreferrer">Directions ↗</a>}
+                  {a.website && <OutLink activityId={a.id} className="btn dark sm" href={a.website}>Website ↗</OutLink>}
+                  {a.lat != null && <OutLink activityId={a.id} className="btn sm" href={`https://www.google.com/maps/dir/?api=1&destination=${a.lat},${a.lng}`}>Directions ↗</OutLink>}
                   {a.lat != null && <Link className="btn sm" href={`/map?place=${a.id}`}>See on map</Link>}
                 </div>
                 <p className="muted small" style={{ margin: 0 }}>Check the website for current hours and prices.</p>
               </div>
             )}
-            {a.bookingUrl && !a.address && <a className="btn" href={a.bookingUrl} target="_blank" rel="noopener noreferrer">Booking & details ↗</a>}
+            {a.bookingUrl && !a.address && <OutLink activityId={a.id} className="btn" href={a.bookingUrl}>Booking & details ↗</OutLink>}
             {posts.length > 0 && (
               <div>
                 <h3>Posts here</h3>

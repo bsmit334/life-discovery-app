@@ -3,7 +3,8 @@
 import crypto from "node:crypto";
 import { db, newId, now, type Tx } from "./db";
 import { hashPassword, verifyPassword } from "./password";
-import { buildFeed, defaultPreferences, learnFromFeedback, learnFromReflection } from "./recommend";
+import { buildFeed, defaultPreferences, learnFromFeedback, learnFromReflection, learnFromSignal, type Signal } from "./recommend";
+import { feedHistory, track, trackFromClient, viewedBefore, type EventType } from "./analytics";
 import {
   insertActivity, insertBoard, insertBusiness, insertUser, savePrefsRow, toActivity, toBoard, toBusiness, toFeedback,
   toPrefs, toReflection, toReport, toUser, updateBoardRow,
@@ -108,6 +109,8 @@ export async function resetLearning(userId: string) {
     await savePrefsRow(tx, p);
     await tx.query("delete from feedback where user_id = $1", [userId]);
   });
+  // Also forget what they've been shown, so nothing carries over into the fresh start.
+  await (await db()).query("delete from events where user_id = $1", [userId]).catch(() => {});
 }
 
 // ---------- feed & feedback ----------
@@ -118,13 +121,51 @@ export async function allPublished(): Promise<Activity[]> {
 
 export async function getFeed(userId: string) {
   const d = await db();
-  const [activities, prefs, feedback, board] = await Promise.all([
+  const [activities, prefs, feedback, board, history] = await Promise.all([
     allPublished(),
     prefsFor(d, userId),
     d.query("select * from feedback where user_id = $1", [userId]).then((r) => r.map(toFeedback)),
     d.query("select * from board_items where user_id = $1", [userId]).then((r) => r.map(toBoard)),
+    feedHistory(userId),
   ]);
-  return buildFeed({ activities, prefs, feedback, board, seed: userId + new Date().toISOString().slice(0, 10) });
+  return buildFeed({ activities, prefs, feedback, board, ...history, seed: userId + new Date().toISOString().slice(0, 10) });
+}
+
+/** Teach the recommender from an implicit signal (opened, saved, planned, tapped a link). */
+async function learnSignal(userId: string, activityId: string, signal: Signal) {
+  await (await db()).transaction(async (tx) => {
+    const [row] = await tx.query("select * from activities where id = $1", [activityId]);
+    if (!row) return;
+    const p = await prefsFor(tx, userId);
+    learnFromSignal(p, toActivity(row), signal);
+    await savePrefsRow(tx, p);
+  });
+}
+
+/** Someone opened an activity's page. Only the first open nudges their recommendations. */
+export async function recordView(userId: string, activityId: string) {
+  if (!(await viewedBefore(userId, activityId))) await learnSignal(userId, activityId, "view");
+  await track(userId, { type: "view", activityId });
+}
+
+/** Events sent from the browser: cards shown in the feed, and taps on website/booking links. */
+export async function recordClientEvents(userId: string, events: unknown) {
+  const res = await trackFromClient(userId, events);
+  const outbound = new Set(
+    (Array.isArray(events) ? events : []).filter((e) => e?.type === "outbound" && typeof e.activityId === "string").map((e) => e.activityId as string),
+  );
+  if (outbound.size) {
+    const live = new Set((await (await db()).query("select id from activities where id = any($1::text[]) and status = 'published'", [[...outbound]])).map((r) => r.id));
+    for (const id of live) await learnSignal(userId, id, "outbound");
+  }
+  return res;
+}
+
+/** Map a Life Board state to the analytics event and learning signal it represents. */
+function boardSignal(state: BoardState): { event: EventType; signal?: Signal } {
+  if (state === "planning") return { event: "plan", signal: "plan" };
+  if (state === "tried" || state === "ongoing") return { event: "tried" };
+  return { event: "save", signal: "save" };
 }
 
 export async function getActivity(activityId: string, viewerId?: string): Promise<Activity | null> {
@@ -150,7 +191,7 @@ const ACTIONS: FeedbackAction[] = ["interested", "want_to_try", "not_for_me"];
 
 export async function recordFeedback(userId: string, activityId: string, action: FeedbackAction) {
   if (!ACTIONS.includes(action)) throw new AppError(400, "Unknown action.");
-  return (await db()).transaction(async (tx) => {
+  const out = await (await db()).transaction(async (tx) => {
     const a = await publishedActivity(tx, activityId);
     await tx.query("insert into feedback (id,user_id,activity_id,action,created_at) values ($1,$2,$3,$4,$5)", [newId("fb"), userId, activityId, action, now()]);
     const p = await prefsFor(tx, userId);
@@ -160,6 +201,8 @@ export async function recordFeedback(userId: string, activityId: string, action:
     if (action === "want_to_try") boardItem = await upsertBoard(tx, userId, a, "want_to_try");
     return { ok: true, boardItem };
   });
+  await track(userId, { type: action, activityId });
+  return out;
 }
 
 // ---------- life board ----------
@@ -183,7 +226,11 @@ async function upsertBoard(tx: Tx, userId: string, a: Activity, state: BoardStat
 
 export async function saveToBoard(userId: string, activityId: string, state: BoardState = "curious") {
   if (!BOARD_STATES.includes(state)) throw new AppError(400, "Unknown state.");
-  return (await db()).transaction(async (tx) => upsertBoard(tx, userId, await publishedActivity(tx, activityId), state));
+  const item = await (await db()).transaction(async (tx) => upsertBoard(tx, userId, await publishedActivity(tx, activityId), state));
+  const { event, signal } = boardSignal(state);
+  if (signal) await learnSignal(userId, activityId, signal);
+  await track(userId, { type: event, activityId });
+  return item;
 }
 
 export async function addCustomBoardItem(userId: string, input: { title: string; theme?: string; notes?: string; state?: BoardState }) {
@@ -215,8 +262,10 @@ export async function updateBoardItem(
   itemId: string,
   patch: Partial<Pick<BoardItem, "state" | "theme" | "notes" | "links" | "planDate" | "title">>,
 ) {
-  return (await db()).transaction(async (tx) => {
+  let changed: BoardState | undefined;
+  const updated = await (await db()).transaction(async (tx) => {
     const item = await ownedItem(tx, userId, itemId);
+    if (patch.state && patch.state !== item.state) changed = patch.state;
     if (patch.state) {
       if (!BOARD_STATES.includes(patch.state)) throw new AppError(400, "Unknown state.");
       item.state = patch.state;
@@ -230,6 +279,12 @@ export async function updateBoardItem(
     await updateBoardRow(tx, item);
     return item;
   });
+  if (changed && updated.activityId) {
+    const { event, signal } = boardSignal(changed);
+    if (signal && signal !== "save") await learnSignal(userId, updated.activityId, signal);
+    await track(userId, { type: event, activityId: updated.activityId });
+  }
+  return updated;
 }
 
 export async function deleteBoardItem(userId: string, itemId: string) {
@@ -251,7 +306,7 @@ export async function addReflection(
 ): Promise<{ reflection: Reflection; showSupport: boolean }> {
   const enjoyment = Math.round(Number(input.enjoyment));
   if (!(enjoyment >= 1 && enjoyment <= 5)) throw new AppError(400, "Enjoyment must be 1 to 5.");
-  return (await db()).transaction(async (tx) => {
+  const out = await (await db()).transaction(async (tx) => {
     let activityId: string | undefined;
     if (input.boardItemId) {
       const item = await ownedItem(tx, userId, input.boardItemId);
@@ -278,6 +333,8 @@ export async function addReflection(
     }
     return { reflection, showSupport: DISTRESS.test(reflection.text) };
   });
+  if (out.reflection.activityId) await track(userId, { type: "reflect", activityId: out.reflection.activityId });
+  return out;
 }
 
 export async function listReflections(userId: string): Promise<Reflection[]> {
@@ -314,6 +371,7 @@ export async function exportMyData(userId: string) {
     posts: await q("posts"),
     following: (await d.query("select u.username from follows f join users u on u.id = f.followee_id where f.follower_id = $1", [userId])).map((r) => r.username),
     likedPosts: (await q("post_likes")).map((r) => r.post_id),
+    activityLog: await q("events").then((rows) => rows.map((r) => ({ type: r.type, activityId: r.activity_id, slot: r.slot, at: r.created_at }))).catch(() => []),
   };
 }
 
