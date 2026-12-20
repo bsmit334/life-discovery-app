@@ -128,7 +128,8 @@ export async function getFeed(userId: string) {
     d.query("select * from board_items where user_id = $1", [userId]).then((r) => r.map(toBoard)),
     feedHistory(userId),
   ]);
-  return buildFeed({ activities, prefs, feedback, board, ...history, seed: userId + new Date().toISOString().slice(0, 10) });
+  const day = new Date().toISOString().slice(0, 10);
+  return buildFeed({ activities: feedPool(activities, userId + day), prefs, feedback, board, ...history, seed: userId + day });
 }
 
 /** Teach the recommender from an implicit signal (opened, saved, planned, tapped a link). */
@@ -166,6 +167,17 @@ function boardSignal(state: BoardState): { event: EventType; signal?: Signal } {
   if (state === "planning") return { event: "plan", signal: "plan" };
   if (state === "tried" || state === "ongoing") return { event: "tried" };
   return { event: "save", signal: "save" };
+}
+
+/**
+ * The places-to-eat directory has ~900 entries; showing them all would bury everything else.
+ * The feed gets a small daily sample of local (non-chain) spots; the Food page has the rest.
+ */
+function feedPool(all: Activity[], seed: string, eateries = 10) {
+  const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
+  const eat = all.filter((a) => a.placeKind === "eatery" && a.tags.includes("local")).sort((x, y) => hash(seed + x.id) - hash(seed + y.id)).slice(0, eateries);
+  const gyms = all.filter((a) => a.placeKind === "gym" && a.tags.includes("local")).sort((x, y) => hash(seed + x.id) - hash(seed + y.id)).slice(0, 3);
+  return [...all.filter((a) => a.placeKind !== "eatery" && a.placeKind !== "gym"), ...eat, ...gyms];
 }
 
 export async function getActivity(activityId: string, viewerId?: string): Promise<Activity | null> {

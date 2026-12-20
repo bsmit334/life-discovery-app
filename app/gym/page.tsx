@@ -1,0 +1,69 @@
+import Link from "next/link";
+import Nav from "@/components/Nav";
+import GuideCards from "@/components/GuideCards";
+import { requirePageUser } from "@/lib/session";
+import { allPublished } from "@/lib/services";
+import { unsplash } from "@/lib/photos";
+
+export const dynamic = "force-dynamic";
+
+const TABS = [
+  { id: "workouts", label: "🏋️ Workouts" },
+  { id: "places", label: "📍 Gyms, pools & rinks" },
+  { id: "teams", label: "🏟️ Teams to watch" },
+  { id: "outdoors", label: "🎣 Outdoors" },
+] as const;
+
+export default async function Page({ searchParams }: { searchParams: Promise<{ tab?: string; kind?: string }> }) {
+  const u = await requirePageUser();
+  const sp = await searchParams;
+  const tab = TABS.some((t) => t.id === sp.tab) ? sp.tab! : "workouts";
+  const all = await allPublished();
+  const workouts = all.filter((a) => a.id.startsWith("gd_workout-"));
+  const outdoors = all.filter((a) => a.id.startsWith("gd_outdoor-") || ["ldn_boler", "ldn_tvp"].includes(a.id) || a.tags.includes("skating"));
+  const teams = all.filter((a) => a.id.startsWith("gd_team-") || a.id === "ldn_london-knights" || a.id === "ldn_london-majors");
+  const gyms = all.filter((a) => a.placeKind === "gym" || a.placeKind === "court" || a.tags.includes("bouldering") || a.tags.includes("climbing"));
+  const kinds = ["Gym", "Pool", "Arena & rink", "Rec centre", "Yoga studio", "Courts", "Climbing"];
+  const kindOf = (a: (typeof all)[number]) => (a.placeKind === "gym" ? a.costText : a.placeKind === "court" ? "Courts" : "Climbing");
+  const shownGyms = sp.kind ? gyms.filter((a) => kindOf(a) === sp.kind) : gyms;
+  return (
+    <main className="page">
+      <Nav admin={u.role === "admin"} name={u.name} />
+      <section className="guide-hero" style={{ backgroundImage: `linear-gradient(180deg,rgba(0,0,0,.15),rgba(0,0,0,.65)),url(${unsplash("1741478551868-a17b1644228d", 1400, 0.4)})` }}>
+        <div>
+          <span className="guide-kicker">Gym & sports · London, ON</span>
+          <h1>Get moving</h1>
+          <p>Programs to follow, real places to train, local teams to cheer for, and outdoor stuff like fishing and paddling.</p>
+        </div>
+      </section>
+      <div className="tabs">
+        {TABS.map((t) => <Link key={t.id} href={`/gym?tab=${t.id}`} className={tab === t.id ? "on" : ""}>{t.label}</Link>)}
+      </div>
+      {tab === "workouts" && <GuideCards items={workouts} meta={(a) => a.timeText} />}
+      {tab === "outdoors" && <GuideCards items={outdoors} meta={(a) => a.costText} />}
+      {tab === "teams" && <GuideCards items={teams} meta={(a) => a.timeText} />}
+      {tab === "places" && (
+        <>
+          <div className="pills">
+            <Link href="/gym?tab=places" className={`pill ${!sp.kind ? "on" : ""}`}>All ({gyms.length})</Link>
+            {kinds.map((k) => <Link key={k} href={`/gym?tab=places&kind=${encodeURIComponent(k)}`} className={`pill ${sp.kind === k ? "on" : ""}`}>{k}</Link>)}
+            <Link href="/map?filter=active" className="pill">🗺️ On the map</Link>
+          </div>
+          <div className="eat-grid">
+            {shownGyms.map((a) => (
+              <Link key={a.id} href={`/activity/${a.id}`} className="eat-card">
+                <span className="eat-photo"><img src={a.media.url} alt="" loading="lazy" /><span className="eat-tag">{kindOf(a)}</span></span>
+                <span className="eat-body">
+                  <b className="ellipsis">{a.title}</b>
+                  <span className="small ellipsis">{a.address}</span>
+                  {a.website && <span className="muted small ellipsis">{a.website.replace(/^https?:\/\/(www\.)?/, "")}</span>}
+                </span>
+              </Link>
+            ))}
+          </div>
+          <p className="muted small center" style={{ margin: 20 }}>Locations from OpenStreetMap (© OpenStreetMap contributors). City pools and arenas: see london.ca for swim and skate times.</p>
+        </>
+      )}
+    </main>
+  );
+}

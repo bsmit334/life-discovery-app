@@ -61,6 +61,27 @@ export async function insertActivity(tx: Tx, a: Activity) {
   );
 }
 
+/** Inserts many activities at once (much faster than one by one over a network connection). */
+export async function insertActivities(tx: Tx, list: Activity[], chunk = 100) {
+  for (let i = 0; i < list.length; i += chunk) {
+    const rows = list.slice(i, i + chunk);
+    const params: unknown[] = [];
+    const values = rows.map((a) => {
+      const b = params.length;
+      params.push(a.id, a.title, a.summary, a.category, json(a.tags), a.costTier, a.costText, a.timeText, a.skillLevel, a.energy, a.social, a.location ?? null, json(a.howToBegin),
+        a.bookingUrl ?? null, json(a.media), a.sourceUrl ?? null, a.permission, a.businessId ?? null, a.submittedBy ?? null, a.status, a.isDemo, a.accessibility ?? null, a.quality, a.createdAt,
+        a.address ?? null, a.lat ?? null, a.lng ?? null, a.website ?? null, a.placeKind ?? null);
+      const cast: Record<number, string> = { 5: "::jsonb", 13: "::jsonb", 15: "::jsonb" };
+      return "(" + Array.from({ length: 29 }, (_, k) => `$${b + k + 1}${cast[k + 1] ?? ""}`).join(",") + ")";
+    });
+    await tx.query(
+      `insert into activities (id,title,summary,category,tags,cost_tier,cost_text,time_text,skill_level,energy,social,location,how_to_begin,booking_url,media,source_url,permission,business_id,submitted_by,status,is_demo,accessibility,quality,created_at,address,lat,lng,website,place_kind)
+       values ${values.join(",")} on conflict (id) do nothing`,
+      params,
+    );
+  }
+}
+
 export async function savePrefsRow(tx: Tx, p: Preferences) {
   await tx.query(
     `insert into preferences (user_id,onboarded,interests,curious_about,typical_day,budget,energy,social,time_window,learned,updated_at)

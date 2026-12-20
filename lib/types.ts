@@ -99,7 +99,7 @@ export interface Preferences {
 
 export type ActivityStatus = "published" | "pending" | "rejected" | "hidden";
 export type Permission = "demo" | "owned" | "licensed" | "embed-permitted" | "listing";
-export type PlaceKind = "venue" | "court" | "park" | "club" | "trip";
+export type PlaceKind = "venue" | "court" | "park" | "club" | "trip" | "eatery" | "gym";
 
 export interface Media {
   kind: "placeholder" | "image" | "video";

@@ -1,0 +1,54 @@
+import { unsplash } from "../photos";
+import type { Activity } from "../types";
+import { BIG_TRIPS } from "./travel";
+import { RECIPES } from "./recipes";
+import { CAREER_GUIDES } from "./career";
+import { WORKOUTS } from "./gym";
+import { OUTDOORS, TEAMS } from "./teams";
+import type { Guide } from "./types";
+
+export const ALL_GUIDES: Guide[] = [...BIG_TRIPS, ...RECIPES, ...CAREER_GUIDES, ...WORKOUTS, ...OUTDOORS, ...TEAMS];
+const BY_ID = new Map(ALL_GUIDES.map((g) => [g.id, g]));
+export const guideFor = (id: string) => BY_ID.get(id);
+
+const GRADIENT: Record<string, string> = {
+  food: "linear-gradient(160deg,#ff9a62,#ff5e62)",
+  travel: "linear-gradient(160deg,#4facfe,#00c9a7)",
+  career: "linear-gradient(160deg,#667eea,#764ba2)",
+  learning: "linear-gradient(160deg,#f6d365,#fda085)",
+  movement: "linear-gradient(160deg,#43e97b,#38f9d7)",
+  community: "linear-gradient(160deg,#fa709a,#fee140)",
+};
+const EMOJI: Record<string, string> = { recipe: "🍳", bigtrip: "✈️", skill: "🧠", cert: "📜", business: "💡", workout: "🏋️", team: "🏟️" };
+
+export function guideActivities(): Activity[] {
+  const createdAt = new Date().toISOString();
+  return ALL_GUIDES.map((g) => ({
+    id: g.id,
+    title: g.title,
+    summary: g.summary,
+    category: g.category,
+    tags: g.tags,
+    costTier: g.costTier,
+    costText: g.costText,
+    timeText: g.timeText,
+    skillLevel: "beginner",
+    energy: g.energy,
+    social: g.social,
+    location: g.address,
+    howToBegin: g.steps,
+    bookingUrl: g.website ?? g.links[0]?.url,
+    media: { kind: "image", emoji: EMOJI[g.kind] ?? "✨", gradient: GRADIENT[g.category] ?? GRADIENT.travel, url: unsplash(g.photos[0], 600, 1.3), large: unsplash(g.photos[0], 1100) },
+    sourceUrl: g.links[0]?.url,
+    permission: "owned",
+    status: "published",
+    isDemo: false,
+    quality: 0.8,
+    createdAt,
+    address: g.address,
+    lat: g.lat,
+    lng: g.lng,
+    website: g.website,
+    placeKind: g.lat != null ? "venue" : undefined,
+  }));
+}

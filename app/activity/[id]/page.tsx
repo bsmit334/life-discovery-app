@@ -6,15 +6,31 @@ import Icon from "@/components/Icon";
 import ActionBar from "@/components/ActionBar";
 import OutLink from "@/components/OutLink";
 import PinGrid from "@/components/PinGrid";
+import PlanButton from "@/components/PlanButton";
 import { requirePageUser } from "@/lib/session";
-import { getActivity, getFeed, listBoard, recordView } from "@/lib/services";
-import { postsForActivity } from "@/lib/social";
-import { CATEGORY_LABELS } from "@/lib/types";
+import { allPublished, getActivity, getFeed, listBoard, recordView } from "@/lib/services";
+import { postsForActivity, relatedPosts } from "@/lib/social";
+import { guideFor } from "@/lib/guides";
+import { placesFor } from "@/lib/related";
+import { mapsSearch } from "@/lib/eateries";
+import { tripMeta } from "@/lib/trips";
+import { fmtKm } from "@/lib/geo";
+import { unsplash } from "@/lib/photos";
+import { CATEGORY_LABELS, type PostView } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
 const ENERGY = { low: "Low energy", medium: "Medium energy", high: "High energy" };
 const SOCIAL = { solo: "Solo", social: "Social", either: "Solo or social" };
+
+function PostTile({ p }: { p: PostView }) {
+  return (
+    <Link href={`/p/${p.id}`} className="tile" aria-label={`Post by ${p.author.username}`}>
+      {p.mediaKind === "video" ? <video src={`${p.mediaUrl}#t=0.1`} muted playsInline preload="metadata" /> : <img src={p.mediaUrl.replace(/w=\d+/, "w=300")} alt="" loading="lazy" />}
+      {p.mediaKind === "video" && <span className="tile-play">▶</span>}
+    </Link>
+  );
+}
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const u = await requirePageUser();
@@ -22,11 +38,15 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const a = await getActivity(id, u.id);
   if (!a) notFound();
   if (a.status === "published") await recordView(u.id, a.id);
-  const feed = await getFeed(u.id);
+  const [feed, board, posts, related, all] = await Promise.all([getFeed(u.id), listBoard(u.id), postsForActivity(a.id, u.id), relatedPosts(a, u.id, 12), allPublished()]);
   const rec = feed.find((r) => r.activity.id === a.id);
-  const onBoard = (await listBoard(u.id)).some((b) => b.activityId === a.id);
-  const posts = await postsForActivity(a.id, u.id);
+  const item = board.find((b) => b.activityId === a.id);
+  const g = guideFor(a.id);
+  const trip = tripMeta(a.id);
+  const places = placesFor(a, all);
+  const isEatery = a.placeKind === "eatery";
   const more = feed.filter((r) => r.activity.id !== a.id && (r.activity.category === a.category || r.activity.tags.some((t) => a.tags.includes(t)))).slice(0, 15);
+  const shownRelated = related.filter((p) => !posts.some((q) => q.id === p.id));
 
   return (
     <main className="page">
@@ -38,59 +58,119 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           <div className="closeup-body">
             <span className="muted small">
               {CATEGORY_LABELS[a.category]}
-              {a.isDemo ? " · Demo listing (fictional)" : a.permission === "listing" ? " · Real place in London" : ""}
+              {a.isDemo ? " · Demo listing (fictional)" : a.permission === "listing" ? " · Real place in London" : g ? ` · ${{ recipe: "Recipe", bigtrip: "Trip guide", skill: "Skill path", cert: "Certification", business: "Side business", workout: "Workout", team: "Local team" }[g.kind]}` : ""}
               {a.status !== "published" ? ` · ${a.status}` : ""}
             </span>
             <h1 style={{ fontSize: 32 }}>{a.title}</h1>
             <p style={{ fontSize: 16 }}>{a.summary}</p>
             {rec && <div className="why-box"><b>Why you're seeing this:</b> {rec.reasons.join(" · ")}</div>}
-            <div className="facts">
-              <span className="fact">{a.costText}</span>
-              <span className="fact">{a.timeText}</span>
-              <span className="fact">{ENERGY[a.energy]}</span>
-              <span className="fact">{SOCIAL[a.social]}</span>
-              <span className="fact">Skill: {a.skillLevel}</span>
-              {a.location && !a.address && <span className="fact">{a.location}</span>}
-            </div>
-            <div>
-              <h3>How to begin</h3>
-              <ol className="steps">{a.howToBegin.map((s) => <li key={s}>{s}</li>)}</ol>
-            </div>
-            {a.accessibility && <p className="small"><b>Accessibility:</b> {a.accessibility}</p>}
+            {g ? (
+              <dl className="guide-facts">
+                {g.facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+              </dl>
+            ) : (
+              <div className="facts">
+                <span className="fact">{a.costText}</span>
+                <span className="fact">{a.timeText}</span>
+                {trip && <span className="fact">🚗 {trip.driveMins < 60 ? `${trip.driveMins} min` : `${Math.floor(trip.driveMins / 60)} h ${trip.driveMins % 60 || ""}`.trim()} from London</span>}
+                {!isEatery && <span className="fact">{ENERGY[a.energy]}</span>}
+                {!isEatery && <span className="fact">{SOCIAL[a.social]}</span>}
+                {a.location && !a.address && <span className="fact">{a.location}</span>}
+              </div>
+            )}
             {a.address && (
               <div className="place-box">
                 <div><b>📍 {a.address}</b></div>
                 <div className="row">
                   {a.website && <OutLink activityId={a.id} className="btn dark sm" href={a.website}>Website ↗</OutLink>}
+                  {isEatery && <OutLink activityId={a.id} className="btn sm" href={mapsSearch({ name: a.title, address: a.address })}>Menu & reviews ↗</OutLink>}
                   {a.lat != null && <OutLink activityId={a.id} className="btn sm" href={`https://www.google.com/maps/dir/?api=1&destination=${a.lat},${a.lng}`}>Directions ↗</OutLink>}
                   {a.lat != null && <Link className="btn sm" href={`/map?place=${a.id}`}>See on map</Link>}
                 </div>
                 <p className="muted small" style={{ margin: 0 }}>Check the website for current hours and prices.</p>
               </div>
             )}
-            {a.bookingUrl && !a.address && <OutLink activityId={a.id} className="btn" href={a.bookingUrl}>Booking & details ↗</OutLink>}
-            {posts.length > 0 && (
-              <div>
-                <h3>Posts here</h3>
-                <div className="post-strip">
-                  {posts.map((p) => (
-                    <Link key={p.id} href={`/p/${p.id}`} className="tile" aria-label={`Post by ${p.author.username}`}>
-                      {p.mediaKind === "video" ? <video src={`${p.mediaUrl}#t=0.1`} muted playsInline preload="metadata" /> : <img src={p.mediaUrl.replace(/w=\d+/, "w=300")} alt="" loading="lazy" />}
-                    </Link>
-                  ))}
+            <div style={{ flex: 1 }} />
+            <ActionBar activityId={a.id} onBoard={!!item} />
+            {(a.category === "travel" || g?.kind === "team" || g?.kind === "recipe" || a.placeKind) && <PlanButton activityId={a.id} planDate={item?.planDate} label={g?.kind === "recipe" ? "📅 Pick a night to cook it" : "📅 Plan a date"} />}
+            {a.isDemo && <p className="muted small" style={{ margin: 0 }}>Demo listing: prices, times and links are illustrative. Photo via Unsplash.</p>}
+            {a.permission === "listing" && <p className="muted small" style={{ margin: 0 }}>Illustrative photo via Unsplash. Location © OpenStreetMap contributors.</p>}
+            {g && <p className="muted small" style={{ margin: 0 }}>{g.photoNote ?? "Photo via Unsplash."} Check official sites for current prices and rules.</p>}
+          </div>
+        </article>
+
+        {g && (
+          <section className="guide-body">
+            {g.photos.length > 1 && (
+              <div className="guide-gallery">
+                {g.photos.slice(1).map((p) => <img key={p} src={unsplash(p, 700, 0.66)} alt="" loading="lazy" />)}
+              </div>
+            )}
+            {g.sections.map((s) => (
+              <div key={s.heading} className="guide-section">
+                <h2>{s.heading}</h2>
+                {s.text && <p>{s.text}</p>}
+                {s.items && (s.ordered ? <ol className="steps">{s.items.map((x) => <li key={x}>{x}</li>)}</ol> : <ul className="guide-list">{s.items.map((x) => <li key={x}>{x}</li>)}</ul>)}
+              </div>
+            ))}
+            {g.links.length > 0 && (
+              <div className="guide-section">
+                <h2>Official links</h2>
+                <div className="link-list">
+                  {g.links.map((l) => <a key={l.url} href={l.url} target="_blank" rel="noopener noreferrer">{l.label} ↗</a>)}
                 </div>
               </div>
             )}
-            <div style={{ flex: 1 }} />
-            <ActionBar activityId={a.id} onBoard={onBoard} />
-            {a.isDemo && <p className="muted small" style={{ margin: 0 }}>Demo listing: prices, times and links are illustrative. Photo via Unsplash.</p>}
-            {a.permission === "listing" && <p className="muted small" style={{ margin: 0 }}>Illustrative photo via Unsplash. Location © OpenStreetMap contributors.</p>}
-          </div>
-        </article>
+          </section>
+        )}
+
+        {(posts.length > 0 || shownRelated.length > 0) && (
+          <section className="detail-section">
+            {posts.length > 0 && (
+              <>
+                <h2 className="section-title">🎬 Posts from here</h2>
+                <div className="post-strip">{posts.map((p) => <PostTile key={p.id} p={p} />)}</div>
+              </>
+            )}
+            {shownRelated.length > 0 && (
+              <>
+                <h2 className="section-title">🎬 Videos and posts like this</h2>
+                <div className="post-strip">{shownRelated.map((p) => <PostTile key={p.id} p={p} />)}</div>
+              </>
+            )}
+            <Link href="/reels" className="linkish small">Watch more in Reels →</Link>
+          </section>
+        )}
+
+        {places && (
+          <section className="detail-section">
+            <h2 className="section-title">📍 {places.heading}</h2>
+            <div className="place-row">
+              {places.places.map((p) => (
+                <Link key={p.id} href={`/activity/${p.id}`} className="place-chip">
+                  {p.photo && <img src={p.photo} alt="" loading="lazy" />}
+                  <span>
+                    <b className="ellipsis">{p.title}</b>
+                    <span className="muted small ellipsis">{p.distance != null ? `${fmtKm(p.distance)} · ` : ""}{p.sub}</span>
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {!g && a.howToBegin.length > 0 && (
+          <section className="detail-section">
+            <h2 className="section-title">✅ How to begin</h2>
+            <ol className="steps">{a.howToBegin.map((s) => <li key={s}>{s}</li>)}</ol>
+            {a.accessibility && <p className="small"><b>Accessibility:</b> {a.accessibility}</p>}
+            {a.bookingUrl && !a.address && <OutLink activityId={a.id} className="btn" href={a.bookingUrl}>Booking & details ↗</OutLink>}
+          </section>
+        )}
       </div>
       {more.length > 0 && (
         <>
-          <h2 className="section-title center">More like this</h2>
+          <h2 className="section-title center">✨ Similar ideas</h2>
           <PinGrid recs={more} />
         </>
       )}

@@ -2,7 +2,11 @@
 // isDemo: true. Prices, times and links are illustrative, not real offers.
 import type { Activity, Business, Category, Energy, Social, User } from "./types";
 import type { Database } from "./db";
-import { insertActivity, insertBusiness, insertUser } from "./repo";
+import { insertActivities, insertActivity, insertBusiness, insertUser } from "./repo";
+import { eateryActivities, EATERIES } from "./eateries";
+import { gymActivities, GYMS } from "./gyms";
+import { ALL_GUIDES, guideActivities } from "./guides";
+import { DAY_TRIPS, TRIP_PHOTO_FIX } from "./trips";
 import { hashPassword } from "./password";
 import { unsplash } from "./photos";
 import { assignUsername } from "./social";
@@ -220,6 +224,7 @@ export async function seedDatabase(db: Database) {
 /** Things added after launch: demo social content, and usernames for older accounts. */
 async function seedExtras(db: Database) {
   await seedLondon(db);
+  await seedEateries(db);
   await seedSocial(db);
   for (const u of await db.query("select id, name from users where username is null")) {
     await db.transaction((tx) => assignUsername(tx, u.id, u.name)).catch(() => {});
@@ -328,7 +333,7 @@ export async function seedSocial(db: Database) {
 
 export function londonActivities(): Activity[] {
   const createdAt = new Date().toISOString();
-  return LONDON_PLACES.map((p) => {
+  return [...LONDON_PLACES, ...DAY_TRIPS].map((p) => {
     const id = p.photo?.startsWith("@") ? PHOTO_IDS[Number(p.photo.slice(1)) - 1] : p.photo;
     return {
       id: `ldn_${p.key}`,
@@ -365,12 +370,32 @@ const KIND_EMOJI: Record<string, string> = { court: "🏀", park: "🌳", trip: 
 /** Adds any real places not yet in the database. The first time, it also retires the fictional duplicates. */
 export async function seedLondon(db: Database) {
   const [{ n }] = await db.query<{ n: number }>("select count(*)::int as n from activities where id like 'ldn\\_%'");
-  if (n >= LONDON_PLACES.length) return;
+  if (n >= LONDON_PLACES.length + DAY_TRIPS.length) return;
   await db.transaction(async (tx) => {
-    for (const a of londonActivities()) await insertActivity(tx, a); // "on conflict do nothing"
+    await insertActivities(tx, londonActivities()); // "on conflict do nothing"
+    for (const [id, photo] of Object.entries(TRIP_PHOTO_FIX)) {
+      await tx.query("update activities set media = jsonb_set(jsonb_set(media, '{url}', to_jsonb($2::text)), '{large}', to_jsonb($3::text)) where id = $1", [id, unsplash(photo, 600, 1.25), unsplash(photo, 1100)]);
+    }
     if (n === 0) {
       await tx.query("update activities set status = 'hidden' where id = any($1) and is_demo and status = 'published'", [SUPERSEDED_DEMO]);
       for (const [post, act] of Object.entries(RELINK_DEMO_POSTS)) await tx.query("update posts set activity_id = $2 where id = $1", [post, act]);
     }
   }).catch((e) => console.error("seedLondon", e));
+}
+
+/**
+ * Adds directory content that is not in the database yet: every place to eat (lib/eateries.ts),
+ * gyms and pools (lib/gyms.ts) and the guides (lib/guides). Cheap when nothing is missing.
+ */
+export async function seedEateries(db: Database) {
+  const [c] = await db.query<{ eat: number; gym: number; gd: number }>(
+    "select count(*) filter (where place_kind = 'eatery')::int as eat, count(*) filter (where place_kind = 'gym')::int as gym, count(*) filter (where id like 'gd\\_%')::int as gd from activities",
+  );
+  const todo = [
+    ...(c.eat < EATERIES.length ? eateryActivities() : []),
+    ...(c.gym < GYMS.length ? gymActivities() : []),
+    ...(c.gd < ALL_GUIDES.length ? guideActivities() : []),
+  ];
+  if (!todo.length) return;
+  await db.transaction((tx) => insertActivities(tx, todo)).catch((e) => console.error("seedDirectories", e));
 }

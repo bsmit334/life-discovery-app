@@ -354,3 +354,14 @@ export async function mapData(viewerId: string) {
   ).map(toView);
   return { places, posts };
 }
+
+/** Posts about similar things (same category or shared tags), for "Videos like this" on an idea page. */
+export async function relatedPosts(activity: { id: string; category: string; tags: string[] }, viewerId: string, limit = 12): Promise<PostView[]> {
+  const rows = await (await db()).query(
+    `${POST_VIEW_SQL} where p.status = 'published' and not p.archived and (p.activity_id is null or p.activity_id <> $2)
+       and a.id is not null and (a.category = $3 or a.tags ?| $4::text[])
+     order by (p.media_kind = 'video') desc, (a.tags ?| $4::text[]) desc, p.created_at desc limit $5`,
+    [viewerId, activity.id, activity.category, activity.tags.length ? activity.tags : ["-"], limit],
+  );
+  return rows.map(toView);
+}

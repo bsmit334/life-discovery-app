@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { unsplash } from "@/lib/photos";
 import Nav from "@/components/Nav";
 import Img from "@/components/Img";
 import PinGrid from "@/components/PinGrid";
@@ -49,6 +50,20 @@ export default async function Home() {
         />
       )}
 
+      <div className="hub-row">
+        {[
+          { href: "/food", label: "Food guide", sub: "870+ places to eat · recipes", photo: "1517248135467-4c7edcad34c4" },
+          { href: "/travel", label: "Travel", sub: "Day trips · Florida · Mexico", photo: "1665618980645-ca9cd5e68508" },
+          { href: "/gym", label: "Gym & sports", sub: "Workouts · gyms · teams · fishing", photo: "1741478551868-a17b1644228d" },
+          { href: "/map", label: "Map", sub: "What's near you", photo: "1517935706615-2717063c2225" },
+        ].map((h) => (
+          <Link key={h.href} href={h.href} className="hub-tile" style={{ backgroundImage: `linear-gradient(180deg,rgba(0,0,0,.05),rgba(0,0,0,.65)),url(${unsplash(h.photo, 500, 0.75)})` }}>
+            <b>{h.label}</b>
+            <span>{h.sub}</span>
+          </Link>
+        ))}
+      </div>
+
       {plans.length > 0 && (
         <>
           <div className="row between"><h2 className="section-title">Your plans</h2><Link href="/board" className="btn sm">See board</Link></div>
@@ -59,7 +74,7 @@ export default async function Home() {
                 <Link key={b.id} href="/board" className="shelf-card">
                   {a ? <Img media={a.media} alt={b.title} /> : <div className="fallback" style={{ background: "#f1ebe4", aspectRatio: "3 / 4", borderRadius: 16 }}>💡</div>}
                   <div className="pin-title">{b.title}</div>
-                  <div className="pin-why">{BOARD_STATE_LABELS[b.state]}{b.planDate ? ` · ${b.planDate}` : ""}</div>
+                  <div className="pin-why">{BOARD_STATE_LABELS[b.state]}{b.planDate ? ` · ${countdown(b.planDate)}` : ""}</div>
                 </Link>
               );
             })}
@@ -92,4 +107,9 @@ function Shelf({ title, recs }: { title: string; recs: Recommendation[] }) {
       </div>
     </>
   );
+}
+
+function countdown(date: string) {
+  const n = Math.ceil((new Date(date + "T12:00:00").getTime() - Date.now()) / 86400000);
+  return n > 1 ? `in ${n} days` : n === 1 ? "tomorrow" : n === 0 ? "today!" : date;
 }

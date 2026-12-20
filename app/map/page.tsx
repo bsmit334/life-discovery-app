@@ -5,14 +5,14 @@ import { mapData } from "@/lib/social";
 
 export const dynamic = "force-dynamic";
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ place?: string }> }) {
+export default async function Page({ searchParams }: { searchParams: Promise<{ place?: string; filter?: string }> }) {
   const u = await requirePageUser();
-  const { place } = await searchParams;
+  const { place, filter } = await searchParams;
   const { places, posts } = await mapData(u.id);
   return (
     <main>
       <Nav admin={u.role === "admin"} name={u.name} />
-      <MapView places={places} posts={posts} initialPlace={place} />
+      <MapView places={places} posts={posts} initialPlace={place} initialFilter={filter} />
     </main>
   );
 }

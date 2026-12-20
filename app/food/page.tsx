@@ -1,0 +1,61 @@
+import Link from "next/link";
+import FoodGuide, { type EatCard } from "@/components/FoodGuide";
+import GuideCards from "@/components/GuideCards";
+import { allPublished } from "@/lib/services";
+import { unsplash } from "@/lib/photos";
+import Nav from "@/components/Nav";
+import { cuisinePhoto, EATERIES } from "@/lib/eateries";
+import { requirePageUser } from "@/lib/session";
+import { listBoard } from "@/lib/services";
+
+export const dynamic = "force-dynamic";
+
+export default async function Page({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
+  const u = await requirePageUser();
+  const cook = (await searchParams).tab === "cook";
+  const tabs = (
+    <div className="tabs">
+      <Link href="/food" className={cook ? "" : "on"}>🍽️ Eat out</Link>
+      <Link href="/food?tab=cook" className={cook ? "on" : ""}>🍳 Cook at home</Link>
+    </div>
+  );
+  if (cook) {
+    const recipes = (await allPublished()).filter((a) => a.id.startsWith("gd_recipe-"));
+    return (
+      <main className="page">
+        <Nav admin={u.role === "admin"} name={u.name} />
+        <section className="guide-hero" style={{ backgroundImage: `linear-gradient(180deg,rgba(0,0,0,.15),rgba(0,0,0,.65)),url(${unsplash("1543352632-5a4b24e4d2a6", 1400, 0.4)})` }}>
+          <div>
+            <span className="guide-kicker">Recipes</span>
+            <h1>Cook something new this week</h1>
+            <p>{recipes.length} original recipes, from 12-minute ramen to a weekend of dumplings. Pick a night, cook it, post how it went.</p>
+          </div>
+        </section>
+        {tabs}
+        <GuideCards items={recipes} meta={(a) => `${a.timeText} · ${a.costText}`} />
+      </main>
+    );
+  }
+  const board = await listBoard(u.id);
+  const saved = board.filter((b) => b.activityId?.startsWith("eat_")).map((b) => b.activityId!);
+  const tried = board.filter((b) => b.activityId?.startsWith("eat_") && b.state === "tried").map((b) => b.activityId!);
+  const places: EatCard[] = EATERIES.map((e) => ({
+    id: e.id, name: e.name, kind: e.kind, cuisine: e.cuisine, area: e.area, address: e.address, lat: e.lat, lng: e.lng,
+    website: e.website, hours: e.hours, chain: e.chain, diet: e.diet, patio: e.patio, photo: cuisinePhoto(e.cuisine),
+  }));
+  // Local spots first, in a different order each day so the top of the list isn't always "A".
+  const day = new Date().toISOString().slice(0, 10);
+  const h = (s: string) => { let x = 2166136261; for (let i = 0; i < s.length; i++) x = Math.imul(x ^ s.charCodeAt(i), 16777619); return x >>> 0; };
+  places.sort((a, b) => Number(a.chain) - Number(b.chain) || h(day + a.id) - h(day + b.id));
+  const counts = new Map<string, number>();
+  for (const p of places) counts.set(p.cuisine, (counts.get(p.cuisine) ?? 0) + 1);
+  const generic = new Set(["Restaurant", "Quick bite", "Drinks"]);
+  const cuisines = [...counts].filter(([c]) => !generic.has(c)).sort((a, b) => b[1] - a[1]).map(([name, count]) => ({ name, count, photo: cuisinePhoto(name) }));
+  return (
+    <main className="page">
+      <Nav admin={u.role === "admin"} name={u.name} />
+      {tabs}
+      <FoodGuide places={places} saved={saved} tried={tried} cuisines={cuisines} />
+    </main>
+  );
+}

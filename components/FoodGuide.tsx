@@ -1,0 +1,173 @@
+"use client";
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
+import { call } from "@/lib/client";
+import { DOWNTOWN_LONDON, fmtKm, km, locate } from "@/lib/geo";
+import { unsplash } from "@/lib/photos";
+
+export interface EatCard {
+  id: string;
+  name: string;
+  kind: string;
+  cuisine: string;
+  area: string;
+  address: string;
+  lat: number;
+  lng: number;
+  website: string;
+  hours: string;
+  chain: boolean;
+  diet: string[];
+  patio: boolean;
+  photo: string;
+}
+
+const KINDS = [
+  { id: "all", label: "Everything" },
+  { id: "Restaurant", label: "🍽️ Restaurants" },
+  { id: "Café", label: "☕ Cafés" },
+  { id: "Bar & pub", label: "🍻 Bars & pubs" },
+  { id: "Quick bite", label: "🌯 Quick bites" },
+  { id: "Sweets & bakery", label: "🍩 Sweets & bakeries" },
+];
+const PAGE = 48;
+const mapsSearch = (e: EatCard) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${e.name} ${e.address}`)}`;
+
+export default function FoodGuide({ places, saved: savedIds, tried: triedIds, cuisines }: { places: EatCard[]; saved: string[]; tried: string[]; cuisines: { name: string; count: number; photo: string }[] }) {
+  const [q, setQ] = useState("");
+  const [kind, setKind] = useState("all");
+  const [cuisine, setCuisine] = useState("");
+  const [area, setArea] = useState("");
+  const [localOnly, setLocalOnly] = useState(true);
+  const [near, setNear] = useState<{ lat: number; lng: number; label: string } | null>(null);
+  const [limit, setLimit] = useState(PAGE);
+  const [saved, setSaved] = useState(new Set(savedIds));
+  const [toast, setToast] = useState("");
+  useEffect(() => setLimit(PAGE), [q, kind, cuisine, area, localOnly, near]);
+
+  const areas = useMemo(() => [...new Set(places.map((p) => p.area))].sort(), [places]);
+  const triedCuisines = useMemo(() => new Set(places.filter((p) => triedIds.includes(p.id)).map((p) => p.cuisine)), [places, triedIds]);
+  const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const shown = useMemo(() => {
+    const list = places.filter((p) => {
+      if (kind !== "all" && p.kind !== kind) return false;
+      if (cuisine && p.cuisine !== cuisine) return false;
+      if (area && p.area !== area) return false;
+      if (localOnly && p.chain) return false;
+      if (!terms.length) return true;
+      const hay = `${p.name} ${p.cuisine} ${p.kind} ${p.area} ${p.address} ${p.diet.join(" ")}`.toLowerCase();
+      return terms.every((t) => hay.includes(t));
+    });
+    if (!near) return list.map((p) => ({ p, d: null as number | null }));
+    return list.map((p) => ({ p, d: km(near, p) })).sort((a, b) => a.d - b.d);
+  }, [places, kind, cuisine, area, localOnly, near, terms.join(" ")]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function toggleNear() {
+    if (near) return setNear(null);
+    const here = await locate();
+    setNear(here ? { ...here, label: "you" } : { ...DOWNTOWN_LONDON, label: "downtown" });
+  }
+  async function save(p: EatCard) {
+    try {
+      await call("/api/feedback", { activityId: p.id, action: "want_to_try" });
+      setSaved((s) => new Set(s).add(p.id));
+      setToast(`Saved ${p.name} to your Life Board`);
+    } catch (e) {
+      setToast((e as Error).message);
+    }
+    setTimeout(() => setToast(""), 1800);
+  }
+  function surprise() {
+    const pool = shown.length ? shown : places.map((p) => ({ p, d: null }));
+    const pick = pool[Math.floor(Math.random() * pool.length)].p;
+    window.location.href = `/activity/${pick.id}`;
+  }
+
+  return (
+    <>
+      <section className="guide-hero" style={{ backgroundImage: `linear-gradient(180deg,rgba(0,0,0,.15),rgba(0,0,0,.65)),url(${unsplash("1517248135467-4c7edcad34c4", 1400, 0.4)})` }}>
+        <div>
+          <span className="guide-kicker">Food guide · London, ON</span>
+          <h1>Eat your way around London</h1>
+          <p>{places.length} restaurants, cafés, bars and bakeries. Find somewhere new tonight.</p>
+          <div className="row">
+            <button className="btn primary" onClick={surprise}>🎲 Pick somewhere for me</button>
+            <Link className="btn" href="/map?filter=food">🗺️ See them on the map</Link>
+          </div>
+        </div>
+      </section>
+
+      <div className="passport">
+        <div>
+          <b>🛂 Food passport</b>
+          <span className="muted small"> · {triedCuisines.size} of {cuisines.length} cuisines tried · {saved.size} spots saved</span>
+        </div>
+        <div className="passport-stamps">
+          {cuisines.map((c) => <span key={c.name} className={`stamp ${triedCuisines.has(c.name) ? "on" : ""}`} title={c.name}>{triedCuisines.has(c.name) ? "✓" : ""}</span>)}
+        </div>
+        <span className="muted small">Mark a place as “Tried” on your Life Board to stamp its cuisine.</span>
+      </div>
+
+      <div className="cuisine-rail">
+        {cuisines.map((c) => (
+          <button key={c.name} className={`cuisine ${cuisine === c.name ? "on" : ""}`} onClick={() => setCuisine(cuisine === c.name ? "" : c.name)}>
+            <img src={unsplash(c.photo, 160, 1)} alt="" loading="lazy" />
+            <span>{c.name}</span>
+          </button>
+        ))}
+      </div>
+
+      <div className="guide-search">
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search a name, dish or street (try “ramen”, “Richmond”, “vegan”)" />
+        <select value={area} onChange={(e) => setArea(e.target.value)} aria-label="Area">
+          <option value="">All areas</option>
+          {areas.map((a) => <option key={a}>{a}</option>)}
+        </select>
+      </div>
+      <div className="pills">
+        {KINDS.map((k) => <button key={k.id} className={`pill ${kind === k.id ? "on" : ""}`} onClick={() => setKind(k.id)}>{k.label}</button>)}
+        <button className={`pill ${localOnly ? "on" : ""}`} onClick={() => setLocalOnly((v) => !v)}>⭐ Local spots only</button>
+        <button className={`pill ${near ? "on" : ""}`} onClick={toggleNear}>📍 {near ? `Nearest to ${near.label}` : "Near me"}</button>
+      </div>
+
+      <p className="muted small" style={{ margin: "4px 4px 12px" }}>
+        {shown.length} place{shown.length === 1 ? "" : "s"}
+        {cuisine && <> · {cuisine} <button className="linkish" onClick={() => setCuisine("")}>clear</button></>}
+        {localOnly && " · chains hidden"}
+      </p>
+
+      <div className="eat-grid">
+        {shown.slice(0, limit).map(({ p, d }) => (
+          <article key={p.id} className="eat-card">
+            <Link href={`/activity/${p.id}`} className="eat-photo">
+              <img src={unsplash(p.photo, 400, 0.7)} alt="" loading="lazy" />
+              <span className="eat-tag">{p.cuisine}</span>
+            </Link>
+            <div className="eat-body">
+              <Link href={`/activity/${p.id}`}><b className="ellipsis">{p.name}</b></Link>
+              <span className="muted small ellipsis">{p.kind} · {p.area}{d != null ? ` · ${fmtKm(d)}` : ""}</span>
+              <span className="small ellipsis">{p.address}</span>
+              {p.hours && <span className="muted small ellipsis" title={p.hours}>🕒 {p.hours}</span>}
+              <div className="eat-tags">
+                {!p.chain && <span className="chip mini">Local</span>}
+                {p.patio && <span className="chip mini">Patio</span>}
+                {p.diet.map((x) => <span key={x} className="chip mini">{x.replace("_", "-")}</span>)}
+              </div>
+              <div className="row" style={{ marginTop: 6 }}>
+                <button className={`btn sm ${saved.has(p.id) ? "dark" : "primary"}`} onClick={() => save(p)} disabled={saved.has(p.id)}>{saved.has(p.id) ? "Saved" : "Want to try"}</button>
+                {p.website ? <a className="btn sm" href={p.website} target="_blank" rel="noopener noreferrer">Website ↗</a> : <a className="btn sm" href={mapsSearch(p)} target="_blank" rel="noopener noreferrer">Menu & reviews ↗</a>}
+                <Link className="btn sm" href={`/map?place=${p.id}`} aria-label="Show on map">🗺️</Link>
+              </div>
+            </div>
+          </article>
+        ))}
+      </div>
+      {shown.length > limit && <div className="center" style={{ margin: 20 }}><button className="btn" onClick={() => setLimit((l) => l + PAGE)}>Show more ({shown.length - limit} left)</button></div>}
+      {!shown.length && <div className="center" style={{ padding: 40 }}><p className="muted">Nothing matches. Try turning off “Local spots only” or clearing the search.</p></div>}
+      <p className="muted small center" style={{ margin: "24px 8px" }}>
+        Places come from OpenStreetMap (© OpenStreetMap contributors). Photos show the type of food, not the restaurant. Missing a spot? It may not be on the map yet; businesses can add themselves on the <Link href="/business" className="linkish">For businesses</Link> page.
+      </p>
+      {toast && <div className="toast">{toast}</div>}
+    </>
+  );
+}

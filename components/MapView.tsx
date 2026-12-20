@@ -23,7 +23,7 @@ const FILTERS: { id: Filter; label: string }[] = [
 
 const EMOJI: Record<string, string> = { food: "🍽️", movement: "🏃", creative: "🎨", collecting: "🧭", learning: "📚", community: "🤝", career: "💼", travel: "🚗" };
 const pinEmoji = (a: Activity) =>
-  a.placeKind === "court" ? (a.tags.includes("pickleball") && !a.tags.includes("basketball") ? "🏓" : "🏀") : a.placeKind === "park" ? "🌳" : EMOJI[a.category] ?? "📍";
+  a.placeKind === "eatery" ? "🍽️" : a.placeKind === "gym" ? "🏋️" : a.placeKind === "court" ? (a.tags.includes("pickleball") && !a.tags.includes("basketball") ? "🏓" : "🏀") : a.placeKind === "park" ? "🌳" : EMOJI[a.category] ?? "📍";
 
 function matches(a: Activity, f: Filter) {
   if (f === "all") return true;
@@ -40,14 +40,15 @@ function postPoint(p: PostView, place: Activity, i: number, n: number) {
   return { lat: place.lat! + 0.0005 * Math.sin(ang), lng: place.lng! + 0.0007 * Math.cos(ang) };
 }
 
-export default function MapView({ places, posts, initialPlace }: { places: Activity[]; posts: PostView[]; initialPlace?: string }) {
+export default function MapView({ places, posts, initialPlace, initialFilter }: { places: Activity[]; posts: PostView[]; initialPlace?: string; initialFilter?: string }) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<Leaflet.Map | null>(null);
   const L = useRef<typeof Leaflet | null>(null);
   const layer = useRef<Leaflet.LayerGroup | null>(null);
+  const renderer = useRef<Leaflet.Canvas | null>(null);
   const meMarker = useRef<Leaflet.Marker | null>(null);
   const [ready, setReady] = useState(false);
-  const [filter, setFilter] = useState<Filter>("all");
+  const [filter, setFilter] = useState<Filter>(FILTERS.some((f) => f.id === initialFilter) ? (initialFilter as Filter) : "all");
   const [showPosts, setShowPosts] = useState(true);
   const [selected, setSelected] = useState<Activity | null>(null);
   const [me, setMe] = useState<{ lat: number; lng: number } | null>(null);
@@ -64,7 +65,7 @@ export default function MapView({ places, posts, initialPlace }: { places: Activ
   const postsAt = (id: string) => posts.filter((p) => p.activityId === id);
   const ref = me ?? center;
   const nearby = useMemo(
-    () => shownPlaces.map((p) => ({ p, d: km(ref, { lat: p.lat!, lng: p.lng! }) })).sort((a, b) => a.d - b.d),
+    () => shownPlaces.map((p) => ({ p, d: km(ref, { lat: p.lat!, lng: p.lng! }) })).sort((a, b) => a.d - b.d).slice(0, 150),
     [shownPlaces, ref],
   );
 
@@ -114,7 +115,20 @@ export default function MapView({ places, posts, initialPlace }: { places: Activ
     const g = layer.current;
     if (!ready || !lib || !g) return;
     g.clearLayers();
+    // Hundreds of restaurants and gyms: draw them as light canvas dots instead of DOM pins.
+    const dots = renderer.current ?? (renderer.current = lib.canvas({ padding: 0.5 }));
     for (const p of shownPlaces) {
+      if ((p.placeKind === "eatery" || p.placeKind === "gym") && selected?.id !== p.id) {
+        lib.circleMarker([p.lat!, p.lng!], { renderer: dots, radius: 6, weight: 2, color: "#fff", fillColor: p.placeKind === "eatery" ? "#ff5e62" : "#16a34a", fillOpacity: 0.95 })
+          .bindTooltip(p.title, { direction: "top", offset: [0, -6] })
+          .on("click", (e) => {
+            lib.DomEvent.stopPropagation(e);
+            setSelected(p);
+            setListOpen(false);
+          })
+          .addTo(g);
+        continue;
+      }
       const icon = lib.divIcon({
         className: "",
         html: `<div class="map-pin ${selected?.id === p.id ? "sel" : ""}"><span>${pinEmoji(p)}</span></div>`,
@@ -195,7 +209,7 @@ export default function MapView({ places, posts, initialPlace }: { places: Activ
 
       <aside className={`map-list ${listOpen ? "open" : ""}`}>
         <div className="map-list-head">
-          <b>{nearby.length} place{nearby.length === 1 ? "" : "s"}</b>
+          <b>{shownPlaces.length} place{shownPlaces.length === 1 ? "" : "s"}</b>
           <span className="muted small">{me ? "nearest to you" : "nearest to the map centre"}</span>
           <button className="icon-btn mobile-only" onClick={() => setListOpen(false)} aria-label="Close list"><Icon name="x" size={18} /></button>
         </div>

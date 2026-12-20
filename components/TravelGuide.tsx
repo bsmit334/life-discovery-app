@@ -1,0 +1,191 @@
+"use client";
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import { call } from "@/lib/client";
+import { unsplash } from "@/lib/photos";
+import type { BoardItem } from "@/lib/types";
+
+export interface TripCard {
+  id: string;
+  title: string;
+  summary: string;
+  photo: string; // full image url
+  website?: string;
+  driveMins: number;
+  how: string;
+  length: string;
+  seasons: string[];
+  region: string;
+  costText: string;
+}
+export interface BigTripCard {
+  id: string;
+  title: string;
+  place: string;
+  summary: string;
+  photo: string;
+  days: string;
+  budget: string;
+  bestTime: string;
+  flight: string;
+}
+
+const SEASON_EMOJI: Record<string, string> = { spring: "🌷", summer: "☀️", fall: "🍁", winter: "❄️" };
+const seasonNow = () => ["winter", "winter", "spring", "spring", "spring", "summer", "summer", "summer", "fall", "fall", "fall", "winter"][new Date().getMonth()];
+const fmtDrive = (m: number) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60}` : ""}`);
+export function daysUntil(date: string) {
+  const d = new Date(date + "T12:00:00");
+  return Math.ceil((d.getTime() - Date.now()) / 86400000);
+}
+
+export default function TravelGuide({ trips, bigTrips, plans: initialPlans }: { trips: TripCard[]; bigTrips: BigTripCard[]; plans: (BoardItem & { photo?: string })[] }) {
+  const [tab, setTab] = useState<"near" | "far">(bigTrips.length ? "far" : "near");
+  const [season, setSeason] = useState<string>("");
+  const [maxDrive, setMaxDrive] = useState(0);
+  const [length, setLength] = useState("");
+  const [plans, setPlans] = useState(initialPlans);
+  const [planning, setPlanning] = useState<string | null>(null);
+  const [date, setDate] = useState("");
+  const [toast, setToast] = useState("");
+  const say = (t: string) => { setToast(t); setTimeout(() => setToast(""), 2000); };
+
+  const shown = useMemo(
+    () => trips
+      .filter((t) => (!season || t.seasons.includes(season)) && (!maxDrive || t.driveMins <= maxDrive) && (!length || t.length === length))
+      .sort((a, b) => a.driveMins - b.driveMins),
+    [trips, season, maxDrive, length],
+  );
+  const now = seasonNow();
+  const upcoming = plans.filter((p) => p.planDate && daysUntil(p.planDate) >= 0).sort((a, b) => a.planDate!.localeCompare(b.planDate!));
+
+  async function plan(id: string, title: string, photo: string) {
+    if (!date) return say("Pick a date first");
+    try {
+      const item = await call<BoardItem>("/api/board", { activityId: id, state: "planning" });
+      const updated = await call<BoardItem>(`/api/board/${item.id}`, { planDate: date }, "PATCH");
+      setPlans((ps) => [...ps.filter((p) => p.id !== updated.id), { ...updated, title, photo }]);
+      setPlanning(null);
+      setDate("");
+      say(`Planned! ${daysUntil(date)} days to go`);
+    } catch (e) {
+      say((e as Error).message);
+    }
+  }
+  async function save(id: string) {
+    try {
+      await call("/api/feedback", { activityId: id, action: "want_to_try" });
+      say("Saved to your Life Board");
+    } catch (e) {
+      say((e as Error).message);
+    }
+  }
+  const planBox = (id: string, title: string, photo: string) =>
+    planning === id ? (
+      <div className="plan-box">
+        <input type="date" value={date} min={new Date().toISOString().slice(0, 10)} onChange={(e) => setDate(e.target.value)} aria-label="Trip date" />
+        <button className="btn primary sm" onClick={() => plan(id, title, photo)}>Set date</button>
+        <button className="btn sm" onClick={() => setPlanning(null)}>Cancel</button>
+      </div>
+    ) : (
+      <div className="row">
+        <button className="btn primary sm" onClick={() => { setPlanning(id); setDate(""); }}>📅 Plan it</button>
+        <button className="btn sm" onClick={() => save(id)}>Save</button>
+        <Link className="btn sm" href={`/activity/${id}`}>Details</Link>
+      </div>
+    );
+
+  return (
+    <>
+      <section className="guide-hero" style={{ backgroundImage: `linear-gradient(180deg,rgba(0,0,0,.1),rgba(0,0,0,.6)),url(${unsplash("1517935706615-2717063c2225", 1400, 0.4)})` }}>
+        <div>
+          <span className="guide-kicker">Travel · from London, ON</span>
+          <h1>Where to next?</h1>
+          <p>Day trips under three hours, weekend escapes, and bigger trips worth saving up for. Pick a date and we'll count it down.</p>
+        </div>
+      </section>
+
+      {upcoming.length > 0 && (
+        <section className="countdowns">
+          <h2 className="section-title">Your upcoming trips</h2>
+          <div className="countdown-row">
+            {upcoming.map((p) => {
+              const n = daysUntil(p.planDate!);
+              return (
+                <Link key={p.id} href={p.activityId ? `/activity/${p.activityId}` : "/board"} className="countdown" style={p.photo ? { backgroundImage: `linear-gradient(180deg,rgba(0,0,0,.05),rgba(0,0,0,.7)),url(${p.photo})` } : undefined}>
+                  <b className="countdown-n">{n === 0 ? "Today!" : n}</b>
+                  {n > 0 && <span>day{n === 1 ? "" : "s"} to go</span>}
+                  <span className="ellipsis">{p.title}</span>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      <div className="tabs">
+        <button className={tab === "far" ? "on" : ""} onClick={() => setTab("far")} disabled={!bigTrips.length}>✈️ Big trips</button>
+        <button className={tab === "near" ? "on" : ""} onClick={() => setTab("near")}>🚗 Day & weekend trips</button>
+      </div>
+
+      {tab === "near" && (
+        <>
+          <div className="pills">
+            {["", "spring", "summer", "fall", "winter"].map((s) => (
+              <button key={s} className={`pill ${season === s ? "on" : ""}`} onClick={() => setSeason(s)}>
+                {s ? `${SEASON_EMOJI[s]} ${s[0].toUpperCase()}${s.slice(1)}${s === now ? " (now)" : ""}` : "Any season"}
+              </button>
+            ))}
+          </div>
+          <div className="pills">
+            {[[0, "Any distance"], [60, "Under 1 h"], [120, "Under 2 h"], [180, "Under 3 h"]].map(([m, l]) => (
+              <button key={m} className={`pill ${maxDrive === m ? "on" : ""}`} onClick={() => setMaxDrive(m as number)}>{l}</button>
+            ))}
+            {["", "Half day", "Full day", "Weekend"].map((l) => (
+              <button key={l} className={`pill ${length === l ? "on" : ""}`} onClick={() => setLength(l)}>{l || "Any length"}</button>
+            ))}
+          </div>
+          <div className="trip-grid">
+            {shown.map((t) => (
+              <article key={t.id} className="trip-card">
+                <Link href={`/activity/${t.id}`} className="trip-photo" style={{ backgroundImage: `url(${t.photo})` }}>
+                  <span className="trip-badge">{t.how === "Train" ? "🚆" : "🚗"} {fmtDrive(t.driveMins)}</span>
+                  <span className="trip-len">{t.length}</span>
+                </Link>
+                <div className="trip-body">
+                  <span className="muted small">{t.region} · {t.seasons.map((s) => SEASON_EMOJI[s]).join(" ")}</span>
+                  <h3>{t.title}</h3>
+                  <p className="small">{t.summary}</p>
+                  <span className="muted small">{t.costText}</span>
+                  {planBox(t.id, t.title, t.photo)}
+                </div>
+              </article>
+            ))}
+          </div>
+          {!shown.length && <p className="muted center" style={{ padding: 30 }}>No trips match. Try another season or distance.</p>}
+        </>
+      )}
+
+      {tab === "far" && (
+        <div className="trip-grid">
+          {bigTrips.map((t) => (
+            <article key={t.id} className="trip-card big">
+              <Link href={`/activity/${t.id}`} className="trip-photo" style={{ backgroundImage: `url(${t.photo})` }}>
+                <span className="trip-badge">✈️ {t.flight}</span>
+                <span className="trip-len">{t.days}</span>
+              </Link>
+              <div className="trip-body">
+                <span className="muted small">{t.place} · Best: {t.bestTime}</span>
+                <h3>{t.title}</h3>
+                <p className="small">{t.summary}</p>
+                <span className="muted small">Rough budget: {t.budget}</span>
+                {planBox(t.id, t.title, t.photo)}
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+      <p className="muted small center" style={{ margin: "24px 8px" }}>Drive times are rough, from downtown London. Prices, hours and entry rules change, so check each official site before you go.</p>
+      {toast && <div className="toast">{toast}</div>}
+    </>
+  );
+}
