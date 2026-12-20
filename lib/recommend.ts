@@ -1,8 +1,12 @@
 // Recommendation logic, deliberately simple and explainable (see DECISIONS.md).
-// score = interest affinity + learned affinity + practical fit + quality + freshness
-// The feed then mixes "familiar", "adjacent" and "surprise" slots so nobody is
-// locked into a single personality label.
-import type { Activity, BoardItem, Feedback, FeedbackAction, Preferences } from "./types";
+// score = interest affinity + learned affinity + practical fit + quality + freshness - fatigue
+// The feed then mixes three kinds of picks so nobody is locked into one label:
+//   familiar  - what you said you like, or have shown you like
+//   adjacent  - shares something with what you saved, tried or do now ("because you liked X")
+//   surprise  - an area you haven't explored yet
+// How often surprises appear adapts to the person: if they engage with them, a few more;
+// if they skip them, a few fewer (always between 1 in 6 and 1 in 3).
+import type { Activity, BoardItem, Category, Feedback, FeedbackAction, Preferences } from "./types";
 import { CATEGORY_LABELS } from "./types";
 
 export type Slot = "familiar" | "adjacent" | "surprise";
@@ -14,8 +18,10 @@ export interface Recommendation {
   reasons: string[];
 }
 
-/** Every Nth card is an exploration pick. A hypothesis to test, not a fixed decision. */
+/** Default: every Nth card is an exploration pick. A hypothesis to test, not a fixed decision. */
 export const EXPLORATION_EVERY = 4;
+/** Every Nth card (that isn't a surprise) is an "adjacent" pick when one is available. */
+export const ADJACENT_EVERY = 3;
 
 const clamp = (n: number, lo = -3, hi = 3) => Math.max(lo, Math.min(hi, n));
 
@@ -44,6 +50,21 @@ const FEEDBACK_WEIGHTS: Record<FeedbackAction, { cat: number; tag: number }> = {
 /** Update learned weights in place from one feedback action. */
 export function learnFromFeedback(prefs: Preferences, activity: Activity, action: FeedbackAction) {
   const w = FEEDBACK_WEIGHTS[action];
+  bump(prefs, `cat:${activity.category}`, w.cat);
+  for (const t of activity.tags) bump(prefs, `tag:${t}`, w.tag);
+}
+
+/** Lighter, implicit signals from what people do (not just what they tap). */
+export type Signal = "view" | "save" | "plan" | "outbound";
+const SIGNAL_WEIGHTS: Record<Signal, { cat: number; tag: number }> = {
+  view: { cat: 0.1, tag: 0.05 }, // opened the details
+  save: { cat: 0.3, tag: 0.2 }, // saved to Curious
+  plan: { cat: 0.6, tag: 0.4 }, // moved to Planning
+  outbound: { cat: 0.3, tag: 0.2 }, // tapped the website, booking or directions link
+};
+
+export function learnFromSignal(prefs: Preferences, activity: Activity, signal: Signal) {
+  const w = SIGNAL_WEIGHTS[signal];
   bump(prefs, `cat:${activity.category}`, w.cat);
   for (const t of activity.tags) bump(prefs, `tag:${t}`, w.tag);
 }
@@ -114,64 +135,130 @@ export function scoreActivity(a: Activity, prefs: Preferences, nowMs = Date.now(
   return { score, reasons, affinity };
 }
 
+/** What a person has been shown and how they responded, by slot (last 30 days). */
+export interface SlotStats {
+  surprise: { shown: number; engaged: number };
+  other: { shown: number; engaged: number };
+}
+
+/**
+ * How often to show a surprise, from how this person responds to them.
+ * Needs at least 8 surprises shown before it moves off the default.
+ */
+export function explorationEvery(stats?: SlotStats): number {
+  if (!stats || stats.surprise.shown < 8) return EXPLORATION_EVERY;
+  const rate = (x: { shown: number; engaged: number }) => (x.engaged + 0.5) / (x.shown + 5);
+  const ratio = rate(stats.surprise) / rate(stats.other);
+  const share = Math.max(1 / 6, Math.min(1 / 3, (1 / EXPLORATION_EVERY) * ratio));
+  return Math.round(1 / share);
+}
+
 export interface FeedInput {
   activities: Activity[];
   prefs: Preferences;
   feedback: Feedback[]; // this user's feedback only
   board: BoardItem[]; // this user's board only
+  /** How many times each activity was shown to this user recently (for fatigue). */
+  impressions?: Record<string, number>;
+  slotStats?: SlotStats;
   seed?: string;
   nowMs?: number;
 }
 
-export function buildFeed({ activities, prefs, feedback, board, seed = "", nowMs = Date.now() }: FeedInput): Recommendation[] {
+type Scored = { a: Activity; score: number; reasons: string[]; affinity: number };
+
+export function buildFeed({ activities, prefs, feedback, board, impressions = {}, slotStats, seed = "", nowMs = Date.now() }: FeedInput): Recommendation[] {
   const rejected = new Set(feedback.filter((f) => f.action === "not_for_me").map((f) => f.activityId));
   const reacted = new Set(feedback.map((f) => f.activityId));
   const onBoard = new Set(board.map((b) => b.activityId).filter(Boolean) as string[]);
-  const liked = activities.filter((a) => feedback.some((f) => f.activityId === a.id && f.action !== "not_for_me"));
-  const likedTags = new Set(liked.flatMap((a) => a.tags));
+  const byId = new Map(activities.map((a) => [a.id, a]));
 
-  const scored = activities
+  // "Sources": things this person liked, saved, tried or does now. Adjacent picks hang off these.
+  const sources: { a: Activity; why: string }[] = [];
+  const addSource = (id: string | undefined, why: string) => {
+    const a = id ? byId.get(id) : undefined;
+    if (a && !sources.some((s) => s.a.id === a.id)) sources.push({ a, why });
+  };
+  const boardOrder = [...board].sort((x, y) => y.updatedAt.localeCompare(x.updatedAt));
+  for (const b of boardOrder) if (b.state === "ongoing") addSource(b.activityId, "Goes with %s, which you're doing now");
+  for (const b of boardOrder) if (b.state === "tried") addSource(b.activityId, "Because you tried %s");
+  for (const b of boardOrder) addSource(b.activityId, "Because you saved %s");
+  for (const f of feedback) if (f.action !== "not_for_me") addSource(f.activityId, "Because you liked %s");
+  const sourceTags = new Set(sources.flatMap((s) => s.a.tags));
+  // Tags that show up in the categories someone picked, so we can suggest neighbours early on.
+  const interestTags = new Map<string, Category>();
+  for (const a of activities) if (prefs.interests.includes(a.category)) for (const t of a.tags) if (!interestTags.has(t)) interestTags.set(t, a.category);
+
+  const scored: Scored[] = activities
     .filter((a) => a.status === "published" && !rejected.has(a.id) && !onBoard.has(a.id))
     .map((a) => {
       const s = scoreActivity(a, prefs, nowMs);
       // Already reacted to: let the feed move on to new things.
       const seen = reacted.has(a.id) ? -1.5 : 0;
-      return { a, ...s, score: s.score + seen + jitter(seed + a.id) * 0.3 };
+      // Shown several times and passed over: ease it back so the feed stays fresh.
+      const fatigue = reacted.has(a.id) ? 0 : Math.min(1.5, Math.max(0, (impressions[a.id] ?? 0) - 2) * 0.3);
+      return { a, ...s, score: s.score + seen - fatigue + jitter(seed + a.id) * 0.3 };
     })
     .sort((x, y) => y.score - x.score);
 
-  // Exploration pool: categories the user hasn't signalled, ranked by practical fit/quality.
-  const isUnexplored = (a: Activity) => !prefs.interests.includes(a.category) && (prefs.learned[`cat:${a.category}`] ?? 0) <= 0;
-  const surprisePool = scored.filter((s) => isUnexplored(s.a) && !reacted.has(s.a.id)).sort((x, y) => y.score - y.affinity - (x.score - x.affinity));
+  const learnedCat = (a: Activity) => prefs.learned[`cat:${a.category}`] ?? 0;
+  const isFamiliar = (a: Activity) => prefs.interests.includes(a.category) || learnedCat(a) > 0.3;
+  const isUnexplored = (a: Activity) =>
+    !prefs.interests.includes(a.category) && learnedCat(a) <= 0 && !sources.some((s) => s.a.category === a.category);
+  const adjacentReason = (a: Activity): string | undefined => {
+    const shared = a.tags.find((t) => sourceTags.has(t));
+    if (shared) {
+      const src = sources.find((s) => s.a.tags.includes(shared))!;
+      return src.why.replace("%s", `"${src.a.title}"`);
+    }
+    const t = a.tags.find((x) => interestTags.has(x));
+    if (t) return `Shares "${t.replace(/-/g, " ")}" with ${CATEGORY_LABELS[interestTags.get(t)!].toLowerCase()}, which you're into`;
+    return undefined;
+  };
 
+  const fresh = (s: Scored) => !reacted.has(s.a.id);
+  const surprisePool = scored.filter((s) => isUnexplored(s.a) && fresh(s)).sort((x, y) => y.score - y.affinity - (x.score - x.affinity));
+  const adjacentPool = scored.filter((s) => !isFamiliar(s.a) && !isUnexplored(s.a) && fresh(s) && adjacentReason(s.a));
+  const adjacentEarly = scored.filter((s) => !isFamiliar(s.a) && fresh(s) && adjacentReason(s.a) && !adjacentPool.includes(s));
+  const adjacentAll = [...adjacentPool, ...adjacentEarly];
+
+  const every = explorationEvery(slotStats);
   const out: Recommendation[] = [];
   const used = new Set<string>();
-  let main = 0;
-  let sp = 0;
+  const next = (pool: Scored[]) => pool.find((s) => !used.has(s.a.id));
+  /** Best remaining overall, but avoid three of the same category in a row when there's a close alternative. */
+  const nextMain = () => {
+    const last = out.slice(-2).map((r) => r.activity.category);
+    const repeat = last.length === 2 && last[0] === last[1] ? last[0] : undefined;
+    let first: Scored | undefined;
+    let looked = 0;
+    for (const s of scored) {
+      if (used.has(s.a.id)) continue;
+      first ??= s;
+      if (!repeat || s.a.category !== repeat) return s;
+      if (++looked >= 6) break;
+    }
+    return first;
+  };
+
   while (out.length < scored.length) {
-    const wantSurprise = (out.length + 1) % EXPLORATION_EVERY === 0;
-    let pick: (typeof scored)[number] | undefined;
-    if (wantSurprise) {
-      while (sp < surprisePool.length && used.has(surprisePool[sp].a.id)) sp++;
-      pick = surprisePool[sp];
-    }
-    if (!pick) {
-      while (main < scored.length && used.has(scored[main].a.id)) main++;
-      pick = scored[main];
-    }
+    const pos = out.length + 1;
+    const wantSurprise = pos % every === 0;
+    const wantAdjacent = !wantSurprise && pos % ADJACENT_EVERY === 0;
+    let pick = wantSurprise ? next(surprisePool) : wantAdjacent ? next(adjacentAll) : undefined;
+    pick ??= nextMain();
     if (!pick) break;
     used.add(pick.a.id);
 
     let slot: Slot = "familiar";
     const reasons = [...pick.reasons];
+    const adj = adjacentReason(pick.a);
     if (wantSurprise && isUnexplored(pick.a)) {
       slot = "surprise";
       reasons.unshift("Something different: you haven't explored this area yet");
-    } else if (!prefs.interests.includes(pick.a.category) && pick.a.tags.some((t) => likedTags.has(t))) {
+    } else if (!isFamiliar(pick.a) && adj) {
       slot = "adjacent";
-      const shared = pick.a.tags.find((t) => likedTags.has(t))!;
-      const from = liked.find((l) => l.tags.includes(shared));
-      reasons.unshift(from ? `Because you liked "${from.title}"` : `Related to ${shared}`);
+      reasons.unshift(adj);
     }
     if (reasons.length === 0) reasons.push("Popular with people getting started");
     out.push({ activity: pick.a, score: pick.score, slot, reasons: reasons.slice(0, 3) });

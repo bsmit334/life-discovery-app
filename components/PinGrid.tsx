@@ -3,10 +3,12 @@ import Link from "next/link";
 import Icon from "./Icon";
 import Img from "./Img";
 import { useFeedback } from "./useFeedback";
+import { useImpressions } from "./track";
 import type { Recommendation } from "@/lib/recommend";
 
 export default function PinGrid({ recs, empty }: { recs: Recommendation[]; empty?: React.ReactNode }) {
   const { done, hidden, act, save, Toast } = useFeedback();
+  const seen = useImpressions();
   const shown = recs.filter((r) => !hidden.has(r.activity.id));
   if (!shown.length) return <>{empty}</>;
   return (
@@ -16,7 +18,7 @@ export default function PinGrid({ recs, empty }: { recs: Recommendation[]; empty
           const a = r.activity;
           const d = done[a.id];
           return (
-            <div className="pin" key={a.id}>
+            <div className="pin" key={a.id} ref={seen} data-activity={a.id} data-slot={r.slot}>
               <div className="pin-media">
                 <Link href={`/activity/${a.id}`} aria-label={a.title}><Img media={a.media} alt={a.title} /></Link>
                 {r.slot === "surprise" && <span className="badge">Something different</span>}

@@ -45,3 +45,25 @@ illustrative Unsplash stock, labelled as such. Prices/hours are general; the app
 Leaflet with free OpenStreetMap tiles (CARTO now needs an API key). Fine for a small pilot; move to a
 hosted tile provider before a wide launch. "Near me" uses the browser's location, which never leaves the
 device; if it's off, we fall back to downtown London.
+
+## 17. Analytics and a recommender that learns from behaviour (Dec 20, 2026, Brenden's request)
+**Analytics** are first-party only: an `events` table in our own database (supabase/004_events.sql). Recorded:
+cards shown in the feed, details opened, interested / want to try / not for me, saved, planned, tried,
+reflections, and taps on website/booking/directions links, plus which kind of pick (familiar, adjacent,
+surprise) the card was. **Not** recorded: IP address, device/browser, location, search text. Events are
+deleted with the account and by "Reset my recommendations", included in "Download my data", and purged
+after 180 days. The admin page shows the brief's measures: active and returning testers, week-to-week
+return, shown → opened → saved → planned → tried, whether surprises/adjacent picks land, how many people
+tried something outside their sign-up interests, and results by area. Demo and admin accounts are excluded.
+
+**Recommendations** (lib/recommend.ts), still explainable, every card says why:
+- Learns from what people *do*, not just taps: first open of a page (small), save, plan, link taps, reflections.
+- Three kinds of picks: familiar; **adjacent** (every 3rd card: "Because you tried X", "Goes with X, which you're
+  doing now", or shares a theme with an interest); **surprise** (an area not explored yet).
+- Surprise rate **adapts per person**: default 1 in 4; after 8+ surprises shown it moves between 1 in 3 (they
+  engage with new things) and 1 in 6 (they keep skipping them).
+- Cards shown 3+ times without any reaction ease back so the feed stays fresh; no more than two of the same
+  area in a row near the top.
+**Deliberately not done (brief: no exploitative engagement):** no streaks, infinite feed, push notifications,
+fear-of-missing-out prompts or optimising for time-in-app. Success = people actually trying things.
+**OPEN:** the weights and rates are starting guesses; review them with the admin numbers after 2–4 weeks.
