@@ -81,7 +81,16 @@ fear-of-missing-out prompts or optimising for time-in-app. Success = people actu
 - Same show from two sources (same day, same title) is listed once.
 - **Not done:** no scraping of social media or of sites without a published feed; no paid data services.
 
-## 19. Toronto, the second city (Dec 20, 2026, Brenden's request)
+## 19. Career types, roadmaps and "design your life" on the Life Board (Dec 20, 2026, Brenden's request)
+50 careers, 30 of them with specific types (19 kinds of doctor, 14 of lawyer, 14 investment banking groups,
+nursing, engineering disciplines and more), Ontario schools and ways to break in (co-op, internships, entry jobs).
+Content stays static in lib/careers (no wages or fees stated; official links). A plan is a roadmap of phases:
+explore, get qualified, break in, your chosen type, level up. Plans and goals are saved to the account
+(supabase/007_plans_goals.sql: career_plans, life_goals), private to the user, included in data export and
+deleted with the account. Until 007 is applied online, plans stay on the device and goals show a "switching on
+soon" note instead of failing. Plans made on a device before this move to the account automatically.
+
+## 20. Toronto, the second city (Dec 20, 2026, Brenden's request)
 - **One app, a city switcher.** The top bar has a London / Toronto picker. The choice is a browsing cookie
   (`lively_city`), not an account setting, so it needs no database change and works before sign-in.
 - **City comes from the id.** Every Toronto listing and event id starts with `tor_`. London content keeps its old

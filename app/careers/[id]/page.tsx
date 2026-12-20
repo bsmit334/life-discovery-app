@@ -45,18 +45,18 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           <a className="fact" href={jobBankUrl(c.jobBank)} target="_blank" rel="noopener noreferrer">Ontario wages and outlook (Job Bank) ↗</a>
         </div>
 
-        <div className="ctwo">
-          <section className="cblock">
-            <h2>A day in the job</h2>
-            <ul className="clist">{c.dayToDay.map((d) => <li key={d}>{d}</li>)}</ul>
-          </section>
-          <section className="cblock">
-            <h2>You'll probably like it if…</h2>
-            <ul className="clist">{c.likeItIf.map((d) => <li key={d}>{d}</li>)}</ul>
-          </section>
-        </div>
-
-        <CareerPlan career={c} />
+        <CareerPlan career={c}>
+          <div className="ctwo">
+            <section className="cblock">
+              <h2>A day in the job</h2>
+              <ul className="clist">{c.dayToDay.map((d) => <li key={d}>{d}</li>)}</ul>
+            </section>
+            <section className="cblock">
+              <h2>You'll probably like it if…</h2>
+              <ul className="clist">{c.likeItIf.map((d) => <li key={d}>{d}</li>)}</ul>
+            </section>
+          </div>
+        </CareerPlan>
 
         <section className="cblock">
           <h2>Certifications and licences</h2>
@@ -107,10 +107,21 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           </section>
         </div>
 
-        {c.study && (
+        {(c.schools?.length || c.study) && (
           <section className="cblock">
-            <h2>Where to study</h2>
-            <p className="small">In program lists, search for: <b>{c.study}</b></p>
+            <h2>Degrees and where to study</h2>
+            {c.schools && c.schools.length > 0 && (
+              <div className="cschools">
+                {c.schools.map((s) => (
+                  <a key={s.name + s.programs} className="cschool" href={s.url} target="_blank" rel="noopener noreferrer">
+                    <b>{s.name}</b>
+                    <span className="small">{s.programs}</span>
+                    <span className="muted small">{s.where} ↗</span>
+                  </a>
+                ))}
+              </div>
+            )}
+            {c.study && <p className="small">In program lists, search for: <b>{c.study}</b></p>}
             <div className="clinks">
               <a className="link" href="https://www.fanshawec.ca/programs-and-courses" target="_blank" rel="noopener noreferrer">Fanshawe College (London) ↗</a>
               <a className="link" href="https://www.ontariocolleges.ca/en/programs" target="_blank" rel="noopener noreferrer">All Ontario colleges ↗</a>

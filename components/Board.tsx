@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { call } from "@/lib/client";
 import Img from "./Img";
@@ -39,7 +39,7 @@ function CollageMedia({ i, controls }: { i: Item; controls?: boolean }) {
   );
 }
 
-export default function Board({ initial }: { initial: Item[] }) {
+export default function Board({ initial, top }: { initial: Item[]; top?: ReactNode }) {
   const [items, setItems] = useState(initial);
   const [state, setState] = useState<BoardState | "all">("all");
   const [theme, setTheme] = useState<string | null>(null);
@@ -76,6 +76,8 @@ export default function Board({ initial }: { initial: Item[] }) {
         <h1>{theme ? themeLabel(theme) : "My Life Board"}</h1>
         <p className="muted small" style={{ margin: 0 }}>Private to you · {items.length} saved</p>
       </div>
+      {!theme && top}
+      {!theme && top && <h2 className="section-title" style={{ margin: "22px 0 10px" }}>Saved ideas</h2>}
       <div className="row between" style={{ flexWrap: "nowrap", gap: 8 }}>
         <div className="pills" style={{ flex: 1 }}>
           {theme && <button className="pill" onClick={() => setTheme(null)}><Icon name="back" size={16} /> All boards</button>}
