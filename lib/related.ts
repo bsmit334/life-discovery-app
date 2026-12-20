@@ -24,6 +24,12 @@ export function placesFor(a: Activity, all: Activity[], max = 8): { heading: str
     const places = real.filter((x) => ids.has(x.id)).slice(0, max).map((x) => link(x));
     return places.length ? { heading: "Don't feel like cooking? Try it here", places } : null;
   }
+  // Class guides: the London studios that teach that style.
+  if (a.id.startsWith("gd_class-")) {
+    const styles = new Set(a.tags);
+    const places = real.filter((x) => x.placeKind === "gym" && x.tags.includes("classes") && x.tags.some((t) => styles.has(t) && t !== "classes")).slice(0, max).map((x) => link(x));
+    return places.length ? { heading: "Where to try it in London", places } : null;
+  }
   // Workouts: gyms, pools and rec centres.
   if (a.id.startsWith("gd_workout-") && !a.tags.includes("outdoors")) {
     const places = real.filter((x) => x.placeKind === "gym" || x.tags.includes("climbing") || x.tags.includes("bouldering")).slice(0, max).map((x) => link(x));

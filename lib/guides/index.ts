@@ -5,9 +5,10 @@ import { RECIPES } from "./recipes";
 import { CAREER_GUIDES } from "./career";
 import { WORKOUTS } from "./gym";
 import { OUTDOORS, TEAMS } from "./teams";
+import { CLASS_GUIDES } from "./classes";
 import type { Guide } from "./types";
 
-export const ALL_GUIDES: Guide[] = [...BIG_TRIPS, ...RECIPES, ...CAREER_GUIDES, ...WORKOUTS, ...OUTDOORS, ...TEAMS];
+export const ALL_GUIDES: Guide[] = [...BIG_TRIPS, ...RECIPES, ...CAREER_GUIDES, ...WORKOUTS, ...CLASS_GUIDES, ...OUTDOORS, ...TEAMS];
 const BY_ID = new Map(ALL_GUIDES.map((g) => [g.id, g]));
 export const guideFor = (id: string) => BY_ID.get(id);
 
@@ -19,7 +20,6 @@ const GRADIENT: Record<string, string> = {
   movement: "linear-gradient(160deg,#43e97b,#38f9d7)",
   community: "linear-gradient(160deg,#fa709a,#fee140)",
 };
-const EMOJI: Record<string, string> = { recipe: "🍳", bigtrip: "✈️", skill: "🧠", cert: "📜", business: "💡", workout: "🏋️", team: "🏟️" };
 
 export function guideActivities(): Activity[] {
   const createdAt = new Date().toISOString();
@@ -38,7 +38,7 @@ export function guideActivities(): Activity[] {
     location: g.address,
     howToBegin: g.steps,
     bookingUrl: g.website ?? g.links[0]?.url,
-    media: { kind: "image", emoji: EMOJI[g.kind] ?? "✨", gradient: GRADIENT[g.category] ?? GRADIENT.travel, url: unsplash(g.photos[0], 600, 1.3), large: unsplash(g.photos[0], 1100) },
+    media: { kind: "image", emoji: "", gradient: GRADIENT[g.category] ?? GRADIENT.travel, url: unsplash(g.photos[0], 600, 1.3), large: unsplash(g.photos[0], 1100) },
     sourceUrl: g.links[0]?.url,
     permission: "owned",
     status: "published",

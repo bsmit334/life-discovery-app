@@ -1,0 +1,266 @@
+[
+ {
+  "id": "cls_submission-academy",
+  "name": "The Submission Academy",
+  "kind": "BJJ & MMA",
+  "address": "1068 Dundas St, London, ON",
+  "lat": 42.99312,
+  "lng": -81.21743,
+  "website": "http://www.subacademyldn.com/",
+  "chain": false,
+  "osm": "",
+  "styles": [
+   "bjj",
+   "grappling",
+   "womens-classes"
+  ]
+ },
+ {
+  "id": "cls_smaa",
+  "name": "Sherbourne Martial Arts Academy",
+  "kind": "Martial arts",
+  "address": "611 Wonderland Rd N, Unit 5C, London, ON",
+  "lat": 42.98156,
+  "lng": -81.28981,
+  "website": "http://www.smaa-budo-ways.com/",
+  "chain": false,
+  "osm": "",
+  "styles": [
+   "karate",
+   "jiu-jitsu",
+   "kickboxing",
+   "self-defence"
+  ]
+ },
+ {
+  "id": "cls_progression-bjj",
+  "name": "Progression BJJ",
+  "kind": "BJJ & MMA",
+  "address": "4056 Meadowbrook Dr, Unit 109, London, ON",
+  "lat": 42.92008,
+  "lng": -81.2655,
+  "website": "http://www.progressionbjj.com/",
+  "chain": false,
+  "osm": "",
+  "styles": [
+   "bjj",
+   "wrestling",
+   "grappling"
+  ]
+ },
+ {
+  "id": "cls_platinum",
+  "name": "Platinum Training Facility",
+  "kind": "Boxing & Muay Thai",
+  "address": "561 Southdale Rd E, London, ON",
+  "lat": 42.94147,
+  "lng": -81.23517,
+  "website": "https://www.platinummartialarts.com/",
+  "chain": false,
+  "osm": "",
+  "styles": [
+   "muay-thai",
+   "boxing",
+   "kickboxing",
+   "bjj",
+   "womens-classes"
+  ]
+ },
+ {
+  "id": "cls_northern-black-dragon",
+  "name": "Northern Black Dragon Martial Arts",
+  "kind": "Martial arts",
+  "address": "1075 Sarnia Rd, London, ON",
+  "lat": 42.98854,
+  "lng": -81.32324,
+  "website": "http://www.northernblackdragon.com/",
+  "chain": false,
+  "osm": "",
+  "styles": [
+   "martial-arts",
+   "karate"
+  ]
+ },
+ {
+  "id": "cls_gracie-barra",
+  "name": "Gracie Barra London",
+  "kind": "BJJ & MMA",
+  "address": "1712 Hyde Park Rd, Unit 103, London, ON",
+  "lat": 43.00198,
+  "lng": -81.33383,
+  "website": "http://www.graciebarralondon.com/",
+  "chain": false,
+  "osm": "",
+  "styles": [
+   "bjj",
+   "grappling",
+   "muay-thai"
+  ]
+ },
+ {
+  "id": "cls_get-enhanced",
+  "name": "Get Enhanced",
+  "kind": "Boxing & Muay Thai",
+  "address": "303 Richmond St, Suite 201, London, ON",
+  "lat": 42.97975,
+  "lng": -81.24847,
+  "website": "http://www.getenhanced.ca/",
+  "chain": false,
+  "osm": "",
+  "styles": [
+   "boxing",
+   "hiit"
+  ]
+ },
+ {
+  "id": "cls_brasa-bowen",
+  "name": "Brasa Bowen BJJ",
+  "kind": "BJJ & MMA",
+  "address": "405 Wharncliffe Rd S, Units 2 & 3, London, ON",
+  "lat": 42.96251,
+  "lng": -81.26144,
+  "website": "http://www.mybjjschool.com/",
+  "chain": false,
+  "osm": "",
+  "styles": [
+   "bjj",
+   "grappling"
+  ]
+ },
+ {
+  "id": "cls_bindner",
+  "name": "Bindner Academy",
+  "kind": "Martial arts",
+  "address": "1615 North Routledge Park, Unit 19, London, ON",
+  "lat": 43.00008,
+  "lng": -81.33546,
+  "website": "https://www.bindner.academy/",
+  "chain": false,
+  "osm": "",
+  "styles": [
+   "martial-arts"
+  ]
+ },
+ {
+  "id": "cls_adrenaline",
+  "name": "Adrenaline MMA Training & Fitness",
+  "kind": "BJJ & MMA",
+  "address": "716 York St, London, ON",
+  "lat": 42.98745,
+  "lng": -81.22673,
+  "website": "https://www.adrenalinemma.ca/",
+  "chain": false,
+  "osm": "",
+  "styles": [
+   "mma",
+   "boxing",
+   "kickboxing",
+   "muay-thai",
+   "bjj",
+   "wrestling",
+   "grappling"
+  ]
+ },
+ {
+  "id": "cls_family-karate",
+  "name": "Family Karate Centre",
+  "kind": "Martial arts",
+  "address": "1225 Wonderland Rd N, Unit 36, London, ON",
+  "lat": 43.00488,
+  "lng": -81.30535,
+  "website": "https://familykarate.ca/",
+  "chain": false,
+  "osm": "",
+  "styles": [
+   "karate",
+   "kickboxing",
+   "tai-chi"
+  ]
+ },
+ {
+  "id": "cls_oakridge-tkd",
+  "name": "Oakridge Taekwon-Do",
+  "kind": "Martial arts",
+  "address": "1055 Sarnia Rd, London, ON",
+  "lat": 42.98897,
+  "lng": -81.32312,
+  "website": "http://www.mstartkd.com/oakridge/index.htm",
+  "chain": false,
+  "osm": "",
+  "styles": [
+   "taekwondo",
+   "martial-arts"
+  ]
+ },
+ {
+  "id": "cls_victory-ma",
+  "name": "Victory Martial Arts",
+  "kind": "Martial arts",
+  "address": "Highbury Ave N, London, ON",
+  "lat": 43.01576,
+  "lng": -81.2139,
+  "website": "",
+  "chain": false,
+  "osm": "",
+  "styles": [
+   "martial-arts"
+  ]
+ },
+ {
+  "id": "cls_pole-jamz",
+  "name": "Pole Jamz",
+  "kind": "Dance & pole",
+  "address": "176A York St, London, ON",
+  "lat": 42.98774,
+  "lng": -81.22348,
+  "website": "https://polejamz.ca/",
+  "chain": false,
+  "osm": "",
+  "styles": [
+   "pole",
+   "dance"
+  ]
+ },
+ {
+  "id": "cls_lost-cycle",
+  "name": "Lost Cycle",
+  "kind": "Spin & pilates",
+  "address": "134 Commissioners Rd W, London, ON",
+  "lat": 42.95645,
+  "lng": -81.26591,
+  "website": "https://lostcycle.ca/",
+  "chain": false,
+  "osm": "",
+  "styles": [
+   "spin"
+  ]
+ },
+ {
+  "id": "cls_create-balance",
+  "name": "Create Balance Pilates Studio",
+  "kind": "Spin & pilates",
+  "address": "Main St, Lambeth, London, ON",
+  "lat": 42.91047,
+  "lng": -81.29749,
+  "website": "",
+  "chain": false,
+  "osm": "",
+  "styles": [
+   "pilates"
+  ]
+ },
+ {
+  "id": "cls_yoga-shack",
+  "name": "Yoga Shack",
+  "kind": "Yoga studio",
+  "address": "Piccadilly St, London, ON",
+  "lat": 42.99328,
+  "lng": -81.25575,
+  "website": "",
+  "chain": false,
+  "osm": "",
+  "styles": [
+   "yoga"
+  ]
+ }
+]

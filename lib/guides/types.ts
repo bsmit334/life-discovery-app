@@ -4,7 +4,7 @@
 // content below lives in code and is rendered on the activity page.
 import type { Category, Energy, Social } from "../types";
 
-export type GuideKind = "recipe" | "bigtrip" | "skill" | "cert" | "business" | "workout" | "team";
+export type GuideKind = "recipe" | "bigtrip" | "skill" | "cert" | "business" | "workout" | "team" | "class";
 
 export interface GuideSection {
   heading: string;

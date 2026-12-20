@@ -11,6 +11,7 @@ export const dynamic = "force-dynamic";
 
 const TABS = [
   { id: "workouts", label: "Workouts" },
+  { id: "classes", label: "Classes" },
   { id: "places", label: "Gyms, pools & rinks" },
   { id: "teams", label: "Teams to watch" },
   { id: "outdoors", label: "Outdoors" },
@@ -23,10 +24,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
   const tab = TABS.some((t) => t.id === sp.tab) ? sp.tab! : "workouts";
   const all = await allPublished();
   const workouts = all.filter((a) => a.id.startsWith("gd_workout-"));
+  const classGuides = all.filter((a) => a.id.startsWith("gd_class-"));
+  const studios = all.filter((a) => a.placeKind === "gym" && a.tags.includes("classes") && a.costText !== "Yoga studio");
   const outdoors = all.filter((a) => a.id.startsWith("gd_outdoor-") || ["ldn_boler", "ldn_tvp"].includes(a.id) || a.tags.includes("skating"));
   const teams = all.filter((a) => a.id.startsWith("gd_team-") || a.id === "ldn_london-knights" || a.id === "ldn_london-majors");
   const gyms = all.filter((a) => a.placeKind === "gym" || a.placeKind === "court" || a.tags.includes("bouldering") || a.tags.includes("climbing"));
-  const kinds = ["Gym", "Pool", "Arena & rink", "Rec centre", "Yoga studio", "Courts", "Climbing"];
+  const kinds = ["Gym", "Boxing & Muay Thai", "BJJ & MMA", "Martial arts", "Dance & pole", "Spin & pilates", "Yoga studio", "Pool", "Arena & rink", "Rec centre", "Courts", "Climbing"];
   const kindOf = (a: (typeof all)[number]) => (a.placeKind === "gym" ? a.costText : a.placeKind === "court" ? "Courts" : "Climbing");
   const shownGyms = sp.kind ? gyms.filter((a) => kindOf(a) === sp.kind) : gyms;
   return (
@@ -36,13 +39,33 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
         <div>
           <span className="guide-kicker">Gym & sports · London, ON</span>
           <h1>Get moving</h1>
-          <p>Programs to follow, real places to train, local teams to cheer for, and outdoor stuff like fishing and paddling.</p>
+          <p>Programs to follow, classes to try (boxing, Muay Thai, BJJ and more), real places to train, local teams to cheer for, and outdoor stuff like fishing.</p>
         </div>
       </section>
       <div className="tabs">
         {TABS.map((t) => <Link key={t.id} href={`/gym?tab=${t.id}`} className={tab === t.id ? "on" : ""}>{t.label}</Link>)}
       </div>
       {tab === "workouts" && <GuideCards items={workouts} meta={(a) => a.timeText} />}
+      {tab === "classes" && (
+        <>
+          <h2 className="section-title">Try a class: beginner guides</h2>
+          <GuideCards items={classGuides} meta={(a) => a.costText} />
+          <h2 className="section-title">Class studios in London ({studios.length})</h2>
+          <div className="eat-grid">
+            {studios.map((a) => (
+              <Link key={a.id} href={`/activity/${a.id}`} className="eat-card">
+                <span className="eat-photo"><span className="bg-photo" style={{ backgroundImage: a.media.site ? `url("${a.media.site.image}"), url("${a.media.url}")` : `url("${a.media.url}")` }} />{a.media.site && <span className="eat-credit">Photo: {a.media.site.label}</span>}<span className="eat-tag">{a.costText}</span></span>
+                <span className="eat-body">
+                  <b className="ellipsis">{a.title}</b>
+                  <span className="small ellipsis">{a.address}</span>
+                  {a.website && <span className="muted small ellipsis">{a.website.replace(/^https?:\/\/(www\.)?/, "")}</span>}
+                </span>
+              </Link>
+            ))}
+          </div>
+          <p className="muted small center" style={{ margin: 20 }}>Studios listed from their own websites and public directories. Schedules change, so check each studio&apos;s site before you go.</p>
+        </>
+      )}
       {tab === "outdoors" && <GuideCards items={outdoors} meta={(a) => a.costText} />}
       {tab === "teams" && <GuideCards items={teams} meta={(a) => a.timeText} />}
       {tab === "places" && (
