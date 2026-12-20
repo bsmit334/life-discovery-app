@@ -15,7 +15,7 @@ export default async function Landing() {
         {photos.map((a) => <img key={a.id} src={a.media.url} alt="" />)}
       </div>
       <div className="landing-copy">
-        <div className="logo" style={{ marginBottom: 20 }}>F</div>
+        <img src="/brand/lively-logo.png" alt="Lively" className="landing-logo" />
         <h1>When was the last time you did something for the first time?</h1>
         <p className="muted" style={{ fontSize: 18 }}>
           Hobbies, local experiences, trips and goals, picked for you, with everything you need to take the first step.

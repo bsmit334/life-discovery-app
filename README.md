@@ -1,6 +1,6 @@
-# Life Discovery App: local pilot MVP
+# Lively: life discovery app, pilot MVP
 
-**Working name: "Firsts"** (placeholder, brand name is still an open decision).
+**Brand: Lively** (forest green #164A3A + lime #C5DC58; logo files in `public/brand/`).
 *Discover what makes you excited to live.*
 
 A mobile-first web app (installable as a PWA). It runs on your own computer with one click, and online for pilot testers (see **DEPLOY.md**). It implements the core loop from the founding brief:

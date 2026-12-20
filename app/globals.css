@@ -7,7 +7,9 @@
   --soft: #efefef;
   --soft-2: #e2e2e2;
   --line: #e9e9e9;
-  --accent: #f25c2a;
+  --accent: #164a3a;
+  --lime: #c5dc58;
+  --cream: #fbf5e5;
   --accent-ink: #ffffff;
   --good: #0a8a5f;
   --bad: #c8233c;
@@ -72,7 +74,11 @@ hr.sep { border: 0; border-top: 1px solid var(--line); margin: 20px 0; }
 
 /* top bar */
 .topbar { position: fixed; top: 0; left: 0; right: 0; height: var(--top-h); background: #fff; z-index: 60; display: flex; align-items: center; gap: 8px; padding: 0 12px; }
-.logo { width: 40px; height: 40px; border-radius: 50%; background: var(--accent); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 800; flex-shrink: 0; }
+.logo { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.logo img { height: 40px; width: auto; }
+.logo .full { display: none; height: 38px; }
+@media (min-width: 1100px) { .logo .mark { display: none; } .logo .full { display: block; } }
+.landing-logo { width: min(320px, 80%); height: auto; margin-bottom: 24px; }
 .top-links { display: none; gap: 4px; }
 .top-links a { padding: 12px 16px; border-radius: 999px; font-weight: 600; font-size: 15px; }
 .top-links a.active { background: var(--ink); color: #fff; }
@@ -393,7 +399,7 @@ th, td { text-align: left; padding: 10px 6px; border-bottom: 1px solid var(--lin
 
 /* ---------- Guides: Food, Travel, Gym hubs ---------- */
 .linkish { background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; }
-.pill.hub { background: #fff3ee; color: var(--accent); }
+.pill.hub { background: #eef5d6; color: var(--accent); }
 .guide-hero { border-radius: var(--radius-lg); background-size: cover; background-position: center; color: #fff; padding: 28px 22px; min-height: 230px; display: flex; align-items: flex-end; margin: 4px 0 16px; }
 .guide-hero h1 { font-size: 32px; color: #fff; margin-bottom: 6px; }
 .guide-hero p { max-width: 560px; opacity: .95; }
@@ -436,7 +442,7 @@ th, td { text-align: left; padding: 10px 6px; border-bottom: 1px solid var(--lin
 .trip-body p { margin: 0; color: var(--ink-2); }
 .plan-box { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .plan-box input { width: auto; }
-.plan-countdown { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; background: #fff3ee; border-radius: 12px; padding: 10px 12px; }
+.plan-countdown { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; background: #eef5d6; border-radius: 12px; padding: 10px 12px; }
 .plan-countdown b { color: var(--accent); font-size: 18px; }
 .countdown-row { display: flex; gap: 12px; overflow-x: auto; scrollbar-width: none; padding-bottom: 6px; }
 .countdown { flex: 0 0 170px; height: 150px; border-radius: var(--radius); background: var(--ink) center / cover; color: #fff; padding: 12px; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; font-size: 13px; }
