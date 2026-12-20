@@ -587,3 +587,14 @@ h3 { font-size: 15px; }
 .site-photo-card { display: flex; flex-direction: column; gap: 4px; }
 .site-photo-card img { width: 100%; aspect-ratio: 1.6; object-fit: cover; border-radius: 8px; background: var(--soft); }
 .site-photo-card.off img { opacity: .3; }
+/* what's on */
+.ev-list { list-style: none; margin: 0; padding: 0; }
+.ev-row { display: flex; gap: 14px; align-items: center; padding: 12px; border-radius: var(--radius); color: inherit; text-decoration: none; }
+.ev-row:hover { background: var(--soft); }
+.ev-date { flex: 0 0 56px; height: 56px; border-radius: 14px; background: var(--soft); display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; }
+.ev-date b { font-size: 20px; }
+.ev-date span { font-size: 12px; font-weight: 700; text-transform: uppercase; color: var(--muted); }
+.ev-main { min-width: 0; flex: 1; display: flex; flex-direction: column; }
+.chip.mini.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+.ev-note { background: var(--soft); border-radius: var(--radius); padding: 12px 14px; }
+.ev-note-kind { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }

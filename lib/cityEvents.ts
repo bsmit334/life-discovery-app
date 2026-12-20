@@ -1,0 +1,332 @@
+// What's on: dated events and promotions around London.
+// Three sources: the curated list researched by hand (lib/data/city-events.json), official
+// feeds and APIs fetched once a day (lib/feeds.ts), and members' own posts, which go live
+// right away and can be reported and hidden.
+import curated from "./data/city-events.json";
+import { db, newId, now, type Row, type Tx } from "./db";
+import { AppError } from "./errors";
+import { CATEGORIES, type Category } from "./types";
+
+export type EventKind = "event" | "promotion" | "class";
+export type NoteKind = "tip" | "meetup" | "link" | "deal";
+
+export interface CityEvent {
+  id: string;
+  title: string;
+  summary: string;
+  kind: EventKind;
+  category: Category;
+  tags: string[];
+  startsOn: string; // YYYY-MM-DD
+  endsOn?: string;
+  timeText: string;
+  venue: string;
+  address?: string;
+  lat?: number;
+  lng?: number;
+  url?: string;
+  imageUrl?: string;
+  priceText: string;
+  source: "curated" | "feed" | "member";
+  sourceId?: string;
+  externalId?: string;
+  verification: string;
+  activityId?: string;
+  submittedBy?: string;
+  status: "published" | "hidden";
+  createdAt: string;
+}
+
+export interface CityEventView extends CityEvent {
+  going: number;
+  interested: number;
+  myRsvp?: "going" | "interested";
+  author?: { username: string; name: string };
+}
+
+export interface EventNote { id: string; eventId: string; kind: NoteKind; text: string; url?: string; createdAt: string; author: { username: string; name: string }; mine: boolean }
+
+const day = (v: unknown) => (v instanceof Date ? v.toISOString().slice(0, 10) : v ? String(v).slice(0, 10) : undefined);
+const opt = <T>(v: T | null | undefined) => (v === null ? undefined : v);
+
+export const toCityEvent = (r: Row): CityEvent => ({
+  id: r.id, title: r.title, summary: r.summary, kind: r.kind, category: r.category, tags: r.tags ?? [], startsOn: day(r.starts_on)!, endsOn: day(r.ends_on),
+  timeText: r.time_text, venue: r.venue, address: opt(r.address), lat: r.lat == null ? undefined : Number(r.lat), lng: r.lng == null ? undefined : Number(r.lng),
+  url: opt(r.url), imageUrl: opt(r.image_url), priceText: r.price_text, source: r.source, sourceId: opt(r.source_id), externalId: opt(r.external_id),
+  verification: r.verification, activityId: opt(r.activity_id), submittedBy: opt(r.submitted_by), status: r.status,
+  createdAt: r.created_at instanceof Date ? r.created_at.toISOString() : String(r.created_at),
+});
+
+/** Today's date in London, Ontario (YYYY-MM-DD). */
+export function todayInLondon(d = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+}
+
+// ---------- guessing a category from the text ----------
+const RULES: [RegExp, Category][] = [
+  [/comed|stand-?up|improv|night ?club|dj\b|dance party|karaoke|trivia|pub crawl|nye|bar\b|rum runners|system saturdays/i, "nightlife"],
+  [/concert|tour\b|live music|band|symphon|orchestra|jazz|choir|tribute|album|acoustic|festival|theatre|theater|musical|play\b|ballet|opera|film|art\b|gallery|craft|pottery|paint/i, "creative"],
+  [/hockey|knights|basketball|soccer|baseball|run\b|5k|marathon|yoga|fitness|skate|ski|hike|cycl|climb|cheer|globetrotters|sport/i, "movement"],
+  [/food|taste|beer|wine|sips|brew|market|cook|dinner|brunch/i, "food"],
+  [/collect|comic|card|pok[eé]mon|lego|expo|show\b|vinyl|record fair|car show|antique/i, "collecting"],
+  [/career|job fair|network|pitch|startup|workshop|class|lecture|talk|library|learn/i, "learning"],
+  [/trip|tour of|day trip/i, "travel"],
+];
+export function guessCategory(text: string, fallback: Category = "community"): Category {
+  for (const [re, c] of RULES) if (re.test(text)) return c;
+  return fallback;
+}
+const TYPE_CAT: Record<string, Category> = { Music: "creative", Theatre: "creative", Dance: "creative", Comedy: "nightlife", Nightlife: "nightlife", Sports: "movement", Family: "community", Seasonal: "community", Collectibles: "collecting", Market: "collecting", Expo: "collecting", "Food & drink": "food" };
+
+// ---------- seeding the researched list ----------
+type Curated = { id: string; startsOn: string; endsOn: string | null; title: string; type: string; venue: string; address: string; url: string; source: string; verification: string };
+export function curatedEvents(): CityEvent[] {
+  return (curated as Curated[]).map((c) => ({
+    id: c.id, title: c.title, summary: "", kind: "event", category: TYPE_CAT[c.type] ?? guessCategory(c.title), tags: [c.type.toLowerCase()], startsOn: c.startsOn,
+    endsOn: c.endsOn ?? undefined, timeText: "", venue: c.venue, address: c.address || undefined, url: c.url || undefined, priceText: "",
+    source: "curated", sourceId: "curated", externalId: c.id, verification: `${c.verification} (source: ${c.source})`, status: "published", createdAt: now(),
+  }));
+}
+
+export const DEFAULT_SOURCES = [
+  { id: "src_ticketmaster", name: "Ticketmaster: events within 40 km of London", kind: "ticketmaster", url: "", category: null },
+];
+
+export async function seedCityEvents(database: Awaited<ReturnType<typeof db>>) {
+  try {
+    const [{ n }] = await database.query<{ n: number }>("select count(*)::int as n from city_events where source = 'curated'");
+    const list = curatedEvents();
+    if (n < list.length) await database.transaction(async (tx) => { for (const e of list) await upsertEvent(tx, e, false); });
+    for (const s of DEFAULT_SOURCES) {
+      await database.query("insert into event_sources (id,name,kind,url,category) values ($1,$2,$3,$4,$5) on conflict (id) do nothing", [s.id, s.name, s.kind, s.url, s.category]);
+    }
+  } catch (e) {
+    // Online, the tables come from supabase/006_city_events.sql; until it's applied, What's on is just empty.
+    console.error("seedCityEvents", (e as Error).message);
+  }
+}
+
+/** Insert an event, or (update = true) refresh one already imported from the same source. */
+export async function upsertEvent(tx: Tx, e: CityEvent, update: boolean): Promise<"new" | "updated" | "same"> {
+  const params = [e.id, e.title, e.summary, e.kind, e.category, JSON.stringify(e.tags), e.startsOn, e.endsOn ?? null, e.timeText, e.venue, e.address ?? null, e.lat ?? null, e.lng ?? null,
+    e.url ?? null, e.imageUrl ?? null, e.priceText, e.source, e.sourceId ?? null, e.externalId ?? null, e.verification, e.activityId ?? null, e.submittedBy ?? null, e.status];
+  const cols = "id,title,summary,kind,category,tags,starts_on,ends_on,time_text,venue,address,lat,lng,url,image_url,price_text,source,source_id,external_id,verification,activity_id,submitted_by,status";
+  const vals = params.map((_, i) => `$${i + 1}${i === 5 ? "::jsonb" : ""}`).join(",");
+  const conflict = update
+    ? "on conflict (source_id, external_id) do update set title=excluded.title, summary=excluded.summary, starts_on=excluded.starts_on, ends_on=excluded.ends_on, time_text=excluded.time_text, venue=excluded.venue, address=excluded.address, url=excluded.url, image_url=excluded.image_url, price_text=excluded.price_text, updated_at=now() returning (xmax = 0) as inserted"
+    : "on conflict do nothing returning true as inserted";
+  const rows = await tx.query<{ inserted: boolean }>(`insert into city_events (${cols}) values (${vals}) ${conflict}`, params);
+  return rows.length === 0 ? "same" : rows[0].inserted ? "new" : "updated";
+}
+
+// ---------- reading ----------
+export interface ListOpts { from?: string; to?: string; category?: Category | "all"; kind?: EventKind | "all"; q?: string; limit?: number; mine?: boolean }
+
+export async function listEvents(viewerId: string, o: ListOpts = {}): Promise<CityEventView[]> {
+  const d = await db();
+  const from = o.from ?? todayInLondon();
+  const params: unknown[] = [from, viewerId];
+  let where = "e.status = 'published' and coalesce(e.ends_on, e.starts_on) >= $1";
+  if (o.to) { params.push(o.to); where += ` and e.starts_on <= $${params.length}`; }
+  if (o.category && o.category !== "all") { params.push(o.category); where += ` and e.category = $${params.length}`; }
+  if (o.kind && o.kind !== "all") { params.push(o.kind); where += ` and e.kind = $${params.length}`; }
+  if (o.q) { params.push(`%${o.q.toLowerCase()}%`); where += ` and lower(e.title || ' ' || e.venue || ' ' || e.summary) like $${params.length}`; }
+  if (o.mine) where += " and (e.submitted_by = $2 or exists (select 1 from city_event_rsvps r where r.event_id = e.id and r.user_id = $2))";
+  params.push(Math.min(o.limit ?? 300, 500));
+  const rows = await d.query(
+    `select e.*, u.username as a_username, u.name as a_name,
+       (select count(*)::int from city_event_rsvps r where r.event_id = e.id and r.state = 'going') as going,
+       (select count(*)::int from city_event_rsvps r where r.event_id = e.id and r.state = 'interested') as interested,
+       (select r.state from city_event_rsvps r where r.event_id = e.id and r.user_id = $2) as my_rsvp
+     from city_events e left join users u on u.id = e.submitted_by
+     where ${where} order by e.starts_on, e.title limit $${params.length}`,
+    params,
+  );
+  return rows.map(toView);
+}
+
+function toView(r: Row): CityEventView {
+  return { ...toCityEvent(r), going: r.going ?? 0, interested: r.interested ?? 0, myRsvp: opt(r.my_rsvp), author: r.a_username ? { username: r.a_username, name: r.a_name } : undefined };
+}
+
+export async function getEvent(id: string, viewerId: string): Promise<CityEventView | null> {
+  const d = await db();
+  const [r] = await d.query(
+    `select e.*, u.username as a_username, u.name as a_name,
+       (select count(*)::int from city_event_rsvps r where r.event_id = e.id and r.state = 'going') as going,
+       (select count(*)::int from city_event_rsvps r where r.event_id = e.id and r.state = 'interested') as interested,
+       (select r.state from city_event_rsvps r where r.event_id = e.id and r.user_id = $2) as my_rsvp
+     from city_events e left join users u on u.id = e.submitted_by where e.id = $1`,
+    [id, viewerId],
+  );
+  if (!r) return null;
+  const v = toView(r);
+  if (v.status !== "published" && v.submittedBy !== viewerId) {
+    const [me] = await d.query("select role from users where id = $1", [viewerId]);
+    if (me?.role !== "admin") return null;
+  }
+  return v;
+}
+
+export async function eventNotes(eventId: string, viewerId: string): Promise<EventNote[]> {
+  const rows = await (await db()).query(
+    "select n.*, u.username, u.name from city_event_notes n join users u on u.id = n.user_id where n.event_id = $1 and n.status = 'published' order by n.created_at",
+    [eventId],
+  );
+  return rows.map((r) => ({ id: r.id, eventId: r.event_id, kind: r.kind, text: r.text, url: opt(r.url), createdAt: String(r.created_at), author: { username: r.username, name: r.name }, mine: r.user_id === viewerId }));
+}
+
+// ---------- members ----------
+const KINDS: EventKind[] = ["event", "promotion", "class"];
+const NOTE_KINDS: NoteKind[] = ["tip", "meetup", "link", "deal"];
+const isDay = (s: unknown) => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s));
+
+export function cleanUrl(u: unknown): string | undefined {
+  if (typeof u !== "string" || !u.trim()) return undefined;
+  try {
+    const url = new URL(u.trim().startsWith("http") ? u.trim() : `https://${u.trim()}`);
+    if (url.protocol !== "https:" && url.protocol !== "http:") throw new Error();
+    return url.toString();
+  } catch {
+    throw new AppError(400, "That link doesn't look like a web address.");
+  }
+}
+
+export interface EventInput { title: string; summary?: string; kind?: string; category?: string; startsOn: string; endsOn?: string; timeText?: string; venue: string; address?: string; url?: string; priceText?: string; activityId?: string; imageUrl?: string }
+
+/** Members' posts go live right away (Brenden's call, Dec 20 2026); anyone can report them. */
+export async function createEvent(userId: string, input: EventInput): Promise<CityEvent> {
+  const title = String(input.title ?? "").trim().slice(0, 120);
+  const venue = String(input.venue ?? "").trim().slice(0, 120);
+  if (title.length < 3) throw new AppError(400, "Give it a title.");
+  if (!venue) throw new AppError(400, "Where is it? Add a venue or 'Online'.");
+  if (!isDay(input.startsOn)) throw new AppError(400, "Pick a date.");
+  if (input.endsOn && (!isDay(input.endsOn) || input.endsOn < input.startsOn)) throw new AppError(400, "The end date must be on or after the start date.");
+  if (input.startsOn < todayInLondon()) throw new AppError(400, "That date has already passed.");
+  const kind = (KINDS as string[]).includes(input.kind ?? "") ? (input.kind as EventKind) : "event";
+  const summary = String(input.summary ?? "").trim().slice(0, 2000);
+  const category = (CATEGORIES as readonly string[]).includes(input.category ?? "") ? (input.category as Category) : guessCategory(`${title} ${summary}`);
+  const d = await db();
+  const recent = await d.query<{ n: number }>("select count(*)::int as n from city_events where submitted_by = $1 and created_at > now() - interval '1 day'", [userId]);
+  if (recent[0].n >= 10) throw new AppError(429, "That's a lot of posts for one day. Try again tomorrow.");
+  let activityId: string | undefined;
+  if (input.activityId) {
+    const [a] = await d.query("select id from activities where id = $1 and status = 'published'", [input.activityId]);
+    activityId = a?.id;
+  }
+  const e: CityEvent = {
+    id: newId("cev"), title, summary, kind, category, tags: [kind], startsOn: input.startsOn, endsOn: input.endsOn || undefined,
+    timeText: String(input.timeText ?? "").trim().slice(0, 80), venue, address: String(input.address ?? "").trim().slice(0, 160) || undefined,
+    url: cleanUrl(input.url), imageUrl: input.imageUrl?.startsWith("/api/media/") ? input.imageUrl : undefined, priceText: String(input.priceText ?? "").trim().slice(0, 60),
+    source: "member", verification: "Posted by a member", activityId, submittedBy: userId, status: "published", createdAt: now(),
+  };
+  await d.transaction((tx) => upsertEvent(tx, e, false));
+  await d.query("insert into city_event_rsvps (user_id,event_id,state) values ($1,$2,'going') on conflict do nothing", [userId, e.id]);
+  return e;
+}
+
+export async function deleteOwnEvent(userId: string, eventId: string) {
+  const d = await db();
+  const [e] = await d.query("select submitted_by from city_events where id = $1", [eventId]);
+  if (!e || e.submitted_by !== userId) throw new AppError(404, "Not found.");
+  await d.query("delete from city_events where id = $1", [eventId]);
+}
+
+export async function setRsvp(userId: string, eventId: string, state: "going" | "interested" | null) {
+  const d = await db();
+  const [e] = await d.query("select status from city_events where id = $1", [eventId]);
+  if (!e || e.status !== "published") throw new AppError(404, "That event isn't available.");
+  if (state === null) await d.query("delete from city_event_rsvps where user_id = $1 and event_id = $2", [userId, eventId]);
+  else if (state === "going" || state === "interested")
+    await d.query("insert into city_event_rsvps (user_id,event_id,state) values ($1,$2,$3) on conflict (user_id,event_id) do update set state = excluded.state", [userId, eventId, state]);
+  else throw new AppError(400, "Pick going or interested.");
+  return getEvent(eventId, userId);
+}
+
+/** Members add their own touches to any event: a tip, a "who wants to go together?" meetup, a link or a deal. */
+export async function addNote(userId: string, eventId: string, input: { kind: string; text: string; url?: string }) {
+  const d = await db();
+  const [e] = await d.query("select status from city_events where id = $1", [eventId]);
+  if (!e || e.status !== "published") throw new AppError(404, "That event isn't available.");
+  if (!(NOTE_KINDS as string[]).includes(input.kind)) throw new AppError(400, "Pick what you're adding.");
+  const text = String(input.text ?? "").trim().slice(0, 500);
+  if (text.length < 2) throw new AppError(400, "Write a few words.");
+  const [{ n }] = await d.query<{ n: number }>("select count(*)::int as n from city_event_notes where user_id = $1 and created_at > now() - interval '1 hour'", [userId]);
+  if (n >= 20) throw new AppError(429, "Slow down a little and try again soon.");
+  const id = newId("cen");
+  await d.query("insert into city_event_notes (id,event_id,user_id,kind,text,url) values ($1,$2,$3,$4,$5,$6)", [id, eventId, userId, input.kind, text, cleanUrl(input.url) ?? null]);
+  return eventNotes(eventId, userId);
+}
+
+export async function deleteNote(userId: string, noteId: string) {
+  const d = await db();
+  const [n] = await d.query("select user_id, event_id from city_event_notes where id = $1", [noteId]);
+  const [me] = await d.query("select role from users where id = $1", [userId]);
+  if (!n || (n.user_id !== userId && me?.role !== "admin")) throw new AppError(404, "Not found.");
+  await d.query("delete from city_event_notes where id = $1", [noteId]);
+  return eventNotes(n.event_id, userId);
+}
+
+export async function reportEvent(userId: string, eventId: string, reason: string, noteId?: string) {
+  const d = await db();
+  await d.query("insert into city_event_reports (id,user_id,event_id,note_id,reason) values ($1,$2,$3,$4,$5)", [newId("cer"), userId, eventId, noteId ?? null, String(reason ?? "").slice(0, 500)]);
+}
+
+// ---------- admin ----------
+async function requireAdmin(userId: string) {
+  const [u] = await (await db()).query("select role from users where id = $1", [userId]);
+  if (u?.role !== "admin") throw new AppError(403, "Admins only.");
+}
+
+export async function adminEvents(adminId: string) {
+  await requireAdmin(adminId);
+  const d = await db();
+  const reports = await d.query(
+    `select r.id, r.reason, r.event_id, r.note_id, e.title, e.status, n.text as note_text from city_event_reports r
+       join city_events e on e.id = r.event_id left join city_event_notes n on n.id = r.note_id where r.status = 'open' order by r.created_at desc limit 100`,
+  );
+  const recentMember = (await d.query("select e.*, u.username as a_username, u.name as a_name, 0 as going, 0 as interested from city_events e left join users u on u.id = e.submitted_by where e.source = 'member' order by e.created_at desc limit 30")).map(toView);
+  const sources = await d.query("select * from event_sources order by created_at");
+  const [counts] = await d.query(
+    "select count(*) filter (where status='published' and coalesce(ends_on,starts_on) >= current_date)::int as upcoming, count(*) filter (where source='feed')::int as from_feeds, count(*) filter (where source='member')::int as from_members from city_events",
+  );
+  return {
+    reports: reports.map((r) => ({ id: r.id as string, reason: r.reason as string, eventId: r.event_id as string, noteId: opt(r.note_id) as string | undefined, title: r.title as string, status: r.status as string, noteText: opt(r.note_text) as string | undefined })),
+    recentMember,
+    sources: sources.map((s) => ({ id: s.id as string, name: s.name as string, kind: s.kind as string, url: s.url as string, category: opt(s.category) as string | undefined, enabled: !!s.enabled, lastRunAt: s.last_run_at ? new Date(s.last_run_at).toISOString() : undefined, lastStatus: s.last_status as string, lastCount: Number(s.last_count) })),
+    counts: counts as { upcoming: number; from_feeds: number; from_members: number },
+  };
+}
+export type AdminEvents = Awaited<ReturnType<typeof adminEvents>>;
+
+export async function adminSetEventStatus(adminId: string, eventId: string, status: "published" | "hidden") {
+  await requireAdmin(adminId);
+  await (await db()).query("update city_events set status = $2, updated_at = now() where id = $1", [eventId, status]);
+}
+
+export async function adminResolveEventReport(adminId: string, reportId: string, hide: boolean) {
+  await requireAdmin(adminId);
+  const d = await db();
+  const [r] = await d.query("select event_id, note_id from city_event_reports where id = $1", [reportId]);
+  if (!r) throw new AppError(404, "Not found.");
+  if (hide) {
+    if (r.note_id) await d.query("update city_event_notes set status = 'hidden' where id = $1", [r.note_id]);
+    else await d.query("update city_events set status = 'hidden' where id = $1", [r.event_id]);
+  }
+  await d.query("update city_event_reports set status = 'resolved' where id = $1", [reportId]);
+}
+
+const SOURCE_KINDS = ["ics", "rss", "ticketmaster", "eventbrite", "jsonld"];
+export async function adminSaveSource(adminId: string, input: { id?: string; name?: string; kind?: string; url?: string; category?: string; enabled?: boolean; remove?: boolean }) {
+  await requireAdmin(adminId);
+  const d = await db();
+  if (input.id && input.remove) { await d.query("delete from event_sources where id = $1", [input.id]); return; }
+  if (input.id && input.enabled !== undefined && !input.kind) { await d.query("update event_sources set enabled = $2 where id = $1", [input.id, input.enabled]); return; }
+  if (!SOURCE_KINDS.includes(input.kind ?? "")) throw new AppError(400, "Pick a feed type.");
+  const name = String(input.name ?? "").trim().slice(0, 100);
+  if (!name) throw new AppError(400, "Name the source.");
+  const url = input.kind === "ticketmaster" ? "" : input.kind === "eventbrite" ? String(input.url ?? "").trim() : cleanUrl(input.url);
+  if (input.kind !== "ticketmaster" && !url) throw new AppError(400, input.kind === "eventbrite" ? "Add the Eventbrite organizer ID." : "Add the feed's web address.");
+  const category = (CATEGORIES as readonly string[]).includes(input.category ?? "") ? input.category : null;
+  await d.query("insert into event_sources (id,name,kind,url,category) values ($1,$2,$3,$4,$5)", [newId("src"), name, input.kind, url, category]);
+}

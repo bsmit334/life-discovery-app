@@ -16,4 +16,5 @@ export const CATEGORY_PHOTOS: Record<Category, string> = {
   learning: unsplash("1763896081109-ed6bf56ae955", 400, 1),
   community: unsplash("1775568109786-18598bf7b294", 400, 1),
   career: unsplash("1505373877841-8d25f7d46678", 400, 1),
+  nightlife: unsplash("1415201364774-f6f0bb35f28f", 400, 1),
 };

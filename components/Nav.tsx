@@ -11,7 +11,7 @@ const LINKS = [
   { href: "/map", label: "Map", icon: "map" },
   { href: "/board", label: "Life Board", icon: "board" },
 ];
-const DESKTOP_ONLY = [{ href: "/careers", label: "Careers" }, { href: "/journey", label: "Journey" }];
+const DESKTOP_ONLY = [{ href: "/events", label: "What's on" }, { href: "/careers", label: "Careers" }, { href: "/journey", label: "Journey" }];
 
 function Search() {
   const router = useRouter();

@@ -179,7 +179,9 @@ function feedPool(all: Activity[], seed: string, eateries = 10) {
   const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
   const eat = all.filter((a) => a.placeKind === "eatery" && a.tags.includes("local")).sort((x, y) => hash(seed + x.id) - hash(seed + y.id)).slice(0, eateries);
   const gyms = all.filter((a) => a.placeKind === "gym" && a.tags.includes("local")).sort((x, y) => hash(seed + x.id) - hash(seed + y.id)).slice(0, 3);
-  return [...all.filter((a) => a.placeKind !== "eatery" && a.placeKind !== "gym"), ...eat, ...gyms];
+  // OpenStreetMap-only listings (pubs, parks, shops...) are thin on detail: a few a day.
+  const osm = all.filter((a) => a.id.startsWith("osm_")).sort((x, y) => hash(seed + x.id) - hash(seed + y.id)).slice(0, 5);
+  return [...all.filter((a) => a.placeKind !== "eatery" && a.placeKind !== "gym" && !a.id.startsWith("osm_")), ...eat, ...gyms, ...osm];
 }
 
 export async function getActivity(activityId: string, viewerId?: string): Promise<Activity | null> {

@@ -66,3 +66,17 @@ tried something outside their sign-up interests, and results by area. Demo and a
 **Deliberately not done (brief: no exploitative engagement):** no streaks, infinite feed, push notifications,
 fear-of-missing-out prompts or optimising for time-in-app. Success = people actually trying things.
 **OPEN:** the weights and rates are starting guesses; review them with the admin numbers after 2–4 weeks.
+
+## 18. London master list and What's on (Dec 20, 2026, Brenden's request)
+- The researched master list (project files `research/london-master-list.xlsx`) is in the app: 76 more real places
+  (`mst_*`, each with its source and a verification label; unconfirmed ones say so on the card), 189 OpenStreetMap
+  listings (`osm_*`, a few a day in the feed), 426 hobby, collecting, craft, skill and nightlife ideas (`idea_*`),
+  30 annual festivals (`fest_*`) and a new **Nights out** category. The careers tab was left to the Careers hub.
+- **What's on** (`/events`): dated events and promotions from three sources: the researched list (136 events),
+  official feeds fetched daily (Ticketmaster Discovery API, Eventbrite organizers, .ics calendars, RSS, and schema.org
+  event data on an organizer's own page only where robots.txt allows) and member posts.
+- **Member posts go live right away** (Brenden chose this over admin approval). Anyone can report an event or a note;
+  admins hide it from Admin → What's on. Limits: 10 posts a day and 20 notes an hour per person.
+- Members can RSVP (going / maybe) and add their own touches to any event: tips, "go together" meetups, deals and links.
+- Same show from two sources (same day, same title) is listed once.
+- **Not done:** no scraping of social media or of sites without a published feed; no paid data services.

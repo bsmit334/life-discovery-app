@@ -51,6 +51,7 @@ export default function Discover({ recs, q, cat, accounts = [] }: { recs: Recomm
     <>
       <div className="pills">
         <button className={`pill ${near ? "on" : ""}`} onClick={nearMe} disabled={asking}>{asking ? "Finding you…" : "Near me"}</button>
+        <Link className="pill hub" href="/events">What's on</Link>
         <Link className="pill hub" href="/food">Food guide</Link>
         <Link className="pill hub" href="/travel">Travel</Link>
         <Link className="pill hub" href="/gym">Gym & sports</Link>

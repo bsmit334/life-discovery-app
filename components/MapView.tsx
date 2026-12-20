@@ -8,12 +8,13 @@ import { DOWNTOWN_LONDON, fmtKm, km, locate } from "@/lib/geo";
 import { CATEGORY_LABELS, type Activity, type PostView } from "@/lib/types";
 import Icon from "./Icon";
 
-type Filter = "all" | "food" | "active" | "courts" | "creative" | "learning" | "community" | "career" | "travel";
+type Filter = "all" | "food" | "active" | "courts" | "creative" | "learning" | "community" | "career" | "travel" | "nightlife";
 const FILTERS: { id: Filter; label: string }[] = [
   { id: "all", label: "Everything" },
   { id: "food", label: "Food & drink" },
   { id: "active", label: "Active" },
   { id: "courts", label: "Courts" },
+  { id: "nightlife", label: "Nights out" },
   { id: "creative", label: "Creative" },
   { id: "learning", label: "Learning" },
   { id: "community", label: "Community" },
@@ -21,7 +22,7 @@ const FILTERS: { id: Filter; label: string }[] = [
   { id: "travel", label: "Day trips" },
 ];
 
-const COLOR: Record<string, string> = { food: "#e8553f", movement: "#16a34a", creative: "#a855f7", collecting: "#b45309", learning: "#2563eb", community: "#db2777", career: "#0f766e", travel: "#0891b2" };
+const COLOR: Record<string, string> = { food: "#e8553f", movement: "#16a34a", creative: "#a855f7", collecting: "#b45309", learning: "#2563eb", community: "#db2777", career: "#0f766e", travel: "#0891b2", nightlife: "#4c1d95" };
 const pinColor = (a: Activity) =>
   a.placeKind === "eatery" ? COLOR.food : a.placeKind === "gym" || a.placeKind === "court" || a.placeKind === "park" ? COLOR.movement : COLOR[a.category] ?? "#262626";
 const Dot = ({ a }: { a: Activity }) => <span className="map-dot" style={{ background: pinColor(a) }} aria-hidden />;
