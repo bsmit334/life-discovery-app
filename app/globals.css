@@ -463,7 +463,67 @@ th, td { text-align: left; padding: 10px 6px; border-bottom: 1px solid var(--lin
 .post-strip .tile { border-radius: 10px; }
 
 .hub-row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 16px 0 4px; }
-@media (min-width: 800px) { .hub-row { grid-template-columns: repeat(4, 1fr); } }
+.hub-row > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+@media (min-width: 800px) { .hub-row { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); } .hub-row > :last-child:nth-child(odd) { grid-column: auto; } }
 .hub-tile { border-radius: var(--radius); min-height: 120px; background-size: cover; background-position: center; color: #fff; padding: 12px; display: flex; flex-direction: column; justify-content: flex-end; }
 .hub-tile b { font-size: 18px; }
 .hub-tile span { font-size: 12px; opacity: .92; }
+/* careers */
+.careers section { margin-bottom: 8px; }
+.chero { padding: 18px 4px 10px; }
+.chero h1 { font-size: 34px; letter-spacing: -0.02em; }
+@media (min-width: 800px) { .chero h1 { font-size: 44px; } }
+.chero p { color: var(--ink-2); font-size: 16px; max-width: 640px; }
+.chero-kicker { color: var(--accent) !important; font-weight: 800; font-size: 13px !important; text-transform: uppercase; letter-spacing: .06em; margin-bottom: 6px; }
+.cmatch { margin: 18px 0 10px; }
+.cchips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip.static { cursor: default; }
+.cremote { display: flex; align-items: center; gap: 8px; margin: 14px 0 0; font-weight: 600; font-size: 14px; cursor: pointer; }
+.cremote input { width: 18px; height: 18px; padding: 0; }
+.cgrid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); margin-top: 8px; }
+.ccard { display: flex; flex-direction: column; border-radius: var(--radius); overflow: hidden; background: #fff; box-shadow: 0 1px 12px rgba(0,0,0,.08); transition: transform .15s, box-shadow .15s; }
+.ccard:hover { transform: translateY(-2px); box-shadow: 0 6px 22px rgba(0,0,0,.12); }
+.ccard-top { height: 92px; position: relative; display: flex; align-items: center; justify-content: center; }
+.ccard-emoji { font-size: 44px; filter: drop-shadow(0 2px 6px rgba(0,0,0,.2)); }
+.ccard-route { position: absolute; left: 8px; bottom: 8px; background: rgba(255,255,255,.92); font-size: 11px; font-weight: 700; padding: 4px 8px; border-radius: 999px; }
+.ccard-body { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 3px; }
+.ccard-why { font-size: 12px; font-weight: 700; color: var(--good); margin-top: 4px; }
+.cprog { display: block; height: 6px; background: var(--soft); border-radius: 999px; overflow: hidden; margin-top: 6px; }
+.cprog > span { display: block; height: 100%; background: var(--good); transition: width .3s; }
+.cprog.big { height: 8px; }
+.croutes { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); }
+.croute { background: var(--soft); border-radius: var(--radius); padding: 16px; }
+.croute-head { display: flex; gap: 10px; align-items: center; margin-bottom: 8px; font-size: 28px; }
+.croute-head b { font-size: 16px; }
+.clinks { display: flex; flex-direction: column; gap: 6px; }
+.ckinds { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
+.ckind { display: flex; flex-direction: column; gap: 4px; border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; }
+.ckind:hover { background: var(--soft); }
+.ckind-emoji { font-size: 26px; }
+.cdetail-hero { border-radius: var(--radius-lg); color: #fff; padding: 24px; display: flex; gap: 18px; align-items: center; }
+.cdetail-hero h1 { font-size: 32px; margin: 4px 0; }
+.cdetail-hero p { margin: 0; opacity: .95; }
+.cdetail-emoji { font-size: 64px; filter: drop-shadow(0 4px 10px rgba(0,0,0,.25)); }
+.cdetail-field { font-size: 12px; font-weight: 800; background: rgba(255,255,255,.22); padding: 4px 10px; border-radius: 999px; }
+@media (max-width: 560px) { .cdetail-hero { flex-direction: column; align-items: flex-start; } .cdetail-emoji { font-size: 48px; } }
+a.fact:hover { background: var(--soft-2); }
+.ctwo { display: grid; gap: 0 20px; grid-template-columns: 1fr; }
+@media (min-width: 800px) { .ctwo { grid-template-columns: 1fr 1fr; } }
+.cblock { margin: 18px 0; }
+.cblock h2 { font-size: 20px; }
+.cblock.try { background: #fff6f0; border-radius: var(--radius-lg); padding: 18px; }
+.clist { margin: 0; padding-left: 20px; line-height: 1.6; }
+.csteps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.cstep { display: flex; gap: 12px; align-items: flex-start; background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; }
+.cstep.done { background: #effaf5; border-color: #bfe8d5; }
+.cstep.done b { text-decoration: line-through; color: var(--muted); }
+.cstep-num { width: 28px; height: 28px; border-radius: 50%; background: var(--ink); color: #fff; font-weight: 800; font-size: 13px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.cstep-check { width: 28px; height: 28px; border-radius: 8px; border: 2px solid var(--soft-2); background: #fff; color: #fff; font-weight: 900; cursor: pointer; flex-shrink: 0; padding: 0; }
+.cstep.done .cstep-check { background: var(--good); border-color: var(--good); }
+.cplan-bar { position: sticky; top: calc(var(--top-h) + 6px); z-index: 20; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; background: #fff; border-radius: var(--radius-lg); box-shadow: 0 4px 24px rgba(0,0,0,.1); padding: 14px 16px; margin: 18px 0; }
+.ccreds { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); margin-bottom: 10px; }
+.ccred { border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; display: flex; flex-direction: column; gap: 3px; }
+.cneed { font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 999px; white-space: nowrap; background: var(--soft); }
+.cneed.required { background: #ffe6e9; color: var(--bad); }
+.cneed.helpful { background: #e6f6ee; color: var(--good); }
+.cneed.later { background: #eef1ff; color: #3a47d5; }
