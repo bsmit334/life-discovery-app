@@ -271,7 +271,15 @@ export async function savePost(userId: string, postId: string): Promise<BoardIte
   if (!post) throw new AppError(404, "Post not found.");
   return (await db()).transaction(async (tx) => {
     const [existing] = await tx.query("select * from board_items where user_id = $1 and (post_id = $2 or ($3::text is not null and activity_id = $3))", [userId, postId, post.activityId ?? null]);
-    if (existing) return toBoard(existing);
+    if (existing) {
+      const item = toBoard(existing);
+      if (!item.postId) {
+        // Already saved the idea; remember the post too so the board shows its photo or video.
+        await tx.query("update board_items set post_id = $2 where id = $1", [item.id, postId]);
+        item.postId = postId;
+      }
+      return item;
+    }
     let title = post.caption.split("\n")[0].trim().slice(0, 80) || `Post by @${post.author.username}`;
     let theme = "saved posts";
     if (post.activityId) {

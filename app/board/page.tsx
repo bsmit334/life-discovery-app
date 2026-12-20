@@ -11,7 +11,7 @@ export default async function Page() {
   const items = await Promise.all(
     (await listBoard(u.id)).map(async (b) => {
       const activity = b.activityId ? await getActivity(b.activityId, u.id) : null;
-      const post = !activity && b.postId ? await getPost(b.postId, u.id) : null;
+      const post = b.postId ? await getPost(b.postId, u.id) : null;
       return { ...b, activity, cover: post ? { kind: post.mediaKind, url: post.mediaUrl, href: `/p/${post.id}` } : null };
     }),
   );

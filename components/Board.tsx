@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { call } from "@/lib/client";
 import Img from "./Img";
@@ -9,17 +9,34 @@ import { BOARD_STATES, BOARD_STATE_LABELS, CATEGORY_LABELS, type Activity, type 
 
 type Item = BoardItem & { activity: Activity | null; cover?: { kind: "image" | "video"; url: string; href: string } | null };
 const themeLabel = (t: string) => CATEGORY_LABELS[t as Category] ?? t.replace(/^./, (c) => c.toUpperCase());
-const IDEA_BG = "linear-gradient(160deg,#f6efe8,#e9dfd5)";
 
-function Thumb({ i, className }: { i: Item; className?: string }) {
-  if (i.cover) {
-    return i.cover.kind === "video"
-      ? <video src={`${i.cover.url}#t=0.1`} muted playsInline preload="metadata" className={className} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-      : <img src={i.cover.url} alt={i.title} className={className} loading="lazy" />;
-  }
-  return i.activity
-    ? <Img media={i.activity.media} alt={i.title} className={className} />
-    : <div className={`fallback ${className ?? ""}`} style={{ background: IDEA_BG, fontSize: 40 }}>💡</div>;
+// Collage rhythm: a few big and tall tiles mixed in so it reads like a mood board.
+const PATTERN = ["big", "", "tall", "", "", "wide", "", "tall", "", "", "big", "", ""];
+function tileSize(i: Item, n: number) {
+  if (i.cover?.kind === "video") return n % 3 === 0 ? "big" : "tall";
+  return PATTERN[n % PATTERN.length];
+}
+const openHref = (i: Item) => (i.cover ? i.cover.href : i.activityId ? `/activity/${i.activityId}` : null);
+
+/** Photo, autoplaying muted video (only while on screen), or a colour tile for your own ideas. */
+function CollageMedia({ i, controls }: { i: Item; controls?: boolean }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const v = ref.current;
+    if (!v || controls) return;
+    const io = new IntersectionObserver(([e]) => (e.isIntersecting ? v.play().catch(() => {}) : v.pause()), { threshold: 0.4 });
+    io.observe(v);
+    return () => io.disconnect();
+  }, [controls]);
+  if (i.cover?.kind === "video") return <video ref={ref} src={i.cover.url} muted loop playsInline preload="metadata" autoPlay={controls} controls={controls} />;
+  if (i.cover) return <img src={i.cover.url} alt="" loading="lazy" />;
+  if (i.activity) return <Img media={i.activity.media} alt="" large={controls} />;
+  const hue = [...i.title].reduce((h, c) => h + c.charCodeAt(0), 0) % 360;
+  return (
+    <div className="ctile-idea" style={{ background: `linear-gradient(150deg, hsl(${hue} 70% 82%), hsl(${(hue + 50) % 360} 65% 66%))` }}>
+      <span>💡</span>
+    </div>
+  );
 }
 
 export default function Board({ initial }: { initial: Item[] }) {
@@ -83,41 +100,29 @@ export default function Board({ initial }: { initial: Item[] }) {
         </div>
       )}
 
-      {!theme && themes.length > 1 && (
-        <div className="boards" style={{ marginBottom: 28 }}>
-          {themes.map((t) => {
-            const its = filtered.filter((i) => i.theme === t);
-            return (
-              <div key={t}>
-                <button className="board-cover" onClick={() => setTheme(t)} aria-label={`Open ${themeLabel(t)}`}>
-                  {[0, 1, 2].map((n) => <div key={n}>{its[n] ? <Thumb i={its[n]} /> : null}</div>)}
-                </button>
-                <div className="pin-title" style={{ marginTop: 8, fontSize: 16 }}>{themeLabel(t)}</div>
-                <div className="pin-why">{its.length} idea{its.length === 1 ? "" : "s"}</div>
-              </div>
-            );
-          })}
+      {themes.length > 1 && (
+        <div className="pills board-themes">
+          <button className={`chip ${!theme ? "on" : ""}`} onClick={() => setTheme(null)}>All boards</button>
+          {themes.map((t) => (
+            <button key={t} className={`chip ${theme === t ? "on" : ""}`} onClick={() => setTheme(theme === t ? null : t)}>
+              {themeLabel(t)} <span style={{ opacity: 0.55 }}>{filtered.filter((i) => i.theme === t).length}</span>
+            </button>
+          ))}
         </div>
       )}
 
       {inTheme.length > 0 && (
-        <>
-          {!theme && themes.length > 1 && <h2 className="section-title">Everything saved</h2>}
-          <div className="masonry">
-            {inTheme.map((i) => (
-              <div key={i.id} className="pin">
-                <button className="pin-media" style={{ border: 0, padding: 0, width: "100%" }} onClick={() => setEditing(i)}>
-                  <Thumb i={i} />
-                  <span className="badge">{BOARD_STATE_LABELS[i.state]}</span>
-                </button>
-                <div className="pin-meta">
-                  <div className="pin-title">{i.title}</div>
-                  {i.planDate && <div className="pin-why">Planned {i.planDate}</div>}
-                </div>
-              </div>
-            ))}
-          </div>
-        </>
+        <div className="collage-board">
+          {inTheme.map((i, n) => (
+            <button key={i.id} className={`ctile ${tileSize(i, n)}`} onClick={() => setEditing(i)} aria-label={i.title}>
+              <CollageMedia i={i} />
+              <span className="ctile-shade" />
+              {i.cover?.kind === "video" && <span className="ctile-video"><Icon name="reels" size={16} /></span>}
+              <span className="ctile-state">{BOARD_STATE_LABELS[i.state]}</span>
+              <span className="ctile-title">{i.title}</span>
+            </button>
+          ))}
+        </div>
       )}
 
       {editing && (
@@ -126,6 +131,13 @@ export default function Board({ initial }: { initial: Item[] }) {
             <div className="row between" style={{ flexWrap: "nowrap" }}>
               <h2 style={{ margin: 0 }}>{editing.title}</h2>
               <button className="icon-btn" aria-label="Close" onClick={() => setEditing(null)}><Icon name="x" size={18} /></button>
+            </div>
+            <Link href={openHref(editing) ?? "#"} className="modal-media" onClick={(e) => !openHref(editing) && e.preventDefault()}>
+              <CollageMedia i={editing} controls />
+            </Link>
+            <div className="row" style={{ flexWrap: "nowrap" }}>
+              {editing.cover && <Link href={editing.cover.href} className="btn dark" style={{ flex: 1 }}>{editing.cover.kind === "video" ? "Watch the video" : "View the post"}</Link>}
+              {editing.activityId && <Link href={`/activity/${editing.activityId}`} className={`btn ${editing.cover ? "" : "dark"}`} style={{ flex: 1 }}>Open the idea</Link>}
             </div>
             <div className="pills">
               {BOARD_STATES.map((s) => <button key={s} className={`pill ${editing.state === s ? "on" : ""}`} onClick={() => patch(editing.id, { state: s })}>{BOARD_STATE_LABELS[s]}</button>)}
@@ -136,8 +148,6 @@ export default function Board({ initial }: { initial: Item[] }) {
             <div className="field"><label>Links (one per line)</label><textarea style={{ minHeight: 60 }} defaultValue={editing.links.join("\n")} onBlur={(e) => patch(editing.id, { links: e.target.value.split("\n").map((s) => s.trim()).filter(Boolean) })} placeholder="https://…" /></div>
             <div className="row">
               <button className="btn primary" onClick={() => { setReflecting(editing); setEditing(null); }}>I tried it ✓</button>
-              {editing.activityId && <Link className="btn" href={`/activity/${editing.activityId}`}>Details</Link>}
-              {!editing.activityId && editing.cover && <Link className="btn" href={editing.cover.href}>View post</Link>}
               <button className="btn" style={{ marginLeft: "auto", color: "var(--bad)", background: "transparent" }} onClick={() => remove(editing.id)}>Remove</button>
             </div>
           </div>
