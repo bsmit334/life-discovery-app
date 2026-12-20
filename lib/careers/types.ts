@@ -30,6 +30,22 @@ export interface Credential {
   link?: Link;
 }
 
+/** A type of career within a career: e.g. cardiologist within physician, M&A within investment banking. */
+export interface Specialty {
+  id: string;
+  name: string;
+  group?: string; // optional heading, e.g. "Surgical" or "Product groups"
+  what: string;
+  path: string; // the extra training or route on top of the base career
+}
+
+export interface School {
+  name: string;
+  programs: string;
+  where: string;
+  url: string;
+}
+
 export interface Career {
   id: string;
   field: FieldId;
@@ -52,6 +68,9 @@ export interface Career {
   study?: string; // what to search for in college / university program lists
   jobBank: string; // search term for Job Bank wages and outlook
   guides?: string[]; // ids of related how-to guides elsewhere in the app (activities)
+  specialties?: Specialty[];
+  schools?: School[];
+  breakIn?: Step[]; // internships, co-op, entry jobs and other ways in
 }
 
 export interface Field {
