@@ -1,0 +1,248 @@
+// In-app notifications and gentle reminders. No streaks, no "you haven't opened the app" nudges:
+// only things the person asked for (a plan they made, friends who invited them) and at most one
+// "your weekend picks" message a week. Every kind can be switched off in Settings, and email is
+// opt-in (off until the person turns it on).
+// Reminders are created two ways so they work with or without a scheduler: a daily Vercel Cron
+// (/api/cron/reminders) and, as a fallback, whenever someone opens the app.
+import { db, newId, now } from "./db";
+import { AppError, missingTable, notSwitchedOn } from "./errors";
+import { appUrl, sendEmail } from "./email";
+import { getFeed } from "./services";
+
+export const TZ = "America/Toronto"; // London, Ontario
+
+/** Today's date (YYYY-MM-DD) in London, Ontario. */
+export function localDate(d = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+}
+export function addDays(date: string, n: number): string {
+  const t = new Date(date + "T12:00:00Z");
+  t.setUTCDate(t.getUTCDate() + n);
+  return t.toISOString().slice(0, 10);
+}
+/** 0 = Sunday ... 6 = Saturday */
+export const weekday = (date: string) => new Date(date + "T12:00:00Z").getUTCDay();
+const dateOnly = (v: unknown) => (v instanceof Date ? v.toISOString().slice(0, 10) : v ? String(v).slice(0, 10) : null);
+export const niceDate = (date: string) => new Date(date + "T12:00:00Z").toLocaleDateString("en-CA", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+
+// ---------- settings ----------
+
+export interface ReminderSettings {
+  weeklyPicks: boolean;
+  planReminders: boolean;
+  friendActivity: boolean;
+  email: boolean;
+}
+export const DEFAULT_SETTINGS: ReminderSettings = { weeklyPicks: true, planReminders: true, friendActivity: true, email: false };
+
+export async function getReminderSettings(userId: string): Promise<ReminderSettings & { available: boolean }> {
+  try {
+    const [r] = await (await db()).query("select * from reminder_settings where user_id = $1", [userId]);
+    if (!r) return { ...DEFAULT_SETTINGS, available: true };
+    return { weeklyPicks: r.weekly_picks, planReminders: r.plan_reminders, friendActivity: r.friend_activity, email: r.email, available: true };
+  } catch (e) {
+    if (missingTable(e)) return { ...DEFAULT_SETTINGS, available: false };
+    throw e;
+  }
+}
+
+export async function saveReminderSettings(userId: string, patch: Partial<ReminderSettings>): Promise<ReminderSettings> {
+  const cur = await getReminderSettings(userId);
+  if (!cur.available) throw notSwitchedOn();
+  const pick = (k: keyof ReminderSettings) => (typeof patch[k] === "boolean" ? (patch[k] as boolean) : cur[k]);
+  const s: ReminderSettings = { weeklyPicks: pick("weeklyPicks"), planReminders: pick("planReminders"), friendActivity: pick("friendActivity"), email: pick("email") };
+  await (await db()).query(
+    `insert into reminder_settings (user_id, weekly_picks, plan_reminders, friend_activity, email, updated_at) values ($1,$2,$3,$4,$5,$6)
+     on conflict (user_id) do update set weekly_picks = excluded.weekly_picks, plan_reminders = excluded.plan_reminders,
+       friend_activity = excluded.friend_activity, email = excluded.email, updated_at = excluded.updated_at`,
+    [userId, s.weeklyPicks, s.planReminders, s.friendActivity, s.email, now()],
+  );
+  return s;
+}
+
+// ---------- notifications ----------
+
+export type NotifyKind =
+  | "plan_invite" | "plan_rsvp" | "plan_change" | "board_invite" | "board_item" // friends
+  | "plan_reminder" | "weekly_picks" // reminders
+  | "claim"; // business
+
+const SETTING_FOR: Partial<Record<NotifyKind, keyof ReminderSettings>> = {
+  plan_invite: "friendActivity", plan_rsvp: "friendActivity", plan_change: "friendActivity", board_invite: "friendActivity", board_item: "friendActivity",
+  plan_reminder: "planReminders", weekly_picks: "weeklyPicks",
+};
+
+export interface Notification {
+  id: string;
+  kind: NotifyKind;
+  title: string;
+  body: string;
+  url?: string;
+  read: boolean;
+  createdAt: string;
+}
+
+const toNote = (r: Record<string, any>): Notification => ({
+  id: r.id, kind: r.kind, title: r.title, body: r.body, url: r.url ?? undefined, read: !!r.read_at, createdAt: new Date(r.created_at).toISOString(),
+});
+
+/**
+ * Add a notification, unless one with the same dedupe key exists or the person switched that kind off.
+ * Emails it too if they opted in to email. Never throws: a failed notification must not break the
+ * action that caused it.
+ */
+export async function notify(
+  userId: string,
+  n: { kind: NotifyKind; title: string; body?: string; url?: string; dedupe?: string },
+): Promise<boolean> {
+  try {
+    const settings = await getReminderSettings(userId);
+    if (!settings.available) return false;
+    const key = SETTING_FOR[n.kind];
+    if (key && !settings[key]) return false;
+    const d = await db();
+    const id = newId("ntf");
+    const rows = await d.query(
+      `insert into notifications (id, user_id, kind, title, body, url, dedupe_key, created_at) values ($1,$2,$3,$4,$5,$6,$7,$8)
+       on conflict (user_id, dedupe_key) do nothing returning id`,
+      [id, userId, n.kind, n.title.slice(0, 160), (n.body ?? "").slice(0, 600), n.url ?? null, n.dedupe ?? null, now()],
+    );
+    if (!rows.length) return false;
+    if (settings.email) {
+      const [u] = await d.query("select email from users where id = $1", [userId]);
+      if (u?.email) {
+        const text = [n.body || n.title, n.url ? appUrl(n.url) : "", `You're getting this because you turned on email reminders in Lively. Turn them off any time: ${appUrl("/settings#reminders")}`]
+          .filter(Boolean)
+          .join("\n\n");
+        if (await sendEmail({ to: u.email, subject: n.title, text })) await d.query("update notifications set emailed = true where id = $1", [id]);
+      }
+    }
+    return true;
+  } catch (e) {
+    if (!missingTable(e)) console.error("notify failed", e);
+    return false;
+  }
+}
+
+export async function listNotifications(userId: string, limit = 60): Promise<{ available: boolean; items: Notification[] }> {
+  try {
+    const rows = await (await db()).query("select * from notifications where user_id = $1 order by created_at desc limit $2", [userId, limit]);
+    return { available: true, items: rows.map(toNote) };
+  } catch (e) {
+    if (missingTable(e)) return { available: false, items: [] };
+    throw e;
+  }
+}
+
+export async function unreadCount(userId: string): Promise<number> {
+  try {
+    const [r] = await (await db()).query("select count(*)::int as n from notifications where user_id = $1 and read_at is null", [userId]);
+    return r.n;
+  } catch (e) {
+    if (missingTable(e)) return 0;
+    throw e;
+  }
+}
+
+export async function markRead(userId: string, ids?: string[]) {
+  try {
+    if (ids?.length) await (await db()).query("update notifications set read_at = now() where user_id = $1 and id = any($2::text[]) and read_at is null", [userId, ids]);
+    else await (await db()).query("update notifications set read_at = now() where user_id = $1 and read_at is null", [userId]);
+  } catch (e) {
+    if (!missingTable(e)) throw e;
+  }
+}
+
+// ---------- reminders ----------
+
+/** The Saturday this week's "weekend picks" are for, or null outside Thursday to Saturday. */
+export function weekendFor(today: string): string | null {
+  const wd = weekday(today);
+  return wd >= 4 && wd <= 6 ? addDays(today, 6 - wd) : null;
+}
+
+/** Events on this weekend (Saturday and Sunday), for the weekend picks. */
+export async function weekendEvents(saturday: string, limit = 6): Promise<{ id: string; title: string; startsOn: string; venue: string }[]> {
+  try {
+    const rows = await (await db()).query(
+      `select id, title, starts_on, venue from city_events
+        where status = 'published' and starts_on <= $2 and coalesce(ends_on, starts_on) >= $1
+        order by (source = 'curated') desc, starts_on, title limit $3`,
+      [saturday, addDays(saturday, 1), limit],
+    );
+    return rows.map((r) => ({ id: r.id, title: r.title, startsOn: dateOnly(r.starts_on)!, venue: r.venue }));
+  } catch {
+    return [];
+  }
+}
+
+const listWords = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+
+/**
+ * Create any reminders due for one person today. Safe to call often: every reminder has a
+ * dedupe key, so each plan gets one reminder per date and each weekend one picks message.
+ */
+export async function remindersFor(userId: string, today = localDate()): Promise<number> {
+  const settings = await getReminderSettings(userId);
+  if (!settings.available) return 0;
+  const d = await db();
+  let sent = 0;
+  const tomorrow = addDays(today, 1);
+  if (settings.planReminders) {
+    const due: { key: string; title: string; date: string; url: string; body: string }[] = [];
+    const board = await d.query(
+      "select id, title, activity_id, plan_date from board_items where user_id = $1 and state = 'planning' and plan_date in ($2, $3)",
+      [userId, today, tomorrow],
+    );
+    for (const b of board) due.push({ key: `remind:${b.activity_id ?? b.id}:${b.plan_date}`, title: b.title, date: b.plan_date, url: b.activity_id ? `/activity/${b.activity_id}` : "/board", body: "" });
+    const plans = await d.query(
+      `select g.*, (select count(*)::int from plan_members x where x.plan_id = g.id and x.status = 'in') as going
+         from group_plans g join plan_members m on m.plan_id = g.id
+        where m.user_id = $1 and m.status in ('in','maybe') and g.plan_date in ($2::date, $3::date)`,
+      [userId, today, tomorrow],
+    );
+    for (const p of plans) {
+      const date = dateOnly(p.plan_date)!;
+      due.push({ key: `remind:${p.activity_id ?? p.id}:${date}`, title: p.title, date, url: `/plan/${p.id}`, body: `${p.going} going${p.time_text ? ` · ${p.time_text}` : ""}.` });
+    }
+    for (const r of due) {
+      const when = r.date === today ? "Today" : "Tomorrow";
+      if (await notify(userId, { kind: "plan_reminder", title: `${when}: ${r.title}`, body: `${when}: ${r.title}. ${r.body} Have fun.`.replace(/\s+/g, " ").trim(), url: r.url, dedupe: r.key })) sent++;
+    }
+  }
+  const saturday = weekendFor(today);
+  if (settings.weeklyPicks && saturday) {
+    const key = `weekly:${saturday}`;
+    const exists = await d.query("select 1 from notifications where user_id = $1 and dedupe_key = $2", [userId, key]);
+    const [p] = await d.query("select onboarded from preferences where user_id = $1", [userId]);
+    if (!exists.length && p?.onboarded) {
+      const picks = (await getFeed(userId)).slice(0, 3).map((r) => r.activity.title);
+      const events = await weekendEvents(saturday, 2);
+      if (picks.length) {
+        const body = `Three ideas for this weekend: ${listWords(picks)}.${events.length ? ` Also on in London: ${listWords(events.map((e) => e.title))}.` : ""} No pressure, just ideas.`;
+        if (await notify(userId, { kind: "weekly_picks", title: "Your weekend picks", body, url: "/weekend", dedupe: key })) sent++;
+      }
+    }
+  }
+  return sent;
+}
+
+/** Daily cron: reminders for everyone who has signed in within the last 30 days. */
+export async function runAllReminders(today = localDate()): Promise<{ people: number; sent: number }> {
+  const d = await db();
+  const users = await d.query(
+    `select u.id from users u where u.role = 'user' and not u.is_demo
+        and exists(select 1 from sessions s where s.user_id = u.id and s.expires_at > now())
+      order by u.created_at limit 2000`,
+  );
+  let sent = 0;
+  for (const u of users) {
+    try {
+      sent += await remindersFor(u.id, today);
+    } catch (e) {
+      if (missingTable(e)) throw new AppError(503, "Reminders aren't switched on yet (run supabase/008).");
+      console.error("reminders failed for a user", e);
+    }
+  }
+  return { people: users.length, sent };
+}

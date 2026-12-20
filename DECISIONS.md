@@ -89,3 +89,29 @@ explore, get qualified, break in, your chosen type, level up. Plans and goals ar
 (supabase/007_plans_goals.sql: career_plans, life_goals), private to the user, included in data export and
 deleted with the account. Until 007 is applied online, plans stay on the device and goals show a "switching on
 soon" note instead of failing. Plans made on a device before this move to the account automatically.
+
+## 20. Friends, gentle reminders, business dashboard and "My first" cards (Dec 20, 2026, Brenden's request)
+- **Friends = people who follow each other.** Only friends (or members of the same shared board) can invite you,
+  so nobody gets invites from strangers. Everyone else joins with a plan's or board's private invite link
+  (logged-out people log in or sign up and land back on the plan).
+- **Plans with friends** (`/plan/[id]`): from any idea ("Invite friends") or from scratch on `/friends`. Who's in,
+  maybe, can't make it. Only the person who made it can change the day; a new day notifies everyone.
+- **Shared boards** (`/shared/[id]`): a board a few friends fill together, "I'm keen" votes, "Make it a plan"
+  (invites whoever is keen). People with the link see the name and members, not the ideas, until they join.
+  These are separate from the private Life Board, which stays private.
+- **Reminders, gentle by design:** one reminder the day before a plan (personal or with friends, one per plan
+  date), and "your weekend picks" once a week (Thursday to Saturday, from your own feed plus What's on). No
+  streaks, no "we miss you". Each kind can be switched off in Settings; **email is opt-in** (off by default, every
+  email links to the switch). Daily Vercel Cron `/api/cron/reminders` (9 a.m. London in winter) plus a fallback
+  that creates anything due when someone opens the app. Email uses the shared `lib/email.ts` (Brevo or Resend
+  free tier) and silently stays in-app until a key is set. Web push was left out for now (iPhone only supports it
+  for home-screen apps); it can be added later with free self-generated VAPID keys.
+- **Business dashboard** (`/business`): claim an existing listing, which an admin approves (Admin > Business
+  claims shows whether the email matches the place's website domain). Then post up to 5 live deals (shown at the
+  top of the listing) and upload clips (posts tagged to the listing, so they show there and in Reels). Stats are
+  totals only (views, saves, plans, link taps, likes), never who.
+- **"My first ___" card:** after a reflection rated 3+ (or from Journey), offer an editable card. Nothing is
+  stored or public until the person taps Make my card. The card shows the label, date and city, and their first
+  name only if they tick the box. Public page `/f/[id]` and a 1080 x 1350 image for sharing; the owner can delete it.
+- All new tables are in `supabase/008_friends_reminders_business.sql`, included in data export and deleted with the
+  account. Until 008 is applied online, each feature says it isn't switched on yet instead of failing.

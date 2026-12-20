@@ -7,6 +7,9 @@ import { requirePageUser } from "@/lib/session";
 import { getPreferences, listBoard, listReflections } from "@/lib/services";
 import { getOwnProfile } from "@/lib/social";
 import { storageMode } from "@/lib/storage";
+import RemindersForm from "@/components/RemindersForm";
+import { getReminderSettings } from "@/lib/notifications";
+import { emailConfigured } from "@/lib/email";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +17,7 @@ export default async function Page() {
   const u = await requirePageUser();
   const saved = (await listBoard(u.id)).length;
   const tried = (await listReflections(u.id)).length;
+  const { available, ...reminders } = await getReminderSettings(u.id);
   return (
     <main className="page">
       <Nav admin={u.role === "admin"} name={u.name} />
@@ -30,10 +34,11 @@ export default async function Page() {
         <h2 className="section-title center">Discover yourself</h2>
         <p className="muted center">Your feed uses these answers plus your Interested / Want to try / Not for me taps. It never locks you into a type: about 1 in 4 ideas is deliberately something different.</p>
         <PreferencesForm initial={await getPreferences(u.id)} mode="edit" />
+        <RemindersForm initial={reminders} available={available} emailReady={emailConfigured()} />
         <div className="panel">
           <h2>Run a business or club?</h2>
-          <p className="muted">Switch your account type to Business above, post photos and videos, and submit activities for the London pilot. Activities are reviewed before they appear.</p>
-          <Link href="/business" className="btn dark">Submit an activity</Link>
+          <p className="muted">Claim your listing, post deals and clips, and see how many people view and save it. Free during the London pilot.</p>
+          <Link href="/business" className="btn dark">Business dashboard</Link>
         </div>
         <AccountActions />
         <p className="muted small center">Signed in as {u.email}</p>

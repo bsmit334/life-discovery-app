@@ -2,6 +2,8 @@
 import { useState } from "react";
 import ReflectionForm from "./ReflectionForm";
 import Img from "./Img";
+import FirstCardMaker from "./FirstCardMaker";
+import { defaultLabel } from "@/lib/firstLabel";
 import type { Media, Reflection } from "@/lib/types";
 
 type Row = Reflection & { title: string; media?: Media };
@@ -9,6 +11,7 @@ type Row = Reflection & { title: string; media?: Media };
 export default function Journey({ reflections }: { reflections: Row[] }) {
   const [logging, setLogging] = useState(false);
   const [title, setTitle] = useState("");
+  const [card, setCard] = useState<Row | null>(null);
   return (
     <div className="stack">
       <div className="center"><button className="btn primary" onClick={() => setLogging(true)}>+ Log something you did</button></div>
@@ -22,9 +25,17 @@ export default function Journey({ reflections }: { reflections: Row[] }) {
             <div className="row between"><b>{r.title}</b><span className="muted small">{new Date(r.createdAt).toLocaleDateString()}</span></div>
             <div style={{ color: "var(--accent)", letterSpacing: 2 }}>{"★".repeat(r.enjoyment)}<span style={{ color: "var(--soft-2)" }}>{"★".repeat(5 - r.enjoyment)}</span>{r.wouldDoAgain && <span className="muted small" style={{ letterSpacing: 0 }}> · would do again</span>}</div>
             {r.text && <p style={{ margin: "6px 0 0" }}>{r.text}</p>}
+            <button className="linkish small" style={{ marginTop: 6 }} onClick={() => setCard(r)}>Make a "My first" card</button>
           </div>
         </div>
       ))}
+      {card && (
+        <div className="modal-back" onClick={() => setCard(null)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <FirstCardMaker label={defaultLabel(card.title)} activityId={card.activityId} onClose={() => setCard(null)} />
+          </div>
+        </div>
+      )}
       {logging && (
         <div className="modal-back" onClick={() => setLogging(false)}>
           <div className="modal stack" onClick={(e) => e.stopPropagation()}>

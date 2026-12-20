@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { call } from "@/lib/client";
 
@@ -7,6 +7,8 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const [form, setForm] = useState({ email: "", name: "", password: "" });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [qs, setQs] = useState("");
+  useEffect(() => setQs(window.location.search), []);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -14,7 +16,9 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
     setError("");
     try {
       const r = await call<{ next: string }>(`/api/auth/${mode}`, form);
-      window.location.href = r.next;
+      // Came from an invite link (a plan or shared board)? Go back there.
+      const back = new URLSearchParams(window.location.search).get("next");
+      window.location.href = back && /^\/(plan|shared)\/[A-Za-z0-9_]+(\?code=[A-Za-z0-9_-]+)?$/.test(back) ? back : r.next;
     } catch (err) {
       setError((err as Error).message);
       setBusy(false);
@@ -50,7 +54,7 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
         </button>
       </form>
       <p className="muted small center" style={{ marginTop: 16 }}>
-        {mode === "signup" ? <>Already have an account? <Link href="/login" style={{ fontWeight: 600, color: "var(--ink)" }}>Log in</Link></> : <>New here? <Link href="/signup" style={{ fontWeight: 600, color: "var(--ink)" }}>Create an account</Link></>}
+        {mode === "signup" ? <>Already have an account? <Link href={`/login${qs}`} style={{ fontWeight: 600, color: "var(--ink)" }}>Log in</Link></> : <>New here? <Link href={`/signup${qs}`} style={{ fontWeight: 600, color: "var(--ink)" }}>Create an account</Link></>}
       </p>
       {mode === "signup" && (
         <p className="muted small center">We only collect your name, email and the preferences you choose to share. You can export or delete everything from your profile.</p>

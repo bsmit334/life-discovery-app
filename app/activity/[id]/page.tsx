@@ -10,6 +10,8 @@ import OutLink from "@/components/OutLink";
 import PinGrid from "@/components/PinGrid";
 import PlanButton from "@/components/PlanButton";
 import Avatar from "@/components/Avatar";
+import Together from "@/components/Together";
+import { liveDeals, listingManaged } from "@/lib/business";
 import { requirePageUser } from "@/lib/session";
 import { allPublished, getActivity, getFeed, listBoard, recordView } from "@/lib/services";
 import { postsForActivity, relatedPosts } from "@/lib/social";
@@ -43,7 +45,9 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   if (a.status === "published") await recordView(u.id, a.id);
   // Look up the place's own website photo after the page is sent, so next time it shows.
   if (a.website && !a.media.site) after(() => ensureSitePhoto(a).catch(() => {}));
-  const [feed, board, posts, related, all] = await Promise.all([getFeed(u.id), listBoard(u.id), postsForActivity(a.id, u.id), relatedPosts(a, u.id, 12), allPublished()]);
+  const [feed, board, posts, related, all, deals, managed] = await Promise.all([
+    getFeed(u.id), listBoard(u.id), postsForActivity(a.id, u.id), relatedPosts(a, u.id, 12), allPublished(), liveDeals(a.id), a.address ? listingManaged(a.id) : true,
+  ]);
   const rec = feed.find((r) => r.activity.id === a.id);
   const item = board.find((b) => b.activityId === a.id);
   const g = guideFor(a.id);
@@ -84,6 +88,16 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
             </span>
             <h1 className="closeup-title">{a.title}</h1>
             <p className="closeup-summary">{a.summary}</p>
+            {deals.map((d) => (
+              <div key={d.id} className="deal-box">
+                <b>{d.title}</b>
+                {d.detail && <span className="small" style={{ display: "block", marginTop: 2 }}>{d.detail}</span>}
+                <span className="muted small">
+                  Deal from the business{d.endsOn ? ` · until ${new Date(d.endsOn + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" })}` : ""}
+                  {d.url && <> · <OutLink activityId={a.id} href={d.url} className="linkish">Details ↗</OutLink></>}
+                </span>
+              </div>
+            ))}
             {(accounts.length > 0 || places || links.length > 0) && (
               <div className="quick">
                 {accounts.length > 0 && (
@@ -147,7 +161,9 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
             <div style={{ flex: 1 }} />
             <ActionBar activityId={a.id} onBoard={!!item} />
             {(a.category === "travel" || g?.kind === "team" || g?.kind === "recipe" || a.placeKind) && <PlanButton activityId={a.id} planDate={item?.planDate} label={g?.kind === "recipe" ? "Pick a night to cook it" : "Plan a date"} />}
+            {a.status === "published" && <Together activityId={a.id} title={a.title} />}
             {a.isDemo && <p className="muted small" style={{ margin: 0 }}>Demo listing: prices, times and links are illustrative. Photo via Unsplash.</p>}
+            {a.address && !managed && <Link href={`/business?claim=${a.id}`} className="claim-link">Is this your business? Claim this listing</Link>}
             {a.permission === "listing" && <p className="muted small" style={{ margin: 0 }}>{a.media.site ? `Photo from ${a.media.site.label}, shown with credit. Businesses can ask us to remove it.` : "Illustrative photo via Unsplash."} Location © OpenStreetMap contributors.</p>}
             {g && <p className="muted small" style={{ margin: 0 }}>{g.photoNote ?? "Photo via Unsplash."} Check official sites for current prices and rules.</p>}
           </div>
