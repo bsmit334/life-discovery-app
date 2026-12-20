@@ -2,6 +2,7 @@ import Link from "next/link";
 import Nav from "@/components/Nav";
 import Img from "@/components/Img";
 import PinGrid from "@/components/PinGrid";
+import HeroCarousel from "@/components/HeroCarousel";
 import { requirePageUser } from "@/lib/session";
 import { getActivity, getFeed, listBoard, listReflections } from "@/lib/services";
 import { BOARD_STATE_LABELS } from "@/lib/types";
@@ -13,11 +14,15 @@ export default async function Home() {
   const u = await requirePageUser();
   const feed = await getFeed(u.id);
   const board = await listBoard(u.id);
-  const surprise = feed.find((r) => r.slot === "surprise");
-  const notHero = feed.filter((r) => r !== surprise);
+  // Rotating banner: a few "something different" picks mixed with top matches.
+  const surprises = feed.filter((r) => r.slot === "surprise").slice(0, 3);
+  const top = feed.filter((r) => r.slot !== "surprise").slice(0, 3);
+  const heroes = surprises.flatMap((s, k) => (top[k] ? [s, top[k]] : [s])).concat(top.slice(surprises.length)).slice(0, 6);
+  const surprise = heroes[0];
+  const notHero = feed.filter((r) => !heroes.includes(r));
   const tonight = notHero.filter((r) => /evening|night|hour|min/i.test(r.activity.timeText) && !/full day|weekend|saturday|several|week\b/i.test(r.activity.timeText)).slice(0, 8);
   const weekend = notHero.filter((r) => !tonight.includes(r) && /full day|half day|weekend|saturday|sunday|afternoon|morning/i.test(r.activity.timeText)).slice(0, 8);
-  const used = new Set([surprise, ...tonight, ...weekend].map((r) => r?.activity.id));
+  const used = new Set([...heroes, ...tonight, ...weekend].map((r) => r?.activity.id));
   const rest = feed.filter((r) => !used.has(r.activity.id));
   const plans = await Promise.all(board.filter((b) => b.state === "planning" || b.state === "want_to_try").slice(0, 8).map(async (b) => ({ ...b, activity: b.activityId ? await getActivity(b.activityId, u.id) : null })));
   const tried = (await listReflections(u.id)).length;
@@ -33,14 +38,15 @@ export default async function Home() {
       </div>
 
       {surprise && (
-        <Link href={`/activity/${surprise.activity.id}`} className="hero-pick">
-          <Img media={surprise.activity.media} large alt={surprise.activity.title} />
-          <div className="shade">
-            <span className="small" style={{ fontWeight: 700, opacity: 0.9 }}>Try something new</span>
-            <h1 style={{ fontSize: 30, margin: "4px 0" }}>{surprise.activity.title}</h1>
-            <span style={{ opacity: 0.9 }}>{surprise.activity.costText} · {surprise.activity.timeText}</span>
-          </div>
-        </Link>
+        <HeroCarousel
+          slides={heroes.map((r) => ({
+            id: r.activity.id,
+            title: r.activity.title,
+            label: r.slot === "surprise" ? "Try something new" : "Picked for you",
+            meta: [r.activity.costText, r.activity.timeText].filter(Boolean).join(" · "),
+            media: r.activity.media,
+          }))}
+        />
       )}
 
       {plans.length > 0 && (

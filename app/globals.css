@@ -333,3 +333,20 @@ th, td { text-align: left; padding: 10px 6px; border-bottom: 1px solid var(--lin
 .modal-media { display: block; border-radius: 18px; overflow: hidden; background: #000; max-height: 46vh; }
 .modal-media img, .modal-media video, .modal-media .fallback, .modal-media .ctile-idea { width: 100%; max-height: 46vh; object-fit: cover; display: block; position: static; }
 .modal-media .ctile-idea { height: 160px; }
+
+/* home hero carousel */
+.hero-carousel { position: relative; height: 360px; border-radius: var(--radius-lg); overflow: hidden; background: var(--soft); }
+.hero-slide { position: absolute; inset: 0; opacity: 0; transition: opacity .8s ease; pointer-events: none; display: block; }
+.hero-slide.on { opacity: 1; pointer-events: auto; }
+.hero-slide img, .hero-slide .fallback { width: 100%; height: 100%; object-fit: cover; aspect-ratio: auto; transform: scale(1.06); transition: transform 6s ease-out; }
+.hero-slide.on img, .hero-slide.on .fallback { transform: scale(1); }
+.hero-slide .shade { position: absolute; inset: 0; background: linear-gradient(transparent 35%, rgba(0,0,0,.72)); display: flex; flex-direction: column; justify-content: flex-end; padding: 24px 24px 38px; color: #fff; }
+.hero-slide .shade > * { transform: translateY(10px); opacity: 0; transition: transform .6s .25s, opacity .6s .25s; }
+.hero-slide.on .shade > * { transform: none; opacity: 1; }
+.hero-dots { position: absolute; left: 24px; bottom: 16px; display: flex; gap: 6px; z-index: 2; }
+.hero-dots button { width: 22px; height: 4px; border-radius: 4px; border: 0; padding: 0; background: rgba(255,255,255,.45); cursor: pointer; overflow: hidden; position: relative; }
+.hero-dots button.on { background: rgba(255,255,255,.45); width: 34px; }
+.hero-dots button.on span { position: absolute; inset: 0; background: #fff; transform-origin: left; animation: dotfill 5s linear forwards; }
+.hero-dots button.on:not(:has(span)) { background: #fff; }
+@keyframes dotfill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@media (min-width: 900px) { .hero-carousel { height: 440px; } }
