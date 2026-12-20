@@ -320,7 +320,7 @@ export async function adminResolveEventReport(adminId: string, reportId: string,
 }
 
 const SOURCE_KINDS = ["ics", "rss", "ticketmaster", "eventbrite", "jsonld"];
-export async function adminSaveSource(adminId: string, input: { id?: string; name?: string; kind?: string; url?: string; category?: string; enabled?: boolean; remove?: boolean }) {
+export async function adminSaveSource(adminId: string, input: { id?: string; name?: string; kind?: string; url?: string; category?: string; enabled?: boolean; remove?: boolean; city?: string }) {
   await requireAdmin(adminId);
   const d = await db();
   if (input.id && input.remove) { await d.query("delete from event_sources where id = $1", [input.id]); return; }
@@ -331,5 +331,5 @@ export async function adminSaveSource(adminId: string, input: { id?: string; nam
   const url = input.kind === "ticketmaster" ? "" : input.kind === "eventbrite" ? String(input.url ?? "").trim() : cleanUrl(input.url);
   if (input.kind !== "ticketmaster" && !url) throw new AppError(400, input.kind === "eventbrite" ? "Add the Eventbrite organizer ID." : "Add the feed's web address.");
   const category = (CATEGORIES as readonly string[]).includes(input.category ?? "") ? input.category : null;
-  await d.query("insert into event_sources (id,name,kind,url,category) values ($1,$2,$3,$4,$5)", [newId("src"), name, input.kind, url, category]);
+  await d.query("insert into event_sources (id,name,kind,url,category) values ($1,$2,$3,$4,$5)", [input.city === "toronto" ? newId("src_tor") : newId("src"), name, input.kind, url, category]);
 }
