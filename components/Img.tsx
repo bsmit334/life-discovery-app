@@ -7,7 +7,7 @@ export default function Img({ media, large, className, alt = "" }: { media: Medi
   const [failed, setFailed] = useState(false);
   const src = large ? media.large || media.url : media.url;
   if (!src || failed) {
-    return <div className={`fallback ${className ?? ""}`} style={{ background: media.gradient }}><span aria-hidden>{media.emoji}</span></div>;
+    return <div className={`fallback ${className ?? ""}`} style={{ background: media.gradient }}/>;
   }
   return <img src={src} alt={alt} className={className} loading={large ? "eager" : "lazy"} onError={() => setFailed(true)} />;
 }

@@ -21,7 +21,7 @@ export default async function Page() {
       <Nav admin={u.role === "admin"} name={u.name} />
       <div className="narrow">
         <div className="center" style={{ margin: "8px 0 18px" }}>
-          <h1 style={{ fontSize: 32 }}>My Journey</h1>
+          <h1>My Journey</h1>
           <p className="muted small" style={{ margin: 0 }}>{rows.length ? `${rows.length} firsts logged · ${loved} you loved` : "Things you've tried and what you thought"}</p>
         </div>
         <Journey reflections={rows} />

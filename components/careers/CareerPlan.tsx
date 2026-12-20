@@ -79,7 +79,7 @@ export default function CareerPlan({ career }: { career: Career }) {
       </div>
 
       <section className="cblock try">
-        <h2>🔥 Try it this week</h2>
+        <h2>Try it this week</h2>
         <p className="muted small" style={{ marginTop: -4 }}>Small, free or cheap ways to find out if you'll love it before you commit.</p>
         <ol className="csteps">
           {career.tryThisWeek.map((s, i) => <StepRow key={i} s={s} k={`try-${i}`} on={!!plan?.done.includes(`try-${i}`)} tracking={tracking} toggle={flip} />)}
@@ -87,7 +87,7 @@ export default function CareerPlan({ career }: { career: Career }) {
       </section>
 
       <section className="cblock">
-        <h2>🧭 How to get there in Ontario</h2>
+        <h2>How to get there in Ontario</h2>
         <ol className="csteps">
           {career.steps.map((s, i) => <StepRow key={i} n={i + 1} s={s} k={`step-${i}`} on={!!plan?.done.includes(`step-${i}`)} tracking={tracking} toggle={flip} />)}
         </ol>

@@ -29,20 +29,20 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         <Link href="/careers" className="icon-btn" aria-label="Back to careers" style={{ marginBottom: 8 }}><Icon name="back" /></Link>
 
         <header className="cdetail-hero" style={{ background: field.gradient }}>
-          <span className="cdetail-emoji" aria-hidden>{c.emoji}</span>
+          
           <div>
-            <span className="cdetail-field">{field.emoji} {field.name}</span>
+            <span className="cdetail-field">{field.name}</span>
             <h1>{c.title}</h1>
             <p>{c.oneLiner}</p>
           </div>
         </header>
 
         <div className="facts" style={{ margin: "14px 0" }}>
-          <span className="fact">{route.emoji} {route.short}</span>
-          <span className="fact">⏳ {c.timeToStart}</span>
-          {c.remoteFriendly && <span className="fact">🏠 Remote-friendly</span>}
-          {c.regulated && <a className="fact" href={c.regulated.url} target="_blank" rel="noopener noreferrer">🪪 Regulated by {c.regulated.label} ↗</a>}
-          <a className="fact" href={jobBankUrl(c.jobBank)} target="_blank" rel="noopener noreferrer">💵 Ontario wages and outlook (Job Bank) ↗</a>
+          <span className="fact">{route.short}</span>
+          <span className="fact">{c.timeToStart}</span>
+          {c.remoteFriendly && <span className="fact">Remote-friendly</span>}
+          {c.regulated && <a className="fact" href={c.regulated.url} target="_blank" rel="noopener noreferrer">Regulated by {c.regulated.label} ↗</a>}
+          <a className="fact" href={jobBankUrl(c.jobBank)} target="_blank" rel="noopener noreferrer">Ontario wages and outlook (Job Bank) ↗</a>
         </div>
 
         <div className="ctwo">
@@ -59,7 +59,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         <CareerPlan career={c} />
 
         <section className="cblock">
-          <h2>🏅 Certifications and licences</h2>
+          <h2>Certifications and licences</h2>
           <div className="ccreds">
             {c.credentials.map((cr) => {
               const kind = CREDENTIAL_KINDS.find((k) => k.id === cr.kind)!;
@@ -69,7 +69,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
                     <b>{cr.name}</b>
                     <span className={`cneed ${cr.need}`}>{NEED[cr.need]}</span>
                   </div>
-                  <span className="muted small">{kind.emoji} {kind.name}</span>
+                  <span className="muted small">{kind.name}</span>
                   {cr.what && <p className="small" style={{ margin: "6px 0 0" }}>{cr.what}</p>}
                   {cr.link && <a className="link small" href={cr.link.url} target="_blank" rel="noopener noreferrer">{cr.link.label} ↗</a>}
                 </div>
@@ -81,12 +81,12 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
 
         {guides.length > 0 && (
           <section className="cblock">
-            <h2>📘 Step-by-step guides</h2>
+            <h2>Step-by-step guides</h2>
             <p className="muted small" style={{ marginTop: -4 }}>Deeper how-tos in the app that you can save and plan with a date.</p>
             <div className="ckinds">
               {guides.map((g) => (
                 <Link key={g!.id} href={`/activity/${g!.id}`} className="ckind">
-                  <span className="muted small">{g!.kind === "cert" ? "📜 Certification guide" : g!.kind === "business" ? "💡 Side business guide" : "🧠 Skill path"}</span>
+                  <span className="muted small">{g!.kind === "cert" ? "Certification guide" : g!.kind === "business" ? "Side business guide" : "Skill path"}</span>
                   <b>{g!.title}</b>
                   <span className="muted small">{g!.summary}</span>
                 </Link>
@@ -97,11 +97,11 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
 
         <div className="ctwo">
           <section className="cblock">
-            <h2>🧠 Skills to build</h2>
+            <h2>Skills to build</h2>
             <div className="cchips">{c.skills.map((s) => <span key={s} className="chip static">{s}</span>)}</div>
           </section>
           <section className="cblock">
-            <h2>🚀 Where it can lead</h2>
+            <h2>Where it can lead</h2>
             <ul className="clist">{c.growth.map((g) => <li key={g}>{g}</li>)}</ul>
             {c.sideGig && <p className="small" style={{ marginTop: 10 }}><b>Side gig idea:</b> {c.sideGig}</p>}
           </section>
@@ -109,7 +109,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
 
         {c.study && (
           <section className="cblock">
-            <h2>🎓 Where to study</h2>
+            <h2>Where to study</h2>
             <p className="small">In program lists, search for: <b>{c.study}</b></p>
             <div className="clinks">
               <a className="link" href="https://www.fanshawec.ca/programs-and-courses" target="_blank" rel="noopener noreferrer">Fanshawe College (London) ↗</a>

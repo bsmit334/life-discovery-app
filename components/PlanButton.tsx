@@ -6,7 +6,7 @@ import type { BoardItem } from "@/lib/types";
 const daysUntil = (date: string) => Math.ceil((new Date(date + "T12:00:00").getTime() - Date.now()) / 86400000);
 
 /** "Plan it": pick a date, the idea goes on your board as Planning, and we count it down. */
-export default function PlanButton({ activityId, planDate: initial, label = "📅 Plan a date" }: { activityId: string; planDate?: string; label?: string }) {
+export default function PlanButton({ activityId, planDate: initial, label = "Plan a date" }: { activityId: string; planDate?: string; label?: string }) {
   const [planDate, setPlanDate] = useState(initial);
   const [open, setOpen] = useState(false);
   const [date, setDate] = useState("");

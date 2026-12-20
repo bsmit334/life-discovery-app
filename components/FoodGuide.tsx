@@ -24,11 +24,11 @@ export interface EatCard {
 
 const KINDS = [
   { id: "all", label: "Everything" },
-  { id: "Restaurant", label: "🍽️ Restaurants" },
-  { id: "Café", label: "☕ Cafés" },
-  { id: "Bar & pub", label: "🍻 Bars & pubs" },
-  { id: "Quick bite", label: "🌯 Quick bites" },
-  { id: "Sweets & bakery", label: "🍩 Sweets & bakeries" },
+  { id: "Restaurant", label: "Restaurants" },
+  { id: "Café", label: "Cafés" },
+  { id: "Bar & pub", label: "Bars & pubs" },
+  { id: "Quick bite", label: "Quick bites" },
+  { id: "Sweets & bakery", label: "Sweets & bakeries" },
 ];
 const PAGE = 48;
 const mapsSearch = (e: EatCard) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${e.name} ${e.address}`)}`;
@@ -91,15 +91,15 @@ export default function FoodGuide({ places, saved: savedIds, tried: triedIds, cu
           <h1>Eat your way around London</h1>
           <p>{places.length} restaurants, cafés, bars and bakeries. Find somewhere new tonight.</p>
           <div className="row">
-            <button className="btn primary" onClick={surprise}>🎲 Pick somewhere for me</button>
-            <Link className="btn" href="/map?filter=food">🗺️ See them on the map</Link>
+            <button className="btn primary" onClick={surprise}>Pick somewhere for me</button>
+            <Link className="btn" href="/map?filter=food">See them on the map</Link>
           </div>
         </div>
       </section>
 
       <div className="passport">
         <div>
-          <b>🛂 Food passport</b>
+          <b>Food passport</b>
           <span className="muted small"> · {triedCuisines.size} of {cuisines.length} cuisines tried · {saved.size} spots saved</span>
         </div>
         <div className="passport-stamps">
@@ -126,8 +126,8 @@ export default function FoodGuide({ places, saved: savedIds, tried: triedIds, cu
       </div>
       <div className="pills">
         {KINDS.map((k) => <button key={k.id} className={`pill ${kind === k.id ? "on" : ""}`} onClick={() => setKind(k.id)}>{k.label}</button>)}
-        <button className={`pill ${localOnly ? "on" : ""}`} onClick={() => setLocalOnly((v) => !v)}>⭐ Local spots only</button>
-        <button className={`pill ${near ? "on" : ""}`} onClick={toggleNear}>📍 {near ? `Nearest to ${near.label}` : "Near me"}</button>
+        <button className={`pill ${localOnly ? "on" : ""}`} onClick={() => setLocalOnly((v) => !v)}>Local spots only</button>
+        <button className={`pill ${near ? "on" : ""}`} onClick={toggleNear}>{near ? `Nearest to ${near.label}` : "Near me"}</button>
       </div>
 
       <p className="muted small" style={{ margin: "4px 4px 12px" }}>
@@ -147,7 +147,7 @@ export default function FoodGuide({ places, saved: savedIds, tried: triedIds, cu
               <Link href={`/activity/${p.id}`}><b className="ellipsis">{p.name}</b></Link>
               <span className="muted small ellipsis">{p.kind} · {p.area}{d != null ? ` · ${fmtKm(d)}` : ""}</span>
               <span className="small ellipsis">{p.address}</span>
-              {p.hours && <span className="muted small ellipsis" title={p.hours}>🕒 {p.hours}</span>}
+              {p.hours && <span className="muted small ellipsis" title={p.hours}>{p.hours}</span>}
               <div className="eat-tags">
                 {!p.chain && <span className="chip mini">Local</span>}
                 {p.patio && <span className="chip mini">Patio</span>}
@@ -156,7 +156,7 @@ export default function FoodGuide({ places, saved: savedIds, tried: triedIds, cu
               <div className="row" style={{ marginTop: 6 }}>
                 <button className={`btn sm ${saved.has(p.id) ? "dark" : "primary"}`} onClick={() => save(p)} disabled={saved.has(p.id)}>{saved.has(p.id) ? "Saved" : "Want to try"}</button>
                 {p.website ? <a className="btn sm" href={p.website} target="_blank" rel="noopener noreferrer">Website ↗</a> : <a className="btn sm" href={mapsSearch(p)} target="_blank" rel="noopener noreferrer">Menu & reviews ↗</a>}
-                <Link className="btn sm" href={`/map?place=${p.id}`} aria-label="Show on map">🗺️</Link>
+                <Link className="btn sm" href={`/map?place=${p.id}`} aria-label="Show on map">Map</Link>
               </div>
             </div>
           </article>

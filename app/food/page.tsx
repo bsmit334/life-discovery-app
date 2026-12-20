@@ -15,8 +15,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
   const cook = (await searchParams).tab === "cook";
   const tabs = (
     <div className="tabs">
-      <Link href="/food" className={cook ? "" : "on"}>🍽️ Eat out</Link>
-      <Link href="/food?tab=cook" className={cook ? "on" : ""}>🍳 Cook at home</Link>
+      <Link href="/food" className={cook ? "" : "on"}>Eat out</Link>
+      <Link href="/food?tab=cook" className={cook ? "on" : ""}>Cook at home</Link>
     </div>
   );
   if (cook) {

@@ -14,7 +14,7 @@ export default async function Page() {
       <Nav admin={u.role === "admin"} name={u.name} />
       <div className="narrow stack">
         <Link href="/settings" className="muted small">← Back to settings</Link>
-        <h1 style={{ fontSize: 32 }}>Become a founding partner</h1>
+        <h1>Become a founding partner</h1>
         <p className="muted">Free during the London pilot. We'll show your activity to people actively looking for something new and link straight to your booking page. We can't promise traffic or sales.</p>
         {subs.length > 0 && (
           <div className="panel">

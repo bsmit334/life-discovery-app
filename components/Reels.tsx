@@ -120,7 +120,7 @@ export default function Reels({ posts, meId }: { posts: PostView[]; meId: string
                 </div>
                 <Caption text={p.caption} />
                 {p.activityId && p.activityTitle && (
-                  <Link href={`/activity/${p.activityId}`} className="reel-idea">✨ Try it: {p.activityTitle} ›</Link>
+                  <Link href={`/activity/${p.activityId}`} className="reel-idea">Try it: {p.activityTitle} ›</Link>
                 )}
               </div>
             </div>

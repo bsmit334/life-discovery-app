@@ -50,7 +50,7 @@ export default function CareerHub({ guides = [] }: { guides?: GuideLite[] }) {
         <div className="cchips">
           {STYLES.map((s) => (
             <button key={s.id} type="button" className={`chip ${styles.includes(s.id) ? "on" : ""}`} aria-pressed={styles.includes(s.id)} onClick={() => toggleStyle(s.id)}>
-              {s.emoji} {s.label}
+              {s.label}
             </button>
           ))}
         </div>
@@ -59,7 +59,7 @@ export default function CareerHub({ guides = [] }: { guides?: GuideLite[] }) {
           <button type="button" className={`chip ${route === "any" ? "on" : ""}`} onClick={() => setRoute("any")}>Not sure</button>
           {ROUTES.map((r) => (
             <button key={r.id} type="button" className={`chip ${route === r.id ? "on" : ""}`} aria-pressed={route === r.id} onClick={() => setRoute(r.id)}>
-              {r.emoji} {r.label}
+              {r.label}
             </button>
           ))}
         </div>
@@ -87,7 +87,7 @@ export default function CareerHub({ guides = [] }: { guides?: GuideLite[] }) {
         <div className="pills" role="tablist">
           <button type="button" className={`pill ${field === "all" ? "on" : ""}`} onClick={() => setField("all")}>All</button>
           {FIELDS.map((f) => (
-            <button key={f.id} type="button" className={`pill ${field === f.id ? "on" : ""}`} onClick={() => setField(f.id)}>{f.emoji} {f.name}</button>
+            <button key={f.id} type="button" className={`pill ${field === f.id ? "on" : ""}`} onClick={() => setField(f.id)}>{f.name}</button>
           ))}
         </div>
         {field !== "all" && <p className="muted">{FIELDS.find((f) => f.id === field)!.blurb}</p>}
@@ -102,7 +102,7 @@ export default function CareerHub({ guides = [] }: { guides?: GuideLite[] }) {
         <div className="croutes">
           {ROUTES.map((r) => (
             <div key={r.id} className="croute">
-              <div className="croute-head"><span aria-hidden>{r.emoji}</span><div><b>{r.label}</b><div className="muted small">{r.short}</div></div></div>
+              <div className="croute-head"><div><b>{r.label}</b><div className="muted small">{r.short}</div></div></div>
               <p className="small">{r.what}</p>
               <p className="small"><b>Good:</b> {r.pros}</p>
               <p className="small"><b>Watch for:</b> {r.watch}</p>
@@ -119,7 +119,7 @@ export default function CareerHub({ guides = [] }: { guides?: GuideLite[] }) {
         <div className="ckinds">
           {CREDENTIAL_KINDS.map((k) => (
             <Link key={k.id} href={`/careers/certifications#${k.id}`} className="ckind">
-              <span aria-hidden className="ckind-emoji">{k.emoji}</span>
+              
               <b>{k.name}</b>
               <span className="muted small">{k.what}</span>
             </Link>
@@ -130,7 +130,7 @@ export default function CareerHub({ guides = [] }: { guides?: GuideLite[] }) {
 
       {guides.some((g) => g.kind === "business") && (
         <section>
-          <h2 className="section-title">💡 Side businesses you could start this month</h2>
+          <h2 className="section-title">Side businesses you could start this month</h2>
           <p className="muted" style={{ marginTop: -6 }}>Earn on your own terms while you train, or test if you like running something. Each has a step-by-step start guide.</p>
           <div className="ckinds">
             {guides.filter((g) => g.kind === "business").map((g) => (
@@ -142,7 +142,7 @@ export default function CareerHub({ guides = [] }: { guides?: GuideLite[] }) {
 
       {guides.some((g) => g.kind === "skill") && (
         <section>
-          <h2 className="section-title">🧠 Skill paths</h2>
+          <h2 className="section-title">Skill paths</h2>
           <div className="ckinds">
             {guides.filter((g) => g.kind === "skill").map((g) => (
               <Link key={g.id} href={`/activity/${g.id}`} className="ckind"><b>{g.title}</b><span className="muted small">{g.summary}</span></Link>

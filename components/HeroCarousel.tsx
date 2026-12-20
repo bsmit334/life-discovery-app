@@ -38,8 +38,8 @@ export default function HeroCarousel({ slides }: { slides: Slide[] }) {
         <Link key={s.id} href={`/activity/${s.id}`} className={`hero-slide ${k === i ? "on" : ""}`} aria-hidden={k !== i} tabIndex={k === i ? 0 : -1}>
           <Img media={s.media} large alt={s.title} />
           <div className="shade">
-            <span className="small" style={{ fontWeight: 700, opacity: 0.9 }}>{s.label}</span>
-            <h1 style={{ fontSize: 30, margin: "4px 0" }}>{s.title}</h1>
+            <span className="small" style={{ fontWeight: 600, opacity: 0.9 }}>{s.label}</span>
+            <h1 style={{ fontSize: 28, margin: "4px 0" }}>{s.title}</h1>
             <span style={{ opacity: 0.9 }}>{s.meta}</span>
           </div>
         </Link>

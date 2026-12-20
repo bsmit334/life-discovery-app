@@ -8,10 +8,10 @@ import { unsplash } from "@/lib/photos";
 export const dynamic = "force-dynamic";
 
 const TABS = [
-  { id: "workouts", label: "🏋️ Workouts" },
-  { id: "places", label: "📍 Gyms, pools & rinks" },
-  { id: "teams", label: "🏟️ Teams to watch" },
-  { id: "outdoors", label: "🎣 Outdoors" },
+  { id: "workouts", label: "Workouts" },
+  { id: "places", label: "Gyms, pools & rinks" },
+  { id: "teams", label: "Teams to watch" },
+  { id: "outdoors", label: "Outdoors" },
 ] as const;
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ tab?: string; kind?: string }> }) {
@@ -47,7 +47,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
           <div className="pills">
             <Link href="/gym?tab=places" className={`pill ${!sp.kind ? "on" : ""}`}>All ({gyms.length})</Link>
             {kinds.map((k) => <Link key={k} href={`/gym?tab=places&kind=${encodeURIComponent(k)}`} className={`pill ${sp.kind === k ? "on" : ""}`}>{k}</Link>)}
-            <Link href="/map?filter=active" className="pill">🗺️ On the map</Link>
+            <Link href="/map?filter=active" className="pill">On the map</Link>
           </div>
           <div className="eat-grid">
             {shownGyms.map((a) => (

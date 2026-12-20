@@ -50,7 +50,7 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
         </button>
       </form>
       <p className="muted small center" style={{ marginTop: 16 }}>
-        {mode === "signup" ? <>Already have an account? <Link href="/login" style={{ fontWeight: 700, color: "var(--ink)" }}>Log in</Link></> : <>New here? <Link href="/signup" style={{ fontWeight: 700, color: "var(--ink)" }}>Create an account</Link></>}
+        {mode === "signup" ? <>Already have an account? <Link href="/login" style={{ fontWeight: 600, color: "var(--ink)" }}>Log in</Link></> : <>New here? <Link href="/signup" style={{ fontWeight: 600, color: "var(--ink)" }}>Create an account</Link></>}
       </p>
       {mode === "signup" && (
         <p className="muted small center">We only collect your name, email and the preferences you choose to share. You can export or delete everything from your profile.</p>

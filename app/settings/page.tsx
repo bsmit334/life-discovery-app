@@ -19,7 +19,7 @@ export default async function Page() {
       <Nav admin={u.role === "admin"} name={u.name} />
       <div className="narrow stack">
         <div className="row between">
-          <h1 style={{ fontSize: 28, margin: 0 }}>Settings</h1>
+          <h1 style={{ fontSize: 24, margin: 0 }}>Settings</h1>
           <span className="muted small">{saved} saved · {tried} tried</span>
         </div>
         <EditProfile initial={await getOwnProfile(u.id)} uploads={storageMode() !== "off"} />

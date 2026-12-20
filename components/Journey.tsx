@@ -17,7 +17,7 @@ export default function Journey({ reflections }: { reflections: Row[] }) {
       )}
       {reflections.map((r) => (
         <div key={r.id} className="list-row" style={{ borderBottom: "1px solid var(--line)", alignItems: "flex-start" }}>
-          {r.media ? <div style={{ width: 72, flexShrink: 0, borderRadius: 14, overflow: "hidden" }}><Img media={r.media} /></div> : <div className="thumb" style={{ width: 72, height: 72, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 28 }}>✨</div>}
+          {r.media ? <div style={{ width: 72, flexShrink: 0, borderRadius: 14, overflow: "hidden" }}><Img media={r.media} /></div> : <div className="thumb" style={{ width: 72, height: 72, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 28 }}></div>}
           <div style={{ flex: 1 }}>
             <div className="row between"><b>{r.title}</b><span className="muted small">{new Date(r.createdAt).toLocaleDateString()}</span></div>
             <div style={{ color: "var(--accent)", letterSpacing: 2 }}>{"★".repeat(r.enjoyment)}<span style={{ color: "var(--soft-2)" }}>{"★".repeat(5 - r.enjoyment)}</span>{r.wouldDoAgain && <span className="muted small" style={{ letterSpacing: 0 }}> · would do again</span>}</div>

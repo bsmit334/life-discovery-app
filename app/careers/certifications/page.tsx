@@ -25,7 +25,7 @@ export default async function Page() {
           const items = lib.filter((c) => c.kind === k.id);
           return (
             <section key={k.id} id={k.id} className="cblock" style={{ scrollMarginTop: 90 }}>
-              <h2>{k.emoji} {k.name}</h2>
+              <h2>{k.name}</h2>
               <p className="small">{k.what}</p>
               <p className="small muted"><b>Tip:</b> {k.tip}</p>
               <div className="ccreds">

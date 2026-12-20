@@ -34,7 +34,7 @@ function CollageMedia({ i, controls }: { i: Item; controls?: boolean }) {
   const hue = [...i.title].reduce((h, c) => h + c.charCodeAt(0), 0) % 360;
   return (
     <div className="ctile-idea" style={{ background: `linear-gradient(150deg, hsl(${hue} 70% 82%), hsl(${(hue + 50) % 360} 65% 66%))` }}>
-      <span>💡</span>
+      <span></span>
     </div>
   );
 }
@@ -73,8 +73,8 @@ export default function Board({ initial }: { initial: Item[] }) {
   return (
     <>
       <div className="center" style={{ margin: "8px 0 18px" }}>
-        <h1 style={{ fontSize: 32 }}>{theme ? themeLabel(theme) : "My Life Board"}</h1>
-        <p className="muted small" style={{ margin: 0 }}>🔒 Private to you · {items.length} saved</p>
+        <h1>{theme ? themeLabel(theme) : "My Life Board"}</h1>
+        <p className="muted small" style={{ margin: 0 }}>Private to you · {items.length} saved</p>
       </div>
       <div className="row between" style={{ flexWrap: "nowrap", gap: 8 }}>
         <div className="pills" style={{ flex: 1 }}>

@@ -11,19 +11,20 @@ import Icon from "./Icon";
 type Filter = "all" | "food" | "active" | "courts" | "creative" | "learning" | "community" | "career" | "travel";
 const FILTERS: { id: Filter; label: string }[] = [
   { id: "all", label: "Everything" },
-  { id: "food", label: "🍽️ Food & drink" },
-  { id: "active", label: "🏃 Active" },
-  { id: "courts", label: "🏀 Courts" },
-  { id: "creative", label: "🎨 Creative" },
-  { id: "learning", label: "📚 Learning" },
-  { id: "community", label: "🤝 Community" },
-  { id: "career", label: "💼 Career" },
-  { id: "travel", label: "🚗 Day trips" },
+  { id: "food", label: "Food & drink" },
+  { id: "active", label: "Active" },
+  { id: "courts", label: "Courts" },
+  { id: "creative", label: "Creative" },
+  { id: "learning", label: "Learning" },
+  { id: "community", label: "Community" },
+  { id: "career", label: "Career" },
+  { id: "travel", label: "Day trips" },
 ];
 
-const EMOJI: Record<string, string> = { food: "🍽️", movement: "🏃", creative: "🎨", collecting: "🧭", learning: "📚", community: "🤝", career: "💼", travel: "🚗" };
-const pinEmoji = (a: Activity) =>
-  a.placeKind === "eatery" ? "🍽️" : a.placeKind === "gym" ? "🏋️" : a.placeKind === "court" ? (a.tags.includes("pickleball") && !a.tags.includes("basketball") ? "🏓" : "🏀") : a.placeKind === "park" ? "🌳" : EMOJI[a.category] ?? "📍";
+const COLOR: Record<string, string> = { food: "#e8553f", movement: "#16a34a", creative: "#a855f7", collecting: "#b45309", learning: "#2563eb", community: "#db2777", career: "#0f766e", travel: "#0891b2" };
+const pinColor = (a: Activity) =>
+  a.placeKind === "eatery" ? COLOR.food : a.placeKind === "gym" || a.placeKind === "court" || a.placeKind === "park" ? COLOR.movement : COLOR[a.category] ?? "#262626";
+const Dot = ({ a }: { a: Activity }) => <span className="map-dot" style={{ background: pinColor(a) }} aria-hidden />;
 
 function matches(a: Activity, f: Filter) {
   if (f === "all") return true;
@@ -131,9 +132,9 @@ export default function MapView({ places, posts, initialPlace, initialFilter }: 
       }
       const icon = lib.divIcon({
         className: "",
-        html: `<div class="map-pin ${selected?.id === p.id ? "sel" : ""}"><span>${pinEmoji(p)}</span></div>`,
-        iconSize: [38, 38],
-        iconAnchor: [19, 19],
+        html: `<div class="map-pin ${selected?.id === p.id ? "sel" : ""}"><span style="background:${pinColor(p)}"></span></div>`,
+        iconSize: [22, 22],
+        iconAnchor: [11, 11],
       });
       lib.marker([p.lat!, p.lng!], { icon, title: p.title, zIndexOffset: selected?.id === p.id ? 1000 : 0 })
         .on("click", (e) => {
@@ -203,7 +204,7 @@ export default function MapView({ places, posts, initialPlace, initialFilter }: 
       <div className="map-filters">
         <div className="pills">
           {FILTERS.map((f) => <button key={f.id} className={`pill ${filter === f.id ? "on" : ""}`} onClick={() => { setFilter(f.id); setSelected(null); }}>{f.label}</button>)}
-          <button className={`pill ${showPosts ? "on" : ""}`} onClick={() => setShowPosts((s) => !s)}>🎬 Posts {showPosts ? "on" : "off"}</button>
+          <button className={`pill ${showPosts ? "on" : ""}`} onClick={() => setShowPosts((s) => !s)}>Posts {showPosts ? "on" : "off"}</button>
         </div>
       </div>
 
@@ -216,10 +217,10 @@ export default function MapView({ places, posts, initialPlace, initialFilter }: 
         <div className="map-list-body">
           {nearby.map(({ p, d }) => (
             <button key={p.id} className={`map-row ${sel?.id === p.id ? "on" : ""}`} onClick={() => focus(p)}>
-              {p.media.url ? <img src={p.media.url} alt="" /> : <span className="map-row-ph">{pinEmoji(p)}</span>}
+              {p.media.url ? <img src={p.media.url} alt="" /> : <span className="map-row-ph"><Dot a={p} /></span>}
               <span style={{ minWidth: 0 }}>
                 <b className="ellipsis">{p.title}</b>
-                <span className="muted small ellipsis">{pinEmoji(p)} {CATEGORY_LABELS[p.category]} · {fmtKm(d)}</span>
+                <span className="muted small ellipsis"><Dot a={p} /> {CATEGORY_LABELS[p.category]} · {fmtKm(d)}</span>
                 <span className="muted small ellipsis">{p.address}</span>
               </span>
             </button>
@@ -230,8 +231,8 @@ export default function MapView({ places, posts, initialPlace, initialFilter }: 
       <div className="map-canvas" ref={el} />
 
       <div className={`map-fabs ${sel ? "behind-card" : ""}`}>
-        <button className="map-fab" onClick={nearMe}>📍 Near me</button>
-        <button className="map-fab mobile-only" onClick={() => setListOpen((o) => !o)}>☰ List</button>
+        <button className="map-fab" onClick={nearMe}>Near me</button>
+        <button className="map-fab mobile-only" onClick={() => setListOpen((o) => !o)}>List</button>
       </div>
 
       {sel && (
@@ -240,7 +241,7 @@ export default function MapView({ places, posts, initialPlace, initialFilter }: 
           <div className="row" style={{ flexWrap: "nowrap", alignItems: "flex-start", gap: 12 }}>
             {sel.media.url && <img className="map-card-img" src={sel.media.url} alt="" />}
             <div style={{ minWidth: 0 }}>
-              <div className="muted small">{pinEmoji(sel)} {CATEGORY_LABELS[sel.category]}{me ? ` · ${fmtKm(km(me, { lat: sel.lat!, lng: sel.lng! }))}` : ""}</div>
+              <div className="muted small"><Dot a={sel} /> {CATEGORY_LABELS[sel.category]}{me ? ` · ${fmtKm(km(me, { lat: sel.lat!, lng: sel.lng! }))}` : ""}</div>
               <h3 style={{ margin: "2px 0 4px" }}>{sel.title}</h3>
               <div className="small">{sel.address}</div>
               <div className="muted small">{[sel.costText, sel.timeText].filter(Boolean).join(" · ")}</div>

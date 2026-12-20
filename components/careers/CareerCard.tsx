@@ -8,8 +8,7 @@ export default function CareerCard({ c, reason, progress }: { c: Career; reason?
   return (
     <Link href={`/careers/${c.id}`} className="ccard">
       <div className="ccard-top" style={{ background: field.gradient }}>
-        <span className="ccard-emoji" aria-hidden>{c.emoji}</span>
-        <span className="ccard-route">{route.emoji} {route.short}</span>
+        <span className="ccard-route">{route.short}</span>
       </div>
       <div className="ccard-body">
         <b>{c.title}</b>

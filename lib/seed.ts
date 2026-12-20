@@ -243,15 +243,15 @@ type DemoAccount = { username: string; name: string; bio: string; type: "person"
 
 const DEMO_ACCOUNTS: DemoAccount[] = [
   { username: "forestcityclay", name: "Forest City Clay Collective (demo)", type: "business", bio: "Community pottery studio · beginner wheel nights every Thursday · London ON", posts: [
-    [12, "Your first bowl will be wonky. That's the point. Thursday wheel taster, no experience needed 🏺"],
+    [12, "Your first bowl will be wonky. That's the point. Thursday wheel taster, no experience needed"],
     [15, "Not clay, but our neighbours at the wood shop let us crash their cutting-board class. Hands-on > scrolling."],
     [16, "30 days, one sketch a day. Who's in for January?"],
   ] },
-  { username: "demokitchenco", name: "Demo Kitchen Co. (demo)", type: "business", bio: "Hands-on cooking classes for people who mostly order in 🍝", posts: [
+  { username: "demokitchenco", name: "Demo Kitchen Co. (demo)", type: "business", bio: "Hands-on cooking classes for people who mostly order in", posts: [
     [1, "Flour, eggs, a fork. That's the whole pasta recipe. Friday class has 4 spots left."],
     [3, "Dumpling night: we fold, you fold, everyone eats the ugly ones."],
     [2, "Day 1 of a sourdough starter looks like nothing. Day 7 looks like this."],
-    [5, "Fermenting hot sauce sounds scary. It's salt, peppers and patience 🌶️"],
+    [5, "Fermenting hot sauce sounds scary. It's salt, peppers and patience"],
   ] },
   { username: "demoboulder", name: "Demo Boulder Gym (demo)", type: "business", bio: "Bouldering for total beginners. Shoes included on your first visit.", posts: [
     [6, "Nobody's watching you fall. Everyone's busy falling. Intro session Sundays."],
@@ -265,25 +265,25 @@ const DEMO_ACCOUNTS: DemoAccount[] = [
   ] },
   { username: "demoswinglounge", name: "Demo Swing Lounge (demo)", type: "business", bio: "Golf sims, live music and trivia. Come for one, stay for all three.", posts: [
     [10, "Never golfed? Perfect. The simulator doesn't judge your swing (much)."],
-    [34, "Tonight's band plays a genre you've probably never searched for. Come anyway 🎷"],
+    [34, "Tonight's band plays a genre you've probably never searched for. Come anyway"],
     [36, "Trivia teams of 2–6. Solo? We'll put you on one."],
   ] },
-  { username: "ldnoutdoors", name: "London Outdoors (demo)", type: "person", bio: "Getting outside around London ON, one small trip at a time 🌲", posts: [
+  { username: "ldnoutdoors", name: "London Outdoors (demo)", type: "person", bio: "Getting outside around London ON, one small trip at a time", posts: [
     [7, "Sunrise on the Thames Valley Trail. Worth the 5:40 alarm, I promise."],
     [23, "Port Stanley day trip: beach, fries, back before dinner."],
     [25, "Waterfall season near Hamilton. Bring shoes you don't love."],
-    [29, "Grabbed a free stargazing app, drove 20 minutes out of the city, saw Saturn 🪐"],
+    [29, "Grabbed a free stargazing app, drove 20 minutes out of the city, saw Saturn"],
     [26, "Took the train to Toronto with no plan. Best Saturday this year."],
   ] },
   { username: "maya.makes", name: "Maya (demo)", type: "person", bio: "Trying one new thing a month. Currently: everything.", posts: [
     [13, "Film photo walk: 24 shots, no delete button, very good for overthinkers."],
-    [17, "Three chords on a ukulele = about 400 songs. Week one 🎶"],
+    [17, "Three chords on a ukulele = about 400 songs. Week one"],
     [21, "Thrift haul for $14. The jacket is the whole personality now."],
     [22, "Restoring a $20 thrifted bike. YouTube is a great teacher."],
-    [14, "Went to open mic just to listen. Signed up for next month 😬"],
+    [14, "Went to open mic just to listen. Signed up for next month"],
   ] },
   { username: "lively.community", name: "Lively Community (demo)", type: "business", bio: "Ideas, meetups and first tries around London ON.", posts: [
-    [32, "The community garden needs hands on Saturday mornings. Zero experience needed 🌱"],
+    [32, "The community garden needs hands on Saturday mornings. Zero experience needed"],
     [35, "Neighbourhood clean-up: an hour, a bag, and you'll know your street better."],
     [27, "Language exchange café: half English, half whatever you're learning."],
     [37, "Ask someone with a job you're curious about for 20 minutes over coffee. Most say yes."],

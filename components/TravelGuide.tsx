@@ -30,7 +30,6 @@ export interface BigTripCard {
   flight: string;
 }
 
-const SEASON_EMOJI: Record<string, string> = { spring: "🌷", summer: "☀️", fall: "🍁", winter: "❄️" };
 const seasonNow = () => ["winter", "winter", "spring", "spring", "spring", "summer", "summer", "summer", "fall", "fall", "fall", "winter"][new Date().getMonth()];
 const fmtDrive = (m: number) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60}` : ""}`);
 export function daysUntil(date: string) {
@@ -88,7 +87,7 @@ export default function TravelGuide({ trips, bigTrips, plans: initialPlans }: { 
       </div>
     ) : (
       <div className="row">
-        <button className="btn primary sm" onClick={() => { setPlanning(id); setDate(""); }}>📅 Plan it</button>
+        <button className="btn primary sm" onClick={() => { setPlanning(id); setDate(""); }}>Plan it</button>
         <button className="btn sm" onClick={() => save(id)}>Save</button>
         <Link className="btn sm" href={`/activity/${id}`}>Details</Link>
       </div>
@@ -123,8 +122,8 @@ export default function TravelGuide({ trips, bigTrips, plans: initialPlans }: { 
       )}
 
       <div className="tabs">
-        <button className={tab === "far" ? "on" : ""} onClick={() => setTab("far")} disabled={!bigTrips.length}>✈️ Big trips</button>
-        <button className={tab === "near" ? "on" : ""} onClick={() => setTab("near")}>🚗 Day & weekend trips</button>
+        <button className={tab === "far" ? "on" : ""} onClick={() => setTab("far")} disabled={!bigTrips.length}>Big trips</button>
+        <button className={tab === "near" ? "on" : ""} onClick={() => setTab("near")}>Day & weekend trips</button>
       </div>
 
       {tab === "near" && (
@@ -132,7 +131,7 @@ export default function TravelGuide({ trips, bigTrips, plans: initialPlans }: { 
           <div className="pills">
             {["", "spring", "summer", "fall", "winter"].map((s) => (
               <button key={s} className={`pill ${season === s ? "on" : ""}`} onClick={() => setSeason(s)}>
-                {s ? `${SEASON_EMOJI[s]} ${s[0].toUpperCase()}${s.slice(1)}${s === now ? " (now)" : ""}` : "Any season"}
+                {s ? `${s[0].toUpperCase()}${s.slice(1)}${s === now ? " (now)" : ""}` : "Any season"}
               </button>
             ))}
           </div>
@@ -148,11 +147,11 @@ export default function TravelGuide({ trips, bigTrips, plans: initialPlans }: { 
             {shown.map((t) => (
               <article key={t.id} className="trip-card">
                 <Link href={`/activity/${t.id}`} className="trip-photo" style={{ backgroundImage: `url(${t.photo})` }}>
-                  <span className="trip-badge">{t.how === "Train" ? "🚆" : "🚗"} {fmtDrive(t.driveMins)}</span>
+                  <span className="trip-badge">{t.how === "Train" ? "Train" : "Drive"} {fmtDrive(t.driveMins)}</span>
                   <span className="trip-len">{t.length}</span>
                 </Link>
                 <div className="trip-body">
-                  <span className="muted small">{t.region} · {t.seasons.map((s) => SEASON_EMOJI[s]).join(" ")}</span>
+                  <span className="muted small">{t.region} · {t.seasons.map((s) => s[0].toUpperCase() + s.slice(1)).join(", ")}</span>
                   <h3>{t.title}</h3>
                   <p className="small">{t.summary}</p>
                   <span className="muted small">{t.costText}</span>
@@ -170,7 +169,7 @@ export default function TravelGuide({ trips, bigTrips, plans: initialPlans }: { 
           {bigTrips.map((t) => (
             <article key={t.id} className="trip-card big">
               <Link href={`/activity/${t.id}`} className="trip-photo" style={{ backgroundImage: `url(${t.photo})` }}>
-                <span className="trip-badge">✈️ {t.flight}</span>
+                <span className="trip-badge">{t.flight}</span>
                 <span className="trip-len">{t.days}</span>
               </Link>
               <div className="trip-body">

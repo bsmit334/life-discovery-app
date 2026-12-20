@@ -14,7 +14,7 @@ export default async function Page() {
     <main className="page">
       <Nav admin name={u.name} />
       <div className="mid stack">
-        <h1 style={{ fontSize: 32 }}>Curation & admin</h1>
+        <h1>Curation & admin</h1>
         <p className="muted">Review business submissions, handle reports, tune tags and quality (they feed the recommendations), and watch pilot metrics.</p>
         <AnalyticsPanel initial={await adminAnalytics(u.id)} />
         <AdminPanel initial={{ ...(await adminOverview(u.id)), postReports: await adminPostReports(u.id) }} />

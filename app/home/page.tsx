@@ -35,7 +35,7 @@ export default async function Home() {
     <main className="page">
       <Nav admin={u.role === "admin"} name={u.name} />
       <div style={{ margin: "8px 4px 20px" }}>
-        <h1 style={{ fontSize: 32 }}>{hello}, {u.name}</h1>
+        <h1>{hello}, {u.name}</h1>
         <p className="muted" style={{ margin: 0 }}>{tried ? `${tried} first${tried > 1 ? "s" : ""} logged so far. ` : ""}What will you try for the first time this week?</p>
       </div>
 
@@ -74,7 +74,7 @@ export default async function Home() {
               const a = b.activity;
               return (
                 <Link key={b.id} href="/board" className="shelf-card">
-                  {a ? <Img media={a.media} alt={b.title} /> : <div className="fallback" style={{ background: "#f1ebe4", aspectRatio: "3 / 4", borderRadius: 16 }}>💡</div>}
+                  {a ? <Img media={a.media} alt={b.title} /> : <div className="fallback" style={{ background: "#f1ebe4", aspectRatio: "3 / 4", borderRadius: 16 }}></div>}
                   <div className="pin-title">{b.title}</div>
                   <div className="pin-why">{BOARD_STATE_LABELS[b.state]}{b.planDate ? ` · ${countdown(b.planDate)}` : ""}</div>
                 </Link>
