@@ -17,7 +17,7 @@ type Trip = LondonPlace & { meta: TripMeta };
 const ALL: Season[] = ["spring", "summer", "fall", "winter"];
 const WARM: Season[] = ["spring", "summer", "fall"];
 
-export const DAY_TRIPS: Trip[] = [
+const BASE_TRIPS: Trip[] = [
   {
     key: "st-jacobs", title: "St. Jacobs Farmers' Market", category: "travel", kind: "trip",
     summary: "One of Canada's biggest year-round farmers' markets, with Mennonite baked goods, apple fritters, local cheese and an outlet village next door.",
@@ -229,6 +229,46 @@ export const DAY_TRIPS: Trip[] = [
 ];
 
 /** Meta for the four trips already in LONDON_PLACES. */
+// Toronto, two hours away by car or VIA Rail: the big-city day trip. Added Dec 20, 2026; each link
+// is the attraction's own site (or the City of Toronto's page), photos are of the place itself.
+const TO = (key: string, title: string, summary: string, tags: string[], costTier: 0 | 1 | 2 | 3, costText: string, address: string, website: string, lat: number, lng: number, photo: string, howToBegin: string[], seasons: Season[] = ALL): Trip => ({
+  key, title, category: "travel", kind: "trip", summary, tags: ["day-trip", "toronto", "city", ...tags], costTier, costText, timeText: "Full day", energy: "medium", social: "social",
+  address, website, lat, lng, photo, howToBegin,
+  meta: { driveMins: 120, how: "Drive or train", length: "Full day", seasons, region: "Toronto" },
+});
+
+const TORONTO_TRIPS: Trip[] = [
+  TO("cn-tower", "CN Tower: glass floor and the EdgeWalk", "Ride up 346 metres, stand on the glass floor, and if you're brave, walk the outside ledge on the EdgeWalk harness tour. Go at sunset for day and night views in one ticket.",
+    ["views", "landmark", "thrills"], 2, "Tickets online; EdgeWalk extra", "290 Bremner Blvd, Toronto", "https://www.cntower.ca", 43.6426, -79.3871, "1788136775414-393567c97ab6",
+    ["Book a timed ticket online for sunset", "Pair it with Ripley's Aquarium next door", "Take VIA Rail: it's a 10-minute walk from Union Station"]),
+  TO("ripleys-aquarium", "Ripley's Aquarium of Canada", "Walk through an underwater tunnel with sharks and rays overhead, then the glowing jellyfish room. The late Friday Jazz nights are an easy date.",
+    ["aquarium", "date", "indoor"], 2, "Timed tickets online", "288 Bremner Blvd, Toronto", "https://www.ripleys.com/attractions/ripleys-aquarium-of-canada", 43.6424, -79.386, "1510345578077-114529e37ba9",
+    ["Buy a timed ticket online to skip the line", "Go on a weekday or a late-night adult evening", "Allow about two hours"]),
+  TO("kensington-market", "Kensington Market wander", "Toronto's most colourful neighbourhood: vintage shops, tacos, empanadas, record stores and street murals packed into a few blocks. Pedestrian Sundays close the streets in summer.",
+    ["food", "vintage", "neighbourhood", "walk"], 1, "Free to wander + snacks", "Kensington Ave & Augusta Ave, Toronto", "https://kensingtonmarket.to", 43.6545, -79.4005, "1641255122178-a5aa1f828ca7",
+    ["Arrive hungry and graze: one snack per block", "Walk to Chinatown on Spadina after", "Go on the last Sunday of the month in summer for Pedestrian Sundays"], ["spring", "summer", "fall"]),
+  TO("st-lawrence-market", "St. Lawrence Market + Old Town", "A 200-year-old food market: peameal bacon sandwiches, cheese, bakeries and an antique market on Sundays. Walk to the Distillery District after.",
+    ["food", "market"], 1, "Free to wander + food", "93 Front St E, Toronto", "https://www.stlawrencemarket.com", 43.6487, -79.3716, "1625616257864-99f951b0b64b",
+    ["Get a peameal bacon sandwich at Carousel Bakery", "Go Tuesday to Saturday (closed Sundays and Mondays, except the Sunday antique market)", "Walk 15 minutes east to the Distillery District"]),
+  TO("casa-loma", "Casa Loma castle", "A real castle in midtown Toronto, with secret passages, towers you can climb and gardens. In fall and winter it hosts escape rooms and light shows.",
+    ["castle", "history", "photos"], 2, "Tickets online", "1 Austin Terrace, Toronto", "https://casaloma.ca", 43.678, -79.4094, "1625616257448-fb5a25943809",
+    ["Book tickets online", "Climb both towers for the skyline view", "Check the site for seasonal events like escape rooms"]),
+  TO("rom", "Royal Ontario Museum", "Dinosaurs, a bat cave, ancient Egypt and the giant crystal wing. Friday night ROM after-hours events add music and drinks.",
+    ["museum", "dinosaurs", "indoor"], 2, "Tickets online; some free evenings", "100 Queens Park, Toronto", "https://www.rom.on.ca", 43.6677, -79.3948, "1709251509047-5207b09eadbd",
+    ["Check the site for free or reduced-price nights", "Start with the dinosaur gallery before it gets busy", "Walk through Yorkville or the U of T campus after"]),
+  TO("ago", "Art Gallery of Ontario", "One of North America's big art museums, with a Frank Gehry wooden gallery, Canadian landscape painting and the Infinity Mirrors room. Under-26s can get a free annual pass.",
+    ["art", "museum", "indoor"], 1, "Free for 25 and under with annual pass", "317 Dundas St W, Toronto", "https://ago.ca", 43.6536, -79.3925, "1557669973-a927e548e948",
+    ["Ages 25 and under: get the free annual pass online first", "Book Infinity Mirrors time slots ahead", "Walk to Kensington Market, 10 minutes west"]),
+  TO("blue-jays", "Blue Jays game at Rogers Centre", "Big-league baseball under the CN Tower. Cheap seats in the 500 level, hot dogs, and the roof opens on nice days. Easy by train from London.",
+    ["sports", "baseball", "game-day", "friends"], 2, "Tickets from about $20", "1 Blue Jays Way, Toronto", "https://www.mlb.com/bluejays", 43.6414, -79.3894, "1564890350535-7bf6594aa2d5",
+    ["Pick a weekend home game on the schedule", "Take VIA Rail: Rogers Centre is a 10-minute walk from Union", "Get there early for batting practice"], ["spring", "summer", "fall"]),
+  TO("high-park", "High Park: cherry blossoms and trails", "Toronto's biggest park, with trails, a free zoo, Grenadier Pond, and in late April or early May, the famous cherry blossoms.",
+    ["park", "nature", "free", "walk"], 0, "Free", "1873 Bloor St W, Toronto", "https://www.toronto.ca/explore-enjoy/parks-gardens-beaches/parks-forests/high-park/", 43.6465, -79.4637, "1636829504058-2315a3849412",
+    ["Check the City's bloom updates for cherry blossom timing", "Take the subway to High Park station", "Visit the free animal paddocks"], ["spring", "summer", "fall"]),
+];
+
+export const DAY_TRIPS: Trip[] = [...BASE_TRIPS, ...TORONTO_TRIPS];
+
 export const EXISTING_TRIP_META: Record<string, TripMeta> = {
   "ldn_port-stanley": { driveMins: 40, how: "Drive", length: "Full day", seasons: ["summer", "fall"], region: "Elgin County" },
   "ldn_grand-bend": { driveMins: 60, how: "Drive", length: "Full day", seasons: ["summer", "fall"], region: "Lambton County" },
