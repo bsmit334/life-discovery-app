@@ -117,6 +117,9 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
                 )}
               </div>
             )}
+            {(item?.state === "tried" || item?.state === "ongoing") && more.length > 0 && (
+              <a href="#similar" className="tried-next"><b>You've tried this.</b> See what to try next</a>
+            )}
             {rec && <div className="why-box"><b>Why you're seeing this:</b> {rec.reasons.join(" · ")}</div>}
             {g ? (
               <dl className="guide-facts">
@@ -230,7 +233,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       </div>
       {more.length > 0 && (
         <>
-          <h2 className="section-title center" id="similar">Similar ideas</h2>
+          <h2 className="section-title center" id="similar">{item?.state === "tried" || item?.state === "ongoing" ? "What to try next" : "Similar ideas"}</h2>
           <PinGrid recs={more} />
         </>
       )}
