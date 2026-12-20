@@ -10,7 +10,7 @@ import type { AccountType, BoardItem, Post, PostView, Profile } from "./types";
 // ---------- usernames ----------
 
 const USERNAME_RE = /^[a-z0-9._]{3,24}$/;
-const RESERVED = new Set(["admin", "support", "help", "settings", "reels", "explore", "discover", "about", "api", "new", "firsts"]);
+const RESERVED = new Set(["admin", "support", "help", "settings", "reels", "explore", "discover", "about", "api", "new", "firsts", "lively"]);
 
 function slug(name: string): string {
   const s = name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9._]+/g, "").replace(/^[._]+|[._]+$/g, "").slice(0, 18);

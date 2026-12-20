@@ -226,6 +226,10 @@ async function seedExtras(db: Database) {
   await seedLondon(db);
   await seedEateries(db);
   await seedSocial(db);
+  // Brand rename (Firsts -> Lively) for databases seeded before it.
+  await db.query(
+    "update users set username = 'lively.community', name = 'Lively Community (demo)', email = 'lively.community@demo.local' where username = 'firsts.community' and is_demo and not exists (select 1 from users where username = 'lively.community')",
+  );
   for (const u of await db.query("select id, name from users where username is null")) {
     await db.transaction((tx) => assignUsername(tx, u.id, u.name)).catch(() => {});
   }
@@ -278,7 +282,7 @@ const DEMO_ACCOUNTS: DemoAccount[] = [
     [22, "Restoring a $20 thrifted bike. YouTube is a great teacher."],
     [14, "Went to open mic just to listen. Signed up for next month 😬"],
   ] },
-  { username: "firsts.community", name: "Firsts Community (demo)", type: "business", bio: "Ideas, meetups and first tries around London ON.", posts: [
+  { username: "lively.community", name: "Lively Community (demo)", type: "business", bio: "Ideas, meetups and first tries around London ON.", posts: [
     [32, "The community garden needs hands on Saturday mornings. Zero experience needed 🌱"],
     [35, "Neighbourhood clean-up: an hour, a bag, and you'll know your street better."],
     [27, "Language exchange café: half English, half whatever you're learning."],

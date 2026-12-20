@@ -38,7 +38,10 @@ export default function Nav({ admin, name = "", immersive }: { admin?: boolean; 
   return (
     <>
       <header className={`topbar ${immersive ? "hide-mobile" : ""}`}>
-        <Link href="/home" className="logo" aria-label="Home">F</Link>
+        <Link href="/home" className="logo" aria-label="Lively home">
+          <img src="/brand/lively-mark.png" alt="" className="mark" />
+          <img src="/brand/lively-logo.png" alt="" className="full" />
+        </Link>
         <nav className="top-links">
           {[...LINKS, ...DESKTOP_ONLY].map((l) => <Link key={l.href} href={l.href} className={active(l.href)}>{l.label}</Link>)}
           {admin && <Link href="/admin" className={active("/admin")}>Admin</Link>}

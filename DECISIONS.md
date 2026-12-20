@@ -13,13 +13,12 @@ Format: date · decision · why · reversible? Items marked **OPEN** need the fo
 7. **No feed limit**; the feed ends naturally when content runs out with a prompt to the board.
 8. **Business submissions require a rights checkbox and stay `pending` until an admin approves.** No general user posting.
 9. **Distress safeguard:** a keyword check on reflections shows Canadian crisis resources (9-8-8, 911). Not diagnostic; reviewed copy needed before a real pilot.
-10. **Working name "Firsts"** from the marketing hook, used only as a placeholder in the UI title/manifest.
+10. **Brand name: Lively** (founder decision, Dec 20). Replaced the placeholder "Firsts". Logo from the founder's artwork, cut to transparent PNGs in `public/brand/`; app icons in `app/icon.png`, `app/apple-icon.png`. Accent colour forest green #164A3A, lime #C5DC58.
 
 12. **Hosting (Dec 20, founder approved "host it online"):** private GitHub repo → Vercel Hobby (free) → Supabase free project `life-discovery-pilot` in ca-central-1 (Canada). The app connects as a limited `app_server` role; RLS on every table with no public policies. Kept our own email/password auth rather than Supabase Auth, because Supabase's built-in email sender is heavily rate-limited on the free plan (would block sign-ups during a pilot). Revisit with magic links + a real email provider later.
 13. **Native iPhone app deferred.** Testers add the site to their home screen first; App Store (needs US$99/yr Apple account and a native-feeling build) after the pilot validates.
 
 ## OPEN: founder decisions needed
-- **Brand name** (placeholder "Firsts").
 - **Custom domain** (optional, ~CAD 15–25/yr) instead of the free vercel.app link.
 - **Video strategy**: native uploads (Mux/Cloudflare Stream cost) vs. official embeds (verify current Meta/TikTok terms) vs. photos only for pilot 1.
 - **Onboarding length**: currently 3 skippable steps. Test whether more questions improve relevance.
