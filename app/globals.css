@@ -1148,3 +1148,17 @@ h3 { font-size: 15px; }
 }
 .paid-tag { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 6px; background: rgba(0,0,0,.08); margin-bottom: 4px; }
 .reel-info .paid-tag { background: rgba(255,255,255,.22); color: #fff; }
+
+/* Career photos */
+.ccard-top { overflow: hidden; height: 120px; }
+.ccard-top img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ccard-top .ccard-route { z-index: 1; }
+.cdetail-hero.has-photo { min-height: 200px; align-items: flex-end; }
+.cdetail-hero.has-photo p { max-width: 560px; }
+.cfields { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-bottom: 12px; }
+.cfield { position: relative; height: 84px; border: 0; border-radius: var(--radius); overflow: hidden; cursor: pointer; padding: 0; display: flex; align-items: flex-end; text-align: left; }
+.cfield img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.cfield::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 30%, rgba(0,0,0,.65)); }
+.cfield span { position: relative; z-index: 1; color: #fff; font-weight: 600; font-size: 13px; padding: 8px 10px; line-height: 1.2; }
+.cfield.on { box-shadow: 0 0 0 3px var(--lime), 0 0 0 5px var(--accent); }
+@media (max-width: 560px) { .cfields { grid-template-columns: repeat(2, 1fr); } }
