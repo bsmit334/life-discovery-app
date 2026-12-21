@@ -21,6 +21,10 @@ import { postsForActivity, relatedPosts } from "@/lib/social";
 import { guideFor } from "@/lib/guides";
 import { placesFor } from "@/lib/related";
 import { mapsSearch } from "@/lib/eateries";
+import { webSearchUrl } from "@/lib/placeInfo";
+
+// Tags too broad to say two places are alike.
+const GENERIC_TAGS = new Set(["gym-and-sport", "local", "chain", "osm-listing", "classes", "rec centre", "gym", "outdoors", "free", "food", "nightlife", "social", "solo"]);
 import { tripMeta } from "@/lib/trips";
 import { fmtKm } from "@/lib/geo";
 import { unsplash } from "@/lib/photos";
@@ -65,13 +69,19 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const more = feed.filter((r) => r.activity.id !== a.id && (r.activity.category === a.category || r.activity.tags.some((t) => a.tags.includes(t)))).slice(0, 15);
   const shownRelated = related.filter((p) => !posts.some((q) => q.id === p.id));
   // Everything related, up top, so nobody has to scroll to find it.
-  const accounts = [...new Map([...posts, ...shownRelated].map((p) => [p.author.username, p.author])).values()].slice(0, 10);
+  // For a real place, only accounts that posted about it or about the same kind of thing (not every "movement" post).
+  const specific = a.tags.filter((t) => !GENERIC_TAGS.has(t));
+  const byId = new Map(all.map((x) => [x.id, x]));
+  const relevant = a.permission === "listing"
+    ? shownRelated.filter((p) => { const o = p.activityId ? byId.get(p.activityId) : undefined; return !!o && o.tags.some((t) => specific.includes(t)); })
+    : shownRelated;
+  const accounts = [...new Map([...posts, ...relevant].map((p) => [p.author.username, p.author])).values()].slice(0, 10);
   const links = [
     ...(g?.links ?? []).map((l) => ({ label: l.label, url: l.url })),
     ...(!g && a.bookingUrl && !a.address ? [{ label: "Booking & details", url: a.bookingUrl }] : []),
   ].slice(0, 6);
   const jumps = [
-    (posts.length > 0 || shownRelated.length > 0) && { id: "videos", label: "Videos & posts" },
+    (posts.length > 0 || relevant.length > 0) && { id: "videos", label: "Videos & posts" },
     places && { id: "places", label: places.heading.startsWith("Can't") ? "Day trips" : "Places" },
     g && { id: "guide", label: g.kind === "recipe" ? "Recipe" : "Guide" },
     !g && a.howToBegin.length > 0 && { id: "begin", label: "How to begin" },
@@ -161,12 +171,15 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
               <div className="place-box">
                 <div><b>{a.address}</b></div>
                 <div className="row">
-                  {a.website && <OutLink activityId={a.id} className="btn dark sm" href={a.website}>Website ↗</OutLink>}
+                  {a.website
+                    ? <OutLink activityId={a.id} className="btn dark sm" href={a.website}>Website ↗</OutLink>
+                    : !isEatery && <OutLink activityId={a.id} className="btn dark sm" href={webSearchUrl(a, CITIES[city].name)}>Search the web ↗</OutLink>}
+                  {a.phone && <a className="btn sm" href={`tel:${a.phone.replace(/[^0-9+]/g, "")}`}>Call {a.phone}</a>}
                   {isEatery && <OutLink activityId={a.id} className="btn sm" href={mapsSearch({ name: a.title, address: a.address })}>Menu & reviews ↗</OutLink>}
                   {a.lat != null && <OutLink activityId={a.id} className="btn sm" href={`https://www.google.com/maps/dir/?api=1&destination=${a.lat},${a.lng}`}>Directions ↗</OutLink>}
                   {a.lat != null && <Link className="btn sm" href={`/map?place=${a.id}`}>See on map</Link>}
                 </div>
-                <p className="muted small" style={{ margin: 0 }}>Check the website for current hours and prices.</p>
+                <p className="muted small" style={{ margin: 0 }}>{a.website ? "Check the website for current hours and prices." : "We don't have their website yet, so check hours before you go."}</p>
               </div>
             )}
             <div style={{ flex: 1 }} />
@@ -186,7 +199,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           </nav>
         )}
 
-        {(posts.length > 0 || shownRelated.length > 0) && (
+        {(posts.length > 0 || relevant.length > 0) && (
           <section className="detail-section" id="videos">
             {posts.length > 0 && (
               <>
@@ -194,10 +207,10 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
                 <div className="post-strip">{posts.map((p) => <PostTile key={p.id} p={p} />)}</div>
               </>
             )}
-            {shownRelated.length > 0 && (
+            {relevant.length > 0 && (
               <>
                 <h2 className="section-title">Videos and posts like this</h2>
-                <div className="post-strip">{shownRelated.map((p) => <PostTile key={p.id} p={p} />)}</div>
+                <div className="post-strip">{relevant.map((p) => <PostTile key={p.id} p={p} />)}</div>
               </>
             )}
             <Link href="/reels" className="linkish small">Watch more in Reels →</Link>
