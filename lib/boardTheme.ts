@@ -15,6 +15,7 @@ export const BOARD_LAYOUTS = {
   collage: { label: "Mood board", hint: "Big and small photos, edge to edge" },
   pinned: { label: "Pinned", hint: "Printed photos pinned to a wall" },
   grid: { label: "Grid", hint: "Even squares, tidy and calm" },
+  free: { label: "Freeform", hint: "Place, size and tilt anything, anywhere" },
 } as const;
 export type BoardLayoutId = keyof typeof BOARD_LAYOUTS;
 
@@ -22,6 +23,17 @@ export type BoardLayoutId = keyof typeof BOARD_LAYOUTS;
 export const TILE_SIZES = ["s", "t", "w", "l"] as const;
 export type TileSize = (typeof TILE_SIZES)[number];
 export const TILE_SIZE_LABELS: Record<TileSize, string> = { s: "Small", t: "Tall", w: "Wide", l: "Large" };
+
+export const BOARD_FONTS = {
+  clean: { label: "Clean", family: "inherit" },
+  serif: { label: "Editorial", family: '"Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif' },
+  rounded: { label: "Rounded", family: 'ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", "Varela Round", system-ui, sans-serif' },
+  mono: { label: "Typewriter", family: 'ui-monospace, "SF Mono", Menlo, Consolas, "Courier New", monospace' },
+} as const;
+export type BoardFontId = keyof typeof BOARD_FONTS;
+
+/** Where a tile sits on the freeform board. x, y and w are percentages of the board's width; r is degrees. */
+export interface FreePos { x: number; y: number; w: number; r: number; z: number }
 
 export interface BoardStyle {
   title: string;
@@ -32,9 +44,14 @@ export interface BoardStyle {
   order: string[];
   sizes: Record<string, TileSize>;
   photos: Record<string, string>;
+  font: BoardFontId;
+  /** Your own background: a colour (#rrggbb) and/or a photo. Null uses the theme. */
+  bgColor: string | null;
+  bgPhoto: string | null;
+  free: Record<string, FreePos>;
 }
 
-export const DEFAULT_STYLE: BoardStyle = { title: "", tagline: "", theme: "lively", layout: "collage", coverId: null, order: [], sizes: {}, photos: {} };
+export const DEFAULT_STYLE: BoardStyle = { title: "", tagline: "", theme: "lively", layout: "collage", coverId: null, order: [], sizes: {}, photos: {}, font: "clean", bgColor: null, bgPhoto: null, free: {} };
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
@@ -56,7 +73,7 @@ export function cleanPhotoUrl(v: unknown): string | null {
 export function cleanStyle(input: unknown, base: BoardStyle = DEFAULT_STYLE): BoardStyle {
   const i = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
   const has = (k: string) => Object.prototype.hasOwnProperty.call(i, k);
-  const out: BoardStyle = { ...base, order: [...base.order], sizes: { ...base.sizes }, photos: { ...base.photos } };
+  const out: BoardStyle = { ...DEFAULT_STYLE, ...base, order: [...base.order], sizes: { ...base.sizes }, photos: { ...base.photos }, free: { ...(base.free ?? {}) } };
   if (has("title")) out.title = str(i.title, 60);
   if (has("tagline")) out.tagline = str(i.tagline, 140);
   if (has("theme") && typeof i.theme === "string" && i.theme in BOARD_THEMES) out.theme = i.theme as BoardThemeId;
@@ -74,7 +91,26 @@ export function cleanStyle(input: unknown, base: BoardStyle = DEFAULT_STYLE): Bo
       if (ID.test(k) && url) out.photos[k] = url;
     }
   }
+  if (has("font") && typeof i.font === "string" && i.font in BOARD_FONTS) out.font = i.font as BoardFontId;
+  if (has("bgColor")) out.bgColor = typeof i.bgColor === "string" && /^#[0-9a-f]{6}$/i.test(i.bgColor) ? i.bgColor.toLowerCase() : null;
+  if (has("bgPhoto")) out.bgPhoto = cleanPhotoUrl(i.bgPhoto);
+  if (has("free") && i.free && typeof i.free === "object") {
+    out.free = {};
+    const num = (v: unknown, lo: number, hi: number) => (typeof v === "number" && Number.isFinite(v) ? Math.round(Math.min(hi, Math.max(lo, v)) * 10) / 10 : null);
+    for (const [k, v] of Object.entries(i.free as Record<string, unknown>).slice(0, 2000)) {
+      const p = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
+      const x = num(p.x, -20, 100), y = num(p.y, 0, 5000), w = num(p.w, 6, 100), r = num(p.r, -45, 45), z = num(p.z, 0, 100000);
+      if (ID.test(k) && x !== null && y !== null && w !== null) out.free[k] = { x, y, w, r: r ?? 0, z: z ?? 0 };
+    }
+  }
   return out;
+}
+
+/** Is a #rrggbb colour dark enough to need light text? */
+export function isDark(hex: string) {
+  const n = parseInt(hex.slice(1), 16);
+  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  return 0.299 * r + 0.587 * g + 0.114 * b < 140;
 }
 
 /** Board items in the owner's chosen order; anything new goes first, newest first. */

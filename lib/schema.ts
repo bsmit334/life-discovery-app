@@ -336,4 +336,16 @@ create table if not exists board_styles (
   updated_at timestamptz not null default now()
 );
 alter table board_styles enable row level security;
+-- your own photos and videos on Journey entries (private to the user)
+create table if not exists journey_photos (
+  id text primary key,
+  user_id text not null references users(id) on delete cascade,
+  reflection_id text not null references reflections(id) on delete cascade,
+  url text not null,
+  kind text not null check (kind in ('image','video')),
+  storage_path text not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists journey_photos_user_idx on journey_photos(user_id, created_at);
+alter table journey_photos enable row level security;
 `;

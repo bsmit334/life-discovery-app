@@ -7,6 +7,7 @@ import LifeDesign from "@/components/LifeDesign";
 import { LIFE_AREAS, listGoals } from "@/lib/plans";
 import { getBoardStyle } from "@/lib/boardStyle";
 import { storageMode } from "@/lib/storage";
+import { listJourneyPhotos } from "@/lib/journey";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +20,7 @@ export default async function Page() {
       return { ...b, activity, cover: post ? { kind: post.mediaKind, url: post.mediaUrl, href: `/p/${post.id}` } : null };
     }),
   );
-  const [goals, style, reflections] = await Promise.all([listGoals(u.id), getBoardStyle(u.id), listReflections(u.id)]);
+  const [goals, style, reflections, journey] = await Promise.all([listGoals(u.id), getBoardStyle(u.id), listReflections(u.id), listJourneyPhotos(u.id)]);
   return (
     <main className="page board-page">
       <Nav admin={u.role === "admin"} name={u.name} />
@@ -29,6 +30,7 @@ export default async function Page() {
         style={style.style}
         styleSaved={style.available}
         reflections={reflections}
+        journeyPhotos={journey.photos}
         uploads={storageMode() !== "off"}
         design={<LifeDesign initial={goals.goals} available={goals.available} areas={LIFE_AREAS.map((a) => ({ ...a }))} />}
       />

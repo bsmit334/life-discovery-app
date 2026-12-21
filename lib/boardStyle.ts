@@ -39,3 +39,10 @@ export async function photoLibrary(): Promise<LibraryPhoto[]> {
   );
   return rows.map((r) => ({ url: r.url, large: r.large, category: r.category }));
 }
+
+/** Your own uploads used on your board (tile photos, cover, background), so they can be removed with the account. */
+export function ownUploadsIn(style: BoardStyle, userId: string): string[] {
+  const id = userId.replace(/[^a-z0-9_]/gi, "");
+  const re = new RegExp(`(u/${id}/[a-f0-9]{24}\\.(?:jpg|png|webp|gif))$`);
+  return [...new Set([...Object.values(style.photos), style.bgPhoto ?? ""].map((u) => u.match(re)?.[1]).filter((p): p is string => !!p))];
+}

@@ -10,7 +10,8 @@ import {
   insertActivity, insertBoard, insertBusiness, insertUser, savePrefsRow, toActivity, toBoard, toBusiness, toFeedback,
   toPrefs, toReflection, toReport, toUser, updateBoardRow,
 } from "./repo";
-import { getBoardStyle } from "./boardStyle";
+import { getBoardStyle, ownUploadsIn } from "./boardStyle";
+import { journeyPaths, listJourneyPhotos } from "./journey";
 import type { Activity, BoardItem, BoardState, Category, FeedbackAction, Preferences, Reflection, User } from "./types";
 import { BOARD_STATES, CATEGORIES } from "./types";
 
@@ -393,12 +394,14 @@ export async function exportMyData(userId: string) {
     ...(await exportPlansAndGoals(userId)),
     ...(await exportTrust(userId)),
     boardStyle: (await getBoardStyle(userId)).style,
+    journeyPhotos: Object.values((await listJourneyPhotos(userId)).photos).flat(),
     activityLog: await q("events").then((rows) => rows.map((r) => ({ type: r.type, activityId: r.activity_id, slot: r.slot, at: r.created_at }))).catch(() => []),
   };
 }
 
 export async function deleteMyAccount(userId: string) {
   let paths: string[] = [];
+  const extra = [...(await journeyPaths(userId)), ...ownUploadsIn((await getBoardStyle(userId)).style, userId)];
   await (await db()).transaction(async (tx) => {
     const [u] = await tx.query("select role from users where id = $1", [userId]);
     if (!u) throw new AppError(404, "Not found.");
@@ -410,7 +413,7 @@ export async function deleteMyAccount(userId: string) {
     // Everything the user owns (posts, follows, likes, board, reflections) cascades from the users row.
     await tx.query("delete from users where id = $1", [userId]);
   });
-  for (const p of paths) await removeObject(p);
+  for (const p of [...paths, ...extra]) await removeObject(p);
 }
 
 // ---------- business submissions ----------

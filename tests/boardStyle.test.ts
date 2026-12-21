@@ -54,3 +54,35 @@ describe("Life Board look", () => {
     expect(new Set(bases).size).toBe(bases.length);
   });
 });
+
+describe("freeform board and Journey photos", () => {
+  beforeEach(freshDB);
+
+  it("keeps freeform positions in range and drops junk", () => {
+    const s = cleanStyle({ free: { a: { x: 500, y: -3, w: 2, r: 90, z: 3 }, b: { x: "1" }, "bad id": { x: 1, y: 1, w: 20 } }, bgColor: "#ABCDEF", bgPhoto: "javascript:x", font: "serif" });
+    expect(s.free).toEqual({ a: { x: 100, y: 0, w: 6, r: 45, z: 3 } });
+    expect(s.bgColor).toBe("#abcdef");
+    expect(s.bgPhoto).toBeNull();
+    expect(s.font).toBe("serif");
+  });
+
+  it("adds your own photos to your own Journey entries only", async () => {
+    const { addReflection } = await import("@/lib/services");
+    const { addJourneyPhoto, listJourneyPhotos, deleteJourneyPhoto } = await import("@/lib/journey");
+    const { writeLocal } = await import("@/lib/storage");
+    const a = await signup({ email: "j1@test.dev", name: "A", password: "password1" });
+    const b = await signup({ email: "j2@test.dev", name: "B", password: "password1" });
+    const { reflection } = await addReflection(a.id, { enjoyment: 5, wouldDoAgain: true, text: "First climb: loved it" });
+    const path = `u/${a.id}/0123456789abcdef01234567.jpg`;
+    await writeLocal(path, new Uint8Array([1, 2, 3]));
+    await expect(addJourneyPhoto(b.id, reflection.id, `u/${b.id}/0123456789abcdef01234567.jpg`)).rejects.toThrow();
+    await expect(addJourneyPhoto(b.id, reflection.id, path)).rejects.toThrow();
+    const p = await addJourneyPhoto(a.id, reflection.id, path);
+    expect(p.kind).toBe("image");
+    expect((await listJourneyPhotos(a.id)).photos[reflection.id]).toHaveLength(1);
+    expect((await listJourneyPhotos(b.id)).photos).toEqual({});
+    await expect(deleteJourneyPhoto(b.id, p.id)).rejects.toThrow();
+    await deleteJourneyPhoto(a.id, p.id);
+    expect((await listJourneyPhotos(a.id)).photos).toEqual({});
+  });
+});

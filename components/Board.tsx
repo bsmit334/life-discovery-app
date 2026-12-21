@@ -5,22 +5,45 @@ import { call } from "@/lib/client";
 import Icon from "./Icon";
 import ReflectionForm from "./ReflectionForm";
 import PhotoPicker from "./board/PhotoPicker";
+import FreeBoard from "./board/FreeBoard";
 import { TileMedia, photoOf, themeLabel, openHref, fmtDate, countdown, daysUntil, tilt, type Item } from "./board/media";
+import type { JourneyPhoto } from "@/lib/journey";
 import { BOARD_STATES, BOARD_STATE_LABELS, CATEGORY_LABELS, type BoardItem, type BoardState, type Reflection } from "@/lib/types";
 import {
-  BOARD_LAYOUTS, BOARD_THEMES, TILE_SIZES, TILE_SIZE_LABELS, arrange, autoSize, cleanStyle,
-  type BoardLayoutId, type BoardStyle, type BoardThemeId, type TileSize,
+  BOARD_FONTS, BOARD_LAYOUTS, BOARD_THEMES, TILE_SIZES, TILE_SIZE_LABELS, arrange, autoSize, cleanStyle, isDark,
+  type BoardFontId, type BoardLayoutId, type BoardStyle, type BoardThemeId, type TileSize,
 } from "@/lib/boardTheme";
 
 const LOCAL_KEY = "lively.boardStyle";
 const STEPS: BoardState[] = ["curious", "want_to_try", "planning", "tried"];
 const done = (s: BoardState) => s === "tried" || s === "ongoing";
 type Tab = "board" | "moments" | "design";
-type Picking = { kind: "item"; item: Item } | { kind: "cover" } | { kind: "draft" } | null;
+type Picking = { kind: "item"; item: Item } | { kind: "cover" } | { kind: "draft" } | { kind: "bg" } | null;
 
 function themeVars(id: BoardThemeId): CSSProperties {
   const t = BOARD_THEMES[id];
   return { "--b-bg": t.bg, "--b-ink": t.ink, "--b-sub": t.sub, "--b-accent": t.accent, "--b-card": t.card } as CSSProperties;
+}
+
+/** The theme, then your own colour, photo and font on top. */
+function boardVars(s: BoardStyle): { vars: CSSProperties; dark: boolean } {
+  const vars = { ...themeVars(s.theme), "--b-font": BOARD_FONTS[s.font].family } as Record<string, string>;
+  let dark: boolean = BOARD_THEMES[s.theme].dark;
+  if (s.bgColor) {
+    dark = isDark(s.bgColor);
+    vars["--b-bg"] = s.bgColor;
+    vars["--b-ink"] = dark ? "#ffffff" : "#14211b";
+    vars["--b-sub"] = dark ? "rgba(255,255,255,.72)" : "rgba(20,33,27,.66)";
+    vars["--b-card"] = dark ? "rgba(255,255,255,.1)" : "#ffffff";
+    vars["--b-accent"] = dark ? "#c5dc58" : "#164a3a";
+  }
+  if (s.bgPhoto) {
+    vars.backgroundImage = `linear-gradient(color-mix(in srgb, var(--b-bg) 72%, transparent), color-mix(in srgb, var(--b-bg) 82%, transparent)), url("${s.bgPhoto.replace(/["\\\n]/g, "")}")`;
+    vars.backgroundSize = "cover";
+    vars.backgroundPosition = "center";
+    vars.backgroundAttachment = "fixed";
+  }
+  return { vars: vars as CSSProperties, dark };
 }
 
 function Stamp({ date, small }: { date: string; small?: boolean }) {
@@ -33,8 +56,9 @@ function Stamp({ date, small }: { date: string; small?: boolean }) {
 }
 
 export default function Board({
-  initial, name, style: savedStyle, styleSaved, reflections: initialReflections, uploads, design,
+  initial, name, style: savedStyle, styleSaved, reflections: initialReflections, journeyPhotos = {}, uploads, design,
 }: {
+  journeyPhotos?: Record<string, JourneyPhoto[]>;
   initial: Item[];
   name: string;
   style: BoardStyle;
@@ -205,10 +229,10 @@ export default function Board({
     );
   }
 
-  const vars = themeVars(style.theme);
+  const { vars, dark } = boardVars(style);
 
   return (
-    <div className={`lboard theme-${style.theme} ${BOARD_THEMES[style.theme].dark ? "dark" : ""}`} style={vars}>
+    <div className={`lboard theme-${style.theme} font-${style.font} ${dark ? "dark" : ""} ${style.bgColor || style.bgPhoto ? "custom-bg" : ""}`} style={vars}>
       {/* ---------- hero ---------- */}
       <section className="bhero">
         <div className="bhero-art">
@@ -267,10 +291,13 @@ export default function Board({
           <div className="moments">
             {moments.map((i) => {
               const r = reflections.find((x) => x.boardItemId === i.id);
+              const own = r ? (journeyPhotos[r.id] ?? []) : [];
+              const first = own.find((p) => p.kind === "image") ?? own[0];
               return (
                 <article key={i.id} className="moment">
                   <button className="moment-photo" onClick={() => setEditing(i)} aria-label={i.title}>
-                    <TileMedia i={i} photos={style.photos} large />
+                    {first ? (first.kind === "video" ? <video className="tm" src={first.url} muted playsInline preload="metadata" /> : <img className="tm" src={first.url} alt="" loading="lazy" />) : <TileMedia i={i} photos={style.photos} large />}
+                    {own.length > 1 && <span className="moment-count"><Icon name="image" size={12} /> {own.length}</span>}
                     <Stamp date={triedAt(i)} />
                   </button>
                   <div className="moment-body">
@@ -283,6 +310,7 @@ export default function Board({
                           {r.wouldDoAgain && <em>Would do again</em>}
                         </div>
                         {r.text && <blockquote>{r.text}</blockquote>}
+                        <Link href="/journey" className="moment-link">{own.length ? "See it on your Journey" : "Add your photos on your Journey"}</Link>
                       </>
                     ) : (
                       <button className="btn small-btn" onClick={() => setReflecting(i)}>Add how it went</button>
@@ -345,7 +373,9 @@ export default function Board({
 
           {arranging && (
             <div className="arrange-tip">
-              <Icon name="move" size={16} /> Drag photos to reorder, or use the arrows. Change a tile's size or photo with the buttons on it.
+              <Icon name="move" size={16} /> {style.layout === "free"
+                ? "Drag anything anywhere. Drag a corner to resize, and use the buttons to tilt or bring to the front."
+                : "Drag photos to reorder, or use the arrows. Change a tile's size or photo with the buttons on it."}
               <button className="btn dark" onClick={() => setArranging(false)}>Done</button>
             </div>
           )}
@@ -364,7 +394,24 @@ export default function Board({
 
           {items.length > 0 && shown.length === 0 && <p className="bnone">Nothing here with that filter yet.</p>}
 
-          {shown.length > 0 && (
+          {shown.length > 0 && style.layout === "free" && (
+            <FreeBoard
+              items={shown}
+              free={style.free}
+              arranging={arranging}
+              onOpen={setEditing}
+              onChange={(free) => saveStyle({ free })}
+              media={(i) => (
+                <>
+                  <TileMedia i={i} photos={style.photos} large={(style.free[i.id]?.w ?? 0) > 30} />
+                  {done(i.state) && <Stamp date={triedAt(i)} small />}
+                  {i.planDate && !done(i.state) && daysUntil(i.planDate) >= 0 && <span className="bt-date"><Icon name="calendar" size={12} /> {countdown(i.planDate)}</span>}
+                </>
+              )}
+              caption={(i) => <span className="bt-caption">{i.title}</span>}
+            />
+          )}
+          {shown.length > 0 && style.layout !== "free" && (
             <div className={`bcanvas layout-${style.layout}`}>
               {shown.map((i, n) => tile(i, n))}
             </div>
@@ -406,6 +453,27 @@ export default function Board({
                   <button key={l} className={`layout-opt ${style.layout === l ? "on" : ""}`} onClick={() => saveStyle({ layout: l })} aria-pressed={style.layout === l}>
                     <span className={`layout-icon li-${l}`}><i /><i /><i /><i /></span>
                     <b>{BOARD_LAYOUTS[l].label}</b><span>{BOARD_LAYOUTS[l].hint}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="field">
+              <label>Background</label>
+              <div className="row">
+                <label className="btn color-btn">
+                  <span className="color-dot" style={{ background: style.bgColor ?? BOARD_THEMES[style.theme].bg }} /> Pick a colour
+                  <input type="color" value={style.bgColor ?? BOARD_THEMES[style.theme].bg} onChange={(e) => saveStyle({ bgColor: e.target.value })} />
+                </label>
+                <button className="btn" onClick={() => setPicking({ kind: "bg" })}><Icon name="image" size={16} /> {style.bgPhoto ? "Change photo" : "Use a photo"}</button>
+                {(style.bgColor || style.bgPhoto) && <button className="btn" onClick={() => saveStyle({ bgColor: null, bgPhoto: null })}>Use the theme</button>}
+              </div>
+            </div>
+            <div className="field">
+              <label>Title font</label>
+              <div className="font-opts">
+                {(Object.keys(BOARD_FONTS) as BoardFontId[]).map((f) => (
+                  <button key={f} className={`font-opt ${style.font === f ? "on" : ""}`} style={{ fontFamily: BOARD_FONTS[f].family }} onClick={() => saveStyle({ font: f })} aria-pressed={style.font === f}>
+                    <b>Aa</b><span>{BOARD_FONTS[f].label}</span>
                   </button>
                 ))}
               </div>
@@ -496,14 +564,15 @@ export default function Board({
       {/* ---------- photo picker ---------- */}
       {picking && (
         <PhotoPicker
-          title={picking.kind === "cover" ? "Choose a cover" : picking.kind === "draft" ? "Pick a photo" : `Photo for "${picking.item.title}"`}
-          suggested={picking.kind === "cover" ? boardPhotos : []}
+          title={picking.kind === "cover" ? "Choose a cover" : picking.kind === "bg" ? "Background photo" : picking.kind === "draft" ? "Pick a photo" : `Photo for "${picking.item.title}"`}
+          suggested={picking.kind === "cover" || picking.kind === "bg" ? boardPhotos : []}
           category={picking.kind === "item" ? picking.item.activity?.category ?? picking.item.theme : undefined}
           uploads={uploads}
           onClose={() => setPicking(null)}
           onClear={picking.kind === "item" && style.photos[picking.item.id] ? () => { setPhoto(picking.item.id, null); setPicking(null); } : undefined}
           onPick={(url) => {
             if (picking.kind === "cover") { setPhoto("__cover", url); saveStyle({ coverId: null }); }
+            else if (picking.kind === "bg") saveStyle({ bgPhoto: url });
             else if (picking.kind === "draft") setDraft((d) => ({ ...d, photo: url }));
             else setPhoto(picking.item.id, url);
             setPicking(null);
