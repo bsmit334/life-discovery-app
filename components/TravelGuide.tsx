@@ -1,4 +1,5 @@
 "use client";
+import { CITIES, type CityId } from "@/lib/cities";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { call } from "@/lib/client";
@@ -39,7 +40,7 @@ export function daysUntil(date: string) {
   return Math.ceil((d.getTime() - Date.now()) / 86400000);
 }
 
-export default function TravelGuide({ trips, bigTrips, plans: initialPlans }: { trips: TripCard[]; bigTrips: BigTripCard[]; plans: (BoardItem & { photo?: string })[] }) {
+export default function TravelGuide({ trips, bigTrips, plans: initialPlans, city = "london" }: { trips: TripCard[]; bigTrips: BigTripCard[]; plans: (BoardItem & { photo?: string })[]; city?: CityId }) {
   const [tab, setTab] = useState<"near" | "far">(bigTrips.length ? "far" : "near");
   const [season, setSeason] = useState<string>("");
   const [maxDrive, setMaxDrive] = useState(0);
@@ -99,7 +100,7 @@ export default function TravelGuide({ trips, bigTrips, plans: initialPlans }: { 
     <>
       <section className="guide-hero" style={{ backgroundImage: `linear-gradient(180deg,rgba(0,0,0,.1),rgba(0,0,0,.6)),url(${unsplash("1517935706615-2717063c2225", 1400, 0.4)})` }}>
         <div>
-          <span className="guide-kicker">Travel · from London, ON</span>
+          <span className="guide-kicker">Travel · from {CITIES[city].full}</span>
           <h1>Where to next?</h1>
           <p>Day trips under three hours, weekend escapes, and bigger trips worth saving up for. Pick a date and we'll count it down.</p>
         </div>
@@ -186,7 +187,7 @@ export default function TravelGuide({ trips, bigTrips, plans: initialPlans }: { 
           ))}
         </div>
       )}
-      <p className="muted small center" style={{ margin: "24px 8px" }}>Drive times are rough, from downtown London. Prices, hours and entry rules change, so check each official site before you go.</p>
+      <p className="muted small center" style={{ margin: "24px 8px" }}>Drive times are rough, from {CITIES[city].centerLabel}. Prices, hours and entry rules change, so check each official site before you go.</p>
       {toast && <div className="toast">{toast}</div>}
     </>
   );

@@ -8,6 +8,7 @@ import { db, newId, now } from "./db";
 import { AppError, missingTable, notSwitchedOn } from "./errors";
 import { appUrl, sendEmail } from "./email";
 import { getFeed } from "./services";
+import { eventCitySql, type CityId } from "./cities";
 
 export const TZ = "America/Toronto"; // London, Ontario
 
@@ -162,11 +163,11 @@ export function weekendFor(today: string): string | null {
 }
 
 /** Events on this weekend (Saturday and Sunday), for the weekend picks. */
-export async function weekendEvents(saturday: string, limit = 6): Promise<{ id: string; title: string; startsOn: string; venue: string }[]> {
+export async function weekendEvents(saturday: string, limit = 6, city: CityId = "london"): Promise<{ id: string; title: string; startsOn: string; venue: string }[]> {
   try {
     const rows = await (await db()).query(
       `select id, title, starts_on, venue from city_events
-        where status = 'published' and starts_on <= $2 and coalesce(ends_on, starts_on) >= $1
+        where status = 'published' and ${eventCitySql(city, "id")} and starts_on <= $2 and coalesce(ends_on, starts_on) >= $1
         order by (source = 'curated') desc, starts_on, title limit $3`,
       [saturday, addDays(saturday, 1), limit],
     );

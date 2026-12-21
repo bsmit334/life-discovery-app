@@ -7,7 +7,7 @@ import { addDays, dateLabel, KIND_LABEL, monthLabel, weekendRange } from "./form
 
 type When = "all" | "week" | "weekend" | "month";
 
-export default function WhatsOn({ events, today, initialWhen = "all" }: { events: CityEventView[]; today: string; initialWhen?: When }) {
+export default function WhatsOn({ events, today, cityName = "London", initialWhen = "all" }: { events: CityEventView[]; today: string; cityName?: string; initialWhen?: When }) {
   const [when, setWhen] = useState<When>(initialWhen);
   const [cat, setCat] = useState<Category | "all">("all");
   const [kind, setKind] = useState<"all" | "event" | "promotion" | "class" | "going">("all");
@@ -32,7 +32,7 @@ export default function WhatsOn({ events, today, initialWhen = "all" }: { events
     <div className="stack">
       <div className="row" style={{ justifyContent: "space-between" }}>
         <div>
-          <h1 style={{ fontSize: 32, margin: 0 }}>What's on in London</h1>
+          <h1 style={{ fontSize: 32, margin: 0 }}>What's on in {cityName}</h1>
           <p className="muted" style={{ margin: "4px 0 0" }}>Concerts, comedy, games, markets, classes and deals. Updated daily, plus anything members post.</p>
         </div>
         <Link href="/events/new" className="btn primary">Post an event</Link>

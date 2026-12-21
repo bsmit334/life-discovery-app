@@ -12,7 +12,8 @@ import { DAY_TRIPS, TRIP_PHOTO_FIX } from "./trips";
 import { hashPassword } from "./password";
 import { unsplash } from "./photos";
 import { assignUsername } from "./social";
-import { LONDON_PLACES, RELINK_DEMO_POSTS, SUPERSEDED_DEMO } from "./london";
+import { LONDON_PLACES, RELINK_DEMO_POSTS, SUPERSEDED_DEMO, type LondonPlace } from "./london";
+import { seedToronto } from "./toronto";
 import { MASTER_COUNT, masterActivities } from "./master";
 import { seedCityEvents } from "./cityEvents";
 
@@ -230,6 +231,7 @@ export async function seedDatabase(db: Database) {
 async function seedExtras(db: Database) {
   await seedLondon(db);
   await seedEateries(db);
+  await seedToronto(db);
   await seedCityEvents(db);
   await seedSocial(db);
   // Brand rename (Firsts -> Lively) for databases seeded before it.
@@ -342,11 +344,14 @@ export async function seedSocial(db: Database) {
 // ---------- real London places ----------
 
 export function londonActivities(): Activity[] {
-  const createdAt = new Date().toISOString();
-  return [...LONDON_PLACES, ...DAY_TRIPS].map((p) => {
+  return [...LONDON_PLACES, ...DAY_TRIPS].map((p) => placeActivity(p, "ldn_"));
+}
+
+/** A hand-researched place (London or Toronto) as an activity. Photo "@n" means demo photo n. */
+export function placeActivity(p: LondonPlace, prefix: string, createdAt = new Date().toISOString()): Activity {
     const id = p.photo?.startsWith("@") ? PHOTO_IDS[Number(p.photo.slice(1)) - 1] : p.photo;
     return {
-      id: `ldn_${p.key}`,
+      id: `${prefix}${p.key}`,
       title: p.title,
       summary: p.summary,
       category: p.category,
@@ -373,7 +378,6 @@ export function londonActivities(): Activity[] {
       website: p.website,
       placeKind: p.kind,
     };
-  });
 }
 const KIND_EMOJI: Record<string, string> = { court: "🏀", park: "🌳", trip: "🚗", club: "🤝", venue: "📍" };
 

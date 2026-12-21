@@ -5,6 +5,7 @@
 // functions as its only source of facts.
 import { db } from "./db";
 import { allPublished, DISTRESS, getPreferences } from "./services";
+import { CITIES, DEFAULT_CITY, type CityId } from "./cities";
 import { listEvents, todayInLondon, type CityEventView } from "./cityEvents";
 import { scoreActivity } from "./recommend";
 import { km } from "./geo";
@@ -103,10 +104,10 @@ const COST_OK: Record<Budget, (e: CityEventView) => boolean> = {
 };
 
 /** The core of the Guide: three real picks, a few dated events, and (when a day is chosen) a plan. */
-export async function guide(viewerId: string, answers: GuideAnswers): Promise<GuideResult> {
+export async function guide(viewerId: string, answers: GuideAnswers, city: CityId = DEFAULT_CITY): Promise<GuideResult> {
   const d = await db();
   const [all, saved, board, rejected] = await Promise.all([
-    allPublished(),
+    allPublished(city),
     getPreferences(viewerId),
     d.query("select activity_id from board_items where user_id = $1 and activity_id is not null", [viewerId]).then((r) => new Set(r.map((x) => String(x.activity_id)))),
     d.query("select activity_id from feedback where user_id = $1 and action = 'not_for_me'", [viewerId]).then((r) => new Set(r.map((x) => String(x.activity_id)))),
@@ -140,13 +141,13 @@ export async function guide(viewerId: string, answers: GuideAnswers): Promise<Gu
   // Dated events in the chosen window, matched to their interests and words.
   const win = windowFor(answers.when);
   const words = answers.curious.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 3);
-  const evs = (await listEvents(viewerId, { from: win?.from, to: win?.to ?? addDays(todayInLondon(), 30), limit: 300 }).catch(() => [] as CityEventView[]))
+  const evs = (await listEvents(viewerId, { city, from: win?.from, to: win?.to ?? addDays(todayInLondon(), 30), limit: 300 }).catch(() => [] as CityEventView[]))
     .filter((e) => e.kind !== "promotion" && COST_OK[answers.budget](e))
     .map((e) => {
       const hay = `${e.title} ${e.summary} ${e.tags.join(" ")}`.toLowerCase();
       const hits = words.filter((w) => hay.includes(w));
       const s = (prefs.interests.includes(e.category) ? 2 : 0) + hits.length * 1.5 + (e.going > 0 ? 0.3 : 0);
-      const why = hits.length ? `Mentions ${hits.slice(0, 2).join(" and ")}` : prefs.interests.includes(e.category) ? `${CATEGORY_LABELS[e.category]}, which you picked` : "On in London";
+      const why = hits.length ? `Mentions ${hits.slice(0, 2).join(" and ")}` : prefs.interests.includes(e.category) ? `${CATEGORY_LABELS[e.category]}, which you picked` : `On in ${CITIES[city].name}`;
       return { e, s, why };
     })
     .sort((x, y) => y.s - x.s || x.e.startsOn.localeCompare(y.e.startsOn));
