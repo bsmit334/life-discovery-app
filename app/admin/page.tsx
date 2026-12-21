@@ -18,6 +18,10 @@ import { allFlags } from "@/lib/flags";
 import { referralStats } from "@/lib/affiliateServer";
 import { adminPlacements } from "@/lib/placements";
 import { adminSubscriptions } from "@/lib/bizPlans";
+import GrowthPanel from "@/components/GrowthPanel";
+import PromoAdmin from "@/components/PromoAdmin";
+import { growthDashboard } from "@/lib/growth";
+import { adminPromo } from "@/lib/eventPromo";
 
 export const dynamic = "force-dynamic";
 
@@ -29,6 +33,8 @@ export default async function Page() {
       <div className="mid stack">
         <h1>Curation & admin</h1>
         <p className="muted">Review business submissions, handle reports, tune tags and quality (they feed the recommendations), and watch pilot metrics.</p>
+        <GrowthPanel initial={await growthDashboard(u.id).catch(() => ({ available: false as const }))} />
+        <PromoAdmin initial={await adminPromo(u.id)} />
         <ClaimsPanel initial={await adminClaims(u.id)} />
         <RevenuePanel initial={{ flags: await allFlags(), referrals: await referralStats(u.id), placements: await adminPlacements(u.id), subs: await adminSubscriptions(u.id) }} />
         <AnalyticsPanel initial={await adminAnalytics(u.id)} />

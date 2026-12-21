@@ -111,3 +111,15 @@ Coursera, Udemy, Indigo) and "Starter kit" gear picks on hobby, class, sport and
 
 **Featured placements and business Pro (built, switched off).** Admin → Revenue → Switches. While
 off, nobody sees Featured cards and businesses see "coming soon". No payment provider is connected.
+
+## Growth and sharing (invites, share links, partner events, campus pages)
+Run `supabase/018_growth.sql` once in the Supabase SQL editor. It adds invite codes and who invited
+whom, the optional school or community picked at signup, public share links for Life Boards and
+plans, growth counts for Admin > Growth, and partner / hosted-by-Lively event labels. Until it runs,
+the rest of the app works as before and those panels say they need the update.
+
+- Invite links: `/join/<code>` (each member's is on `/invite`). Campus pages: `/c/western`, `/c/fanshawe`, ... (list at `/c`).
+- Public share pages: `/s/<token>`, made only when a member taps Share on their Life Board or a plan; they can turn it off.
+- Link previews (og:image) use the site address. Vercel provides it automatically; to use a custom domain
+  set `NEXT_PUBLIC_SITE_URL` (for example `https://lively.example`) in Vercel and redeploy.
+- Partner events: Admin > Partner and hosted events. Paste an event id, the partner's name and an end date.

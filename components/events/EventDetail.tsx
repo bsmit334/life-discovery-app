@@ -18,7 +18,7 @@ const NOTE_KINDS: { id: NoteKind; label: string; hint: string }[] = [
 
 type Related = { e: CityEventView; photo: EventPhoto };
 
-export default function EventDetail({ initial, photo, related, sameVenue, notes: initialNotes, isMine, isAdmin, referral = false }: { referral?: boolean; initial: CityEventView; photo: EventPhoto; related: Related[]; sameVenue: boolean; notes: EventNote[]; isMine: boolean; isAdmin: boolean }) {
+export default function EventDetail({ initial, photo, related, sameVenue, notes: initialNotes, isMine, isAdmin, referral = false, extra }: { extra?: React.ReactNode; referral?: boolean; initial: CityEventView; photo: EventPhoto; related: Related[]; sameVenue: boolean; notes: EventNote[]; isMine: boolean; isAdmin: boolean }) {
   const cityFull = initial.id.startsWith("tor_") ? "Toronto, ON" : "London, ON";
   const router = useRouter();
   const [e, setE] = useState(initial);
@@ -81,6 +81,12 @@ export default function EventDetail({ initial, photo, related, sameVenue, notes:
         {e.author && <> by <Link href={`/u/${e.author.username}`}>@{e.author.username}</Link></>}
         {e.status === "hidden" && " · Hidden"}
       </span>
+      {(e.partner || e.hosted) && (
+        <div className="row" style={{ gap: 6 }}>
+          {e.partner && <span className="promo-tag" title="Lively promotes this partner's event">Lively partner · {e.partner}</span>}
+          {e.hosted && <span className="promo-tag hosted">Hosted by Lively</span>}
+        </div>
+      )}
       <h1 style={{ fontSize: 28, margin: 0, lineHeight: 1.2 }}>{e.title}</h1>
       <p className="ev-about">{about}</p>
 
@@ -99,9 +105,10 @@ export default function EventDetail({ initial, photo, related, sameVenue, notes:
         <button className="btn" onClick={addToCalendar}>Add to calendar</button>
         {e.activityId && <Link className="btn" href={`/activity/${e.activityId}`}>About the place</Link>}
       </div>
+      {extra}
       {referral && <p className="muted small" style={{ margin: 0 }}>{DISCLOSURE}</p>}
       <p className="muted small" style={{ margin: 0 }}>
-        {e.going} going · {e.interested} interested.{" "}
+        {e.going} going{e.hosted && e.capacity ? ` of ${e.capacity} spots` : ""} · {e.interested} interested.{" "}
         {e.source !== "member" ? "Dates and lineups can change, so check the official page before you go." : "Check the details with the organizer."}
       </p>
       {err && <p className="error">{err}</p>}

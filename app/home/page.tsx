@@ -21,6 +21,8 @@ import { listEvents, todayInLondon, type CityEventView } from "@/lib/cityEvents"
 import { dateLabel, weekendRange } from "@/components/events/format";
 import { eventPhoto } from "@/lib/eventPhoto";
 import { withFeatured } from "@/lib/placements";
+import { partnerEventsFor } from "@/lib/eventPromo";
+import PartnerShelf from "@/components/events/PartnerShelf";
 
 export const dynamic = "force-dynamic";
 
@@ -59,10 +61,13 @@ export default async function Home() {
   const thisWeekend = (await listEvents(u.id, { city, from: wkFrom, to: wkTo, limit: 60 }).catch(() => [] as CityEventView[]))
     .filter((e) => e.kind !== "promotion")
     .slice(0, 8);
-  const places = thisWeekend.length ? await allPublished() : [];
+  // Lively partners' events (labelled), only for people whose interests match them.
+  const partners = await partnerEventsFor(u.id, city);
+  const places = thisWeekend.length || partners.length ? await allPublished() : [];
   // Events with their own or their venue's photo first; general category photos last.
   const shown = new Set<string>();
-  const weekendCards = thisWeekend.map((e) => ({ e, photo: eventPhoto(e, places, shown) })).sort((x, y) => Number(x.photo.generic) - Number(y.photo.generic));
+  const partnerCards = partners.map((e) => ({ e, photo: eventPhoto(e, places, shown).src }));
+  const weekendCards = thisWeekend.filter((e) => !partners.some((p) => p.id === e.id)).map((e) => ({ e, photo: eventPhoto(e, places, shown) })).sort((x, y) => Number(x.photo.generic) - Number(y.photo.generic));
   // The server runs on UTC; greet in London time.
   const hour = Number(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto", hour: "numeric", hourCycle: "h23" }).format(new Date()));
   const [trust, survey] = await Promise.all([trustStatus(u.id), surveyStatus(u.id)]);
@@ -112,6 +117,8 @@ export default async function Home() {
         </>
       )}
 
+      <PartnerShelf items={partnerCards} />
+
       {weekly && (
         <section className="weekly-first">
           <Link href={`/activity/${weekly.activity.id}`} className="weekly-photo"><Img media={weekly.activity.media} alt={weekly.activity.title} /></Link>
@@ -125,6 +132,11 @@ export default async function Home() {
           </div>
         </section>
       )}
+
+      <section className="invite-nudge">
+        <div><b>Lively is better with your people</b><span className="muted small">See who&apos;s going and make plans together. Invite a friend or your group chat.</span></div>
+        <Link href="/invite" className="btn primary sm">Invite friends</Link>
+      </section>
 
       {plans.length > 0 && (
         <>
