@@ -8,6 +8,10 @@ import PinGrid from "@/components/PinGrid";
 import HeroCarousel from "@/components/HeroCarousel";
 import { CAREERS } from "@/lib/careers/data";
 import { requirePageUser } from "@/lib/session";
+import { trustStatus } from "@/lib/trust";
+import { surveyStatus } from "@/lib/survey";
+import VerifyEmailBanner from "@/components/VerifyEmailBanner";
+import PilotSurveyPrompt from "@/components/PilotSurvey";
 import { getActivity, getFeed, listBoard, listReflections } from "@/lib/services";
 import { BOARD_STATE_LABELS } from "@/lib/types";
 import type { Recommendation } from "@/lib/recommend";
@@ -41,6 +45,7 @@ export default async function Home() {
     .slice(0, 6);
   // The server runs on UTC; greet in London time.
   const hour = Number(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto", hour: "numeric", hourCycle: "h23" }).format(new Date()));
+  const [trust, survey] = await Promise.all([trustStatus(u.id), surveyStatus(u.id)]);
   const hello = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
 
   return (
@@ -50,6 +55,9 @@ export default async function Home() {
         <h1>{hello}, {u.name}</h1>
         <p className="muted" style={{ margin: 0 }}>{tried ? `${tried} first${tried > 1 ? "s" : ""} logged so far. ` : ""}What will you try for the first time this week?</p>
       </div>
+
+      {trust.available && trust.emailConfigured && !trust.emailVerified && u.role !== "admin" && <VerifyEmailBanner email={u.email} />}
+      {survey.due && <PilotSurveyPrompt />}
 
       {surprise && (
         <HeroCarousel

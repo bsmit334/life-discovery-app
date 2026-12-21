@@ -45,6 +45,23 @@ Admins can add calendar (.ics), RSS and other official feeds, and run any source
 Admin → What's on. Only add feeds an organization publishes for others to use: no social media and
 nothing behind a login.
 
+## Trust basics: email confirmation, password reset, pilot survey
+1. Run `supabase/009_trust_survey.sql` once in the Supabase SQL editor. Until then signup and login work as before,
+   and password reset, email confirmation and the pilot survey say they aren't switched on yet.
+2. Email (free): sign up at https://www.brevo.com (free plan, 300 emails/day). Go to **Senders, Domains & Dedicated IPs → Senders → Add a sender**
+   and verify the address emails should come from. Then **SMTP & API → API Keys → Generate a new API key**.
+3. In Vercel (Settings → Environment Variables) add, then redeploy:
+
+| Name | Value |
+| --- | --- |
+| `BREVO_API_KEY` | the key from step 2 (starts `xkeysib-`) |
+| `EMAIL_FROM` | the sender address you verified |
+| `EMAIL_FROM_NAME` | `Lively` |
+| `CONTACT_EMAIL` | the address shown on the Privacy Policy and Terms for questions |
+| `OPERATOR_NAME` | optional: who runs Lively, for the legal pages (default "the Lively pilot team") |
+
+If you later buy a domain, Resend also works: use `RESEND_API_KEY` instead of `BREVO_API_KEY`.
+
 ## Friends, reminders, business dashboard and first cards
 Run `supabase/008_friends_reminders_business.sql` once in the Supabase SQL editor. Until then these features say
 they aren't switched on yet and everything else keeps working.

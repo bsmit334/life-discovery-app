@@ -296,6 +296,39 @@ alter table city_event_reports enable row level security;
 alter table event_sources enable row level security;
 alter table career_plans enable row level security;
 alter table life_goals enable row level security;
+-- trust basics and pilot survey (supabase/009_trust_survey.sql)
+create table if not exists user_trust (
+  user_id text primary key references users(id) on delete cascade,
+  adult_confirmed_at timestamptz,
+  terms_version text,
+  terms_accepted_at timestamptz,
+  email_verified_at timestamptz,
+  updated_at timestamptz not null default now()
+);
+create table if not exists auth_tokens (
+  token_hash text primary key,
+  user_id text not null references users(id) on delete cascade,
+  kind text not null check (kind in ('verify','reset')),
+  expires_at timestamptz not null,
+  used_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create index if not exists auth_tokens_user_idx on auth_tokens(user_id, kind, created_at);
+create table if not exists pilot_surveys (
+  id text primary key,
+  user_id text not null references users(id) on delete cascade,
+  miss text not null check (miss in ('very','somewhat','not')),
+  usefulness int not null check (usefulness between 1 and 5),
+  tried_new text not null check (tried_new in ('yes','planning','no')),
+  main_benefit text not null default '',
+  improve text not null default '',
+  created_at timestamptz not null default now()
+);
+create index if not exists pilot_surveys_user_idx on pilot_surveys(user_id, created_at);
+insert into user_trust (user_id, email_verified_at) select id, created_at from users where is_demo or role = 'admin' on conflict do nothing;
+alter table user_trust enable row level security;
+alter table auth_tokens enable row level security;
+alter table pilot_surveys enable row level security;
 -- friends, reminders, business dashboard, first cards (supabase/008)
 
 -- plans with friends: one plan, the people invited, and who's in

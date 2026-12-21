@@ -17,6 +17,7 @@ import { AppError } from "./errors";
 import { assignUsername } from "./social";
 import { removeObject } from "./storage";
 import { exportPlansAndGoals } from "./plans";
+import { exportTrust } from "./trust";
 import { exportTogether } from "./friends";
 export { AppError };
 
@@ -392,6 +393,7 @@ export async function exportMyData(userId: string) {
     following: (await d.query("select u.username from follows f join users u on u.id = f.followee_id where f.follower_id = $1", [userId])).map((r) => r.username),
     likedPosts: (await q("post_likes")).map((r) => r.post_id),
     ...(await exportPlansAndGoals(userId)),
+    ...(await exportTrust(userId)),
     ...(await exportTogether(userId)),
     activityLog: await q("events").then((rows) => rows.map((r) => ({ type: r.type, activityId: r.activity_id, slot: r.slot, at: r.created_at }))).catch(() => []),
   };

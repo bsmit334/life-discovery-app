@@ -40,8 +40,17 @@ export default async function Page() {
           <p className="muted">Claim your listing, post deals and clips, and see how many people view and save it. Free during the London pilot.</p>
           <Link href="/business" className="btn dark">Business dashboard</Link>
         </div>
+        <div className="panel stack">
+          <h2>Help shape Lively</h2>
+          <p className="muted" style={{ margin: 0 }}>Three quick questions about the pilot. Answer any time things change.</p>
+          <Link href="/feedback" className="btn dark">Give pilot feedback</Link>
+        </div>
         <AccountActions />
         <p className="muted small center">Signed in as {u.email}</p>
+        <p className="small center" style={{ display: "flex", gap: 16, justifyContent: "center", fontWeight: 600 }}>
+          <Link href="/privacy">Privacy Policy</Link>
+          <Link href="/terms">Terms of Use</Link>
+        </p>
       </div>
     </main>
   );
