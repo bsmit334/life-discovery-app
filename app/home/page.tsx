@@ -112,6 +112,7 @@ export default async function Home() {
           { href: "/food", label: "Food guide", sub: "870+ places to eat · recipes", photo: "1517248135467-4c7edcad34c4" },
           { href: "/travel", label: "Travel", sub: "Day trips · Florida · Mexico", photo: "1665618980645-ca9cd5e68508" },
           { href: "/gym", label: "Gym & sports", sub: "Classes · workouts · teams", photo: "1741478551868-a17b1644228d" },
+          { href: "/style", label: "Style", sub: "Thrift · vintage · brands", photo: "1520006403909-838d6b92c22e" },
           { href: "/careers", label: "Careers", sub: `${CAREERS.length} jobs · how to get in`, photo: "1505373877841-8d25f7d46678" },
           { href: "/events", label: "What's on", sub: "Concerts · comedy · markets · classes", photo: "1501281668745-f7f57925c3b4" },
           { href: "/map", label: "Map", sub: "What's near you", photo: "1517935706615-2717063c2225" },
