@@ -26,6 +26,11 @@ export default async function Page() {
           <h1>Friends</h1>
           <p className="muted" style={{ margin: 0 }}>New things are easier with someone. Make a plan, see who's in, or fill a board together.</p>
         </div>
+        <nav className="seg" aria-label="Friends">
+          <Link href="/feed">Following</Link>
+          <Link href="/going">Going out</Link>
+          <Link href="/friends" className="on">Plans and friends</Link>
+        </nav>
         {!plans.available && <p className="notice">Plans with friends and shared boards switch on after a quick database update.</p>}
 
         <div className="row between">

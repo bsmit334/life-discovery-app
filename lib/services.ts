@@ -411,6 +411,7 @@ export async function exportMyData(userId: string) {
     boardStyle: (await getBoardStyle(userId)).style,
     journeyPhotos: Object.values((await listJourneyPhotos(userId)).photos).flat(),
     ...(await exportTogether(userId)),
+    goingOut: await (await import("./going")).exportGoing(userId),
     activityLog: await q("events").then((rows) => rows.map((r) => ({ type: r.type, activityId: r.activity_id, slot: r.slot, at: r.created_at }))).catch(() => []),
   };
 }
