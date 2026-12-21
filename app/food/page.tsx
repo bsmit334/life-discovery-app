@@ -17,7 +17,7 @@ import StoryRow from "@/components/StoryRow";
 export const dynamic = "force-dynamic";
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
-  const u = await requirePageUser();
+  const u = await requirePageUser({ next: "/food" });
   const cook = (await searchParams).tab === "cook";
   const tabs = (
     <div className="tabs">

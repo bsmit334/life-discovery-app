@@ -12,7 +12,7 @@ import StoryRow from "@/components/StoryRow";
 export const dynamic = "force-dynamic";
 
 export default async function Page() {
-  const u = await requirePageUser();
+  const u = await requirePageUser({ next: "/travel" });
   after(() => warmSitePhotos());
   const [all, board] = await Promise.all([allPublished(await currentCityId()), listBoard(u.id)]);
   const byId = new Map(all.map((a) => [a.id, a]));

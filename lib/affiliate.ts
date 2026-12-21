@@ -108,11 +108,13 @@ export function programFor(raw: string): Program | undefined {
  * referral ID is added and the tap is counted); every other link is returned unchanged.
  * src says where the link was (e.g. "event", "activity"); a is the activity id, if any.
  */
-export function outHref(raw: string, ctx: { src?: string; a?: string } = {}): string {
+export function outHref(raw: string, ctx: { src?: string; a?: string; creator?: string; post?: string } = {}): string {
   if (!raw || !programFor(raw)) return raw;
   const q = new URLSearchParams({ u: raw });
   if (ctx.src) q.set("s", ctx.src.slice(0, 24));
   if (ctx.a) q.set("a", ctx.a.slice(0, 64));
+  if (ctx.creator) q.set("c", ctx.creator.slice(0, 24));
+  if (ctx.post) q.set("p", ctx.post.slice(0, 64));
   return `/go?${q}`;
 }
 

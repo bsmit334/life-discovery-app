@@ -2,7 +2,9 @@ import Link from "next/link";
 import Nav from "@/components/Nav";
 import MakeCreator from "@/components/MakeCreator";
 import { requirePageUser } from "@/lib/session";
-import { creatorStudio } from "@/lib/creators";
+import CreatorLinks from "@/components/CreatorLinks";
+import { creatorReach, creatorStudio, getEarningIds, hasPublicPage } from "@/lib/creators";
+import { programById } from "@/lib/affiliate";
 
 export const dynamic = "force-dynamic";
 
@@ -12,9 +14,12 @@ function Stat({ n, label }: { n: number; label: string }) {
 
 /** Creator studio: how your posts are doing and the places you've featured. Totals only, never who. */
 export default async function Page() {
-  const u = await requirePageUser();
+  const u = await requirePageUser({ next: "/studio" });
   const s = await creatorStudio(u.id);
   const t = s.totals;
+  const publicPage = hasPublicPage(s.profile);
+  const links = s.profile.links ?? [];
+  const [reach, ids] = publicPage ? await Promise.all([creatorReach(u.id, links), getEarningIds(u.id)]) : [null, {}];
   return (
     <main className="page">
       <Nav admin={u.role === "admin"} name={u.name} />
@@ -36,8 +41,21 @@ export default async function Page() {
           <Stat n={t.saves} label="saved to Life Boards" />
           <Stat n={t.plans} label="planned or tried it" />
         </div>
+        {reach?.available && (
+          <div className="stats">
+            <Stat n={reach.pageVisits30.guests} label="page visits from outside Lively, 30 days" />
+            <Stat n={reach.pageVisits30.members} label="page visits from members, 30 days" />
+            <Stat n={reach.linkClicks.reduce((n, l) => n + l.clicks, 0)} label="link taps, 30 days" />
+            <Stat n={reach.earningClicks.reduce((n, l) => n + l.clicks, 0)} label="taps with your earning ID, 30 days" />
+          </div>
+        )}
+        {reach?.available && reach.earningClicks.length > 0 && (
+          <p className="muted small" style={{ margin: 0 }}>Taps carrying your ID: {reach.earningClicks.map((c) => `${programById(c.program)?.name ?? c.program} ${c.clicks}`).join(", ")}. Check each program&apos;s dashboard for bookings and earnings.</p>
+        )}
         {!s.viewsAvailable && <p className="notice">View counts switch on after a quick database update.</p>}
         <p className="muted small" style={{ margin: 0 }}>A view is one person watching a post on a given day. Saves and plans are people who put your post on their Life Board, then planned or tried it, which is what Lively cares about most.</p>
+
+        {publicPage && <CreatorLinks username={s.profile.username} initialLinks={links} initialIds={ids} clicks={reach?.linkClicks.map((l) => l.clicks) ?? []} isCreator={s.profile.accountType === "creator"} />}
 
         {s.places.length > 0 && (
           <div className="panel">
@@ -62,7 +80,7 @@ export default async function Page() {
                   {p.archived ? " · Archived" : ""}
                   {p.status === "hidden" ? " · Taken down" : ""}
                 </span>
-                <span className="small">{p.views30} views (30 days) · {p.likes} likes · {p.saves} saves · {p.plans} plans</span>
+                <span className="small">{p.views30 + (reach?.postGuests[p.id] ?? 0)} views (30 days) · {p.likes} likes · {p.saves} saves · {p.plans} plans</span>
               </span>
             </Link>
           ))}

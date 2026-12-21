@@ -10,7 +10,11 @@ import PostMedia from "./PostMedia";
 import PostMenu from "./PostMenu";
 
 /** Single post page, laid out like an Instagram post. */
-export default function PostCard({ initial, meId, isFollowing }: { initial: PostView; meId: string; isFollowing: boolean }) {
+export default function PostCard({ initial, meId, isFollowing, guest, extra }: {
+  initial: PostView; meId: string; isFollowing: boolean;
+  /** Not signed in: like, save, follow and the menu ask them to sign up first. */ guest?: boolean;
+  /** Shown under the caption (booking links on a creator's post). */ extra?: React.ReactNode;
+}) {
   const router = useRouter();
   const [p, setP] = useState(initial);
   const [following, setFollowing] = useState(isFollowing);
@@ -21,8 +25,10 @@ export default function PostCard({ initial, meId, isFollowing }: { initial: Post
     setTimeout(() => setToast(""), 1800);
   };
   const mine = p.author.id === meId;
+  const join = () => router.push(`/signup?next=${encodeURIComponent(`/p/${p.id}`)}`);
 
   async function like() {
+    if (guest) return join();
     const value = !p.liked;
     setP({ ...p, liked: value, likes: p.likes + (value ? 1 : -1) });
     const r = await call<{ liked: boolean; likes: number }>(`/api/posts/${p.id}/like`, { like: value }).catch(() => null);
@@ -42,11 +48,12 @@ export default function PostCard({ initial, meId, isFollowing }: { initial: Post
           </Link>
           {!mine && (
             <button className={`btn sm ${following ? "" : "primary"}`} onClick={async () => {
+              if (guest) return join();
               setFollowing(!following);
               await call(`/api/users/${p.author.username}/follow`, { follow: !following }).catch(() => setFollowing(following));
             }}>{following ? "Following" : "Follow"}</button>
           )}
-          <button className="icon-btn" onClick={() => setMenu(true)} aria-label="More"><Icon name="dots" size={22} /></button>
+          <button className="icon-btn" onClick={() => (guest ? join() : setMenu(true))} aria-label="More"><Icon name="dots" size={22} /></button>
         </div>
         <div className="post-body">
           {p.archived && <p className="notice">Archived: only you can see this post.</p>}
@@ -54,6 +61,7 @@ export default function PostCard({ initial, meId, isFollowing }: { initial: Post
           {p.sponsored && <span className="paid-tag">Paid partnership</span>}
           {p.caption && <p><Link href={`/u/${p.author.username}`}><b>{p.author.username}</b></Link> {p.caption}</p>}
           {p.activityId && p.activityTitle && <Link href={`/activity/${p.activityId}`} className="idea-chip">Try it: {p.activityTitle} ›</Link>}
+          {extra}
         </div>
         <div className="post-actions">
           <div className="row">
@@ -62,8 +70,9 @@ export default function PostCard({ initial, meId, isFollowing }: { initial: Post
               await navigator.clipboard?.writeText(location.href).catch(() => {});
               flash("Link copied");
             }}><Icon name="share" size={24} /></button>
-            <Link className="icon-btn" href={`/reels?start=${p.id}`} aria-label="Watch in Reels"><Icon name="reels" size={24} /></Link>
+            {!guest && <Link className="icon-btn" href={`/reels?start=${p.id}`} aria-label="Watch in Reels"><Icon name="reels" size={24} /></Link>}
             <button className="icon-btn" style={{ marginLeft: "auto" }} aria-label="Save to Life Board" onClick={async () => {
+              if (guest) return join();
               await call(`/api/posts/${p.id}/save`).then(() => flash("Saved to your Life Board"), (e) => flash(e.message));
             }}><Icon name="bookmark" size={24} /></button>
           </div>

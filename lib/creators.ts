@@ -2,10 +2,11 @@
 // people). The studio shows how their posts are doing and which places they've featured.
 // Totals only: a creator never sees who viewed or saved a post.
 import { db } from "./db";
-import { missingTable } from "./errors";
+import { AppError, missingTable } from "./errors";
+import { applyCreatorId, cleanEarningIds, cleanLinks, type EarningIds } from "./creatorEarn";
 import { localDate } from "./notifications";
 import { getOwnProfile } from "./social";
-import type { Profile } from "./types";
+import type { Profile, ProfileLink } from "./types";
 
 /** One view per person per post per day. The author's own views don't count. Never throws. */
 export async function recordPostView(postId: string, viewerId: string): Promise<void> {
@@ -98,4 +99,107 @@ export async function creatorStudio(userId: string): Promise<Studio> {
     posts,
     places: [...places.values()].sort((a, b) => b.posts - a.posts),
   };
+}
+
+// ---------- link in bio, own referral IDs and visit counts (migration 015) ----------
+
+/** Count a visit to a creator's page or post: totals per day, split into signed-in members and
+ * guests (people arriving from a link on Instagram or TikTok). Never who. Own visits don't count. */
+export async function recordPageVisit(kind: "profile" | "post", targetId: string, ownerId: string, viewerId: string | null): Promise<void> {
+  if (viewerId && viewerId === ownerId) return;
+  const col = viewerId ? "members" : "guests";
+  try {
+    await (await db()).query(
+      `insert into page_visits (kind, target_id, day, ${col}) values ($1, $2, $3::date, 1)
+       on conflict (kind, target_id, day) do update set ${col} = page_visits.${col} + 1`,
+      [kind, targetId, localDate()],
+    );
+  } catch (e) {
+    if (!missingTable(e)) console.error("page visit not recorded", e);
+  }
+}
+
+/** Accounts that show a public page (link in bio) to people who aren't signed in. */
+export const hasPublicPage = (p: Pick<Profile, "accountType">) => p.accountType === "creator" || p.accountType === "business";
+
+export async function getEarningIds(userId: string): Promise<EarningIds> {
+  try {
+    const [r] = await (await db()).query("select earning_ids from users where id = $1", [userId]);
+    return (r?.earning_ids ?? {}) as EarningIds;
+  } catch (e) {
+    if (missingTable(e) || /column/i.test(String((e as Error).message))) return {};
+    throw e;
+  }
+}
+
+/** Save a creator's link in bio and their own referral IDs. */
+export async function saveCreatorLinks(userId: string, input: { links?: unknown; earningIds?: unknown }): Promise<{ links: ProfileLink[]; earningIds: EarningIds }> {
+  const profile = await getOwnProfile(userId);
+  if (!hasPublicPage(profile)) throw new AppError(400, "Switch to a Creator or Business account first.");
+  let links: ProfileLink[];
+  let ids: EarningIds;
+  try {
+    links = input.links === undefined ? profile.links ?? [] : cleanLinks(input.links);
+    ids = input.earningIds === undefined ? await getEarningIds(userId) : cleanEarningIds(input.earningIds);
+  } catch (e) {
+    throw new AppError(400, (e as Error).message);
+  }
+  if (profile.accountType !== "creator" && Object.keys(ids).length) throw new AppError(400, "Earning IDs are for Creator accounts.");
+  await (await db()).query("update users set links = $2::jsonb, earning_ids = $3::jsonb where id = $1", [userId, JSON.stringify(links), JSON.stringify(ids)]);
+  return { links, earningIds: ids };
+}
+
+/** Where a creator's link-in-bio link goes, with their own ID added for referral sites. */
+export async function creatorLinkTarget(username: string, index: number): Promise<{ url: string; creatorId: string; program?: string; affiliated: boolean } | null> {
+  const [r] = await (await db()).query("select id, account_type, links, earning_ids from users where username = $1", [username.toLowerCase()]);
+  if (!r || !hasPublicPage({ accountType: r.account_type })) return null;
+  const link = (Array.isArray(r.links) ? r.links : [])[index] as ProfileLink | undefined;
+  if (!link?.url) return null;
+  const out = r.account_type === "creator" ? applyCreatorId(link.url, r.earning_ids ?? {}) : { url: link.url, affiliated: false, program: undefined };
+  return { url: out.url, creatorId: r.id, program: out.program, affiliated: out.affiliated };
+}
+
+/** A creator's referral IDs, looked up by username, for links on their posts. Only Creator accounts. */
+export async function creatorIdsFor(username: string): Promise<{ id: string; ids: EarningIds } | null> {
+  try {
+    const [r] = await (await db()).query("select id, account_type, earning_ids from users where username = $1", [username.toLowerCase()]);
+    if (!r || r.account_type !== "creator") return null;
+    return { id: r.id, ids: (r.earning_ids ?? {}) as EarningIds };
+  } catch (e) {
+    if (missingTable(e) || /column/i.test(String((e as Error).message))) return null;
+    throw e;
+  }
+}
+
+export interface CreatorReach {
+  available: boolean;
+  pageVisits30: { guests: number; members: number };
+  postGuests: Record<string, number>;
+  linkClicks: { index: number; label: string; url: string; clicks: number }[];
+  earningClicks: { program: string; clicks: number }[];
+}
+
+/** Last 30 days: page visits, guest views per post, taps per link, taps that carried the creator's ID. */
+export async function creatorReach(userId: string, links: ProfileLink[]): Promise<CreatorReach> {
+  const d = await db();
+  const empty: CreatorReach = { available: false, pageVisits30: { guests: 0, members: 0 }, postGuests: {}, linkClicks: links.map((l, index) => ({ index, ...l, clicks: 0 })), earningClicks: [] };
+  try {
+    const [[pv], posts, byLink, byProgram] = await Promise.all([
+      d.query("select coalesce(sum(guests),0)::int g, coalesce(sum(members),0)::int m from page_visits where kind = 'profile' and target_id = $1 and day > current_date - 30", [userId]),
+      d.query("select v.target_id, sum(v.guests)::int g from page_visits v join posts p on p.id = v.target_id where v.kind = 'post' and p.user_id = $1 and v.day > current_date - 30 group by v.target_id", [userId]),
+      d.query("select link_index, count(*)::int n from outbound_clicks where creator_id = $1 and link_index is not null and day > current_date - 30 group by link_index", [userId]),
+      d.query("select program, count(*)::int n from outbound_clicks where creator_id = $1 and affiliated and day > current_date - 30 group by program order by 2 desc", [userId]),
+    ]);
+    const clicks = new Map(byLink.map((r) => [Number(r.link_index), Number(r.n)]));
+    return {
+      available: true,
+      pageVisits30: { guests: pv.g, members: pv.m },
+      postGuests: Object.fromEntries(posts.map((r) => [r.target_id, Number(r.g)])),
+      linkClicks: links.map((l, index) => ({ index, ...l, clicks: clicks.get(index) ?? 0 })),
+      earningClicks: byProgram.map((r) => ({ program: r.program, clicks: Number(r.n) })),
+    };
+  } catch (e) {
+    if (missingTable(e) || /column/i.test(String((e as Error).message))) return empty;
+    throw e;
+  }
 }
