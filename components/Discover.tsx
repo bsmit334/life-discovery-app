@@ -55,6 +55,7 @@ export default function Discover({ recs, q, cat, accounts = [] }: { recs: Recomm
         <Link className="pill hub" href="/food">Food guide</Link>
         <Link className="pill hub" href="/travel">Travel</Link>
         <Link className="pill hub" href="/gym">Gym & sports</Link>
+        <Link className="pill hub" href="/style">Style</Link>
         <Link className="pill" href="/map">Map</Link>
         <button className={`pill ${cat === "all" ? "on" : ""}`} onClick={() => go("all")}>For you</button>
         {CATEGORIES.map((c) => <button key={c} className={`pill ${cat === c ? "on" : ""}`} onClick={() => go(c)}>{CATEGORY_LABELS[c]}</button>)}
