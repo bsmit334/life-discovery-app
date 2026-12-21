@@ -1,5 +1,6 @@
 // "Places for this" on an idea page: real spots in the city that help someone actually do it.
 import { km } from "./geo";
+import { specificTags } from "./tags";
 import { PHOTO_SPOTS } from "./guides/hobbies";
 import type { Activity } from "./types";
 
@@ -79,7 +80,9 @@ export function placesFor(a: Activity, all: Activity[], max = 8, cityName = "Lon
     return places.length ? { heading: "Nearby", places } : null;
   }
   // Ideas without a place: real spots in the same category with matching tags.
-  const tagged = real.filter((x) => x.category === a.category && x.placeKind !== "eatery" && x.placeKind !== "gym" && x.tags.some((t) => a.tags.includes(t)));
+  // Specific tags only: "outdoor" or "idea" put fishing spots on a bonsai page.
+  const mine = specificTags(a.tags);
+  const tagged = real.filter((x) => x.category === a.category && x.placeKind !== "eatery" && x.placeKind !== "gym" && x.tags.some((t) => mine.includes(t)));
   const places = tagged.slice(0, max).map((x) => link(x));
   const heading = a.id.startsWith("gd_trip-") ? `Can't wait? Day trips from ${cityName}` : `Where to do this in ${cityName}`;
   return places.length ? { heading, places } : null;

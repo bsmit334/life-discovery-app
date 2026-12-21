@@ -23,8 +23,8 @@ import { placesFor } from "@/lib/related";
 import { mapsSearch } from "@/lib/eateries";
 import { webSearchUrl } from "@/lib/placeInfo";
 
-// Tags too broad to say two places are alike.
-const GENERIC_TAGS = new Set(["gym-and-sport", "local", "chain", "osm-listing", "classes", "rec centre", "gym", "outdoors", "free", "food", "nightlife", "social", "solo"]);
+import { GENERIC_TAGS } from "@/lib/tags";
+import { ideaExtras } from "@/lib/ideas";
 import { tripMeta } from "@/lib/trips";
 import { fmtKm } from "@/lib/geo";
 import { unsplash } from "@/lib/photos";
@@ -66,19 +66,22 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const trip = tripMeta(a.id);
   const places = placesFor(a, all, 8, CITIES[city].name);
   const isEatery = a.placeKind === "eatery";
-  const more = feed.filter((r) => r.activity.id !== a.id && (r.activity.category === a.category || r.activity.tags.some((t) => a.tags.includes(t)))).slice(0, 15);
+  // Similar: same category, things sharing a specific tag (not just "indoor") first.
+  const specific = a.tags.filter((t) => !GENERIC_TAGS.has(t));
+  const sameCat = feed.filter((r) => r.activity.id !== a.id && r.activity.category === a.category);
+  const close = sameCat.filter((r) => r.activity.tags.some((t) => specific.includes(t)));
+  const more = [...close, ...sameCat.filter((r) => !close.includes(r))].slice(0, 15);
+  const idea = ideaExtras(a.id);
   const shownRelated = related.filter((p) => !posts.some((q) => q.id === p.id));
   // Everything related, up top, so nobody has to scroll to find it.
-  // For a real place, only accounts that posted about it or about the same kind of thing (not every "movement" post).
-  const specific = a.tags.filter((t) => !GENERIC_TAGS.has(t));
+  // Only accounts that posted about it or about the same kind of thing (not every "movement" post).
   const byId = new Map(all.map((x) => [x.id, x]));
-  const relevant = a.permission === "listing"
-    ? shownRelated.filter((p) => { const o = p.activityId ? byId.get(p.activityId) : undefined; return !!o && o.tags.some((t) => specific.includes(t)); })
-    : shownRelated;
+  const relevant = shownRelated.filter((p) => { const o = p.activityId ? byId.get(p.activityId) : undefined; return !!o && o.category === a.category && o.tags.some((t) => specific.includes(t)); });
   const accounts = [...new Map([...posts, ...relevant].map((p) => [p.author.username, p.author])).values()].slice(0, 10);
   const links = [
     ...(g?.links ?? []).map((l) => ({ label: l.label, url: l.url })),
     ...(!g && a.bookingUrl && !a.address ? [{ label: "Booking & details", url: a.bookingUrl }] : []),
+    ...(idea?.links ?? []),
   ].slice(0, 6);
   const jumps = [
     (posts.length > 0 || relevant.length > 0) && { id: "videos", label: "Videos & posts" },
@@ -106,6 +109,12 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
             </span>
             <h1 className="closeup-title">{a.title}</h1>
             <p className="closeup-summary">{a.summary}</p>
+            {idea && (
+              <div className="cta-box">
+                <OutLink activityId={a.id} className="btn primary sm" href={idea.cta.url}>{idea.cta.label} ↗</OutLink>
+                <span className="muted small">{idea.cta.url.includes("/maps/") ? `Opens a map of places in ${CITIES[city].name}. Check reviews and book a beginner session.` : "A good place to start."}</span>
+              </div>
+            )}
             {deals.map((d) => (
               <div key={d.id} className="deal-box">
                 <b>{d.title}</b>
@@ -143,7 +152,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
                   <div className="quick-row">
                     <span className="quick-label">Links</span>
                     <div className="quick-scroll">
-                      {links.map((l) => <OutLink key={l.url} activityId={a.id} className="quick-chip" href={l.url}>{l.label} ↗</OutLink>)}
+                      {links.map((l) => l.url.startsWith("/") ? <Link key={l.url} className="quick-chip" href={l.url}>{l.label}</Link> : <OutLink key={l.url} activityId={a.id} className="quick-chip" href={l.url}>{l.label} ↗</OutLink>)}
                     </div>
                   </div>
                 )}

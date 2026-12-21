@@ -7,6 +7,8 @@
 // Fetched by the server (Vercel) in the background and stored in site_photos with a credit.
 // Add a place by mapping its activity id to the exact English Wikipedia article title.
 
+import { IDEA_WIKI } from "./ideas";
+
 export const WIKI_TITLES: Record<string, string> = {
   // London, Ontario
   ldn_tvp: "Thames Valley Parkway",
@@ -96,6 +98,8 @@ export const WIKI_TITLES: Record<string, string> = {
   "tor_trip-stratford": "Stratford Festival",
   "tor_trip-wonderland": "Canada's Wonderland",
   "tor_trip-ottawa": "Parliament Hill",
+  // Hobby and skill ideas (idea_, tor_idea_): the photo from the article about the activity itself.
+  ...IDEA_WIKI,
 };
 
 const UA = { "user-agent": "LivelyPilot/1.0 (https://life-discovery-app.vercel.app)" };

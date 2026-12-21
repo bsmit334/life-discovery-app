@@ -1,4 +1,5 @@
 import { isMainstreamEatery } from "./chains";
+import { specificTags } from "./tags";
 // Social layer: public profiles (Instagram-style), photo/video posts, Reels feed,
 // follows, likes, account search and post reports. Life Boards stay private: saving
 // a post puts it on the saver's own board, which nobody else can see.
@@ -383,11 +384,15 @@ export async function mapData(viewerId: string, city: CityId = DEFAULT_CITY) {
 
 /** Posts about similar things (same category or shared tags), for "Videos like this" on an idea page. */
 export async function relatedPosts(activity: { id: string; category: string; tags: string[] }, viewerId: string, limit = 12, city?: CityId): Promise<PostView[]> {
+  // Same kind of thing only: the same category and at least one specific tag in common.
+  // Category alone, or broad tags like "indoor", matched almost everything.
+  const tags = specificTags(activity.tags);
+  if (!tags.length) return [];
   const rows = await (await db()).query(
     `${POST_VIEW_SQL} where p.status = 'published' and not p.archived and (p.activity_id is null or p.activity_id <> $2)
-       and a.id is not null and (a.category = $3 or a.tags ?| $4::text[])${city ? ` and ${citySql(city, "a.id")}` : ""}
-     order by (p.media_kind = 'video') desc, (a.tags ?| $4::text[]) desc, p.created_at desc limit $5`,
-    [viewerId, activity.id, activity.category, activity.tags.length ? activity.tags : ["-"], limit],
+       and a.id is not null and a.category = $3 and a.tags ?| $4::text[]${city ? ` and ${citySql(city, "a.id")}` : ""}
+     order by (p.media_kind = 'video') desc, p.created_at desc limit $5`,
+    [viewerId, activity.id, activity.category, tags, limit],
   );
   return rows.map(toView);
 }

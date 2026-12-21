@@ -12,7 +12,8 @@ export default function Img({ media, large, className, alt = "" }: { media: Medi
   }
   const src = usual;
   if (!src || failed) {
-    return <div className={`fallback ${className ?? ""}`} style={{ background: media.gradient }}/>;
+    // No photo that matches yet: a plain colour tile with the name, never an unrelated picture.
+    return <div className={`fallback tile-text ${className ?? ""}`} style={{ background: media.gradient }} role="img" aria-label={alt}>{alt && <span>{alt}</span>}</div>;
   }
   return <img src={src} alt={alt} className={className} loading={large ? "eager" : "lazy"} onError={() => setFailed(true)} />;
 }
