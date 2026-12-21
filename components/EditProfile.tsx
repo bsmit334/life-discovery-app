@@ -65,6 +65,7 @@ export default function EditProfile({ initial, uploads }: { initial: Profile; up
         <label>Account type</label>
         <select value={p.accountType} onChange={set("accountType")}>
           <option value="person">Personal</option>
+          <option value="creator">Creator</option>
           <option value="business">Business, club or organizer</option>
         </select>
       </div>

@@ -40,13 +40,13 @@ describe("profiles, posts, follows", () => {
 
   it("posting needs a file the user actually uploaded", async () => {
     const [a, b] = await two();
-    await expect(createPost(a.id, { path: "u/someone_else/abcdefabcdefabcdefabcdef.jpg" })).rejects.toThrow(/Upload/);
+    await expect(createPost(a.id, { path: "u/someone_else/abcdefabcdefabcdefabcdef.jpg", rightsConfirmed: true })).rejects.toThrow(/Upload/);
     const bobsFile = await upload(b.id);
-    await expect(createPost(a.id, { path: bobsFile })).rejects.toThrow(/Upload/);
+    await expect(createPost(a.id, { path: bobsFile, rightsConfirmed: true })).rejects.toThrow(/Upload/);
     const notUploaded = (await createUpload(a.id, "video/mp4", 10)).path;
-    await expect(createPost(a.id, { path: notUploaded })).rejects.toThrow(/finish uploading/);
+    await expect(createPost(a.id, { path: notUploaded, rightsConfirmed: true })).rejects.toThrow(/finish uploading/);
     const vid = await upload(a.id, "video/mp4");
-    const post = await createPost(a.id, { path: vid, caption: "first!", activityId: "act_015" });
+    const post = await createPost(a.id, { path: vid, caption: "first!", activityId: "act_015", rightsConfirmed: true });
     expect(post.mediaKind).toBe("video");
     expect((await reelsFeed(b.id))[0].id).toBe(post.id); // new real videos lead Reels
     expect((await getProfile("alice", b.id))!.stats.posts).toBe(1);
@@ -54,7 +54,7 @@ describe("profiles, posts, follows", () => {
 
   it("archived posts are visible only to their owner", async () => {
     const [a, b] = await two();
-    const post = await createPost(a.id, { path: await upload(a.id) });
+    const post = await createPost(a.id, { path: await upload(a.id), rightsConfirmed: true });
     await updatePost(a.id, post.id, { archived: true });
     expect(await getPost(post.id, b.id)).toBeNull();
     expect(await getPost(post.id, a.id)).not.toBeNull();
@@ -66,7 +66,7 @@ describe("profiles, posts, follows", () => {
 
   it("only the owner can edit or delete a post", async () => {
     const [a, b] = await two();
-    const post = await createPost(a.id, { path: await upload(a.id) });
+    const post = await createPost(a.id, { path: await upload(a.id), rightsConfirmed: true });
     await expect(updatePost(b.id, post.id, { archived: true })).rejects.toThrow(/not found/);
     await expect(deletePost(b.id, post.id)).rejects.toThrow(/not found/);
     await deletePost(a.id, post.id);
@@ -80,14 +80,14 @@ describe("profiles, posts, follows", () => {
     expect((await getProfile("alice", b.id))!.isFollowing).toBe(true);
     expect((await getProfile("bob", a.id))!.stats.following).toBe(1);
     await expect(setFollow(a.id, "alice", true)).rejects.toThrow(/yourself/);
-    const post = await createPost(a.id, { path: await upload(a.id) });
+    const post = await createPost(a.id, { path: await upload(a.id), rightsConfirmed: true });
     expect((await setLike(b.id, post.id, true)).likes).toBe(1);
     expect((await setLike(b.id, post.id, false)).likes).toBe(0);
   });
 
   it("saving a post adds it to your own private board", async () => {
     const [a, b] = await two();
-    const plain = await createPost(a.id, { path: await upload(a.id), caption: "Sunset paddle\nso good" });
+    const plain = await createPost(a.id, { path: await upload(a.id), caption: "Sunset paddle\nso good", rightsConfirmed: true });
     const item = await savePost(b.id, plain.id);
     expect(item.title).toBe("Sunset paddle");
     expect(item.postId).toBe(plain.id);
@@ -99,7 +99,7 @@ describe("profiles, posts, follows", () => {
 
   it("reported posts can be hidden by a curator", async () => {
     const [a, b] = await two();
-    const post = await createPost(a.id, { path: await upload(a.id) });
+    const post = await createPost(a.id, { path: await upload(a.id), rightsConfirmed: true });
     const r = await reportPost(b.id, post.id, "spam");
     await expect(adminResolvePostReport(b.id, r.id, true)).rejects.toThrow(/Admins/);
     await adminResolvePostReport("usr_admin", r.id, true);
@@ -109,7 +109,7 @@ describe("profiles, posts, follows", () => {
 
   it("deleting an account removes its posts", async () => {
     const [a, b] = await two();
-    const post = await createPost(a.id, { path: await upload(a.id) });
+    const post = await createPost(a.id, { path: await upload(a.id), rightsConfirmed: true });
     await setFollow(a.id, "bob", true);
     await deleteMyAccount(a.id);
     expect(await getPost(post.id, b.id)).toBeNull();

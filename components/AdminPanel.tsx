@@ -3,7 +3,7 @@ import { useState } from "react";
 import { call } from "@/lib/client";
 import { CATEGORY_LABELS, type Activity, type Report } from "@/lib/types";
 
-type PostReport = { id: string; reason: string; postId: string; mediaUrl: string; mediaKind: string; caption: string; status: string; username: string };
+type PostReport = { id: string; reason: string; kind?: string; postId: string; mediaUrl: string; mediaKind: string; caption: string; status: string; username: string };
 
 export default function AdminPanel({ initial }: { initial: { pending: Activity[]; activities: Activity[]; reports: Report[]; stats: Record<string, number>; postReports: PostReport[] } }) {
   const [data, setData] = useState(initial);
@@ -81,7 +81,7 @@ export default function AdminPanel({ initial }: { initial: { pending: Activity[]
           <div key={r.id} className="row between" style={{ padding: "8px 0", borderBottom: "1px solid var(--line)", flexWrap: "nowrap" }}>
             <a href={`/p/${r.postId}`} className="row" style={{ flexWrap: "nowrap", minWidth: 0 }}>
               {r.mediaKind === "video" ? <video className="thumb" src={`${r.mediaUrl}#t=0.1`} muted preload="metadata" /> : <img className="thumb" src={r.mediaUrl} alt="" />}
-              <div style={{ minWidth: 0 }}><b>@{r.username}</b><div className="muted small ellipsis">{r.caption || "(no caption)"}</div><div className="small">Reason: {r.reason || "(none given)"}</div></div>
+              <div style={{ minWidth: 0 }}><b>@{r.username}</b><div className="muted small ellipsis">{r.caption || "(no caption)"}</div><div className="small">{r.kind && r.kind !== "other" && <b style={{ color: "var(--bad)" }}>{({ copyright: "Copyright", privacy: "Privacy", unsafe: "Unsafe", spam: "Spam or undisclosed ad" } as Record<string, string>)[r.kind]}: </b>}Reason: {r.reason || "(none given)"}</div></div>
             </a>
             <div className="row" style={{ flexWrap: "nowrap" }}>
               <button className="btn danger sm" onClick={() => resolvePost(r.id, true)}>Hide post</button>

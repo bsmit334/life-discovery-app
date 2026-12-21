@@ -9,11 +9,12 @@ const json = (v: unknown) => JSON.stringify(v ?? null);
 export const toUser = (r: Row): User => ({ id: r.id, email: r.email, name: r.name, passwordHash: r.password_hash, role: r.role, createdAt: iso(r.created_at), username: opt(r.username) });
 export const toProfile = (r: Row): Profile => ({
   id: r.id, username: r.username ?? "", name: r.name, bio: r.bio ?? "", avatarUrl: opt(r.avatar_url), website: opt(r.website),
-  accountType: r.account_type === "business" ? "business" : "person", isDemo: !!r.is_demo,
+  accountType: r.account_type === "business" || r.account_type === "creator" ? r.account_type : "person", isDemo: !!r.is_demo,
 });
 export const toPost = (r: Row): Post => ({
   id: r.id, userId: r.user_id, mediaKind: r.media_kind, mediaUrl: r.media_url, storagePath: opt(r.storage_path), caption: r.caption,
   activityId: opt(r.activity_id), archived: !!r.archived, status: r.status, isDemo: !!r.is_demo, createdAt: iso(r.created_at),
+  sponsored: !!r.sponsored,
 });
 
 export const toPrefs = (r: Row): Preferences => ({

@@ -2,11 +2,13 @@
 import { useState } from "react";
 import { call } from "@/lib/client";
 import type { PostView } from "@/lib/types";
+import { REPORT_KINDS } from "@/lib/reportKinds";
 
 /** "..." sheet: archive/delete your own post, or report someone else's. */
 export default function PostMenu({ post, mine, onClose, onDone }: { post: PostView; mine: boolean; onClose: () => void; onDone: (msg: string, removed?: boolean, patch?: Partial<PostView>) => void }) {
   const [reporting, setReporting] = useState(false);
   const [reason, setReason] = useState("");
+  const [kind, setKind] = useState("");
   const [err, setErr] = useState("");
   const run = async (fn: () => Promise<void>) => {
     try {
@@ -34,9 +36,16 @@ export default function PostMenu({ post, mine, onClose, onDone }: { post: PostVi
         ) : reporting ? (
           <div className="stack" style={{ padding: 8 }}>
             <h3>Report this post</h3>
-            <textarea value={reason} onChange={(e) => setReason(e.target.value)} placeholder="What's wrong? (optional)" />
-            <button className="btn danger block" onClick={() => run(async () => {
-              await call(`/api/posts/${post.id}/report`, { reason });
+            <div className="stack">
+              {Object.entries(REPORT_KINDS).map(([k, label]) => (
+                <label key={k} className="row" style={{ fontWeight: 400, flexWrap: "nowrap", margin: 0 }}>
+                  <input type="radio" name="kind" style={{ width: "auto" }} checked={kind === k} onChange={() => setKind(k)} />{label}
+                </label>
+              ))}
+            </div>
+            <textarea value={reason} onChange={(e) => setReason(e.target.value)} placeholder={kind === "copyright" ? "Where is the original? How can we reach you?" : "Anything else we should know? (optional)"} />
+            <button className="btn danger block" disabled={!kind} onClick={() => run(async () => {
+              await call(`/api/posts/${post.id}/report`, { reason, kind });
               onDone("Thanks. A curator will review it.");
             })}>Send report</button>
           </div>
