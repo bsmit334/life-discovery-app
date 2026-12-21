@@ -7,7 +7,7 @@ import { addDays, dateLabel, KIND_LABEL, monthLabel, weekendRange } from "./form
 
 type When = "all" | "week" | "weekend" | "month";
 
-export default function WhatsOn({ events, today, cityName = "London", initialWhen = "all" }: { events: CityEventView[]; today: string; cityName?: string; initialWhen?: When }) {
+export default function WhatsOn({ events, photos = {}, today, cityName = "London", initialWhen = "all" }: { events: CityEventView[]; photos?: Record<string, string>; today: string; cityName?: string; initialWhen?: When }) {
   const [when, setWhen] = useState<When>(initialWhen);
   const [cat, setCat] = useState<Category | "all">("all");
   const [kind, setKind] = useState<"all" | "event" | "promotion" | "class" | "going">("all");
@@ -33,7 +33,7 @@ export default function WhatsOn({ events, today, cityName = "London", initialWhe
       <div className="row" style={{ justifyContent: "space-between" }}>
         <div>
           <h1 style={{ fontSize: 32, margin: 0 }}>What's on in {cityName}</h1>
-          <p className="muted" style={{ margin: "4px 0 0" }}>Concerts, comedy, games, markets, classes and deals. Updated daily, plus anything members post.</p>
+          <p className="muted" style={{ margin: "4px 0 0" }}>Concerts, comedy, games, markets, classes and deals. Updated every 12 hours, plus anything members post.</p>
         </div>
         <Link href="/events/new" className="btn primary">Post an event</Link>
       </div>
@@ -72,6 +72,7 @@ export default function WhatsOn({ events, today, cityName = "London", initialWhe
                     {e.myRsvp && <span className="chip mini on">{e.myRsvp === "going" ? "You're going" : "Interested"}</span>}
                   </span>
                 </div>
+                {photos[e.id] && <img className="ev-thumb" src={photos[e.id]} alt="" loading="lazy" />}
               </Link>
             </li>
           );

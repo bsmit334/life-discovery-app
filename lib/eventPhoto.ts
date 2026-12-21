@@ -8,7 +8,7 @@ import type { CityEvent } from "./cityEvents";
 import { CATEGORY_PHOTOS, unsplash } from "./photos";
 
 const BY_WORD: [RegExp, string[]][] = [
-  [/light|holiday|christmas|xmas|santa|winter ?fest|tree lighting|carol/i, ["1482517967863-00e15c9b44be", "1543589077-47d81606c1bf", "1512389142860-9c449e58a543"]],
+  [/light|holiday|christmas|xmas|santa|winter ?fest|tree lighting|carol|window walk/i, ["1482517967863-00e15c9b44be", "1543589077-47d81606c1bf", "1512389142860-9c449e58a543"]],
   [/comed|stand-?up|improv|open mic|roast/i, ["1507676184212-d03ab07a01bf"]],
   [/theat|musical|play\b|dance\b|ballet|nutcracker|opera|panto|drama|cabaret/i, ["1503095396549-807759245b35", "1585699324551-f6c309eedeca", "1489599849927-2ee91cede3ba"]],
   [/concert|symphony|orchestra|band|live music|\bdj\b|choir|jazz|rock|tour\b|music|nightlife|club night/i, ["1514525253161-7a46d19cd819", "1501281668745-f7f57925c3b4"]],
