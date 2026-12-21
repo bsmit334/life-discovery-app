@@ -292,3 +292,15 @@ export async function exportGoing(userId: string) {
     return { nightPlans: plans, blocked: blocks, boardVisibility: u?.board_visibility ?? "private" };
   }, { nightPlans: [], blocked: [], boardVisibility: "private" });
 }
+
+/** For reactions: the owner of a night-out plan, if this viewer may see their name on it. */
+export async function planOwnerFor(viewerId: string, planId: string): Promise<{ ownerId: string; activityId: string; title: string } | null> {
+  return guard(async () => {
+    const [r] = await (await db()).query(
+      `select np.user_id, np.activity_id, a.title from night_plans np join activities a on a.id = np.activity_id
+        where np.id = $2 and np.night >= $3 and ${nameVisibleSql("$1", "np.user_id", "np.visibility")}`,
+      [viewerId, planId, cityToday()],
+    );
+    return r ? { ownerId: r.user_id, activityId: r.activity_id, title: r.title } : null;
+  }, null);
+}

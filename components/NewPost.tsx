@@ -2,6 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { call, uploadFile } from "@/lib/client";
+import FriendPicker from "./FriendPicker";
 import {
   ASPECT_LABEL, ASPECT_RATIO, FILTERS, MAX_SLIDES, POST_ASPECTS, REEL_ASPECT, filterCss,
   type Aspect, type PostFormat,
@@ -113,6 +114,8 @@ export default function NewPost({ ideas, username, name, enabled }: { ideas: { i
   const [placeQ, setPlaceQ] = useState("");
   const [rights, setRights] = useState(false);
   const [sponsored, setSponsored] = useState(false);
+  const [tags, setTags] = useState<string[]>([]);
+  const [tagOpen, setTagOpen] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
@@ -208,6 +211,8 @@ export default function NewPost({ ideas, username, name, enabled }: { ideas: { i
       const post = await call<{ id: string }>("/api/posts", {
         path: slides[0].path, slides, format, aspect: box, caption, activityId: idea || undefined, rightsConfirmed: rights, sponsored,
       });
+      // Tag friends after the post exists (a failed tag never loses the post).
+      if (tags.length) await call(`/api/posts/${post.id}/tags`, { usernames: tags }).catch(() => {});
       router.push(`/p/${post.id}`);
       router.refresh();
     } catch (e) {
@@ -353,6 +358,11 @@ export default function NewPost({ ideas, username, name, enabled }: { ideas: { i
                   <p className="muted small" style={{ margin: "6px 0 0 4px" }}>Tagged posts show on that place&apos;s page, so people can see what it&apos;s really like.</p>
                 </div>
               )}
+              <div className="ce-row">
+                <span className="ce-row-label"><Icon name="people" size={20} /> {tags.length ? `With ${tags.join(", ")}` : "Tag friends"}</span>
+                <button className="btn sm" onClick={() => setTagOpen(!tagOpen)}>{tagOpen ? "Done" : tags.length ? "Edit" : "Add"}</button>
+              </div>
+              {tagOpen && <FriendPicker value={tags} onChange={setTags} />}
               <label className="ce-row ce-switch">
                 <span><b className="small">Paid partnership</b><span className="muted small" style={{ display: "block" }}>You were paid, gifted something or got a discount for this. We&apos;ll label it, as Canadian advertising rules require.</span></span>
                 <input type="checkbox" role="switch" checked={sponsored} onChange={(e) => setSponsored(e.target.checked)} />

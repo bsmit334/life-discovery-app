@@ -8,6 +8,7 @@ import { getEarningIds, hasPublicPage, recordPageVisit } from "@/lib/creators";
 import { creatorDisclosure } from "@/lib/creatorEarn";
 import { boardForViewer, getBoardVisibility } from "@/lib/sharing";
 import { cityToday, nightLabel, visiblePlansOf } from "@/lib/going";
+import { taggedPosts } from "@/lib/interact";
 
 export const dynamic = "force-dynamic";
 
@@ -46,7 +47,7 @@ export default async function Page({ params, searchParams }: Props) {
       data.isMe ? getBoardVisibility(u.id) : Promise.resolve(null),
     ])
     : [null, [], null];
-  const tab = sp.tab === "videos" ? "videos" : sp.tab === "archive" && data.isMe ? "archive" : sp.tab === "board" && board ? "board" : "posts";
+  const tab = sp.tab === "videos" ? "videos" : sp.tab === "archive" && data.isMe ? "archive" : sp.tab === "board" && board ? "board" : sp.tab === "tagged" && u ? "tagged" : "posts";
   if (tab === "posts") await recordPageVisit("profile", data.profile.id, data.profile.id, u?.id ?? null);
   const today = cityToday();
   const links = hasPublicPage(data.profile) ? data.profile.links ?? [] : [];
@@ -54,7 +55,7 @@ export default async function Page({ params, searchParams }: Props) {
   return (
     <main className="page">
       <Nav admin={u?.role === "admin"} name={u?.name} guest={!u} />
-      <ProfileView {...data} tab={tab} posts={tab === "board" ? [] : await profilePosts(data.profile.username, viewerId, tab)}
+      <ProfileView {...data} tab={tab} posts={tab === "board" ? [] : tab === "tagged" ? await taggedPosts(data.profile.id, viewerId) : await profilePosts(data.profile.username, viewerId, tab)}
         board={board} boardVisibility={vis?.visibility} plans={plans.map((p) => ({ ...p, when: nightLabel(p.night, today) }))}
         links={links} disclosure={disclosure} guest={!u} />
     </main>

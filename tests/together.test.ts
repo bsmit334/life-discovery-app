@@ -103,7 +103,7 @@ describe("shared boards", () => {
 describe("reminders", () => {
   beforeEach(freshDB);
 
-  it("reminds once per plan date, respects settings, and sends weekend picks Thursday to Saturday", async () => {
+  it("reminds once per plan date, respects settings, and sends the weekend message on Friday", async () => {
     const { a } = await people();
     await (await db()).query("update preferences set onboarded = true where user_id = $1", [a.id]).catch(() => {});
     await (await db()).query("insert into preferences (user_id, onboarded) values ($1, true) on conflict (user_id) do update set onboarded = true", [a.id]);
@@ -114,9 +114,10 @@ describe("reminders", () => {
     expect(weekendFor("2030-01-07")).toBeNull(); // Monday
     await updateBoardItem(a.id, item.id, { planDate: addDays(thursday, 1) });
 
-    expect(await remindersFor(a.id, thursday)).toBe(2); // tomorrow's plan + weekend picks
+    expect(await remindersFor(a.id, thursday)).toBe(1); // tomorrow's plan (the weekend message waits for Friday)
     expect(await remindersFor(a.id, thursday)).toBe(0); // no repeats
-    expect(await remindersFor(a.id, addDays(thursday, 1))).toBe(0); // the day itself: already reminded
+    expect(await remindersFor(a.id, addDays(thursday, 1))).toBe(1); // Friday: the weekend message; the plan was already reminded
+    expect(await remindersFor(a.id, addDays(thursday, 2))).toBe(0); // Saturday: no second weekend message
     const items = (await listNotifications(a.id)).items;
     expect(items.map((n) => n.kind).sort()).toEqual(["plan_reminder", "weekly_picks"]);
     expect(items.find((n) => n.kind === "plan_reminder")!.title).toBe(`Tomorrow: ${act.title}`);

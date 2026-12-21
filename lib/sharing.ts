@@ -65,12 +65,27 @@ export async function boardForViewer(ownerId: string, viewerId: string): Promise
   }
 }
 
+/** For reactions: the owner of a board item, if their board is shared with this viewer. */
+export async function boardItemOwnerFor(viewerId: string, itemId: string): Promise<{ ownerId: string; username: string; title: string } | null> {
+  try {
+    const [r] = await (await db()).query(
+      `select b.user_id, b.title, u.username from board_items b join users u on u.id = b.user_id
+        where b.id = $2 and ${boardVisibleSql("u.id", "u.board_visibility")}`,
+      [viewerId, itemId],
+    );
+    return r ? { ownerId: r.user_id, username: r.username, title: r.title } : null;
+  } catch (e) {
+    if (columnMissing(e)) return null;
+    throw e;
+  }
+}
+
 // ---------- Following feed ----------
 
 export type FeedItem =
   | { kind: "post"; at: string; user: Profile; post: PostView }
-  | { kind: "going"; at: string; user: Profile; title: string; href: string; night: string; nightText: string; activity?: Activity; image?: string }
-  | { kind: "board"; at: string; user: Profile; title: string; href: string; state: BoardState; activity: Activity };
+  | { kind: "going"; at: string; user: Profile; title: string; href: string; night: string; nightText: string; activity?: Activity; image?: string; planId?: string }
+  | { kind: "board"; at: string; user: Profile; title: string; href: string; state: BoardState; activity: Activity; itemId: string };
 
 const personFrom = (r: Record<string, any>) =>
   toProfile({ id: r.u_id, username: r.u_username, name: r.u_name, avatar_url: r.u_avatar_url, account_type: r.u_account_type, is_demo: r.u_is_demo, bio: "", website: null });
@@ -94,7 +109,7 @@ export async function followingFeed(viewerId: string, limit = 60): Promise<{ ava
   const items: FeedItem[] = posts.map((p) => ({ kind: "post", at: p.createdAt, user: p.author, post: p }));
   try {
     const plans = await d.query(
-      `select a.*, np.night as np_night, np.created_at as np_at, ${USER_COLS}
+      `select a.*, np.id as np_id, np.night as np_night, np.created_at as np_at, ${USER_COLS}
          from night_plans np join follows f on f.follower_id = $1 and f.followee_id = np.user_id
          join users u on u.id = np.user_id join activities a on a.id = np.activity_id and a.status = 'published'
         where np.night >= $2 and np.visibility <> 'private' and ${notBlockedSql("$1", "np.user_id")}
@@ -104,7 +119,7 @@ export async function followingFeed(viewerId: string, limit = 60): Promise<{ ava
     );
     for (const r of plans) {
       const a = toActivity(r);
-      items.push({ kind: "going", at: iso(r.np_at), user: personFrom(r), title: a.title, href: `/activity/${a.id}`, night: dateStr(r.np_night), nightText: nightLabel(dateStr(r.np_night), today), activity: a });
+      items.push({ kind: "going", at: iso(r.np_at), user: personFrom(r), title: a.title, href: `/activity/${a.id}`, night: dateStr(r.np_night), nightText: nightLabel(dateStr(r.np_night), today), activity: a, planId: r.np_id });
     }
     const evs = await d.query(
       `select e.id as e_id, e.title as e_title, e.starts_on, e.image_url, r.created_at as r_at, ${USER_COLS}
@@ -120,7 +135,7 @@ export async function followingFeed(viewerId: string, limit = 60): Promise<{ ava
       items.push({ kind: "going", at: iso(r.r_at), user: personFrom(r), title: r.e_title, href: `/events/${r.e_id}`, night, nightText: nightLabel(night, today), image: r.image_url ?? undefined });
     }
     const saves = await d.query(
-      `select a.*, b.state as b_state, b.updated_at as b_at, ${USER_COLS}
+      `select a.*, b.id as b_id, b.state as b_state, b.updated_at as b_at, ${USER_COLS}
          from board_items b join follows f on f.follower_id = $1 and f.followee_id = b.user_id
          join users u on u.id = b.user_id join activities a on a.id = b.activity_id and a.status = 'published'
         where b.updated_at >= $2 and ${boardVisibleSql("u.id", "u.board_visibility")}
@@ -129,7 +144,7 @@ export async function followingFeed(viewerId: string, limit = 60): Promise<{ ava
     );
     for (const r of saves) {
       const a = toActivity(r);
-      items.push({ kind: "board", at: iso(r.b_at), user: personFrom(r), title: a.title, href: `/activity/${a.id}`, state: r.b_state, activity: a });
+      items.push({ kind: "board", at: iso(r.b_at), user: personFrom(r), title: a.title, href: `/activity/${a.id}`, state: r.b_state, activity: a, itemId: r.b_id });
     }
   } catch (e) {
     if (!columnMissing(e)) throw e;

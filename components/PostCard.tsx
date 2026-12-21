@@ -11,10 +11,11 @@ import PostMenu from "./PostMenu";
 import SendTo from "./messages/SendTo";
 
 /** Single post page, laid out like an Instagram post. */
-export default function PostCard({ initial, meId, isFollowing, guest, extra }: {
+export default function PostCard({ initial, meId, isFollowing, guest, extra, children }: {
   initial: PostView; meId: string; isFollowing: boolean;
   /** Not signed in: like, save, follow and the menu ask them to sign up first. */ guest?: boolean;
   /** Shown under the caption (booking links on a creator's post). */ extra?: React.ReactNode;
+  /** Tags, reactions and comments, under the actions. */ children?: React.ReactNode;
 }) {
   const router = useRouter();
   const [p, setP] = useState(initial);
@@ -78,6 +79,7 @@ export default function PostCard({ initial, meId, isFollowing, guest, extra }: {
           <b className="small">{p.likes} like{p.likes === 1 ? "" : "s"}</b>
           <div className="muted small">{timeAgo(p.createdAt)}</div>
         </div>
+        {children}
       </div>
       {sending && <SendTo share={{ kind: "post", id: p.id }} link={`/p/${p.id}`} onClose={() => setSending(false)} onDone={flash} />}
       {menu && (

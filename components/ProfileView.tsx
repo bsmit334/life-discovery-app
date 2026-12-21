@@ -11,7 +11,7 @@ import type { SharedTile } from "@/lib/sharing";
 import Img from "./Img";
 import { REPORT_KINDS } from "@/lib/reportKinds";
 
-type Tab = "posts" | "videos" | "archive" | "board";
+type Tab = "posts" | "videos" | "archive" | "board" | "tagged";
 const STATE = { curious: "Curious", want_to_try: "Want to try", planning: "Planning", tried: "Tried", ongoing: "Ongoing" } as const;
 type Stats = { posts: number; followers: number; following: number };
 
@@ -90,6 +90,7 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, posts, 
     { id: "posts", icon: "grid", label: "Posts" },
     { id: "videos", icon: "reels", label: "Reels" },
     ...(board ? [{ id: "board" as Tab, icon: "board", label: "Life Board" }] : []),
+    ...(guest ? [] : [{ id: "tagged" as Tab, icon: "user", label: "Tagged" }]),
     ...(isMe ? [{ id: "archive" as Tab, icon: "archive", label: "Archive" }] : []),
   ];
 
@@ -198,8 +199,8 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, posts, 
       ) : posts.length === 0 ? (
         <div className="center" style={{ padding: "48px 16px" }}>
           <div className="empty-ring"><Icon name={tab === "archive" ? "archive" : "camera"} size={34} /></div>
-          <h2>{tab === "archive" ? "Nothing archived" : isMe ? "Share your first post" : "No posts yet"}</h2>
-          {isMe && tab !== "archive" && <Link href="/new" className="btn primary">New post</Link>}
+          <h2>{tab === "archive" ? "Nothing archived" : tab === "tagged" ? "No tagged posts yet" : isMe ? "Share your first post" : "No posts yet"}</h2>
+          {isMe && tab !== "archive" && tab !== "tagged" && <Link href="/new" className="btn primary">New post</Link>}
         </div>
       ) : (
         <div className="grid3">
