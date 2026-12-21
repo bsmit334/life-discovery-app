@@ -6,6 +6,7 @@ import { mapData } from "@/lib/social";
 import { cityOfId, inCity } from "@/lib/cities";
 import { festivalActivities, TORONTO_COUNT, TORONTO_EATERIES, TORONTO_GYMS, TORONTO_IDEAS, TORONTO_PLACES, TORONTO_STYLE, TORONTO_VENUES } from "@/lib/toronto";
 import { TORONTO_TRIPS } from "@/lib/toronto/trips";
+import { HOOD_GUIDES } from "@/lib/guides";
 import { tripMeta } from "@/lib/trips";
 import { createEvent, listEvents } from "@/lib/cityEvents";
 
@@ -24,7 +25,7 @@ describe("cities: London and Toronto", () => {
   });
 
   it("Toronto data is well formed: unique tor_ ids, coordinates inside the city", () => {
-    const ids = [...TORONTO_EATERIES, ...TORONTO_GYMS, ...TORONTO_STYLE, ...TORONTO_VENUES].map((x) => x.id).concat([...TORONTO_PLACES, ...TORONTO_TRIPS].map((p) => `tor_${p.key}`), TORONTO_IDEAS.map((i) => `tor_idea_${i.key}`), festivalActivities().map((f) => f.id));
+    const ids = [...TORONTO_EATERIES, ...TORONTO_GYMS, ...TORONTO_STYLE, ...TORONTO_VENUES].map((x) => x.id).concat([...TORONTO_PLACES, ...TORONTO_TRIPS].map((p) => `tor_${p.key}`), TORONTO_IDEAS.map((i) => `tor_idea_${i.key}`), festivalActivities().map((f) => f.id), HOOD_GUIDES.map((g) => g.id));
     expect(new Set(ids).size).toBe(ids.length);
     expect(ids.length).toBe(TORONTO_COUNT);
     for (const id of ids) expect(id.startsWith("tor_")).toBe(true);
@@ -63,5 +64,24 @@ describe("cities: London and Toronto", () => {
     expect(tor.some((x) => x.id === "tor_cev_comicon-2027")).toBe(true);
     expect(tor.every((x) => x.id.startsWith("tor_"))).toBe(true);
     expect((await listEvents(u.id, { city: "london", limit: 500 })).some((x) => x.id.startsWith("tor_"))).toBe(false);
+  });
+});
+
+describe("Toronto neighbourhood guides", () => {
+  it("are Toronto-only guides with nearby real places", async () => {
+    await freshDB();
+    const { guideFor } = await import("@/lib/guides");
+    const { placesFor } = await import("@/lib/related");
+    const { allPublished } = await import("@/lib/services");
+    const all = await allPublished("toronto");
+    expect(HOOD_GUIDES.length).toBeGreaterThan(5);
+    for (const g of HOOD_GUIDES) {
+      expect(g.id.startsWith("tor_hood-")).toBe(true);
+      expect(guideFor(g.id)).toBeTruthy();
+      const a = all.find((x) => x.id === g.id)!;
+      expect(a).toBeTruthy();
+      expect(placesFor(a, all, 8, "Toronto")?.places.length ?? 0).toBeGreaterThan(2);
+    }
+    expect((await allPublished("london")).some((x) => x.id.startsWith("tor_hood-"))).toBe(false);
   });
 });

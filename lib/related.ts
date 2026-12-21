@@ -12,10 +12,23 @@ const TAG_CUISINE: Record<string, string[]> = {
 
 export interface PlaceLink { id: string; title: string; sub: string; photo?: string; distance?: number }
 
+// Curated places, then venues and shops, then places to eat.
+const rank = (x: Activity) => (x.permission === "listing" && !/^tor_(osm|eat|gym|cls|sty)_/.test(x.id) ? 0 : x.placeKind === "eatery" ? 2 : 1);
+
 export function placesFor(a: Activity, all: Activity[], max = 8, cityName = "London"): { heading: string; places: PlaceLink[] } | null {
   const real = all.filter((x) => x.id !== a.id && x.lat != null && x.lng != null);
   const link = (x: Activity, d?: number): PlaceLink => ({ id: x.id, title: x.title, sub: [x.costText, x.address].filter(Boolean).join(" · "), photo: x.media.url, distance: d });
 
+  // Neighbourhood guides: hand-picked places first, then independent spots within a short walk.
+  if (a.id.startsWith("tor_hood-") && a.lat != null && a.lng != null) {
+    const near = real
+      .map((x) => ({ x, d: km({ lat: a.lat!, lng: a.lng! }, { lat: x.lat!, lng: x.lng! }) }))
+      .filter(({ x, d }) => d < 0.9 && !x.tags.includes("chain") && !x.id.startsWith("tor_hood-"))
+      .sort((p, q) => rank(p.x) - rank(q.x) || p.d - q.d);
+    const picks = [...near.filter(({ x }) => rank(x) < 2).slice(0, max), ...near.filter(({ x }) => rank(x) === 2).slice(0, Math.ceil(max / 2))];
+    const places = picks.map(({ x, d }) => link(x, d));
+    return places.length ? { heading: "In the neighbourhood", places } : null;
+  }
   // Recipes: restaurants in the city that serve this kind of food.
   if (a.id.startsWith("gd_recipe-")) {
     const cuisines = new Set(a.tags.flatMap((t) => TAG_CUISINE[t] ?? []));
