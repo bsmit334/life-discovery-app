@@ -9,6 +9,8 @@ import { adminAnalytics } from "@/lib/analytics";
 import { requirePageUser } from "@/lib/session";
 import { adminOverview } from "@/lib/services";
 import { adminPostReports } from "@/lib/social";
+import ClaimsPanel from "@/components/ClaimsPanel";
+import { adminClaims } from "@/lib/business";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +22,7 @@ export default async function Page() {
       <div className="mid stack">
         <h1>Curation & admin</h1>
         <p className="muted">Review business submissions, handle reports, tune tags and quality (they feed the recommendations), and watch pilot metrics.</p>
+        <ClaimsPanel initial={await adminClaims(u.id)} />
         <AnalyticsPanel initial={await adminAnalytics(u.id)} />
         <SitePhotosPanel initial={await adminSitePhotos(u.id).catch(() => null)} />
         <EventsAdmin initial={await adminEvents(u.id).catch(() => null)} />

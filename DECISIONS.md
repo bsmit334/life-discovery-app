@@ -108,3 +108,39 @@ soon" note instead of failing. Plans made on a device before this move to the ac
   always available at /feedback (linked from Settings). Admin Analytics shows totals per tester's latest answer and
   comments without names. Included in data export and deleted with the account.
 - **Landing page** at / for logged-out visitors: how it works, what you'll find (live counts), privacy promises, footer.
+
+## 21. The Life Board as the centerpiece (Dec 20, 2026, Brenden's request)
+The board is the place people come back to, so it leads with a big cover (a photo you pick, or a collage of
+your board), your board's name, and progress (saved, planning, tried). Three layouts (mood board collage,
+pinned prints, even grid) and six themes (Lively, Paper, Sage, Cork, Forest, Night). You can drag tiles to
+reorder, change tile sizes, and pick any tile's photo from Lively's photo library, a link, or your own upload.
+Collections group saves by theme with Pinterest-style covers; "Up next" counts down to planned dates; tried
+items get a lime "Tried" stamp and land in Tried moments with your rating and note. The look is one private
+row per user (supabase/010_board_styles.sql: board_styles, a cleaned JSON style), included in data export and
+deleted with the account. Until 010 is applied online, the look is kept on the device instead of failing.
+Boards stay private; sharing lives in the separate friends work.
+## 22. Friends, gentle reminders, business dashboard and "My first" cards (Dec 20, 2026, Brenden's request)
+- **Friends = people who follow each other.** Only friends (or members of the same shared board) can invite you,
+  so nobody gets invites from strangers. Everyone else joins with a plan's or board's private invite link
+  (logged-out people log in or sign up and land back on the plan).
+- **Plans with friends** (`/plan/[id]`): from any idea ("Invite friends") or from scratch on `/friends`. Who's in,
+  maybe, can't make it. Only the person who made it can change the day; a new day notifies everyone.
+- **Shared boards** (`/shared/[id]`): a board a few friends fill together, "I'm keen" votes, "Make it a plan"
+  (invites whoever is keen). People with the link see the name and members, not the ideas, until they join.
+  These are separate from the private Life Board, which stays private.
+- **Reminders, gentle by design:** one reminder the day before a plan (personal or with friends, one per plan
+  date), and "your weekend picks" once a week (Thursday to Saturday, from your own feed plus What's on). No
+  streaks, no "we miss you". Each kind can be switched off in Settings; **email is opt-in** (off by default, every
+  email links to the switch). Daily Vercel Cron `/api/cron/reminders` (9 a.m. London in winter) plus a fallback
+  that creates anything due when someone opens the app. Email uses the shared `lib/email.ts` (Brevo or Resend
+  free tier) and silently stays in-app until a key is set. Web push was left out for now (iPhone only supports it
+  for home-screen apps); it can be added later with free self-generated VAPID keys.
+- **Business dashboard** (`/business`): claim an existing listing, which an admin approves (Admin > Business
+  claims shows whether the email matches the place's website domain). Then post up to 5 live deals (shown at the
+  top of the listing) and upload clips (posts tagged to the listing, so they show there and in Reels). Stats are
+  totals only (views, saves, plans, link taps, likes), never who.
+- **"My first ___" card:** after a reflection rated 3+ (or from Journey), offer an editable card. Nothing is
+  stored or public until the person taps Make my card. The card shows the label, date and city, and their first
+  name only if they tick the box. Public page `/f/[id]` and a 1080 x 1350 image for sharing; the owner can delete it.
+- All new tables are in `supabase/008_friends_reminders_business.sql`, included in data export and deleted with the
+  account. Until 008 is applied online, each feature says it isn't switched on yet instead of failing.

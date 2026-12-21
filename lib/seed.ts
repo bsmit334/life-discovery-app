@@ -5,6 +5,8 @@ import type { Database } from "./db";
 import { insertActivities, insertActivity, insertBusiness, insertUser } from "./repo";
 import { eateryActivities, EATERIES } from "./eateries";
 import { gymActivities, GYMS } from "./gyms";
+import { hobbyActivities, HOBBY_PLACES } from "./hobbies";
+import { styleActivities, STYLE_SHOPS } from "./style";
 import { ALL_GUIDES, guideActivities } from "./guides";
 import { DAY_TRIPS, TRIP_PHOTO_FIX } from "./trips";
 import { hashPassword } from "./password";
@@ -396,12 +398,14 @@ export async function seedLondon(db: Database) {
  * gyms and pools (lib/gyms.ts) and the guides (lib/guides). Cheap when nothing is missing.
  */
 export async function seedEateries(db: Database) {
-  const [c] = await db.query<{ eat: number; gym: number; gd: number; mst: number }>(
-    "select count(*) filter (where place_kind = 'eatery')::int as eat, count(*) filter (where place_kind = 'gym')::int as gym, count(*) filter (where id like 'gd\\_%')::int as gd, count(*) filter (where id like 'mst\\_%' or id like 'osm\\_%' or id like 'idea\\_%' or id like 'fest\\_%')::int as mst from activities",
+  const [c] = await db.query<{ eat: number; gym: number; sty: number; hob: number; gd: number; mst: number }>(
+    "select count(*) filter (where place_kind = 'eatery')::int as eat, count(*) filter (where place_kind = 'gym')::int as gym, count(*) filter (where id like 'sty\\_%')::int as sty, count(*) filter (where id like 'hob\\_%')::int as hob, count(*) filter (where id like 'gd\\_%')::int as gd, count(*) filter (where id like 'mst\\_%' or id like 'osm\\_%' or id like 'idea\\_%' or id like 'fest\\_%')::int as mst from activities",
   );
   const todo = [
     ...(c.eat < EATERIES.length ? eateryActivities() : []),
     ...(c.gym < GYMS.length ? gymActivities() : []),
+    ...(c.sty < STYLE_SHOPS.length ? styleActivities() : []),
+    ...(c.hob < HOBBY_PLACES.length ? hobbyActivities() : []),
     ...(c.gd < ALL_GUIDES.length ? guideActivities() : []),
     ...(c.mst < MASTER_COUNT ? masterActivities(demoPhoto) : []),
   ];

@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { call } from "@/lib/client";
 
@@ -32,6 +32,8 @@ export default function AuthForm({ mode, notice }: { mode: "login" | "signup"; n
   const [form, setForm] = useState({ email: "", name: "", password: "", birthDate: "", acceptTerms: false });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [qs, setQs] = useState("");
+  useEffect(() => setQs(window.location.search), []);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -41,8 +43,10 @@ export default function AuthForm({ mode, notice }: { mode: "login" | "signup"; n
       const data = mode === "signup" ? form : { email: form.email, password: form.password };
       const r = await call<{ next: string }>(`/api/auth/${mode}`, data);
       // Come back to the page they were on (only same-site paths), unless they still need onboarding.
+      // Invite links (a plan or shared board) work even before onboarding, so new sign-ups land there too.
       const back = new URLSearchParams(window.location.search).get("next") ?? "";
-      const safe = back.startsWith("/") && !back.startsWith("//") && r.next === "/home";
+      const invite = /^\/(plan|shared)\/[A-Za-z0-9_]+(\?code=[A-Za-z0-9_-]+)?$/.test(back);
+      const safe = back.startsWith("/") && !back.startsWith("//") && (r.next === "/home" || invite);
       window.location.href = safe ? back : r.next;
     } catch (err) {
       setError((err as Error).message);
@@ -95,7 +99,7 @@ export default function AuthForm({ mode, notice }: { mode: "login" | "signup"; n
         </button>
       </form>
       <p className="muted small center" style={{ marginTop: 16 }}>
-        {mode === "signup" ? <>Already have an account? <Link href="/login" style={linkStyle}>Log in</Link></> : <>New here? <Link href="/signup" style={linkStyle}>Create an account</Link></>}
+        {mode === "signup" ? <>Already have an account? <Link href={`/login${qs}`} style={linkStyle}>Log in</Link></> : <>New here? <Link href={`/signup${qs}`} style={linkStyle}>Create an account</Link></>}
       </p>
       {mode === "signup" && (
         <p className="muted small center">We only collect your name, email and the preferences you choose to share. You can download or delete everything from Settings.</p>

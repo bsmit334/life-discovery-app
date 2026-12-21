@@ -62,6 +62,14 @@ nothing behind a login.
 
 If you later buy a domain, Resend also works: use `RESEND_API_KEY` instead of `BREVO_API_KEY`.
 
+## Friends, reminders, business dashboard and first cards
+Run `supabase/008_friends_reminders_business.sql` once in the Supabase SQL editor. Until then these features say
+they aren't switched on yet and everything else keeps working.
+
+Reminders show in the app with no setup. The daily reminder job uses the same `CRON_SECRET` as What's on.
+To also send reminders by email (only to people who turn email on in Settings), add the email settings from the
+email section (`BREVO_API_KEY` or `RESEND_API_KEY`, plus `EMAIL_FROM`) and redeploy.
+
 ## Sharing with pilot testers
 Send them the link. On iPhone: open it in Safari → Share → **Add to Home Screen**. On Android: Chrome menu → **Add to Home screen** / **Install app**.
 

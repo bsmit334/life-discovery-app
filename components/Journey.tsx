@@ -1,36 +1,145 @@
 "use client";
 import { useState } from "react";
+import { call, uploadFile } from "@/lib/client";
 import ReflectionForm from "./ReflectionForm";
 import Img from "./Img";
+import Icon from "./Icon";
+import FirstCardMaker from "./FirstCardMaker";
+import { defaultLabel } from "@/lib/firstLabel";
 import type { Media, Reflection } from "@/lib/types";
+import type { JourneyPhoto } from "@/lib/journey";
 
 type Row = Reflection & { title: string; media?: Media };
 
-export default function Journey({ reflections }: { reflections: Row[] }) {
+function PhotoView({ p, cover }: { p: JourneyPhoto; cover?: boolean }) {
+  if (p.kind === "video") return <video src={p.url} muted loop playsInline autoPlay={cover} preload="metadata" />;
+  return <img src={p.url} alt="" loading="lazy" />;
+}
+
+/** Your journal of firsts: each entry with your rating, your note and your own photos and videos. */
+export default function Journey({ reflections, photos: initialPhotos, photosOn }: { reflections: Row[]; photos: Record<string, JourneyPhoto[]>; photosOn: boolean }) {
   const [logging, setLogging] = useState(false);
   const [title, setTitle] = useState("");
+  const [card, setCard] = useState<Row | null>(null);
+  const [photos, setPhotos] = useState(initialPhotos);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<{ id: string; text: string } | null>(null);
+  const [viewing, setViewing] = useState<{ list: JourneyPhoto[]; n: number } | null>(null);
+
+  const total = Object.values(photos).reduce((n, xs) => n + xs.length, 0);
+  const loved = reflections.filter((r) => r.enjoyment >= 4).length;
+
+  async function add(r: Row, files: FileList | null) {
+    if (!files?.length) return;
+    setBusy(r.id);
+    setError(null);
+    try {
+      for (const f of [...files].slice(0, 12)) {
+        const up = await uploadFile(f);
+        const p = await call<JourneyPhoto>("/api/journey/photos", { reflectionId: r.id, path: up.path });
+        setPhotos((cur) => ({ ...cur, [r.id]: [...(cur[r.id] ?? []), p] }));
+      }
+    } catch (e) {
+      setError({ id: r.id, text: (e as Error).message });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function remove(p: JourneyPhoto) {
+    await call(`/api/journey/photos/${p.id}`, undefined, "DELETE");
+    setPhotos((cur) => ({ ...cur, [p.reflectionId]: (cur[p.reflectionId] ?? []).filter((x) => x.id !== p.id) }));
+    setViewing(null);
+  }
+
   return (
-    <div className="stack">
-      <div className="center"><button className="btn primary" onClick={() => setLogging(true)}>+ Log something you did</button></div>
+    <div className="journey">
+      <header className="journey-head">
+        <h1>My Journey</h1>
+        <p>{reflections.length ? `${reflections.length} firsts logged · ${loved} you loved · ${total} photos` : "Things you've tried, what you thought, and the photos to prove it."}</p>
+        <button className="btn primary" onClick={() => setLogging(true)}><Icon name="plus" size={18} /> Log something you did</button>
+      </header>
+
       {reflections.length === 0 && (
-        <p className="muted center" style={{ padding: "24px 0" }}>Your journey starts with one first. When you try something from your Life Board, tap <b>I tried it</b> and it lands here. No streaks, no pressure.</p>
+        <p className="muted center" style={{ padding: "24px 0" }}>Your journey starts with one first. When you try something from your Life Board, tap <b>I tried it</b> and it lands here. Then add your own photos. No streaks, no pressure.</p>
       )}
-      {reflections.map((r) => (
-        <div key={r.id} className="list-row" style={{ borderBottom: "1px solid var(--line)", alignItems: "flex-start" }}>
-          {r.media ? <div style={{ width: 72, flexShrink: 0, borderRadius: 14, overflow: "hidden" }}><Img media={r.media} /></div> : <div className="thumb" style={{ width: 72, height: 72, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 28 }}></div>}
-          <div style={{ flex: 1 }}>
-            <div className="row between"><b>{r.title}</b><span className="muted small">{new Date(r.createdAt).toLocaleDateString()}</span></div>
-            <div style={{ color: "var(--accent)", letterSpacing: 2 }}>{"★".repeat(r.enjoyment)}<span style={{ color: "var(--soft-2)" }}>{"★".repeat(5 - r.enjoyment)}</span>{r.wouldDoAgain && <span className="muted small" style={{ letterSpacing: 0 }}> · would do again</span>}</div>
-            {r.text && <p style={{ margin: "6px 0 0" }}>{r.text}</p>}
+
+      <ol className="jline">
+        {reflections.map((r) => {
+          const mine = photos[r.id] ?? [];
+          const d = new Date(r.createdAt);
+          return (
+            <li key={r.id} className="jentry">
+              <div className="jdate"><b>{d.toLocaleDateString(undefined, { day: "numeric" })}</b><span>{d.toLocaleDateString(undefined, { month: "short", year: "numeric" })}</span></div>
+              <article className="jcard">
+                {mine.length > 0 ? (
+                  <div className={`jgallery n${Math.min(mine.length, 4)}`}>
+                    {mine.slice(0, 4).map((p, n) => (
+                      <button key={p.id} onClick={() => setViewing({ list: mine, n })} aria-label="Open photo">
+                        <PhotoView p={p} cover={n === 0} />
+                        {n === 3 && mine.length > 4 && <span className="jmore">+{mine.length - 4}</span>}
+                        {p.kind === "video" && <span className="jvid"><Icon name="play" size={14} /></span>}
+                      </button>
+                    ))}
+                  </div>
+                ) : r.media ? (
+                  <div className="jgallery n1 stock"><Img media={r.media} /></div>
+                ) : null}
+                <div className="jbody">
+                  <h3>{r.title}</h3>
+                  <div className="jrating" aria-label={`${r.enjoyment} of 5`}>
+                    {[1, 2, 3, 4, 5].map((n) => <span key={n} className={n <= r.enjoyment ? "on" : ""}><Icon name="star" size={15} /></span>)}
+                    {r.wouldDoAgain && <em>Would do again</em>}
+                  </div>
+                  {r.text && <p>{r.text}</p>}
+                  {photosOn ? (
+                    <label className={`btn jadd ${busy === r.id ? "busy" : ""}`}>
+                      <Icon name="camera" size={16} /> {busy === r.id ? "Uploading…" : mine.length ? "Add more" : "Add your photos"}
+                      <input type="file" accept="image/*,video/mp4,video/quicktime,video/webm" multiple hidden disabled={!!busy} onChange={(e) => { add(r, e.target.files); e.target.value = ""; }} />
+                    </label>
+                  ) : (
+                    <p className="muted small" style={{ margin: "10px 0 0" }}>Adding your own photos switches on soon.</p>
+                  )}
+                  {error?.id === r.id && <p className="error">{error.text}</p>}
+                  <button className="linkish small" style={{ marginTop: 8, display: "block" }} onClick={() => setCard(r)}>Make a "My first" card</button>
+                </div>
+              </article>
+            </li>
+          );
+        })}
+      </ol>
+
+      {viewing && (
+        <div className="modal-back jviewer" onClick={() => setViewing(null)}>
+          <div className="jviewer-box" onClick={(e) => e.stopPropagation()}>
+            {viewing.list[viewing.n].kind === "video"
+              ? <video src={viewing.list[viewing.n].url} controls autoPlay playsInline />
+              : <img src={viewing.list[viewing.n].url} alt="" />}
+            <div className="jviewer-bar">
+              <button className="icon-btn" aria-label="Previous" disabled={viewing.n === 0} onClick={() => setViewing({ ...viewing, n: viewing.n - 1 })}><Icon name="left" /></button>
+              <span>{viewing.n + 1} of {viewing.list.length}</span>
+              <button className="icon-btn" aria-label="Next" disabled={viewing.n === viewing.list.length - 1} onClick={() => setViewing({ ...viewing, n: viewing.n + 1 })}><Icon name="right" /></button>
+              <button className="btn" style={{ marginLeft: "auto", color: "var(--bad)" }} onClick={() => remove(viewing.list[viewing.n])}>Delete</button>
+              <button className="btn dark" onClick={() => setViewing(null)}>Close</button>
+            </div>
           </div>
         </div>
-      ))}
+      )}
+
+      {card && (
+        <div className="modal-back" onClick={() => setCard(null)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <FirstCardMaker label={defaultLabel(card.title)} activityId={card.activityId} onClose={() => setCard(null)} />
+          </div>
+        </div>
+      )}
       {logging && (
         <div className="modal-back" onClick={() => setLogging(false)}>
           <div className="modal stack" onClick={(e) => e.stopPropagation()}>
             <h2>Log a first</h2>
             <div className="field"><label htmlFor="what">What did you do?</label><input id="what" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Went to my first open mic" /></div>
             <ReflectionForm title={title} onDone={() => window.location.reload()} />
+            {photosOn && <p className="muted small">After you save, add your photos to it right here on your Journey.</p>}
           </div>
         </div>
       )}
