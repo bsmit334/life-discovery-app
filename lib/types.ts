@@ -112,6 +112,7 @@ export interface Media {
   large?: string; // detail-size image
   /** The place's own website preview photo, credited and linked back. Shown first; url/large are the fallback. */
   site?: { image: string; label: string; url: string };
+  mapTile?: boolean; // the photo is a map of the place (no real photo yet)
 }
 
 export interface Activity {
