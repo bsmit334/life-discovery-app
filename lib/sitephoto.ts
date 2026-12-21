@@ -23,7 +23,7 @@ const GENERIC_HOSTS = /(^|\.)(london\.ca|ontario\.ca|canada\.ca|gc\.ca|facebook\
 const UNIQUE_SITE = "(select count(*) from activities b where b.website = a.website) = 1";
 
 /** Only fetch ordinary public https/http sites, never local or raw-IP addresses. */
-function safeUrl(raw: string): URL | null {
+export function safeUrl(raw: string): URL | null {
   try {
     const u = new URL(raw);
     if (u.protocol !== "https:" && u.protocol !== "http:") return null;
@@ -58,7 +58,7 @@ export function extractPreviewImage(html: string, pageUrl: string): string | nul
   }
 }
 
-async function fetchPreviewImage(website: string): Promise<string | null> {
+export async function fetchPreviewImage(website: string): Promise<string | null> {
   const u = safeUrl(website);
   if (!u) return null;
   const ctl = new AbortController();

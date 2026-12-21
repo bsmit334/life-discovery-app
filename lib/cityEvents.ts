@@ -5,6 +5,7 @@
 import { DEFAULT_CITY, eventCitySql, TORONTO_PREFIX, type CityId } from "./cities";
 import curated from "./data/city-events.json";
 import torontoCurated from "./data/toronto/city-events.json";
+import descriptions from "./data/event-descriptions.json";
 import { db, newId, now, type Row, type Tx } from "./db";
 import { AppError } from "./errors";
 import { CATEGORIES, type Category } from "./types";
@@ -28,6 +29,8 @@ export interface CityEvent {
   lng?: number;
   url?: string;
   imageUrl?: string;
+  /** Where imageUrl came from when we found it on the event's own page ("palacetheatre.ca"). */
+  imageCredit?: string;
   priceText: string;
   source: "curated" | "feed" | "member";
   sourceId?: string;
@@ -54,7 +57,7 @@ const opt = <T>(v: T | null | undefined) => (v === null ? undefined : v);
 export const toCityEvent = (r: Row): CityEvent => ({
   id: r.id, title: r.title, summary: r.summary, kind: r.kind, category: r.category, tags: r.tags ?? [], startsOn: day(r.starts_on)!, endsOn: day(r.ends_on),
   timeText: r.time_text, venue: r.venue, address: opt(r.address), lat: r.lat == null ? undefined : Number(r.lat), lng: r.lng == null ? undefined : Number(r.lng),
-  url: opt(r.url), imageUrl: opt(r.image_url), priceText: r.price_text, source: r.source, sourceId: opt(r.source_id), externalId: opt(r.external_id),
+  url: opt(r.url), imageUrl: opt(r.image_url), imageCredit: opt(r.image_credit), priceText: r.price_text, source: r.source, sourceId: opt(r.source_id), externalId: opt(r.external_id),
   verification: r.verification, activityId: opt(r.activity_id), submittedBy: opt(r.submitted_by), status: r.status,
   createdAt: r.created_at instanceof Date ? r.created_at.toISOString() : String(r.created_at),
 });
@@ -80,11 +83,20 @@ export function guessCategory(text: string, fallback: Category = "community"): C
 }
 const TYPE_CAT: Record<string, Category> = { Music: "creative", Theatre: "creative", Dance: "creative", Comedy: "nightlife", Nightlife: "nightlife", Sports: "movement", Family: "community", Seasonal: "community", Collectibles: "collecting", Market: "collecting", Expo: "collecting", "Food & drink": "food" };
 
+/** Trim a source's own description to a few sentences for the event page. Never adds words. */
+export function shortDescription(text: string | undefined, max = 420): string {
+  const t = (text ?? "").replace(/\s+/g, " ").trim();
+  if (t.length <= max) return t;
+  const cut = t.slice(0, max);
+  const end = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("! "), cut.lastIndexOf("? "));
+  return end > max * 0.4 ? cut.slice(0, end + 1) : `${cut.slice(0, cut.lastIndexOf(" ")).replace(/[,;:\-–]$/, "")}…`;
+}
+
 // ---------- seeding the researched list ----------
 type Curated = { id: string; startsOn: string; endsOn: string | null; title: string; type: string; venue: string; address: string; url: string; source: string; verification: string };
 export function curatedEvents(): CityEvent[] {
   return ([...curated, ...torontoCurated] as Curated[]).map((c) => ({
-    id: c.id, title: c.title, summary: "", kind: "event", category: TYPE_CAT[c.type] ?? guessCategory(c.title), tags: [c.type.toLowerCase()], startsOn: c.startsOn,
+    id: c.id, title: c.title, summary: (descriptions as Record<string, string>)[c.id] ?? "", kind: "event", category: TYPE_CAT[c.type] ?? guessCategory(c.title), tags: [c.type.toLowerCase()], startsOn: c.startsOn,
     endsOn: c.endsOn ?? undefined, timeText: "", venue: c.venue, address: c.address || undefined, url: c.url || undefined, priceText: "",
     source: "curated", sourceId: "curated", externalId: c.id, verification: `${c.verification} (source: ${c.source})`, status: "published", createdAt: now(),
   }));
@@ -100,6 +112,13 @@ export async function seedCityEvents(database: Awaited<ReturnType<typeof db>>) {
     const [{ n }] = await database.query<{ n: number }>("select count(*)::int as n from city_events where source = 'curated'");
     const list = curatedEvents();
     if (n < list.length) await database.transaction(async (tx) => { for (const e of list) await upsertEvent(tx, e, false); });
+    // Written descriptions added after the first import: fill them in where a listing still has none.
+    const [{ empty }] = await database.query<{ empty: number }>("select count(*)::int as empty from city_events where source = 'curated' and summary = ''");
+    if (empty > 0) {
+      await database.transaction(async (tx) => {
+        for (const e of list) if (e.summary) await tx.query("update city_events set summary = $2 where id = $1 and source = 'curated' and summary = ''", [e.id, e.summary]);
+      });
+    }
     for (const s of DEFAULT_SOURCES) {
       await database.query("insert into event_sources (id,name,kind,url,category) values ($1,$2,$3,$4,$5) on conflict (id) do nothing", [s.id, s.name, s.kind, s.url, s.category]);
     }
@@ -116,7 +135,7 @@ export async function upsertEvent(tx: Tx, e: CityEvent, update: boolean): Promis
   const cols = "id,title,summary,kind,category,tags,starts_on,ends_on,time_text,venue,address,lat,lng,url,image_url,price_text,source,source_id,external_id,verification,activity_id,submitted_by,status";
   const vals = params.map((_, i) => `$${i + 1}${i === 5 ? "::jsonb" : ""}`).join(",");
   const conflict = update
-    ? "on conflict (source_id, external_id) do update set title=excluded.title, summary=excluded.summary, starts_on=excluded.starts_on, ends_on=excluded.ends_on, time_text=excluded.time_text, venue=excluded.venue, address=excluded.address, url=excluded.url, image_url=excluded.image_url, price_text=excluded.price_text, updated_at=now() returning (xmax = 0) as inserted"
+    ? "on conflict (source_id, external_id) do update set title=excluded.title, summary=excluded.summary, starts_on=excluded.starts_on, ends_on=excluded.ends_on, time_text=excluded.time_text, venue=excluded.venue, address=excluded.address, url=excluded.url, image_url=coalesce(excluded.image_url, city_events.image_url), price_text=excluded.price_text, updated_at=now() returning (xmax = 0) as inserted"
     : "on conflict do nothing returning true as inserted";
   const rows = await tx.query<{ inserted: boolean }>(`insert into city_events (${cols}) values (${vals}) ${conflict}`, params);
   return rows.length === 0 ? "same" : rows[0].inserted ? "new" : "updated";

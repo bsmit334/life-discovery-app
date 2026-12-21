@@ -495,4 +495,6 @@ create table if not exists post_views (
 );
 create index if not exists post_views_post_idx on post_views(post_id, day);
 alter table post_views enable row level security;
+alter table city_events add column if not exists image_credit text;
+alter table city_events add column if not exists image_checked_at timestamptz;
 `;

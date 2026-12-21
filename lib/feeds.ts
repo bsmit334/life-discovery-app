@@ -10,7 +10,7 @@
 import crypto from "node:crypto";
 import { db } from "./db";
 import { CITIES } from "./cities";
-import { guessCategory, todayInLondon, upsertEvent, type CityEvent } from "./cityEvents";
+import { guessCategory, shortDescription, todayInLondon, upsertEvent, type CityEvent } from "./cityEvents";
 import type { Category } from "./types";
 
 const UA = "LivelyEventsBot/1.0 (+https://life-discovery-app.vercel.app)";
@@ -216,7 +216,7 @@ export async function refreshSources(onlyId?: string) {
           const ev: CityEvent = {
             id: (isToronto(s.id) ? "tor_cev_" : "cev_") + crypto.createHash("sha1").update(`${s.id}|${x.externalId}`).digest("hex").slice(0, 16),
             kind: x.kind ?? "event", category: x.category ?? (s.category as Category) ?? guessCategory(`${x.title} ${x.summary ?? ""} ${x.venue ?? ""}`),
-            tags: ["feed"], summary: x.summary ?? "", timeText: x.timeText ?? "", venue: x.venue ?? "", priceText: x.priceText ?? "",
+            tags: ["feed"], summary: shortDescription(x.summary), timeText: x.timeText ?? "", venue: x.venue ?? "", priceText: x.priceText ?? "",
             ...x, source: "feed", sourceId: s.id, verification: `From ${s.name}`, status: "published", createdAt: new Date().toISOString(),
           } as CityEvent;
           const r = await upsertEvent(tx, ev, true);
