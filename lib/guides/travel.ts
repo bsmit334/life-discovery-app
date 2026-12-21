@@ -122,6 +122,23 @@ export const BIG_TRIPS: BigTrip[] = [
     steps: ["Decide if you want Day of the Dead dates", "Book a cooking class", "Plan the Hierve el Agua day", "Budget for mezcal and textiles"],
   }),
   trip({
+    id: "gd_trip-toronto-weekend", title: "Toronto weekend without a car", place: "Toronto, Ontario", days: "2–3 days", budget: "$350–700", bestTime: "Year-round (May–Oct for patios and the Island)", flight: "No flight: about 2 h by VIA Rail from London",
+    summary: "Take the train, drop your bag near Union Station and do Toronto on foot and by subway: markets, a game or a show, a castle, the Island and late-night food in Chinatown.",
+    photos: ["1509118796018-30cc4ce216f1", "1625616257864-99f951b0b64b", "1641255122178-a5aa1f828ca7"], tags: ["big-trip", "toronto", "city", "weekend", "food", "nightlife"], costTier: 2,
+    facts: [["Getting there", "VIA Rail from London to Union Station, about 2 hours. Book early for cheaper fares, or drive and park once."], ["Getting around", "Walk, TTC subway and streetcars. Tap a credit card or phone to pay."], ["Where to stay", "Downtown near King or Queen West, or a cheaper hotel near a subway stop."], ["Budget", "$350–700 per person for 2 nights sharing a room."]],
+    sections: [
+      { heading: "A 3-day plan", ordered: true, items: [
+        "Friday: Morning train. Peameal bacon sandwich at St. Lawrence Market, wander the Distillery District, then a Leafs, Raptors or Jays game, or a show in the Entertainment District.",
+        "Saturday: Kensington Market and Chinatown for lunch, the AGO (free under 26 with the annual pass), then a sunset CN Tower visit. Late night on Ossington or Queen West.",
+        "Sunday: Brunch, then the Toronto Island ferry in summer or Casa Loma in winter. Afternoon train home.",
+      ] },
+      { heading: "Save money", items: ["Book VIA Escape fares weeks ahead.", "Ages 25 and under: the AGO annual pass is free.", "Buy a CityPASS only if you'll do 3+ paid attractions.", "Eat in Chinatown and Kensington: cheap and excellent."] },
+      { heading: "Pack", items: ["Comfortable walking shoes", "A layer for the wind off the lake", "Your phone or a tap card for the TTC"] },
+    ],
+    links: [{ label: "Official Toronto tourism", url: "https://www.destinationtoronto.com" }, { label: "VIA Rail: London to Toronto", url: "https://www.viarail.ca/en/explore-our-destinations/trains/ontario-and-quebec/london-to-toronto" }, { label: "Toronto Island ferry", url: "https://www.toronto.ca/explore-enjoy/parks-gardens-beaches/toronto-island-park/ferries-to-toronto-island-park" }],
+    steps: ["Pick a weekend and book the train", "Book one anchor: a game, a show or a concert", "Book a stay near a subway stop", "Plan one neighbourhood per half day"],
+  }),
+  trip({
     id: "gd_trip-nyc", title: "New York City long weekend", place: "New York, USA", days: "4 days", budget: "$1,200–2,000", bestTime: "Apr–Jun, Sep–Dec", flight: "~1 h 30 min from YYZ (or train/bus)",
     summary: "Central Park, a Broadway show, pizza slices, the High Line and a skyline view from a rooftop. Easy to do on a long weekend.",
     photos: ["1496588152823-86ff7695e68f", "1568515387631-8b650bbcdb90"], tags: ["big-trip", "city", "shows", "food", "museums"], energy: "high",

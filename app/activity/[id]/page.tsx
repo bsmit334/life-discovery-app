@@ -12,7 +12,7 @@ import PlanButton from "@/components/PlanButton";
 import Avatar from "@/components/Avatar";
 import Together from "@/components/Together";
 import { liveDeals, listingManaged } from "@/lib/business";
-import { requirePageUser } from "@/lib/session";
+import { pageViewer } from "@/lib/session";
 import { allPublished, getActivity, getFeed, listBoard, recordView } from "@/lib/services";
 import { postsForActivity, relatedPosts } from "@/lib/social";
 import { guideFor } from "@/lib/guides";
@@ -38,15 +38,16 @@ function PostTile({ p }: { p: PostView }) {
 }
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
-  const u = await requirePageUser();
+  const { user: u, id: viewer } = await pageViewer();
   const { id } = await params;
-  const a = await getActivity(id, u.id);
+  const a = await getActivity(id, viewer);
   if (!a) notFound();
-  if (a.status === "published") await recordView(u.id, a.id);
+  if (u && a.status === "published") await recordView(u.id, a.id);
   // Look up the place's own website photo after the page is sent, so next time it shows.
   if (a.website && !a.media.site) after(() => ensureSitePhoto(a).catch(() => {}));
   const [feed, board, posts, related, all, deals, managed] = await Promise.all([
-    getFeed(u.id), listBoard(u.id), postsForActivity(a.id, u.id), relatedPosts(a, u.id, 12), allPublished(), liveDeals(a.id), a.address ? listingManaged(a.id) : true,
+    getFeed(viewer), u ? listBoard(u.id) : Promise.resolve([]), postsForActivity(a.id, viewer), relatedPosts(a, viewer, 12), allPublished(),
+    liveDeals(a.id), a.address ? listingManaged(a.id) : true,
   ]);
   const rec = feed.find((r) => r.activity.id === a.id);
   const item = board.find((b) => b.activityId === a.id);
@@ -72,7 +73,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
 
   return (
     <main className="page">
-      <Nav admin={u.role === "admin"} name={u.name} />
+      <Nav admin={u?.role === "admin"} name={u?.name} guest={!u} />
       <div className="mid">
         <Link href="/discover" className="icon-btn" aria-label="Back" style={{ marginBottom: 8 }}><Icon name="back" /></Link>
         <article className="closeup">
@@ -131,7 +132,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
                 )}
               </div>
             )}
-            {rec && <div className="why-box"><b>Why you're seeing this:</b> {rec.reasons.join(" · ")}</div>}
+            {u && rec && <div className="why-box"><b>Why you're seeing this:</b> {rec.reasons.join(" · ")}</div>}
             {g ? (
               <dl className="guide-facts">
                 {g.facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
@@ -161,7 +162,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
             <div style={{ flex: 1 }} />
             <ActionBar activityId={a.id} onBoard={!!item} />
             {(a.category === "travel" || g?.kind === "team" || g?.kind === "recipe" || a.placeKind) && <PlanButton activityId={a.id} planDate={item?.planDate} label={g?.kind === "recipe" ? "Pick a night to cook it" : "Plan a date"} />}
-            {a.status === "published" && <Together activityId={a.id} title={a.title} />}
+            {u && a.status === "published" && <Together activityId={a.id} title={a.title} />}
             {a.isDemo && <p className="muted small" style={{ margin: 0 }}>Demo listing: prices, times and links are illustrative. Photo via Unsplash.</p>}
             {a.address && !managed && <Link href={`/business?claim=${a.id}`} className="claim-link">Is this your business? Claim this listing</Link>}
             {a.permission === "listing" && <p className="muted small" style={{ margin: 0 }}>{a.media.site ? `Photo from ${a.media.site.label}, shown with credit. Businesses can ask us to remove it.` : "Illustrative photo via Unsplash."} Location © OpenStreetMap contributors.</p>}

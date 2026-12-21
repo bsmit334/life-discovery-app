@@ -3,19 +3,12 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import type { CityEventView } from "@/lib/cityEvents";
 import { CATEGORIES, CATEGORY_LABELS, type Category } from "@/lib/types";
-import { addDays, dateLabel, KIND_LABEL, monthLabel } from "./format";
+import { addDays, dateLabel, KIND_LABEL, monthLabel, weekendRange } from "./format";
 
 type When = "all" | "week" | "weekend" | "month";
 
-function weekendRange(today: string): [string, string] {
-  const dow = new Date(`${today}T12:00:00Z`).getUTCDay(); // 0 Sun .. 6 Sat
-  if (dow === 0) return [today, today];
-  const fri = addDays(today, (5 - dow + 7) % 7);
-  return [dow === 6 ? today : fri, addDays(fri, 2)];
-}
-
-export default function WhatsOn({ events, today }: { events: CityEventView[]; today: string }) {
-  const [when, setWhen] = useState<When>("all");
+export default function WhatsOn({ events, today, initialWhen = "all" }: { events: CityEventView[]; today: string; initialWhen?: When }) {
+  const [when, setWhen] = useState<When>(initialWhen);
   const [cat, setCat] = useState<Category | "all">("all");
   const [kind, setKind] = useState<"all" | "event" | "promotion" | "class" | "going">("all");
   const [q, setQ] = useState("");
