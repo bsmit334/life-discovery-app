@@ -214,6 +214,39 @@ export function ideaExtras(id: string): (IdeaExtra & { where: string; text: Idea
   return { cta, links, where, text, idea, city: k.city };
 }
 
+// Demo listings (act_) are example ideas shown in both cities. They name fictional businesses,
+// so each one borrows a real next step instead: the matching idea's search in the city being
+// browsed, or a direct link.
+type DemoStep = { idea: string } | { search: string } | { label: string; url: string } | { library: true };
+const DEMO: Record<string, DemoStep> = {
+  act_001: { idea: "pasta-making" }, act_002: { idea: "sourdough-and-bread-baking" }, act_003: { search: "dumpling making class" },
+  act_004: { search: "farmers market" }, act_005: { idea: "fermentation-kimchi-kombucha" }, act_010: { idea: "golf-simulators" },
+  act_011: { idea: "stand-up-paddleboarding" }, act_013: { idea: "film-photography" }, act_014: { idea: "open-mic-music" },
+  act_015: { idea: "woodworking" }, act_016: { idea: "drawing-and-sketching" }, act_017: { idea: "ukulele" },
+  act_018: { idea: "model-kits-gunpla-tamiya" }, act_019: { search: "classic car show cruise night" }, act_020: { search: "trading card game store" },
+  act_021: { idea: "vintage-clothing" }, act_022: { idea: "bike-repair" }, act_024: { idea: "first-solo-trip" },
+  act_025: { label: "Map of waterfalls in Hamilton", url: mapsSearchUrl("waterfalls Hamilton, ON") },
+  act_026: { label: "VIA Rail: London to Toronto", url: "https://www.viarail.ca/en/explore-our-destinations/trains/ontario-and-quebec/london-to-toronto" },
+  act_027: { idea: "language-exchange-meetups" }, act_028: { idea: "book-clubs" }, act_029: { idea: "stargazing" },
+  act_030: { idea: "game-development" }, act_031: { idea: "first-aid-and-cpr" }, act_032: { idea: "gardening-community-plots" },
+  act_034: { idea: "concert-going" }, act_035: { idea: "park-and-river-cleanups" }, act_036: { idea: "bar-trivia-nights" },
+  act_037: { label: "Explore careers and who to ask", url: "/careers" }, act_038: { label: "Pick a side project", url: "/hustles" },
+  act_039: { search: "startup incubator pitch night" }, act_040: { library: true },
+};
+
+/** Next step for a demo listing, in the city being browsed. */
+export function demoExtras(id: string, city: "London" | "Toronto"): IdeaExtra | undefined {
+  const d = DEMO[id];
+  if (!d) return;
+  if ("idea" in d) {
+    const x = ideaExtras(`${city === "Toronto" ? "tor_idea_" : "idea_"}${d.idea}`);
+    return x && { cta: x.cta, links: x.links };
+  }
+  if ("search" in d) return { cta: { label: `Search nearby: ${d.search}`, url: mapsSearchUrl(`${d.search} near ${city}, ON`) }, links: [] };
+  if ("library" in d) return { cta: { label: `Book a free room: ${CITY_LINKS[city].library[0].replace(" programs", "")}`, url: CITY_LINKS[city].library[1] }, links: [] };
+  return { cta: { label: d.label, url: d.url }, links: [] };
+}
+
 const GRADIENTS: Record<Category, string> = {
   food: "linear-gradient(160deg,#8a3b12,#d98b3a)", movement: "linear-gradient(160deg,#0f4c5c,#2c8c99)",
   creative: "linear-gradient(160deg,#5b2a86,#a26ec7)", collecting: "linear-gradient(160deg,#6b4226,#b07d4f)",
@@ -233,6 +266,14 @@ const HIGH = new Set(["Fitness", "Combat", "Dance", "Team sports", "Racket", "Cl
 const energyOf = (sub: string): Activity["energy"] => (LOW.has(sub) ? "low" : HIGH.has(sub) ? "high" : "medium");
 
 export function refineIdea(a: Activity): Activity {
+  // Demo listings: no fictional business name as the place and no placeholder booking link.
+  if (a.id.startsWith("act_")) {
+    const fake = /\bdemo\b/i.test(a.location ?? "");
+    const placeholder = (a.bookingUrl ?? "").includes("example.com");
+    const howToBegin = a.howToBegin.map((x) => x.replace(/ via the link$/, " (button above)"));
+    const summary = a.summary.replace("session on folding pleated dumplings, run by a family-owned demo kitchen.", "class on folding pleated dumplings, then eating them together.");
+    return { ...a, summary, howToBegin, location: fake ? undefined : a.location, bookingUrl: placeholder ? undefined : a.bookingUrl, businessId: placeholder ? undefined : a.businessId };
+  }
   // Master-list places and annual festivals were given a random demo photo by category. Show
   // their own website photo when we have one (added later by withSitePhoto), else a plain tile.
   if (a.id.startsWith("mst_") || a.id.startsWith("fest_") || a.id.startsWith("tor_fest_") || WRONG_STOCK_PHOTO.has(a.id)) {

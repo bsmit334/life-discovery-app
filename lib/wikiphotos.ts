@@ -125,10 +125,13 @@ async function getJson(url: string, ms = 6000) {
 export async function fetchWikiPhotos(ids: string[]): Promise<WikiPhoto[]> {
   const want = ids.filter((id) => WIKI_TITLES[id]).slice(0, 40);
   if (!want.length) return [];
-  const titles = [...new Set(want.map((id) => WIKI_TITLES[id]))];
+  // A title starting "File:" names a Commons photo directly (picked by hand for an idea whose
+  // article has no good lead photo); everything else is an article whose lead photo we use.
+  const direct = new Map(want.filter((id) => WIKI_TITLES[id].startsWith("File:")).map((id) => [id, WIKI_TITLES[id].slice(5).replace(/ /g, "_")]));
+  const titles = [...new Set(want.filter((id) => !direct.has(id)).map((id) => WIKI_TITLES[id]))];
   // 1. Lead image file name of each article (pilicense=free leaves out non-free images).
   const q = new URLSearchParams({ action: "query", format: "json", redirects: "1", prop: "pageimages", piprop: "name", pilicense: "free", titles: titles.join("|") });
-  const r = await getJson(`https://en.wikipedia.org/w/api.php?${q}`);
+  const r = titles.length ? await getJson(`https://en.wikipedia.org/w/api.php?${q}`) : { query: {} };
   if (!r?.query) return [];
   const alias = new Map<string, string>();
   for (const n of [...(r.query.normalized ?? []), ...(r.query.redirects ?? [])]) alias.set(n.from, n.to);
@@ -139,7 +142,7 @@ export async function fetchWikiPhotos(ids: string[]): Promise<WikiPhoto[]> {
   for (const p of Object.values(r.query.pages ?? {}) as { title: string; pageimage?: string }[]) if (p.pageimage && isPhoto(p.pageimage)) fileOf.set(p.title, p.pageimage);
   // 2. The file on Commons: a 1280px copy, author and licence. Files only on English Wikipedia
   // (usually non-free) aren't on Commons, so they drop out here.
-  const files = [...new Set([...fileOf.values()])];
+  const files = [...new Set([...fileOf.values(), ...direct.values()])];
   const info = new Map<string, { image: string; credit: string; creditUrl: string }>();
   if (files.length) {
     const c = new URLSearchParams({ action: "query", format: "json", prop: "imageinfo", iiprop: "url|extmetadata", iiurlwidth: "1280", titles: files.map((f) => `File:${f}`).join("|") });
@@ -157,7 +160,7 @@ export async function fetchWikiPhotos(ids: string[]): Promise<WikiPhoto[]> {
     }
   }
   return want.map((id) => {
-    const f = fileOf.get(resolve(WIKI_TITLES[id]));
+    const f = direct.get(id) ?? fileOf.get(resolve(WIKI_TITLES[id]));
     const hit = f ? info.get(f.replace(/ /g, "_")) : undefined;
     return hit ? { activityId: id, ...hit } : { activityId: id, image: null };
   });
