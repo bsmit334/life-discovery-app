@@ -20,7 +20,7 @@ const GUEST_LINKS = [
 ];
 // The sections (What's on, Food, Travel, Gym, Style, Careers, Guide) live in the circles at the top of
 // Home and Explore, so phone and desktop share the same five links. Inside a section, Explore stays lit.
-const SECTION_PATHS = ["/events", "/food", "/travel", "/gym", "/style", "/careers", "/hustles", "/guide"];
+const SECTION_PATHS = ["/events", "/going", "/food", "/travel", "/gym", "/style", "/careers", "/hustles", "/guide"];
 
 /** Bell with the number of unread notifications (plan invites, reminders, weekend picks). */
 function Bell({ active }: { active: string }) {
@@ -91,7 +91,7 @@ export default function Nav({ admin, name = "", immersive, guest }: { admin?: bo
         </nav>
         <Suspense fallback={<div className="search" />}><Search /></Suspense>
         {!guest && <Link href="/new" className={`icon-btn ${active("/new")}`} aria-label="Create a post or reel" title="Create"><Icon name="create" size={24} /></Link>}
-        {!guest && <Link href="/friends" className={`icon-btn ${active("/friends")}`} aria-label="Friends and plans"><Icon name="people" size={24} /></Link>}
+        {!guest && <Link href="/feed" className={`icon-btn ${active("/feed") || active("/friends")}`} aria-label="Following, going out and friends" title="Following"><Icon name="people" size={24} /></Link>}
         {!guest && <MessagesButton active={active("/messages")} />}
         {!guest && <Bell active={active("/notifications")} />}
         {guest

@@ -11,7 +11,10 @@ import RemindersForm from "@/components/RemindersForm";
 import { getReminderSettings } from "@/lib/notifications";
 import { emailConfigured } from "@/lib/email";
 import MessageSettings from "@/components/messages/MessageSettings";
-import { blockedAccounts, getMessageSettings } from "@/lib/messages";
+import { getMessageSettings } from "@/lib/messages";
+import SharingSettings from "@/components/SharingSettings";
+import { getBoardVisibility } from "@/lib/sharing";
+import { listBlocked } from "@/lib/blocks";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +23,7 @@ export default async function Page() {
   const saved = (await listBoard(u.id)).length;
   const tried = (await listReflections(u.id)).length;
   const { available, ...reminders } = await getReminderSettings(u.id);
+  const [boardVis, blocked, own] = await Promise.all([getBoardVisibility(u.id), listBlocked(u.id), getOwnProfile(u.id)]);
   return (
     <main className="page">
       <Nav admin={u.role === "admin"} name={u.name} />
@@ -28,7 +32,7 @@ export default async function Page() {
           <h1 style={{ fontSize: 24, margin: 0 }}>Settings</h1>
           <span className="muted small">{saved} saved · {tried} tried</span>
         </div>
-        <EditProfile initial={await getOwnProfile(u.id)} uploads={storageMode() !== "off"} />
+        <EditProfile initial={own} uploads={storageMode() !== "off"} />
         <div className="row">
           <Link href="/board" className="btn">Life Board</Link>
           <Link href="/board?tab=journey" className="btn">Journey</Link>
@@ -36,8 +40,9 @@ export default async function Page() {
         <h2 className="section-title center">Discover yourself</h2>
         <p className="muted center">Your feed uses these answers plus your Interested / Want to try / Not for me taps. It never locks you into a type: about 1 in 4 ideas is deliberately something different.</p>
         <PreferencesForm initial={await getPreferences(u.id)} mode="edit" />
+        <SharingSettings initial={boardVis.visibility} available={boardVis.available} blocked={blocked} username={own.username} />
         <RemindersForm initial={reminders} available={available} emailReady={emailConfigured()} />
-        <MessageSettings initial={{ ...(await getMessageSettings(u.id)), blocked: await blockedAccounts(u.id) }} />
+        <MessageSettings initial={await getMessageSettings(u.id)} />
         <div className="panel">
           <h2>Make content?</h2>
           <p className="muted">Local creators and everyday people: see how your posts are doing (views, saves, plans) and which places you've featured.</p>

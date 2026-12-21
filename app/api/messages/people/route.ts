@@ -2,13 +2,13 @@ import { api } from "@/lib/session";
 import { db } from "@/lib/db";
 import { toProfile } from "@/lib/repo";
 import { searchAccounts } from "@/lib/social";
-import { blockedAccounts } from "@/lib/messages";
+import { listBlocked } from "@/lib/blocks";
 import type { Profile } from "@/lib/types";
 
 /** People to message: search by name, or (no search) friends and people you follow, friends first. */
 export const GET = api(async (u, req) => {
   const q = (new URL(req.url).searchParams.get("q") ?? "").trim().slice(0, 60);
-  const blocked = new Set((await blockedAccounts(u.id)).map((p) => p.id));
+  const blocked = new Set((await listBlocked(u.id)).map((p) => p.id));
   let people: Profile[];
   if (q) people = await searchAccounts(q, u.id, 20);
   else {

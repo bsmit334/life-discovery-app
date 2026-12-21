@@ -16,6 +16,11 @@ import PinGrid from "@/components/PinGrid";
 import PlanButton from "@/components/PlanButton";
 import Avatar from "@/components/Avatar";
 import Together from "@/components/Together";
+import GoingButton from "@/components/GoingButton";
+import { goingFor, nightOptions } from "@/lib/going";
+import RatingSection from "@/components/RatingSection";
+import { RatingBadge } from "@/components/Stars";
+import { addedBy, isMemberItem, ratingsFor } from "@/lib/community";
 import { liveDeals, listingManaged } from "@/lib/business";
 import { pageViewer } from "@/lib/session";
 import { allPublished, getActivity, getFeed, listBoard, recordView } from "@/lib/services";
@@ -59,13 +64,15 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   if (u && a.status === "published") await recordView(u.id, a.id);
   // Look up the place's own website photo after the page is sent, so next time it shows.
   if (WIKI_TITLES[a.id] && !a.media.site) after(() => ensureWikiPhoto(a.id).catch(() => {}));
-  else if (a.website && !a.media.site) after(() => ensureSitePhoto(a).catch(() => {}));
+  else if (a.website && !a.media.site && !isMemberItem(a.id)) after(() => ensureSitePhoto(a).catch(() => {}));
   // A listing that belongs to a city shows that city's places; anything else uses the city being browsed.
   const own = cityOfId(a.id);
   const city = own === "any" ? await currentCityId() : own;
-  const [feed, board, posts, related, all, deals, managed] = await Promise.all([
+  // "I'm going" fits somewhere you can turn up on a night: real places, bars and nights out.
+  const goable = a.status === "published" && (!!a.address || !!a.placeKind || a.category === "nightlife");
+  const [feed, board, posts, related, all, deals, managed, ratings, adder, going] = await Promise.all([
     getFeed(viewer, city), u ? listBoard(u.id) : Promise.resolve([]), postsForActivity(a.id, viewer), relatedPosts(a, viewer, 12, city), allPublished(city),
-    liveDeals(a.id), a.address ? listingManaged(a.id) : true,
+    liveDeals(a.id), a.address ? listingManaged(a.id) : true, ratingsFor(a.id, u?.id), addedBy(a), goable ? goingFor(a.id, viewer) : Promise.resolve(null),
   ]);
   const rec = feed.find((r) => r.activity.id === a.id);
   const item = board.find((b) => b.activityId === a.id);
@@ -91,6 +98,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
     ...(idea?.links ?? []),
   ].slice(0, 6);
   const jumps = [
+    a.status === "published" && { id: "ratings", label: ratings.count ? `Ratings (${ratings.count})` : "Rate it" },
     (posts.length > 0 || relevant.length > 0) && { id: "videos", label: "Videos & posts" },
     places && { id: "places", label: places.heading.startsWith("Can't") ? "Day trips" : "Places" },
     g && { id: "guide", label: g.kind === "recipe" ? "Recipe" : "Guide" },
@@ -115,6 +123,12 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
               {a.status !== "published" ? ` · ${a.status}` : ""}
             </span>
             <h1 className="closeup-title">{a.title}</h1>
+            {(ratings.count > 0 || adder) && (
+              <div className="closeup-meta">
+                {ratings.count > 0 && <a href="#ratings"><RatingBadge avg={ratings.avg} count={ratings.count} /></a>}
+                {adder && <span className="muted small">Added by <Link href={`/u/${adder.username}`} className="linkish">{adder.username}</Link></span>}
+              </div>
+            )}
             <p className="closeup-summary">{a.summary}</p>
             {idea && (
               <div className="cta-box">
@@ -205,6 +219,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
             <StarterKit src="kit" item={a} />
             <div style={{ flex: 1 }} />
             <ActionBar activityId={a.id} onBoard={!!item} />
+            {going && <GoingButton activityId={a.id} initial={going} nights={nightOptions()} signedIn={!!u} />}
             {(a.category === "travel" || g?.kind === "team" || g?.kind === "recipe" || a.placeKind) && <PlanButton activityId={a.id} planDate={item?.planDate} label={g?.kind === "recipe" ? "Pick a night to cook it" : "Plan a date"} />}
             {u && a.status === "published" && <Together activityId={a.id} title={a.title} />}
             {a.isDemo && <p className="muted small" style={{ margin: 0 }}>Demo listing: prices, times and links are illustrative. Photo via Unsplash.</p>}
@@ -219,6 +234,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
             {jumps.map((j) => <a key={j.id} href={`#${j.id}`}>{j.label}</a>)}
           </nav>
         )}
+
+        {a.status === "published" && <RatingSection activityId={a.id} initial={ratings} signedIn={!!u} isPlace={!!a.address} />}
 
         {(posts.length > 0 || relevant.length > 0) && (
           <section className="detail-section" id="videos">

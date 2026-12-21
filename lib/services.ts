@@ -413,6 +413,9 @@ export async function exportMyData(userId: string) {
     journeyPhotos: Object.values((await listJourneyPhotos(userId)).photos).flat(),
     ...(await exportTogether(userId)),
     ...(await exportMessages(userId)),
+    goingOut: await (await import("./going")).exportGoing(userId),
+    ratings: (await q("activity_ratings")).map((r) => ({ activityId: r.activity_id, stars: r.stars, text: r.text, at: r.updated_at })),
+    added: (await d.query("select id, title, status, created_at from activities where submitted_by = $1 and business_id is null", [userId])),
     activityLog: await q("events").then((rows) => rows.map((r) => ({ type: r.type, activityId: r.activity_id, slot: r.slot, at: r.created_at }))).catch(() => []),
   };
 }

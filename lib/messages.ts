@@ -2,7 +2,7 @@
 // - Anyone who follows you can message you straight into your chats. Anyone else lands in
 //   Requests, can send at most REQUEST_LIMIT messages until you accept, and never sees whether
 //   you read them. You can switch requests off entirely in Settings.
-// - Blocking stops messages both ways, removes follows both ways and stops new follows.
+// - Blocking (lib/blocks.ts, shared with profiles) stops messages both ways.
 // - A message can carry a shared idea, post or plan (a small snapshot card that links back).
 // - Curators see a message only when someone reports it, never whole chats.
 // Messages are delivered by the open page checking every few seconds; no paid realtime service.
@@ -10,6 +10,7 @@ import { db, newId, now, type Row, type Tx } from "./db";
 import { AppError, missingTable, notSwitchedOn } from "./errors";
 import { toProfile } from "./repo";
 import type { Profile } from "./types";
+import { setBlock as setAccountBlock } from "./blocks";
 
 export const MAX_LENGTH = 2000;
 export const REQUEST_LIMIT = 3; // messages someone can send before you accept their request
@@ -65,21 +66,10 @@ async function userByName(tx: Tx, username: string): Promise<Row> {
   return u;
 }
 
-/** Who blocked whom between two people. */
+/** Who blocked whom, read inside the current transaction (same user_blocks table as lib/blocks.ts). */
 async function blockState(tx: Tx, me: string, other: string) {
   const rows = await tx.query("select blocker_id from user_blocks where (blocker_id = $1 and blocked_id = $2) or (blocker_id = $2 and blocked_id = $1)", [me, other]);
   return { byMe: rows.some((r) => r.blocker_id === me), byThem: rows.some((r) => r.blocker_id === other) };
-}
-
-/** True if either person blocked the other. Used by follows too. Safe before the migration runs. */
-export async function isBlockedEitherWay(tx: Tx, x: string, y: string): Promise<boolean> {
-  try {
-    const b = await blockState(tx, x, y);
-    return b.byMe || b.byThem;
-  } catch (e) {
-    if (missingTable(e)) return false;
-    throw e;
-  }
 }
 
 const follows = async (tx: Tx, follower: string, followee: string) =>
@@ -350,30 +340,9 @@ export async function unsendMessage(me: string, messageId: string) {
   });
 }
 
-/** Block or unblock someone. Blocking also removes follows both ways. */
+/** Block or unblock someone from a chat. Same block list as profiles (lib/blocks.ts): it also removes follows both ways. */
 export async function setBlock(me: string, username: string, block: boolean) {
-  await guard(async () => {
-    const d = await db();
-    const other = await userByName(d, username);
-    if (other.id === me) throw new AppError(400, "You can't block yourself.");
-    await d.transaction(async (tx) => {
-      if (block) {
-        await tx.query("insert into user_blocks (blocker_id, blocked_id, created_at) values ($1,$2,$3) on conflict do nothing", [me, other.id, now()]);
-        await tx.query("delete from follows where (follower_id = $1 and followee_id = $2) or (follower_id = $2 and followee_id = $1)", [me, other.id]);
-      } else {
-        await tx.query("delete from user_blocks where blocker_id = $1 and blocked_id = $2", [me, other.id]);
-      }
-    });
-  });
-}
-
-export async function blockedAccounts(me: string): Promise<Profile[]> {
-  try {
-    return (await (await db()).query("select u.* from user_blocks b join users u on u.id = b.blocked_id where b.blocker_id = $1 order by b.created_at desc", [me])).map(toProfile);
-  } catch (e) {
-    if (missingTable(e)) return [];
-    throw e;
-  }
+  await setAccountBlock(me, username, block);
 }
 
 /** Report a message someone sent you. Curators see only that message. */

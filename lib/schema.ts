@@ -573,7 +573,62 @@ alter table affiliate_payouts enable row level security;
 alter table placements enable row level security;
 alter table placement_stats enable row level security;
 alter table business_subscriptions enable row level security;
--- direct messages (supabase/016)
+create table if not exists activity_ratings (
+  user_id text not null references users(id) on delete cascade,
+  activity_id text not null references activities(id) on delete cascade,
+  stars int not null check (stars between 1 and 5),
+  text text not null default '',
+  status text not null default 'published' check (status in ('published','hidden')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  primary key (user_id, activity_id)
+);
+create index if not exists activity_ratings_activity_idx on activity_ratings(activity_id);
+create table if not exists rating_reports (
+  id text primary key,
+  user_id text not null references users(id) on delete cascade,
+  activity_id text not null references activities(id) on delete cascade,
+  author_id text not null references users(id) on delete cascade,
+  reason text not null default '',
+  status text not null default 'open',
+  created_at timestamptz not null default now()
+);
+alter table activity_ratings enable row level security;
+alter table rating_reports enable row level security;
+-- going out: "I'm going" plans for a night, who can see them, blocks and account reports (017)
+create table if not exists night_plans (
+  id text primary key,
+  user_id text not null references users(id) on delete cascade,
+  activity_id text not null references activities(id) on delete cascade,
+  night date not null,
+  visibility text not null default 'friends' check (visibility in ('friends','public','private')),
+  created_at timestamptz not null default now(),
+  unique (user_id, activity_id, night)
+);
+create index if not exists night_plans_night_idx on night_plans(night, activity_id);
+create index if not exists night_plans_user_idx on night_plans(user_id, night);
+alter table city_event_rsvps add column if not exists visibility text not null default 'friends';
+alter table users add column if not exists board_visibility text not null default 'private';
+create table if not exists user_blocks (
+  blocker_id text not null references users(id) on delete cascade,
+  blocked_id text not null references users(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (blocker_id, blocked_id)
+);
+create index if not exists user_blocks_blocked_idx on user_blocks(blocked_id);
+create table if not exists user_reports (
+  id text primary key,
+  reporter_id text not null references users(id) on delete cascade,
+  user_id text not null references users(id) on delete cascade,
+  kind text not null default 'other',
+  reason text not null default '',
+  status text not null default 'open',
+  created_at timestamptz not null default now()
+);
+alter table night_plans enable row level security;
+alter table user_blocks enable row level security;
+alter table user_reports enable row level security;
+-- direct messages (supabase/016), blocking uses user_blocks above
 create table if not exists conversations (
   id text primary key,
   user_a text not null references users(id) on delete cascade,
@@ -602,13 +657,6 @@ create table if not exists messages (
 );
 create index if not exists messages_conversation_idx on messages(conversation_id, created_at);
 create index if not exists messages_sender_idx on messages(sender_id, created_at);
-create table if not exists user_blocks (
-  blocker_id text not null references users(id) on delete cascade,
-  blocked_id text not null references users(id) on delete cascade,
-  created_at timestamptz not null default now(),
-  primary key (blocker_id, blocked_id)
-);
-create index if not exists user_blocks_blocked_idx on user_blocks(blocked_id);
 create table if not exists message_reports (
   id text primary key,
   message_id text not null references messages(id) on delete cascade,
@@ -625,7 +673,6 @@ create table if not exists message_settings (
 );
 alter table conversations enable row level security;
 alter table messages enable row level security;
-alter table user_blocks enable row level security;
 alter table message_reports enable row level security;
 alter table message_settings enable row level security;
 `;

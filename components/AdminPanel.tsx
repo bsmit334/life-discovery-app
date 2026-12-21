@@ -3,9 +3,10 @@ import { useState } from "react";
 import { call } from "@/lib/client";
 import { CATEGORY_LABELS, type Activity, type Report } from "@/lib/types";
 
+type UserReport = { id: string; kind: string; reason: string; username: string; name: string; reporter: string };
 type PostReport = { id: string; reason: string; kind?: string; postId: string; mediaUrl: string; mediaKind: string; caption: string; status: string; username: string };
 
-export default function AdminPanel({ initial }: { initial: { pending: Activity[]; activities: Activity[]; reports: Report[]; stats: Record<string, number>; postReports: PostReport[] } }) {
+export default function AdminPanel({ initial }: { initial: { pending: Activity[]; activities: Activity[]; reports: Report[]; stats: Record<string, number>; postReports: PostReport[]; userReports?: UserReport[] } }) {
   const [data, setData] = useState(initial);
   const [q, setQ] = useState("");
 
@@ -24,6 +25,10 @@ export default function AdminPanel({ initial }: { initial: { pending: Activity[]
   async function resolvePost(id: string, hide: boolean) {
     await call("/api/admin/post-report", { reportId: id, hide });
     setData((d) => ({ ...d, postReports: d.postReports.filter((r) => r.id !== id) }));
+  }
+  async function resolveUser(id: string) {
+    await call("/api/admin/user-report", { reportId: id });
+    setData((d) => ({ ...d, userReports: (d.userReports ?? []).filter((r) => r.id !== id) }));
   }
   const title = (id: string) => data.activities.find((a) => a.id === id)?.title ?? id;
   const s = data.stats;
@@ -87,6 +92,20 @@ export default function AdminPanel({ initial }: { initial: { pending: Activity[]
               <button className="btn danger sm" onClick={() => resolvePost(r.id, true)}>Hide post</button>
               <button className="btn sm" onClick={() => resolvePost(r.id, false)}>Dismiss</button>
             </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="panel">
+        <h2>Reported accounts ({data.userReports?.length ?? 0})</h2>
+        {!data.userReports?.length && <p className="muted">No reported accounts.</p>}
+        {data.userReports?.map((r) => (
+          <div key={r.id} className="row between" style={{ padding: "8px 0", borderBottom: "1px solid var(--line)", flexWrap: "nowrap" }}>
+            <a href={`/u/${r.username}`} style={{ minWidth: 0 }}>
+              <b>@{r.username}</b> <span className="muted small">{r.name}</span>
+              <div className="small"><b>{r.kind}</b>: {r.reason || "(no details)"} <span className="muted">· from @{r.reporter}</span></div>
+            </a>
+            <button className="btn sm" onClick={() => resolveUser(r.id)}>Done</button>
           </div>
         ))}
       </div>

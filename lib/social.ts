@@ -7,13 +7,16 @@ import { citySql, DEFAULT_CITY, type CityId } from "./cities";
 import { db, newId, now, type Tx } from "./db";
 import { AppError, missingTable } from "./errors";
 import { notify } from "./notifications";
-import { isBlockedEitherWay } from "./messages";
 import { cleanAspect, cleanFormat, cleanFraming, MAX_SLIDES, type Slide } from "./postMedia";
 import { REPORT_KINDS, type ReportKind } from "./reportKinds";
 export { REPORT_KINDS, type ReportKind };
 import { insertBoard, insertPost, toActivity, toBoard, toPost, toProfile } from "./repo";
 import { objectExists, ownsPath, kindOfPath, publicUrl, removeObject } from "./storage";
 import type { AccountType, BoardItem, Post, PostView, Profile } from "./types";
+import { blockState, isBlockedEitherWay } from "./blocks";
+
+// Posts from accounts you blocked, or that blocked you, never show up ($1 is the viewer).
+const HIDE_BLOCKED = `not exists (select 1 from user_blocks bk where (bk.blocker_id = $1 and bk.blocked_id = p.user_id) or (bk.blocker_id = p.user_id and bk.blocked_id = $1))`;
 
 // ---------- usernames ----------
 
@@ -59,6 +62,9 @@ export async function getProfile(username: string, viewerId: string) {
   if (!row) return null;
   const profile = toProfile(row);
   const isMe = profile.id === viewerId;
+  const block = isMe ? { byMe: false, byThem: false } : await blockState(viewerId, profile.id);
+  // Someone who blocked you is simply not there for you.
+  if (block.byThem) return null;
   const [c] = await d.query(
     `select (select count(*)::int from posts where user_id = $1 and not archived and status = 'published') as posts,
             (select count(*)::int from follows where followee_id = $1) as followers,
@@ -66,7 +72,7 @@ export async function getProfile(username: string, viewerId: string) {
             exists(select 1 from follows where follower_id = $2 and followee_id = $1) as is_following`,
     [profile.id, viewerId],
   );
-  return { profile, isMe, isFollowing: !!c.is_following, stats: { posts: c.posts, followers: c.followers, following: c.following } };
+  return { profile, isMe, blockedByMe: block.byMe, isFollowing: !!c.is_following, stats: { posts: c.posts, followers: c.followers, following: c.following } };
 }
 
 export async function updateProfile(
@@ -129,7 +135,7 @@ export async function setFollow(userId: string, username: string, follow: boolea
   const row = await profileRow(d, username);
   if (!row) throw new AppError(404, "Account not found.");
   if (row.id === userId) throw new AppError(400, "You can't follow yourself.");
-  if (follow && (await isBlockedEitherWay(d, userId, row.id))) throw new AppError(403, "You can't follow this account.");
+  if (follow && (await isBlockedEitherWay(userId, row.id))) throw new AppError(404, "Account not found.");
   if (follow) await d.query("insert into follows (follower_id, followee_id) values ($1,$2) on conflict do nothing", [userId, row.id]);
   else await d.query("delete from follows where follower_id = $1 and followee_id = $2", [userId, row.id]);
   const [{ n }] = await d.query("select count(*)::int as n from follows where followee_id = $1", [row.id]);
@@ -148,7 +154,7 @@ export async function listFollows(username: string, type: "followers" | "followi
 
 // ---------- posts ----------
 
-const POST_VIEW_SQL = `
+export const POST_VIEW_SQL = `
   select p.*, a.title as activity_title, u.id as a_id, u.username as a_username, u.name as a_name, u.bio as a_bio,
          u.avatar_url as a_avatar_url, u.website as a_website, u.account_type as a_account_type, u.is_demo as a_is_demo,
          (select count(*)::int from post_likes l where l.post_id = p.id) as likes,
@@ -157,7 +163,7 @@ const POST_VIEW_SQL = `
     join users u on u.id = p.user_id
     left join activities a on a.id = p.activity_id and a.status = 'published'`;
 
-function toView(r: Record<string, any>): PostView {
+export function toView(r: Record<string, any>): PostView {
   return {
     ...toPost(r),
     author: toProfile({ id: r.a_id, username: r.a_username, name: r.a_name, bio: r.a_bio, avatar_url: r.a_avatar_url, website: r.a_website, account_type: r.a_account_type, is_demo: r.a_is_demo }),
@@ -189,7 +195,7 @@ export async function reelsFeed(viewerId: string, opts: { startId?: string; limi
   const rows = await d.query(
     `${POST_VIEW_SQL}
       left join follows f on f.follower_id = $1 and f.followee_id = p.user_id
-     where p.status = 'published' and not p.archived
+     where p.status = 'published' and not p.archived and ${HIDE_BLOCKED}
      order by (p.media_kind = 'video' and not p.is_demo) desc,
               (extract(epoch from p.created_at) + case when f.follower_id is not null then 3*86400 else 0 end) desc
      limit $2`,

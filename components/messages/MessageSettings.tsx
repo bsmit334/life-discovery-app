@@ -1,14 +1,10 @@
 "use client";
 import { useState } from "react";
-import Link from "next/link";
 import { call } from "@/lib/client";
-import type { Profile } from "@/lib/types";
-import Avatar from "../Avatar";
 
-/** Settings: who can send you message requests, and the accounts you've blocked. */
-export default function MessageSettings({ initial }: { initial: { available: boolean; allowRequests: boolean; blocked: Profile[] } }) {
+/** Settings: who can send you message requests. */
+export default function MessageSettings({ initial }: { initial: { available: boolean; allowRequests: boolean } }) {
   const [allow, setAllow] = useState(initial.allowRequests);
-  const [blocked, setBlocked] = useState(initial.blocked);
   const [msg, setMsg] = useState("");
   if (!initial.available) return null;
   return (
@@ -28,18 +24,7 @@ export default function MessageSettings({ initial }: { initial: { available: boo
         }} />
         <span><b>Allow message requests</b><span className="muted small" style={{ display: "block" }}>People you don't follow can send you a request (up to 3 messages until you accept). Turn off to only get messages from people you follow.</span></span>
       </label>
-      <div>
-        <b className="small">Blocked accounts</b>
-        {blocked.length === 0 && <p className="muted small" style={{ margin: "4px 0 0" }}>Nobody. Block someone from the menu in your chat with them.</p>}
-        {blocked.map((p) => (
-          <div key={p.username} className="row between" style={{ flexWrap: "nowrap", padding: "6px 0" }}>
-            <Link href={`/u/${p.username}`} className="row" style={{ flexWrap: "nowrap", minWidth: 0 }}><Avatar p={p} size={32} /><span className="ellipsis">{p.username}</span></Link>
-            <button className="btn sm" onClick={async () => {
-              await call(`/api/messages/t/${p.username}`, { action: "unblock" }).then(() => setBlocked((b) => b.filter((x) => x.username !== p.username)), (err) => setMsg(err.message));
-            }}>Unblock</button>
-          </div>
-        ))}
-      </div>
+      <p className="muted small" style={{ margin: 0 }}>Blocked accounts are listed under Sharing and safety above. Block someone from their profile or the menu in your chat.</p>
       {msg && <p className="muted small" style={{ margin: 0 }}>{msg}</p>}
     </div>
   );

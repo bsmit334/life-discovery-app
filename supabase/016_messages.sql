@@ -1,5 +1,5 @@
 -- 016: direct messages. One-to-one chats between members, message requests from people
--- who don't follow you, blocking, and reporting a message to the curators.
+-- who don't follow you, and reporting a message to the curators. Blocking uses user_blocks (017).
 -- Curators only ever see a message someone reported, never whole chats.
 create table if not exists conversations (
   id text primary key,
@@ -29,13 +29,6 @@ create table if not exists messages (
 );
 create index if not exists messages_conversation_idx on messages(conversation_id, created_at);
 create index if not exists messages_sender_idx on messages(sender_id, created_at);
-create table if not exists user_blocks (
-  blocker_id text not null references users(id) on delete cascade,
-  blocked_id text not null references users(id) on delete cascade,
-  created_at timestamptz not null default now(),
-  primary key (blocker_id, blocked_id)
-);
-create index if not exists user_blocks_blocked_idx on user_blocks(blocked_id);
 create table if not exists message_reports (
   id text primary key,
   message_id text not null references messages(id) on delete cascade,
@@ -52,6 +45,5 @@ create table if not exists message_settings (
 );
 alter table conversations enable row level security;
 alter table messages enable row level security;
-alter table user_blocks enable row level security;
 alter table message_reports enable row level security;
 alter table message_settings enable row level security;
