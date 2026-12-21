@@ -1,3 +1,5 @@
+import { currentCityId } from "@/lib/city";
+import { TORONTO_EATERIES } from "@/lib/toronto";
 import Link from "next/link";
 import FoodGuide, { type EatCard } from "@/components/FoodGuide";
 import GuideCards from "@/components/GuideCards";
@@ -38,12 +40,15 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
       </main>
     );
   }
+  const city = await currentCityId();
+  const list = city === "toronto" ? TORONTO_EATERIES : EATERIES;
   const board = await listBoard(u.id);
-  const saved = board.filter((b) => b.activityId?.startsWith("eat_")).map((b) => b.activityId!);
-  const tried = board.filter((b) => b.activityId?.startsWith("eat_") && b.state === "tried").map((b) => b.activityId!);
+  const isEat = (id?: string) => !!id && (id.startsWith("eat_") || id.startsWith("tor_eat_"));
+  const saved = board.filter((b) => isEat(b.activityId)).map((b) => b.activityId!);
+  const tried = board.filter((b) => isEat(b.activityId) && b.state === "tried").map((b) => b.activityId!);
   const photos = await sitePhotoMap();
   after(() => warmSitePhotos());
-  const places: EatCard[] = EATERIES.map((e) => ({
+  const places: EatCard[] = list.map((e) => ({
     id: e.id, name: e.name, kind: e.kind, cuisine: e.cuisine, area: e.area, address: e.address, lat: e.lat, lng: e.lng,
     website: e.website, hours: e.hours, chain: e.chain, diet: e.diet, patio: e.patio, photo: cuisinePhoto(e.cuisine),
     ...(e.website && photos.has(e.id) ? { sitePhoto: photos.get(e.id), siteLabel: siteLabel(e.website) } : {}),
@@ -60,7 +65,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
     <main className="page">
       <Nav admin={u.role === "admin"} name={u.name} />
       {tabs}
-      <FoodGuide places={places} saved={saved} tried={tried} cuisines={cuisines} />
+      <FoodGuide city={city} places={places} saved={saved} tried={tried} cuisines={cuisines} />
     </main>
   );
 }

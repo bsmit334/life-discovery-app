@@ -1,6 +1,5 @@
-// "Places for this" on an idea page: real London spots that help someone actually do it.
+// "Places for this" on an idea page: real spots in the city that help someone actually do it.
 import { km } from "./geo";
-import { EATERIES } from "./eateries";
 import { PHOTO_SPOTS } from "./guides/hobbies";
 import type { Activity } from "./types";
 
@@ -13,28 +12,28 @@ const TAG_CUISINE: Record<string, string[]> = {
 
 export interface PlaceLink { id: string; title: string; sub: string; photo?: string; distance?: number }
 
-export function placesFor(a: Activity, all: Activity[], max = 8): { heading: string; places: PlaceLink[] } | null {
+export function placesFor(a: Activity, all: Activity[], max = 8, cityName = "London"): { heading: string; places: PlaceLink[] } | null {
   const real = all.filter((x) => x.id !== a.id && x.lat != null && x.lng != null);
   const link = (x: Activity, d?: number): PlaceLink => ({ id: x.id, title: x.title, sub: [x.costText, x.address].filter(Boolean).join(" · "), photo: x.media.url, distance: d });
 
-  // Recipes: restaurants in London that serve this kind of food.
+  // Recipes: restaurants in the city that serve this kind of food.
   if (a.id.startsWith("gd_recipe-")) {
     const cuisines = new Set(a.tags.flatMap((t) => TAG_CUISINE[t] ?? []));
     if (!cuisines.size) return null;
-    const ids = new Set(EATERIES.filter((e) => cuisines.has(e.cuisine) && !e.chain).map((e) => e.id));
-    const places = real.filter((x) => ids.has(x.id)).slice(0, max).map((x) => link(x));
+    const wanted = [...cuisines].map((c) => c.toLowerCase());
+    const places = real.filter((x) => x.placeKind === "eatery" && x.tags.includes("local") && wanted.some((c) => x.tags.includes(c))).slice(0, max).map((x) => link(x));
     return places.length ? { heading: "Don't feel like cooking? Try it here", places } : null;
   }
   // Class guides: the London studios that teach that style.
   if (a.id.startsWith("gd_class-")) {
     const styles = new Set(a.tags);
     const places = real.filter((x) => x.placeKind === "gym" && x.tags.includes("classes") && x.tags.some((t) => styles.has(t) && t !== "classes")).slice(0, max).map((x) => link(x));
-    return places.length ? { heading: "Where to try it in London", places } : null;
+    return places.length ? { heading: `Where to try it in ${cityName}`, places } : null;
   }
   // Passion guides: independent cafés, garden centres, photo spots.
   if (a.id === "gd_hobby-coffee-crawl") {
     const places = real.filter((x) => x.placeKind === "eatery" && x.tags.includes("coffee") && x.tags.includes("local")).slice(0, max).map((x) => link(x));
-    return places.length ? { heading: "Independent cafés in London", places } : null;
+    return places.length ? { heading: `Independent cafés in ${cityName}`, places } : null;
   }
   if (a.id === "gd_hobby-houseplants") {
     const places = real.filter((x) => x.tags.includes("garden-centre")).slice(0, max).map((x) => link(x));
@@ -51,12 +50,12 @@ export function placesFor(a: Activity, all: Activity[], max = 8): { heading: str
     const shops = real.filter((x) => x.placeKind === "shop" && x.tags.includes("fashion"));
     const match = shops.filter((x) => x.tags.some((t) => want.has(t))).sort((p, q) => Number(p.tags.includes("chain")) - Number(q.tags.includes("chain")));
     const places = (match.length ? match : shops.filter((x) => x.tags.includes("local"))).slice(0, max).map((x) => link(x));
-    return places.length ? { heading: "Where to go in London", places } : null;
+    return places.length ? { heading: `Where to go in ${cityName}`, places } : null;
   }
   // Workouts: gyms, pools and rec centres.
   if (a.id.startsWith("gd_workout-") && !a.tags.includes("outdoors")) {
     const places = real.filter((x) => x.placeKind === "gym" || x.tags.includes("climbing") || x.tags.includes("bouldering")).slice(0, max).map((x) => link(x));
-    return places.length ? { heading: "Places to train in London", places } : null;
+    return places.length ? { heading: `Places to train in ${cityName}`, places } : null;
   }
   // Anything with a location: what's nearby (food first for games and trips, then other ideas).
   if (a.lat != null && a.lng != null) {
@@ -66,9 +65,9 @@ export function placesFor(a: Activity, all: Activity[], max = 8): { heading: str
     const places = [...other, ...food].sort((p, q) => p.d - q.d).map(({ x, d }) => link(x, d));
     return places.length ? { heading: "Nearby", places } : null;
   }
-  // Ideas without a place: real London spots in the same category with matching tags.
+  // Ideas without a place: real spots in the same category with matching tags.
   const tagged = real.filter((x) => x.category === a.category && x.placeKind !== "eatery" && x.placeKind !== "gym" && x.tags.some((t) => a.tags.includes(t)));
   const places = tagged.slice(0, max).map((x) => link(x));
-  const heading = a.id.startsWith("gd_trip-") ? "Can't wait? Day trips from London" : "Where to do this in London";
+  const heading = a.id.startsWith("gd_trip-") ? `Can't wait? Day trips from ${cityName}` : `Where to do this in ${cityName}`;
   return places.length ? { heading, places } : null;
 }

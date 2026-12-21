@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type * as Leaflet from "leaflet";
 import { call } from "@/lib/client";
-import { DOWNTOWN_LONDON, fmtKm, km, locate } from "@/lib/geo";
+import { fmtKm, km, locate } from "@/lib/geo";
+import type { City } from "@/lib/cities";
 import { CATEGORY_LABELS, type Activity, type PostView } from "@/lib/types";
 import Icon from "./Icon";
 
@@ -44,7 +45,8 @@ function postPoint(p: PostView, place: Activity, i: number, n: number) {
   return { lat: place.lat! + 0.0005 * Math.sin(ang), lng: place.lng! + 0.0007 * Math.cos(ang) };
 }
 
-export default function MapView({ places, posts, initialPlace, initialFilter }: { places: Activity[]; posts: PostView[]; initialPlace?: string; initialFilter?: string }) {
+export default function MapView({ city, places, posts, initialPlace, initialFilter }: { city: City; places: Activity[]; posts: PostView[]; initialPlace?: string; initialFilter?: string }) {
+  const DOWNTOWN = city.center;
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<Leaflet.Map | null>(null);
   const L = useRef<typeof Leaflet | null>(null);
@@ -56,7 +58,7 @@ export default function MapView({ places, posts, initialPlace, initialFilter }: 
   const [showPosts, setShowPosts] = useState(true);
   const [selected, setSelected] = useState<Activity | null>(null);
   const [me, setMe] = useState<{ lat: number; lng: number } | null>(null);
-  const [center, setCenter] = useState(DOWNTOWN_LONDON);
+  const [center, setCenter] = useState(DOWNTOWN);
   const [listOpen, setListOpen] = useState(false);
   const [toast, setToast] = useState("");
 
@@ -80,7 +82,7 @@ export default function MapView({ places, posts, initialPlace, initialFilter }: 
       const lib = await import("leaflet");
       if (cancelled || !el.current || map.current) return;
       L.current = lib;
-      const m = lib.map(el.current, { zoomControl: false, attributionControl: true }).setView([DOWNTOWN_LONDON.lat, DOWNTOWN_LONDON.lng], 13);
+      const m = lib.map(el.current, { zoomControl: false, attributionControl: true }).setView([DOWNTOWN.lat, DOWNTOWN.lng], city.zoom);
       // Free OpenStreetMap tiles (fine for a small pilot; switch to a hosted tile provider before a wide launch).
       lib.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
         maxZoom: 19,
@@ -171,9 +173,9 @@ export default function MapView({ places, posts, initialPlace, initialFilter }: 
     const here = await locate();
     const lib = L.current;
     if (!here || !lib || !map.current) {
-      setToast("Location is off, so we're showing downtown London.");
+      setToast(`Location is off, so we're showing ${city.centerLabel}.`);
       setTimeout(() => setToast(""), 2500);
-      map.current?.setView([DOWNTOWN_LONDON.lat, DOWNTOWN_LONDON.lng], 14);
+      map.current?.setView([DOWNTOWN.lat, DOWNTOWN.lng], 14);
       return;
     }
     setMe(here);

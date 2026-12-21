@@ -9,11 +9,14 @@
 // No social media, no paid services, and nothing behind a login.
 import crypto from "node:crypto";
 import { db } from "./db";
+import { CITIES } from "./cities";
 import { guessCategory, todayInLondon, upsertEvent, type CityEvent } from "./cityEvents";
 import type { Category } from "./types";
 
 const UA = "LivelyEventsBot/1.0 (+https://life-discovery-app.vercel.app)";
-const LONDON = { lat: 42.9849, lng: -81.2453 };
+// Sources whose id starts "src_tor_" are Toronto's: their events get "tor_" ids and Toronto's centre.
+const isToronto = (sourceId: string) => sourceId.startsWith("src_tor_");
+const centreFor = (sourceId: string) => CITIES[isToronto(sourceId) ? "toronto" : "london"].center;
 const HORIZON_DAYS = 180;
 
 export interface Source { id: string; name: string; kind: string; url: string; category?: string | null }
@@ -136,13 +139,13 @@ export function parseJsonLd(html: string, base: string): Draft[] {
 }
 
 // ---------- APIs ----------
-async function ticketmaster(): Promise<Draft[]> {
+async function ticketmaster(centre: { lat: number; lng: number }): Promise<Draft[]> {
   const key = process.env.TICKETMASTER_API_KEY;
   if (!key) throw new Error("Add TICKETMASTER_API_KEY in Vercel to turn this on (free key from developer.ticketmaster.com)");
   const end = new Date(Date.now() + HORIZON_DAYS * 86400e3).toISOString().replace(/\.\d+Z$/, "Z");
   const out: Draft[] = [];
   for (let page = 0; page < 3; page++) {
-    const url = `https://app.ticketmaster.com/discovery/v2/events.json?apikey=${encodeURIComponent(key)}&latlong=${LONDON.lat},${LONDON.lng}&radius=40&unit=km&countryCode=CA&size=200&page=${page}&sort=date,asc&endDateTime=${end}`;
+    const url = `https://app.ticketmaster.com/discovery/v2/events.json?apikey=${encodeURIComponent(key)}&latlong=${centre.lat},${centre.lng}&radius=${centre.lat > 43.3 ? 25 : 40}&unit=km&countryCode=CA&size=200&page=${page}&sort=date,asc&endDateTime=${end}`;
     const j = JSON.parse(await get(url, "application/json"));
     for (const e of j?._embedded?.events ?? []) {
       const v = e._embedded?.venues?.[0];
@@ -181,7 +184,7 @@ async function eventbrite(organizerId: string): Promise<Draft[]> {
 
 export async function fetchSource(s: Source): Promise<Draft[]> {
   switch (s.kind) {
-    case "ticketmaster": return ticketmaster();
+    case "ticketmaster": return ticketmaster(centreFor(s.id));
     case "eventbrite": return eventbrite(s.url);
     case "ics": return parseIcs(await get(s.url.replace(/^webcal:/i, "https:"), "text/calendar"));
     case "rss": return parseRss(await get(s.url, "application/rss+xml, application/atom+xml, text/xml"));
@@ -211,7 +214,7 @@ export async function refreshSources(onlyId?: string) {
         for (const x of drafts.slice(0, 500)) {
           const key = `${x.startsOn}|${normTitle(x.title)}`;
           const ev: CityEvent = {
-            id: "cev_" + crypto.createHash("sha1").update(`${s.id}|${x.externalId}`).digest("hex").slice(0, 16),
+            id: (isToronto(s.id) ? "tor_cev_" : "cev_") + crypto.createHash("sha1").update(`${s.id}|${x.externalId}`).digest("hex").slice(0, 16),
             kind: x.kind ?? "event", category: x.category ?? (s.category as Category) ?? guessCategory(`${x.title} ${x.summary ?? ""} ${x.venue ?? ""}`),
             tags: ["feed"], summary: x.summary ?? "", timeText: x.timeText ?? "", venue: x.venue ?? "", priceText: x.priceText ?? "",
             ...x, source: "feed", sourceId: s.id, verification: `From ${s.name}`, status: "published", createdAt: new Date().toISOString(),

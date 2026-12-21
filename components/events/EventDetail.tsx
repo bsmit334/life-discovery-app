@@ -15,6 +15,7 @@ const NOTE_KINDS: { id: NoteKind; label: string; hint: string }[] = [
 ];
 
 export default function EventDetail({ initial, notes: initialNotes, isMine, isAdmin }: { initial: CityEventView; notes: EventNote[]; isMine: boolean; isAdmin: boolean }) {
+  const cityFull = initial.id.startsWith("tor_") ? "Toronto, ON" : "London, ON";
   const router = useRouter();
   const [e, setE] = useState(initial);
   const [notes, setNotes] = useState(initialNotes);
@@ -54,7 +55,7 @@ export default function EventDetail({ initial, notes: initialNotes, isMine, isAd
     await call("/api/admin/city-events", { action: "status", eventId: e.id, status: e.status === "hidden" ? "published" : "hidden" });
     setE({ ...e, status: e.status === "hidden" ? "published" : "hidden" });
   }
-  const mapUrl = e.address || e.venue ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${e.address ?? e.venue}, London, ON`)}` : undefined;
+  const mapUrl = e.address || e.venue ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${e.address ?? e.venue}, ${cityFull}`)}` : undefined;
 
   return (
     <article className="panel stack">

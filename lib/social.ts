@@ -1,6 +1,7 @@
 // Social layer: public profiles (Instagram-style), photo/video posts, Reels feed,
 // follows, likes, account search and post reports. Life Boards stay private: saving
 // a post puts it on the saver's own board, which nobody else can see.
+import { citySql, DEFAULT_CITY, type CityId } from "./cities";
 import { db, newId, now, type Tx } from "./db";
 import { AppError, missingTable } from "./errors";
 import { notify } from "./notifications";
@@ -367,12 +368,12 @@ export async function postsForActivity(activityId: string, viewerId: string, lim
 }
 
 /** Everything the map shows: places with a location, and posts tagged at those places. */
-export async function mapData(viewerId: string) {
+export async function mapData(viewerId: string, city: CityId = DEFAULT_CITY) {
   const d = await db();
-  const places = (await d.query("select * from activities where status = 'published' and lat is not null and lng is not null")).map(toActivity);
+  const places = (await d.query(`select * from activities where status = 'published' and lat is not null and lng is not null and ${citySql(city)}`)).map(toActivity);
   const posts = (
     await d.query(
-      `${POST_VIEW_SQL} where p.status = 'published' and not p.archived and a.lat is not null order by p.created_at desc limit 300`,
+      `${POST_VIEW_SQL} where p.status = 'published' and not p.archived and a.lat is not null and ${citySql(city, "a.id")} order by p.created_at desc limit 300`,
       [viewerId],
     )
   ).map(toView);
@@ -380,10 +381,10 @@ export async function mapData(viewerId: string) {
 }
 
 /** Posts about similar things (same category or shared tags), for "Videos like this" on an idea page. */
-export async function relatedPosts(activity: { id: string; category: string; tags: string[] }, viewerId: string, limit = 12): Promise<PostView[]> {
+export async function relatedPosts(activity: { id: string; category: string; tags: string[] }, viewerId: string, limit = 12, city?: CityId): Promise<PostView[]> {
   const rows = await (await db()).query(
     `${POST_VIEW_SQL} where p.status = 'published' and not p.archived and (p.activity_id is null or p.activity_id <> $2)
-       and a.id is not null and (a.category = $3 or a.tags ?| $4::text[])
+       and a.id is not null and (a.category = $3 or a.tags ?| $4::text[])${city ? ` and ${citySql(city, "a.id")}` : ""}
      order by (p.media_kind = 'video') desc, (a.tags ?| $4::text[]) desc, p.created_at desc limit $5`,
     [viewerId, activity.id, activity.category, activity.tags.length ? activity.tags : ["-"], limit],
   );
