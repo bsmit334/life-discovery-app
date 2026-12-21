@@ -1,12 +1,14 @@
 import Link from "next/link";
 import Nav from "@/components/Nav";
 import StoryRow from "@/components/StoryRow";
-import { requirePageUser } from "@/lib/session";
+import { pageViewer } from "@/lib/session";
 import { currentCity } from "@/lib/city";
 import { unsplash } from "@/lib/photos";
 import { guideFor } from "@/lib/guides";
 import { BIZ_GROUPS, GROUPS, HUSTLES, RULES, SCAMS, SCAM_LINKS, localList, type GroupId } from "@/lib/hustles";
 import { outHref, outRel } from "@/lib/affiliate";
+import { memberSkills, ratingSummaries } from "@/lib/community";
+import { RatingBadge } from "@/components/Stars";
 
 export const dynamic = "force-dynamic";
 
@@ -31,7 +33,8 @@ function Cards({ items }: { items: Card[] }) {
 }
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ g?: string }> }) {
-  const u = await requirePageUser();
+  // Anyone can browse; saving or planning asks a signed-out visitor to sign up.
+  const { user: u } = await pageViewer();
   const city = await currentCity();
   const sp = await searchParams;
   const group = GROUPS.some((g) => g.id === sp.g) ? (sp.g as GroupId) : null;
@@ -48,10 +51,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ g
   const shown = group ? cards.filter((c) => c.group === group) : cards;
   const help = localList("business", city.id);
   const makers = localList("makers", city.id);
+  const skills = await memberSkills(city.id, 12);
+  const skillStars = await ratingSummaries(skills.map((s) => s.id));
 
   return (
     <main className="page">
-      <Nav admin={u.role === "admin"} name={u.name} />
+      <Nav admin={u?.role === "admin"} name={u?.name} guest={!u} />
       <StoryRow current="/hustles" />
       <section className="guide-hero" style={{ backgroundImage: `linear-gradient(180deg,rgba(0,0,0,.15),rgba(0,0,0,.7)),url(${unsplash("1526367790999-0150786686a2", 1400, 0.4)})` }}>
         <div>
@@ -68,6 +73,28 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ g
       {group && <p className="muted" style={{ margin: "-4px 0 12px" }}>{GROUPS.find((g) => g.id === group)!.blurb}</p>}
 
       <Cards items={shown} />
+
+      <section className="cblock">
+        <div className="row between">
+          <h2 style={{ margin: 0 }}>Skills members added</h2>
+          <Link href="/add?kind=skill" className="btn sm">Add a skill</Link>
+        </div>
+        {skills.length > 0 ? (
+          <div className="place-row" style={{ marginTop: 12 }}>
+            {skills.map((s) => (
+              <Link key={s.id} href={`/activity/${s.id}`} className="place-chip">
+                {s.media.url ? <img src={s.media.url} alt="" loading="lazy" /> : <span className="chip-fallback" style={{ background: s.media.gradient }} />}
+                <span>
+                  <b className="ellipsis">{s.title}</b>
+                  {skillStars[s.id] ? <RatingBadge {...skillStars[s.id]} size={12} /> : <span className="muted small ellipsis">{s.timeText}</span>}
+                </span>
+              </Link>
+            ))}
+          </div>
+        ) : (
+          <p className="muted small">Know something worth learning? Add it with how to start, and people can rate it once they've tried it.</p>
+        )}
+      </section>
 
       <section className="hs-band">
         <h2>Before you start: the Ontario basics</h2>

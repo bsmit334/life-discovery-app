@@ -51,7 +51,8 @@ export default async function Landing() {
   if (u) redirect(u.role === "admin" ? "/admin" : "/home");
   const published = await allPublished();
   // Real London places and guides first (their own photos where we have them), demo cards only to fill gaps.
-  const all = published.filter((a) => a.media.url || a.media.site);
+  // Real photos only: map tiles of a street made the first thing visitors see look broken.
+  const all = published.filter((a) => (a.media.url || a.media.site) && !a.media.mapTile);
   const seen = new Set<string>();
   const photos = [...all.filter((a) => !a.isDemo && a.placeKind !== "eatery"), ...all.filter((a) => a.isDemo)]
     .filter((a) => { const src = a.media.site?.image ?? a.media.url ?? ""; if (seen.has(src)) return false; seen.add(src); return true; })

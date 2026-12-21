@@ -10,14 +10,15 @@ import Nav from "@/components/Nav";
 import { cuisinePhoto, EATERIES } from "@/lib/eateries";
 import { after } from "next/server";
 import { sitePhotoMap, siteLabel, warmSitePhotos } from "@/lib/sitephoto";
-import { requirePageUser } from "@/lib/session";
+import { pageViewer } from "@/lib/session";
 import { listBoard } from "@/lib/services";
 import StoryRow from "@/components/StoryRow";
 
 export const dynamic = "force-dynamic";
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
-  const u = await requirePageUser({ next: "/food" });
+  // Anyone can browse; saving or planning asks a signed-out visitor to sign up.
+  const { user: u } = await pageViewer();
   const cook = (await searchParams).tab === "cook";
   const tabs = (
     <div className="tabs">
@@ -29,7 +30,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
     const recipes = (await allPublished()).filter((a) => a.id.startsWith("gd_recipe-"));
     return (
       <main className="page">
-        <Nav admin={u.role === "admin"} name={u.name} />
+        <Nav admin={u?.role === "admin"} name={u?.name} guest={!u} />
         <StoryRow current="/food" />
         <section className="guide-hero" style={{ backgroundImage: `linear-gradient(180deg,rgba(0,0,0,.15),rgba(0,0,0,.65)),url(${unsplash("1543352632-5a4b24e4d2a6", 1400, 0.4)})` }}>
           <div>
@@ -45,7 +46,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
   }
   const city = await currentCityId();
   const list = city === "toronto" ? TORONTO_EATERIES : EATERIES;
-  const board = await listBoard(u.id);
+  const board = u ? await listBoard(u.id) : [];
   const isEat = (id?: string) => !!id && (id.startsWith("eat_") || id.startsWith("tor_eat_"));
   const saved = board.filter((b) => isEat(b.activityId)).map((b) => b.activityId!);
   const tried = board.filter((b) => isEat(b.activityId) && b.state === "tried").map((b) => b.activityId!);
@@ -67,7 +68,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
   const cuisines = [...counts].filter(([c]) => !generic.has(c)).sort((a, b) => b[1] - a[1]).map(([name, count]) => ({ name, count, photo: cuisinePhoto(name) }));
   return (
     <main className="page">
-      <Nav admin={u.role === "admin"} name={u.name} />
+      <Nav admin={u?.role === "admin"} name={u?.name} guest={!u} />
       <StoryRow current="/food" />
       {tabs}
       <FoodGuide city={city} places={places} saved={saved} tried={tried} cuisines={cuisines} />

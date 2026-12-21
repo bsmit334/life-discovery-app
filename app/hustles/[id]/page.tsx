@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import Nav from "@/components/Nav";
 import Icon from "@/components/Icon";
 import HustlePlan from "@/components/hustles/HustlePlan";
-import { requirePageUser } from "@/lib/session";
+import { pageViewer } from "@/lib/session";
 import { currentCity } from "@/lib/city";
 import { unsplash } from "@/lib/photos";
 import { guideFor } from "@/lib/guides";
@@ -16,7 +16,8 @@ import StarterKit from "@/components/StarterKit";
 export const dynamic = "force-dynamic";
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
-  const u = await requirePageUser();
+  // Anyone can browse; saving or planning asks a signed-out visitor to sign up.
+  const { user: u } = await pageViewer();
   const { id } = await params;
   const h = hustleById(id);
   const life = h ? HUSTLE_LIFE[h.id] : undefined;
@@ -30,7 +31,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
 
   return (
     <main className="page">
-      <Nav admin={u.role === "admin"} name={u.name} />
+      <Nav admin={u?.role === "admin"} name={u?.name} guest={!u} />
       <div className="mid careers">
         <Link href={`/hustles?g=${h.group}`} className="icon-btn" aria-label="Back to side hustles" style={{ marginBottom: 8 }}><Icon name="back" /></Link>
 

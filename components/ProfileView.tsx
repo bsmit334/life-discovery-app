@@ -2,20 +2,57 @@
 import Link from "next/link";
 import { useState } from "react";
 import { call } from "@/lib/client";
+import { shareLink, shareMessage } from "@/lib/share";
 import type { PostView, Profile, ProfileLink } from "@/lib/types";
 import Avatar from "./Avatar";
 import Icon from "./Icon";
 import { filterCss, objectPosition, slidesOf } from "@/lib/postMedia";
+import type { SharedTile } from "@/lib/sharing";
+import Img from "./Img";
+import { REPORT_KINDS } from "@/lib/reportKinds";
 
-type Tab = "posts" | "videos" | "archive";
+type Tab = "posts" | "videos" | "archive" | "board";
+const STATE = { curious: "Curious", want_to_try: "Want to try", planning: "Planning", tried: "Tried", ongoing: "Ongoing" } as const;
 type Stats = { posts: number; followers: number; following: number };
 
 /** Instagram-style profile: header with counts, bio and buttons, then a 3-column grid. */
-export default function ProfileView({ profile, stats, isMe, isFollowing, posts, tab, links = [], disclosure = [], guest }: {
+export default function ProfileView({ profile, stats, isMe, isFollowing, posts, tab, board = null, boardVisibility, plans = [], blockedByMe = false, links = [], disclosure = [], guest }: {
   profile: Profile; stats: Stats; isMe: boolean; isFollowing: boolean; posts: PostView[]; tab: Tab;
+  board?: SharedTile[] | null; boardVisibility?: "private" | "friends" | "public"; plans?: { title: string; href: string; when: string }[]; blockedByMe?: boolean;
   /** Link in bio (creator and business pages). */ links?: ProfileLink[]; disclosure?: string[];
-  /** Not signed in: follow asks them to sign up, and follower lists stay closed. */ guest?: boolean;
+  /** Not signed in: follow and message ask them to sign up, and follower lists stay closed. */ guest?: boolean;
 }) {
+  const [menu, setMenu] = useState<null | "menu" | "report">(null);
+  const [blocked, setBlocked] = useState(blockedByMe);
+  const [reportKind, setReportKind] = useState("other");
+  const [reportText, setReportText] = useState("");
+  async function toggleBlock() {
+    const next = !blocked;
+    if (next && !confirmBlock) { setConfirmBlock(true); return; }
+    try {
+      await call(`/api/users/${profile.username}/block`, { block: next });
+      setBlocked(next);
+      if (next) { setFollowing(false); }
+      setMenu(null);
+      setConfirmBlock(false);
+      setToast(next ? "Blocked. They can't see your profile, plans or board." : "Unblocked");
+      setTimeout(() => setToast(""), 2400);
+    } catch (e) {
+      setToast((e as Error).message);
+    }
+  }
+  const [confirmBlock, setConfirmBlock] = useState(false);
+  async function sendReport() {
+    try {
+      await call(`/api/users/${profile.username}/report`, { kind: reportKind, reason: reportText });
+      setMenu(null);
+      setReportText("");
+      setToast("Thanks. Our team will look at it.");
+      setTimeout(() => setToast(""), 2400);
+    } catch (e) {
+      setToast((e as Error).message);
+    }
+  }
   const [following, setFollowing] = useState(isFollowing);
   const [followers, setFollowers] = useState(stats.followers);
   const [list, setList] = useState<null | { title: string; people: Profile[] | null }>(null);
@@ -40,16 +77,11 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, posts, 
   }
   async function share() {
     const url = `${location.origin}/u/${profile.username}`;
-    try {
-      if (navigator.share) await navigator.share({ url, title: `@${profile.username}` });
-      else {
-        await navigator.clipboard.writeText(url);
-        setToast("Profile link copied");
-        setTimeout(() => setToast(""), 1800);
-      }
-    } catch {
-      /* cancelled */
-    }
+    const result = await shareLink(url, `@${profile.username}`);
+    const msg = result === "copied" ? "Profile link copied" : shareMessage(result, url);
+    if (!msg) return;
+    setToast(msg);
+    setTimeout(() => setToast(""), result === "failed" ? 8000 : 1800);
   }
 
   const spots = profile.accountType === "person" ? [] : [...new Map(posts.filter((p) => p.activityId && p.activityTitle).map((p) => [p.activityId!, { id: p.activityId!, title: p.activityTitle! }])).values()].slice(0, 12);
@@ -57,6 +89,7 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, posts, 
   const tabs: { id: Tab; icon: string; label: string }[] = [
     { id: "posts", icon: "grid", label: "Posts" },
     { id: "videos", icon: "reels", label: "Reels" },
+    ...(board ? [{ id: "board" as Tab, icon: "board", label: "Life Board" }] : []),
     ...(isMe ? [{ id: "archive" as Tab, icon: "archive", label: "Archive" }] : []),
   ];
 
@@ -69,6 +102,7 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, posts, 
             <h1>{profile.username}</h1>
             {isMe && <Link href="/new" className="icon-btn" aria-label="New post"><Icon name="plus" size={24} /></Link>}
             {isMe && <Link href="/settings" className="icon-btn" aria-label="Settings"><Icon name="gear" size={22} /></Link>}
+            {!isMe && !guest && <button className="icon-btn" aria-label="More" onClick={() => setMenu("menu")}><Icon name="dots" size={22} /></button>}
           </div>
           <div className="profile-stats">
             <span><b>{stats.posts}</b> posts</span>
@@ -100,6 +134,12 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, posts, 
           </div>
         </div>
       )}
+      {plans.length > 0 && (
+        <div className="profile-plans">
+          <span className="muted small">Going out</span>
+          {plans.map((p) => <Link key={p.href + p.when} href={p.href} className="quick-chip">{p.title} · {p.when}</Link>)}
+        </div>
+      )}
       <div className="profile-buttons">
         {isMe ? (
           <>
@@ -108,12 +148,20 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, posts, 
             <Link href="/board" className="btn sm">Life Board</Link>
           </>
         ) : (
-          <>
-            {guest
-              ? <Link href={`/signup?next=${encodeURIComponent(`/u/${profile.username}`)}`} className="btn sm primary">Follow</Link>
-              : <button className={`btn sm ${following ? "" : "primary"}`} onClick={toggleFollow}>{following ? "Following" : "Follow"}</button>}
-            <button className="btn sm" onClick={share}>Share profile</button>
-          </>
+          guest ? (
+            <>
+              <Link href={`/signup?next=${encodeURIComponent(`/u/${profile.username}`)}`} className="btn sm primary">Follow</Link>
+              <button className="btn sm" onClick={share}>Share profile</button>
+            </>
+          ) : blocked ? (
+            <button className="btn sm" onClick={toggleBlock}>Unblock</button>
+          ) : (
+            <>
+              <button className={`btn sm ${following ? "" : "primary"}`} onClick={toggleFollow}>{following ? "Following" : "Follow"}</button>
+              <Link href={`/messages/${profile.username}`} className="btn sm">Message</Link>
+              <button className="btn sm" onClick={share}>Share profile</button>
+            </>
+          )
         )}
       </div>
 
@@ -126,7 +174,28 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, posts, 
       </nav>
       {tab === "archive" && <p className="muted small center" style={{ margin: "10px 0" }}>Only you can see archived posts.</p>}
 
-      {posts.length === 0 ? (
+      {tab === "board" && board ? (
+        <>
+          {isMe && (
+            <p className="muted small center" style={{ margin: "10px 0" }}>
+              {boardVisibility === "public" ? "Everyone can see this." : boardVisibility === "friends" ? "Your friends can see this." : "Only you can see this."} Titles and photos only, never your notes or goals.{" "}
+              <Link href="/settings#sharing" className="linkish">Change</Link>
+            </p>
+          )}
+          {board.length === 0 ? (
+            <p className="muted center" style={{ padding: "40px 16px" }}>Nothing on this board yet.</p>
+          ) : (
+            <div className="shared-collage">
+              {board.map((b) => (
+                <Link key={b.id} href={b.activity ? `/activity/${b.activity.id}` : "#"} className="shared-tile">
+                  {b.activity ? <Img media={b.activity.media} alt={b.title} /> : <div className="fallback tile-text"><span>{b.title}</span></div>}
+                  <span className="shared-cap"><b className="ellipsis">{b.title}</b><span>{STATE[b.state]}</span></span>
+                </Link>
+              ))}
+            </div>
+          )}
+        </>
+      ) : posts.length === 0 ? (
         <div className="center" style={{ padding: "48px 16px" }}>
           <div className="empty-ring"><Icon name={tab === "archive" ? "archive" : "camera"} size={34} /></div>
           <h2>{tab === "archive" ? "Nothing archived" : isMe ? "Share your first post" : "No posts yet"}</h2>
@@ -158,6 +227,44 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, posts, 
             {!list.people && <p className="muted">Loading…</p>}
             {list.people?.length === 0 && <p className="muted">Nobody yet.</p>}
             {list.people?.map((x) => <AccountRow key={x.id} p={x} />)}
+          </div>
+        </div>
+      )}
+      {menu && (
+        <div className="modal-back" onClick={() => { setMenu(null); setConfirmBlock(false); }}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            {menu === "menu" ? (
+              <div className="sheet-list">
+                {confirmBlock ? (
+                  <>
+                    <p className="muted small center" style={{ margin: "4px 12px 8px" }}>Block {profile.username}? You'll stop following each other, and neither of you will see the other's profile, posts, plans or board.</p>
+                    <button className="bad" onClick={toggleBlock}>Block</button>
+                  </>
+                ) : (
+                  <button className="bad" onClick={toggleBlock}>{blocked ? "Unblock" : "Block"}</button>
+                )}
+                <button className="bad" onClick={() => setMenu("report")}>Report</button>
+                <button onClick={share}>Share profile</button>
+                <button onClick={() => { setMenu(null); setConfirmBlock(false); }}>Cancel</button>
+              </div>
+            ) : (
+              <div className="stack">
+                <h2>Report {profile.username}</h2>
+                <div className="stack" style={{ gap: 6 }}>
+                  {Object.entries(REPORT_KINDS).map(([k, label]) => (
+                    <label key={k} className="row" style={{ gap: 8, fontWeight: 500 }}>
+                      <input type="radio" name="rk" checked={reportKind === k} onChange={() => setReportKind(k)} style={{ width: "auto" }} /> {label}
+                    </label>
+                  ))}
+                </div>
+                <textarea placeholder="Anything else we should know? (optional)" value={reportText} onChange={(e) => setReportText(e.target.value)} rows={3} />
+                <div className="row">
+                  <button className="btn danger" onClick={sendReport}>Send report</button>
+                  <button className="btn" onClick={() => setMenu(null)}>Cancel</button>
+                </div>
+                <p className="muted small" style={{ margin: 0 }}>They won't know who reported them. If you feel unsafe, you can also block them.</p>
+              </div>
+            )}
           </div>
         </div>
       )}

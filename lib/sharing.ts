@@ -1,0 +1,143 @@
+// Social sharing: who can see your Life Board, and the "Following" feed of what people you follow
+// are up to. Life Boards are private unless you choose otherwise. A shared board shows titles and
+// photos only: never notes, goals, your Journey or anything you wrote.
+import { db } from "./db";
+import { AppError, missingTable, notSwitchedOn } from "./errors";
+import { cityToday, mutualSql, notBlockedSql, nightLabel } from "./going";
+import { toActivity, toProfile } from "./repo";
+import { POST_VIEW_SQL, toView } from "./social";
+import type { Activity, BoardState, PostView, Profile } from "./types";
+
+export const BOARD_VISIBILITIES = ["private", "friends", "public"] as const;
+export type BoardVisibility = (typeof BOARD_VISIBILITIES)[number];
+export const BOARD_VISIBILITY_LABELS: Record<BoardVisibility, { label: string; hint: string }> = {
+  private: { label: "Only me", hint: "Your board stays private." },
+  friends: { label: "Friends", hint: "People you follow who follow you back can see it on your profile." },
+  public: { label: "Everyone", hint: "Any member can see it on your profile." },
+};
+const clean = (v: unknown): BoardVisibility => (BOARD_VISIBILITIES.includes(v as BoardVisibility) ? (v as BoardVisibility) : "private");
+
+const columnMissing = (e: unknown) => missingTable(e) || /column .* does not exist/i.test(String((e as Error)?.message));
+
+export async function getBoardVisibility(userId: string): Promise<{ available: boolean; visibility: BoardVisibility }> {
+  try {
+    const [r] = await (await db()).query("select board_visibility from users where id = $1", [userId]);
+    return { available: true, visibility: clean(r?.board_visibility) };
+  } catch (e) {
+    if (columnMissing(e)) return { available: false, visibility: "private" };
+    throw e;
+  }
+}
+
+export async function setBoardVisibility(userId: string, visibility: unknown): Promise<{ visibility: BoardVisibility }> {
+  if (!BOARD_VISIBILITIES.includes(visibility as BoardVisibility)) throw new AppError(400, "Pick who can see your board.");
+  try {
+    await (await db()).query("update users set board_visibility = $2 where id = $1", [userId, visibility]);
+  } catch (e) {
+    if (columnMissing(e)) throw notSwitchedOn();
+    throw e;
+  }
+  return { visibility: visibility as BoardVisibility };
+}
+
+/** SQL: may viewer $1 see the board of the user in column `owner` (with board_visibility in `vis`)? */
+const boardVisibleSql = (owner: string, vis: string) =>
+  `(${owner} = $1 or ($1 <> 'guest' and ${notBlockedSql("$1", owner)} and (${vis} = 'public' or (${vis} = 'friends' and ${mutualSql("$1", owner)}))))`;
+
+export interface SharedTile { id: string; title: string; state: BoardState; activity?: Activity; planDate?: string }
+
+/** Someone's Life Board as this viewer may see it, or null if it isn't shared with them. */
+export async function boardForViewer(ownerId: string, viewerId: string): Promise<SharedTile[] | null> {
+  try {
+    const d = await db();
+    const [ok] = await d.query(`select ${boardVisibleSql("u.id", "u.board_visibility")} as ok from users u where u.id = $2`, [viewerId, ownerId]);
+    if (!ok?.ok) return null;
+    const rows = await d.query(
+      `select a.*, b.id as b_id, b.title as b_title, b.state as b_state, b.plan_date as b_plan
+         from board_items b left join activities a on a.id = b.activity_id and a.status = 'published'
+        where b.user_id = $1 order by b.updated_at desc limit 120`,
+      [ownerId],
+    );
+    return rows.map((r) => ({ id: r.b_id, title: r.b_title, state: r.b_state, planDate: r.b_plan ?? undefined, activity: r.id ? toActivity(r) : undefined }));
+  } catch (e) {
+    if (columnMissing(e)) return null;
+    throw e;
+  }
+}
+
+// ---------- Following feed ----------
+
+export type FeedItem =
+  | { kind: "post"; at: string; user: Profile; post: PostView }
+  | { kind: "going"; at: string; user: Profile; title: string; href: string; night: string; nightText: string; activity?: Activity; image?: string }
+  | { kind: "board"; at: string; user: Profile; title: string; href: string; state: BoardState; activity: Activity };
+
+const personFrom = (r: Record<string, any>) =>
+  toProfile({ id: r.u_id, username: r.u_username, name: r.u_name, avatar_url: r.u_avatar_url, account_type: r.u_account_type, is_demo: r.u_is_demo, bio: "", website: null });
+const USER_COLS = "u.id as u_id, u.username as u_username, u.name as u_name, u.avatar_url as u_avatar_url, u.account_type as u_account_type, u.is_demo as u_is_demo";
+const iso = (v: unknown) => new Date(v as string).toISOString();
+const dateStr = (v: unknown) => (v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10));
+
+/** What people you follow are up to: new posts, nights out they've shared with you, and board saves (if their board is shared with you). */
+export async function followingFeed(viewerId: string, limit = 60): Promise<{ available: boolean; following: number; items: FeedItem[] }> {
+  const d = await db();
+  const [{ n: following }] = await d.query("select count(*)::int as n from follows where follower_id = $1", [viewerId]);
+  const since = new Date(Date.now() - 30 * 86400000).toISOString();
+  const today = cityToday();
+  const posts = (await d.query(
+    `${POST_VIEW_SQL}
+      join follows f on f.follower_id = $1 and f.followee_id = p.user_id
+     where p.status = 'published' and not p.archived and p.created_at >= $2 and ${notBlockedSql("$1", "p.user_id")}
+     order by p.created_at desc limit 40`,
+    [viewerId, since],
+  )).map(toView);
+  const items: FeedItem[] = posts.map((p) => ({ kind: "post", at: p.createdAt, user: p.author, post: p }));
+  try {
+    const plans = await d.query(
+      `select a.*, np.night as np_night, np.created_at as np_at, ${USER_COLS}
+         from night_plans np join follows f on f.follower_id = $1 and f.followee_id = np.user_id
+         join users u on u.id = np.user_id join activities a on a.id = np.activity_id and a.status = 'published'
+        where np.night >= $2 and np.visibility <> 'private' and ${notBlockedSql("$1", "np.user_id")}
+          and (np.visibility = 'public' or ${mutualSql("$1", "np.user_id")})
+        order by np.created_at desc limit 40`,
+      [viewerId, today],
+    );
+    for (const r of plans) {
+      const a = toActivity(r);
+      items.push({ kind: "going", at: iso(r.np_at), user: personFrom(r), title: a.title, href: `/activity/${a.id}`, night: dateStr(r.np_night), nightText: nightLabel(dateStr(r.np_night), today), activity: a });
+    }
+    const evs = await d.query(
+      `select e.id as e_id, e.title as e_title, e.starts_on, e.image_url, r.created_at as r_at, ${USER_COLS}
+         from city_event_rsvps r join follows f on f.follower_id = $1 and f.followee_id = r.user_id
+         join users u on u.id = r.user_id join city_events e on e.id = r.event_id and e.status = 'published'
+        where r.state = 'going' and coalesce(e.ends_on, e.starts_on) >= $2 and r.visibility <> 'private' and ${notBlockedSql("$1", "r.user_id")}
+          and (r.visibility = 'public' or ${mutualSql("$1", "r.user_id")})
+        order by r.created_at desc limit 40`,
+      [viewerId, today],
+    );
+    for (const r of evs) {
+      const night = dateStr(r.starts_on) < today ? today : dateStr(r.starts_on);
+      items.push({ kind: "going", at: iso(r.r_at), user: personFrom(r), title: r.e_title, href: `/events/${r.e_id}`, night, nightText: nightLabel(night, today), image: r.image_url ?? undefined });
+    }
+    const saves = await d.query(
+      `select a.*, b.state as b_state, b.updated_at as b_at, ${USER_COLS}
+         from board_items b join follows f on f.follower_id = $1 and f.followee_id = b.user_id
+         join users u on u.id = b.user_id join activities a on a.id = b.activity_id and a.status = 'published'
+        where b.updated_at >= $2 and ${boardVisibleSql("u.id", "u.board_visibility")}
+        order by b.updated_at desc limit 40`,
+      [viewerId, since],
+    );
+    for (const r of saves) {
+      const a = toActivity(r);
+      items.push({ kind: "board", at: iso(r.b_at), user: personFrom(r), title: a.title, href: `/activity/${a.id}`, state: r.b_state, activity: a });
+    }
+  } catch (e) {
+    if (!columnMissing(e)) throw e;
+    return { available: false, following, items: items.slice(0, limit) };
+  }
+  // Saying you're going already puts it on your board as "planning": show that once, as the night out.
+  const goingKeys = new Set(items.filter((i) => i.kind === "going").map((i) => `${i.user.id} ${i.href}`));
+  const shown = items.filter((i) => !(i.kind === "board" && i.state === "planning" && goingKeys.has(`${i.user.id} ${i.href}`)));
+  shown.sort((x, y) => y.at.localeCompare(x.at));
+  return { available: true, following, items: shown.slice(0, limit) };
+}

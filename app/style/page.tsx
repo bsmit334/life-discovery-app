@@ -3,7 +3,7 @@ import Link from "next/link";
 import Nav from "@/components/Nav";
 import GuideCards from "@/components/GuideCards";
 import OutLink from "@/components/OutLink";
-import { requirePageUser } from "@/lib/session";
+import { pageViewer } from "@/lib/session";
 import { currentCity } from "@/lib/city";
 import { allPublished } from "@/lib/services";
 import { warmSitePhotos } from "@/lib/sitephoto";
@@ -39,7 +39,8 @@ function ShopGrid({ items }: { items: Activity[] }) {
 }
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
-  const u = await requirePageUser();
+  // Anyone can browse; saving or planning asks a signed-out visitor to sign up.
+  const { user: u } = await pageViewer();
   after(() => warmSitePhotos());
   const sp = await searchParams;
   const tab = TABS.some((t) => t.id === sp.tab) ? sp.tab! : "ideas";
@@ -56,7 +57,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
   const brandsGuide = "gd_style-canadian-brands";
   return (
     <main className="page">
-      <Nav admin={u.role === "admin"} name={u.name} />
+      <Nav admin={u?.role === "admin"} name={u?.name} guest={!u} />
       <StoryRow current="/style" />
       <section className="guide-hero" style={{ backgroundImage: `linear-gradient(180deg,rgba(0,0,0,.15),rgba(0,0,0,.65)),url(${unsplash("1445205170230-053b83016050", 1400, 0.4)})` }}>
         <div>

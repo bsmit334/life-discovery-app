@@ -27,6 +27,7 @@ import { removeObject } from "./storage";
 import { exportPlansAndGoals } from "./plans";
 import { exportTrust } from "./trust";
 import { exportTogether } from "./friends";
+import { exportMessages } from "./messages";
 export { AppError };
 
 const SESSION_DAYS = 30;
@@ -144,7 +145,10 @@ export async function getFeed(userId: string, city: CityId = DEFAULT_CITY) {
     feedHistory(userId),
   ]);
   const day = new Date().toISOString().slice(0, 10);
-  return buildFeed({ activities: feedPool(activities, userId + day), prefs, feedback, board, ...history, seed: userId + day });
+  // Score freshness against the start of the day, so the order holds steady between loads
+  // (and pages) instead of reshuffling near-ties every millisecond.
+  const nowMs = Date.parse(day);
+  return buildFeed({ activities: feedPool(activities, userId + day), prefs, feedback, board, ...history, seed: userId + day, nowMs });
 }
 
 /** Teach the recommender from an implicit signal (opened, saved, planned, tapped a link). */
@@ -411,6 +415,10 @@ export async function exportMyData(userId: string) {
     boardStyle: (await getBoardStyle(userId)).style,
     journeyPhotos: Object.values((await listJourneyPhotos(userId)).photos).flat(),
     ...(await exportTogether(userId)),
+    ...(await exportMessages(userId)),
+    goingOut: await (await import("./going")).exportGoing(userId),
+    ratings: (await q("activity_ratings")).map((r) => ({ activityId: r.activity_id, stars: r.stars, text: r.text, at: r.updated_at })),
+    added: (await d.query("select id, title, status, created_at from activities where submitted_by = $1 and business_id is null", [userId])),
     activityLog: await q("events").then((rows) => rows.map((r) => ({ type: r.type, activityId: r.activity_id, slot: r.slot, at: r.created_at }))).catch(() => []),
   };
 }

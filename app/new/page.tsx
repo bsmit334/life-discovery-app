@@ -1,4 +1,5 @@
 import { currentCityId } from "@/lib/city";
+import Link from "next/link";
 import Nav from "@/components/Nav";
 import NewPost from "@/components/NewPost";
 import { requirePageUser } from "@/lib/session";
@@ -15,6 +16,7 @@ export default async function Page() {
     <main className="page">
       <Nav admin={u.role === "admin"} name={u.name} />
       <div className="mid">
+        <p className="muted small" style={{ margin: "0 0 10px" }}>Want to add something else? <Link href="/add" className="linkish">Add a place, activity or skill</Link> or <Link href="/events/new" className="linkish">post an event</Link>.</p>
         <NewPost ideas={ideas} username={await ensureUsername(u.id)} name={u.name} enabled={storageMode() !== "off"} />
       </div>
     </main>

@@ -3,7 +3,7 @@ import { after } from "next/server";
 import { warmSitePhotos } from "@/lib/sitephoto";
 import Nav from "@/components/Nav";
 import TravelGuide, { type BigTripCard, type TripCard } from "@/components/TravelGuide";
-import { requirePageUser } from "@/lib/session";
+import { pageViewer } from "@/lib/session";
 import { allPublished, listBoard } from "@/lib/services";
 import { tripMeta } from "@/lib/trips";
 import { BIG_TRIPS } from "@/lib/guides/travel";
@@ -12,9 +12,10 @@ import StoryRow from "@/components/StoryRow";
 export const dynamic = "force-dynamic";
 
 export default async function Page() {
-  const u = await requirePageUser({ next: "/travel" });
+  // Anyone can browse; saving or planning asks a signed-out visitor to sign up.
+  const { user: u } = await pageViewer();
   after(() => warmSitePhotos());
-  const [all, board] = await Promise.all([allPublished(await currentCityId()), listBoard(u.id)]);
+  const [all, board] = await Promise.all([allPublished(await currentCityId()), (u ? listBoard(u.id) : Promise.resolve([]))]);
   const byId = new Map(all.map((a) => [a.id, a]));
   const trips: TripCard[] = all.flatMap((a) => {
     const m = a.placeKind === "trip" ? tripMeta(a.id) : undefined;
@@ -26,7 +27,7 @@ export default async function Page() {
   const plans = board.filter((b) => b.planDate).map((b) => ({ ...b, photo: b.activityId ? byId.get(b.activityId)?.media.url : undefined }));
   return (
     <main className="page">
-      <Nav admin={u.role === "admin"} name={u.name} />
+      <Nav admin={u?.role === "admin"} name={u?.name} guest={!u} />
       <StoryRow current="/travel" />
       <TravelGuide city={await currentCityId()} trips={trips} bigTrips={bigTrips} plans={plans} />
     </main>

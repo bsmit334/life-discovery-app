@@ -12,6 +12,7 @@ import { eventPhoto } from "@/lib/eventPhoto";
 import { warmEventImages } from "@/lib/eventImages";
 import { allPublished } from "@/lib/services";
 import { pageViewer } from "@/lib/session";
+import { eventGoing } from "@/lib/going";
 
 export const dynamic = "force-dynamic";
 
@@ -21,10 +22,11 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const e = await getEvent(id, viewer);
   if (!e) notFound();
   const city = e.id.startsWith(TORONTO_PREFIX) ? "toronto" : "london";
-  const [notes, places, upcoming] = await Promise.all([
+  const [notes, places, upcoming, going] = await Promise.all([
     eventNotes(e.id, viewer),
     allPublished(),
     listEvents(viewer, { city, category: e.category, limit: 60 }).catch(() => []),
+    eventGoing(e.id, viewer),
   ]);
   const used = new Set<string>();
   const photo = eventPhoto(e, places, used);
@@ -39,7 +41,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       <Nav admin={u?.role === "admin"} name={u?.name} guest={!u} />
       <div className="mid">
         <Link href="/events" className="icon-btn" aria-label="Back" style={{ marginBottom: 8 }}><Icon name="back" /></Link>
-        <EventDetail initial={e} photo={photo} related={related} sameVenue={sameVenue.length > 0} notes={notes} isMine={!!u && e.submittedBy === u.id} isAdmin={u?.role === "admin"} referral={!!e.url && activePrograms().includes(programFor(e.url)?.id as never)} />
+        <EventDetail going={going} initial={e} photo={photo} related={related} sameVenue={sameVenue.length > 0} notes={notes} isMine={!!u && e.submittedBy === u.id} isAdmin={u?.role === "admin"} referral={!!e.url && activePrograms().includes(programFor(e.url)?.id as never)} />
       </div>
     </main>
   );

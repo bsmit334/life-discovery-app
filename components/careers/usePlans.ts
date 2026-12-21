@@ -31,7 +31,10 @@ export function usePlans() {
     (async () => {
       const local = readLocal();
       try {
-        const r = await call<{ available: boolean; plans: Record<string, Plan> }>("/api/career-plans", undefined, "GET");
+        // Plain fetch: a signed-out visitor browsing careers keeps plans on this device
+        // instead of being sent to sign up the moment the page opens.
+        const res = await fetch("/api/career-plans");
+        const r: { available?: boolean; plans: Record<string, Plan> } = res.ok ? await res.json() : { available: false, plans: {} };
         if (r.available) {
           remote.current = true;
           const merged = { ...r.plans };

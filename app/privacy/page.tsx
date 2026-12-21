@@ -28,6 +28,7 @@ export default function Page() {
           <tr><td>Interests and answers you give during set-up, plus your taps (Interested, Want to try, Not for me, saves, plans)</td><td>To recommend things you'll like, and sometimes something new.</td></tr>
           <tr><td>Life Board items, plans, goals, career plans, reflections and notes</td><td>So you can keep track of what you want to try and what you've done.</td></tr>
           <tr><td>Profile details, photos and videos you post, follows, likes, event RSVPs and event notes</td><td>To run the social features. These are visible to other members, and public for Creator and Business accounts.</td></tr>
+          <tr><td>Direct messages you send and receive, who you block, and messages you report</td><td>To deliver your messages. Only you and the person you're talking to can read a chat. Curators see a message only if someone in the chat reports it. Deleting your account deletes your messages.</td></tr>
           <tr><td>In-app activity (which ideas you saw, opened, saved or tried)</td><td>To improve recommendations and to measure, in totals, whether the pilot helps people try new things. We do not record IP addresses, device details, location or what you type in search.</td></tr>
           <tr><td>Pilot survey answers</td><td>To understand whether Lively is useful. Admins see totals and comments without your name.</td></tr>
           <tr><td>Reports you make about content</td><td>To keep the community safe.</td></tr>

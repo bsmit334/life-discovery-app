@@ -4,9 +4,10 @@ import Nav from "@/components/Nav";
 import ProfileView from "@/components/ProfileView";
 import { GUEST_ID, loginUrl, pageViewer } from "@/lib/session";
 import { getProfile, profilePosts } from "@/lib/social";
-import { hasPublicPage, recordPageVisit } from "@/lib/creators";
+import { getEarningIds, hasPublicPage, recordPageVisit } from "@/lib/creators";
 import { creatorDisclosure } from "@/lib/creatorEarn";
-import { getEarningIds } from "@/lib/creators";
+import { boardForViewer, getBoardVisibility } from "@/lib/sharing";
+import { cityToday, nightLabel, visiblePlansOf } from "@/lib/going";
 
 export const dynamic = "force-dynamic";
 
@@ -37,15 +38,25 @@ export default async function Page({ params, searchParams }: Props) {
   const data = await getProfile(decodeURIComponent(username), viewerId);
   if (!data) notFound();
   if (!u && !hasPublicPage(data.profile)) redirect(loginUrl(path));
-  const tab = sp.tab === "videos" ? "videos" : sp.tab === "archive" && data.isMe ? "archive" : "posts";
+  // Visitors who aren't signed in see posts and links only: boards and plans stay for members.
+  const [board, plans, vis] = u
+    ? await Promise.all([
+      boardForViewer(data.profile.id, u.id),
+      visiblePlansOf(data.profile.id, u.id),
+      data.isMe ? getBoardVisibility(u.id) : Promise.resolve(null),
+    ])
+    : [null, [], null];
+  const tab = sp.tab === "videos" ? "videos" : sp.tab === "archive" && data.isMe ? "archive" : sp.tab === "board" && board ? "board" : "posts";
   if (tab === "posts") await recordPageVisit("profile", data.profile.id, data.profile.id, u?.id ?? null);
-  const posts = await profilePosts(data.profile.username, viewerId, tab);
+  const today = cityToday();
   const links = hasPublicPage(data.profile) ? data.profile.links ?? [] : [];
   const disclosure = data.profile.accountType === "creator" ? creatorDisclosure(data.profile.username, links.map((l) => l.url), await getEarningIds(data.profile.id)) : [];
   return (
     <main className="page">
       <Nav admin={u?.role === "admin"} name={u?.name} guest={!u} />
-      <ProfileView {...data} tab={tab} posts={posts} links={links} disclosure={disclosure} guest={!u} />
+      <ProfileView {...data} tab={tab} posts={tab === "board" ? [] : await profilePosts(data.profile.username, viewerId, tab)}
+        board={board} boardVisibility={vis?.visibility} plans={plans.map((p) => ({ ...p, when: nightLabel(p.night, today) }))}
+        links={links} disclosure={disclosure} guest={!u} />
     </main>
   );
 }
