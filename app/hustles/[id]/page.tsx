@@ -10,6 +10,7 @@ import { guideFor } from "@/lib/guides";
 import { HUSTLES, RULES, activityId, groupById, hustleById, hustleRoadmap, localFor, planId } from "@/lib/hustles";
 import { outHref, outRel } from "@/lib/affiliate";
 import ReferralLinks from "@/components/ReferralLinks";
+import StarterKit from "@/components/StarterKit";
 
 export const dynamic = "force-dynamic";
 
@@ -67,6 +68,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
             {h.resources.map((l) => <a key={l.url} className="link" href={outHref(l.url, { src: "hustle" })} target="_blank" rel={outRel(l.url)}>{l.label} ↗</a>)}
           </div>
           <ReferralLinks src="hustle" title="Learn it online" queries={{ courses: h.title }} />
+          <StarterKit src="hustle-kit" item={{ title: h.title, tags: h.tags }} />
         </section>
 
         {local.length > 0 && (

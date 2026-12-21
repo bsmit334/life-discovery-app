@@ -152,7 +152,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           <section className="cblock">
             <h2>Skills to build</h2>
             <div className="cchips">{c.skills.map((s) => <span key={s} className="chip static">{s}</span>)}</div>
-            <ReferralLinks src="career" title="Learn it online" queries={{ courses: c.title }} />
+            <ReferralLinks src="career" title="Learn it online" queries={{ courses: c.title, books: c.title }} />
           </section>
           <section className="cblock">
             <h2>Where it can lead</h2>
