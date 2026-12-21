@@ -10,6 +10,8 @@ import { storageMode } from "@/lib/storage";
 import RemindersForm from "@/components/RemindersForm";
 import { getReminderSettings } from "@/lib/notifications";
 import { emailConfigured } from "@/lib/email";
+import MessageSettings from "@/components/messages/MessageSettings";
+import { blockedAccounts, getMessageSettings } from "@/lib/messages";
 
 export const dynamic = "force-dynamic";
 
@@ -35,6 +37,7 @@ export default async function Page() {
         <p className="muted center">Your feed uses these answers plus your Interested / Want to try / Not for me taps. It never locks you into a type: about 1 in 4 ideas is deliberately something different.</p>
         <PreferencesForm initial={await getPreferences(u.id)} mode="edit" />
         <RemindersForm initial={reminders} available={available} emailReady={emailConfigured()} />
+        <MessageSettings initial={{ ...(await getMessageSettings(u.id)), blocked: await blockedAccounts(u.id) }} />
         <div className="panel">
           <h2>Make content?</h2>
           <p className="muted">Local creators and everyday people: see how your posts are doing (views, saves, plans) and which places you've featured.</p>

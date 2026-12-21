@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { call } from "@/lib/client";
 import Avatar from "./Avatar";
+import Icon from "./Icon";
+import SendTo from "./messages/SendTo";
 import Img from "./Img";
 import FriendPicker from "./FriendPicker";
 import InviteLink from "./InviteLink";
@@ -20,6 +22,8 @@ export default function PlanView({ initial, me, code, activity }: { initial: Gro
   const [inviting, setInviting] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
   const [editing, setEditing] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [toast, setToast] = useState("");
   const [draft, setDraft] = useState({ planDate: p.planDate ?? "", timeText: p.timeText, note: p.note });
   const isOwner = p.members.some((m) => m.isOwner && m.username === me);
   const going = p.members.filter((m) => m.status === "in");
@@ -69,12 +73,18 @@ export default function PlanView({ initial, me, code, activity }: { initial: Gro
           <h2>Who's in</h2>
           <div className="who">
             {p.members.map((m) => (
-              <Link key={m.username} href={`/u/${m.username}`} className="who-row">
-                <Avatar p={m} size={40} />
-                <span style={{ flex: 1, minWidth: 0 }}><b className="ellipsis">{m.name}</b><span className="muted small">@{m.username}{m.isOwner ? " · made the plan" : ""}</span></span>
-                <span className={`status-tag ${m.status}`}>{LABEL[m.status]}</span>
-              </Link>
+              <div key={m.username} className="row" style={{ flexWrap: "nowrap", gap: 4 }}>
+                <Link href={`/u/${m.username}`} className="who-row" style={{ flex: 1, minWidth: 0 }}>
+                  <Avatar p={m} size={40} />
+                  <span style={{ flex: 1, minWidth: 0 }}><b className="ellipsis">{m.name}</b><span className="muted small">@{m.username}{m.isOwner ? " · made the plan" : ""}</span></span>
+                  <span className={`status-tag ${m.status}`}>{LABEL[m.status]}</span>
+                </Link>
+                {m.username !== me
+                  ? <Link href={`/messages/${m.username}`} className="icon-btn" aria-label={`Message ${m.name}`} title="Message"><Icon name="chat" size={22} /></Link>
+                  : <span style={{ width: 40, flexShrink: 0 }} />}
+              </div>
             ))}
+            {<button className="btn sm" style={{ marginTop: 8 }} onClick={() => setSending(true)}>Send this plan in a message</button>}
           </div>
         </div>
       )}
@@ -121,6 +131,8 @@ export default function PlanView({ initial, me, code, activity }: { initial: Gro
           )}
         </div>
       )}
+      {sending && <SendTo share={{ kind: "plan", id: p.id }} onClose={() => setSending(false)} onDone={(m) => { setToast(m); setTimeout(() => setToast(""), 2000); }} />}
+      {toast && <div className="toast">{toast}</div>}
     </div>
   );
 }

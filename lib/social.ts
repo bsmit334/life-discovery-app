@@ -7,6 +7,7 @@ import { citySql, DEFAULT_CITY, type CityId } from "./cities";
 import { db, newId, now, type Tx } from "./db";
 import { AppError, missingTable } from "./errors";
 import { notify } from "./notifications";
+import { isBlockedEitherWay } from "./messages";
 import { cleanAspect, cleanFormat, cleanFraming, MAX_SLIDES, type Slide } from "./postMedia";
 import { REPORT_KINDS, type ReportKind } from "./reportKinds";
 export { REPORT_KINDS, type ReportKind };
@@ -128,6 +129,7 @@ export async function setFollow(userId: string, username: string, follow: boolea
   const row = await profileRow(d, username);
   if (!row) throw new AppError(404, "Account not found.");
   if (row.id === userId) throw new AppError(400, "You can't follow yourself.");
+  if (follow && (await isBlockedEitherWay(d, userId, row.id))) throw new AppError(403, "You can't follow this account.");
   if (follow) await d.query("insert into follows (follower_id, followee_id) values ($1,$2) on conflict do nothing", [userId, row.id]);
   else await d.query("delete from follows where follower_id = $1 and followee_id = $2", [userId, row.id]);
   const [{ n }] = await d.query("select count(*)::int as n from follows where followee_id = $1", [row.id]);

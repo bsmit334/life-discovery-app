@@ -9,6 +9,8 @@ import { adminAnalytics } from "@/lib/analytics";
 import { requirePageUser } from "@/lib/session";
 import { adminOverview } from "@/lib/services";
 import { adminPostReports } from "@/lib/social";
+import MessageReportsPanel from "@/components/messages/MessageReportsPanel";
+import { adminMessageReports } from "@/lib/messages";
 import ClaimsPanel from "@/components/ClaimsPanel";
 import { adminClaims } from "@/lib/business";
 import RevenuePanel from "@/components/RevenuePanel";
@@ -32,6 +34,7 @@ export default async function Page() {
         <AnalyticsPanel initial={await adminAnalytics(u.id)} />
         <SitePhotosPanel initial={await adminSitePhotos(u.id).catch(() => null)} />
         <EventsAdmin initial={await adminEvents(u.id).catch(() => null)} />
+        <MessageReportsPanel initial={await adminMessageReports(u.id)} />
         <AdminPanel initial={{ ...(await adminOverview(u.id)), postReports: await adminPostReports(u.id) }} />
       </div>
     </main>

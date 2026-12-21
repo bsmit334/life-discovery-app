@@ -27,6 +27,7 @@ import { removeObject } from "./storage";
 import { exportPlansAndGoals } from "./plans";
 import { exportTrust } from "./trust";
 import { exportTogether } from "./friends";
+import { exportMessages } from "./messages";
 export { AppError };
 
 const SESSION_DAYS = 30;
@@ -411,6 +412,7 @@ export async function exportMyData(userId: string) {
     boardStyle: (await getBoardStyle(userId)).style,
     journeyPhotos: Object.values((await listJourneyPhotos(userId)).photos).flat(),
     ...(await exportTogether(userId)),
+    ...(await exportMessages(userId)),
     activityLog: await q("events").then((rows) => rows.map((r) => ({ type: r.type, activityId: r.activity_id, slot: r.slot, at: r.created_at }))).catch(() => []),
   };
 }
