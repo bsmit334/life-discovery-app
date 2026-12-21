@@ -27,6 +27,7 @@ import { removeObject } from "./storage";
 import { exportPlansAndGoals } from "./plans";
 import { exportTrust } from "./trust";
 import { exportTogether } from "./friends";
+import { exportMessages } from "./messages";
 export { AppError };
 
 const SESSION_DAYS = 30;
@@ -414,6 +415,7 @@ export async function exportMyData(userId: string) {
     boardStyle: (await getBoardStyle(userId)).style,
     journeyPhotos: Object.values((await listJourneyPhotos(userId)).photos).flat(),
     ...(await exportTogether(userId)),
+    ...(await exportMessages(userId)),
     goingOut: await (await import("./going")).exportGoing(userId),
     ratings: (await q("activity_ratings")).map((r) => ({ activityId: r.activity_id, stars: r.stars, text: r.text, at: r.updated_at })),
     added: (await d.query("select id, title, status, created_at from activities where submitted_by = $1 and business_id is null", [userId])),

@@ -132,6 +132,7 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, posts, 
           ) : (
             <>
               <button className={`btn sm ${following ? "" : "primary"}`} onClick={toggleFollow}>{following ? "Following" : "Follow"}</button>
+              <Link href={`/messages/${profile.username}`} className="btn sm">Message</Link>
               <button className="btn sm" onClick={share}>Share profile</button>
             </>
           )

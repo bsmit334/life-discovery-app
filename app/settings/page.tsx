@@ -10,6 +10,8 @@ import { storageMode } from "@/lib/storage";
 import RemindersForm from "@/components/RemindersForm";
 import { getReminderSettings } from "@/lib/notifications";
 import { emailConfigured } from "@/lib/email";
+import MessageSettings from "@/components/messages/MessageSettings";
+import { getMessageSettings } from "@/lib/messages";
 import SharingSettings from "@/components/SharingSettings";
 import { getBoardVisibility } from "@/lib/sharing";
 import { listBlocked } from "@/lib/blocks";
@@ -40,6 +42,7 @@ export default async function Page() {
         <PreferencesForm initial={await getPreferences(u.id)} mode="edit" />
         <SharingSettings initial={boardVis.visibility} available={boardVis.available} blocked={blocked} username={own.username} />
         <RemindersForm initial={reminders} available={available} emailReady={emailConfigured()} />
+        <MessageSettings initial={await getMessageSettings(u.id)} />
         <div className="panel">
           <h2>Make content?</h2>
           <p className="muted">Local creators and everyday people: see how your posts are doing (views, saves, plans) and which places you've featured.</p>

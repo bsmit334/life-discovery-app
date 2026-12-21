@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { call } from "@/lib/client";
 import { useFeedback } from "./useFeedback";
 import Icon from "./Icon";
+import SendTo from "./messages/SendTo";
 
 /**
  * One Save button, the same as on the cards: it puts the idea on the Life Board ("Want to try").
@@ -17,6 +18,7 @@ export default function ActionBar({ activityId, onBoard }: { activityId: string;
   const [reporting, setReporting] = useState(false);
   const [reason, setReason] = useState("");
   const [sent, setSent] = useState(false);
+  const [sending, setSending] = useState(false);
   const d = done[activityId] ?? (onBoard ? "want_to_try" : undefined);
   const saved = d === "want_to_try";
 
@@ -27,6 +29,7 @@ export default function ActionBar({ activityId, onBoard }: { activityId: string;
           <Icon name={saved ? "bookmarked" : "bookmark"} size={18} /> {saved ? "Saved to your Life Board" : "Save to your Life Board"}
         </button>
         {saved && <Link href="/board" className="btn">View board</Link>}
+        <button className="btn" onClick={() => setSending(true)} aria-label="Send to a friend"><Icon name="share" size={18} /> Send</button>
       </div>
       <div className="minor-actions">
         <button className={d === "interested" ? "on" : ""} disabled={d === "interested"} onClick={() => act(activityId, "interested")}>
@@ -57,6 +60,7 @@ export default function ActionBar({ activityId, onBoard }: { activityId: string;
           </div>
         </div>
       )}
+      {sending && <SendTo share={{ kind: "activity", id: activityId }} link={`/activity/${activityId}`} onClose={() => setSending(false)} onDone={flash} />}
       <Toast />
     </>
   );
