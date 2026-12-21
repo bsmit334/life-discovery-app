@@ -15,8 +15,14 @@
   --bad: #c8233c;
   --radius: 16px;
   --radius-lg: 28px;
-  --nav-h: 64px;
-  --top-h: 72px;
+  /* Notch and home-bar space. These are 0 in a normal browser tab and only grow when Lively runs
+     full screen from the Home Screen (viewport-fit=cover), so bars and pages clear the notch. */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --nav-h: calc(64px + var(--safe-bottom));
+  --top-h: calc(72px + var(--safe-top));
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; background: var(--bg); color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; }
@@ -73,7 +79,7 @@ label { display: block; font-size: 13px; font-weight: 600; margin: 0 0 6px 4px; 
 hr.sep { border: 0; border-top: 1px solid var(--line); margin: 20px 0; }
 
 /* top bar */
-.topbar { position: fixed; top: 0; left: 0; right: 0; height: var(--top-h); background: #fff; z-index: 60; display: flex; align-items: center; gap: 8px; padding: 0 12px; }
+.topbar { position: fixed; top: 0; left: 0; right: 0; height: var(--top-h); background: #fff; z-index: 60; display: flex; align-items: center; gap: 8px; padding: var(--safe-top) calc(12px + var(--safe-right)) 0 calc(12px + var(--safe-left)); }
 .logo { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 .logo img { height: 40px; width: auto; }
 .logo .full { display: none; height: 38px; }
@@ -103,13 +109,13 @@ hr.sep { border: 0; border-top: 1px solid var(--line); margin: 20px 0; }
 .avatar.lg { width: 96px; height: 96px; font-size: 36px; }
 
 /* bottom nav (mobile) */
-.bottomnav { position: fixed; bottom: 0; left: 0; right: 0; height: var(--nav-h); background: #fff; border-top: 1px solid var(--line); display: flex; z-index: 60; }
+.bottomnav { position: fixed; bottom: 0; left: 0; right: 0; height: var(--nav-h); background: #fff; border-top: 1px solid var(--line); display: flex; z-index: 60; padding: 0 var(--safe-right) var(--safe-bottom) var(--safe-left); }
 .bottomnav a { flex: 1; display: flex; align-items: center; justify-content: center; color: var(--muted); }
 .bottomnav a.active { color: var(--ink); }
 @media (min-width: 800px) {
   .bottomnav { display: none; }
   .top-links { display: flex; }
-  .topbar { padding: 0 20px; gap: 12px; }
+  .topbar { padding: var(--safe-top) calc(20px + var(--safe-right)) 0 calc(20px + var(--safe-left)); gap: 12px; }
 }
 
 /* masonry grid */
@@ -180,7 +186,7 @@ hr.sep { border: 0; border-top: 1px solid var(--line); margin: 20px 0; }
 
 /* modal sheet */
 .modal-back { position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 90; display: flex; align-items: flex-end; justify-content: center; }
-.modal { background: #fff; width: 100%; max-width: 560px; border-radius: 28px 28px 0 0; padding: 24px 20px 32px; max-height: 92dvh; overflow: auto; }
+.modal { background: #fff; width: 100%; max-width: 560px; border-radius: 28px 28px 0 0; padding: 24px 20px calc(32px + var(--safe-bottom)); max-height: 92dvh; overflow: auto; }
 @media (min-width: 700px) { .modal-back { align-items: center; } .modal { border-radius: 28px; } }
 .stars button { font-size: 30px; background: none; border: 0; cursor: pointer; padding: 2px; color: var(--accent); }
 .toast { position: fixed; bottom: calc(var(--nav-h) + 16px); left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 14px 20px; border-radius: 999px; font-size: 14px; font-weight: 600; z-index: 100; box-shadow: 0 6px 24px rgba(0,0,0,.2); white-space: nowrap; }
@@ -763,7 +769,7 @@ h3 { font-size: 15px; }
 .city-menu button:hover, .city-menu button.on { background: var(--soft); }
 /* legal pages, landing and footer */
 .legal { min-height: 100dvh; background: #fff; }
-.legal-top { padding: 16px 20px; border-bottom: 1px solid var(--line); }
+.legal-top { padding: calc(16px + var(--safe-top)) 20px 16px; border-bottom: 1px solid var(--line); }
 .legal-top img { height: 34px; width: auto; display: block; }
 .legal article { padding: 28px 20px 40px; line-height: 1.6; font-size: 15px; }
 .legal article h1 { font-size: 28px; margin: 0 0 4px; }
@@ -1473,6 +1479,28 @@ h3 { font-size: 15px; }
 .dm-request { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-top: 1px solid var(--line); flex-shrink: 0; }
 /* Phones: the top bar holds create, friends, messages and notifications; search lives on Explore (bottom bar). */
 @media (max-width: 519px) { .topbar .search { display: none; } .topbar .city-switch { margin-right: auto; } }
+
+/* Home Screen app: no rubber-band bounce past the page edges, no grey flash when tapping links. */
+@media (display-mode: standalone) {
+  html, body { overscroll-behavior-y: none; }
+  body { -webkit-tap-highlight-color: transparent; }
+}
+/* Fixed surfaces inside safe areas: landing and legal pages have no bars of their own. */
+.landing-copy { padding-top: calc(32px + var(--safe-top)); }
+.landing-nav { padding-top: calc(14px + var(--safe-top)); }
+
+/* "Add Lively to your Home Screen" tip */
+.install-tip { position: fixed; left: calc(12px + var(--safe-left)); right: calc(12px + var(--safe-right)); bottom: calc(var(--nav-h) + 12px); z-index: 80; display: flex; gap: 12px; align-items: flex-start; background: #fff; border-radius: 20px; box-shadow: 0 8px 32px rgba(0,0,0,.18); padding: 14px 40px 14px 14px; max-width: 480px; margin: 0 auto; animation: install-in .25s ease-out; }
+.install-tip.no-nav { bottom: calc(12px + var(--safe-bottom)); }
+@keyframes install-in { from { transform: translateY(16px); opacity: 0; } to { transform: none; opacity: 1; } }
+.install-icon { width: 48px; height: 48px; border-radius: 12px; flex-shrink: 0; }
+.install-body { min-width: 0; font-size: 14px; }
+.install-body p { margin: 4px 0 0; color: var(--ink-2); font-size: 14px; }
+.install-steps { margin: 6px 0 0; padding-left: 20px; color: var(--ink-2); line-height: 1.5; font-size: 14px; }
+.install-steps li + li { margin-top: 4px; }
+.install-x { position: absolute; top: 8px; right: 8px; width: 32px; height: 32px; border: 0; border-radius: 50%; background: transparent; color: var(--muted); display: grid; place-items: center; cursor: pointer; }
+.install-x:hover { background: var(--soft); }
+@media (min-width: 800px) { .install-tip { bottom: 24px; } }
 /* link in bio (creator and business pages) */
 .bio-links { display: flex; flex-direction: column; gap: 8px; padding: 0 4px 12px; max-width: 520px; }
 .bio-link { display: block; text-align: center; padding: 11px 14px; border: 1px solid var(--line); border-radius: 12px; font-weight: 600; font-size: 14px; background: #fff; }

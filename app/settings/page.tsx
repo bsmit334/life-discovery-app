@@ -15,6 +15,7 @@ import { getMessageSettings } from "@/lib/messages";
 import SharingSettings from "@/components/SharingSettings";
 import { getBoardVisibility } from "@/lib/sharing";
 import { listBlocked } from "@/lib/blocks";
+import { GetAppPanel } from "@/components/InstallTip";
 import CommunitySettings from "@/components/CommunitySettings";
 import { getCommunity } from "@/lib/growth";
 
@@ -47,6 +48,7 @@ export default async function Page() {
         <SharingSettings initial={boardVis.visibility} available={boardVis.available} blocked={blocked} username={own.username} />
         <RemindersForm initial={reminders} available={available} emailReady={emailConfigured()} />
         <MessageSettings initial={await getMessageSettings(u.id)} />
+        <GetAppPanel />
         <div className="panel">
           <h2>Make content?</h2>
           <p className="muted">Local creators and everyday people: see how your posts are doing (views, saves, plans) and which places you've featured.</p>
