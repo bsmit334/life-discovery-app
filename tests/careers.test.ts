@@ -66,3 +66,15 @@ describe("career content", () => {
     }
   });
 });
+
+import { CAREER_PHOTOS, FIELD_PHOTOS } from "@/lib/careers/photos";
+describe("career photos", () => {
+  it("only names careers and fields that exist, with Unsplash-style ids", () => {
+    for (const [id, ph] of Object.entries(CAREER_PHOTOS)) {
+      expect(CAREERS.some((c) => c.id === id), id).toBe(true);
+      expect(ph).toMatch(/^\d{10,13}-[0-9a-f]{12}$/);
+    }
+    for (const id of Object.keys(FIELD_PHOTOS)) expect(FIELDS.some((f) => f.id === id), id).toBe(true);
+    expect(Object.keys(CAREER_PHOTOS).length).toBeGreaterThanOrEqual(45);
+  });
+});

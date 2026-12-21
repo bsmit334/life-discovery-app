@@ -43,7 +43,7 @@ export interface User {
   username?: string;
 }
 
-export type AccountType = "person" | "business";
+export type AccountType = "person" | "creator" | "business";
 
 /** What anyone signed in can see about an account. */
 export interface Profile {
@@ -69,6 +69,7 @@ export interface Post {
   status: "published" | "hidden";
   isDemo: boolean;
   createdAt: string;
+  sponsored?: boolean; // "Paid partnership": the poster was paid or gifted something
 }
 
 export interface PostView extends Post {

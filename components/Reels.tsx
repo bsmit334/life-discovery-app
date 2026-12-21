@@ -35,6 +35,18 @@ export default function Reels({ posts, meId }: { posts: PostView[]; meId: string
     });
   }, [active, items.length]);
 
+  // Count a view once a post has been on screen for 2 seconds (totals only, for the creator).
+  const viewed = useRef(new Set<string>());
+  useEffect(() => {
+    const p = items[active];
+    if (!p || p.author.id === meId || viewed.current.has(p.id)) return;
+    const t = setTimeout(() => {
+      viewed.current.add(p.id);
+      fetch(`/api/posts/${p.id}/view`, { method: "POST" }).catch(() => {});
+    }, 2000);
+    return () => clearTimeout(t);
+  }, [active, items, meId]);
+
   useEffect(() => {
     // Arrow keys on desktop.
     const onKey = (e: KeyboardEvent) => {
@@ -118,6 +130,7 @@ export default function Reels({ posts, meId }: { posts: PostView[]; meId: string
                   </Link>
                   {p.author.id !== meId && <FollowChip username={p.author.username} />}
                 </div>
+                {p.sponsored && <span className="paid-tag">Paid partnership</span>}
                 <Caption text={p.caption} />
                 {p.activityId && p.activityTitle && (
                   <Link href={`/activity/${p.activityId}`} className="reel-idea">Try it: {p.activityTitle} ›</Link>

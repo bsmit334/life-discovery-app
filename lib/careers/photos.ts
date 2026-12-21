@@ -1,0 +1,68 @@
+// Photos for the career explorer, from Unsplash (free to use under the Unsplash License,
+// https://unsplash.com/license). Each id was checked to load and to show the right kind of work (Dec 21, 2026).
+// Careers without a matching photo yet (police, firefighter, paramedic, Armed Forces) fall back to the field's colour.
+import { unsplash } from "../photos";
+
+export const FIELD_PHOTOS: Record<string, string> = {
+  "tech": "1498050108023-c5249f4df085",
+  "trades": "1621905252507-b35492cc74b4",
+  "health": "1532938911079-1b06ac7ceec7",
+  "business": "1521791136064-7986c2920216",
+  "education": "1524178232363-1fb2b075b655",
+  "creative": "1626785774573-4b799315345d",
+  "hospitality": "1556909114-f6e7ad7d3136",
+  "transport": "1519003722824-194d4455a60c",
+  "engineering": "1581091226825-a6a2a5aee158",
+};
+
+export const CAREER_PHOTOS: Record<string, string> = {
+  "software-developer": "1517694712202-14dd9538aa97",
+  "it-support": "1518770660439-4636190af475",
+  "cybersecurity-analyst": "1550751827-4bd374c3f58b",
+  "data-analyst": "1551288049-bebda4e38f71",
+  "ux-designer": "1558655146-9f40138edfeb",
+  "digital-marketer": "1560472354-b33ff0c44a43",
+  "electrician": "1621905251189-08b45d6a269e",
+  "plumber": "1585704032915-c3400ca199e7",
+  "hvac-technician": "1607472586893-edb57bdc0e39",
+  "carpenter": "1504148455328-c376907d081c",
+  "auto-service-tech": "1487754180451-c456f719a1fc",
+  "welder": "1504917595217-d4dc5ebe6122",
+  "millwright": "1513828583688-c52646db42da",
+  "registered-nurse": "1622253692010-333f2da6031d",
+  "practical-nurse": "1584432810601-6c7f27d2362b",
+  "psw": "1576765608535-5f04d1e3f289",
+  "dental-hygienist": "1606811971618-4486d14f3f99",
+  "pharmacy-technician": "1587854692152-cbe660dbde88",
+  "accountant": "1554224155-6726b3ff858f",
+  "financial-advisor": "1567427017947-545c5f8d16ad",
+  "hr-specialist": "1551836022-d5d88e9218df",
+  "project-manager": "1542744173-8e7e53415bb0",
+  "real-estate-agent": "1560518883-ce09059eeffa",
+  "paralegal": "1450101499163-c8848c66ca85",
+  "lawyer": "1589829545856-d10d557cf95f",
+  "teacher": "1509062522246-3755977927d7",
+  "ece": "1516627145497-ae6968895b74",
+  "social-worker": "1582213782179-e0d53f98f2ca",
+  "graphic-designer": "1561070791-2526d30994b5",
+  "video-creator": "1574717024653-61fd2cf4d44d",
+  "photographer": "1516035069371-29a1b244cc32",
+  "cook-chef": "1577219491135-ce391730fb2c",
+  "hairstylist": "1560066984-138dadb4c035",
+  "truck-driver": "1601584115197-04ecc0da31d7",
+  "supply-chain": "1586528116311-ad8dd3c8310d",
+  "engineer": "1581092160562-40aa08e78837",
+  "engineering-technologist": "1558618666-fcd25c85cd64",
+  "physician": "1559839734-2b71ea197ec2",
+  "dentist": "1629909613654-28e377c37b09",
+  "pharmacist": "1527613426441-4da17471b66d",
+  "physiotherapist": "1571019613454-1cb2f99b2d8b",
+  "mental-health": "1584515933487-779824d29309",
+  "investment-banker": "1486406146926-c627a92ad1ab",
+  "management-consultant": "1517048676732-d65bc937f952",
+  "architect": "1503387762-592deb58ef4e",
+  "pilot": "1569154941061-e231b4725ef1",
+};
+
+export const careerPhoto = (id: string, w = 600, ratio = 0.55) => (CAREER_PHOTOS[id] ? unsplash(CAREER_PHOTOS[id], w, ratio) : null);
+export const fieldPhoto = (id: string, w = 400, ratio = 0.75) => (FIELD_PHOTOS[id] ? unsplash(FIELD_PHOTOS[id], w, ratio) : null);

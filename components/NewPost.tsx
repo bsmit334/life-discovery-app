@@ -12,6 +12,8 @@ export default function NewPost({ ideas, username, enabled }: { ideas: { id: str
   const [caption, setCaption] = useState("");
   const [idea, setIdea] = useState("");
   const [rights, setRights] = useState(false);
+  const [sponsored, setSponsored] = useState(false);
+  const [placeQ, setPlaceQ] = useState("");
   const [progress, setProgress] = useState<number | null>(null);
   const [err, setErr] = useState("");
 
@@ -32,7 +34,7 @@ export default function NewPost({ ideas, username, enabled }: { ideas: { id: str
     try {
       setProgress(0);
       const up = await uploadFile(file, setProgress);
-      const post = await call<{ id: string }>("/api/posts", { path: up.path, caption, activityId: idea || undefined });
+      const post = await call<{ id: string }>("/api/posts", { path: up.path, caption, activityId: idea || undefined, rightsConfirmed: rights, sponsored });
       router.push(`/p/${post.id}`);
       router.refresh();
     } catch (e) {
@@ -65,15 +67,33 @@ export default function NewPost({ ideas, username, enabled }: { ideas: { id: str
           <textarea value={caption} onChange={(e) => setCaption(e.target.value)} maxLength={2200} placeholder="What is this? Where? Would you recommend it to a first-timer?" />
         </div>
         <div className="field">
-          <label>Link it to an idea (optional)</label>
-          <select value={idea} onChange={(e) => setIdea(e.target.value)}>
-            <option value="">None</option>
-            {ideas.map((i) => <option key={i.id} value={i.id}>{i.title}</option>)}
-          </select>
+          <label>Tag the place or idea (optional)</label>
+          {idea ? (
+            <div className="row" style={{ flexWrap: "nowrap" }}>
+              <span className="chip" style={{ flex: 1 }}>{ideas.find((i) => i.id === idea)?.title}</span>
+              <button className="btn sm" onClick={() => setIdea("")}>Change</button>
+            </div>
+          ) : (
+            <>
+              <input placeholder="Search places and ideas, e.g. Covent Garden Market" value={placeQ} onChange={(e) => setPlaceQ(e.target.value)} />
+              {placeQ.trim().length >= 2 && (
+                <div className="stack" style={{ marginTop: 6 }}>
+                  {ideas.filter((i) => i.title.toLowerCase().includes(placeQ.trim().toLowerCase())).slice(0, 8).map((i) => (
+                    <button key={i.id} className="btn sm block" style={{ justifyContent: "flex-start" }} onClick={() => { setIdea(i.id); setPlaceQ(""); }}>{i.title}</button>
+                  ))}
+                </div>
+              )}
+              <p className="muted small" style={{ margin: "6px 0 0 4px" }}>Tagged posts show on that place's page, so people can see what it's really like.</p>
+            </>
+          )}
         </div>
         <label className="row" style={{ flexWrap: "nowrap", fontWeight: 400, alignItems: "flex-start" }}>
+          <input type="checkbox" checked={sponsored} onChange={(e) => setSponsored(e.target.checked)} style={{ width: 20, marginTop: 2 }} />
+          <span className="small">Paid partnership: I was paid, gifted something or got a discount for this. We'll label it, as Canadian advertising rules require.</span>
+        </label>
+        <label className="row" style={{ flexWrap: "nowrap", fontWeight: 400, alignItems: "flex-start" }}>
           <input type="checkbox" checked={rights} onChange={(e) => setRights(e.target.checked)} style={{ width: 20, marginTop: 2 }} />
-          <span className="small">I made this or have permission to post it, and anyone shown is OK with it being shared.</span>
+          <span className="small">I made this or have permission to post it, including any music or audio, and anyone shown is OK with it being shared.</span>
         </label>
         {err && <p className="error">{err}</p>}
         <button className="btn primary block" disabled={!file || !rights || progress !== null} onClick={share}>

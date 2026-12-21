@@ -454,5 +454,6 @@ export async function exportTogether(userId: string) {
     listingClaims: await q("select activity_id, business_name, role_title, contact_email, phone, note, status, created_at from listing_claims where user_id = $1"),
     deals: await q("select activity_id, title, detail, url, ends_on, created_at from business_deals where user_id = $1"),
     firstCards: await q("select id, label, show_name, tried_on, created_at from first_cards where user_id = $1"),
+    postsViewed: await q("select post_id, day from post_views where viewer_id = $1"),
   };
 }

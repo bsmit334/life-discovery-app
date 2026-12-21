@@ -19,6 +19,7 @@ export function ListingPanel({ activity, stats, deals: initialDeals, clips: init
   const [err, setErr] = useState("");
   const [progress, setProgress] = useState<number | null>(null);
   const [caption, setCaption] = useState("");
+  const [rights, setRights] = useState(false);
   const today = new Date().toISOString().slice(0, 10);
 
   async function addDeal() {
@@ -39,7 +40,7 @@ export function ListingPanel({ activity, stats, deals: initialDeals, clips: init
     try {
       setProgress(0);
       const up = await uploadFile(file, setProgress);
-      const p = await call<{ id: string; mediaKind: "image" | "video"; mediaUrl: string }>("/api/posts", { path: up.path, caption, activityId: activity.id });
+      const p = await call<{ id: string; mediaKind: "image" | "video"; mediaUrl: string }>("/api/posts", { path: up.path, caption, activityId: activity.id, rightsConfirmed: rights });
       setClips([{ id: p.id, kind: p.mediaKind, url: p.mediaUrl }, ...clips]);
       setCaption("");
     } catch (e) {
@@ -104,11 +105,15 @@ export function ListingPanel({ activity, stats, deals: initialDeals, clips: init
         {uploads ? (
           <div className="stack">
             <input placeholder="Caption (optional)" value={caption} onChange={(e) => setCaption(e.target.value)} />
-            <label className="btn dark" style={{ margin: 0, alignSelf: "flex-start" }}>
-              {progress === null ? "Upload a clip or photo" : `Uploading ${progress}%`}
-              <input type="file" accept="image/*,video/*" hidden disabled={progress !== null} onChange={(e) => upload(e.target.files?.[0])} />
+            <label className="row" style={{ fontWeight: 400, flexWrap: "nowrap", alignItems: "flex-start", margin: 0 }}>
+              <input type="checkbox" style={{ width: "auto" }} checked={rights} onChange={(e) => setRights(e.target.checked)} />
+              <span className="small">We made this or have permission to use it, including any music, and anyone shown agreed.</span>
             </label>
-            <p className="muted small" style={{ margin: 0 }}>Only upload clips you made or have permission to use. Up to 50 MB.</p>
+            <label className="btn dark" style={{ margin: 0, alignSelf: "flex-start", opacity: rights ? 1 : 0.5 }}>
+              {progress === null ? "Upload a clip or photo" : `Uploading ${progress}%`}
+              <input type="file" accept="image/*,video/*" hidden disabled={progress !== null || !rights} onChange={(e) => upload(e.target.files?.[0])} />
+            </label>
+            <p className="muted small" style={{ margin: 0 }}>Up to 50 MB.</p>
           </div>
         ) : (
           <p className="notice">Uploads switch on once the site's storage keys are added.</p>
