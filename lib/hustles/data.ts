@@ -20,6 +20,15 @@ const P = {
   baking: "1509440159596-0249088772ff",
   delivery: "1526367790999-0150786686a2",
   moving: "1600518464441-9154a4dea21b",
+  dj: "1470225620780-dba8ba36b745",
+  studio: "1598488035139-bdbb2231ce04",
+  camera: "1516035069371-29a1b244cc32",
+  swim: "1530549387789-4c1017266635",
+  cleaning: "1581578731548-c64695cc6952",
+  apartment: "1522708323590-d24dbb6b0267",
+  candles: "1602874801007-bd458bb1b8b6",
+  ai: "1677442136019-21780ecad995",
+  templates: "1586281380349-632531db7ed4",
 };
 export const HUSTLE_PHOTO_IDS = P;
 
@@ -557,5 +566,292 @@ export const HUSTLES: Hustle[] = [
       { label: "Kijiji services", url: "https://www.kijiji.ca" },
     ],
     local: ["makers"], rules: ["insurance", "tax"], related: ["gd_biz-junk-removal"],
+  },
+  {
+    id: "dj", title: "DJ house parties and small events", group: "create", kind: "hustle", photo: P.dj,
+    summary: "Learn to mix on free software, build a few sets, and play friends' parties before small paid gigs: birthdays, club nights, school and work events.",
+    tags: ["music", "nightlife", "events", "creative"], startup: "$0 to practise; $300–1,000 for a used controller and speakers", earn: "House parties often $100–300; weddings pay more but need experience and gear", firstDollar: "2–6 months", time: "Practice on weeknights, gigs on weekends", tier: 2, social: "social",
+    reality: [
+      "Gear costs add up fast once you play out: speakers, mic, lights, cables, backups.",
+      "Most early gigs come from friends and people who saw you play, not from ads.",
+      "Venues usually handle music licensing for public events, but check before you run your own ticketed night.",
+      "Late nights and lifting speakers: it's physical work, not just playing songs.",
+    ],
+    phases: [
+      { title: "Learn to mix", blurb: "Free software, any laptop.", steps: [
+        { title: "Install free DJ software: Serato DJ Lite or rekordbox", link: { label: "Serato DJ Lite (free)", url: "https://serato.com/dj/lite" } },
+        { title: "Practise beatmatching and smooth transitions 3 nights a week" },
+        { title: "Record a 30-minute mix and listen back for rough transitions" },
+      ] },
+      { title: "Play for people", blurb: "Real crowds teach you the most.", steps: [
+        { title: "DJ a friend's party for free and watch what makes people dance" },
+        { title: "Make 3 sets for different crowds: chill, party, wedding-safe" },
+        { title: "Post a short clip of a mix with the crowd in it" },
+      ] },
+      { title: "Get paid gigs", blurb: "Small and steady.", steps: [
+        { title: "Set prices for a 3-hour party with and without your own speakers" },
+        { title: "Ask a local bar or café about a weeknight slot" },
+        { title: "Write a simple agreement: hours, price, deposit, what you bring" },
+      ] },
+    ],
+    resources: [
+      { label: "Serato DJ Lite (free)", url: "https://serato.com/dj/lite" },
+      { label: "rekordbox (free)", url: "https://rekordbox.com" },
+    ],
+    local: ["studios"], rules: ["tax", "insurance"],
+  },
+  {
+    id: "music-production", title: "Make beats and produce music", group: "create", kind: "skill", photo: P.studio,
+    summary: "Start producing on a free app, finish one track a week, and learn to mix. Selling beats and royalties come later and are usually small at first.",
+    tags: ["music", "creative", "audio", "learning"], startup: "$0 (free apps); $100–300 for headphones and a small keyboard", earn: "A skill first. Selling beats online usually brings little at the start", firstDollar: "6+ months, if ever", time: "A few hours a week", tier: 0, social: "solo",
+    reality: [
+      "Finishing tracks matters more than gear. Aim for many small finished songs.",
+      "Beat stores and streaming pay very little per play. Most income comes from working directly with artists.",
+      "Use only samples you have the rights to. Free sample packs say what you're allowed to do.",
+      "If your music gets played or streamed, register it so you can collect royalties.",
+    ],
+    phases: [
+      { title: "Make your first beat", blurb: "One loop, then a full track.", steps: [
+        { title: "Start in a free app: BandLab in your browser, or GarageBand on a Mac", link: { label: "BandLab (free)", url: "https://www.bandlab.com" } },
+        { title: "Recreate a beat you like to learn drums, bass and melody" },
+        { title: "Finish one 2-minute track this week, even if it's rough" },
+      ] },
+      { title: "Get better, faster", blurb: "Weekly habit.", steps: [
+        { title: "Finish one track a week for 8 weeks" },
+        { title: "Book a free library recording studio to record vocals or instruments" },
+        { title: "Ask 3 people for honest feedback on your best two tracks" },
+      ] },
+      { title: "Share and collect", blurb: "Small audience, real rights.", steps: [
+        { title: "Release your best tracks or work with a local artist" },
+        { title: "Register your songs to collect royalties", link: { label: "SOCAN (music royalties in Canada)", url: "https://www.socan.com" } },
+      ] },
+    ],
+    resources: [
+      { label: "BandLab (free, browser)", url: "https://www.bandlab.com" },
+      { label: "Ableton Live (has a free trial)", url: "https://www.ableton.com" },
+      { label: "SOCAN: royalties for songwriters", url: "https://www.socan.com" },
+    ],
+    local: ["studios"], rules: ["tax"],
+  },
+  {
+    id: "stock-photography", title: "Sell your photos as stock", group: "create", kind: "hustle", photo: P.camera,
+    summary: "Upload photos to stock sites where businesses license them. Good practice for photographers, but think of it as a slow trickle, not a paycheque.",
+    tags: ["photography", "online", "creative", "passive"], startup: "$0 if you have a camera or good phone", earn: "Cents to a few dollars per download; most portfolios earn very little in year one", firstDollar: "1–3 months", time: "A few hours a week", tier: 0, social: "solo",
+    reality: [
+      "There are hundreds of millions of stock photos. Generic pictures rarely sell.",
+      "Photos showing real local places, everyday Canadian life and specific topics sell better than sunsets.",
+      "Anyone recognisable in your photo needs a signed model release. Logos and artwork can't be shown.",
+      "It builds your eye and your portfolio, which can lead to paid shoots.",
+    ],
+    phases: [
+      { title: "Set up", blurb: "Learn what sells.", steps: [
+        { title: "Make a contributor account on one stock site", link: { label: "Adobe Stock contributors", url: "https://contributor.stock.adobe.com" } },
+        { title: "Read its rules on releases, logos and quality" },
+        { title: "Search the site for your city and note what's missing" },
+      ] },
+      { title: "Upload your first 50", blurb: "Volume and keywords.", steps: [
+        { title: "Shoot a themed set: your neighbourhood, a local event, people working" },
+        { title: "Edit lightly and keyword every photo carefully" },
+        { title: "Upload 50 and track which ones get downloads" },
+      ] },
+      { title: "Decide", blurb: "Use what you learned.", steps: [
+        { title: "Shoot more of whatever sold" },
+        { title: "Use your portfolio to pitch paid shoots to local businesses" },
+      ] },
+    ],
+    resources: [
+      { label: "Adobe Stock: contributors", url: "https://contributor.stock.adobe.com" },
+      { label: "Shutterstock: contributors", url: "https://submit.shutterstock.com" },
+    ],
+    local: ["makers"], rules: ["tax"], related: ["gd_biz-photography", "gd_hobby-photo-walk"],
+  },
+  {
+    id: "lifeguard", title: "Get certified as a lifeguard or swim instructor", group: "teach", kind: "hustle", photo: P.swim,
+    summary: "Pools and camps hire certified lifeguards and swim instructors every year. The courses take time and money, but they lead to steady part-time work.",
+    tags: ["swimming", "fitness", "certification", "summer"], startup: "Several hundred dollars across the prerequisite courses", earn: "Part-time hourly work at city pools, gyms and camps, usually above minimum wage", firstDollar: "3–6 months (courses first)", time: "Evenings and weekends; full-time in summer", tier: 3,
+    reality: [
+      "National Lifeguard needs prerequisites first, like Bronze Cross and first aid, so it's several courses, not one.",
+      "Certifications expire and must be renewed.",
+      "It's responsible work: you're the person in charge if something goes wrong.",
+      "Hiring for summer starts early in the year, so plan ahead.",
+    ],
+    phases: [
+      { title: "Check you're ready", blurb: "Strong swimmer, right age.", steps: [
+        { title: "Read the National Lifeguard requirements", link: { label: "Lifesaving Society: National Lifeguard", url: "https://www.lifesavingsociety.com/lifeguarding/national-lifeguard/" } },
+        { title: "Swim laps twice a week to build endurance" },
+        { title: "Find course dates at your local pool or recreation centre" },
+      ] },
+      { title: "Get certified", blurb: "In order.", steps: [
+        { title: "Take Bronze Medallion and Bronze Cross" },
+        { title: "Get Standard First Aid with CPR" },
+        { title: "Take National Lifeguard, and a swim instructor course if you like teaching" },
+      ] },
+      { title: "Get hired", blurb: "Apply early.", steps: [
+        { title: "Apply to city aquatics, Ys and summer camps in winter for summer jobs" },
+        { title: "Add private swim lessons once you're an instructor" },
+      ] },
+    ],
+    resources: [
+      { label: "Lifesaving Society: National Lifeguard", url: "https://www.lifesavingsociety.com/lifeguarding/national-lifeguard/" },
+      { label: "Canadian Red Cross: first aid courses", url: "https://www.redcross.ca/training-and-certification/course-descriptions/first-aid-training/standard-first-aid-cpr" },
+    ],
+    rules: ["tax"], related: ["gd_cert-first-aid"],
+  },
+  {
+    id: "house-cleaning", title: "House and move-out cleaning", group: "services", kind: "hustle", photo: P.cleaning,
+    summary: "Reliable cleaners are always in demand, especially move-out cleans when tenants want their deposit back. Low startup, steady repeat clients.",
+    tags: ["cleaning", "local", "flexible", "student-moves"], startup: "$100–200 (supplies, vacuum if clients don't have one)", earn: "About $25–40 an hour; move-out cleans often $150–400", firstDollar: "1–2 weeks", time: "Flexible, daytime", tier: 1,
+    reality: [
+      "It's physical and repetitive. Your speed sets your real hourly rate.",
+      "Trust is everything. Clients give you their keys, so references and insurance matter.",
+      "Month-end move-outs are the busiest days of the year near campuses.",
+      "Quote move-out cleans after seeing photos. Ovens and fridges take longer than people think.",
+    ],
+    phases: [
+      { title: "Set up", blurb: "Supplies and a checklist.", steps: [
+        { title: "Buy basic supplies and write a room-by-room checklist" },
+        { title: "Clean one home free or cheap for a friend and time it" },
+        { title: "Set prices: per hour for regular cleans, per job for move-outs" },
+      ] },
+      { title: "First clients", blurb: "Local and word of mouth.", steps: [
+        { title: "Post in neighbourhood and student housing groups before month-end" },
+        { title: "Ask landlords and property managers about move-out cleans" },
+        { title: "Get liability insurance before working in homes regularly" },
+      ] },
+      { title: "Grow it", blurb: "Regulars.", steps: [
+        { title: "Offer a discount for every-two-weeks regulars" },
+        { title: "Team up with a friend for bigger jobs" },
+      ] },
+    ],
+    resources: [
+      { label: "Kijiji services", url: "https://www.kijiji.ca" },
+      { label: "Insurance Bureau of Canada: business coverage", url: "https://www.ibc.ca/insurance-basics/business/types-of-business-insurance-coverage" },
+    ],
+    rules: ["insurance", "tax"], related: ["gd_biz-junk-removal"],
+  },
+  {
+    id: "airbnb-cohost", title: "Airbnb co-hosting", group: "services", kind: "hustle", photo: P.apartment,
+    summary: "Manage listings for hosts who don't have time: messages, check-ins, cleaning and restocking, for a share of the booking. Local rules are strict, so learn them first.",
+    tags: ["hospitality", "local", "flexible"], startup: "$0–200", earn: "Co-hosts often take a percentage of each booking; a few hundred dollars a month per listing", firstDollar: "1–2 months", time: "On call around check-ins", tier: 0,
+    reality: [
+      "Toronto only allows short-term rentals (under 28 days) in the host's own principal residence. Hosts must register with the City every year and collect a 6% accommodation tax, and whole-home rentals have a yearly night limit.",
+      "Only work with hosts who are properly registered. An illegal listing can get fined and taken down.",
+      "Guests message at all hours. Fast, friendly replies drive reviews.",
+      "London has its own rules: check the City before you take on a listing there.",
+    ],
+    phases: [
+      { title: "Learn the rules", blurb: "Before anything else.", steps: [
+        { title: "Read Toronto's short-term rental rules", link: { label: "City of Toronto: short-term rental hosts", url: "https://www.toronto.ca/community-people/housing-shelter/short-term-rentals/short-term-rental-operators-hosts" } },
+        { title: "In London, check the City's business licence list for short-term rentals", link: { label: "City of London business licences", url: "https://london.ca/business-development/business-licences" } },
+        { title: "Agree with the host which parts you'll handle: messages, check-ins, cleaning, pricing" },
+      ] },
+      { title: "Your first listing", blurb: "Someone who trusts you.", steps: [
+        { title: "Offer to co-host for a friend or family member who already hosts" },
+        { title: "Write a checklist for turnovers: cleaning, linens, supplies, photos" },
+        { title: "Agree in writing on your share and what you're responsible for" },
+      ] },
+      { title: "Grow it", blurb: "Reviews and referrals.", steps: [
+        { title: "Improve photos and the listing description" },
+        { title: "Ask happy hosts to refer other hosts" },
+      ] },
+    ],
+    resources: [
+      { label: "City of Toronto: short-term rental hosts", url: "https://www.toronto.ca/community-people/housing-shelter/short-term-rentals/short-term-rental-operators-hosts" },
+    ],
+    rules: ["licence", "tax", "platforms", "hst"],
+  },
+  {
+    id: "candle-making", title: "Make and sell candles", group: "make", kind: "hustle", photo: P.candles,
+    summary: "A craft you can learn in a weekend. Selling takes more: safe recipes, honest labels, good photos and markets that fit.",
+    tags: ["crafts", "making", "markets", "creative"], startup: "$100–300 (wax, wicks, fragrance, jars, a thermometer)", earn: "Margins are thin: often a few dollars profit per candle after materials and market fees", firstDollar: "1–2 months", time: "Weekends", tier: 1,
+    reality: [
+      "Lots of people sell candles. A clear style or local theme helps you stand out.",
+      "Test burn every recipe for hours before selling. Wick size changes everything.",
+      "Canadian product safety law applies to anything you sell: candles must be safe in normal use, and the Candles Regulations ban ones that relight by themselves. Add clear burn warnings.",
+      "Market booth fees can wipe out a slow day's profit. Start with one market and track it.",
+    ],
+    phases: [
+      { title: "Learn the craft", blurb: "Safety first.", steps: [
+        { title: "Make 5 test candles in one jar size and burn-test them fully" },
+        { title: "Read the rules for selling candles in Canada", link: { label: "Candles Regulations (SOR/2016-165)", url: "https://laws-lois.justice.gc.ca/eng/regulations/SOR-2016-165/" } },
+        { title: "Write down cost per candle: wax, wick, fragrance, jar, label" },
+      ] },
+      { title: "First sales", blurb: "Friends, then a market.", steps: [
+        { title: "Make a small batch of 3 scents with clean labels and warnings" },
+        { title: "Sell to friends and coworkers first and ask for feedback" },
+        { title: "Apply to one local market and track what sells" },
+      ] },
+      { title: "Grow it", blurb: "Repeat buyers.", steps: [
+        { title: "Offer custom candles for weddings, showers and gifts" },
+        { title: "List on Etsy once your photos and recipes are consistent", link: { label: "Etsy fee basics", url: "https://help.etsy.com/hc/en-us/articles/360035902374-Etsy-Fee-Basics" } },
+      ] },
+    ],
+    resources: [
+      { label: "Candles Regulations (Government of Canada)", url: "https://laws-lois.justice.gc.ca/eng/regulations/SOR-2016-165/" },
+      { label: "Etsy fee basics", url: "https://help.etsy.com/hc/en-us/articles/360035902374-Etsy-Fee-Basics" },
+    ],
+    local: ["markets", "makers"], rules: ["tax", "platforms", "insurance"],
+  },
+  {
+    id: "digital-products", title: "Sell digital templates and planners", group: "make", kind: "hustle", photo: P.templates,
+    summary: "Design resume templates, planners, budgets or social media templates once and sell them as downloads. Low cost, but crowded and slow to start.",
+    tags: ["design", "online", "canva", "passive"], startup: "$0–50", earn: "Most shops sell little at first; a good niche can bring steady small sales", firstDollar: "1–3 months", time: "A few hours a week", tier: 0, social: "solo",
+    reality: [
+      "Thousands of shops sell the same planners. Pick a specific audience, like Ontario nursing students or first-time renters.",
+      "Etsy charges $0.20 USD per listing plus 6.5% per sale, plus payment processing.",
+      "Don't copy other sellers' designs or use fonts and images you don't have rights to sell.",
+    ],
+    phases: [
+      { title: "Find a niche", blurb: "Specific beats pretty.", steps: [
+        { title: "List 5 audiences you understand and what they'd print or download" },
+        { title: "Search Etsy for each and note gaps and reviews' complaints" },
+        { title: "Pick one product to make first" },
+      ] },
+      { title: "Make and list", blurb: "Three products, done well.", steps: [
+        { title: "Design 3 templates in Canva or Google Sheets" },
+        { title: "Make clear preview images showing what's inside" },
+        { title: "List them on Etsy with honest, specific titles", link: { label: "Etsy fee basics", url: "https://help.etsy.com/hc/en-us/articles/360035902374-Etsy-Fee-Basics" } },
+      ] },
+      { title: "Learn and adjust", blurb: "Data after 30 days.", steps: [
+        { title: "After a month, look at views versus sales and fix the weakest listing" },
+        { title: "Share your templates where your audience already hangs out" },
+      ] },
+    ],
+    resources: [
+      { label: "Etsy fee basics", url: "https://help.etsy.com/hc/en-us/articles/360035902374-Etsy-Fee-Basics" },
+      { label: "Canva", url: "https://www.canva.com" },
+    ],
+    rules: ["tax", "platforms"], related: ["gd_biz-print-on-demand"],
+  },
+  {
+    id: "ai-automation", title: "Set up AI and automation for small businesses", group: "tech", kind: "hustle", photo: P.ai,
+    summary: "Many small businesses waste hours on copy-paste work. Connect their forms, email, calendar and spreadsheets with tools like Zapier and AI assistants, and charge per project.",
+    tags: ["ai", "tech", "freelance", "business"], startup: "$0 (free tiers to learn)", earn: "Small projects often $200–1,500 once you have examples", firstDollar: "1–3 months", time: "Flexible", tier: 0, social: "solo",
+    reality: [
+      "Businesses pay for saved time, not for AI. Start by asking what eats their week.",
+      "Customer data is sensitive. Canadian privacy law applies, so only connect what's needed and never paste private data into tools you don't control.",
+      "Automations break when apps change. Offer a small monthly check-up plan.",
+    ],
+    phases: [
+      { title: "Learn by fixing your own week", blurb: "Automate something you do.", steps: [
+        { title: "Build 3 automations for yourself: form to spreadsheet, email to calendar, a weekly summary", link: { label: "Zapier (free plan)", url: "https://zapier.com" } },
+        { title: "Learn to write clear instructions for AI tools", detail: "The Use AI at work guide in Lively covers the basics." },
+        { title: "Read the basics of Canadian privacy law for businesses", link: { label: "Office of the Privacy Commissioner of Canada", url: "https://www.priv.gc.ca/en/" } },
+      ] },
+      { title: "First client", blurb: "One business, one problem.", steps: [
+        { title: "Ask a local business owner what repetitive task they hate" },
+        { title: "Fix it for free or cheap and measure the hours saved" },
+        { title: "Write a one-page case study with before and after" },
+      ] },
+      { title: "Make it a service", blurb: "Packages and care plans.", steps: [
+        { title: "Offer 2 or 3 fixed packages with clear prices" },
+        { title: "Add a monthly maintenance plan" },
+      ] },
+    ],
+    resources: [
+      { label: "Zapier", url: "https://zapier.com" },
+      { label: "Office of the Privacy Commissioner of Canada", url: "https://www.priv.gc.ca/en/" },
+    ],
+    local: ["tech", "business"], rules: ["tax", "hst"], related: ["gd_skill-ai-at-work", "gd_biz-web-design"],
   },
 ];
