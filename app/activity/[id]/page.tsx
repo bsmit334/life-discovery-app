@@ -12,7 +12,7 @@ import OutLink from "@/components/OutLink";
 import PinGrid from "@/components/PinGrid";
 import PlanButton from "@/components/PlanButton";
 import Avatar from "@/components/Avatar";
-import { requirePageUser } from "@/lib/session";
+import { pageViewer } from "@/lib/session";
 import { allPublished, getActivity, getFeed, listBoard, recordView } from "@/lib/services";
 import { postsForActivity, relatedPosts } from "@/lib/social";
 import { guideFor } from "@/lib/guides";
@@ -38,17 +38,17 @@ function PostTile({ p }: { p: PostView }) {
 }
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
-  const u = await requirePageUser();
+  const { user: u, id: viewer } = await pageViewer();
   const { id } = await params;
-  const a = await getActivity(id, u.id);
+  const a = await getActivity(id, viewer);
   if (!a) notFound();
-  if (a.status === "published") await recordView(u.id, a.id);
+  if (u && a.status === "published") await recordView(u.id, a.id);
   // Look up the place's own website photo after the page is sent, so next time it shows.
   if (a.website && !a.media.site) after(() => ensureSitePhoto(a).catch(() => {}));
   // A listing that belongs to a city shows that city's places; anything else uses the city being browsed.
   const own = cityOfId(a.id);
   const city = own === "any" ? await currentCityId() : own;
-  const [feed, board, posts, related, all] = await Promise.all([getFeed(u.id, city), listBoard(u.id), postsForActivity(a.id, u.id), relatedPosts(a, u.id, 12, city), allPublished(city)]);
+  const [feed, board, posts, related, all] = await Promise.all([getFeed(viewer, city), u ? listBoard(u.id) : Promise.resolve([]), postsForActivity(a.id, viewer), relatedPosts(a, viewer, 12, city), allPublished(city)]);
   const rec = feed.find((r) => r.activity.id === a.id);
   const item = board.find((b) => b.activityId === a.id);
   const g = guideFor(a.id);
@@ -73,7 +73,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
 
   return (
     <main className="page">
-      <Nav admin={u.role === "admin"} name={u.name} />
+      <Nav admin={u?.role === "admin"} name={u?.name} guest={!u} />
       <div className="mid">
         <Link href="/discover" className="icon-btn" aria-label="Back" style={{ marginBottom: 8 }}><Icon name="back" /></Link>
         <article className="closeup">
@@ -122,7 +122,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
                 )}
               </div>
             )}
-            {rec && <div className="why-box"><b>Why you're seeing this:</b> {rec.reasons.join(" · ")}</div>}
+            {u && rec && <div className="why-box"><b>Why you're seeing this:</b> {rec.reasons.join(" · ")}</div>}
             {g ? (
               <dl className="guide-facts">
                 {g.facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}

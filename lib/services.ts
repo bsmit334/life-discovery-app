@@ -18,6 +18,7 @@ import { AppError } from "./errors";
 import { assignUsername } from "./social";
 import { removeObject } from "./storage";
 import { exportPlansAndGoals } from "./plans";
+import { exportTrust } from "./trust";
 export { AppError };
 
 const SESSION_DAYS = 30;
@@ -318,7 +319,7 @@ export async function deleteBoardItem(userId: string, itemId: string) {
 
 // Not a diagnostic. If someone writes something that suggests serious distress,
 // we show support resources alongside saving their entry.
-const DISTRESS = /\b(suicid\w*|kill myself|end it all|self[- ]?harm|hurt myself|don'?t want to (be here|live)|no reason to live|hopeless)\b/i;
+export const DISTRESS = /\b(suicid\w*|kill myself|end it all|self[- ]?harm|hurt myself|don'?t want to (be here|live)|no reason to live|hopeless)\b/i;
 
 export async function addReflection(
   userId: string,
@@ -392,6 +393,7 @@ export async function exportMyData(userId: string) {
     following: (await d.query("select u.username from follows f join users u on u.id = f.followee_id where f.follower_id = $1", [userId])).map((r) => r.username),
     likedPosts: (await q("post_likes")).map((r) => r.post_id),
     ...(await exportPlansAndGoals(userId)),
+    ...(await exportTrust(userId)),
     activityLog: await q("events").then((rows) => rows.map((r) => ({ type: r.type, activityId: r.activity_id, slot: r.slot, at: r.created_at }))).catch(() => []),
   };
 }

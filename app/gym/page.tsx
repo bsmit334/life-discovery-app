@@ -32,7 +32,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
   const outdoors = all.filter((a) => a.id.startsWith("gd_outdoor-") || ["ldn_boler", "ldn_tvp", "tor_martin-goodman", "tor_lower-don", "tor_rouge-park", "tor_scarborough-bluffs", "tor_tommy-thompson", "tor_high-park"].includes(a.id) || (a.tags.includes("skating") && !a.id.startsWith("tor_osm_")));
   const teams = all.filter((a) => a.id.startsWith("gd_team-") || ["ldn_london-knights", "ldn_london-majors", "tor_leafs", "tor_blue-jays", "tor_tfc", "tor_coliseum"].includes(a.id));
   const gyms = all.filter((a) => a.placeKind === "gym" || a.placeKind === "court" || a.tags.includes("bouldering") || a.tags.includes("climbing"));
-  const kinds = ["Gym", "Boxing & Muay Thai", "BJJ & MMA", "Martial arts", "Dance & pole", "Spin & pilates", "Yoga studio", "Pool", "Arena & rink", "Rec centre", "Courts", "Climbing"];
+  const kinds = ["Gym", "Boxing & Muay Thai", "BJJ & MMA", "Martial arts", "Dance & pole", "Spin & pilates", "Axe & archery", "Yoga studio", "Pool", "Arena & rink", "Rec centre", "Courts", "Climbing"];
   const kindOf = (a: (typeof all)[number]) => (a.placeKind === "gym" ? a.costText : a.placeKind === "court" ? "Courts" : "Climbing");
   const classKinds = ["Boxing & Muay Thai", "BJJ & MMA", "Martial arts", "Dance & pole", "Spin & pilates"].filter((k) => studios.some((a) => a.costText === k));
   const shownStudios = (sp.kind ? studios.filter((a) => a.costText === sp.kind) : studios).slice(0, 300);

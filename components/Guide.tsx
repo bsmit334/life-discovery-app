@@ -1,0 +1,177 @@
+"use client";
+import Link from "next/link";
+import { useState } from "react";
+import { call } from "@/lib/client";
+import SupportCard from "./SupportCard";
+import { dateLabel } from "./events/format";
+import type { GuideAnswers, GuideEvent, GuidePick, GuideResult, GuideWhen } from "@/lib/guide";
+import { CATEGORIES, CATEGORY_LABELS, type Budget, type Category, type Social } from "@/lib/types";
+
+type Opt<T extends string> = [T, string][];
+const WHEN: Opt<GuideWhen> = [["tonight", "Tonight"], ["weekend", "This weekend"], ["week", "This week"], ["any", "Just exploring"]];
+const BUDGET: Opt<Budget> = [["free", "Free"], ["low", "Under $25"], ["medium", "Up to ~$75"], ["any", "Doesn't matter"]];
+const SOCIAL: Opt<Social> = [["solo", "On my own"], ["social", "With people"], ["either", "Either"]];
+const ENERGY: Opt<GuideAnswers["energy"]> = [["low", "Chill"], ["medium", "In between"], ["high", "Get me moving"], ["any", "Surprise me"]];
+
+function Pills<T extends string>({ opts, value, onPick }: { opts: Opt<T>; value?: T; onPick: (v: T) => void }) {
+  return <div className="row">{opts.map(([v, l]) => <button key={v} type="button" className={`pill ${value === v ? "on" : ""}`} onClick={() => onPick(v)}>{l}</button>)}</div>;
+}
+
+function Bubble({ from, children }: { from: "guide" | "you"; children: React.ReactNode }) {
+  return <div className={`gd-bubble ${from}`}>{children}</div>;
+}
+
+export default function Guide({ signedIn, initialInterests, cityName = "London" }: { signedIn: boolean; initialInterests: Category[]; cityName?: string }) {
+  const [step, setStep] = useState(0);
+  const [a, setA] = useState<GuideAnswers>({ interests: initialInterests, curious: "", budget: "any", energy: "any", social: "either", when: "weekend" });
+  const [res, setRes] = useState<GuideResult | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const [saved, setSaved] = useState<Record<string, string>>({});
+
+  const next = () => setStep((s) => s + 1);
+  async function run(final: GuideAnswers) {
+    setBusy(true);
+    setErr("");
+    try { setRes(await call<GuideResult>("/api/guide", final)); setStep(99); } catch (e) { setErr((e as Error).message); }
+    setBusy(false);
+  }
+  const mark = (id: string, label: string) => setSaved((s) => ({ ...s, [id]: label }));
+  async function savePick(p: GuidePick) {
+    await call("/api/board", { activityId: p.id, state: "want_to_try" });
+    mark(p.id, "On your Life Board");
+  }
+  async function saveEvent(e: GuideEvent) {
+    await call(`/api/city-events/${e.id}/rsvp`, { state: "interested" });
+    mark(e.id, "Added to My plans");
+  }
+  async function savePlan() {
+    if (!res?.plan) return;
+    for (const s of res.plan.steps) {
+      if (s.item.kind === "event") await call(`/api/city-events/${s.item.id}/rsvp`, { state: "interested" });
+      else {
+        const item = await call<{ id: string }>("/api/board", { activityId: s.item.id, state: "planning" });
+        if (res.plan.date) await call(`/api/board/${item.id}`, { planDate: res.plan.date }, "PATCH");
+      }
+    }
+    mark("plan", "Saved. Find it on your Life Board and in What's on under My plans.");
+  }
+  async function saveAnswers() {
+    await call("/api/preferences", { interests: a.interests, curiousAbout: a.curious, budget: a.budget, energy: a.energy, social: a.social });
+    mark("prefs", "Saved to your preferences");
+  }
+  const toggle = (c: Category) => setA({ ...a, interests: a.interests.includes(c) ? a.interests.filter((x) => x !== c) : [...a.interests, c] });
+
+  return (
+    <div className="stack gd">
+      <div>
+        <h1 style={{ margin: 0 }}>Lively Guide</h1>
+        <p className="muted" style={{ margin: "4px 0 0" }}>A few quick questions, then three real things to try in {cityName} and a simple plan. Only listings that are actually in Lively.</p>
+      </div>
+
+      <Bubble from="guide">What's made you feel most alive lately, or what are you curious about? A word or two is plenty.</Bubble>
+      {step === 0 ? (
+        <form className="gd-answer" onSubmit={(e) => { e.preventDefault(); next(); }}>
+          <input autoFocus value={a.curious} onChange={(e) => setA({ ...a, curious: e.target.value })} placeholder="e.g. live music, being outside, making something" aria-label="What are you curious about" maxLength={300} />
+          <div className="row"><button className="btn primary sm">Next</button><button type="button" className="btn sm" onClick={next}>Skip</button></div>
+        </form>
+      ) : a.curious ? <Bubble from="you">{a.curious}</Bubble> : null}
+
+      {step >= 1 && <Bubble from="guide">What would you like more of? Pick any.</Bubble>}
+      {step === 1 && (
+        <div className="gd-answer">
+          <div className="row">{CATEGORIES.map((c) => <button key={c} type="button" className={`chip ${a.interests.includes(c) ? "on" : ""}`} onClick={() => toggle(c)}>{CATEGORY_LABELS[c]}</button>)}</div>
+          <div className="row"><button className="btn primary sm" onClick={next}>{a.interests.length ? "Next" : "Skip"}</button></div>
+        </div>
+      )}
+      {step > 1 && a.interests.length > 0 && <Bubble from="you">{a.interests.map((c) => CATEGORY_LABELS[c]).join(", ")}</Bubble>}
+
+      {step >= 2 && <Bubble from="guide">When are you free?</Bubble>}
+      {step === 2 && <div className="gd-answer"><Pills opts={WHEN} value={a.when} onPick={(when) => { setA({ ...a, when }); next(); }} /></div>}
+      {step > 2 && <Bubble from="you">{WHEN.find(([v]) => v === a.when)?.[1]}</Bubble>}
+
+      {step >= 3 && <Bubble from="guide">Budget, and who's coming?</Bubble>}
+      {step === 3 && (
+        <div className="gd-answer">
+          <Pills opts={BUDGET} value={a.budget} onPick={(budget) => setA({ ...a, budget })} />
+          <Pills opts={SOCIAL} value={a.social} onPick={(social) => setA({ ...a, social })} />
+          <Pills opts={ENERGY} value={a.energy} onPick={(energy) => setA({ ...a, energy })} />
+          <div className="row"><button className="btn primary sm" disabled={busy} onClick={() => run(a)}>{busy ? "Finding things..." : "Show me"}</button></div>
+          {err && <p className="error">{err}</p>}
+        </div>
+      )}
+      {step > 3 && <Bubble from="you">{[BUDGET.find(([v]) => v === a.budget)?.[1], SOCIAL.find(([v]) => v === a.social)?.[1], ENERGY.find(([v]) => v === a.energy)?.[1]].join(" · ")}</Bubble>}
+
+      {res && step === 99 && (
+        <>
+          {res.support && <SupportCard />}
+          <Bubble from="guide">{res.picks.length ? "Here are three things that fit, including one you might not have thought of." : "I couldn't find a close match. Try fewer filters, or add your own idea to your Life Board."}</Bubble>
+          <div className="gd-picks">
+            {res.picks.map((p) => (
+              <div key={p.id} className="gd-card">
+                <Link href={`/activity/${p.id}`} className="gd-card-link">
+                  {p.photo && <img src={p.photo} alt="" loading="lazy" />}
+                  <div>
+                    {p.fresh && <span className="chip mini">Something new</span>}
+                    <b>{p.title}</b>
+                    <span className="muted small">{[p.costText, p.timeText].filter(Boolean).join(" · ")}</span>
+                    {p.why.length > 0 && <span className="small">{p.why.join(" · ")}</span>}
+                  </div>
+                </Link>
+                {saved[p.id] ? <span className="small muted">{saved[p.id]}</span> : <button className="btn sm" onClick={() => savePick(p).catch((e) => setErr(e.message))}>Want to try</button>}
+              </div>
+            ))}
+          </div>
+
+          {res.plan && (
+            <>
+              <Bubble from="guide">A simple plan for {res.plan.title.toLowerCase()}{res.plan.date ? ` (${dateLabel(res.plan.date)})` : ""}:</Bubble>
+              <ol className="gd-plan">
+                {res.plan.steps.map((s) => (
+                  <li key={s.item.id}>
+                    <span className="muted small">{s.label}</span>
+                    <Link href={s.item.kind === "event" ? `/events/${s.item.id}` : `/activity/${s.item.id}`}><b>{s.item.title}</b></Link>
+                    <span className="muted small">
+                      {s.item.kind === "event"
+                        ? [dateLabel(s.item.startsOn, s.item.endsOn), s.item.timeText, s.item.venue, s.item.priceText].filter(Boolean).join(" · ")
+                        : [s.item.address, s.item.costText].filter(Boolean).join(" · ")}
+                      {s.note ? ` · ${s.note}` : ""}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+              {saved.plan ? <p className="small muted">{saved.plan}</p> : <button className="btn primary sm" onClick={() => savePlan().catch((e) => setErr(e.message))}>{signedIn ? "Save this plan" : "Sign up to save this plan"}</button>}
+            </>
+          )}
+
+          {res.events.length > 0 && (
+            <>
+              <Bubble from="guide">{res.window ? "Also on in that window:" : `Coming up in ${cityName}:`}</Bubble>
+              <ul className="ev-list">
+                {res.events.map((e) => (
+                  <li key={e.id} className="row between" style={{ flexWrap: "nowrap" }}>
+                    <Link href={`/events/${e.id}`} className="ev-row" style={{ flex: 1, minWidth: 0 }}>
+                      <div className="ev-main">
+                        <b className="ellipsis">{e.title}</b>
+                        <span className="muted small ellipsis">{[dateLabel(e.startsOn, e.endsOn), e.timeText, e.venue, e.priceText].filter(Boolean).join(" · ")}</span>
+                        <span className="small">{e.why}</span>
+                      </div>
+                    </Link>
+                    {saved[e.id] ? <span className="small muted">{saved[e.id]}</span> : <button className="btn sm" onClick={() => saveEvent(e).catch((x) => setErr(x.message))}>Maybe</button>}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+
+          {err && <p className="error">{err}</p>}
+          <p className="muted small">Prices, dates and times come from each listing. Check the venue's own site before you go.</p>
+          <div className="row">
+            <button className="btn sm" onClick={() => { setRes(null); setStep(0); setSaved({}); }}>Start over</button>
+            {signedIn && (saved.prefs ? <span className="small muted">{saved.prefs}</span> : <button className="btn sm" onClick={() => saveAnswers().catch((e) => setErr(e.message))}>Use these answers for my feed</button>)}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

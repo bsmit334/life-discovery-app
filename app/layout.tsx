@@ -3,7 +3,7 @@ import type { Metadata, Viewport } from "next";
 
 export const metadata: Metadata = {
   title: "Lively · Discover what makes you excited to live",
-  description: "Local pilot of a life discovery app. Demo content only.",
+  description: "Find hobbies, places, events and goals worth trying in London, Ontario.",
 };
 export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#164a3a" };
 

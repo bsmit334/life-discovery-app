@@ -25,6 +25,15 @@ export async function requirePageUser(opts: { allowUnonboarded?: boolean; admin?
   return u;
 }
 
+/** Who is looking at a public page. Signed-out visitors browse as a guest: they see the
+ * same listings with default recommendations, and are asked to sign up only to save or post. */
+export const GUEST_ID = "guest";
+export async function pageViewer(): Promise<{ user: PublicUser | null; id: string }> {
+  const u = await currentUser();
+  if (u && u.role !== "admin" && !(await getPreferences(u.id)).onboarded) redirect("/onboarding");
+  return { user: u, id: u?.id ?? GUEST_ID };
+}
+
 /** Wrap an API handler: resolves the user (401 if missing) and maps AppErrors to JSON. */
 export function api<C = unknown>(fn: (user: PublicUser, req: Request, ctx: C) => Promise<unknown> | unknown, opts: { public?: boolean } = {}) {
   return async (req: Request, ctx: C) => {
