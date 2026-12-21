@@ -34,3 +34,4 @@ create table if not exists user_reports (
 alter table night_plans enable row level security;
 alter table user_blocks enable row level security;
 alter table user_reports enable row level security;
+grant select, insert, update, delete on night_plans, user_blocks, user_reports to app_server;
