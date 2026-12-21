@@ -5,7 +5,8 @@ import { useState } from "react";
 import { call } from "@/lib/client";
 import type { CityEventView, EventNote, NoteKind } from "@/lib/cityEvents";
 import { CATEGORY_LABELS } from "@/lib/types";
-import { dateLabel, KIND_LABEL, SOURCE_LABEL } from "./format";
+import type { EventPhoto } from "@/lib/eventPhoto";
+import { dateLabel, factualDescription, icsFor, KIND_LABEL, longDateLabel, SOURCE_LABEL } from "./format";
 
 const NOTE_KINDS: { id: NoteKind; label: string; hint: string }[] = [
   { id: "tip", label: "Tip", hint: "Parking, best seats, what to bring..." },
@@ -14,7 +15,9 @@ const NOTE_KINDS: { id: NoteKind; label: string; hint: string }[] = [
   { id: "link", label: "Link", hint: "Tickets, a playlist, the lineup..." },
 ];
 
-export default function EventDetail({ initial, notes: initialNotes, isMine, isAdmin }: { initial: CityEventView; notes: EventNote[]; isMine: boolean; isAdmin: boolean }) {
+type Related = { e: CityEventView; photo: EventPhoto };
+
+export default function EventDetail({ initial, photo, related, sameVenue, notes: initialNotes, isMine, isAdmin }: { initial: CityEventView; photo: EventPhoto; related: Related[]; sameVenue: boolean; notes: EventNote[]; isMine: boolean; isAdmin: boolean }) {
   const cityFull = initial.id.startsWith("tor_") ? "Toronto, ON" : "London, ON";
   const router = useRouter();
   const [e, setE] = useState(initial);
@@ -55,37 +58,64 @@ export default function EventDetail({ initial, notes: initialNotes, isMine, isAd
     await call("/api/admin/city-events", { action: "status", eventId: e.id, status: e.status === "hidden" ? "published" : "hidden" });
     setE({ ...e, status: e.status === "hidden" ? "published" : "hidden" });
   }
+  function addToCalendar() {
+    const blob = new Blob([icsFor(e, cityFull)], { type: "text/calendar" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `${e.title.replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").slice(0, 60) || "event"}.ics`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+  const about = e.summary?.trim() || factualDescription(e, cityFull);
   const mapUrl = e.address || e.venue ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${e.address ?? e.venue}, ${cityFull}`)}` : undefined;
 
   return (
-    <article className="panel stack">
+    <article className="panel stack ev-detail">
+      <div className="ev-hero">
+        <img src={photo.src} alt={e.title} />
+        {photo.credit && <a className="photo-credit" href={photo.credit.url} target="_blank" rel="noopener noreferrer">Photo: {photo.credit.label}</a>}
+      </div>
       <span className="muted small">
         {CATEGORY_LABELS[e.category]} · {KIND_LABEL[e.kind]} · {SOURCE_LABEL[e.source]}
         {e.author && <> by <Link href={`/u/${e.author.username}`}>@{e.author.username}</Link></>}
         {e.status === "hidden" && " · Hidden"}
       </span>
-      <h1 style={{ fontSize: 30, margin: 0 }}>{e.title}</h1>
-      <div className="facts">
-        <span className="fact">{dateLabel(e.startsOn, e.endsOn)}</span>
-        {e.timeText && <span className="fact">{e.timeText}</span>}
-        {e.venue && <span className="fact">{e.venue}</span>}
-        {e.priceText && <span className="fact">{e.priceText}</span>}
-      </div>
-      {e.imageUrl && <img src={e.imageUrl} alt="" style={{ width: "100%", borderRadius: 16, maxHeight: 360, objectFit: "cover" }} />}
-      {e.summary && <p style={{ whiteSpace: "pre-wrap" }}>{e.summary}</p>}
-      {e.address && <p className="muted small" style={{ margin: 0 }}>{e.address}</p>}
+      <h1 style={{ fontSize: 28, margin: 0, lineHeight: 1.2 }}>{e.title}</h1>
+      <p className="ev-about">{about}</p>
+
+      <dl className="ev-facts">
+        <div><dt>When</dt><dd>{longDateLabel(e.startsOn, e.endsOn)}{e.timeText && <><br />{e.timeText}</>}</dd></div>
+        {e.venue && <div><dt>Where</dt><dd>{e.venue}{e.address && <><br /><span className="muted">{e.address}, {cityFull}</span></>}</dd></div>}
+        <div><dt>Price</dt><dd>{e.priceText || <span className="muted">See the official page</span>}</dd></div>
+        <div><dt>Listing</dt><dd>{e.source === "member" ? "Posted by a member" : e.verification}</dd></div>
+      </dl>
+
       <div className="row">
         <button className={`btn ${e.myRsvp === "going" ? "dark" : "primary"}`} onClick={() => rsvp("going")}>{e.myRsvp === "going" ? "You're going" : "I'm going"}</button>
         <button className={`btn ${e.myRsvp === "interested" ? "dark" : ""}`} onClick={() => rsvp("interested")}>{e.myRsvp === "interested" ? "Interested" : "Maybe"}</button>
         {e.url && <a className="btn" href={e.url} target="_blank" rel="noopener noreferrer">Tickets & info</a>}
         {mapUrl && <a className="btn" href={mapUrl} target="_blank" rel="noopener noreferrer">Directions</a>}
+        <button className="btn" onClick={addToCalendar}>Add to calendar</button>
         {e.activityId && <Link className="btn" href={`/activity/${e.activityId}`}>About the place</Link>}
       </div>
       <p className="muted small" style={{ margin: 0 }}>
         {e.going} going · {e.interested} interested.{" "}
-        {e.source !== "member" ? `${e.verification}. Dates and lineups can change, so check the official page before you go.` : "Posted by a member: check the details with the organizer."}
+        {e.source !== "member" ? "Dates and lineups can change, so check the official page before you go." : "Check the details with the organizer."}
       </p>
       {err && <p className="error">{err}</p>}
+
+      {related.length > 0 && <>
+        <h2 className="section-title" style={{ margin: "18px 0 4px" }}>{sameVenue ? `More at ${e.venue.split(/[(,]/)[0].trim()}` : "More like this"}</h2>
+        <div className="ev-related">
+          {related.map(({ e: r, photo: p }) => (
+            <Link key={r.id} href={`/events/${r.id}`} className="ev-rel">
+              <img src={p.src} alt="" loading="lazy" />
+              <b>{r.title}</b>
+              <span className="muted small">{dateLabel(r.startsOn, r.endsOn)}{r.venue && ` · ${r.venue}`}</span>
+            </Link>
+          ))}
+        </div>
+      </>}
 
       <h2 className="section-title" style={{ margin: "18px 0 4px" }}>From members</h2>
       {notes.length === 0 && <p className="muted small">No tips yet. Add a tip, a deal, or find people to go with.</p>}

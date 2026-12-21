@@ -1,11 +1,18 @@
 import { NextResponse } from "next/server";
 import { refreshSources } from "@/lib/feeds";
+import { fillEventImages } from "@/lib/eventImages";
 
 export const maxDuration = 60;
 
-/** Daily refresh of the official event feeds. Vercel Cron calls this with the CRON_SECRET. */
+/**
+ * Refresh the official event feeds, then look for photos for events that have none.
+ * Called every 12 hours by the GitHub Actions schedule (.github/workflows/refresh-events.yml)
+ * and once a day by Vercel Cron as a backup. Both send the CRON_SECRET.
+ */
 export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET;
   if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) return NextResponse.json({ error: "Not allowed." }, { status: 401 });
-  return NextResponse.json({ results: await refreshSources() });
+  const results = await refreshSources();
+  const images = await fillEventImages(60, 20_000).catch((e) => ({ error: (e as Error).message }));
+  return NextResponse.json({ results, images });
 }

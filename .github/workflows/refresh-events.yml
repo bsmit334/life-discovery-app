@@ -1,0 +1,25 @@
+# Refreshes What's on every 12 hours (5 a.m. and 5 p.m. in London, Ontario) by calling the
+# app's refresh endpoint. Vercel's free plan only allows a daily cron, so GitHub runs this one.
+# Needs the repository secret CRON_SECRET, set to the same value as CRON_SECRET in Vercel.
+name: Refresh events
+
+on:
+  schedule:
+    - cron: "0 10,22 * * *"
+  workflow_dispatch:
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Call the refresh endpoint
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          SITE_URL: ${{ vars.SITE_URL || 'https://life-discovery-app.vercel.app' }}
+        run: |
+          if [ -z "$CRON_SECRET" ]; then
+            echo "::warning::Add the CRON_SECRET repository secret (same value as in Vercel) to turn on the 12-hour refresh."
+            exit 0
+          fi
+          curl -fsS --max-time 90 -H "Authorization: Bearer $CRON_SECRET" "$SITE_URL/api/cron/refresh-events"
