@@ -4,7 +4,10 @@
 // screen for a second.
 import { useEffect, useRef } from "react";
 
-type Ev = { type: "impression" | "outbound"; activityId: string; slot?: string };
+type Ev =
+  | { type: "impression" | "outbound"; activityId: string; slot?: string }
+  // Featured (paid) cards: counted per placement for the business, never per person.
+  | { type: "featured_impression" | "featured_click"; placementId: string; surface: string };
 let queue: Ev[] = [];
 let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -20,7 +23,7 @@ function flush() {
 
 export function sendEvent(e: Ev) {
   queue.push(e);
-  if (e.type === "outbound") return flush();
+  if (e.type === "outbound" || e.type === "featured_click") return flush();
   timer ??= setTimeout(flush, 3000);
 }
 
@@ -47,6 +50,7 @@ export function useImpressions() {
             timers.current.set(el, setTimeout(() => {
               done.current.add(id);
               sendEvent({ type: "impression", activityId: id, slot: el.dataset.slot || undefined });
+              if (el.dataset.placement) sendEvent({ type: "featured_impression", placementId: el.dataset.placement, surface: el.dataset.surface || "home" });
               observer.current?.unobserve(el);
             }, 1000));
           } else {

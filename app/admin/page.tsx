@@ -11,6 +11,11 @@ import { adminOverview } from "@/lib/services";
 import { adminPostReports } from "@/lib/social";
 import ClaimsPanel from "@/components/ClaimsPanel";
 import { adminClaims } from "@/lib/business";
+import RevenuePanel from "@/components/RevenuePanel";
+import { allFlags } from "@/lib/flags";
+import { referralStats } from "@/lib/affiliateServer";
+import { adminPlacements } from "@/lib/placements";
+import { adminSubscriptions } from "@/lib/bizPlans";
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +28,7 @@ export default async function Page() {
         <h1>Curation & admin</h1>
         <p className="muted">Review business submissions, handle reports, tune tags and quality (they feed the recommendations), and watch pilot metrics.</p>
         <ClaimsPanel initial={await adminClaims(u.id)} />
+        <RevenuePanel initial={{ flags: await allFlags(), referrals: await referralStats(u.id), placements: await adminPlacements(u.id), subs: await adminSubscriptions(u.id) }} />
         <AnalyticsPanel initial={await adminAnalytics(u.id)} />
         <SitePhotosPanel initial={await adminSitePhotos(u.id).catch(() => null)} />
         <EventsAdmin initial={await adminEvents(u.id).catch(() => null)} />

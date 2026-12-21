@@ -7,6 +7,7 @@ import CareerCard from "./CareerCard";
 import { usePlans } from "./usePlans";
 import { progress } from "@/lib/careers/roadmap";
 import { fieldPhoto } from "@/lib/careers/photos";
+import { outHref, outRel } from "@/lib/affiliate";
 
 type GuideLite = { id: string; kind: string; title: string; summary: string };
 
@@ -116,7 +117,7 @@ export default function CareerHub({ guides = [], nocCount = 515 }: { guides?: Gu
               <p className="small">{r.what}</p>
               <p className="small"><b>Good:</b> {r.pros}</p>
               <p className="small"><b>Watch for:</b> {r.watch}</p>
-              <div className="clinks">{r.links.map((l) => <a key={l.url} href={l.url} target="_blank" rel="noopener noreferrer" className="link">{l.label} ↗</a>)}</div>
+              <div className="clinks">{r.links.map((l) => <a key={l.url} href={outHref(l.url, { src: "career" })} target="_blank" rel={outRel(l.url)} className="link">{l.label} ↗</a>)}</div>
             </div>
           ))}
         </div>

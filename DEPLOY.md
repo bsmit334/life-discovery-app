@@ -85,3 +85,26 @@ Send them the link. On iPhone: open it in Safari → Share → **Add to Home Scr
 - Photos come from images.unsplash.com.
 - The database password is stored only in Vercel's environment variables. If it leaks, rotate it in Supabase (SQL: `alter role app_server password '…'`) and update `DATABASE_URL` in Vercel.
 - Schema reference: `supabase/setup.sql`.
+
+## Revenue: referral links, Featured placements, business Pro
+Run `supabase/014_monetization.sql` once in the Supabase SQL editor.
+
+**Referral links (live).** Links to ticket, tour, stay, course and shopping sites go through `/go`,
+which adds Lively's referral ID and counts the tap (day, site, page; never who). Until an ID is set,
+`/go` forwards to the plain link. After you're approved by a program, add its variable in Vercel
+(Settings → Environment Variables) and redeploy. Admin → Revenue shows which are live, taps, a rough
+estimate, and payouts you record. "Book it" search links (Booking.com, GetYourGuide, Viator,
+Coursera, Udemy) only appear once that program's variable is set.
+
+| Name | Program | Value |
+| --- | --- | --- |
+| `AFFILIATE_TICKETMASTER` | Ticketmaster via Impact | tracking link with `{url}` where the page goes, e.g. `https://ticketmaster.evyy.net/c/1234567/264167/4272?u={url}` |
+| `AFFILIATE_GETYOURGUIDE` | GetYourGuide Partner Program | `partner_id=ABC123` |
+| `AFFILIATE_VIATOR` | Viator Partner Program | `pid=P00123456&mcid=42383&medium=link` |
+| `AFFILIATE_BOOKING` | Booking.com (direct or Awin) | `aid=1234567`, or an Awin deep link with `{url}` |
+| `AFFILIATE_AMAZON` | Amazon.ca Associates | `tag=yourstore-20` |
+| `AFFILIATE_UDEMY` | Udemy via Impact | tracking link with `{url}` |
+| `AFFILIATE_COURSERA` | Coursera via Impact | tracking link with `{url}` |
+
+**Featured placements and business Pro (built, switched off).** Admin → Revenue → Switches. While
+off, nobody sees Featured cards and businesses see "coming soon". No payment provider is connected.

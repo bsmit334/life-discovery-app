@@ -34,6 +34,9 @@ export default function Page() {
 
       <h2>5. Businesses and clubs</h2>
       <p>If you submit an activity, deal or event for a business or club, you confirm you are allowed to represent it, the details are accurate, and you have the rights to any photos or videos you upload.</p>
+      <h3 id="referrals">How Lively earns money: referral links</h3>
+      <p>Some links to ticket, tour, travel, course and shopping sites (such as Ticketmaster, GetYourGuide, Viator, Booking.com, Coursera, Udemy and Amazon.ca) are referral links. If you buy or book through one, Lively may earn a small commission from that company. It doesn't change your price, and it never decides what we recommend. We mark these links where they appear. As an Amazon Associate, Lively earns from qualifying purchases. When we count taps on these links we record only the day, the site and which page the link was on, never who tapped it.</p>
+      <p>If we ever show paid placements from businesses, they will always be labelled &quot;Featured&quot;.</p>
 
       <h2>6. Fair use of the service</h2>
       <p>Don't try to break, overload or get around the security of Lively, access other people's accounts, or copy the app's content in bulk with automated tools.</p>

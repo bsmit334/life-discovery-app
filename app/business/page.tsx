@@ -7,6 +7,10 @@ import { getActivity, mySubmissions } from "@/lib/services";
 import { postsForActivity } from "@/lib/social";
 import { listingDeals, listingStats, myClaims, myListings } from "@/lib/business";
 import { storageMode } from "@/lib/storage";
+import BusinessGrowth from "@/components/BusinessGrowth";
+import { entitlements, PLANS } from "@/lib/bizPlans";
+import { myPlacements } from "@/lib/placements";
+import { flagOn } from "@/lib/flags";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +30,7 @@ export default async function Page({ searchParams }: Props) {
       clips: (await postsForActivity(a.id, u.id, 30)).filter((p) => p.userId === u.id).map((p) => ({ id: p.id, kind: p.mediaKind, url: p.mediaUrl })),
     })),
   );
+  const [plan, placements, featuredOn] = await Promise.all([entitlements(u.id), myPlacements(u.id), flagOn("featured_placements")]);
   const pending = claims.filter((c) => c.status === "pending");
   const prefill = claim ? await getActivity(claim, u.id) : null;
   return (
@@ -45,6 +50,8 @@ export default async function Page({ searchParams }: Props) {
             <p className="muted small" style={{ margin: 0 }}>We check every claim so nobody can take over a place that isn't theirs. Usually within a couple of days. We may email the contact address you gave.</p>
           </div>
         )}
+
+        <BusinessGrowth featuredOn={featuredOn} plan={plan} pro={PLANS.pro} placements={placements} listings={live.map((a) => ({ id: a.id, title: a.title }))} />
 
         <ClaimForm prefill={prefill && prefill.address ? { id: prefill.id, title: prefill.title, address: prefill.address } : null} />
 

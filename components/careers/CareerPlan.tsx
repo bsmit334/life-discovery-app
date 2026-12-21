@@ -5,6 +5,7 @@ import type { Career, Specialty } from "@/lib/careers/types";
 import type { CityId } from "@/lib/cities";
 import { daysUntil, progress, roadmap, type RoadmapItem } from "@/lib/careers/roadmap";
 import { usePlans } from "./usePlans";
+import { outHref, outRel } from "@/lib/affiliate";
 
 function ItemRow({ s, on, tracking, toggle, n }: { s: RoadmapItem; on: boolean; tracking: boolean; toggle: (k: string) => void; n?: number }) {
   return (
@@ -17,7 +18,7 @@ function ItemRow({ s, on, tracking, toggle, n }: { s: RoadmapItem; on: boolean; 
       <div>
         <b>{s.title}</b>
         {s.detail && <p className="small" style={{ margin: "2px 0 0" }}>{s.detail}</p>}
-        {s.link && <a className="link small" href={s.link.url} target="_blank" rel="noopener noreferrer">{s.link.label} ↗</a>}
+        {s.link && <a className="link small" href={outHref(s.link.url, { src: "career" })} target="_blank" rel={outRel(s.link.url)}>{s.link.label} ↗</a>}
       </div>
     </li>
   );

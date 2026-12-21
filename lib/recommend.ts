@@ -17,6 +17,8 @@ export interface Recommendation {
   score: number;
   slot: Slot;
   reasons: string[];
+  /** Set on a paid, labelled Featured card (lib/placements.ts). */
+  featured?: { placementId: string; label: string; surface: "home" | "explore" | "reels" };
 }
 
 /** Default: every Nth card is an exploration pick. A hypothesis to test, not a fixed decision. */

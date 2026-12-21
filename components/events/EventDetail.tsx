@@ -7,6 +7,7 @@ import type { CityEventView, EventNote, NoteKind } from "@/lib/cityEvents";
 import { CATEGORY_LABELS } from "@/lib/types";
 import type { EventPhoto } from "@/lib/eventPhoto";
 import { dateLabel, factualDescription, icsFor, KIND_LABEL, longDateLabel, SOURCE_LABEL } from "./format";
+import { DISCLOSURE, outHref, outRel } from "@/lib/affiliate";
 
 const NOTE_KINDS: { id: NoteKind; label: string; hint: string }[] = [
   { id: "tip", label: "Tip", hint: "Parking, best seats, what to bring..." },
@@ -17,7 +18,7 @@ const NOTE_KINDS: { id: NoteKind; label: string; hint: string }[] = [
 
 type Related = { e: CityEventView; photo: EventPhoto };
 
-export default function EventDetail({ initial, photo, related, sameVenue, notes: initialNotes, isMine, isAdmin }: { initial: CityEventView; photo: EventPhoto; related: Related[]; sameVenue: boolean; notes: EventNote[]; isMine: boolean; isAdmin: boolean }) {
+export default function EventDetail({ initial, photo, related, sameVenue, notes: initialNotes, isMine, isAdmin, referral = false }: { referral?: boolean; initial: CityEventView; photo: EventPhoto; related: Related[]; sameVenue: boolean; notes: EventNote[]; isMine: boolean; isAdmin: boolean }) {
   const cityFull = initial.id.startsWith("tor_") ? "Toronto, ON" : "London, ON";
   const router = useRouter();
   const [e, setE] = useState(initial);
@@ -93,11 +94,12 @@ export default function EventDetail({ initial, photo, related, sameVenue, notes:
       <div className="row">
         <button className={`btn ${e.myRsvp === "going" ? "dark" : "primary"}`} onClick={() => rsvp("going")}>{e.myRsvp === "going" ? "You're going" : "I'm going"}</button>
         <button className={`btn ${e.myRsvp === "interested" ? "dark" : ""}`} onClick={() => rsvp("interested")}>{e.myRsvp === "interested" ? "Interested" : "Maybe"}</button>
-        {e.url && <a className="btn" href={e.url} target="_blank" rel="noopener noreferrer">Tickets & info</a>}
-        {mapUrl && <a className="btn" href={mapUrl} target="_blank" rel="noopener noreferrer">Directions</a>}
+        {e.url && <a className="btn" href={outHref(e.url, { src: "event" })} target="_blank" rel={outRel(e.url)}>Tickets & info</a>}
+        {mapUrl && <a className="btn" href={outHref(mapUrl, { src: "event" })} target="_blank" rel={outRel(mapUrl)}>Directions</a>}
         <button className="btn" onClick={addToCalendar}>Add to calendar</button>
         {e.activityId && <Link className="btn" href={`/activity/${e.activityId}`}>About the place</Link>}
       </div>
+      {referral && <p className="muted small" style={{ margin: 0 }}>{DISCLOSURE}</p>}
       <p className="muted small" style={{ margin: 0 }}>
         {e.going} going · {e.interested} interested.{" "}
         {e.source !== "member" ? "Dates and lineups can change, so check the official page before you go." : "Check the details with the organizer."}

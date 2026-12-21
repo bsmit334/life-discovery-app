@@ -5,6 +5,7 @@ import { call } from "@/lib/client";
 import { daysUntil } from "@/lib/careers/roadmap";
 import { usePlans } from "@/components/careers/usePlans";
 import type { HustlePhaseView } from "@/lib/hustles";
+import { outHref, outRel } from "@/lib/affiliate";
 
 const when = (d: string) => {
   const n = daysUntil(d);
@@ -87,7 +88,7 @@ export default function HustlePlan({ planId, activityId, phases }: { planId: str
                       <div>
                         <b>{s.title}</b>
                         {s.detail && <p className="small" style={{ margin: "2px 0 0" }}>{s.detail}</p>}
-                        {s.link && <a className="link small" href={s.link.url} target="_blank" rel="noopener noreferrer">{s.link.label} ↗</a>}
+                        {s.link && <a className="link small" href={outHref(s.link.url, { src: "hustle" })} target="_blank" rel={outRel(s.link.url)}>{s.link.label} ↗</a>}
                       </div>
                     </li>
                   );
