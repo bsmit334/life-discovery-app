@@ -5,6 +5,7 @@
 import { db, type Tx } from "./db";
 import { AppError } from "./errors";
 import type { Activity, Media } from "./types";
+import { fetchWikiPhotos, WIKI_TITLES } from "./wikiphotos";
 
 const STALE_DAYS = 30;
 const FETCH_TIMEOUT_MS = 5000;
@@ -96,20 +97,29 @@ async function save(tx: Tx, activityId: string, image: string | null) {
 }
 
 // ---------- reading ----------
-let cache: { at: number; map: Map<string, string> } | null = null;
+let cache: { at: number; map: Map<string, string>; credits: Map<string, { label: string; url: string }> } | null = null;
 
-/** Visible website photos by activity id (cached for a minute). */
+/** Visible website (and Wikimedia) photos by activity id (cached for a minute). */
 export async function sitePhotoMap(): Promise<Map<string, string>> {
   if (cache && Date.now() - cache.at < 60_000) return cache.map;
-  const rows = await (await db()).query("select activity_id, image from site_photos where status = 'ok' and not hidden").catch(() => []);
-  cache = { at: Date.now(), map: new Map(rows.map((r) => [r.activity_id as string, r.image as string])) };
+  const d = await db();
+  // credit columns arrive with supabase/012; before that, only website photos exist.
+  const rows = await d.query("select activity_id, image, credit, credit_url from site_photos where status = 'ok' and not hidden")
+    .catch(() => d.query("select activity_id, image from site_photos where status = 'ok' and not hidden"))
+    .catch(() => []);
+  const credits = new Map<string, { label: string; url: string }>();
+  for (const r of rows) if (r.credit) credits.set(r.activity_id as string, { label: r.credit as string, url: (r.credit_url as string) || "https://commons.wikimedia.org" });
+  cache = { at: Date.now(), map: new Map(rows.map((r) => [r.activity_id as string, r.image as string])), credits };
   return cache.map;
 }
 
-/** Media with the place's website photo in front; the usual photo stays as the fallback. */
+/** Media with the real photo of the place in front; the usual photo stays as the fallback. */
 export function withSitePhoto(a: Activity, map: Map<string, string>): Activity {
+  const credit = cache?.credits.get(a.id);
+  const wiki = credit ? map.get(a.id) : undefined;
+  if (wiki && credit) return { ...a, media: { ...a.media, site: { image: wiki, label: credit.label, url: credit.url } } };
   const image = a.website ? map.get(a.id) : undefined;
-  if (!image || !a.website) return a;
+  if (!image || !a.website) return a.placeKind === "park" ? withMapTile(a) : a;
   const media: Media = { ...a.media, site: { image, label: siteLabel(a.website), url: a.website } };
   return { ...a, media };
 }
@@ -117,7 +127,7 @@ export function withSitePhoto(a: Activity, map: Map<string, string>): Activity {
 // ---------- fetching ----------
 /** Fetch one place's preview image if we never have, or it's over a month old. */
 export async function ensureSitePhoto(a: Pick<Activity, "id" | "website">) {
-  if (!a.website) return;
+  if (!a.website || WIKI_TITLES[a.id]) return; // public places use their Wikimedia photo
   const d = await db();
   const [row] = await d.query("select fetched_at from site_photos where activity_id = $1", [a.id]);
   const [{ n }] = await d.query("select count(*)::int as n from activities where website = $1", [a.website]);
@@ -153,8 +163,9 @@ async function refreshBatch(batch: number) {
   const todo = await d.query(
     `select a.id, a.website from activities a left join site_photos s on s.activity_id = a.id
      where a.status = 'published' and a.website is not null and a.website <> '' and ${UNIQUE_SITE} and (s.activity_id is null or s.fetched_at < now() - interval '${STALE_DAYS} days')
+       and not (a.id = any($2::text[]))
      order by a.id limit $1`,
-    [batch],
+    [batch, Object.keys(WIKI_TITLES)],
   );
   let i = 0;
   const worker = async () => {
@@ -165,7 +176,27 @@ async function refreshBatch(batch: number) {
     }
   };
   await Promise.all(Array.from({ length: 10 }, worker));
+  await refreshWikiPhotos().catch(() => {});
   cache = null;
+}
+
+/** Public places with a Wikipedia article: their free lead photo from Commons, with credit. */
+async function refreshWikiPhotos() {
+  const d = await db();
+  const ids = Object.keys(WIKI_TITLES);
+  const due = await d.query(
+    `select a.id from activities a left join site_photos s on s.activity_id = a.id
+     where a.id = any($1::text[]) and (s.activity_id is null or s.fetched_at < now() - interval '${STALE_DAYS} days')`,
+    [ids],
+  );
+  if (!due.length) return;
+  for (const p of await fetchWikiPhotos(due.map((r) => r.id as string))) {
+    await d.query(
+      `insert into site_photos (activity_id, image, status, credit, credit_url, fetched_at) values ($1,$2,$3,$4,$5,now())
+       on conflict (activity_id) do update set image = excluded.image, status = excluded.status, credit = excluded.credit, credit_url = excluded.credit_url, fetched_at = excluded.fetched_at`,
+      [p.activityId, p.image, p.image ? "ok" : "none", p.credit ?? null, p.creditUrl ?? null],
+    );
+  }
 }
 
 /** Admin: every website photo found, with on/off state, plus how many places are left to check. */
@@ -193,4 +224,20 @@ export async function adminSetSitePhotoHidden(adminId: string, activityId: strin
   await (await db()).query("update site_photos set hidden = $2 where activity_id = $1", [activityId, hidden]);
   cache = null;
   return { ok: true };
+}
+
+/** OpenStreetMap tile (z16) that contains a point: https://wiki.openstreetmap.org/wiki/Slippy_map_tilenames */
+export function osmTile(lat: number, lng: number, z = 16) {
+  const n = 2 ** z;
+  const x = Math.floor(((lng + 180) / 360) * n);
+  const r = (lat * Math.PI) / 180;
+  const y = Math.floor(((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * n);
+  return `https://tile.openstreetmap.org/${z}/${x}/${y}.png`;
+}
+
+/** A park with no real photo shows a map of where it is, not a scenic stock photo of somewhere else. */
+function withMapTile(a: Activity): Activity {
+  if (a.lat == null || a.lng == null || a.isDemo) return a;
+  const tile = osmTile(a.lat, a.lng);
+  return { ...a, media: { ...a.media, url: tile, large: tile, mapTile: true } };
 }

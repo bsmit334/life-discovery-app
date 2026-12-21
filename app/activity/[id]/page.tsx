@@ -173,7 +173,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
             {u && a.status === "published" && <Together activityId={a.id} title={a.title} />}
             {a.isDemo && <p className="muted small" style={{ margin: 0 }}>Demo listing: prices, times and links are illustrative. Photo via Unsplash.</p>}
             {a.address && !managed && <Link href={`/business?claim=${a.id}`} className="claim-link">Is this your business? Claim this listing</Link>}
-            {a.permission === "listing" && <p className="muted small" style={{ margin: 0 }}>{a.media.site ? `Photo from ${a.media.site.label}, shown with credit. Businesses can ask us to remove it.` : "Illustrative photo via Unsplash."} Location © OpenStreetMap contributors.</p>}
+            {a.permission === "listing" && <p className="muted small" style={{ margin: 0 }}>{a.media.site ? (a.media.site.url.includes("wikimedia.org") ? `Photo: ${a.media.site.label} (free licence).` : `Photo from ${a.media.site.label}, shown with credit. Businesses can ask us to remove it.`) : a.media.mapTile ? "Map of the spot until we have a real photo." : "Illustrative photo via Unsplash."} Location © OpenStreetMap contributors.</p>}
             {g && <p className="muted small" style={{ margin: 0 }}>{g.photoNote ?? "Photo via Unsplash."} Check official sites for current prices and rules.</p>}
           </div>
         </article>

@@ -175,7 +175,9 @@ create table if not exists site_photos (
   image text,
   status text not null default 'none',
   hidden boolean not null default false,
-  fetched_at timestamptz not null default now()
+  fetched_at timestamptz not null default now(),
+  credit text, -- Wikimedia Commons photos: author and licence (supabase/012)
+  credit_url text
 );
 -- career roadmaps: one per user and career, with the chosen type (specialty), target date and ticked steps
 create table if not exists career_plans (
