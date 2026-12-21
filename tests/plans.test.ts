@@ -12,7 +12,7 @@ describe("career roadmaps", () => {
   it("builds phases from a career and the type you pick", () => {
     const c = careerById("physician")!;
     const plain = roadmap(c, null).map((p) => p.id);
-    expect(plain).toEqual(["explore", "qualify", "breakin", "specialize", "level"].filter((id) => (plain as string[]).includes(id)));
+    expect(plain).toEqual(["explore", "qualify", "breakin", "act", "specialize", "level"].filter((id) => (plain as string[]).includes(id)));
     const withType = roadmap(c, "cardiology");
     const spec = withType.find((p) => p.id === "specialize")!;
     expect(spec.items.length).toBe(1);
