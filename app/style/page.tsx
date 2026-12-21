@@ -4,6 +4,7 @@ import Nav from "@/components/Nav";
 import GuideCards from "@/components/GuideCards";
 import OutLink from "@/components/OutLink";
 import { requirePageUser } from "@/lib/session";
+import { currentCity } from "@/lib/city";
 import { allPublished } from "@/lib/services";
 import { warmSitePhotos } from "@/lib/sitephoto";
 import { unsplash } from "@/lib/photos";
@@ -41,7 +42,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
   after(() => warmSitePhotos());
   const sp = await searchParams;
   const tab = TABS.some((t) => t.id === sp.tab) ? sp.tab! : "ideas";
-  const all = await allPublished();
+  const city = await currentCity();
+  const all = await allPublished(city.id);
   const guides = all.filter((a) => a.id.startsWith("gd_style-"));
   const shops = all.filter((a) => a.placeKind === "shop" && a.tags.includes("fashion"));
   // Independent shops first; chains after.
@@ -56,7 +58,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
       <Nav admin={u.role === "admin"} name={u.name} />
       <section className="guide-hero" style={{ backgroundImage: `linear-gradient(180deg,rgba(0,0,0,.15),rgba(0,0,0,.65)),url(${unsplash("1445205170230-053b83016050", 1400, 0.4)})` }}>
         <div>
-          <span className="guide-kicker">Style & fashion · London, ON</span>
+          <span className="guide-kicker">Style & fashion · {city.full}</span>
           <h1>Find your style</h1>
           <p>Thrift crawls, vintage shops, local boutiques, Canadian brands you haven&apos;t heard of, and challenges that make getting dressed fun again.</p>
         </div>
@@ -73,7 +75,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
       {tab === "thrift" && (
         <>
           <div className="pills">
-            <Link href="/activity/gd_style-oev-thrift-crawl" className="pill">Old East Village thrift crawl</Link>
+            {city.id === "london" && <Link href="/activity/gd_style-oev-thrift-crawl" className="pill">Old East Village thrift crawl</Link>}
             <Link href="/activity/gd_style-vintage-101" className="pill">How to spot great vintage</Link>
             <Link href="/map?filter=style" className="pill">On the map</Link>
           </div>
@@ -81,7 +83,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
           <ShopGrid items={vintage} />
           <h2 className="section-title">Thrift and second-hand ({thrift.length})</h2>
           <ShopGrid items={thrift} />
-          <p className="muted small center" style={{ margin: 20 }}>From OpenStreetMap (© OpenStreetMap contributors), Tourism London and the Old East Village BIA. Small shops change hours often, so check before you go.</p>
+          <p className="muted small center" style={{ margin: 20 }}>{city.id === "london" ? "From OpenStreetMap (© OpenStreetMap contributors), Tourism London and the Old East Village BIA." : "From Overture Maps Foundation open data; independent shops only for boutiques and menswear."} Small shops change hours often, so check before you go.</p>
         </>
       )}
       {tab === "shops" && (

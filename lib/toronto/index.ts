@@ -16,6 +16,8 @@ import festivalsRaw from "../data/toronto/festivals.json";
 import type { Database } from "../db";
 import { eateryActivities, type Eatery } from "../eateries";
 import { gymActivities, type Gym } from "../gyms";
+import { styleActivities, type StyleShop } from "../style";
+import styleRaw from "../data/toronto/style.json";
 import type { LondonPlace } from "../london";
 import { unsplash } from "../photos";
 import { insertActivities } from "../repo";
@@ -27,6 +29,7 @@ import { LONDON_ONLY_IDEAS, TORONTO_STARTS, TORONTO_SUMMARIES } from "./ideas";
 export const TORONTO_PLACES = curated as unknown as LondonPlace[];
 export const TORONTO_EATERIES = eateriesRaw as unknown as Eatery[];
 /** Gyms, pools and rinks, then class studios (boxing, BJJ, martial arts, dance and pole, spin and pilates). */
+export const TORONTO_STYLE = styleRaw as unknown as StyleShop[];
 export const TORONTO_GYMS = [...(gymsRaw as unknown as Gym[]), ...(classesRaw as unknown as Gym[])];
 
 export interface Venue { id: string; name: string; category: Category; kind: string; area: string; address: string; website: string; lat: number; lng: number; src: string }
@@ -71,7 +74,7 @@ export function venueActivities(list: Venue[] = TORONTO_VENUES): Activity[] {
       costTier: free ? 0 : 1, costText: free ? "Free" : v.kind, timeText: "Check hours before you go", skillLevel: "any", energy: ENERGY[v.category], social: "either",
       location: v.area, howToBegin: v.website ? ["Check their website for hours and what's on", "Go with a friend the first time", "Post what you found"] : ["Look it up on the map first", "Go with a friend the first time", "Post what you found"],
       bookingUrl: v.website || undefined,
-      media: { kind: "image", emoji: "📍", gradient: "linear-gradient(160deg,#141e30,#7b4397)", url: unsplash(photo, 600, 1.2), large: unsplash(photo, 1100) },
+      media: { kind: "image", emoji: "", gradient: "linear-gradient(160deg,#141e30,#7b4397)", url: unsplash(photo, 600, 1.2), large: unsplash(photo, 1100) },
       sourceUrl: "https://docs.overturemaps.org/attribution/", permission: "listing", status: "published", isDemo: false, quality: 0.45, createdAt,
       address: v.address, lat: v.lat, lng: v.lng, website: v.website || undefined, placeKind: placeKindFor(v.kind),
     };
@@ -116,12 +119,13 @@ export async function torontoActivities(): Promise<Activity[]> {
     ...[...TORONTO_PLACES, ...TORONTO_TRIPS].map((p) => placeActivity(p, "tor_", createdAt)),
     ...eateryActivities(TORONTO_EATERIES),
     ...gymActivities(TORONTO_GYMS, "Toronto"),
+    ...styleActivities(TORONTO_STYLE),
     ...venueActivities(),
     ...(await torontoIdeaActivities()),
     ...festivalActivities(),
   ];
 }
-export const TORONTO_COUNT = TORONTO_PLACES.length + TORONTO_TRIPS.length + TORONTO_EATERIES.length + TORONTO_GYMS.length + TORONTO_VENUES.length + TORONTO_IDEAS.length + TORONTO_FESTIVALS.length;
+export const TORONTO_COUNT = TORONTO_PLACES.length + TORONTO_TRIPS.length + TORONTO_EATERIES.length + TORONTO_GYMS.length + TORONTO_STYLE.length + TORONTO_VENUES.length + TORONTO_IDEAS.length + TORONTO_FESTIVALS.length;
 
 /** Adds any Toronto listings not in the database yet. Cheap when nothing is missing. */
 export async function seedToronto(db: Database) {
