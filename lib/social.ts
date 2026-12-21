@@ -2,7 +2,10 @@
 // follows, likes, account search and post reports. Life Boards stay private: saving
 // a post puts it on the saver's own board, which nobody else can see.
 import { db, newId, now, type Tx } from "./db";
-import { AppError } from "./errors";
+import { AppError, missingTable } from "./errors";
+import { notify } from "./notifications";
+import { REPORT_KINDS, type ReportKind } from "./reportKinds";
+export { REPORT_KINDS, type ReportKind };
 import { insertBoard, insertPost, toActivity, toBoard, toPost, toProfile } from "./repo";
 import { objectExists, ownsPath, kindOfPath, publicUrl, removeObject } from "./storage";
 import type { AccountType, BoardItem, Post, PostView, Profile } from "./types";
@@ -83,7 +86,7 @@ export async function updateProfile(
       if (w && !/^https:\/\/[^\s]+$/.test(w)) throw new AppError(400, "Website must start with https://");
       p.website = w || undefined;
     }
-    if (input.accountType === "person" || input.accountType === "business") p.accountType = input.accountType;
+    if (input.accountType === "person" || input.accountType === "creator" || input.accountType === "business") p.accountType = input.accountType;
     if (input.avatarPath === null) p.avatarUrl = undefined;
     else if (typeof input.avatarPath === "string") {
       if (!ownsPath(userId, input.avatarPath) || kindOfPath(input.avatarPath) !== "image") throw new AppError(400, "Pick a photo for your profile picture.");
@@ -214,8 +217,9 @@ export async function getPost(postId: string, viewerId: string): Promise<PostVie
   return v;
 }
 
-export async function createPost(userId: string, input: { path: string; caption?: string; activityId?: string }): Promise<Post> {
+export async function createPost(userId: string, input: { path: string; caption?: string; activityId?: string; rightsConfirmed?: boolean; sponsored?: boolean }): Promise<Post> {
   const path = String(input.path || "");
+  if (!input.rightsConfirmed) throw new AppError(400, "Please confirm you made this (or have permission), including any music or audio.");
   if (!ownsPath(userId, path)) throw new AppError(400, "Upload a photo or video first.");
   if (!(await objectExists(path))) throw new AppError(400, "That file didn't finish uploading. Try again.");
   const d = await db();
@@ -229,6 +233,11 @@ export async function createPost(userId: string, input: { path: string; caption?
     caption: String(input.caption || "").slice(0, 2200), activityId, archived: false, status: "published", isDemo: false, createdAt: now(),
   };
   await insertPost(d, post);
+  // Creators (supabase/011): keep a record of the rights confirmation and label paid partnerships.
+  post.sponsored = !!input.sponsored;
+  await d.query("update posts set rights_confirmed_at = now(), sponsored = $2 where id = $1", [post.id, post.sponsored]).catch((e) => {
+    if (!missingTable(e)) throw e;
+  });
   return post;
 }
 
@@ -296,11 +305,16 @@ export async function savePost(userId: string, postId: string): Promise<BoardIte
   });
 }
 
-export async function reportPost(userId: string, postId: string, reason: string) {
+
+export async function reportPost(userId: string, postId: string, reason: string, kind: string = "other") {
   const d = await db();
   if (!(await getPost(postId, userId))) throw new AppError(404, "Post not found.");
-  const r = { id: newId("prp"), userId, postId, reason: String(reason || "").slice(0, 500), status: "open", createdAt: now() };
+  const k: ReportKind = kind in REPORT_KINDS ? (kind as ReportKind) : "other";
+  const r = { id: newId("prp"), userId, postId, reason: String(reason || "").slice(0, 500), kind: k, status: "open", createdAt: now() };
   await d.query("insert into post_reports (id,user_id,post_id,reason,status,created_at) values ($1,$2,$3,$4,$5,$6)", [r.id, userId, postId, r.reason, r.status, r.createdAt]);
+  await d.query("update post_reports set kind = $2 where id = $1", [r.id, k]).catch((e) => {
+    if (!missingTable(e)) throw e;
+  });
   return r;
 }
 
@@ -310,20 +324,30 @@ export async function adminPostReports(adminId: string) {
   const d = await db();
   if (!(await isAdmin(d, adminId))) throw new AppError(403, "Admins only.");
   const rows = await d.query(
-    `select r.id, r.reason, r.created_at, p.id as post_id, p.media_url, p.media_kind, p.caption, p.status, u.username
+    `select r.*, r.id, r.reason, r.created_at, p.id as post_id, p.media_url, p.media_kind, p.caption, p.status, u.username
        from post_reports r join posts p on p.id = r.post_id join users u on u.id = p.user_id
       where r.status = 'open' order by r.created_at desc`,
+    // copyright and privacy reports are sorted first below
   );
-  return rows.map((r) => ({ id: r.id, reason: r.reason, postId: r.post_id, mediaUrl: r.media_url, mediaKind: r.media_kind, caption: r.caption, status: r.status, username: r.username }));
+  const urgent = (k?: string) => (k === "copyright" || k === "privacy" ? 0 : 1);
+  rows.sort((a, b) => urgent(a.kind) - urgent(b.kind));
+  return rows.map((r) => ({ id: r.id, reason: r.reason, kind: (r.kind ?? "other") as ReportKind, postId: r.post_id, mediaUrl: r.media_url, mediaKind: r.media_kind, caption: r.caption, status: r.status, username: r.username }));
 }
 
 export async function adminResolvePostReport(adminId: string, reportId: string, hide: boolean) {
-  await (await db()).transaction(async (tx) => {
+  const taken = await (await db()).transaction(async (tx) => {
     if (!(await isAdmin(tx, adminId))) throw new AppError(403, "Admins only.");
-    const [r] = await tx.query("update post_reports set status = 'resolved' where id = $1 returning post_id", [reportId]);
+    const [r] = await tx.query("update post_reports set status = 'resolved' where id = $1 returning *", [reportId]);
     if (!r) throw new AppError(404, "Report not found.");
-    if (hide) await tx.query("update posts set status = 'hidden' where id = $1", [r.post_id]);
+    if (!hide) return null;
+    const [p] = await tx.query("update posts set status = 'hidden' where id = $1 and status <> 'hidden' returning user_id", [r.post_id]);
+    return p ? { userId: p.user_id as string, postId: r.post_id as string, kind: (r.kind ?? "other") as ReportKind } : null;
   });
+  // Tell the creator, so a takedown is never a mystery.
+  if (taken) {
+    const why = taken.kind === "copyright" ? "someone said it uses their video, photo or music without permission" : taken.kind === "privacy" ? "someone shown in it said they didn't agree to be posted" : "it was reported and a curator found it breaks the community rules";
+    await notify(taken.userId, { kind: "post_hidden", title: "One of your posts was taken down", body: `A curator hid one of your posts because ${why}. If you think that's a mistake, reply to the email on the Privacy page.`, url: `/p/${taken.postId}`, dedupe: `hidden:${taken.postId}` });
+  }
 }
 
 export async function getOwnProfile(userId: string): Promise<Profile> {

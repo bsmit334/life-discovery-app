@@ -483,4 +483,16 @@ alter table reminder_settings enable row level security;
 alter table listing_claims enable row level security;
 alter table business_deals enable row level security;
 alter table first_cards enable row level security;
+-- creators (supabase/011)
+alter table posts add column if not exists sponsored boolean not null default false;
+alter table posts add column if not exists rights_confirmed_at timestamptz;
+alter table post_reports add column if not exists kind text not null default 'other';
+create table if not exists post_views (
+  post_id text not null references posts(id) on delete cascade,
+  viewer_id text not null references users(id) on delete cascade,
+  day date not null,
+  primary key (post_id, viewer_id, day)
+);
+create index if not exists post_views_post_idx on post_views(post_id, day);
+alter table post_views enable row level security;
 `;

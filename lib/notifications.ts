@@ -65,7 +65,8 @@ export async function saveReminderSettings(userId: string, patch: Partial<Remind
 export type NotifyKind =
   | "plan_invite" | "plan_rsvp" | "plan_change" | "board_invite" | "board_item" // friends
   | "plan_reminder" | "weekly_picks" // reminders
-  | "claim"; // business
+  | "claim" // business
+  | "post_hidden"; // creators
 
 const SETTING_FOR: Partial<Record<NotifyKind, keyof ReminderSettings>> = {
   plan_invite: "friendActivity", plan_rsvp: "friendActivity", plan_change: "friendActivity", board_invite: "friendActivity", board_item: "friendActivity",

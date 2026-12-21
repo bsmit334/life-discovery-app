@@ -36,6 +36,11 @@ export default async function Page() {
         <PreferencesForm initial={await getPreferences(u.id)} mode="edit" />
         <RemindersForm initial={reminders} available={available} emailReady={emailConfigured()} />
         <div className="panel">
+          <h2>Make content?</h2>
+          <p className="muted">Local creators and everyday people: see how your posts are doing (views, saves, plans) and which places you've featured.</p>
+          <Link href="/studio" className="btn dark">Creator studio</Link>
+        </div>
+        <div className="panel">
           <h2>Run a business or club?</h2>
           <p className="muted">Claim your listing, post deals and clips, and see how many people view and save it. Free during the London pilot.</p>
           <Link href="/business" className="btn dark">Business dashboard</Link>

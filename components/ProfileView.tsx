@@ -73,7 +73,7 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, posts, 
       </header>
       <div className="profile-bio">
         <b>{profile.name}</b>
-        {profile.accountType === "business" && <div className="muted small">Business</div>}
+        {profile.accountType !== "person" && <div className="muted small">{profile.accountType === "business" ? "Business" : "Creator"}</div>}
         {profile.isDemo && <div className="muted small">Demo account (fictional)</div>}
         {profile.bio && <p>{profile.bio}</p>}
         {profile.website && <a href={profile.website} target="_blank" rel="noopener noreferrer nofollow" className="link">{profile.website.replace(/^https:\/\//, "")}</a>}
@@ -143,7 +143,7 @@ export function AccountRow({ p, extra }: { p: Profile; extra?: React.ReactNode }
       <Avatar p={p} size={44} />
       <div style={{ minWidth: 0 }}>
         <b>{p.username}</b>
-        <div className="muted small ellipsis">{p.name}{p.accountType === "business" ? " · Business" : ""}{extra}</div>
+        <div className="muted small ellipsis">{p.name}{p.accountType === "business" ? " · Business" : p.accountType === "creator" ? " · Creator" : ""}{extra}</div>
       </div>
     </Link>
   );

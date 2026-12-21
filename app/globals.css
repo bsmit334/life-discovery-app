@@ -1134,3 +1134,5 @@ h3 { font-size: 15px; }
   .ftile .stamp.sm { transform: rotate(-12deg) scale(.72); transform-origin: top right; }
   .ftile .bt-caption { -webkit-line-clamp: 1; padding: 5px 1px 7px; }
 }
+.paid-tag { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 6px; background: rgba(0,0,0,.08); margin-bottom: 4px; }
+.reel-info .paid-tag { background: rgba(255,255,255,.22); color: #fff; }

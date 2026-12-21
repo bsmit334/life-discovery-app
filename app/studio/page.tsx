@@ -1,0 +1,84 @@
+import Link from "next/link";
+import Nav from "@/components/Nav";
+import MakeCreator from "@/components/MakeCreator";
+import { requirePageUser } from "@/lib/session";
+import { creatorStudio } from "@/lib/creators";
+
+export const dynamic = "force-dynamic";
+
+function Stat({ n, label }: { n: number; label: string }) {
+  return <div className="stat"><b>{n.toLocaleString()}</b><span className="muted small">{label}</span></div>;
+}
+
+/** Creator studio: how your posts are doing and the places you've featured. Totals only, never who. */
+export default async function Page() {
+  const u = await requirePageUser();
+  const s = await creatorStudio(u.id);
+  const t = s.totals;
+  return (
+    <main className="page">
+      <Nav admin={u.role === "admin"} name={u.name} />
+      <div className="narrow stack">
+        <Link href="/settings" className="muted small">Back to settings</Link>
+        <div className="row between">
+          <h1 style={{ margin: 0 }}>Creator studio</h1>
+          <Link href="/new" className="btn primary sm">New post</Link>
+        </div>
+        <p className="muted">For anyone who films or photographs trying new things around London: local creators and everyday people. See how your posts are doing. We show you totals only, never who.</p>
+        {s.profile.accountType === "person" && <MakeCreator />}
+
+        <div className="stats">
+          <Stat n={s.followers} label="followers" />
+          <Stat n={t.posts} label="posts" />
+          <Stat n={t.views7} label="views, last 7 days" />
+          <Stat n={t.views30} label="views, last 30 days" />
+          <Stat n={t.likes} label="likes" />
+          <Stat n={t.saves} label="saved to Life Boards" />
+          <Stat n={t.plans} label="planned or tried it" />
+        </div>
+        {!s.viewsAvailable && <p className="notice">View counts switch on after a quick database update.</p>}
+        <p className="muted small" style={{ margin: 0 }}>A view is one person watching a post on a given day. Saves and plans are people who put your post on their Life Board, then planned or tried it, which is what Lively cares about most.</p>
+
+        {s.places.length > 0 && (
+          <div className="panel">
+            <h2>Places you've featured</h2>
+            <div className="row">{s.places.map((p) => <Link key={p.id} href={`/activity/${p.id}`} className="chip">{p.title} · {p.posts}</Link>)}</div>
+            <p className="muted small" style={{ margin: "10px 0 0" }}>Tag the place when you post and your post shows on that place's page.</p>
+          </div>
+        )}
+
+        <div className="panel">
+          <h2>Your posts</h2>
+          {s.posts.length === 0 && <p className="muted">Nothing yet. Post a short clip of something you tried, and tag where it was.</p>}
+          {s.posts.map((p) => (
+            <Link key={p.id} href={`/p/${p.id}`} className="list-row" style={{ borderBottom: "1px solid var(--line)", alignItems: "flex-start" }}>
+              {p.kind === "video" ? <video src={`${p.url}#t=0.1`} muted playsInline preload="metadata" className="thumb" style={{ width: 64, height: 80 }} /> : <img src={p.url} alt="" className="thumb" style={{ width: 64, height: 80 }} loading="lazy" />}
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <span className="ellipsis" style={{ fontWeight: 600 }}>{p.caption.split("\n")[0] || "(no caption)"}</span>
+                <span className="muted small ellipsis">
+                  {new Date(p.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
+                  {p.activityTitle ? ` · ${p.activityTitle}` : ""}
+                  {p.sponsored ? " · Paid partnership" : ""}
+                  {p.archived ? " · Archived" : ""}
+                  {p.status === "hidden" ? " · Taken down" : ""}
+                </span>
+                <span className="small">{p.views30} views (30 days) · {p.likes} likes · {p.saves} saves · {p.plans} plans</span>
+              </span>
+            </Link>
+          ))}
+        </div>
+
+        <div className="panel">
+          <h2>The rules, in short</h2>
+          <ul className="guide-list">
+            <li><b>Only post what's yours.</b> Your own footage and photos, and music you have the rights to (your own, or royalty-free). Copyright owners can report a post and we take it down.</li>
+            <li><b>Ask before you film people.</b> Anyone clearly shown should be OK with it. Anyone can ask us to remove a post that shows them.</li>
+            <li><b>Say when it's an ad.</b> If a business paid you, gifted you something or gave you a discount, tick "Paid partnership" so it's labelled. Canada's Competition Bureau expects this.</li>
+            <li><b>Keep it real and welcoming.</b> Show what a first visit is actually like. No dangerous stunts, hate or harassment.</li>
+            <li>If a post is taken down, we tell you why.</li>
+          </ul>
+        </div>
+      </div>
+    </main>
+  );
+}
