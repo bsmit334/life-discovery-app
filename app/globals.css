@@ -1338,3 +1338,6 @@ h3 { font-size: 15px; }
 .referral-links .row { gap: 8px; }
 .pin.featured .featured-badge { background: var(--ink); color: #fff; }
 .soon-tag { display: inline-block; font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: #eef3d6; color: #164A3A; }
+.hs-fit { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 12px; }
+.hs-fit h3 { font-size: 14px; font-weight: 600; margin: 0 0 6px; }
+@media (max-width: 640px) { .hs-fit { grid-template-columns: 1fr; gap: 8px; } }

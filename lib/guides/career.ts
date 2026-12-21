@@ -20,6 +20,12 @@ const PH = {
   coffee: "1495474472287-4d71bcdd2085",
   bar: "1470337458703-46ad1756a187",
   gym: "1761839258420-5c3e2f2e2a74", // a gym workout (was a climbing photo)
+  socialMedia: "1563986768494-4dee2763ff3f", // laptop + phone, managing a feed
+  tutoring: "1758685733907-42e9651721f5", // tutor helping a student with math
+  pressureWash: "1677956787377-a0f32c0974af", // worker using a pressure washer
+  junk: "1781425009053-2baffa997d8c", // pickup truck loaded with trash bags
+  printShop: "1773525912476-213bff96b8a4", // screen printing a shirt design
+  dogWalk: "1782218948504-2fe2efd680a7", // people walking dogs on a park path
 };
 
 const ADMIN = {
@@ -218,25 +224,25 @@ const BUSINESSES: Guide[] = [
     start: ["Do 10 free or cheap shoots to build a portfolio", "Pick a lane: grads, couples, products or events", "Post your best 12 photos on Instagram and a simple website", "Set packages (time + number of edited photos)", "Deliver fast: within a week wins referrals"],
     first: ["Offer grad shoots around Western and Fanshawe in spring", "Shoot for local restaurants and trade photos for a feature", "Ask happy clients to tag you"],
     grow: ["Raise prices every 10 clients", "Add video reels for businesses", "Second-shoot weddings to learn from pros"] }),
-  biz({ id: "social-media-manager", title: "Social media manager for local businesses", photo: PH.office, tags: ["marketing", "online", "creative"], startup: "$0–200", earn: "$300–1,000 per client per month", time: "5–10 h per client per month", tier: 0, social: "solo",
+  biz({ id: "social-media-manager", title: "Social media manager for local businesses", photo: PH.socialMedia, tags: ["marketing", "online", "creative"], startup: "$0–200", earn: "$300–1,000 per client per month", time: "5–10 h per client per month", tier: 0, social: "solo",
     summary: "Many London restaurants, salons and trades are too busy to post. Plan, shoot and post for them on a monthly retainer.",
     need: ["A phone with a good camera", "Canva (free) and CapCut for video", "A scheduling tool (Meta Business Suite is free)", "A simple monthly report template"],
     start: ["Get the free Google Ads and HubSpot certifications", "Run one account well for free for a month and track results", "Package it: 12 posts + 4 reels + monthly report", "Pitch 10 local businesses in person with sample content", "Sign a simple monthly agreement"],
     first: ["Walk into businesses whose Instagram is dormant and offer a free first week", "Ask your first client for a testimonial and referral"],
     grow: ["Add paid ads management", "Specialise (restaurants or gyms) to charge more", "Bring on a friend as a videographer"] }),
-  biz({ id: "tutoring", title: "Tutoring", photo: PH.learning, tags: ["teaching", "students", "online"], startup: "$0", earn: "$25–60 per hour", time: "Evenings", tier: 0,
+  biz({ id: "tutoring", title: "Tutoring", photo: PH.tutoring, tags: ["teaching", "students", "online"], startup: "$0", earn: "$25–60 per hour", time: "Evenings", tier: 0,
     summary: "If you were good at math, science, French or a university course, high school and university students will pay for help.",
     need: ["Strong knowledge of 1–2 subjects", "A quiet space or video call setup", "A way to take payment (e-transfer)"],
     start: ["Choose subjects and grades you're confident in", "Set a rate and a free 15-minute first call", "Post on Facebook parent groups, Kijiji and campus boards", "Make a simple session plan for each student", "Send parents a short progress note after sessions"],
     first: ["Offer a free first session", "Ask teachers or friends with younger siblings for referrals"],
     grow: ["Run small group sessions before exams", "Raise rates when your schedule is full"] }),
-  biz({ id: "pressure-washing", title: "Pressure washing + window cleaning", photo: PH.lawn, tags: ["outdoor", "seasonal", "local"], startup: "$400–1,500", earn: "$150–400 per driveway or house wash", time: "Weekends, spring to fall", tier: 2,
+  biz({ id: "pressure-washing", title: "Pressure washing + window cleaning", photo: PH.pressureWash, tags: ["outdoor", "seasonal", "local"], startup: "$400–1,500", earn: "$150–400 per driveway or house wash", time: "Weekends, spring to fall", tier: 2,
     summary: "Driveways, decks, siding and windows. Before-and-after videos sell themselves and the work is fast and satisfying.",
     need: ["A gas or electric pressure washer and surface cleaner", "Squeegees, extension poles, soap", "Liability insurance", "A ladder and safety training"],
     start: ["Learn safe pressures for each surface (wood and siding damage easily)", "Practise on your own driveway and film it", "Set prices by square footage", "Door-hang one neighbourhood at a time", "Post every job as a short video"],
     first: ["Offer a deal for 3 neighbours booking the same day", "Partner with realtors for pre-listing cleanups"],
     grow: ["Add gutter cleaning and window cleaning", "Sell yearly spring packages"] }),
-  biz({ id: "junk-removal", title: "Junk removal + small moves", photo: PH.detailing, tags: ["local", "hands-on", "student-moves"], startup: "$0–1,000 (truck or trailer access)", earn: "$100–400 per load", time: "Flexible", tier: 1,
+  biz({ id: "junk-removal", title: "Junk removal + small moves", photo: PH.junk, tags: ["local", "hands-on", "student-moves"], startup: "$0–1,000 (truck or trailer access)", earn: "$100–400 per load", time: "Flexible", tier: 1,
     summary: "Student move-out season in London is huge. Haul furniture, clean out garages and do small moves with a truck or trailer.",
     need: ["A pickup or trailer", "Dollies, straps, gloves", "A friend for heavy lifting", "Know the City of London's EnviroDepot and landfill rules"],
     start: ["Check disposal fees so your prices cover them", "Price by load size", "Post on Kijiji, Marketplace and campus groups", "Schedule pickups in clusters", "Donate usable items to charity stores"],
@@ -248,7 +254,7 @@ const BUSINESSES: Guide[] = [
     start: ["Get certified", "Train 3 friends free for 6 weeks and record their results", "Create 2 packages (in-person and online)", "Post useful tips, not just physique pics", "Do free consults and ask for referrals"],
     first: ["Run a free 4-week beginner group in a park", "Partner with a local gym for new members"],
     grow: ["Specialise (beginners, athletes, strength)", "Small group training for higher hourly rates"] }),
-  biz({ id: "print-on-demand", title: "Custom merch + print-on-demand store", photo: PH.thrift, tags: ["creative", "online", "design"], startup: "$0–100", earn: "Profit is often $5–15 per item", time: "Flexible", tier: 0, social: "solo",
+  biz({ id: "print-on-demand", title: "Custom merch + print-on-demand store", photo: PH.printShop, tags: ["creative", "online", "design"], startup: "$0–100", earn: "Profit is often $5–15 per item", time: "Flexible", tier: 0, social: "solo",
     summary: "Design shirts, hoodies, stickers or posters and sell online without holding inventory. Local designs (London, Western, Forest City) do well.",
     need: ["Design skills (Canva works)", "A print-on-demand partner and an Etsy or Shopify store", "Photos or mock-ups"],
     start: ["Pick a niche with a community (a sport, a hobby, a city)", "Make 10 designs and get feedback", "Set up the store with mock-up photos", "Order samples to check quality", "Promote in niche communities"],
@@ -260,7 +266,7 @@ const BUSINESSES: Guide[] = [
     start: ["Build 3 sample sites for imaginary or friends' businesses", "Make a one-page offer: price, what's included, timeline", "Find businesses with no site on Google Maps", "Take a 50% deposit before starting", "Offer a monthly care plan for updates"],
     first: ["Build one site free for a well-known local business in exchange for a testimonial"],
     grow: ["Add Google Business Profile setup and SEO", "Specialise in one industry"] }),
-  biz({ id: "pet-care", title: "Dog walking + pet sitting", photo: PH.lawn, tags: ["animals", "local", "flexible"], startup: "$0–100", earn: "$20–30 per walk; $40–70 per night sitting", time: "Flexible", tier: 0,
+  biz({ id: "pet-care", title: "Dog walking + pet sitting", photo: PH.dogWalk, tags: ["animals", "local", "flexible"], startup: "$0–100", earn: "$20–30 per walk; $40–70 per night sitting", time: "Flexible", tier: 0,
     summary: "If you love animals, it's one of the easiest businesses to start. Reliability is everything.",
     need: ["Leashes, bags, treats", "A pet first aid course (optional but great)", "References"],
     start: ["Walk friends' and family's dogs first", "Set rates for walks, drop-ins and overnight", "Join an app (like Rover) or post locally", "Send owners a photo and update every visit", "Ask for reviews"],
