@@ -6,6 +6,7 @@ import { db, newId, now } from "./db";
 import { AppError } from "./errors";
 import { careerById } from "./careers/data";
 import { allKeys, type PlanState } from "./careers/roadmap";
+import { hustleByPlanId, hustleKeys } from "./hustles";
 
 const missingTable = (e: unknown) => /does not exist|undefined_table|42P01/i.test(String((e as { message?: string; code?: string })?.message ?? "") + String((e as { code?: string })?.code ?? ""));
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -27,7 +28,7 @@ const toPlan = (r: Record<string, any>): StoredPlan => ({
 export async function listCareerPlans(userId: string): Promise<{ available: boolean; plans: Record<string, StoredPlan> }> {
   try {
     const rows = await (await db()).query("select * from career_plans where user_id = $1 order by updated_at desc", [userId]);
-    return { available: true, plans: Object.fromEntries(rows.filter((r) => careerById(r.career_id)).map((r) => [r.career_id, toPlan(r)])) };
+    return { available: true, plans: Object.fromEntries(rows.filter((r) => careerById(r.career_id) || hustleByPlanId(r.career_id)).map((r) => [r.career_id, toPlan(r)])) };
   } catch (e) {
     if (missingTable(e)) return { available: false, plans: {} };
     throw e;
@@ -35,11 +36,13 @@ export async function listCareerPlans(userId: string): Promise<{ available: bool
 }
 
 export async function saveCareerPlan(userId: string, careerId: string, input: Partial<StoredPlan>): Promise<StoredPlan> {
+  // A plan is either a career roadmap (bare career id) or a side hustle roadmap ("hustle-<id>").
   const c = careerById(careerId);
-  if (!c) throw new AppError(404, "That career doesn't exist.");
-  const specialtyId = input.specialtyId && c.specialties?.some((s) => s.id === input.specialtyId) ? input.specialtyId : null;
-  // Keep only keys that belong to this career's roadmap (any type), so the list can't grow without limit.
-  const valid = new Set([...allKeys(c, null), ...(c.specialties ?? []).map((s) => `spec-${s.id}`)]);
+  const h = c ? undefined : hustleByPlanId(careerId);
+  if (!c && !h) throw new AppError(404, "That roadmap doesn't exist.");
+  const specialtyId = c && input.specialtyId && c.specialties?.some((s) => s.id === input.specialtyId) ? input.specialtyId : null;
+  // Keep only keys that belong to this roadmap (any type), so the list can't grow without limit.
+  const valid = new Set(c ? [...allKeys(c, null), ...(c.specialties ?? []).map((s) => `spec-${s.id}`)] : hustleKeys(h!));
   const done = [...new Set((Array.isArray(input.done) ? input.done : []).filter((k): k is string => typeof k === "string" && valid.has(k)))];
   const started = input.started && !Number.isNaN(Date.parse(input.started)) ? input.started : now();
   try {

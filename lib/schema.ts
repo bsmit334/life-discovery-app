@@ -499,4 +499,8 @@ create index if not exists post_views_post_idx on post_views(post_id, day);
 alter table post_views enable row level security;
 alter table city_events add column if not exists image_credit text;
 alter table city_events add column if not exists image_checked_at timestamptz;
+-- Instagram-style posting (supabase/013)
+alter table posts add column if not exists format text not null default 'post';
+alter table posts add column if not exists aspect text;
+alter table posts add column if not exists slides jsonb not null default '[]'::jsonb;
 `;

@@ -5,6 +5,7 @@ import { call } from "@/lib/client";
 import { CAREERS } from "@/lib/careers/data";
 import { daysUntil, progress } from "@/lib/careers/roadmap";
 import { usePlans } from "./careers/usePlans";
+import { hustleByPlanId, hustleProgress } from "@/lib/hustles";
 
 // Life Board "design your life" area: a vision for each part of life, short and long-term goals,
 // inspirations, and career roadmaps. Private to the user, saved to their account.
@@ -22,7 +23,7 @@ export interface Goal {
   createdAt: string;
 }
 type Area = { id: string; label: string };
-type Tab = "vision" | "goals" | "inspiration" | "careers";
+type Tab = "vision" | "goals" | "inspiration" | "careers" | "hustles";
 
 const PROMPTS: Record<string, string> = {
   career: "What work do you want to be doing, and what does a good workday feel like?",
@@ -71,6 +72,7 @@ export default function LifeDesign({ initial, available, areas }: { initial: Goa
   const [error, setError] = useState("");
   const { plans, ready } = usePlans();
   const roadmaps = Object.entries(plans).map(([id, p]) => ({ c: CAREERS.find((x) => x.id === id), p })).filter((x) => x.c);
+  const hustles = Object.entries(plans).map(([id, p]) => ({ h: hustleByPlanId(id), p })).filter((x) => x.h);
 
   async function run<T>(fn: () => Promise<T>) {
     setError("");
@@ -115,6 +117,7 @@ export default function LifeDesign({ initial, available, areas }: { initial: Goa
     { id: "goals", label: "Goals", n: short.length + long.length },
     { id: "inspiration", label: "Inspiration", n: inspo.length },
     { id: "careers", label: "Career roadmaps", n: roadmaps.length },
+    { id: "hustles", label: "Side hustles", n: hustles.length },
   ];
 
   return (
@@ -227,6 +230,29 @@ export default function LifeDesign({ initial, available, areas }: { initial: Goa
                 <Link key={c!.id} href={`/careers/${c!.id}#roadmap`} className="ld-roadmap">
                   <span className="muted small">{type ? type.name : "Career roadmap"}</span>
                   <b>{c!.title}</b>
+                  <span className="cprog big"><span style={{ width: `${pr.pct}%` }} /></span>
+                  <span className="small">{pr.done} of {pr.total} steps{p.targetDate ? ` · aiming for ${due(p.targetDate)}` : ""}</span>
+                  {pr.next && <span className="small muted">Next: {pr.next.title}</span>}
+                </Link>
+              );
+            })}
+          </div>
+        )
+      )}
+      {tab === "hustles" && (
+        !ready ? <p className="muted small">Loading…</p> : hustles.length === 0 ? (
+          <div className="ld-empty">
+            <p className="small">No side hustle or skill roadmaps yet. Open any idea and press <b>Start my roadmap</b>.</p>
+            <Link href="/hustles" className="btn primary">Explore side hustles</Link>
+          </div>
+        ) : (
+          <div className="ld-roadmaps">
+            {hustles.map(({ h, p }) => {
+              const pr = hustleProgress(h!, p.done);
+              return (
+                <Link key={h!.id} href={`/hustles/${h!.id}#roadmap`} className="ld-roadmap">
+                  <span className="muted small">{h!.kind === "skill" ? "New skill" : "Side hustle"}</span>
+                  <b>{h!.title}</b>
                   <span className="cprog big"><span style={{ width: `${pr.pct}%` }} /></span>
                   <span className="small">{pr.done} of {pr.total} steps{p.targetDate ? ` · aiming for ${due(p.targetDate)}` : ""}</span>
                   {pr.next && <span className="small muted">Next: {pr.next.title}</span>}

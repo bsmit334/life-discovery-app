@@ -1,40 +1,213 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { call, uploadFile } from "@/lib/client";
+import {
+  ASPECT_LABEL, ASPECT_RATIO, FILTERS, MAX_SLIDES, POST_ASPECTS, REEL_ASPECT, filterCss,
+  type Aspect, type PostFormat,
+} from "@/lib/postMedia";
+import Avatar from "./Avatar";
 import Icon from "./Icon";
 
-/** Pick a photo or video, add a caption, optionally tie it to an idea, share. */
-export default function NewPost({ ideas, username, enabled }: { ideas: { id: string; title: string }[]; username: string; enabled: boolean }) {
+// Instagram-style create flow: choose Post or Reel, pick photos or a video, crop (drag to
+// frame, zoom), add a filter and trim, then write the caption and share. Photos have the
+// crop and filter baked in here before upload. Videos keep the original file; the crop,
+// filter and trim are saved with the post and applied when it plays.
+
+type Kind = "image" | "video";
+interface Item {
+  key: string;
+  file: File;
+  url: string;
+  kind: Kind;
+  w: number;
+  h: number;
+  zoom: number; // photos only, 1 to 3
+  x: number; // 0-100, where the crop sits horizontally
+  y: number;
+  filter: string;
+  duration: number; // videos
+  start: number;
+  end: number;
+  thumb: string; // still for the strip and the filter previews
+}
+type Step = "pick" | "crop" | "edit" | "caption";
+
+const IMAGE_OK = /^image\/(jpeg|png|webp|gif|avif|bmp)$/;
+const VIDEO_OK = /^video\/(mp4|quicktime|webm)$/;
+const MAX_BYTES = 50 * 1024 * 1024;
+const OUT_W = 1080;
+
+const fmt = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
+const bakeable = (it: Item) => it.kind === "image" && it.file.type !== "image/gif";
+
+/** Where the media sits inside a crop box of size W x H (the same rule as CSS object-position). */
+function placement(it: Item, W: number, H: number) {
+  if (!it.w || !it.h) return { left: 0, top: 0, dw: W, dh: H };
+  const s = Math.max(W / it.w, H / it.h) * (it.kind === "image" ? it.zoom : 1);
+  const dw = it.w * s, dh = it.h * s;
+  return { left: (W - dw) * (it.x / 100), top: (H - dh) * (it.y / 100), dw, dh };
+}
+
+function loadInfo(file: File, url: string): Promise<{ w: number; h: number; duration: number; thumb: string }> {
+  return new Promise((resolve, reject) => {
+    if (file.type.startsWith("image/")) {
+      const img = new Image();
+      img.onload = () => resolve({ w: img.naturalWidth, h: img.naturalHeight, duration: 0, thumb: url });
+      img.onerror = () => reject(new Error("That photo can't be opened in this browser. Try a JPG or PNG."));
+      img.src = url;
+      return;
+    }
+    const v = document.createElement("video");
+    v.muted = true;
+    v.playsInline = true;
+    v.preload = "auto";
+    v.onloadedmetadata = () => { v.currentTime = Math.min(0.2, (v.duration || 1) / 2); };
+    v.onseeked = () => {
+      let thumb = "";
+      try {
+        const c = document.createElement("canvas");
+        c.width = 240;
+        c.height = Math.round((240 * v.videoHeight) / Math.max(1, v.videoWidth));
+        c.getContext("2d")!.drawImage(v, 0, 0, c.width, c.height);
+        thumb = c.toDataURL("image/jpeg", 0.7);
+      } catch { /* a still isn't essential */ }
+      resolve({ w: v.videoWidth, h: v.videoHeight, duration: v.duration || 0, thumb });
+    };
+    v.onerror = () => reject(new Error("That video can't be opened in this browser. Try an MP4."));
+    v.src = url;
+  });
+}
+
+/** Crop and filter a photo into a JPEG at 1080 px wide. */
+async function bake(it: Item, aspect: Aspect): Promise<{ file: File; filterBaked: boolean }> {
+  const img = new Image();
+  img.src = it.url;
+  await img.decode();
+  const W = OUT_W, H = Math.round(OUT_W / ASPECT_RATIO[aspect]);
+  const c = document.createElement("canvas");
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext("2d")!;
+  const css = filterCss(it.filter);
+  const filterBaked = typeof (ctx as { filter?: unknown }).filter === "string";
+  if (css && filterBaked) ctx.filter = css;
+  ctx.fillStyle = "#000";
+  ctx.fillRect(0, 0, W, H);
+  const p = placement(it, W, H);
+  ctx.drawImage(img, p.left, p.top, p.dw, p.dh);
+  const blob = await new Promise<Blob | null>((r) => c.toBlob(r, "image/jpeg", 0.9));
+  if (!blob) throw new Error("Couldn't prepare that photo. Try again.");
+  return { file: new File([blob], "photo.jpg", { type: "image/jpeg" }), filterBaked };
+}
+
+export default function NewPost({ ideas, username, name, enabled }: { ideas: { id: string; title: string }[]; username: string; name: string; enabled: boolean }) {
   const router = useRouter();
-  const [file, setFile] = useState<File | null>(null);
-  const [preview, setPreview] = useState("");
+  const [format, setFormat] = useState<PostFormat>("post");
+  const [step, setStep] = useState<Step>("pick");
+  const [items, setItems] = useState<Item[]>([]);
+  const [cur, setCur] = useState(0);
+  const [aspect, setAspect] = useState<Aspect>("4:5");
   const [caption, setCaption] = useState("");
   const [idea, setIdea] = useState("");
+  const [placeQ, setPlaceQ] = useState("");
   const [rights, setRights] = useState(false);
   const [sponsored, setSponsored] = useState(false);
-  const [placeQ, setPlaceQ] = useState("");
   const [progress, setProgress] = useState<number | null>(null);
   const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [discard, setDiscard] = useState(false);
+  const [over, setOver] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const urls = useRef<string[]>([]);
 
-  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
+  useEffect(() => () => urls.current.forEach((u) => URL.revokeObjectURL(u)), []);
 
-  function pick(f: File | undefined) {
+  const it = items[cur];
+  const box = format === "reel" ? REEL_ASPECT : aspect;
+  const patch = useCallback((p: Partial<Item>, i = cur) => setItems((xs) => xs.map((x, n) => (n === i ? { ...x, ...p } : x))), [cur]);
+
+  async function add(list: FileList | File[] | null | undefined) {
     setErr("");
-    if (!f) return;
-    if (!/^(image|video)\//.test(f.type)) return setErr("Pick a photo or a video.");
-    if (f.size > 50 * 1024 * 1024) return setErr("That file is over 50 MB. Try a shorter clip.");
-    setFile(f);
-    setPreview(URL.createObjectURL(f));
+    const files = Array.from(list ?? []);
+    if (!files.length) return;
+    const all = [...items.map((x) => x.file), ...files];
+    const videos = all.filter((f) => f.type.startsWith("video/"));
+    if (files.some((f) => !IMAGE_OK.test(f.type) && !VIDEO_OK.test(f.type))) return setErr("Pick photos (JPG, PNG, WebP) or a video (MP4, MOV, WebM).");
+    if (files.some((f) => f.size > MAX_BYTES)) return setErr("Each file can be up to 50 MB. Try a shorter clip.");
+    if (format === "reel" && (all.length > 1 || !videos.length)) return setErr("A reel is one video. To share photos, choose Post.");
+    if (videos.length && all.length > 1) return setErr("Share one video on its own, or up to 10 photos together.");
+    if (all.length > MAX_SLIDES) return setErr(`You can add up to ${MAX_SLIDES} photos.`);
+    setBusy(true);
+    try {
+      const fresh: Item[] = [];
+      for (const f of files) {
+        const url = URL.createObjectURL(f);
+        urls.current.push(url);
+        const info = await loadInfo(f, url);
+        fresh.push({
+          key: url, file: f, url, kind: f.type.startsWith("video/") ? "video" : "image", ...info,
+          zoom: 1, x: 50, y: 50, filter: "none", start: 0, end: info.duration,
+        });
+      }
+      setItems((xs) => [...xs, ...fresh]);
+      if (!items.length) {
+        setCur(0);
+        // A single tall video in Post mode starts in portrait; a reel is always full screen.
+        setStep("crop");
+      } else setCur(items.length);
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(false);
+      if (input.current) input.current.value = "";
+    }
+  }
+
+  function remove(i: number) {
+    const next = items.filter((_, n) => n !== i);
+    setItems(next);
+    setCur((c) => Math.max(0, Math.min(c > i ? c - 1 : c, next.length - 1)));
+    if (!next.length) setStep("pick");
+  }
+
+  function reset() {
+    setItems([]);
+    setCur(0);
+    setStep("pick");
+    setCaption("");
+    setIdea("");
+    setRights(false);
+    setSponsored(false);
+    setDiscard(false);
+    setErr("");
   }
 
   async function share() {
-    if (!file) return;
+    if (!items.length || !rights) return;
     setErr("");
     try {
       setProgress(0);
-      const up = await uploadFile(file, setProgress);
-      const post = await call<{ id: string }>("/api/posts", { path: up.path, caption, activityId: idea || undefined, rightsConfirmed: rights, sponsored });
+      const slides: Record<string, unknown>[] = [];
+      for (let n = 0; n < items.length; n++) {
+        const x = items[n];
+        const report = (pct: number) => setProgress(Math.round(((n + pct / 100) / items.length) * 100));
+        if (bakeable(x)) {
+          const b = await bake(x, box);
+          const up = await uploadFile(b.file, report);
+          slides.push({ path: up.path, ...(b.filterBaked ? {} : { filter: x.filter }) });
+        } else {
+          const up = await uploadFile(x.file, report);
+          slides.push({
+            path: up.path, filter: x.filter, x: x.x, y: x.y,
+            ...(x.kind === "video" ? { start: x.start, end: x.end < x.duration - 0.2 ? x.end : undefined } : {}),
+          });
+        }
+      }
+      setProgress(100);
+      const post = await call<{ id: string }>("/api/posts", {
+        path: slides[0].path, slides, format, aspect: box, caption, activityId: idea || undefined, rightsConfirmed: rights, sponsored,
+      });
       router.push(`/p/${post.id}`);
       router.refresh();
     } catch (e) {
@@ -47,60 +220,268 @@ export default function NewPost({ ideas, username, enabled }: { ideas: { id: str
     return (
       <div className="panel center stack">
         <h2>Posting is almost ready</h2>
-        <p className="muted">Photo and video uploads switch on once the site's storage keys are added. Until then you can still browse Reels and profiles.</p>
+        <p className="muted">Photo and video uploads switch on once the site&apos;s storage keys are added. Until then you can still browse Reels and profiles.</p>
       </div>
     );
   }
 
-  return (
-    <div className="new-post">
-      <label className={`drop ${preview ? "has" : ""}`}>
-        <input type="file" accept="image/*,video/*" onChange={(e) => pick(e.target.files?.[0])} hidden />
-        {!preview && <><Icon name="camera" size={44} /><b>Choose a photo or video</b><span className="muted small">Up to 50 MB. Vertical videos look best in Reels.</span></>}
-        {preview && file?.type.startsWith("video/") && <video src={preview} muted loop autoPlay playsInline />}
-        {preview && file?.type.startsWith("image/") && <img src={preview} alt="" />}
-      </label>
-      <div className="stack">
-        {preview && <button className="btn sm" onClick={() => { setFile(null); setPreview(""); }}>Choose a different file</button>}
-        <div className="field">
-          <label>Caption</label>
-          <textarea value={caption} onChange={(e) => setCaption(e.target.value)} maxLength={2200} placeholder="What is this? Where? Would you recommend it to a first-timer?" />
+  const fileInput = (
+    <input ref={input} type="file" hidden multiple={format === "post"} accept={format === "reel" ? "video/mp4,video/quicktime,video/webm" : "image/*,video/mp4,video/quicktime,video/webm"} onChange={(e) => add(e.target.files)} />
+  );
+
+  // ---------- step 1: choose Post or Reel, then pick files ----------
+  if (step === "pick") {
+    return (
+      <div className="ce ce-pick">
+        <div className="ce-head"><span /><b>Create new {format === "reel" ? "reel" : "post"}</b><span /></div>
+        <div
+          className={`ce-drop ${over ? "over" : ""}`}
+          onDragOver={(e) => { e.preventDefault(); setOver(true); }}
+          onDragLeave={() => setOver(false)}
+          onDrop={(e) => { e.preventDefault(); setOver(false); add(e.dataTransfer.files); }}
+        >
+          <Icon name={format === "reel" ? "reels" : "stack"} size={64} />
+          <p className="ce-drop-title">{format === "reel" ? "Drag a video here" : "Drag photos and videos here"}</p>
+          <p className="muted small" style={{ margin: 0 }}>
+            {format === "reel" ? "Vertical videos fill the screen in Reels. Up to 50 MB." : "Up to 10 photos as a carousel, or one video. Up to 50 MB each."}
+          </p>
+          <button className="btn primary" disabled={busy} onClick={() => input.current?.click()}>{busy ? "Opening..." : "Select from your device"}</button>
+          {fileInput}
+          {err && <p className="error">{err}</p>}
         </div>
-        <div className="field">
-          <label>Tag the place or idea (optional)</label>
-          {idea ? (
-            <div className="row" style={{ flexWrap: "nowrap" }}>
-              <span className="chip" style={{ flex: 1 }}>{ideas.find((i) => i.id === idea)?.title}</span>
-              <button className="btn sm" onClick={() => setIdea("")}>Change</button>
-            </div>
-          ) : (
+        <div className="ce-modes" role="tablist" aria-label="What are you making?">
+          {(["post", "reel"] as PostFormat[]).map((f) => (
+            <button key={f} role="tab" aria-selected={format === f} className={format === f ? "on" : ""} onClick={() => { setFormat(f); setErr(""); }}>
+              {f === "post" ? "Post" : "Reel"}
+            </button>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  const title = step === "crop" ? "Crop" : step === "edit" ? (it?.kind === "video" ? "Edit" : "Filters") : format === "reel" ? "New reel" : "Create new post";
+  const back = () => (step === "crop" ? setDiscard(true) : setStep(step === "caption" ? "edit" : "crop"));
+  const next = () => setStep(step === "crop" ? "edit" : "caption");
+
+  return (
+    <div className={`ce ce-${step}`}>
+      <div className="ce-head">
+        <button className="icon-btn" aria-label="Back" onClick={back} disabled={progress !== null}><Icon name="back" size={22} /></button>
+        <b>{title}</b>
+        {step === "caption"
+          ? <button className="ce-next" disabled={!rights || progress !== null} onClick={share}>{progress === null ? "Share" : "Sharing..."}</button>
+          : <button className="ce-next" onClick={next}>Next</button>}
+      </div>
+      <div className="ce-body">
+        <div className="ce-left">
+          <Stage it={it} aspect={box} editable={step === "crop"} onChange={(p) => patch(p)} />
+          {items.length > 1 && (
             <>
-              <input placeholder="Search places and ideas, e.g. Covent Garden Market" value={placeQ} onChange={(e) => setPlaceQ(e.target.value)} />
-              {placeQ.trim().length >= 2 && (
-                <div className="stack" style={{ marginTop: 6 }}>
-                  {ideas.filter((i) => i.title.toLowerCase().includes(placeQ.trim().toLowerCase())).slice(0, 8).map((i) => (
-                    <button key={i.id} className="btn sm block" style={{ justifyContent: "flex-start" }} onClick={() => { setIdea(i.id); setPlaceQ(""); }}>{i.title}</button>
-                  ))}
-                </div>
-              )}
-              <p className="muted small" style={{ margin: "6px 0 0 4px" }}>Tagged posts show on that place's page, so people can see what it's really like.</p>
+              {cur > 0 && <button className="pm-arrow left" aria-label="Previous" onClick={() => setCur(cur - 1)}><Icon name="left" size={16} /></button>}
+              {cur < items.length - 1 && <button className="pm-arrow right" aria-label="Next" onClick={() => setCur(cur + 1)}><Icon name="right" size={16} /></button>}
+              <div className="pm-dots">{items.map((_, n) => <span key={n} className={n === cur ? "on" : ""} />)}</div>
             </>
           )}
         </div>
-        <label className="row" style={{ flexWrap: "nowrap", fontWeight: 400, alignItems: "flex-start" }}>
-          <input type="checkbox" checked={sponsored} onChange={(e) => setSponsored(e.target.checked)} style={{ width: 20, marginTop: 2 }} />
-          <span className="small">Paid partnership: I was paid, gifted something or got a discount for this. We'll label it, as Canadian advertising rules require.</span>
-        </label>
-        <label className="row" style={{ flexWrap: "nowrap", fontWeight: 400, alignItems: "flex-start" }}>
-          <input type="checkbox" checked={rights} onChange={(e) => setRights(e.target.checked)} style={{ width: 20, marginTop: 2 }} />
-          <span className="small">I made this or have permission to post it, including any music or audio, and anyone shown is OK with it being shared.</span>
-        </label>
-        {err && <p className="error">{err}</p>}
-        <button className="btn primary block" disabled={!file || !rights || progress !== null} onClick={share}>
-          {progress === null ? "Share" : progress < 100 ? `Uploading… ${progress}%` : "Posting…"}
-        </button>
-        <p className="muted small">Posts are public to everyone signed in and appear on @{username} and in Reels. Anyone can report a post; curators can remove it.</p>
+        <div className="ce-right">
+          {step === "crop" && (
+            <div className="stack">
+              {format === "post" ? (
+                <div>
+                  <p className="ce-label">Shape</p>
+                  <div className="row" style={{ gap: 6 }}>
+                    {POST_ASPECTS.map((a) => (
+                      <button key={a} className={`chip ${aspect === a ? "on" : ""}`} onClick={() => setAspect(a)}>{ASPECT_LABEL[a]} {a}</button>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <p className="muted small" style={{ margin: 0 }}>Reels are full screen (9:16). Drag the video to choose what stays in frame.</p>
+              )}
+              {it && bakeable(it) && (
+                <label className="ce-label">Zoom
+                  <input type="range" min={1} max={3} step={0.01} value={it.zoom} onChange={(e) => patch({ zoom: Number(e.target.value) })} />
+                </label>
+              )}
+              <p className="muted small" style={{ margin: 0 }}>Drag the {it?.kind === "video" ? "video" : "photo"} to frame it.{items.length > 1 ? " The shape applies to every photo." : ""}</p>
+              <Strip items={items} cur={cur} setCur={setCur} remove={remove} canAdd={format === "post" && items[0]?.kind === "image" && items.length < MAX_SLIDES} onAdd={() => input.current?.click()} />
+              {fileInput}
+              {busy && <p className="muted small">Opening...</p>}
+              {err && <p className="error">{err}</p>}
+            </div>
+          )}
+          {step === "edit" && it && (
+            <div className="stack">
+              {it.kind === "video" && it.duration > 0 && <Trim it={it} onChange={(p) => patch(p)} />}
+              <p className="ce-label">Filters{items.length > 1 ? ` (photo ${cur + 1} of ${items.length})` : ""}</p>
+              <div className="ce-filters">
+                {FILTERS.map((f) => (
+                  <button key={f.id} className={`ce-filter ${it.filter === f.id ? "on" : ""}`} onClick={() => patch({ filter: f.id })}>
+                    {it.thumb ? <img src={it.thumb} alt="" style={{ filter: f.css }} /> : <span className="ce-filter-blank" style={{ filter: f.css }} />}
+                    <span>{f.label}</span>
+                  </button>
+                ))}
+              </div>
+              {items.length > 1 && <button className="btn sm" onClick={() => setItems((xs) => xs.map((x) => ({ ...x, filter: it.filter })))}>Use this filter on every photo</button>}
+            </div>
+          )}
+          {step === "caption" && (
+            <div className="stack">
+              <div className="row" style={{ gap: 10, flexWrap: "nowrap" }}>
+                <Avatar p={{ name, username, avatarUrl: undefined }} size={28} />
+                <b className="small">{username}</b>
+              </div>
+              <div className="ce-cap">
+                <textarea value={caption} onChange={(e) => setCaption(e.target.value)} maxLength={2200} placeholder="Write a caption... What is it? Where? Would you recommend it to a first-timer?" autoFocus />
+                <span className="muted small">{caption.length.toLocaleString()}/2,200</span>
+              </div>
+              <div className="ce-row">
+                <span className="ce-row-label"><Icon name="pin" size={20} /> {idea ? ideas.find((i) => i.id === idea)?.title : "Add location"}</span>
+                {idea && <button className="btn sm" onClick={() => setIdea("")}>Remove</button>}
+              </div>
+              {!idea && (
+                <div>
+                  <input placeholder="Search places and ideas, e.g. Covent Garden Market" value={placeQ} onChange={(e) => setPlaceQ(e.target.value)} />
+                  {placeQ.trim().length >= 2 && (
+                    <div className="ce-results">
+                      {ideas.filter((i) => i.title.toLowerCase().includes(placeQ.trim().toLowerCase())).slice(0, 8).map((i) => (
+                        <button key={i.id} onClick={() => { setIdea(i.id); setPlaceQ(""); }}>{i.title}</button>
+                      ))}
+                    </div>
+                  )}
+                  <p className="muted small" style={{ margin: "6px 0 0 4px" }}>Tagged posts show on that place&apos;s page, so people can see what it&apos;s really like.</p>
+                </div>
+              )}
+              <label className="ce-row ce-switch">
+                <span><b className="small">Paid partnership</b><span className="muted small" style={{ display: "block" }}>You were paid, gifted something or got a discount for this. We&apos;ll label it, as Canadian advertising rules require.</span></span>
+                <input type="checkbox" role="switch" checked={sponsored} onChange={(e) => setSponsored(e.target.checked)} />
+              </label>
+              <label className="row" style={{ flexWrap: "nowrap", fontWeight: 400, alignItems: "flex-start" }}>
+                <input type="checkbox" checked={rights} onChange={(e) => setRights(e.target.checked)} style={{ width: 20, marginTop: 2 }} />
+                <span className="small">I made this or have permission to post it, including any music or audio, and anyone shown is OK with it being shared.</span>
+              </label>
+              {err && <p className="error">{err}</p>}
+              <button className="btn primary block" disabled={!rights || progress !== null} onClick={share}>
+                {progress === null ? "Share" : progress < 100 ? `Uploading... ${progress}%` : "Posting..."}
+              </button>
+              {!rights && <p className="muted small" style={{ margin: 0 }}>Tick the box above to share.</p>}
+              <p className="muted small" style={{ margin: 0 }}>Posts are public to everyone signed in and appear on @{username}{format === "reel" ? " and in Reels" : ""}. Anyone can report a post; curators can remove it.</p>
+            </div>
+          )}
+        </div>
       </div>
+      {discard && (
+        <div className="modal-back" onClick={() => setDiscard(false)}>
+          <div className="modal center stack" style={{ maxWidth: 400 }} onClick={(e) => e.stopPropagation()}>
+            <h2>Discard post?</h2>
+            <p className="muted" style={{ margin: 0 }}>If you leave, your edits won&apos;t be saved.</p>
+            <button className="btn danger block" onClick={reset}>Discard</button>
+            <button className="btn block" onClick={() => setDiscard(false)}>Cancel</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** The crop box: shows the photo or video framed, filtered and (for videos) trimmed. Drag to reposition. */
+function Stage({ it, aspect, editable, onChange }: { it?: Item; aspect: Aspect; editable: boolean; onChange: (p: Partial<Item>) => void }) {
+  const wrap = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  const [drag, setDrag] = useState<{ px: number; py: number; x: number; y: number } | null>(null);
+  const r = ASPECT_RATIO[aspect];
+
+  useLayoutEffect(() => {
+    const el = wrap.current;
+    if (!el) return;
+    const fit = () => {
+      const W = el.clientWidth, H = el.clientHeight;
+      const w = Math.min(W, H * r);
+      setSize({ w, h: w / r });
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [r]);
+
+  const vid = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const v = vid.current;
+    if (v && it?.kind === "video" && (v.currentTime < it.start || v.currentTime > it.end)) v.currentTime = it.start;
+  }, [it?.kind, it?.start, it?.end]);
+
+  if (!it) return <div className="ce-stage" ref={wrap} />;
+  const p = placement(it, size.w, size.h);
+  const look = { filter: filterCss(it.filter) };
+  const mediaStyle = { position: "absolute" as const, left: p.left, top: p.top, width: p.dw, height: p.dh, maxWidth: "none", ...look };
+
+  return (
+    <div className="ce-stage" ref={wrap}>
+      <div
+        className={`ce-box ${editable ? "editable" : ""} ${drag ? "dragging" : ""}`}
+        style={{ width: size.w, height: size.h }}
+        onPointerDown={(e) => {
+          if (!editable) return;
+          e.currentTarget.setPointerCapture(e.pointerId);
+          setDrag({ px: e.clientX, py: e.clientY, x: it.x, y: it.y });
+        }}
+        onPointerMove={(e) => {
+          if (!drag) return;
+          const spareX = size.w - p.dw, spareY = size.h - p.dh;
+          const clamp = (v: number) => Math.max(0, Math.min(100, v));
+          onChange({
+            x: spareX < -0.5 ? clamp(drag.x + ((e.clientX - drag.px) / spareX) * 100) : 50,
+            y: spareY < -0.5 ? clamp(drag.y + ((e.clientY - drag.py) / spareY) * 100) : 50,
+          });
+        }}
+        onPointerUp={() => setDrag(null)}
+        onPointerCancel={() => setDrag(null)}
+      >
+        {it.kind === "video"
+          ? <video
+              ref={vid} key={it.key} src={it.url} style={mediaStyle} muted autoPlay loop playsInline
+              onTimeUpdate={(e) => { const v = e.currentTarget; if (v.currentTime >= it.end || v.currentTime < it.start - 0.25) v.currentTime = it.start; }}
+            />
+          : <img key={it.key} src={it.url} alt="" draggable={false} style={mediaStyle} />}
+        {editable && <div className="ce-grid" aria-hidden />}
+      </div>
+    </div>
+  );
+}
+
+function Strip({ items, cur, setCur, remove, canAdd, onAdd }: { items: Item[]; cur: number; setCur: (n: number) => void; remove: (n: number) => void; canAdd: boolean; onAdd: () => void }) {
+  return (
+    <div className="ce-strip">
+      {items.map((x, n) => (
+        <div key={x.key} className={`ce-thumb ${n === cur ? "on" : ""}`}>
+          <button className="ce-thumb-pick" onClick={() => setCur(n)} aria-label={`Photo ${n + 1}`}>
+            {x.thumb ? <img src={x.thumb} alt="" /> : <span className="ce-filter-blank" />}
+          </button>
+          <button className="ce-thumb-x" onClick={() => remove(n)} aria-label="Remove"><Icon name="x" size={12} /></button>
+        </div>
+      ))}
+      {canAdd && <button className="ce-thumb ce-add" onClick={onAdd} aria-label="Add photos"><Icon name="plus" size={24} /></button>}
+    </div>
+  );
+}
+
+function Trim({ it, onChange }: { it: Item; onChange: (p: Partial<Item>) => void }) {
+  const d = it.duration;
+  return (
+    <div className="stack" style={{ gap: 8 }}>
+      <p className="ce-label" style={{ marginBottom: 0 }}>Trim</p>
+      <div className="ce-trim">
+        <div className="ce-trim-bar"><span style={{ left: `${(it.start / d) * 100}%`, right: `${100 - (it.end / d) * 100}%` }} /></div>
+        <label>Start {fmt(it.start)}
+          <input type="range" min={0} max={d} step={0.1} value={it.start} onChange={(e) => onChange({ start: Math.min(Number(e.target.value), it.end - 1) })} />
+        </label>
+        <label>End {fmt(it.end)}
+          <input type="range" min={0} max={d} step={0.1} value={it.end} onChange={(e) => onChange({ end: Math.max(Number(e.target.value), it.start + 1) })} />
+        </label>
+      </div>
+      <p className="muted small" style={{ margin: 0 }}>Plays {fmt(it.start)} to {fmt(it.end)} ({Math.round(it.end - it.start)} seconds) of {fmt(d)}.</p>
     </div>
   );
 }

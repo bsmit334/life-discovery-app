@@ -6,6 +6,7 @@ import { call, timeAgo } from "@/lib/client";
 import type { PostView } from "@/lib/types";
 import Avatar from "./Avatar";
 import Icon from "./Icon";
+import PostMedia from "./PostMedia";
 import PostMenu from "./PostMenu";
 
 /** Single post page, laid out like an Instagram post. */
@@ -31,9 +32,7 @@ export default function PostCard({ initial, meId, isFollowing }: { initial: Post
   return (
     <div className="post-page">
       <div className="post-media">
-        {p.mediaKind === "video"
-          ? <video src={p.mediaUrl} controls playsInline loop autoPlay muted />
-          : <img src={p.mediaUrl} alt="" onDoubleClick={() => !p.liked && like()} />}
+        <PostMedia post={p} video={{ controls: true, playsInline: true, loop: true, autoPlay: true, muted: true }} imgProps={{ onDoubleClick: () => !p.liked && like() }} />
       </div>
       <div className="post-side">
         <div className="post-head">

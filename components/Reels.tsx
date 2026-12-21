@@ -5,7 +5,9 @@ import { call } from "@/lib/client";
 import type { PostView } from "@/lib/types";
 import Avatar from "./Avatar";
 import Icon from "./Icon";
+import PostMedia, { SlideMedia, TrimmedVideo } from "./PostMedia";
 import PostMenu from "./PostMenu";
+import { slidesOf } from "@/lib/postMedia";
 
 /** Full-screen vertical feed: swipe/scroll one post at a time; videos autoplay muted. */
 export default function Reels({ posts, meId }: { posts: PostView[]; meId: string }) {
@@ -172,9 +174,11 @@ function Media({ p, active, near, muted, onTap, onDoubleTap }: { p: PostView; ac
   return (
     <div className="reel-media" onClick={tap}>
       {p.mediaKind === "video" ? (
-        near ? <video src={p.mediaUrl} muted={muted} loop playsInline preload={active ? "auto" : "metadata"} /> : null
+        near ? <TrimmedVideo s={slidesOf(p)[0]} muted={muted} loop playsInline preload={active ? "auto" : "metadata"} /> : null
+      ) : slidesOf(p).length > 1 ? (
+        <PostMedia post={{ ...p, aspect: undefined }} fit="cover" imgProps={{ loading: near ? "eager" : "lazy" }} />
       ) : (
-        <img src={p.mediaUrl} alt="" className={active ? "kb" : ""} loading={near ? "eager" : "lazy"} />
+        <SlideMedia s={slidesOf(p)[0]} imgProps={{ className: active ? "kb" : "", loading: near ? "eager" : "lazy" }} />
       )}
       {burst > 0 && <span key={burst} className="burst"><Icon name="heart" size={96} /></span>}
     </div>

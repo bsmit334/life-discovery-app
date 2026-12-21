@@ -15,6 +15,7 @@ export const toPost = (r: Row): Post => ({
   id: r.id, userId: r.user_id, mediaKind: r.media_kind, mediaUrl: r.media_url, storagePath: opt(r.storage_path), caption: r.caption,
   activityId: opt(r.activity_id), archived: !!r.archived, status: r.status, isDemo: !!r.is_demo, createdAt: iso(r.created_at),
   sponsored: !!r.sponsored,
+  format: r.format === "reel" ? "reel" : "post", aspect: opt(r.aspect), slides: Array.isArray(r.slides) && r.slides.length ? r.slides : undefined,
 });
 
 export const toPrefs = (r: Row): Preferences => ({

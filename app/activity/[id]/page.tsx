@@ -2,7 +2,7 @@ import { WIKI_TITLES } from "@/lib/wikiphotos";
 import { CITIES, cityOfId } from "@/lib/cities";
 import { currentCityId } from "@/lib/city";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { after } from "next/server";
 import { ensureWikiPhoto, ensureSitePhoto } from "@/lib/sitephoto";
 import Nav from "@/components/Nav";
@@ -47,6 +47,8 @@ function PostTile({ p }: { p: PostView }) {
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { user: u, id: viewer } = await pageViewer();
   const { id } = await params;
+  // Side hustle guides have their own page with a trackable roadmap.
+  if (id.startsWith("gd_hustle-")) redirect(`/hustles/${id.slice("gd_hustle-".length)}`);
   const a = await getActivity(id, viewer);
   if (!a) notFound();
   if (u && a.status === "published") await recordView(u.id, a.id);

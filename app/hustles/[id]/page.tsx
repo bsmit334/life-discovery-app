@@ -1,0 +1,116 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import Nav from "@/components/Nav";
+import Icon from "@/components/Icon";
+import HustlePlan from "@/components/hustles/HustlePlan";
+import { requirePageUser } from "@/lib/session";
+import { currentCity } from "@/lib/city";
+import { unsplash } from "@/lib/photos";
+import { guideFor } from "@/lib/guides";
+import { HUSTLES, RULES, activityId, groupById, hustleById, hustleRoadmap, localFor, planId } from "@/lib/hustles";
+
+export const dynamic = "force-dynamic";
+
+export default async function Page({ params }: { params: Promise<{ id: string }> }) {
+  const u = await requirePageUser();
+  const { id } = await params;
+  const h = hustleById(id);
+  if (!h) notFound();
+  const city = await currentCity();
+  const group = groupById(h.group);
+  const local = localFor(h, city.id);
+  const related = (h.related ?? []).map((r) => guideFor(r)).filter((g) => !!g);
+  const more = HUSTLES.filter((x) => x.id !== h.id && x.group === h.group).slice(0, 4);
+  const photo = unsplash(h.photo, 1400, 0.36);
+
+  return (
+    <main className="page">
+      <Nav admin={u.role === "admin"} name={u.name} />
+      <div className="mid careers">
+        <Link href={`/hustles?g=${h.group}`} className="icon-btn" aria-label="Back to side hustles" style={{ marginBottom: 8 }}><Icon name="back" /></Link>
+
+        <header className="cdetail-hero has-photo" style={{ background: `linear-gradient(90deg, rgba(0,0,0,.72), rgba(0,0,0,.25)), url(${photo}) center / cover` }}>
+          <div>
+            <span className="cdetail-field">{h.kind === "skill" ? "New skill" : "Side hustle"} · {group.name}</span>
+            <h1>{h.title}</h1>
+            <p>{h.summary}</p>
+          </div>
+        </header>
+
+        <div className="hs-facts">
+          <div><span className="muted small">Startup cost</span><b>{h.startup}</b></div>
+          <div><span className="muted small">Realistic earnings</span><b>{h.earn}</b></div>
+          <div><span className="muted small">First dollar</span><b>{h.firstDollar}</b></div>
+          <div><span className="muted small">Time</span><b>{h.time}</b></div>
+        </div>
+
+        {local.length > 0 && (
+          <nav className="csearch" aria-label={`In ${city.name}`}>
+            <span className="muted small">In {city.name}:</span>
+            {local.flatMap((l) => l.spots).filter((s, i, all) => all.findIndex((x) => x.name === s.name) === i).slice(0, 4).map((s) => <a key={s.name} className="chip" href={s.url} target="_blank" rel="noopener noreferrer">{s.name}</a>)}
+            <a className="chip" href="#local">All local spots</a>
+          </nav>
+        )}
+
+        <section className="cblock try">
+          <h2>The honest picture</h2>
+          <ul className="hs-list">{h.reality.map((r) => <li key={r}>{r}</li>)}</ul>
+        </section>
+
+        <HustlePlan planId={planId(h)} activityId={activityId(h)} phases={hustleRoadmap(h)} />
+
+        <section className="cblock">
+          <h2>Resources</h2>
+          <div className="clinks">
+            {h.resources.map((l) => <a key={l.url} className="link" href={l.url} target="_blank" rel="noopener noreferrer">{l.label} ↗</a>)}
+          </div>
+        </section>
+
+        {local.length > 0 && (
+          <section className="cblock" id="local">
+            <h2>In {city.name}</h2>
+            {local.map((l) => (
+              <div key={l.title} style={{ marginBottom: 14 }}>
+                <h3 className="hs-sub">{l.title}</h3>
+                <ul className="hs-spots">
+                  {l.spots.map((s) => (
+                    <li key={s.name}>
+                      <a href={s.url} target="_blank" rel="noopener noreferrer"><b>{s.name}</b> ↗</a>
+                      {s.address && <span className="muted small">{s.address}</span>}
+                      <span className="small">{s.note}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+            <p className="muted small">Checked Dec 2026. Hours and prices change, so check the link before you go.</p>
+          </section>
+        )}
+
+        <section className="cblock">
+          <h2>Rules in Ontario</h2>
+          <div className="hs-rules">
+            {h.rules.map((k) => (
+              <div key={k} className="hs-rule">
+                <b>{RULES[k].title}</b>
+                <p className="small">{RULES[k].text}</p>
+                <a className="link small" href={RULES[k].link.url} target="_blank" rel="noopener noreferrer">{RULES[k].link.label} ↗</a>
+              </div>
+            ))}
+          </div>
+          <p className="muted small">Plain-language summaries, not tax or legal advice.</p>
+        </section>
+
+        {(related.length > 0 || more.length > 0) && (
+          <section className="cblock">
+            <h2>Goes well with</h2>
+            <div className="clinks">
+              {related.map((g) => <Link key={g.id} className="link" href={`/activity/${g.id}`}>{g.title}</Link>)}
+              {more.map((x) => <Link key={x.id} className="link" href={`/hustles/${x.id}`}>{x.title}</Link>)}
+            </div>
+          </section>
+        )}
+      </div>
+    </main>
+  );
+}
