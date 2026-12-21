@@ -54,7 +54,7 @@ export async function recordClick(input: {
       "insert into outbound_clicks (id, day, program, host, src, activity_id, affiliated, created_at) values ($1, current_date, $2, $3, $4, $5, $6, $7)",
       [id, input.program ?? null, host.slice(0, 120), (input.src ?? "").replace(/[^a-z0-9_-]/gi, "").slice(0, 24) || null, input.activityId?.slice(0, 64) ?? null, input.affiliated, now()],
     );
-    // Creator columns arrived in migration 015: a separate update, so the tap itself is never lost.
+    // Creator columns arrived in migration 016: a separate update, so the tap itself is never lost.
     if (input.creatorId) {
       await d.query("update outbound_clicks set creator_id = $2, post_id = $3, link_index = $4 where id = $1", [id, input.creatorId, input.postId?.slice(0, 64) ?? null, input.linkIndex ?? null]);
     }

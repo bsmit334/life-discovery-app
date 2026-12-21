@@ -1,4 +1,4 @@
--- 015: creator links. Profile links (link in bio), creators' own referral IDs, which creator a
+-- 016: creator links. Profile links (link in bio), creators' own referral IDs, which creator a
 -- referral tap belongs to, and visit counts for creator pages and posts from people outside Lively.
 -- Counts are totals per day only: never who.
 alter table users add column if not exists links jsonb not null default '[]';

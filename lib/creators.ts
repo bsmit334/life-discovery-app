@@ -101,7 +101,7 @@ export async function creatorStudio(userId: string): Promise<Studio> {
   };
 }
 
-// ---------- link in bio, own referral IDs and visit counts (migration 015) ----------
+// ---------- link in bio, own referral IDs and visit counts (migration 016) ----------
 
 /** Count a visit to a creator's page or post: totals per day, split into signed-in members and
  * guests (people arriving from a link on Instagram or TikTok). Never who. Own visits don't count. */
