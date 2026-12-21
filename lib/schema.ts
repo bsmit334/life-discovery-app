@@ -675,4 +675,19 @@ alter table conversations enable row level security;
 alter table messages enable row level security;
 alter table message_reports enable row level security;
 alter table message_settings enable row level security;
+alter table users add column if not exists links jsonb not null default '[]';
+alter table users add column if not exists earning_ids jsonb not null default '{}';
+alter table outbound_clicks add column if not exists creator_id text references users(id) on delete cascade;
+alter table outbound_clicks add column if not exists post_id text;
+alter table outbound_clicks add column if not exists link_index int;
+create index if not exists outbound_clicks_creator_idx on outbound_clicks(creator_id, day);
+create table if not exists page_visits (
+  kind text not null check (kind in ('profile','post')),
+  target_id text not null,
+  day date not null,
+  guests int not null default 0,
+  members int not null default 0,
+  primary key (kind, target_id, day)
+);
+alter table page_visits enable row level security;
 `;

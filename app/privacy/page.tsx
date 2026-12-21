@@ -14,7 +14,7 @@ export default function Page() {
       <h2>The short version</h2>
       <ul>
         <li>We collect what the app needs to work and to learn what you like. We don't sell your information or show you third-party ads.</li>
-        <li>Your Life Board, plans, goals, reflections and survey answers are private to you. Your profile and the posts you share are visible to other members.</li>
+        <li>Your Life Board, plans, goals, reflections and survey answers are private to you. Your profile and the posts you share are visible to other members. If you choose a Creator or Business account, your profile, links and posts are public, so anyone with the link can see them.</li>
         <li>Your location for "near me" stays in your browser and is never sent to us.</li>
         <li>You can download everything or delete your account at any time from Settings.</li>
       </ul>
@@ -27,7 +27,7 @@ export default function Page() {
           <tr><td>Confirmation that you're 18 or older, and which version of these terms you accepted</td><td>Lively is for adults. We check your date of birth at sign-up but do not store it.</td></tr>
           <tr><td>Interests and answers you give during set-up, plus your taps (Interested, Want to try, Not for me, saves, plans)</td><td>To recommend things you'll like, and sometimes something new.</td></tr>
           <tr><td>Life Board items, plans, goals, career plans, reflections and notes</td><td>So you can keep track of what you want to try and what you've done.</td></tr>
-          <tr><td>Profile details, photos and videos you post, follows, likes, event RSVPs and event notes</td><td>To run the social features. These are visible to other members.</td></tr>
+          <tr><td>Profile details, photos and videos you post, follows, likes, event RSVPs and event notes</td><td>To run the social features. These are visible to other members, and public for Creator and Business accounts.</td></tr>
           <tr><td>Direct messages you send and receive, who you block, and messages you report</td><td>To deliver your messages. Only you and the person you're talking to can read a chat. Curators see a message only if someone in the chat reports it. Deleting your account deletes your messages.</td></tr>
           <tr><td>In-app activity (which ideas you saw, opened, saved or tried)</td><td>To improve recommendations and to measure, in totals, whether the pilot helps people try new things. We do not record IP addresses, device details, location or what you type in search.</td></tr>
           <tr><td>Pilot survey answers</td><td>To understand whether Lively is useful. Admins see totals and comments without your name.</td></tr>

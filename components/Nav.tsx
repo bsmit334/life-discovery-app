@@ -95,13 +95,13 @@ export default function Nav({ admin, name = "", immersive, guest }: { admin?: bo
         {!guest && <MessagesButton active={active("/messages")} />}
         {!guest && <Bell active={active("/notifications")} />}
         {guest
-          ? <div className="row" style={{ gap: 6, flexWrap: "nowrap" }}><Link href="/login" className="btn sm">Log in</Link><Link href="/signup" className="btn primary sm">Sign up</Link></div>
+          ? <div className="row" style={{ gap: 6, flexWrap: "nowrap" }}><Link href={`/login?next=${encodeURIComponent(path)}`} className="btn sm">Log in</Link><Link href={`/signup?next=${encodeURIComponent(path)}`} className="btn primary sm">Sign up</Link></div>
           : <Link href="/profile" className="icon-btn top-me" aria-label="Your profile"><span className="avatar">{name.slice(0, 1).toUpperCase() || "?"}</span></Link>}
       </header>
       <nav className={`bottomnav ${immersive ? "dark" : ""}`}>
         {(guest ? GUEST_LINKS : LINKS).map((l) => <Link key={l.href} href={l.href} className={active(l.href)} aria-label={l.label}><Icon name={l.icon} size={26} /></Link>)}
         {guest
-          ? <Link href="/signup" aria-label="Sign up"><Icon name="user" size={26} /></Link>
+          ? <Link href={`/signup?next=${encodeURIComponent(path)}`} aria-label="Sign up"><Icon name="user" size={26} /></Link>
           : admin
           ? <Link href="/admin" className={active("/admin")} aria-label="Admin"><Icon name="tools" size={24} /></Link>
           : <Link href="/profile" className={onProfile} aria-label="Profile"><Icon name="user" size={26} /></Link>}

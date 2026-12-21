@@ -32,7 +32,10 @@ export default function PreferencesForm({ initial, mode }: { initial: Preference
   async function finish() {
     setBusy(true);
     await call("/api/preferences", { ...p, onboarded: true });
-    if (mode === "onboarding") window.location.href = "/board?welcome=1";
+    if (mode === "onboarding") {
+      const next = new URLSearchParams(window.location.search).get("next") ?? "";
+      window.location.href = next.startsWith("/") && !next.startsWith("//") ? next : "/board?welcome=1";
+    }
     else { setSaved(true); setBusy(false); }
   }
 
