@@ -20,7 +20,7 @@ const GUEST_LINKS = [
 ];
 // The sections (What's on, Food, Travel, Gym, Style, Careers, Guide) live in the circles at the top of
 // Home and Explore, so phone and desktop share the same five links. Inside a section, Explore stays lit.
-const SECTION_PATHS = ["/events", "/food", "/travel", "/gym", "/style", "/careers", "/guide"];
+const SECTION_PATHS = ["/events", "/food", "/travel", "/gym", "/style", "/careers", "/hustles", "/guide"];
 
 /** Bell with the number of unread notifications (plan invites, reminders, weekend picks). */
 function Bell({ active }: { active: string }) {
