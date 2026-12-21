@@ -1,0 +1,442 @@
+// Direct messages: one-to-one chats, Instagram style.
+// - Anyone who follows you can message you straight into your chats. Anyone else lands in
+//   Requests, can send at most REQUEST_LIMIT messages until you accept, and never sees whether
+//   you read them. You can switch requests off entirely in Settings.
+// - Blocking (lib/blocks.ts, shared with profiles) stops messages both ways.
+// - A message can carry a shared idea, post or plan (a small snapshot card that links back).
+// - Curators see a message only when someone reports it, never whole chats.
+// Messages are delivered by the open page checking every few seconds; no paid realtime service.
+import { db, newId, now, type Row, type Tx } from "./db";
+import { AppError, missingTable, notSwitchedOn } from "./errors";
+import { toProfile } from "./repo";
+import type { Profile } from "./types";
+import { setBlock as setAccountBlock } from "./blocks";
+
+export const MAX_LENGTH = 2000;
+export const REQUEST_LIMIT = 3; // messages someone can send before you accept their request
+const PER_MINUTE = 30; // messages one person can send in a minute
+const NEW_REQUESTS_PER_DAY = 20; // new people someone can message who don't follow them
+
+export type ShareKind = "activity" | "post" | "plan";
+export interface SharedCard { kind: ShareKind; id: string; title: string; image?: string; url: string; subtitle?: string }
+export interface Message { id: string; senderId: string; mine: boolean; body: string; share?: SharedCard; deleted: boolean; createdAt: string }
+export interface InboxRow {
+  id: string;
+  other: Profile;
+  status: "request" | "active";
+  isRequest: boolean; // a request someone sent you, waiting for you
+  awaitingReply: boolean; // a request you sent, not accepted yet
+  preview: string;
+  lastFromMe: boolean;
+  lastAt: string;
+  unread: boolean;
+}
+export interface Thread {
+  available: boolean;
+  other: Profile;
+  conversationId?: string;
+  status?: "request" | "active";
+  isRequest: boolean; // they sent you a request: accept, delete or block
+  awaitingReply: boolean; // you sent a request: limited until they accept
+  requestsLeft?: number;
+  canSend: boolean;
+  blockedByMe: boolean;
+  cantReason?: string;
+  seenAt?: string; // when they last read the chat (only for accepted chats)
+  messages: Message[];
+}
+
+const iso = (v: unknown) => (v ? new Date(v as string).toISOString() : undefined);
+const clean = (v: unknown) => (typeof v === "string" ? v.replace(/\r\n/g, "\n").replace(/\n{4,}/g, "\n\n\n").trim().slice(0, MAX_LENGTH) : "");
+const pair = (x: string, y: string) => (x < y ? [x, y] : [y, x]) as [string, string];
+const side = (c: Row, me: string) => (c.user_a === me ? "a" : "b");
+
+async function guard<T>(fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn();
+  } catch (e) {
+    if (missingTable(e)) throw notSwitchedOn();
+    throw e;
+  }
+}
+
+async function userByName(tx: Tx, username: string): Promise<Row> {
+  const [u] = await tx.query("select * from users where username = $1", [String(username || "").toLowerCase().replace(/^@/, "")]);
+  if (!u) throw new AppError(404, "Account not found.");
+  return u;
+}
+
+/** Who blocked whom, read inside the current transaction (same user_blocks table as lib/blocks.ts). */
+async function blockState(tx: Tx, me: string, other: string) {
+  const rows = await tx.query("select blocker_id from user_blocks where (blocker_id = $1 and blocked_id = $2) or (blocker_id = $2 and blocked_id = $1)", [me, other]);
+  return { byMe: rows.some((r) => r.blocker_id === me), byThem: rows.some((r) => r.blocker_id === other) };
+}
+
+const follows = async (tx: Tx, follower: string, followee: string) =>
+  (await tx.query("select 1 from follows where follower_id = $1 and followee_id = $2", [follower, followee])).length > 0;
+
+async function allowsRequests(tx: Tx, userId: string) {
+  const [s] = await tx.query("select allow_requests from message_settings where user_id = $1", [userId]);
+  return s ? !!s.allow_requests : true;
+}
+
+async function conversationBetween(tx: Tx, x: string, y: string) {
+  const [a, b] = pair(x, y);
+  const [c] = await tx.query("select * from conversations where user_a = $1 and user_b = $2", [a, b]);
+  return c ?? null;
+}
+
+function toMessage(r: Row, me: string): Message {
+  const deleted = !!r.deleted_at;
+  const share = !deleted && r.share ? (typeof r.share === "string" ? JSON.parse(r.share) : r.share) : undefined;
+  return { id: r.id, senderId: r.sender_id, mine: r.sender_id === me, body: deleted ? "" : r.body, share, deleted, createdAt: iso(r.created_at)! };
+}
+
+// ---------- shared cards ----------
+
+/** Snapshot of the thing being shared, checked against what the sender can actually see. */
+async function buildShare(tx: Tx, me: string, share: unknown): Promise<SharedCard | null> {
+  if (!share || typeof share !== "object") return null;
+  const { kind, id } = share as { kind?: string; id?: string };
+  if (typeof id !== "string" || !id) return null;
+  if (kind === "activity") {
+    const [a] = await tx.query("select id, title, media, location from activities where id = $1 and status = 'published'", [id]);
+    if (!a) throw new AppError(404, "That idea isn't available.");
+    const media = typeof a.media === "string" ? JSON.parse(a.media) : a.media;
+    return { kind, id, title: a.title, image: media?.url || undefined, url: `/activity/${a.id}`, subtitle: a.location || undefined };
+  }
+  if (kind === "post") {
+    const [p] = await tx.query(
+      "select p.id, p.caption, p.media_url, p.media_kind, u.username from posts p join users u on u.id = p.user_id where p.id = $1 and p.status = 'published' and (not p.archived or p.user_id = $2)",
+      [id, me],
+    );
+    if (!p) throw new AppError(404, "That post isn't available.");
+    return { kind, id, title: p.caption?.slice(0, 120) || `Post by @${p.username}`, image: p.media_kind === "image" ? p.media_url : undefined, url: `/p/${p.id}`, subtitle: `@${p.username}` };
+  }
+  if (kind === "plan") {
+    // Only someone in the plan can share it, and the card carries the plan's invite link.
+    const [g] = await tx.query(
+      "select g.id, g.title, g.plan_date, g.time_text, g.invite_code from group_plans g join plan_members m on m.plan_id = g.id and m.user_id = $2 where g.id = $1",
+      [id, me],
+    );
+    if (!g) throw new AppError(404, "Plan not found.");
+    const date = g.plan_date ? new Date(g.plan_date).toISOString().slice(0, 10) : "";
+    const when = [date && new Date(date + "T12:00:00Z").toLocaleDateString("en-CA", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }), g.time_text].filter(Boolean).join(", ");
+    return { kind, id, title: g.title, url: `/plan/${g.id}?code=${g.invite_code}`, subtitle: when ? `Plan · ${when}` : "Plan · date to be decided" };
+  }
+  throw new AppError(400, "That can't be shared in a message.");
+}
+
+// ---------- sending ----------
+
+/** Send a message (text, a shared card, or both) to someone by username. */
+export async function sendMessage(me: string, username: string, input: { text?: unknown; share?: unknown }): Promise<Message> {
+  return guard(async () => {
+    const d = await db();
+    return d.transaction(async (tx) => {
+      const other = await userByName(tx, username);
+      if (other.id === me) throw new AppError(400, "You can't message yourself.");
+      const body = clean(input.text);
+      const share = await buildShare(tx, me, input.share);
+      if (!body && !share) throw new AppError(400, "Write a message first.");
+
+      const b = await blockState(tx, me, other.id);
+      if (b.byMe) throw new AppError(403, "You blocked this account. Unblock them to send a message.");
+      if (b.byThem) throw new AppError(403, "You can't message this account.");
+
+      const [{ n: lastMinute }] = await tx.query("select count(*)::int as n from messages where sender_id = $1 and created_at > now() - interval '1 minute'", [me]);
+      if (lastMinute >= PER_MINUTE) throw new AppError(429, "You're sending messages very fast. Wait a minute and try again.");
+
+      const t = now();
+      let c = await conversationBetween(tx, me, other.id);
+      if (!c) {
+        // They follow you: straight to their chats. Otherwise it's a request (if they allow those).
+        const status = (await follows(tx, other.id, me)) ? "active" : "request";
+        if (status === "request") {
+          if (!(await allowsRequests(tx, other.id))) throw new AppError(403, `@${other.username} only gets messages from people they follow.`);
+          const [{ n }] = await tx.query("select count(*)::int as n from conversations where started_by = $1 and status = 'request' and created_at > now() - interval '1 day'", [me]);
+          if (n >= NEW_REQUESTS_PER_DAY) throw new AppError(429, "You've sent a lot of message requests today. Try again tomorrow.");
+        }
+        const [a, bb] = pair(me, other.id);
+        const id = newId("cnv");
+        await tx.query(
+          "insert into conversations (id, user_a, user_b, status, started_by, last_message_at, created_at) values ($1,$2,$3,$4,$5,$6,$6) on conflict (user_a, user_b) do nothing",
+          [id, a, bb, status, me, t],
+        );
+        c = await conversationBetween(tx, me, other.id);
+      } else if (c.status === "request") {
+        if (c.started_by === me) {
+          // Still waiting on them. If they now follow you, it becomes a normal chat.
+          if (await follows(tx, other.id, me)) {
+            await tx.query("update conversations set status = 'active' where id = $1", [c.id]);
+          } else {
+            const [{ n }] = await tx.query("select count(*)::int as n from messages where conversation_id = $1 and sender_id = $2 and deleted_at is null", [c.id, me]);
+            if (n >= REQUEST_LIMIT) throw new AppError(429, `You can send ${REQUEST_LIMIT} messages until @${other.username} accepts your request.`);
+          }
+        } else {
+          // Replying to a request accepts it.
+          await tx.query("update conversations set status = 'active' where id = $1", [c.id]);
+        }
+      }
+      const id = newId("msg");
+      await tx.query("insert into messages (id, conversation_id, sender_id, body, share, created_at) values ($1,$2,$3,$4,$5,$6)", [id, c.id, me, body, share ? JSON.stringify(share) : null, t]);
+      await tx.query(`update conversations set last_message_at = $2, ${side(c, me)}_read_at = $2 where id = $1`, [c.id, t]);
+      const [row] = await tx.query("select * from messages where id = $1", [id]);
+      return toMessage(row, me);
+    });
+  });
+}
+
+/** Send the same idea, post or plan to a few people at once, with an optional note. */
+export async function shareToPeople(me: string, usernames: unknown, share: unknown, note?: unknown) {
+  const names = [...new Set((Array.isArray(usernames) ? usernames : []).filter((n): n is string => typeof n === "string"))].slice(0, 15);
+  if (!names.length) throw new AppError(400, "Pick who to send it to.");
+  const sent: string[] = [];
+  const failed: { username: string; error: string }[] = [];
+  for (const u of names) {
+    try {
+      await sendMessage(me, u, { share, text: note });
+      sent.push(u);
+    } catch (e) {
+      if (e instanceof AppError && e.status !== 503) failed.push({ username: u, error: e.message });
+      else throw e;
+    }
+  }
+  return { sent, failed };
+}
+
+// ---------- reading ----------
+
+/** Your chats and your message requests, newest first. */
+export async function inbox(me: string): Promise<{ available: boolean; chats: InboxRow[]; requests: InboxRow[] }> {
+  try {
+    const rows = await (await db()).query(
+      `select c.*, u.id as o_id, u.username as o_username, u.name as o_name, u.bio as o_bio, u.avatar_url as o_avatar_url, u.account_type as o_account_type, u.is_demo as o_is_demo,
+              m.body as m_body, m.share as m_share, m.sender_id as m_sender, m.deleted_at as m_deleted, m.created_at as m_at,
+              case when c.user_a = $1 then c.a_read_at else c.b_read_at end as my_read,
+              case when c.user_a = $1 then c.a_cleared_at else c.b_cleared_at end as my_cleared
+         from conversations c
+         join users u on u.id = case when c.user_a = $1 then c.user_b else c.user_a end
+         left join lateral (select * from messages x where x.conversation_id = c.id order by x.created_at desc limit 1) m on true
+        where (c.user_a = $1 or c.user_b = $1)
+          and not exists (select 1 from user_blocks b where b.blocker_id = $1 and b.blocked_id = u.id)
+        order by c.last_message_at desc limit 200`,
+      [me],
+    );
+    const chats: InboxRow[] = [];
+    const requests: InboxRow[] = [];
+    for (const r of rows) {
+      if (!r.m_at) continue;
+      // A chat you deleted comes back only when there's something new in it.
+      if (r.my_cleared && new Date(r.m_at) <= new Date(r.my_cleared)) continue;
+      const share = r.m_share ? (typeof r.m_share === "string" ? JSON.parse(r.m_share) : r.m_share) : null;
+      const fromMe = r.m_sender === me;
+      const preview = r.m_deleted ? "Message removed" : r.m_body ? r.m_body.split("\n")[0].slice(0, 90) : share ? `Sent ${share.kind === "post" ? "a post" : share.kind === "plan" ? "a plan" : "an idea"}: ${share.title}` : "";
+      const row: InboxRow = {
+        id: r.id, status: r.status,
+        other: toProfile({ id: r.o_id, username: r.o_username, name: r.o_name, bio: r.o_bio, avatar_url: r.o_avatar_url, account_type: r.o_account_type, is_demo: r.o_is_demo }),
+        isRequest: r.status === "request" && r.started_by !== me,
+        awaitingReply: r.status === "request" && r.started_by === me,
+        preview, lastFromMe: fromMe, lastAt: iso(r.m_at)!,
+        unread: !fromMe && (!r.my_read || new Date(r.m_at) > new Date(r.my_read)),
+      };
+      (row.isRequest ? requests : chats).push(row);
+    }
+    return { available: true, chats, requests };
+  } catch (e) {
+    if (missingTable(e)) return { available: false, chats: [], requests: [] };
+    throw e;
+  }
+}
+
+/** For the badge in the top bar: chats with something new, plus new requests. */
+export async function unreadMessages(me: string): Promise<number> {
+  const { chats, requests } = await inbox(me);
+  return chats.filter((c) => c.unread).length + requests.filter((r) => r.unread).length;
+}
+
+/** One chat with someone. Opening it marks it read (but a request isn't marked "seen" for the sender). */
+export async function getThread(me: string, username: string, opts: { after?: string; markRead?: boolean } = {}): Promise<Thread> {
+  const d = await db();
+  const other = await userByName(d, username);
+  const profile = toProfile(other);
+  if (other.id === me) throw new AppError(400, "You can't message yourself.");
+  try {
+    const b = await blockState(d, me, other.id);
+    const c = await conversationBetween(d, me, other.id);
+    const s = c ? side(c, me) : "a";
+    const theirSide = s === "a" ? "b" : "a";
+    const cleared = c?.[`${s}_cleared_at`];
+    const after = opts.after && !isNaN(Date.parse(opts.after)) ? opts.after : null;
+    const msgs = c
+      ? await d.query(
+          `select * from (select * from messages where conversation_id = $1 and ($2::timestamptz is null or created_at > $2) and ($3::timestamptz is null or created_at > $3)
+             order by created_at desc limit 300) x order by created_at`,
+          [c.id, cleared ?? null, after],
+        )
+      : [];
+    if (c && opts.markRead !== false) await d.query(`update conversations set ${s}_read_at = now() where id = $1`, [c.id]);
+
+    const isRequest = !!c && c.status === "request" && c.started_by !== me;
+    const awaitingReply = !!c && c.status === "request" && c.started_by === me;
+    let requestsLeft: number | undefined;
+    let cantReason: string | undefined;
+    if (b.byMe) cantReason = "You blocked this account.";
+    else if (b.byThem) cantReason = "You can't message this account.";
+    else if (!c && !(await follows(d, other.id, me)) && !(await allowsRequests(d, other.id))) cantReason = `@${other.username} only gets messages from people they follow.`;
+    else if (awaitingReply && !(await follows(d, other.id, me))) {
+      const [{ n }] = await d.query("select count(*)::int as n from messages where conversation_id = $1 and sender_id = $2 and deleted_at is null", [c.id, me]);
+      requestsLeft = Math.max(0, REQUEST_LIMIT - n);
+      if (!requestsLeft) cantReason = `You can send more once @${other.username} accepts your request.`;
+    }
+    return {
+      available: true, other: profile, conversationId: c?.id, status: c?.status, isRequest, awaitingReply, requestsLeft,
+      canSend: !cantReason, blockedByMe: b.byMe, cantReason,
+      // "Seen" only shows in accepted chats, so a request never tells the sender it was read.
+      seenAt: c && c.status === "active" && !b.byThem ? iso(c[`${theirSide}_read_at`]) : undefined,
+      messages: b.byThem ? [] : msgs.map((m) => toMessage(m, me)),
+    };
+  } catch (e) {
+    if (missingTable(e)) return { available: false, other: profile, isRequest: false, awaitingReply: false, canSend: false, blockedByMe: false, messages: [] };
+    throw e;
+  }
+}
+
+// ---------- managing chats ----------
+
+async function myConversation(tx: Tx, me: string, username: string) {
+  const other = await userByName(tx, username);
+  const c = await conversationBetween(tx, me, other.id);
+  if (!c) throw new AppError(404, "Chat not found.");
+  return { c, other };
+}
+
+/** Accept a message request: it moves to your chats and they can keep messaging you. */
+export async function acceptRequest(me: string, username: string) {
+  await guard(async () => {
+    const d = await db();
+    const { c } = await myConversation(d, me, username);
+    if (c.status === "request" && c.started_by !== me) await d.query("update conversations set status = 'active' where id = $1", [c.id]);
+  });
+}
+
+/** Delete a chat. A request you delete is gone for both of you; a normal chat is cleared just for you. */
+export async function deleteConversation(me: string, username: string) {
+  await guard(async () => {
+    const d = await db();
+    const { c } = await myConversation(d, me, username);
+    if (c.status === "request" && c.started_by !== me) await d.query("delete from conversations where id = $1", [c.id]);
+    else await d.query(`update conversations set ${side(c, me)}_cleared_at = now() where id = $1`, [c.id]);
+  });
+}
+
+/** Unsend one of your own messages. It shows as "Message removed" for both of you. */
+export async function unsendMessage(me: string, messageId: string) {
+  await guard(async () => {
+    const d = await db();
+    const [m] = await d.query("select sender_id from messages where id = $1", [messageId]);
+    if (!m || m.sender_id !== me) throw new AppError(404, "Message not found.");
+    await d.query("update messages set deleted_at = now(), body = '', share = null where id = $1", [messageId]);
+  });
+}
+
+/** Block or unblock someone from a chat. Same block list as profiles (lib/blocks.ts): it also removes follows both ways. */
+export async function setBlock(me: string, username: string, block: boolean) {
+  await setAccountBlock(me, username, block);
+}
+
+/** Report a message someone sent you. Curators see only that message. */
+export async function reportMessage(me: string, messageId: string, reason: unknown) {
+  await guard(async () => {
+    const d = await db();
+    const [m] = await d.query("select m.sender_id, c.user_a, c.user_b from messages m join conversations c on c.id = m.conversation_id where m.id = $1", [messageId]);
+    if (!m || (m.user_a !== me && m.user_b !== me) || m.sender_id === me) throw new AppError(404, "Message not found.");
+    await d.query(
+      "insert into message_reports (id, message_id, reporter_id, reason, created_at) values ($1,$2,$3,$4,$5) on conflict (message_id, reporter_id) do nothing",
+      [newId("mrp"), messageId, me, clean(reason).slice(0, 500), now()],
+    );
+  });
+}
+
+export async function getMessageSettings(me: string): Promise<{ available: boolean; allowRequests: boolean }> {
+  try {
+    return { available: true, allowRequests: await allowsRequests(await db(), me) };
+  } catch (e) {
+    if (missingTable(e)) return { available: false, allowRequests: true };
+    throw e;
+  }
+}
+
+export async function saveMessageSettings(me: string, allowRequests: boolean) {
+  await guard(async () => {
+    await (await db()).query(
+      "insert into message_settings (user_id, allow_requests, updated_at) values ($1,$2,$3) on conflict (user_id) do update set allow_requests = excluded.allow_requests, updated_at = excluded.updated_at",
+      [me, !!allowRequests, now()],
+    );
+  });
+}
+
+// ---------- curators ----------
+
+async function requireAdmin(tx: Tx, userId: string) {
+  const [u] = await tx.query("select role from users where id = $1", [userId]);
+  if (u?.role !== "admin") throw new AppError(403, "Admins only.");
+}
+
+export interface MessageReport { id: string; messageId: string; reason: string; body: string; share?: SharedCard; sender: string; reporter: string; createdAt: string }
+
+export async function adminMessageReports(adminId: string): Promise<MessageReport[]> {
+  const d = await db();
+  await requireAdmin(d, adminId);
+  try {
+    const rows = await d.query(
+      `select r.id, r.reason, r.created_at, m.id as message_id, m.body, m.share, s.username as sender, p.username as reporter
+         from message_reports r join messages m on m.id = r.message_id join users s on s.id = m.sender_id join users p on p.id = r.reporter_id
+        where r.status = 'open' order by r.created_at limit 200`,
+    );
+    return rows.map((r) => ({
+      id: r.id, messageId: r.message_id, reason: r.reason, body: r.body, share: r.share ? (typeof r.share === "string" ? JSON.parse(r.share) : r.share) : undefined,
+      sender: r.sender, reporter: r.reporter, createdAt: iso(r.created_at)!,
+    }));
+  } catch (e) {
+    if (missingTable(e)) return [];
+    throw e;
+  }
+}
+
+/** Remove the reported message (it shows as removed to both people) or dismiss the report. */
+export async function adminResolveMessageReport(adminId: string, reportId: string, remove: boolean) {
+  await guard(async () => {
+    const d = await db();
+    await requireAdmin(d, adminId);
+    const [r] = await d.query("select message_id from message_reports where id = $1", [reportId]);
+    if (!r) throw new AppError(404, "Report not found.");
+    if (remove) {
+      await d.query("update messages set deleted_at = now(), body = '', share = null where id = $1", [r.message_id]);
+      await d.query("update message_reports set status = 'removed' where message_id = $1 and status = 'open'", [r.message_id]);
+    } else {
+      await d.query("update message_reports set status = 'dismissed' where id = $1", [reportId]);
+    }
+  });
+}
+
+/** For "Download my data": the messages you sent, who you blocked, your message setting. */
+export async function exportMessages(me: string) {
+  const d = await db();
+  const q = async (sql: string) => {
+    try {
+      return await d.query(sql, [me]);
+    } catch (e) {
+      if (missingTable(e)) return [];
+      throw e;
+    }
+  };
+  return {
+    messagesSent: await q(
+      `select u.username as to_username, m.body, m.share, m.deleted_at, m.created_at from messages m join conversations c on c.id = m.conversation_id
+         join users u on u.id = case when c.user_a = $1 then c.user_b else c.user_a end where m.sender_id = $1 order by m.created_at`,
+    ),
+    blockedAccounts: await q("select u.username, b.created_at from user_blocks b join users u on u.id = b.blocked_id where b.blocker_id = $1"),
+    messageSettings: (await q("select allow_requests from message_settings where user_id = $1"))[0] ?? null,
+  };
+}
