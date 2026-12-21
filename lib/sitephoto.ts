@@ -6,6 +6,7 @@ import { db, type Tx } from "./db";
 import { AppError } from "./errors";
 import type { Activity, Media } from "./types";
 import { fetchWikiPhotos, WIKI_TITLES } from "./wikiphotos";
+import { isMapListing } from "./placeInfo";
 
 const STALE_DAYS = 30;
 const FETCH_TIMEOUT_MS = 5000;
@@ -119,7 +120,7 @@ export function withSitePhoto(a: Activity, map: Map<string, string>): Activity {
   const wiki = credit ? map.get(a.id) : undefined;
   if (wiki && credit) return { ...a, media: { ...a.media, site: { image: wiki, label: credit.label, url: credit.url } } };
   const image = a.website ? map.get(a.id) : undefined;
-  if (!image || !a.website) return a.placeKind === "park" ? withMapTile(a) : a;
+  if (!image || !a.website) return a.placeKind === "park" || isMapListing(a) ? withMapTile(a) : a;
   const media: Media = { ...a.media, site: { image, label: siteLabel(a.website), url: a.website } };
   return { ...a, media };
 }
@@ -244,7 +245,7 @@ export function osmTile(lat: number, lng: number, z = 16) {
   return `https://tile.openstreetmap.org/${z}/${x}/${y}.png`;
 }
 
-/** A park with no real photo shows a map of where it is, not a scenic stock photo of somewhere else. */
+/** A park or map-data listing with no real photo shows a map of where it is, not a scenic stock photo of somewhere else. */
 function withMapTile(a: Activity): Activity {
   if (a.lat == null || a.lng == null || a.isDemo) return a;
   const tile = osmTile(a.lat, a.lng);

@@ -145,6 +145,8 @@ export interface Activity {
   lat?: number;
   lng?: number;
   website?: string;
+  /** Phone from a hand-checked source (lib/placeInfo.ts); not stored in the database. */
+  phone?: string;
   placeKind?: PlaceKind;
 }
 
