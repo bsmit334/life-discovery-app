@@ -4,6 +4,11 @@ import { currentCityId } from "@/lib/city";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { after } from "next/server";
+import { headers } from "next/headers";
+import type { Metadata } from "next";
+import ShareButton from "@/components/ShareButton";
+import RefCapture from "@/components/RefCapture";
+import { recordRefView } from "@/lib/growth";
 import { ensureWikiPhoto, ensureSitePhoto } from "@/lib/sitephoto";
 import Nav from "@/components/Nav";
 import Img from "@/components/Img";
@@ -54,14 +59,33 @@ function PostTile({ p }: { p: PostView }) {
 /** "Miami: South Beach + Wynwood" -> "Miami", for travel searches. */
 const placeName = (title: string) => title.split(/[:+(]| by | done /)[0].trim() || title;
 
-export default async function Page({ params }: { params: Promise<{ id: string }> }) {
+type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ ref?: string }> };
+
+/** Link previews show the place or idea's photo and name. */
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { id } = await params;
+  const a = await getActivity(id).catch(() => null);
+  if (!a || a.status !== "published") return { title: "Lively" };
+  const description = a.summary.slice(0, 180);
+  const image = `/api/og/activity/${encodeURIComponent(a.id)}`;
+  return {
+    title: `${a.title} · Lively`, description,
+    openGraph: { title: a.title, description, type: "website", images: [{ url: image, width: 1200, height: 630 }] },
+    twitter: { card: "summary_large_image", title: a.title, description, images: [image] },
+  };
+}
+
+export default async function Page({ params, searchParams }: Props) {
   const { user: u, id: viewer } = await pageViewer();
   const { id } = await params;
+  const { ref } = await searchParams;
   // Side hustle guides have their own page with a trackable roadmap.
   if (id.startsWith("gd_hustle-")) redirect(`/hustles/${id.slice("gd_hustle-".length)}`);
   const a = await getActivity(id, viewer);
   if (!a) notFound();
   if (u && a.status === "published") await recordView(u.id, a.id);
+  const ua = (await headers()).get("user-agent");
+  if (ref) after(() => recordRefView(ref, `activity:${a.id}`, u?.id ?? null, ua));
   // Look up the place's own website photo after the page is sent, so next time it shows.
   if (WIKI_TITLES[a.id] && !a.media.site) after(() => ensureWikiPhoto(a.id).catch(() => {}));
   else if (a.website && !a.media.site && !isMemberItem(a.id)) after(() => ensureSitePhoto(a).catch(() => {}));
@@ -130,6 +154,12 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
               </div>
             )}
             <p className="closeup-summary">{a.summary}</p>
+            {a.status === "published" && (
+              <div className="row" style={{ marginBottom: 8 }}>
+                <ShareButton kind="activity" id={a.id} title={a.title} text={`${a.title}. Want to try it with me?`} guest={!u} small label="Share" />
+              </div>
+            )}
+            <RefCapture source={`activity:${a.id}`} />
             {idea && (
               <div className="cta-box">
                 <OutLink activityId={a.id} className="btn primary sm" href={idea.cta.url}>{idea.cta.label} ↗</OutLink>

@@ -67,10 +67,11 @@ export type NotifyKind =
   | "plan_invite" | "plan_rsvp" | "plan_change" | "board_invite" | "board_item" // friends
   | "plan_reminder" | "weekly_picks" // reminders
   | "claim" // business
-  | "post_hidden"; // creators
+  | "post_hidden" // creators
+  | "invite_joined"; // growth: someone joined from your invite
 
 const SETTING_FOR: Partial<Record<NotifyKind, keyof ReminderSettings>> = {
-  plan_invite: "friendActivity", plan_rsvp: "friendActivity", plan_change: "friendActivity", board_invite: "friendActivity", board_item: "friendActivity",
+  plan_invite: "friendActivity", plan_rsvp: "friendActivity", plan_change: "friendActivity", board_invite: "friendActivity", board_item: "friendActivity", invite_joined: "friendActivity",
   plan_reminder: "planReminders", weekly_picks: "weeklyPicks",
 };
 

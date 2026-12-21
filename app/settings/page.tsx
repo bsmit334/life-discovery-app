@@ -16,11 +16,13 @@ import SharingSettings from "@/components/SharingSettings";
 import { getBoardVisibility } from "@/lib/sharing";
 import { listBlocked } from "@/lib/blocks";
 import { GetAppPanel } from "@/components/InstallTip";
+import CommunitySettings from "@/components/CommunitySettings";
+import { getCommunity } from "@/lib/growth";
 
 export const dynamic = "force-dynamic";
 
 export default async function Page() {
-  const u = await requirePageUser();
+  const u = await requirePageUser({ next: "/settings" });
   const saved = (await listBoard(u.id)).length;
   const tried = (await listReflections(u.id)).length;
   const { available, ...reminders } = await getReminderSettings(u.id);
@@ -37,7 +39,9 @@ export default async function Page() {
         <div className="row">
           <Link href="/board" className="btn">Life Board</Link>
           <Link href="/board?tab=journey" className="btn">Journey</Link>
+          <Link href="/invite" className="btn">Invite friends</Link>
         </div>
+        <CommunitySettings initial={await getCommunity(u.id)} />
         <h2 className="section-title center">Discover yourself</h2>
         <p className="muted center">Your feed uses these answers plus your Interested / Want to try / Not for me taps. It never locks you into a type: about 1 in 4 ideas is deliberately something different.</p>
         <PreferencesForm initial={await getPreferences(u.id)} mode="edit" />

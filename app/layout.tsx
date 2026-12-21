@@ -2,6 +2,7 @@ import "./globals.css";
 import type { Metadata, Viewport } from "next";
 import PwaSetup from "@/components/PwaSetup";
 import InstallTip from "@/components/InstallTip";
+import { siteUrl } from "@/lib/siteUrl";
 
 // iPhone launch screens, one per screen size (portrait). iOS only shows a splash when one matches the
 // phone exactly, so each entry pairs the CSS size and pixel ratio with its image in public/splash.
@@ -26,6 +27,8 @@ export const metadata: Metadata = {
   formatDetection: { telephone: false },
   // Next writes the newer mobile-web-app-capable tag; older iPhones still look for the Apple one.
   other: { "apple-mobile-web-app-capable": "yes" },
+  metadataBase: new URL(siteUrl()),
+  openGraph: { siteName: "Lively", type: "website", images: [{ url: "/brand/lively-logo.png" }] },
 };
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#164a3a" };
 

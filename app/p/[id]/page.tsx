@@ -1,22 +1,52 @@
-import { notFound } from "next/navigation";
+import type { Metadata } from "next";
+import { notFound, redirect } from "next/navigation";
 import Nav from "@/components/Nav";
 import PostCard from "@/components/PostCard";
-import { requirePageUser } from "@/lib/session";
+import CreatorBookLinks from "@/components/CreatorBookLinks";
+import { GUEST_ID, loginUrl, pageViewer } from "@/lib/session";
 import { getPost, getProfile } from "@/lib/social";
-import { recordPostView } from "@/lib/creators";
+import { getEarningIds, hasPublicPage, recordPageVisit, recordPostView } from "@/lib/creators";
 
 export const dynamic = "force-dynamic";
 
-export default async function Page({ params }: { params: Promise<{ id: string }> }) {
-  const u = await requirePageUser();
-  const post = await getPost((await params).id, u.id);
-  if (!post) notFound();
-  await recordPostView(post.id, u.id);
-  const author = await getProfile(post.author.username, u.id);
+type Props = { params: Promise<{ id: string }> };
+
+/** Posts by creators and businesses are public (shared on Instagram or TikTok, they open for anyone).
+ * Posts by personal accounts stay visible to signed-in members only. */
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const post = await getPost((await params).id, GUEST_ID);
+  if (!post || !hasPublicPage(post.author)) return { title: "Lively", robots: { index: false } };
+  const title = `@${post.author.username}${post.activityTitle ? ` at ${post.activityTitle}` : ""} · Lively`;
+  const description = post.caption.slice(0, 180) || `A post by ${post.author.name} on Lively.`;
+  const image = post.mediaKind === "image" ? post.mediaUrl : undefined;
+  return {
+    title, description,
+    alternates: { canonical: `/p/${post.id}` },
+    openGraph: { title, description, type: "article", url: `/p/${post.id}`, images: image ? [{ url: image }] : undefined, videos: post.mediaKind === "video" ? [{ url: post.mediaUrl }] : undefined },
+    twitter: { card: image ? "summary_large_image" : "summary", title, description },
+  };
+}
+
+export default async function Page({ params }: Props) {
+  const id = (await params).id;
+  const { user: u, id: viewerId } = await pageViewer();
+  const post = await getPost(id, viewerId);
+  if (!post) {
+    if (!u) redirect(loginUrl(`/p/${id}`));
+    notFound();
+  }
+  if (!u && !hasPublicPage(post.author)) redirect(loginUrl(`/p/${id}`));
+  if (u) await recordPostView(post.id, u.id);
+  await recordPageVisit("post", post.id, post.author.id, u?.id ?? null);
+  const author = u ? await getProfile(post.author.username, u.id) : null;
+  const ids = post.author.accountType === "creator" && post.activityId && post.activityTitle ? await getEarningIds(post.author.id) : {};
   return (
     <main className="page">
-      <Nav admin={u.role === "admin"} name={u.name} />
-      <PostCard initial={post} meId={u.id} isFollowing={!!author?.isFollowing} />
+      <Nav admin={u?.role === "admin"} name={u?.name} guest={!u} />
+      <PostCard initial={post} meId={u?.id ?? GUEST_ID} isFollowing={!!author?.isFollowing} guest={!u}
+        extra={post.activityId && post.activityTitle
+          ? <CreatorBookLinks username={post.author.username} postId={post.id} activityId={post.activityId} activityTitle={post.activityTitle} ids={ids} />
+          : null} />
     </main>
   );
 }
