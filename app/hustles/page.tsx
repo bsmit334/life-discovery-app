@@ -1,7 +1,7 @@
 import Link from "next/link";
 import Nav from "@/components/Nav";
 import StoryRow from "@/components/StoryRow";
-import { requirePageUser } from "@/lib/session";
+import { pageViewer } from "@/lib/session";
 import { currentCity } from "@/lib/city";
 import { unsplash } from "@/lib/photos";
 import { guideFor } from "@/lib/guides";
@@ -31,7 +31,8 @@ function Cards({ items }: { items: Card[] }) {
 }
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ g?: string }> }) {
-  const u = await requirePageUser();
+  // Anyone can browse; saving or planning asks a signed-out visitor to sign up.
+  const { user: u } = await pageViewer();
   const city = await currentCity();
   const sp = await searchParams;
   const group = GROUPS.some((g) => g.id === sp.g) ? (sp.g as GroupId) : null;
@@ -51,7 +52,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ g
 
   return (
     <main className="page">
-      <Nav admin={u.role === "admin"} name={u.name} />
+      <Nav admin={u?.role === "admin"} name={u?.name} guest={!u} />
       <StoryRow current="/hustles" />
       <section className="guide-hero" style={{ backgroundImage: `linear-gradient(180deg,rgba(0,0,0,.15),rgba(0,0,0,.7)),url(${unsplash("1526367790999-0150786686a2", 1400, 0.4)})` }}>
         <div>

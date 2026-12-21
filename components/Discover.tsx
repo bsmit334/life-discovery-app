@@ -7,10 +7,10 @@ import { CITIES, type CityId } from "@/lib/cities";
 import PinGrid from "./PinGrid";
 import StoryRow from "./StoryRow";
 import Avatar from "./Avatar";
-import type { Recommendation } from "@/lib/recommend";
+import type { CardRec } from "@/lib/recommend";
 import { CATEGORIES, CATEGORY_LABELS, type Category, type Profile } from "@/lib/types";
 
-export default function Discover({ recs, q, cat, accounts = [], city = "london" }: { recs: Recommendation[]; q: string; cat: Category | "all"; accounts?: (Profile & { followers: number })[]; city?: CityId }) {
+export default function Discover({ recs, q, cat, accounts = [], city = "london" }: { recs: CardRec[]; q: string; cat: Category | "all"; accounts?: (Profile & { followers: number })[]; city?: CityId }) {
   const router = useRouter();
   const [near, setNear] = useState<{ lat: number; lng: number; label: string } | null>(null);
   const [radius, setRadius] = useState(10);

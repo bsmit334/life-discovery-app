@@ -1,21 +1,37 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Icon from "./Icon";
 import Img from "./Img";
 import { useFeedback } from "./useFeedback";
 import { sendEvent, useImpressions } from "./track";
-import type { Recommendation } from "@/lib/recommend";
+import type { CardRec } from "@/lib/recommend";
+
+const PAGE = 36;
 
 /**
  * Photo-first cards, Instagram style: the photo, the title, one line of facts and one Save button.
  * Save puts the idea on the Life Board ("Want to try"). "Not for me" lives in the small menu.
  */
-export default function PinGrid({ recs, empty, onSaved }: { recs: Recommendation[]; empty?: React.ReactNode; onSaved?: (id: string) => void }) {
+export default function PinGrid({ recs, empty, onSaved }: { recs: CardRec[]; empty?: React.ReactNode; onSaved?: (id: string) => void }) {
   const { done, hidden, act, Toast } = useFeedback();
   const [menu, setMenu] = useState<string | null>(null);
   const seen = useImpressions();
-  const shown = recs.filter((r) => !hidden.has(r.activity.id));
+  // Draw a screenful at a time: Home and Explore can hold hundreds of cards, and drawing them
+  // all at once is slow on phones. More appear as you scroll near the end.
+  const [limit, setLimit] = useState(PAGE);
+  const more = useRef<HTMLDivElement>(null);
+  const all = recs.filter((r) => !hidden.has(r.activity.id));
+  const shown = all.slice(0, limit);
+  const hasMore = all.length > limit;
+  useEffect(() => setLimit(PAGE), [recs]);
+  useEffect(() => {
+    const el = more.current;
+    if (!el || !hasMore || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) setLimit((l) => l + PAGE); }, { rootMargin: "800px 0px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [hasMore, limit]);
   if (!shown.length) return <>{empty}</>;
   return (
     <>
@@ -57,6 +73,11 @@ export default function PinGrid({ recs, empty, onSaved }: { recs: Recommendation
           );
         })}
       </div>
+      {hasMore && (
+        <div ref={more} className="center" style={{ padding: "18px 0 28px" }}>
+          <button className="btn" onClick={() => setLimit((l) => l + PAGE)}>Show more ideas</button>
+        </div>
+      )}
       <Toast />
     </>
   );

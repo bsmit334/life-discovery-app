@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { call } from "@/lib/client";
+import { copyText } from "@/lib/share";
 
 /**
  * "My first ___": a small celebration after trying something new. Nothing is shared or saved
@@ -37,8 +38,7 @@ export default function FirstCardMaker({ label: initial, activityId, onClose }: 
     } catch (e) {
       if ((e as Error).name === "AbortError") return;
     }
-    await navigator.clipboard?.writeText(pageUrl).catch(() => {});
-    setMsg("Link copied.");
+    setMsg((await copyText(pageUrl)) ? "Link copied." : `Copy this link: ${pageUrl}`);
   }
 
   if (card) {

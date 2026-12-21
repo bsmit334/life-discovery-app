@@ -6,7 +6,8 @@ import type * as Leaflet from "leaflet";
 import { call } from "@/lib/client";
 import { fmtKm, km, locate } from "@/lib/geo";
 import type { City } from "@/lib/cities";
-import { CATEGORY_LABELS, type Activity, type PostView } from "@/lib/types";
+import { CATEGORY_LABELS, type PostView } from "@/lib/types";
+import type { MapPlace } from "@/lib/social";
 import Icon from "./Icon";
 import { outHref, outRel } from "@/lib/affiliate";
 
@@ -26,11 +27,11 @@ const FILTERS: { id: Filter; label: string }[] = [
 ];
 
 const COLOR: Record<string, string> = { food: "#e8553f", movement: "#16a34a", creative: "#a855f7", collecting: "#b45309", learning: "#2563eb", community: "#db2777", career: "#0f766e", travel: "#0891b2", nightlife: "#4c1d95" };
-const pinColor = (a: Activity) =>
+const pinColor = (a: MapPlace) =>
   a.placeKind === "eatery" ? COLOR.food : a.placeKind === "gym" || a.placeKind === "court" || a.placeKind === "park" ? COLOR.movement : COLOR[a.category] ?? "#262626";
-const Dot = ({ a }: { a: Activity }) => <span className="map-dot" style={{ background: pinColor(a) }} aria-hidden />;
+const Dot = ({ a }: { a: MapPlace }) => <span className="map-dot" style={{ background: pinColor(a) }} aria-hidden />;
 
-function matches(a: Activity, f: Filter) {
+function matches(a: MapPlace, f: Filter) {
   if (f === "all") return true;
   if (f === "courts") return a.placeKind === "court";
   if (f === "style") return a.placeKind === "shop" && a.tags.includes("fashion");
@@ -40,13 +41,13 @@ function matches(a: Activity, f: Filter) {
 }
 
 // Spread posts at the same place into a small ring so each one can be tapped.
-function postPoint(p: PostView, place: Activity, i: number, n: number) {
+function postPoint(p: PostView, place: MapPlace, i: number, n: number) {
   if (n === 1) return { lat: place.lat! + 0.0004, lng: place.lng! + 0.0005 };
   const ang = (2 * Math.PI * i) / n;
   return { lat: place.lat! + 0.0005 * Math.sin(ang), lng: place.lng! + 0.0007 * Math.cos(ang) };
 }
 
-export default function MapView({ city, places, posts, initialPlace, initialFilter }: { city: City; places: Activity[]; posts: PostView[]; initialPlace?: string; initialFilter?: string }) {
+export default function MapView({ city, places, posts, initialPlace, initialFilter }: { city: City; places: MapPlace[]; posts: PostView[]; initialPlace?: string; initialFilter?: string }) {
   const DOWNTOWN = city.center;
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<Leaflet.Map | null>(null);
@@ -57,7 +58,7 @@ export default function MapView({ city, places, posts, initialPlace, initialFilt
   const [ready, setReady] = useState(false);
   const [filter, setFilter] = useState<Filter>(FILTERS.some((f) => f.id === initialFilter) ? (initialFilter as Filter) : "all");
   const [showPosts, setShowPosts] = useState(true);
-  const [selected, setSelected] = useState<Activity | null>(null);
+  const [selected, setSelected] = useState<MapPlace | null>(null);
   const [me, setMe] = useState<{ lat: number; lng: number } | null>(null);
   const [center, setCenter] = useState(DOWNTOWN);
   const [listOpen, setListOpen] = useState(false);
@@ -186,13 +187,13 @@ export default function MapView({ city, places, posts, initialPlace, initialFilt
     setListOpen(true);
   }
 
-  function focus(p: Activity) {
+  function focus(p: MapPlace) {
     setSelected(p);
     setListOpen(false);
     map.current?.setView([p.lat!, p.lng!], Math.max(map.current.getZoom(), 15));
   }
 
-  async function save(p: Activity) {
+  async function save(p: MapPlace) {
     try {
       await call("/api/feedback", { activityId: p.id, action: "want_to_try" });
       setToast("Saved to your Life Board");

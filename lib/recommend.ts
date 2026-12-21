@@ -21,6 +21,24 @@ export interface Recommendation {
   featured?: { placementId: string; label: string; surface: "home" | "explore" | "reels" };
 }
 
+/** What a photo card needs: enough to draw it and to search or sort it in the browser. */
+export type CardActivity = Pick<Activity, "id" | "title" | "summary" | "category" | "tags" | "costText" | "timeText" | "location" | "media" | "address" | "lat" | "lng">;
+export interface CardRec { activity: CardActivity; slot: Slot; reasons: string[]; featured?: Recommendation["featured"] }
+
+/**
+ * Strip a recommendation down to its card. Home and Explore hand the browser the whole feed
+ * (hundreds of items), so sending full activities made those pages over 2 MB.
+ */
+export function toCard(r: Recommendation): CardRec {
+  const a = r.activity;
+  return {
+    activity: { id: a.id, title: a.title, summary: a.summary.length > 220 ? a.summary.slice(0, 220) : a.summary, category: a.category, tags: a.tags, costText: a.costText, timeText: a.timeText, location: a.location, media: a.media, address: a.address, lat: a.lat, lng: a.lng },
+    slot: r.slot,
+    reasons: r.reasons.slice(0, 1),
+    ...(r.featured ? { featured: r.featured } : {}),
+  };
+}
+
 /** Default: every Nth card is an exploration pick. A hypothesis to test, not a fixed decision. */
 export const EXPLORATION_EVERY = 4;
 /** Every Nth card (that isn't a surprise) is an "adjacent" pick when one is available. */

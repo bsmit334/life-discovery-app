@@ -7,7 +7,7 @@ import CareerPlan from "@/components/careers/CareerPlan";
 import { CAREERS, CREDENTIAL_KINDS, FIELDS, ROUTES, careerById, jobBankUrl } from "@/lib/careers/data";
 import { guideFor } from "@/lib/guides";
 import { careerPhoto } from "@/lib/careers/photos";
-import { requirePageUser } from "@/lib/session";
+import { pageViewer } from "@/lib/session";
 import { currentCity } from "@/lib/city";
 import { coffeeChat, deadlinesFor, employersFor, networkFor, searchesFor } from "@/lib/careers/act";
 import CopyText from "@/components/careers/CopyText";
@@ -19,7 +19,8 @@ export const dynamic = "force-dynamic";
 const NEED = { required: "Required", helpful: "Boosts your chances", later: "Level-up later" } as const;
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
-  const u = await requirePageUser();
+  // Anyone can browse; saving or planning asks a signed-out visitor to sign up.
+  const { user: u } = await pageViewer();
   const { id } = await params;
   const c = careerById(id);
   if (!c) notFound();
@@ -36,7 +37,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
 
   return (
     <main className="page">
-      <Nav admin={u.role === "admin"} name={u.name} />
+      <Nav admin={u?.role === "admin"} name={u?.name} guest={!u} />
       <div className="mid careers">
         <Link href="/careers" className="icon-btn" aria-label="Back to careers" style={{ marginBottom: 8 }}><Icon name="back" /></Link>
 

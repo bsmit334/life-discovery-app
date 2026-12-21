@@ -8,6 +8,7 @@ import Avatar from "./Avatar";
 import Icon from "./Icon";
 import PostMedia from "./PostMedia";
 import PostMenu from "./PostMenu";
+import { shareLink, shareMessage } from "@/lib/share";
 
 /** Single post page, laid out like an Instagram post. */
 export default function PostCard({ initial, meId, isFollowing }: { initial: PostView; meId: string; isFollowing: boolean }) {
@@ -18,7 +19,7 @@ export default function PostCard({ initial, meId, isFollowing }: { initial: Post
   const [toast, setToast] = useState("");
   const flash = (m: string) => {
     setToast(m);
-    setTimeout(() => setToast(""), 1800);
+    setTimeout(() => setToast(""), m.startsWith("Copy this link") ? 8000 : 1800);
   };
   const mine = p.author.id === meId;
 
@@ -59,8 +60,10 @@ export default function PostCard({ initial, meId, isFollowing }: { initial: Post
           <div className="row">
             <button className={`icon-btn ${p.liked ? "liked" : ""}`} onClick={like} aria-label="Like"><Icon name={p.liked ? "heart" : "heartline"} size={26} /></button>
             <button className="icon-btn" aria-label="Share" onClick={async () => {
-              await navigator.clipboard?.writeText(location.href).catch(() => {});
-              flash("Link copied");
+              // The post's own page, not whatever feed it is showing in.
+              const url = `${location.origin}/p/${p.id}`;
+              const msg = shareMessage(await shareLink(url, `@${p.author.username}`), url);
+              if (msg) flash(msg);
             }}><Icon name="share" size={24} /></button>
             <Link className="icon-btn" href={`/reels?start=${p.id}`} aria-label="Watch in Reels"><Icon name="reels" size={24} /></Link>
             <button className="icon-btn" style={{ marginLeft: "auto" }} aria-label="Save to Life Board" onClick={async () => {
