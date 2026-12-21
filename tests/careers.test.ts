@@ -78,3 +78,21 @@ describe("career photos", () => {
     expect(Object.keys(CAREER_PHOTOS).length).toBeGreaterThanOrEqual(45);
   });
 });
+
+import { deadlinesFor, employersFor, networkFor, searchesFor } from "@/lib/careers/act";
+import { roadmap } from "@/lib/careers/roadmap";
+describe("acting on a career", () => {
+  it("builds https searches, employers, networking and the same roadmap keys in every city", () => {
+    for (const c of CAREERS) {
+      const keys = (city: "london" | "toronto") => roadmap(c, null, city).flatMap((p) => p.items.map((i) => i.key));
+      expect(keys("london")).toEqual(keys("toronto"));
+      for (const city of ["london", "toronto"] as const) {
+        const links = [...searchesFor(c, city).map((s) => s.url), ...employersFor(c.id, city).map((e) => e.url), ...networkFor(c, city).map((n) => n.url), ...deadlinesFor(c).map((d) => d.link.url)];
+        for (const u of links) expect(u, c.id).toMatch(/^https:\/\//);
+      }
+    }
+    expect(employersFor("registered-nurse", "london").map((e) => e.name)).toContain("London Health Sciences Centre");
+    expect(employersFor("registered-nurse", "toronto").map((e) => e.name)).toContain("SickKids");
+    expect(deadlinesFor(CAREERS.find((c) => c.id === "physician")!)[0].what).toMatch(/OMSAS/);
+  });
+});
