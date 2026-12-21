@@ -127,8 +127,13 @@ export const TORONTO_COUNT = TORONTO_PLACES.length + TORONTO_TRIPS.length + TORO
 export async function seedToronto(db: Database) {
   try {
     const [{ n }] = await db.query<{ n: number }>("select count(*)::int as n from activities where id like 'tor\\_%'");
-    if (n >= TORONTO_COUNT) return;
     const list = await torontoActivities();
+    if (n >= TORONTO_COUNT) {
+      // Count can match while new ids are missing (a later batch swapped some listings), so probe a few.
+      const probe = list.filter((_, i) => i % 500 === 0 || i === list.length - 1).map((a) => a.id);
+      const [{ m }] = await db.query<{ m: number }>("select count(*)::int as m from activities where id = any($1)", [probe]);
+      if (m === probe.length) return;
+    }
     // Big list: insert in a few transactions so one slow chunk doesn't hold everything.
     for (let i = 0; i < list.length; i += 1000) await db.transaction((tx) => insertActivities(tx, list.slice(i, i + 1000)));
   } catch (e) {

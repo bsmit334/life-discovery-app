@@ -26,7 +26,7 @@ function cls(c: C): Guide {
       { heading: "Getting better", items: [...c.progress, c.safety ?? SAFETY] },
     ],
     links: c.links ?? [],
-    steps: ["Pick a London gym below and check its beginner class times", "Book or message them about a free first class", "Go once, then book your second class before you leave"],
+    steps: ["Pick a gym below and check its beginner class times", "Book or message them about a free first class", "Go once, then book your second class before you leave"],
   };
 }
 
