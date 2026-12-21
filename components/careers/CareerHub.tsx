@@ -5,11 +5,7 @@ import { CAREERS, CREDENTIAL_KINDS, FIELDS, ROUTES, STYLES, matchCareers } from 
 import type { FieldId, Route, Style } from "@/lib/careers/types";
 import CareerCard from "./CareerCard";
 import { usePlans } from "./usePlans";
-
-const stepCount = (id: string) => {
-  const c = CAREERS.find((x) => x.id === id)!;
-  return c.tryThisWeek.length + c.steps.length;
-};
+import { progress } from "@/lib/careers/roadmap";
 
 type GuideLite = { id: string; kind: string; title: string; summary: string };
 
@@ -38,7 +34,7 @@ export default function CareerHub({ guides = [] }: { guides?: GuideLite[] }) {
           <h2 className="section-title">Your paths in progress</h2>
           <div className="cgrid">
             {active.map(({ c, p }) => (
-              <CareerCard key={c!.id} c={c!} progress={Math.round((p.done.length / stepCount(c!.id)) * 100)} reason={`${p.done.length} of ${stepCount(c!.id)} steps done`} />
+              <CareerCard key={c!.id} c={c!} progress={progress(c!, p).pct} reason={`${progress(c!, p).done} of ${progress(c!, p).total} steps done`} />
             ))}
           </div>
         </section>

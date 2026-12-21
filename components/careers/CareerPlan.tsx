@@ -1,14 +1,15 @@
 "use client";
-import { useState } from "react";
-import { call } from "@/lib/client";
-import type { Career, Step } from "@/lib/careers/types";
+import { useState, type ReactNode } from "react";
+import Link from "next/link";
+import type { Career, Specialty } from "@/lib/careers/types";
+import { daysUntil, progress, roadmap, type RoadmapItem } from "@/lib/careers/roadmap";
 import { usePlans } from "./usePlans";
 
-function StepRow({ s, k, on, tracking, toggle, n }: { s: Step; k: string; on: boolean; tracking: boolean; toggle: (k: string) => void; n?: number }) {
+function ItemRow({ s, on, tracking, toggle, n }: { s: RoadmapItem; on: boolean; tracking: boolean; toggle: (k: string) => void; n?: number }) {
   return (
     <li className={`cstep ${on ? "done" : ""}`}>
       {tracking ? (
-        <button type="button" className="cstep-check" aria-pressed={on} aria-label={on ? `Mark "${s.title}" not done` : `Mark "${s.title}" done`} onClick={() => toggle(k)}>{on ? "✓" : ""}</button>
+        <button type="button" className="cstep-check" aria-pressed={on} aria-label={on ? `Mark "${s.title}" not done` : `Mark "${s.title}" done`} onClick={() => toggle(s.key)}>{on ? "✓" : ""}</button>
       ) : (
         <span className="cstep-num" aria-hidden>{n ?? "•"}</span>
       )}
@@ -21,76 +22,172 @@ function StepRow({ s, k, on, tracking, toggle, n }: { s: Step; k: string; on: bo
   );
 }
 
-export default function CareerPlan({ career }: { career: Career }) {
-  const { plans, ready, start, stop, toggle } = usePlans();
+function groupTypes(list: Specialty[]) {
+  const groups: { name: string; items: Specialty[] }[] = [];
+  for (const s of list) {
+    const name = s.group ?? "";
+    const g = groups.find((x) => x.name === name) ?? groups[groups.push({ name, items: [] }) - 1];
+    g.items.push(s);
+  }
+  return groups;
+}
+
+const when = (d: string) => {
+  const n = daysUntil(d);
+  const label = new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { month: "short", year: "numeric" });
+  return n < 0 ? `Target was ${label}` : n < 60 ? `${n} days to go (${label})` : `${Math.round(n / 30.4)} months to go (${label})`;
+};
+
+/** Types of this career, the plan builder, and the roadmap you can tick off. `children` sits between the types and the plan. */
+export default function CareerPlan({ career, children }: { career: Career; children?: ReactNode }) {
+  const { plans, ready, error, start, update, stop, toggle } = usePlans();
+  const [building, setBuilding] = useState(false);
+  const [draft, setDraft] = useState<{ specialtyId: string; targetDate: string }>({ specialtyId: "", targetDate: "" });
   const [toast, setToast] = useState("");
-  const [saved, setSaved] = useState(false);
+  const [allTypes, setAllTypes] = useState(false);
   const plan = plans[career.id];
   const tracking = ready && !!plan;
-  const total = career.tryThisWeek.length + career.steps.length;
-  const done = plan?.done.length ?? 0;
-  const pct = Math.round((done / total) * 100);
+  const types = career.specialties ?? [];
+  const pick = tracking ? plan.specialtyId : draft.specialtyId || null;
+  const phases = roadmap(career, pick);
+  const prog = plan ? progress(career, plan) : null;
   const flip = (k: string) => toggle(career.id, k);
+  const chosen = types.find((t) => t.id === pick);
+  const showAll = allTypes || types.length <= 8 || types.findIndex((x) => x.id === pick) >= 6;
 
   function flash(m: string) {
     setToast(m);
-    setTimeout(() => setToast(""), 2200);
+    setTimeout(() => setToast(""), 2400);
   }
-  async function saveToBoard() {
-    try {
-      const notes = [
-        career.oneLiner,
-        "",
-        "This week:",
-        ...career.tryThisWeek.map((s) => `- ${s.title}`),
-        "",
-        "Route in Ontario:",
-        ...career.steps.map((s, i) => `${i + 1}. ${s.title}`),
-      ].join("\n");
-      await call("/api/board", { title: `Career: ${career.title}`, theme: "career", notes, state: "curious" });
-      setSaved(true);
-      flash("Saved to your Life Board");
-    } catch (e) {
-      flash((e as Error).message);
-    }
+  function openBuilder(specialtyId?: string) {
+    setDraft({ specialtyId: specialtyId ?? plan?.specialtyId ?? "", targetDate: plan?.targetDate ?? "" });
+    setBuilding(true);
+  }
+  function choose(id: string) {
+    if (tracking) {
+      update(career.id, { specialtyId: plan.specialtyId === id ? null : id });
+      flash(plan.specialtyId === id ? "Type removed from your roadmap" : "Roadmap updated");
+    } else openBuilder(id);
+  }
+  function save() {
+    const patch = { specialtyId: draft.specialtyId || null, targetDate: draft.targetDate || null };
+    if (tracking) update(career.id, patch);
+    else start(career.id, patch);
+    setBuilding(false);
+    flash(tracking ? "Plan updated" : "Roadmap started. It's on your Life Board too");
   }
 
   return (
     <>
-      <div className="cplan-bar">
-        {tracking ? (
-          <>
-            <div style={{ flex: 1, minWidth: 160 }}>
-              <b>{done === total ? "Path complete. Huge." : `${done} of ${total} steps done`}</b>
-              <div className="cprog big"><span style={{ width: `${pct}%` }} /></div>
+      {types.length > 0 && (
+        <section className="cblock">
+          <h2>Types of {career.title.replace(/ \(.*\)$/, "").toLowerCase()}</h2>
+          <p className="muted small" style={{ marginTop: -4 }}>{types.length} directions within this career, and the extra training each one takes. Pick one to add it to your plan.</p>
+          {groupTypes(showAll ? types : types.slice(0, 6)).map((g) => (
+            <div key={g.name || "all"} className="ctypes-group">
+              {g.name && <h3 className="ctypes-head">{g.name}</h3>}
+              <div className="ctypes">
+                {g.items.map((t) => {
+                  const on = pick === t.id;
+                  return (
+                    <div key={t.id} className={`ctype ${on ? "on" : ""}`}>
+                      <b>{t.name}</b>
+                      <p className="small">{t.what}</p>
+                      <p className="small muted"><span className="ctype-label">How:</span> {t.path}</p>
+                      <button type="button" className={`btn sm ${on ? "primary" : ""}`} onClick={() => choose(t.id)} aria-pressed={on}>{on ? "In your plan" : "Plan this path"}</button>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
-            <button type="button" className="btn sm" onClick={() => stop(career.id)}>Stop tracking</button>
+          ))}
+          {!showAll && (
+            <button type="button" className="btn" style={{ marginTop: 12 }} onClick={() => setAllTypes(true)}>Show all {types.length} types</button>
+          )}
+        </section>
+      )}
+
+      {children}
+
+      <div className="cplan-bar">
+        {tracking && prog ? (
+          <>
+            <div style={{ flex: 1, minWidth: 180 }}>
+              <b>{prog.done === prog.total ? "Roadmap complete. Huge." : `${prog.done} of ${prog.total} steps done`}{chosen ? ` · ${chosen.name}` : ""}</b>
+              <div className="cprog big"><span style={{ width: `${prog.pct}%` }} /></div>
+              <div className="muted small">
+                {plan.targetDate ? when(plan.targetDate) : "No target date yet"}
+                {prog.next ? ` · Next: ${prog.next.title}` : ""}
+              </div>
+            </div>
+            <button type="button" className="btn sm" onClick={() => openBuilder()}>Edit plan</button>
+            <Link href="/board#roadmaps" className="btn sm">Life Board</Link>
+            <button type="button" className="btn sm" onClick={() => { stop(career.id); flash("Plan removed"); }}>Stop</button>
           </>
         ) : (
           <>
-            <div style={{ flex: 1, minWidth: 160 }}>
-              <b>Curious? Make it a plan.</b>
-              <div className="muted small">Tick off steps as you go. Your progress shows on the Careers page.</div>
+            <div style={{ flex: 1, minWidth: 180 }}>
+              <b>Build your plan</b>
+              <div className="muted small">{types.length ? "Pick a type, set a target date, and tick off the roadmap as you go." : "Set a target date and tick off the roadmap as you go."} It shows on your Life Board.</div>
             </div>
-            <button type="button" className="btn primary" onClick={() => { start(career.id); flash("Plan started. Start with this week's steps"); }}>Start this path</button>
+            <button type="button" className="btn primary" disabled={!ready} onClick={() => openBuilder()}>Build my plan</button>
           </>
         )}
-        <button type="button" className="btn sm" disabled={saved} onClick={saveToBoard}>{saved ? "On your Life Board" : "Save to Life Board"}</button>
       </div>
 
-      <section className="cblock try">
-        <h2>Try it this week</h2>
-        <p className="muted small" style={{ marginTop: -4 }}>Small, free or cheap ways to find out if you'll love it before you commit.</p>
-        <ol className="csteps">
-          {career.tryThisWeek.map((s, i) => <StepRow key={i} s={s} k={`try-${i}`} on={!!plan?.done.includes(`try-${i}`)} tracking={tracking} toggle={flip} />)}
-        </ol>
-      </section>
+      {building && (
+        <section className="cbuilder" aria-label="Plan builder">
+          {types.length > 0 && (
+            <label className="field">
+              <span>Which type of {career.title.replace(/ \(.*\)$/, "").toLowerCase()}?</span>
+              <select value={draft.specialtyId} onChange={(e) => setDraft({ ...draft, specialtyId: e.target.value })}>
+                <option value="">Not sure yet</option>
+                {groupTypes(types).map((g) =>
+                  g.name ? (
+                    <optgroup key={g.name} label={g.name}>{g.items.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</optgroup>
+                  ) : (
+                    g.items.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)
+                  ),
+                )}
+              </select>
+            </label>
+          )}
+          <label className="field">
+            <span>When do you want to be working in it? (optional)</span>
+            <input type="date" value={draft.targetDate} min={new Date().toISOString().slice(0, 10)} onChange={(e) => setDraft({ ...draft, targetDate: e.target.value })} />
+          </label>
+          <p className="muted small" style={{ margin: 0 }}>Typical time to start: {career.timeToStart}.</p>
+          <div className="row" style={{ gap: 8 }}>
+            <button type="button" className="btn primary" onClick={save}>{tracking ? "Save plan" : "Start my roadmap"}</button>
+            <button type="button" className="btn" onClick={() => setBuilding(false)}>Cancel</button>
+          </div>
+        </section>
+      )}
+      {error && <p className="small" style={{ color: "var(--bad)" }}>{error}</p>}
 
-      <section className="cblock">
-        <h2>How to get there in Ontario</h2>
-        <ol className="csteps">
-          {career.steps.map((s, i) => <StepRow key={i} n={i + 1} s={s} k={`step-${i}`} on={!!plan?.done.includes(`step-${i}`)} tracking={tracking} toggle={flip} />)}
-        </ol>
+      <section className="cblock" id="roadmap">
+        <h2>Your roadmap</h2>
+        <p className="muted small" style={{ marginTop: -4 }}>{tracking ? "Tick steps off as you go. Your progress saves to your account." : "From trying it out to your first job and beyond. Build a plan to track it."}</p>
+        <div className="cphases">
+          {phases.map((ph, pi) => (
+            <div key={ph.id} className={`cphase ${ph.id === "explore" ? "try" : ""}`}>
+              <div className="cphase-head">
+                <span className="cphase-num">{pi + 1}</span>
+                <div>
+                  <h3>{ph.title}</h3>
+                  <p className="muted small">{ph.blurb}</p>
+                </div>
+              </div>
+              {ph.items.length > 0 ? (
+                <ol className="csteps">
+                  {ph.items.map((s, i) => <ItemRow key={s.key} s={s} n={i + 1} on={!!plan?.done.includes(s.key)} tracking={tracking} toggle={flip} />)}
+                </ol>
+              ) : (
+                <button type="button" className="btn sm" onClick={() => { setAllTypes(true); document.querySelector(".ctypes")?.scrollIntoView({ behavior: "smooth", block: "center" }); }}>See the types</button>
+              )}
+            </div>
+          ))}
+        </div>
       </section>
       {toast && <div className="toast" role="status">{toast}</div>}
     </>
