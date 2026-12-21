@@ -8,13 +8,14 @@ import { DOWNTOWN_LONDON, fmtKm, km, locate } from "@/lib/geo";
 import { CATEGORY_LABELS, type Activity, type PostView } from "@/lib/types";
 import Icon from "./Icon";
 
-type Filter = "all" | "food" | "active" | "courts" | "creative" | "learning" | "community" | "career" | "travel" | "nightlife";
+type Filter = "all" | "food" | "active" | "courts" | "creative" | "learning" | "community" | "career" | "travel" | "nightlife" | "style";
 const FILTERS: { id: Filter; label: string }[] = [
   { id: "all", label: "Everything" },
   { id: "food", label: "Food & drink" },
   { id: "active", label: "Active" },
   { id: "courts", label: "Courts" },
   { id: "nightlife", label: "Nights out" },
+  { id: "style", label: "Style & thrift" },
   { id: "creative", label: "Creative" },
   { id: "learning", label: "Learning" },
   { id: "community", label: "Community" },
@@ -30,6 +31,7 @@ const Dot = ({ a }: { a: Activity }) => <span className="map-dot" style={{ backg
 function matches(a: Activity, f: Filter) {
   if (f === "all") return true;
   if (f === "courts") return a.placeKind === "court";
+  if (f === "style") return a.placeKind === "shop" && a.tags.includes("fashion");
   if (f === "active") return a.category === "movement" && a.placeKind !== "court";
   if (f === "community") return a.category === "community" || a.category === "collecting";
   return a.category === f;
