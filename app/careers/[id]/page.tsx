@@ -8,6 +8,9 @@ import { CAREERS, CREDENTIAL_KINDS, FIELDS, ROUTES, careerById, jobBankUrl } fro
 import { guideFor } from "@/lib/guides";
 import { careerPhoto } from "@/lib/careers/photos";
 import { requirePageUser } from "@/lib/session";
+import { currentCity } from "@/lib/city";
+import { coffeeChat, deadlinesFor, employersFor, networkFor, searchesFor } from "@/lib/careers/act";
+import CopyText from "@/components/careers/CopyText";
 
 export const dynamic = "force-dynamic";
 
@@ -22,6 +25,11 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const route = ROUTES.find((r) => r.id === c.route)!;
   const photo = careerPhoto(c.id, 1400, 0.32);
   const guides = (c.guides ?? []).map((g) => guideFor(g)).filter((g) => !!g);
+  const city = await currentCity();
+  const searches = searchesFor(c, city.id);
+  const employers = employersFor(c.id, city.id);
+  const network = networkFor(c, city.id);
+  const deadlines = deadlinesFor(c);
   const related = CAREERS.filter((x) => x.id !== c.id && (x.field === c.field || x.styles[0] === c.styles[0])).slice(0, 6);
 
   return (
@@ -47,7 +55,14 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           <a className="fact" href={jobBankUrl(c.jobBank)} target="_blank" rel="noopener noreferrer">Ontario wages and outlook (Job Bank) ↗</a>
         </div>
 
-        <CareerPlan career={c}>
+        <nav className="csearch" aria-label="Search now">
+          <span className="muted small">Search now in {city.name}:</span>
+          {searches.map((s) => (
+            <a key={s.label} className="chip" href={s.url} target="_blank" rel="noopener noreferrer" title={s.note}>{s.label} ↗</a>
+          ))}
+        </nav>
+
+        <CareerPlan career={c} city={city.id}>
           <div className="ctwo">
             <section className="cblock">
               <h2>A day in the job</h2>
@@ -59,6 +74,40 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
             </section>
           </div>
         </CareerPlan>
+
+        <section className="cblock" id="act">
+          <h2>Act on it in {city.name}</h2>
+          <p className="muted small" style={{ marginTop: -4 }}>Places to work, people to meet and dates to hit. Links open the real sites; switch city at the top of the app.</p>
+          <div className="cact">
+            {employers.length > 0 && (
+              <div className="cact-col">
+                <h3>Places to work</h3>
+                <ul className="cact-list">
+                  {employers.map((e) => <li key={e.name}><a className="link" href={e.url} target="_blank" rel="noopener noreferrer">{e.name} ↗</a></li>)}
+                </ul>
+                <p className="muted small">Plus every opening on <a className="link" href={searches.find((s) => s.label === "Job Bank")!.url} target="_blank" rel="noopener noreferrer">Job Bank</a> and <a className="link" href={searches[0].url} target="_blank" rel="noopener noreferrer">LinkedIn</a>.</p>
+              </div>
+            )}
+            <div className="cact-col">
+              <h3>Network</h3>
+              <ul className="cact-list">
+                {network.map((n) => <li key={n.url}><a className="link" href={n.url} target="_blank" rel="noopener noreferrer">{n.label} ↗</a></li>)}
+                <li><a className="link" href={searches[1].url} target="_blank" rel="noopener noreferrer">People doing this job in {city.name} ↗</a></li>
+              </ul>
+            </div>
+            {deadlines.length > 0 && (
+              <div className="cact-col">
+                <h3>Application deadlines</h3>
+                <ul className="cact-list">
+                  {deadlines.map((d) => <li key={d.what}><b className="small">{d.what}</b><br /><span className="small">{d.when}</span><br /><a className="link small" href={d.link.url} target="_blank" rel="noopener noreferrer">{d.link.label} ↗</a></li>)}
+                </ul>
+              </div>
+            )}
+          </div>
+          <h3 style={{ marginTop: 16 }}>Ask for a coffee chat</h3>
+          <p className="muted small" style={{ marginTop: -4 }}>Send this to someone doing the job. Short, specific and easy to say yes to.</p>
+          <CopyText text={coffeeChat(c)} />
+        </section>
 
         <section className="cblock">
           <h2>Certifications and licences</h2>

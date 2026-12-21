@@ -2,6 +2,7 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import type { Career, Specialty } from "@/lib/careers/types";
+import type { CityId } from "@/lib/cities";
 import { daysUntil, progress, roadmap, type RoadmapItem } from "@/lib/careers/roadmap";
 import { usePlans } from "./usePlans";
 
@@ -39,7 +40,7 @@ const when = (d: string) => {
 };
 
 /** Types of this career, the plan builder, and the roadmap you can tick off. `children` sits between the types and the plan. */
-export default function CareerPlan({ career, children }: { career: Career; children?: ReactNode }) {
+export default function CareerPlan({ career, children, city = "london" }: { career: Career; children?: ReactNode; city?: CityId }) {
   const { plans, ready, error, start, update, stop, toggle } = usePlans();
   const [building, setBuilding] = useState(false);
   const [draft, setDraft] = useState<{ specialtyId: string; targetDate: string }>({ specialtyId: "", targetDate: "" });
@@ -49,7 +50,7 @@ export default function CareerPlan({ career, children }: { career: Career; child
   const tracking = ready && !!plan;
   const types = career.specialties ?? [];
   const pick = tracking ? plan.specialtyId : draft.specialtyId || null;
-  const phases = roadmap(career, pick);
+  const phases = roadmap(career, pick, city);
   const prog = plan ? progress(career, plan) : null;
   const flip = (k: string) => toggle(career.id, k);
   const chosen = types.find((t) => t.id === pick);
