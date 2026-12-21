@@ -21,7 +21,7 @@ function Bubble({ from, children }: { from: "guide" | "you"; children: React.Rea
   return <div className={`gd-bubble ${from}`}>{children}</div>;
 }
 
-export default function Guide({ signedIn, initialInterests }: { signedIn: boolean; initialInterests: Category[] }) {
+export default function Guide({ signedIn, initialInterests, cityName = "London" }: { signedIn: boolean; initialInterests: Category[]; cityName?: string }) {
   const [step, setStep] = useState(0);
   const [a, setA] = useState<GuideAnswers>({ interests: initialInterests, curious: "", budget: "any", energy: "any", social: "either", when: "weekend" });
   const [res, setRes] = useState<GuideResult | null>(null);
@@ -66,7 +66,7 @@ export default function Guide({ signedIn, initialInterests }: { signedIn: boolea
     <div className="stack gd">
       <div>
         <h1 style={{ margin: 0 }}>Lively Guide</h1>
-        <p className="muted" style={{ margin: "4px 0 0" }}>A few quick questions, then three real things to try in London and a simple plan. Only listings that are actually in Lively.</p>
+        <p className="muted" style={{ margin: "4px 0 0" }}>A few quick questions, then three real things to try in {cityName} and a simple plan. Only listings that are actually in Lively.</p>
       </div>
 
       <Bubble from="guide">What's made you feel most alive lately, or what are you curious about? A word or two is plenty.</Bubble>
@@ -146,7 +146,7 @@ export default function Guide({ signedIn, initialInterests }: { signedIn: boolea
 
           {res.events.length > 0 && (
             <>
-              <Bubble from="guide">{res.window ? "Also on in that window:" : "Coming up in London:"}</Bubble>
+              <Bubble from="guide">{res.window ? "Also on in that window:" : `Coming up in ${cityName}:`}</Bubble>
               <ul className="ev-list">
                 {res.events.map((e) => (
                   <li key={e.id} className="row between" style={{ flexWrap: "nowrap" }}>

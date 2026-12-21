@@ -144,3 +144,20 @@ Boards stay private; sharing lives in the separate friends work.
   name only if they tick the box. Public page `/f/[id]` and a 1080 x 1350 image for sharing; the owner can delete it.
 - All new tables are in `supabase/008_friends_reminders_business.sql`, included in data export and deleted with the
   account. Until 008 is applied online, each feature says it isn't switched on yet instead of failing.
+
+
+## 23. Toronto, the second city (Dec 20, 2026, Brenden's request)
+- **One app, a city switcher.** The top bar has a London / Toronto picker. The choice is a browsing cookie
+  (`lively_city`), not an account setting, so it needs no database change and works before sign-in.
+- **City comes from the id.** Every Toronto listing and event id starts with `tor_`. London content keeps its old
+  prefixes. Recipes, workouts, career and big-trip guides and most demo ideas show in both cities
+  (`lib/cities.ts`). No migration was needed.
+- **Data source.** OpenStreetMap's bulk API (Overpass) was down and Nominatim rate-limited bulk lookups, so Toronto's
+  places to eat, gyms and venues come from **Overture Maps Foundation open data** (free, CDLA-Permissive-2.0 /
+  Apache-2.0, release 2026-12-16), filtered to City of Toronto addresses with high confidence and a website or
+  phone. Chains are left out of the food list. Each listing keeps its Overture id (`src`). Neighbourhood names are
+  Overture's neighbourhood points that have a Wikidata entry.
+- **Hand-picked places** (`lib/data/toronto/places.json`) were checked against each venue's own site and matched to
+  Overture for coordinates. Day trips from Toronto are in `lib/toronto/trips.ts` and include GO and VIA options.
+- **Events:** member posts made while browsing Toronto are Toronto events. A Toronto Ticketmaster source
+  (`src_tor_ticketmaster`) runs when TICKETMASTER_API_KEY is set.

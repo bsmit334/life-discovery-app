@@ -17,7 +17,7 @@ export default function EventsAdmin({ initial }: { initial: AdminEvents | null }
   const [d, setD] = useState(initial);
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState("");
-  const [src, setSrc] = useState({ name: "", kind: "ics", url: "", category: "" });
+  const [src, setSrc] = useState({ name: "", kind: "ics", url: "", category: "", city: "london" });
   if (!d) return <div className="panel"><h2>What's on</h2><p className="muted">The What's on tables aren't in the database yet. Run supabase/006_city_events.sql in Supabase.</p></div>;
 
   async function run(label: string, payload: Record<string, unknown>) {
@@ -62,7 +62,7 @@ export default function EventsAdmin({ initial }: { initial: AdminEvents | null }
       {msg && <p className="small">{msg}</p>}
       {d.sources.map((s) => (
         <div key={s.id} className="ev-note">
-          <b>{s.name}</b> <span className="muted small">({s.kind}{s.url ? `: ${s.url}` : ""})</span>
+          <b>{s.name}</b> <span className="muted small">({s.id.startsWith("src_tor_") ? "Toronto, " : ""}{s.kind}{s.url ? `: ${s.url}` : ""})</span>
           <div className="muted small">{s.lastRunAt ? `Last run ${new Date(s.lastRunAt).toLocaleString("en-CA")}: ${s.lastStatus}, ${s.lastCount} new` : "Not run yet"}</div>
           <div className="row" style={{ marginTop: 6 }}>
             <button className="btn sm" disabled={!!busy} onClick={() => run(s.id, { action: "refresh", sourceId: s.id })}>{busy === s.id ? "Running…" : "Run"}</button>
@@ -71,10 +71,11 @@ export default function EventsAdmin({ initial }: { initial: AdminEvents | null }
           </div>
         </div>
       ))}
-      <form className="stack" onSubmit={(e) => { e.preventDefault(); run("add", { action: "source", ...src }).then(() => setSrc({ name: "", kind: "ics", url: "", category: "" })); }}>
+      <form className="stack" onSubmit={(e) => { e.preventDefault(); run("add", { action: "source", ...src }).then(() => setSrc({ name: "", kind: "ics", url: "", category: "", city: src.city })); }}>
         <b className="small">Add a source</b>
         <p className="muted small" style={{ margin: 0 }}>Only add feeds an organization publishes for others to use. No social media, nothing behind a login.</p>
         <input value={src.name} onChange={(e) => setSrc({ ...src, name: e.target.value })} placeholder="Name, e.g. Museum London events" />
+        <select value={src.city} onChange={(e) => setSrc({ ...src, city: e.target.value })} aria-label="City"><option value="london">London events</option><option value="toronto">Toronto events</option></select>
         <select value={src.kind} onChange={(e) => setSrc({ ...src, kind: e.target.value })}>{Object.entries(KIND_HELP).map(([k, h]) => <option key={k} value={k}>{h}</option>)}</select>
         {src.kind !== "ticketmaster" && <input value={src.url} onChange={(e) => setSrc({ ...src, url: e.target.value })} placeholder={src.kind === "eventbrite" ? "Organizer ID" : "https://..."} />}
         <select value={src.category} onChange={(e) => setSrc({ ...src, category: e.target.value })}><option value="">Guess the type from each event</option>{CATEGORIES.map((c) => <option key={c} value={c}>{CATEGORY_LABELS[c]}</option>)}</select>

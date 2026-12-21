@@ -2,13 +2,14 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { DOWNTOWN_LONDON, fmtKm, km, locate } from "@/lib/geo";
+import { fmtKm, km, locate } from "@/lib/geo";
+import { CITIES, type CityId } from "@/lib/cities";
 import PinGrid from "./PinGrid";
 import Avatar from "./Avatar";
 import type { Recommendation } from "@/lib/recommend";
 import { CATEGORIES, CATEGORY_LABELS, type Category, type Profile } from "@/lib/types";
 
-export default function Discover({ recs, q, cat, accounts = [] }: { recs: Recommendation[]; q: string; cat: Category | "all"; accounts?: (Profile & { followers: number })[] }) {
+export default function Discover({ recs, q, cat, accounts = [], city = "london" }: { recs: Recommendation[]; q: string; cat: Category | "all"; accounts?: (Profile & { followers: number })[]; city?: CityId }) {
   const router = useRouter();
   const [near, setNear] = useState<{ lat: number; lng: number; label: string } | null>(null);
   const [radius, setRadius] = useState(10);
@@ -27,7 +28,7 @@ export default function Discover({ recs, q, cat, accounts = [] }: { recs: Recomm
     setAsking(true);
     const here = await locate();
     setAsking(false);
-    setNearAndSave(here ? { ...here, label: "you" } : { ...DOWNTOWN_LONDON, label: "downtown London" });
+    setNearAndSave(here ? { ...here, label: "you" } : { ...CITIES[city].center, label: CITIES[city].centerLabel });
   }
   const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
   const shown = recs.filter((r) => {

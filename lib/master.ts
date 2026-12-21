@@ -9,7 +9,7 @@ import type { Activity, Category, Energy, PlaceKind, Social } from "./types";
 
 interface MasterPlace { key: string; name: string; category: Category; subtype: string; address: string; website: string; summary: string; source: string; verification: string; lat: number | null; lng: number | null }
 interface OsmPlace { id: string; name: string; category: Category; kind: string; address: string; website: string; lat: number; lng: number; osm: string }
-interface Idea { key: string; title: string; summary: string; group: string; sub: string; category: Category; cost: 0 | 1 | 2 | 3; social: Social; setting: string; start: string; photo: number }
+export interface Idea { key: string; title: string; summary: string; group: string; sub: string; category: Category; cost: 0 | 1 | 2 | 3; social: Social; setting: string; start: string; photo: number }
 interface Festival { name: string; type: string; timing: string; last: string; venue: string; website: string; status: string }
 
 export const MASTER_PLACES = places as MasterPlace[];
@@ -38,6 +38,18 @@ function kindFor(sub: string): PlaceKind {
   if (/park|conservation|nature|toboggan|ski/i.test(sub)) return "park";
   if (/club|troupe|promoter|orchestra|leagues/i.test(sub)) return "club";
   return "venue";
+}
+
+/** One master-list idea as an activity, with "where to start" for a city (London ideas use "idea_", Toronto "tor_idea_"). */
+export function ideaActivity(i: Idea, photo: Photo, where: string, cityName: string, prefix: string, createdAt: string, summary = i.summary): Activity {
+  const media = (n: number, emoji: string) => ({ kind: "image" as const, emoji, gradient: GRAD, ...(photo(n - 1) ?? {}) });
+  return {
+      id: `${prefix}${i.key}`, title: i.title, summary: where ? `${summary}. Where to start in ${cityName}: ${where}.` : `${summary}.`,
+      category: i.category, tags: [kebab(i.group), kebab(i.sub), i.setting.toLowerCase(), "idea"], costTier: i.cost, costText: COST_TEXT[i.cost],
+      timeText: "Your pace", skillLevel: "beginner", energy: ENERGY[i.category], social: i.social, location: where || undefined,
+      howToBegin: [where ? `Start with: ${where}` : "Find one beginner video or class", "Try it once before buying any gear", "Save it to your board and set a date"],
+      media: media(i.group === "Firsts" || i.group === "Travel" || i.key.length % 2 ? pick(i.category, i.key) : i.photo, "✨"), permission: "owned", status: "published", isDemo: false, quality: 0.6, createdAt, placeKind: "idea",
+  };
 }
 
 export function masterActivities(photo: Photo): Activity[] {
@@ -74,16 +86,7 @@ export function masterActivities(photo: Photo): Activity[] {
     });
   }
 
-  for (const i of IDEAS) {
-    const where = i.start.trim();
-    out.push({
-      id: `idea_${i.key}`, title: i.title, summary: where ? `${i.summary}. Where to start in London: ${where}.` : `${i.summary}.`,
-      category: i.category, tags: [kebab(i.group), kebab(i.sub), i.setting.toLowerCase(), "idea"], costTier: i.cost, costText: COST_TEXT[i.cost],
-      timeText: "Your pace", skillLevel: "beginner", energy: ENERGY[i.category], social: i.social, location: where || undefined,
-      howToBegin: [where ? `Start with: ${where}` : "Find one beginner video or class", "Try it once before buying any gear", "Save it to your board and set a date"],
-      media: media(i.group === "Firsts" || i.group === "Travel" || i.key.length % 2 ? pick(i.category, i.key) : i.photo, "✨"), permission: "owned", status: "published", isDemo: false, quality: 0.6, createdAt, placeKind: "idea",
-    });
-  }
+  for (const i of IDEAS) out.push(ideaActivity(i, photo, i.start.trim(), "London", "idea_", createdAt));
 
   for (const f of FESTIVALS) {
     const when = f.last ? `Last held ${f.last}.` : "";

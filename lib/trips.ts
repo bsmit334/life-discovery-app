@@ -3,6 +3,7 @@
 // from downtown London without traffic. Photos are Unsplash photos found by searching for the
 // place itself; where no good photo of the place exists we use a matching scenic photo.
 import type { LondonPlace } from "./london";
+import { TORONTO_TRIPS as TRIPS_FROM_TORONTO } from "./toronto/trips";
 
 export type Season = "spring" | "summer" | "fall" | "winter";
 export interface TripMeta {
@@ -277,7 +278,7 @@ export const EXISTING_TRIP_META: Record<string, TripMeta> = {
 };
 
 export function tripMeta(id: string): TripMeta | undefined {
-  return EXISTING_TRIP_META[id] ?? DAY_TRIPS.find((t) => `ldn_${t.key}` === id)?.meta;
+  return EXISTING_TRIP_META[id] ?? DAY_TRIPS.find((t) => `ldn_${t.key}` === id)?.meta ?? TRIPS_FROM_TORONTO.find((t) => `tor_${t.key}` === id)?.meta;
 }
 
 /** New day-trip photos for the existing trips, found by searching for the place itself. */

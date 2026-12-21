@@ -1,3 +1,5 @@
+import { currentCityId } from "@/lib/city";
+import { CITIES } from "@/lib/cities";
 import { after } from "next/server";
 import { warmSitePhotos } from "@/lib/sitephoto";
 import Link from "next/link";
@@ -25,7 +27,8 @@ export const dynamic = "force-dynamic";
 export default async function Home() {
   const u = await requirePageUser();
   after(() => warmSitePhotos());
-  const feed = await getFeed(u.id);
+  const city = await currentCityId();
+  const feed = await getFeed(u.id, city);
   const board = await listBoard(u.id);
   // Rotating banner: a few "something different" picks mixed with top matches.
   const surprises = feed.filter((r) => r.slot === "surprise").slice(0, 3);
@@ -52,7 +55,7 @@ export default async function Home() {
   const tried = (await listReflections(u.id)).length;
   // Real dated events for this weekend, from What's on.
   const [wkFrom, wkTo] = weekendRange(todayInLondon());
-  const thisWeekend = (await listEvents(u.id, { from: wkFrom, to: wkTo, limit: 60 }).catch(() => [] as CityEventView[]))
+  const thisWeekend = (await listEvents(u.id, { city, from: wkFrom, to: wkTo, limit: 60 }).catch(() => [] as CityEventView[]))
     .filter((e) => e.kind !== "promotion")
     .slice(0, 6);
   // The server runs on UTC; greet in London time.
@@ -90,7 +93,7 @@ export default async function Home() {
 
       {thisWeekend.length > 0 && (
         <>
-          <div className="row between"><h2 className="section-title">This weekend in London</h2><Link href="/events?when=weekend" className="btn sm">See all</Link></div>
+          <div className="row between"><h2 className="section-title">This weekend in {CITIES[city].name}</h2><Link href="/events?when=weekend" className="btn sm">See all</Link></div>
           <ul className="ev-list" style={{ marginBottom: 18 }}>
             {thisWeekend.map((e) => (
               <li key={e.id}>
@@ -109,7 +112,7 @@ export default async function Home() {
 
       <div className="hub-row">
         {[
-          { href: "/food", label: "Food guide", sub: "870+ places to eat · recipes", photo: "1517248135467-4c7edcad34c4" },
+          { href: "/food", label: "Food guide", sub: `${city === "toronto" ? "5,000+" : "870+"} places to eat · recipes`, photo: "1517248135467-4c7edcad34c4" },
           { href: "/travel", label: "Travel", sub: "Day trips · Florida · Mexico", photo: "1665618980645-ca9cd5e68508" },
           { href: "/gym", label: "Gym & sports", sub: "Classes · workouts · teams", photo: "1741478551868-a17b1644228d" },
           { href: "/style", label: "Style", sub: "Thrift · vintage · brands", photo: "1520006403909-838d6b92c22e" },

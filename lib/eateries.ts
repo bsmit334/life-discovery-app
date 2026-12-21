@@ -24,7 +24,8 @@ export interface Eatery {
   diet: string[];
   patio: boolean;
   takeaway: boolean;
-  osm: string;
+  osm?: string; // "node/123" for OpenStreetMap listings ("" for Overture Maps ones)
+  src?: string; // "overture:<id>" for Toronto listings from Overture Maps open data
 }
 
 export const EATERIES = raw as Eatery[];
@@ -78,9 +79,12 @@ function summary(e: Eatery) {
 export const mapsSearch = (e: { name: string; address?: string }) =>
   `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${e.name} ${e.address ?? "London ON"}`)}`;
 
-export function eateryActivities(): Activity[] {
+/** Where a listing came from: its OpenStreetMap page, or Overture Maps (Toronto). */
+export const sourceUrl = (e: { osm?: string; src?: string }) => (e.osm ? `https://www.openstreetmap.org/${e.osm}` : "https://docs.overturemaps.org/attribution/");
+
+export function eateryActivities(list: Eatery[] = EATERIES): Activity[] {
   const createdAt = new Date().toISOString();
-  return EATERIES.map((e) => {
+  return list.map((e) => {
     const photo = cuisinePhoto(e.cuisine);
     const cheap = e.kind === "Quick bite" || e.kind === "Café" || e.kind === "Sweets & bakery";
     return {
@@ -103,7 +107,7 @@ export function eateryActivities(): Activity[] {
       ],
       bookingUrl: e.website || undefined,
       media: { kind: "image", emoji: "🍽️", gradient: "linear-gradient(160deg,#ff9a62,#ff5e62)", url: unsplash(photo, 600, 1.15), large: unsplash(photo, 1100) },
-      sourceUrl: `https://www.openstreetmap.org/${e.osm}`,
+      sourceUrl: sourceUrl(e),
       permission: "listing",
       status: "published",
       isDemo: false,

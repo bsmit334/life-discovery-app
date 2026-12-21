@@ -2,7 +2,8 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { call } from "@/lib/client";
-import { DOWNTOWN_LONDON, fmtKm, km, locate } from "@/lib/geo";
+import { fmtKm, km, locate } from "@/lib/geo";
+import { CITIES, type CityId } from "@/lib/cities";
 import { unsplash } from "@/lib/photos";
 
 export interface EatCard {
@@ -36,7 +37,7 @@ const KINDS = [
 const PAGE = 48;
 const mapsSearch = (e: EatCard) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${e.name} ${e.address}`)}`;
 
-export default function FoodGuide({ places, saved: savedIds, tried: triedIds, cuisines }: { places: EatCard[]; saved: string[]; tried: string[]; cuisines: { name: string; count: number; photo: string }[] }) {
+export default function FoodGuide({ places, saved: savedIds, tried: triedIds, cuisines, city = "london" }: { places: EatCard[]; saved: string[]; tried: string[]; cuisines: { name: string; count: number; photo: string }[]; city?: CityId }) {
   const [q, setQ] = useState("");
   const [kind, setKind] = useState("all");
   const [cuisine, setCuisine] = useState("");
@@ -68,7 +69,7 @@ export default function FoodGuide({ places, saved: savedIds, tried: triedIds, cu
   async function toggleNear() {
     if (near) return setNear(null);
     const here = await locate();
-    setNear(here ? { ...here, label: "you" } : { ...DOWNTOWN_LONDON, label: "downtown" });
+    setNear(here ? { ...here, label: "you" } : { ...CITIES[city].center, label: "downtown" });
   }
   async function save(p: EatCard) {
     try {
@@ -90,8 +91,8 @@ export default function FoodGuide({ places, saved: savedIds, tried: triedIds, cu
     <>
       <section className="guide-hero" style={{ backgroundImage: `linear-gradient(180deg,rgba(0,0,0,.15),rgba(0,0,0,.65)),url(${unsplash("1517248135467-4c7edcad34c4", 1400, 0.4)})` }}>
         <div>
-          <span className="guide-kicker">Food guide · London, ON</span>
-          <h1>Eat your way around London</h1>
+          <span className="guide-kicker">Food guide · {CITIES[city].full}</span>
+          <h1>Eat your way around {CITIES[city].name}</h1>
           <p>{places.length} restaurants, cafés, bars and bakeries. Find somewhere new tonight.</p>
           <div className="row">
             <button className="btn primary" onClick={surprise}>Pick somewhere for me</button>

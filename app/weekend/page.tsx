@@ -2,6 +2,7 @@ import Link from "next/link";
 import Nav from "@/components/Nav";
 import PinGrid from "@/components/PinGrid";
 import { requirePageUser } from "@/lib/session";
+import { currentCity } from "@/lib/city";
 import { getFeed } from "@/lib/services";
 import { addDays, localDate, niceDate, weekday, weekendEvents } from "@/lib/notifications";
 
@@ -13,7 +14,8 @@ export default async function Page() {
   const today = localDate();
   const wd = weekday(today);
   const saturday = wd === 0 ? addDays(today, -1) : addDays(today, 6 - wd);
-  const [feed, events] = await Promise.all([getFeed(u.id), weekendEvents(saturday, 8)]);
+  const city = await currentCity();
+  const [feed, events] = await Promise.all([getFeed(u.id, city.id), weekendEvents(saturday, 8, city.id)]);
   return (
     <main className="page">
       <Nav admin={u.role === "admin"} name={u.name} />
@@ -23,7 +25,7 @@ export default async function Page() {
       </div>
       {events.length > 0 && (
         <div className="narrow panel" style={{ marginBottom: 20 }}>
-          <h2>On in London this weekend</h2>
+          <h2>On in {city.name} this weekend</h2>
           {events.map((e) => (
             <Link key={e.id} href={`/events/${e.id}`} className="list-row" style={{ borderBottom: "1px solid var(--line)" }}>
               <span className="plan-date" style={{ width: 90, flexShrink: 0 }}>{niceDate(e.startsOn < saturday ? saturday : e.startsOn)}</span>
