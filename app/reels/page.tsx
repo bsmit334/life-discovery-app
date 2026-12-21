@@ -8,7 +8,7 @@ import { currentCityId } from "@/lib/city";
 export const dynamic = "force-dynamic";
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ start?: string }> }) {
-  const u = await requirePageUser();
+  const u = await requirePageUser({ next: "/reels" });
   const { start } = await searchParams;
   return (
     <main className="reels-page">

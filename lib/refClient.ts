@@ -1,9 +1,7 @@
-// Browser-only helpers: remember the invite a visitor arrived through (for 30 days, on this
-// device only), and where to send a brand-new member after the three onboarding questions.
+// Browser-only helpers: remember the invite a visitor arrived through (for 30 days, on this device only).
 import { INVITE_CODE_RE } from "./communities";
 
 const REF_KEY = "lively_ref";
-const AFTER_KEY = "lively_after_onboarding";
 const DAYS = 30;
 
 export function rememberRef(code: string | null | undefined, source?: string) {
@@ -26,22 +24,4 @@ export function readRef(): { code: string; source: string } | null {
 
 export function clearRef() {
   try { localStorage.removeItem(REF_KEY); } catch {}
-}
-
-/** Pages a new member can be sent back to after onboarding (only these, only same-site). */
-export const RETURN_PATH_RE = /^\/(plan\/[A-Za-z0-9_]+(\?code=[A-Za-z0-9_-]+)?|shared\/[A-Za-z0-9_]+(\?code=[A-Za-z0-9_-]+)?|s\/[a-z2-9]+|events\/[A-Za-z0-9_]+|activity\/[A-Za-z0-9_-]+|c\/[a-z-]+|invite)$/;
-
-export function rememberAfterOnboarding(path: string) {
-  if (!RETURN_PATH_RE.test(path)) return;
-  try { localStorage.setItem(AFTER_KEY, path); } catch {}
-}
-
-export function takeAfterOnboarding(): string | null {
-  try {
-    const v = localStorage.getItem(AFTER_KEY);
-    localStorage.removeItem(AFTER_KEY);
-    return v && RETURN_PATH_RE.test(v) ? v : null;
-  } catch {
-    return null;
-  }
 }

@@ -1473,6 +1473,23 @@ h3 { font-size: 15px; }
 .dm-request { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-top: 1px solid var(--line); flex-shrink: 0; }
 /* Phones: the top bar holds create, friends, messages and notifications; search lives on Explore (bottom bar). */
 @media (max-width: 519px) { .topbar .search { display: none; } .topbar .city-switch { margin-right: auto; } }
+/* link in bio (creator and business pages) */
+.bio-links { display: flex; flex-direction: column; gap: 8px; padding: 0 4px 12px; max-width: 520px; }
+.bio-link { display: block; text-align: center; padding: 11px 14px; border: 1px solid var(--line); border-radius: 12px; font-weight: 600; font-size: 14px; background: #fff; }
+.bio-link:hover { background: #f6f6f4; }
+.bio-spots { padding: 0 4px 12px; display: flex; flex-direction: column; gap: 6px; }
+.bio-spots .chip { white-space: nowrap; }
+.creator-links-row { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "label actions" "url url"; gap: 6px; align-items: center; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.creator-links-row > :nth-child(1) { grid-area: label; }
+.creator-links-row > :nth-child(2) { grid-area: url; }
+.creator-links-row > :nth-child(3) { grid-area: actions; }
+@media (min-width: 700px) { .creator-links-row { grid-template-columns: 1fr 2fr auto; grid-template-areas: "label url actions"; border-bottom: 0; padding-bottom: 0; } }
+.creator-hero { border-radius: 16px; padding: 28px 22px; background: #164a3a; color: #fff; }
+.creator-hero h1 { color: #fff; margin: 0 0 8px; font-size: 26px; }
+.creator-hero p { color: rgba(255,255,255,.85); margin: 0 0 16px; }
+.creator-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.creator-grid .panel h3 { margin: 0 0 6px; font-size: 15px; }
+.creator-grid .panel p { margin: 0; }
 
 /* ---------- growth: share pages, partner tags, go-with, invite, admin growth ---------- */
 .promo-tag { display: inline-flex; align-items: center; font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: #eef4d4; color: #164a3a; border: 1px solid #c5dc58; }

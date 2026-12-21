@@ -40,14 +40,24 @@ export function applyAffiliate(raw: string): { url: string; program?: ProgramId;
 const BOT = /bot|crawl|spider|slurp|preview|facebookexternalhit|embedly|whatsapp|discord|telegram|curl|wget|python|headless/i;
 
 /** Count one tap. Never throws: a missing table or a hiccup must not stop the redirect. */
-export async function recordClick(input: { url: string; program?: ProgramId; affiliated: boolean; src?: string | null; activityId?: string | null; userAgent?: string | null }) {
+export async function recordClick(input: {
+  url: string; program?: ProgramId; affiliated: boolean; src?: string | null; activityId?: string | null; userAgent?: string | null;
+  /** The creator whose page or post the link was on (never the person who tapped). */
+  creatorId?: string | null; postId?: string | null; linkIndex?: number | null;
+}) {
   if (input.userAgent && BOT.test(input.userAgent)) return;
   const host = parseHttpUrl(input.url)?.hostname ?? "";
+  const id = newId("clk");
   try {
-    await (await db()).query(
+    const d = await db();
+    await d.query(
       "insert into outbound_clicks (id, day, program, host, src, activity_id, affiliated, created_at) values ($1, current_date, $2, $3, $4, $5, $6, $7)",
-      [newId("clk"), input.program ?? null, host.slice(0, 120), (input.src ?? "").replace(/[^a-z0-9_-]/gi, "").slice(0, 24) || null, input.activityId?.slice(0, 64) ?? null, input.affiliated, now()],
+      [id, input.program ?? null, host.slice(0, 120), (input.src ?? "").replace(/[^a-z0-9_-]/gi, "").slice(0, 24) || null, input.activityId?.slice(0, 64) ?? null, input.affiliated, now()],
     );
+    // Creator columns arrived in migration 016: a separate update, so the tap itself is never lost.
+    if (input.creatorId) {
+      await d.query("update outbound_clicks set creator_id = $2, post_id = $3, link_index = $4 where id = $1", [id, input.creatorId, input.postId?.slice(0, 64) ?? null, input.linkIndex ?? null]);
+    }
   } catch (e) {
     if (!missingTable(e)) console.warn("referral click not recorded", (e as Error).message);
   }
@@ -79,7 +89,7 @@ export async function referralStats(adminId: string, days = 30): Promise<Referra
   try {
     const d = await db();
     const [byProgram, bySource, payouts] = await Promise.all([
-      d.query("select program, count(*)::int n from outbound_clicks where affiliated and day > current_date - $1::int group by program", [days]),
+      d.query("select program, count(*)::int n from outbound_clicks where affiliated and creator_id is null and day > current_date - $1::int group by program", [days]),
       d.query("select coalesce(src, 'other') src, count(*)::int n from outbound_clicks where program is not null and day > current_date - $1::int group by 1 order by 2 desc limit 12", [days]),
       d.query("select * from affiliate_payouts order by month desc, created_at desc limit 50"),
     ]);

@@ -10,6 +10,7 @@ export const toUser = (r: Row): User => ({ id: r.id, email: r.email, name: r.nam
 export const toProfile = (r: Row): Profile => ({
   id: r.id, username: r.username ?? "", name: r.name, bio: r.bio ?? "", avatarUrl: opt(r.avatar_url), website: opt(r.website),
   accountType: r.account_type === "business" || r.account_type === "creator" ? r.account_type : "person", isDemo: !!r.is_demo,
+  links: Array.isArray(r.links) && r.links.length ? r.links : undefined,
 });
 export const toPost = (r: Row): Post => ({
   id: r.id, userId: r.user_id, mediaKind: r.media_kind, mediaUrl: r.media_url, storagePath: opt(r.storage_path), caption: r.caption,

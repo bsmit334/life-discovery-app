@@ -75,7 +75,9 @@ export default function EditProfile({ initial, uploads }: { initial: Profile; up
         <button className="btn dark" disabled={busy} onClick={() => save()}>{busy ? "Saving…" : "Save profile"}</button>
         <a className="btn" href={`/u/${p.username}`}>View profile</a>
       </div>
-      <p className="muted small">Your profile and posts are visible to everyone signed in. Your Life Board, journey and reflections stay private.</p>
+      <p className="muted small">{p.accountType === "person"
+        ? "Your profile and posts are visible to everyone signed in to Lively. Your Life Board, journey and reflections stay private."
+        : "Creator and business profiles and posts are public: anyone with the link can see them, signed in or not, so you can share your page in your bio. Your Life Board, journey and reflections stay private."}</p>
     </div>
   );
 }

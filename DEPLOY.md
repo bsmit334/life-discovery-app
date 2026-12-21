@@ -121,5 +121,5 @@ the rest of the app works as before and those panels say they need the update.
 - Invite links: `/join/<code>` (each member's is on `/invite`). Campus pages: `/c/western`, `/c/fanshawe`, ... (list at `/c`).
 - Public share pages: `/s/<token>`, made only when a member taps Share on their Life Board or a plan; they can turn it off.
 - Link previews (og:image) use the site address. Vercel provides it automatically; to use a custom domain
-  set `NEXT_PUBLIC_SITE_URL` (for example `https://lively.example`) in Vercel and redeploy.
+  set `SITE_URL` (for example `https://lively.example`) in Vercel and redeploy.
 - Partner events: Admin > Partner and hosted events. Paste an event id, the partner's name and an end date.

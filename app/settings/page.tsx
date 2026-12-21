@@ -21,7 +21,7 @@ import { getCommunity } from "@/lib/growth";
 export const dynamic = "force-dynamic";
 
 export default async function Page() {
-  const u = await requirePageUser();
+  const u = await requirePageUser({ next: "/settings" });
   const saved = (await listBoard(u.id)).length;
   const tried = (await listReflections(u.id)).length;
   const { available, ...reminders } = await getReminderSettings(u.id);
