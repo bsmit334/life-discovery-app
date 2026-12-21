@@ -1,0 +1,116 @@
+import Link from "next/link";
+import Nav from "@/components/Nav";
+import StoryRow from "@/components/StoryRow";
+import { requirePageUser } from "@/lib/session";
+import { currentCity } from "@/lib/city";
+import { unsplash } from "@/lib/photos";
+import { guideFor } from "@/lib/guides";
+import { BIZ_GROUPS, GROUPS, HUSTLES, RULES, SCAMS, SCAM_LINKS, localList, type GroupId } from "@/lib/hustles";
+
+export const dynamic = "force-dynamic";
+
+type Card = { href: string; title: string; summary: string; photo: string; startup: string; earn: string; skill?: boolean };
+
+function Cards({ items }: { items: Card[] }) {
+  return (
+    <div className="trip-grid">
+      {items.map((c) => (
+        <Link key={c.href} href={c.href} className="trip-card">
+          <span className="trip-photo" style={{ backgroundImage: `url(${c.photo})` }} />
+          <span className="trip-body">
+            <span className="muted small">{c.skill ? "New skill · " : ""}Startup {c.startup}</span>
+            <h3>{c.title}</h3>
+            <p className="small clamp2">{c.summary}</p>
+            <span className="small hs-earn">{c.earn}</span>
+          </span>
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+export default async function Page({ searchParams }: { searchParams: Promise<{ g?: string }> }) {
+  const u = await requirePageUser();
+  const city = await currentCity();
+  const sp = await searchParams;
+  const group = GROUPS.some((g) => g.id === sp.g) ? (sp.g as GroupId) : null;
+
+  const cards: (Card & { group: GroupId })[] = [
+    ...HUSTLES.map((h) => ({ href: `/hustles/${h.id}`, title: h.title, summary: h.summary, photo: unsplash(h.photo, 640, 0.66), startup: h.startup, earn: h.earn, skill: h.kind === "skill", group: h.group })),
+    ...Object.entries(BIZ_GROUPS).flatMap(([id, g]) => {
+      const b = guideFor(id);
+      if (!b) return [];
+      const fact = (k: string) => b.facts.find(([x]) => x === k)?.[1] ?? "";
+      return [{ href: `/activity/${id}`, title: b.title, summary: b.summary, photo: unsplash(b.photos[0], 640, 0.66), startup: fact("Startup cost"), earn: `People charge ${fact("What people charge")}`, group: g }];
+    }),
+  ];
+  const shown = group ? cards.filter((c) => c.group === group) : cards;
+  const help = localList("business", city.id);
+  const makers = localList("makers", city.id);
+
+  return (
+    <main className="page">
+      <Nav admin={u.role === "admin"} name={u.name} />
+      <StoryRow current="/hustles" />
+      <section className="guide-hero" style={{ backgroundImage: `linear-gradient(180deg,rgba(0,0,0,.15),rgba(0,0,0,.7)),url(${unsplash("1526367790999-0150786686a2", 1400, 0.4)})` }}>
+        <div>
+          <span className="guide-kicker">Side hustles and new skills · {city.full}</span>
+          <h1>Make money, learn something</h1>
+          <p>{cards.length} realistic ideas with a step-by-step start, honest earnings, startup costs, Ontario rules and real places in {city.name}. Save any of them to your Life Board as a roadmap.</p>
+        </div>
+      </section>
+
+      <div className="tabs" role="navigation" aria-label="Kinds of hustle">
+        <Link href="/hustles" className={!group ? "on" : ""}>All</Link>
+        {GROUPS.map((g) => <Link key={g.id} href={`/hustles?g=${g.id}`} className={group === g.id ? "on" : ""}>{g.name}</Link>)}
+      </div>
+      {group && <p className="muted" style={{ margin: "-4px 0 12px" }}>{GROUPS.find((g) => g.id === group)!.blurb}</p>}
+
+      <Cards items={shown} />
+
+      <section className="hs-band">
+        <h2>Before you start: the Ontario basics</h2>
+        <div className="hs-rules">
+          {(["tax", "platforms", "hst", "name"] as const).map((k) => (
+            <div key={k} className="hs-rule">
+              <b>{RULES[k].title}</b>
+              <p className="small">{RULES[k].text}</p>
+              <a className="link small" href={RULES[k].link.url} target="_blank" rel="noopener noreferrer">{RULES[k].link.label} ↗</a>
+            </div>
+          ))}
+        </div>
+        <p className="muted small">Plain-language summaries, not tax or legal advice. Each links to the official page.</p>
+      </section>
+
+      <section className="hs-band warn">
+        <h2>Scams that target people looking for side income</h2>
+        <div className="hs-rules">
+          {SCAMS.map((s) => (
+            <div key={s.title} className="hs-rule">
+              <b>{s.title}</b>
+              <p className="small">{s.text}</p>
+            </div>
+          ))}
+        </div>
+        <div className="row" style={{ gap: 14, flexWrap: "wrap" }}>
+          {SCAM_LINKS.map((l) => <a key={l.url} className="link small" href={l.url} target="_blank" rel="noopener noreferrer">{l.label} ↗</a>)}
+        </div>
+      </section>
+
+      {[help, makers].filter((x) => x.spots.length).map((x) => (
+        <section key={x.title} className="cblock">
+          <h2>{x.title} in {city.name}</h2>
+          <ul className="hs-spots">
+            {x.spots.map((s) => (
+              <li key={s.name}>
+                <a href={s.url} target="_blank" rel="noopener noreferrer"><b>{s.name}</b> ↗</a>
+                {s.address && <span className="muted small">{s.address}</span>}
+                <span className="small">{s.note}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </main>
+  );
+}
