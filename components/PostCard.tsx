@@ -20,7 +20,7 @@ export default function PostCard({ initial, meId, isFollowing }: { initial: Post
   const [toast, setToast] = useState("");
   const flash = (m: string) => {
     setToast(m);
-    setTimeout(() => setToast(""), 1800);
+    setTimeout(() => setToast(""), m.startsWith("Copy this link") ? 8000 : 1800);
   };
   const mine = p.author.id === meId;
 

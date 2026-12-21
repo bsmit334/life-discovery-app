@@ -35,7 +35,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
     return { ...r, title: b?.title ?? a?.title ?? (custom ? lead : "An experience"), text: custom ? rest.join(": ") : r.text, media: a?.media };
   }));
   // A nearly empty board gets picks to save right here, so a new member starts on the board.
-  const starter = items.length < 3 ? (await getFeed(u.id, await currentCityId()).catch(() => [])).slice(0, 6) : [];
+  // First picks are what a new board is built from, so show ones with a real photo (not a map tile).
+  const realPhoto = (m: { kind: string; mapTile?: boolean; url?: string; site?: unknown }) => m.kind !== "placeholder" && !m.mapTile && !!(m.url || m.site);
+  const starter = items.length < 3 ? (await getFeed(u.id, await currentCityId()).catch(() => [])).filter((r) => realPhoto(r.activity.media)).slice(0, 6) : [];
   const tab = sp.tab === "journey" || sp.tab === "design" ? sp.tab : "board";
   return (
     <main className="page board-page">

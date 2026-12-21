@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { call } from "@/lib/client";
+import { shareLink, shareMessage } from "@/lib/share";
 import type { PostView, Profile } from "@/lib/types";
 import Avatar from "./Avatar";
 import Icon from "./Icon";
@@ -73,16 +74,11 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, posts, 
   }
   async function share() {
     const url = `${location.origin}/u/${profile.username}`;
-    try {
-      if (navigator.share) await navigator.share({ url, title: `@${profile.username}` });
-      else {
-        await navigator.clipboard.writeText(url);
-        setToast("Profile link copied");
-        setTimeout(() => setToast(""), 1800);
-      }
-    } catch {
-      /* cancelled */
-    }
+    const result = await shareLink(url, `@${profile.username}`);
+    const msg = result === "copied" ? "Profile link copied" : shareMessage(result, url);
+    if (!msg) return;
+    setToast(msg);
+    setTimeout(() => setToast(""), result === "failed" ? 8000 : 1800);
   }
 
   const tabs: { id: Tab; icon: string; label: string }[] = [

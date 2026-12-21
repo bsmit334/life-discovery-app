@@ -145,7 +145,10 @@ export async function getFeed(userId: string, city: CityId = DEFAULT_CITY) {
     feedHistory(userId),
   ]);
   const day = new Date().toISOString().slice(0, 10);
-  return buildFeed({ activities: feedPool(activities, userId + day), prefs, feedback, board, ...history, seed: userId + day });
+  // Score freshness against the start of the day, so the order holds steady between loads
+  // (and pages) instead of reshuffling near-ties every millisecond.
+  const nowMs = Date.parse(day);
+  return buildFeed({ activities: feedPool(activities, userId + day), prefs, feedback, board, ...history, seed: userId + day, nowMs });
 }
 
 /** Teach the recommender from an implicit signal (opened, saved, planned, tapped a link). */

@@ -5,7 +5,7 @@ import { warmSitePhotos } from "@/lib/sitephoto";
 import Link from "next/link";
 import Nav from "@/components/Nav";
 import GuideCards from "@/components/GuideCards";
-import { requirePageUser } from "@/lib/session";
+import { pageViewer } from "@/lib/session";
 import { allPublished } from "@/lib/services";
 import { unsplash } from "@/lib/photos";
 import StoryRow from "@/components/StoryRow";
@@ -22,7 +22,8 @@ const TABS = [
 ] as const;
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ tab?: string; kind?: string }> }) {
-  const u = await requirePageUser();
+  // Anyone can browse; saving or planning asks a signed-out visitor to sign up.
+  const { user: u } = await pageViewer();
   after(() => warmSitePhotos());
   const sp = await searchParams;
   const tab = TABS.some((t) => t.id === sp.tab) ? sp.tab! : "workouts";
@@ -41,7 +42,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
   const shownGyms = sp.kind ? gyms.filter((a) => kindOf(a) === sp.kind) : gyms;
   return (
     <main className="page">
-      <Nav admin={u.role === "admin"} name={u.name} />
+      <Nav admin={u?.role === "admin"} name={u?.name} guest={!u} />
       <StoryRow current="/gym" />
       <section className="guide-hero" style={{ backgroundImage: `linear-gradient(180deg,rgba(0,0,0,.15),rgba(0,0,0,.65)),url(${unsplash("1741478551868-a17b1644228d", 1400, 0.4)})` }}>
         <div>
