@@ -2,6 +2,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { call } from "@/lib/client";
+import { COMMUNITIES } from "@/lib/communities";
+import { clearRef, readRef } from "@/lib/refClient";
 
 export function AuthShell({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -29,19 +31,26 @@ function adultMax() {
 }
 
 export default function AuthForm({ mode, notice }: { mode: "login" | "signup"; notice?: string }) {
-  const [form, setForm] = useState({ email: "", name: "", password: "", birthDate: "", acceptTerms: false });
+  const [form, setForm] = useState({ email: "", name: "", password: "", birthDate: "", acceptTerms: false, community: "", communityNote: "" });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [qs, setQs] = useState("");
-  useEffect(() => setQs(window.location.search), []);
+  useEffect(() => {
+    setQs(window.location.search);
+    // Arriving from a campus page or poster (/signup?community=western) picks the school for them.
+    const c = new URLSearchParams(window.location.search).get("community");
+    if (c && COMMUNITIES.some((x) => x.slug === c)) setForm((f) => ({ ...f, community: c }));
+  }, []);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError("");
     try {
-      const data = mode === "signup" ? form : { email: form.email, password: form.password };
+      const ref = mode === "signup" ? readRef() : null;
+      const data = mode === "signup" ? { ...form, ref: ref?.code, source: ref?.source } : { email: form.email, password: form.password };
       const r = await call<{ next: string }>(`/api/auth/${mode}`, data);
+      if (mode === "signup") clearRef();
       // Come back to the page they were on (only same-site paths), unless they still need onboarding.
       // Invite links (a plan or shared board) work even before onboarding, so new sign-ups land there too.
       const back = new URLSearchParams(window.location.search).get("next") ?? "";
@@ -82,6 +91,22 @@ export default function AuthForm({ mode, notice }: { mode: "login" | "signup"; n
         </div>
         {mode === "signup" && (
           <>
+            <div className="field">
+              <label htmlFor="community">School or community <span className="muted">(optional)</span></label>
+              <select id="community" value={form.community} onChange={(e) => setForm({ ...form, community: e.target.value })}>
+                <option value="">None or prefer not to say</option>
+                <optgroup label="London">
+                  {COMMUNITIES.filter((c) => c.city === "london").map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
+                </optgroup>
+                <optgroup label="Toronto">
+                  {COMMUNITIES.filter((c) => c.city === "toronto").map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
+                </optgroup>
+              </select>
+              {form.community && (
+                <input aria-label="Club, team or program (optional)" placeholder="Club, team or program (optional)" maxLength={60} value={form.communityNote} onChange={(e) => setForm({ ...form, communityNote: e.target.value })} style={{ marginTop: 8 }} />
+              )}
+              <p className="muted small" style={{ marginTop: 6 }}>Helps us show what's popular with people like you. Nobody else sees it.</p>
+            </div>
             <div className="field">
               <label htmlFor="birthDate">Date of birth</label>
               <input id="birthDate" type="date" max={adultMax()} min="1900-01-01" value={form.birthDate} onChange={(e) => setForm({ ...form, birthDate: e.target.value })} autoComplete="bday" />

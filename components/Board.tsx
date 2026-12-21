@@ -56,8 +56,10 @@ function Stamp({ date, small }: { date: string; small?: boolean }) {
 }
 
 export default function Board({
-  initial, name, style: savedStyle, styleSaved, reflections: initialReflections, journeyPhotos = {}, uploads, design, journey, starter, initialTab = "board",
+  initial, name, style: savedStyle, styleSaved, reflections: initialReflections, journeyPhotos = {}, uploads, design, journey, starter, share, initialTab = "board",
 }: {
+  /** Share my board: a public link anyone can open. */
+  share?: ReactNode;
   /** Your Journey (things you've tried, with your own photos), shown as a tab of the board. */
   journey?: ReactNode;
   /** First-visit picks ("save 3 things to start your board"), shown while the board is nearly empty. */
@@ -306,6 +308,7 @@ export default function Board({
       {/* ---------- board ---------- */}
       {tab === "board" && (
         <>
+          {share && items.length > 0 && !arranging && share}
           {upNext.length > 0 && !arranging && (
             <section className="upnext">
               <h2 className="bh2">Up next</h2>

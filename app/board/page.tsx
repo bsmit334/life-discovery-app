@@ -11,6 +11,8 @@ import { listJourneyPhotos } from "@/lib/journey";
 import { currentCityId } from "@/lib/city";
 import Journey from "@/components/Journey";
 import BoardStarter from "@/components/BoardStarter";
+import ShareLinkPanel from "@/components/ShareLinkPanel";
+import { myShareLink } from "@/lib/growth";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +26,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
       return { ...b, activity, cover: post ? { kind: post.mediaKind, url: post.mediaUrl, href: `/p/${post.id}` } : null };
     }),
   );
-  const [goals, style, reflections, journey] = await Promise.all([listGoals(u.id), getBoardStyle(u.id), listReflections(u.id), listJourneyPhotos(u.id)]);
+  const [goals, style, reflections, journey, shareLink] = await Promise.all([listGoals(u.id), getBoardStyle(u.id), listReflections(u.id), listJourneyPhotos(u.id), myShareLink(u.id, "board")]);
   // Journey: everything you've tried, with your notes and your own photos.
   const byId = new Map(items.map((b) => [b.id, b]));
   const journeyRows = await Promise.all(reflections.map(async (r) => {
@@ -53,6 +55,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
         initialTab={tab}
         journey={<Journey embedded reflections={journeyRows} photos={journey.photos} photosOn={journey.available && storageMode() !== "off"} />}
         starter={starter.length ? <BoardStarter recs={starter} have={items.length} welcome={sp.welcome === "1"} /> : undefined}
+        share={<ShareLinkPanel kind="board" token={shareLink?.token} title={`${u.name}'s Life Board`} />}
         design={<LifeDesign initial={goals.goals} available={goals.available} areas={LIFE_AREAS.map((a) => ({ ...a }))} />}
       />
     </main>
