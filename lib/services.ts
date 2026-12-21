@@ -1,3 +1,4 @@
+import { everydayRank, isMainstreamEatery } from "./chains";
 // Domain operations. Every function that touches user data takes the acting
 // userId and enforces ownership here, so API routes and pages can't forget to.
 import { citySql, DEFAULT_CITY, type CityId } from "./cities";
@@ -125,7 +126,8 @@ export async function resetLearning(userId: string) {
 /** Every published listing for one city (plus the ones that suit any city). */
 export async function allPublished(city: CityId = DEFAULT_CITY): Promise<Activity[]> {
   const [rows, photos] = await Promise.all([(await db()).query(`select * from activities where status = 'published' and ${citySql(city)}`), sitePhotoMap()]);
-  return rows.map((r) => withSitePhoto(toActivity(r), photos));
+  // Chains and fast-food brands stay out of discovery (feed, Guide, search, related places).
+  return rows.map((r) => withSitePhoto(toActivity(r), photos)).filter((a) => !(a.placeKind === "eatery" && isMainstreamEatery(a)));
 }
 
 export async function getFeed(userId: string, city: CityId = DEFAULT_CITY) {
@@ -185,7 +187,9 @@ function boardSignal(state: BoardState): { event: EventType; signal?: Signal } {
 const isOsmOnly = (id: string) => id.startsWith("osm_") || id.startsWith("tor_osm_");
 function feedPool(all: Activity[], seed: string, eateries = 10) {
   const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
-  const eat = all.filter((a) => a.placeKind === "eatery" && a.tags.includes("local")).sort((x, y) => hash(seed + x.id) - hash(seed + y.id)).slice(0, eateries);
+  // Unusual cuisines first (Ethiopian before another pizza place), shuffled daily within each group.
+  const eat = all.filter((a) => a.placeKind === "eatery" && a.tags.includes("local"))
+    .sort((x, y) => everydayRank(x.costText) - everydayRank(y.costText) || hash(seed + x.id) - hash(seed + y.id)).slice(0, eateries);
   const gyms = all.filter((a) => a.placeKind === "gym" && a.tags.includes("local")).sort((x, y) => hash(seed + x.id) - hash(seed + y.id)).slice(0, 3);
   // OpenStreetMap-only listings (pubs, parks, shops...) are thin on detail: a few a day.
   const osm = all.filter((a) => isOsmOnly(a.id)).sort((x, y) => hash(seed + x.id) - hash(seed + y.id)).slice(0, 5);

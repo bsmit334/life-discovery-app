@@ -1,3 +1,4 @@
+import { isMainstreamEatery } from "./chains";
 // Social layer: public profiles (Instagram-style), photo/video posts, Reels feed,
 // follows, likes, account search and post reports. Life Boards stay private: saving
 // a post puts it on the saver's own board, which nobody else can see.
@@ -346,7 +347,7 @@ export async function postsForActivity(activityId: string, viewerId: string, lim
 /** Everything the map shows: places with a location, and posts tagged at those places. */
 export async function mapData(viewerId: string, city: CityId = DEFAULT_CITY) {
   const d = await db();
-  const places = (await d.query(`select * from activities where status = 'published' and lat is not null and lng is not null and ${citySql(city)}`)).map(toActivity);
+  const places = (await d.query(`select * from activities where status = 'published' and lat is not null and lng is not null and ${citySql(city)}`)).map(toActivity).filter((a) => !(a.placeKind === "eatery" && isMainstreamEatery(a)));
   const posts = (
     await d.query(
       `${POST_VIEW_SQL} where p.status = 'published' and not p.archived and a.lat is not null and ${citySql(city, "a.id")} order by p.created_at desc limit 300`,

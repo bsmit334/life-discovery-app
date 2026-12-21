@@ -1,3 +1,4 @@
+import { everydayRank, isMainstreamEatery } from "@/lib/chains";
 import { currentCityId } from "@/lib/city";
 import { TORONTO_EATERIES } from "@/lib/toronto";
 import Link from "next/link";
@@ -48,15 +49,16 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
   const tried = board.filter((b) => isEat(b.activityId) && b.state === "tried").map((b) => b.activityId!);
   const photos = await sitePhotoMap();
   after(() => warmSitePhotos());
-  const places: EatCard[] = list.map((e) => ({
+  const places: EatCard[] = list.filter((e) => !isMainstreamEatery(e)).map((e) => ({
     id: e.id, name: e.name, kind: e.kind, cuisine: e.cuisine, area: e.area, address: e.address, lat: e.lat, lng: e.lng,
     website: e.website, hours: e.hours, chain: e.chain, diet: e.diet, patio: e.patio, photo: cuisinePhoto(e.cuisine),
     ...(e.website && photos.has(e.id) ? { sitePhoto: photos.get(e.id), siteLabel: siteLabel(e.website) } : {}),
   }));
-  // Local spots first, in a different order each day so the top of the list isn't always "A".
+  // Chains are left out (Brenden: show new places, not ones people already know). Unusual
+  // cuisines come first, in a different order each day so the top of the list isn't always "A".
   const day = new Date().toISOString().slice(0, 10);
   const h = (s: string) => { let x = 2166136261; for (let i = 0; i < s.length; i++) x = Math.imul(x ^ s.charCodeAt(i), 16777619); return x >>> 0; };
-  places.sort((a, b) => Number(a.chain) - Number(b.chain) || h(day + a.id) - h(day + b.id));
+  places.sort((a, b) => everydayRank(a.cuisine) - everydayRank(b.cuisine) || h(day + a.id) - h(day + b.id));
   const counts = new Map<string, number>();
   for (const p of places) counts.set(p.cuisine, (counts.get(p.cuisine) ?? 0) + 1);
   const generic = new Set(["Restaurant", "Quick bite", "Drinks"]);
