@@ -4,6 +4,8 @@ import { call, uploadFile } from "@/lib/client";
 import ReflectionForm from "./ReflectionForm";
 import Img from "./Img";
 import Icon from "./Icon";
+import FirstCardMaker from "./FirstCardMaker";
+import { defaultLabel } from "@/lib/firstLabel";
 import type { Media, Reflection } from "@/lib/types";
 import type { JourneyPhoto } from "@/lib/journey";
 
@@ -18,6 +20,7 @@ function PhotoView({ p, cover }: { p: JourneyPhoto; cover?: boolean }) {
 export default function Journey({ reflections, photos: initialPhotos, photosOn }: { reflections: Row[]; photos: Record<string, JourneyPhoto[]>; photosOn: boolean }) {
   const [logging, setLogging] = useState(false);
   const [title, setTitle] = useState("");
+  const [card, setCard] = useState<Row | null>(null);
   const [photos, setPhotos] = useState(initialPhotos);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<{ id: string; text: string } | null>(null);
@@ -98,6 +101,7 @@ export default function Journey({ reflections, photos: initialPhotos, photosOn }
                     <p className="muted small" style={{ margin: "10px 0 0" }}>Adding your own photos switches on soon.</p>
                   )}
                   {error?.id === r.id && <p className="error">{error.text}</p>}
+                  <button className="linkish small" style={{ marginTop: 8, display: "block" }} onClick={() => setCard(r)}>Make a "My first" card</button>
                 </div>
               </article>
             </li>
@@ -122,6 +126,13 @@ export default function Journey({ reflections, photos: initialPhotos, photosOn }
         </div>
       )}
 
+      {card && (
+        <div className="modal-back" onClick={() => setCard(null)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <FirstCardMaker label={defaultLabel(card.title)} activityId={card.activityId} onClose={() => setCard(null)} />
+          </div>
+        </div>
+      )}
       {logging && (
         <div className="modal-back" onClick={() => setLogging(false)}>
           <div className="modal stack" onClick={(e) => e.stopPropagation()}>

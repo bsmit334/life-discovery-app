@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Icon from "./Icon";
 
 const LINKS = [
@@ -18,6 +18,22 @@ const GUEST_LINKS = [
   { href: "/guide", label: "Guide", icon: "spark" },
 ];
 const DESKTOP_ONLY = [{ href: "/events", label: "What's on" }, { href: "/guide", label: "Guide" }, { href: "/careers", label: "Careers" }, { href: "/journey", label: "Journey" }];
+
+/** Bell with the number of unread notifications (plan invites, reminders, weekend picks). */
+function Bell({ active }: { active: string }) {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    let live = true;
+    fetch("/api/notifications/count").then((r) => (r.ok ? r.json() : { count: 0 })).then((j) => live && setN(j.count || 0)).catch(() => {});
+    return () => { live = false; };
+  }, []);
+  return (
+    <Link href="/notifications" className={`icon-btn bell ${active}`} aria-label={n ? `Notifications, ${n} new` : "Notifications"}>
+      <Icon name="bell" size={24} />
+      {n > 0 && <span className="bell-count">{n > 9 ? "9+" : n}</span>}
+    </Link>
+  );
+}
 
 function Search() {
   const router = useRouter();
@@ -53,6 +69,8 @@ export default function Nav({ admin, name = "", immersive, guest }: { admin?: bo
           {admin && <Link href="/admin" className={active("/admin")}>Admin</Link>}
         </nav>
         <Suspense fallback={<div className="search" />}><Search /></Suspense>
+        {!guest && <Link href="/friends" className={`icon-btn ${active("/friends")}`} aria-label="Friends and plans"><Icon name="people" size={24} /></Link>}
+        {!guest && <Bell active={active("/notifications")} />}
         {guest
           ? <div className="row" style={{ gap: 6, flexWrap: "nowrap" }}><Link href="/login" className="btn sm">Log in</Link><Link href="/signup" className="btn primary sm">Sign up</Link></div>
           : <Link href="/profile" className="icon-btn" aria-label="Your profile"><span className="avatar">{name.slice(0, 1).toUpperCase() || "?"}</span></Link>}

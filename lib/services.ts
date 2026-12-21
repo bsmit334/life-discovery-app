@@ -20,6 +20,7 @@ import { assignUsername } from "./social";
 import { removeObject } from "./storage";
 import { exportPlansAndGoals } from "./plans";
 import { exportTrust } from "./trust";
+import { exportTogether } from "./friends";
 export { AppError };
 
 const SESSION_DAYS = 30;
@@ -323,13 +324,15 @@ export const DISTRESS = /\b(suicid\w*|kill myself|end it all|self[- ]?harm|hurt 
 export async function addReflection(
   userId: string,
   input: { boardItemId?: string; enjoyment: number; wouldDoAgain: boolean; text: string },
-): Promise<{ reflection: Reflection; showSupport: boolean }> {
+): Promise<{ reflection: Reflection; showSupport: boolean; title?: string }> {
   const enjoyment = Math.round(Number(input.enjoyment));
   if (!(enjoyment >= 1 && enjoyment <= 5)) throw new AppError(400, "Enjoyment must be 1 to 5.");
   const out = await (await db()).transaction(async (tx) => {
     let activityId: string | undefined;
+    let title: string | undefined;
     if (input.boardItemId) {
       const item = await ownedItem(tx, userId, input.boardItemId);
+      title = item.title;
       item.state = item.state === "ongoing" ? "ongoing" : "tried";
       item.updatedAt = now();
       await updateBoardRow(tx, item);
@@ -351,7 +354,7 @@ export async function addReflection(
         await savePrefsRow(tx, p);
       }
     }
-    return { reflection, showSupport: DISTRESS.test(reflection.text) };
+    return { reflection, showSupport: DISTRESS.test(reflection.text), title };
   });
   if (out.reflection.activityId) await track(userId, { type: "reflect", activityId: out.reflection.activityId });
   return out;
@@ -395,6 +398,7 @@ export async function exportMyData(userId: string) {
     ...(await exportTrust(userId)),
     boardStyle: (await getBoardStyle(userId)).style,
     journeyPhotos: Object.values((await listJourneyPhotos(userId)).photos).flat(),
+    ...(await exportTogether(userId)),
     activityLog: await q("events").then((rows) => rows.map((r) => ({ type: r.type, activityId: r.activity_id, slot: r.slot, at: r.created_at }))).catch(() => []),
   };
 }
