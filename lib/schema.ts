@@ -177,6 +177,33 @@ create table if not exists site_photos (
   hidden boolean not null default false,
   fetched_at timestamptz not null default now()
 );
+-- career roadmaps: one per user and career, with the chosen type (specialty), target date and ticked steps
+create table if not exists career_plans (
+  user_id text not null references users(id) on delete cascade,
+  career_id text not null,
+  specialty_id text,
+  target_date text,
+  done jsonb not null default '[]',
+  notes text not null default '',
+  started_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  primary key (user_id, career_id)
+);
+-- vision and goals on the Life Board: what you want your life to look like, short and long-term goals, inspirations
+create table if not exists life_goals (
+  id text primary key,
+  user_id text not null references users(id) on delete cascade,
+  kind text not null check (kind in ('vision','short','long','inspiration')),
+  area text not null default '',
+  title text not null,
+  detail text not null default '',
+  url text,
+  target_date text,
+  done boolean not null default false,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists life_goals_user_idx on life_goals(user_id, created_at);
 alter table users enable row level security;
 alter table sessions enable row level security;
 alter table preferences enable row level security;
@@ -266,6 +293,7 @@ alter table city_events enable row level security;
 alter table city_event_rsvps enable row level security;
 alter table city_event_notes enable row level security;
 alter table city_event_reports enable row level security;
-alter table event_sources enable row level security
-;
+alter table event_sources enable row level security;
+alter table career_plans enable row level security;
+alter table life_goals enable row level security;
 `;

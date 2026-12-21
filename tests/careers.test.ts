@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { guideFor } from "@/lib/guides";
+import { PATHS } from "@/lib/careers/paths";
 import { CAREERS, CREDENTIAL_KINDS, FIELDS, ROUTES, credentialLibrary, matchCareers } from "@/lib/careers/data";
 
 const allLinks = () =>
@@ -8,6 +9,8 @@ const allLinks = () =>
     ...c.steps.map((s) => s.link?.url),
     ...c.tryThisWeek.map((s) => s.link?.url),
     ...c.credentials.map((x) => x.link?.url),
+    ...(c.schools ?? []).map((s) => s.url),
+    ...(c.breakIn ?? []).map((s) => s.link?.url),
   ]).concat(ROUTES.flatMap((r) => r.links.map((l) => l.url))).filter(Boolean) as string[];
 
 describe("career content", () => {
@@ -49,5 +52,17 @@ describe("career content", () => {
     const remote = matchCareers({ styles: ["analytical"], remote: true });
     expect(remote[0].career.remoteFriendly).toBe(true);
     expect(matchCareers({ styles: [] })).toEqual([]);
+  });
+
+  it("attaches types, schools and ways in only to careers that exist", () => {
+    for (const id of Object.keys(PATHS)) expect(CAREERS.some((c) => c.id === id), id).toBe(true);
+    for (const c of CAREERS) {
+      const ids = (c.specialties ?? []).map((s) => s.id);
+      expect(new Set(ids).size, c.id).toBe(ids.length);
+      for (const s of c.specialties ?? []) expect(s.name && s.what && s.path, `${c.id}/${s.id}`).toBeTruthy();
+    }
+    for (const id of ["physician", "lawyer", "investment-banker", "registered-nurse", "engineer"]) {
+      expect(CAREERS.find((c) => c.id === id)?.specialties?.length ?? 0, id).toBeGreaterThanOrEqual(5);
+    }
   });
 });

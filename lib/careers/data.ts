@@ -5,6 +5,8 @@
 // We don't state wages or fees that change: each career links to Job Bank for current Ontario wages,
 // and to the official page for current costs and rules.
 import type { Career, Field, Link, Route, Style } from "./types";
+import { MORE_CAREERS } from "./more";
+import { pathsFor } from "./paths";
 
 export const FIELDS: Field[] = [
   { id: "tech", name: "Tech & digital", emoji: "💻", blurb: "Build, fix, secure and make sense of the software everyone uses.", gradient: "linear-gradient(150deg,#4facfe,#3a47d5)" },
@@ -100,7 +102,7 @@ const tradeFirstSteps = (trade: string) => [
   { title: "Register your apprenticeship", detail: "18+: apply online through the Skilled Trades Ontario Portal. 16–17: paper application signed by a parent and sponsor. You and your sponsor then sign a training agreement.", link: APPRENTICE },
 ];
 
-export const CAREERS: Career[] = [
+const BASE_CAREERS: Career[] = [
   // ───────────────────────────── Tech & digital
   {
     id: "software-developer", field: "tech", title: "Software developer", emoji: "👩‍💻",
@@ -593,7 +595,7 @@ export const CAREERS: Career[] = [
     ],
     credentials: [
       { name: "LLQP licence", kind: "licence", need: "required", what: "Required to sell life and health insurance.", link: { label: "FSRA", url: "https://www.fsrao.ca/industry/home-life-and-health-insurance-sector/how-become-life-or-accident-and-sickness-insurance-agent" } },
-      { name: "Canadian Securities Course (CSC)", kind: "industry", need: "helpful", what: "Foundation course for selling investments.", link: { label: "CSI", url: "https://www.csi.ca" } },
+      { name: "CIRO proficiency exams", kind: "licence", need: "helpful", what: "Needed to sell mutual funds or stocks through a dealer. Since 2026 new candidates write CIRO's own exams (such as the Canadian Investment Regulatory Exam) instead of the old CSC route.", link: { label: "CIRO: new candidates", url: "https://www.ciro.ca/registered-individuals/proficiency/new-candidates" } },
       { name: "CFP", kind: "designation", need: "later", what: "The best-known planning designation.", link: { label: "FP Canada", url: "https://fpcanada.ca/students-and-candidates" } },
     ],
     skills: ["Listening", "Personal finance", "Sales", "Trust-building", "Compliance"],
@@ -1001,6 +1003,9 @@ export const CAREERS: Career[] = [
     jobBank: "engineering technologist", guides: [],
   },
 ];
+
+/** Every career, with its types (specialties), schools and ways to break in attached. */
+export const CAREERS: Career[] = [...BASE_CAREERS, ...MORE_CAREERS].map((c) => ({ ...c, ...pathsFor(c.id) }));
 
 export function careerById(id: string) {
   return CAREERS.find((c) => c.id === id);
