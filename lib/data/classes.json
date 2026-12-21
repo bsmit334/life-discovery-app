@@ -262,5 +262,54 @@
   "styles": [
    "yoga"
   ]
+ },
+ {
+  "id": "cls_latin-passion",
+  "name": "Latin Passion Dance Academy",
+  "kind": "Dance & pole",
+  "address": "74 Charterhouse Cres, 2nd floor, London, ON",
+  "lat": 42.9901,
+  "lng": -81.17066,
+  "website": "https://www.latinpassiondanceacademy.ca/",
+  "chain": false,
+  "osm": "",
+  "styles": [
+   "salsa",
+   "bachata",
+   "dance",
+   "social-dance"
+  ]
+ },
+ {
+  "id": "cls_one-dance",
+  "name": "O.N.E. Dance Centre",
+  "kind": "Dance & pole",
+  "address": "353 Clarence St, London, ON",
+  "lat": 42.98255,
+  "lng": -81.24685,
+  "website": "https://www.onedancecentre.com/",
+  "chain": false,
+  "osm": "",
+  "styles": [
+   "dance",
+   "heels",
+   "contemporary"
+  ]
+ },
+ {
+  "id": "cls_batl",
+  "name": "BATL Grounds London",
+  "kind": "Axe & archery",
+  "address": "40 Adelaide St N, Unit 2, London, ON",
+  "lat": 42.97774,
+  "lng": -81.22659,
+  "website": "https://batlgrounds.com/axe-throwing-london",
+  "chain": false,
+  "osm": "",
+  "styles": [
+   "axe-throwing",
+   "archery",
+   "night-out"
+  ]
  }
 ]

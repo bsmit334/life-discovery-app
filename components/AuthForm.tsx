@@ -40,7 +40,10 @@ export default function AuthForm({ mode, notice }: { mode: "login" | "signup"; n
     try {
       const data = mode === "signup" ? form : { email: form.email, password: form.password };
       const r = await call<{ next: string }>(`/api/auth/${mode}`, data);
-      window.location.href = r.next;
+      // Come back to the page they were on (only same-site paths), unless they still need onboarding.
+      const back = new URLSearchParams(window.location.search).get("next") ?? "";
+      const safe = back.startsWith("/") && !back.startsWith("//") && r.next === "/home";
+      window.location.href = safe ? back : r.next;
     } catch (err) {
       setError((err as Error).message);
       setBusy(false);

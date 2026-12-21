@@ -6,13 +6,13 @@ import classRaw from "./data/classes.json";
 import { unsplash } from "./photos";
 import type { Activity } from "./types";
 
-export type GymKind = "Gym" | "Pool" | "Arena & rink" | "Rec centre" | "Yoga studio" | "Boxing & Muay Thai" | "BJJ & MMA" | "Martial arts" | "Dance & pole" | "Spin & pilates";
+export type GymKind = "Gym" | "Pool" | "Arena & rink" | "Rec centre" | "Yoga studio" | "Boxing & Muay Thai" | "BJJ & MMA" | "Martial arts" | "Dance & pole" | "Spin & pilates" | "Axe & archery";
 export interface Gym { id: string; name: string; kind: GymKind; address: string; lat: number; lng: number; website: string; chain: boolean; osm: string; styles?: string[] }
 // Class studios (boxing, Muay Thai, BJJ, martial arts, pole, spin, pilates) were added from each
 // studio's own website and public directories, Dec 20, 2026; addresses geocoded with OpenStreetMap.
 export const CLASS_STUDIOS = classRaw as Gym[];
 export const GYMS = [...(raw as Gym[]), ...CLASS_STUDIOS];
-export const CLASS_KINDS: GymKind[] = ["Boxing & Muay Thai", "BJJ & MMA", "Martial arts", "Dance & pole", "Spin & pilates"];
+export const CLASS_KINDS: GymKind[] = ["Boxing & Muay Thai", "BJJ & MMA", "Martial arts", "Dance & pole", "Spin & pilates", "Axe & archery"];
 
 export const GYM_PHOTO: Record<GymKind, string> = {
   "Boxing & Muay Thai": "1773289337835-7703c1f03d59",
@@ -20,6 +20,7 @@ export const GYM_PHOTO: Record<GymKind, string> = {
   "Martial arts": "1555597408-26bc8e548a46",
   "Dance & pole": "1524594152303-9fd13543fe6e",
   "Spin & pilates": "1520877880798-5ee004e3f11e",
+  "Axe & archery": "1444228250525-3d441b642d12",
   Gym: "1761839258420-5c3e2f2e2a74",
   Pool: "1530549387789-4c1017266635",
   "Arena & rink": "1545471977-94cac22e71ed",
@@ -31,6 +32,7 @@ const SUMMARY: Record<GymKind, string> = {
   "BJJ & MMA": "A grappling and MMA gym in London. Beginner fundamentals classes are the place to start; many offer a free first class.",
   "Martial arts": "A martial arts school in London with adult classes. Ask about a free trial class before you buy a uniform.",
   "Dance & pole": "A dance and pole fitness studio in London with beginner classes. No experience or flexibility needed to start.",
+  "Axe & archery": "Axe throwing, knife throwing and archery lanes in London, with coaches and a bar. Book a lane for a group night out.",
   "Spin & pilates": "A boutique fitness studio in London. Book your first class online and arrive 10 minutes early for setup.",
   Gym: "A gym in London. Most offer a free trial day or intro session, so try a few before you sign up.",
   Pool: "A public pool in London. Check the City's schedule for lane swims and leisure swims.",

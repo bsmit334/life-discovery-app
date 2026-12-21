@@ -50,7 +50,12 @@ export default async function Landing() {
   const u = await currentUser();
   if (u) redirect(u.role === "admin" ? "/admin" : "/home");
   const published = await allPublished();
-  const photos = published.filter((a) => a.isDemo && a.media.url).slice(0, 18);
+  // Real London places and guides first (their own photos where we have them), demo cards only to fill gaps.
+  const all = published.filter((a) => a.media.url || a.media.site);
+  const seen = new Set<string>();
+  const photos = [...all.filter((a) => !a.isDemo && a.placeKind !== "eatery"), ...all.filter((a) => a.isDemo)]
+    .filter((a) => { const src = a.media.site?.image ?? a.media.url ?? ""; if (seen.has(src)) return false; seen.add(src); return true; })
+    .slice(0, 18);
   const events = await upcomingEvents();
   const numbers = [
     { v: roundDown(published.length), l: "things to try" },
@@ -66,7 +71,7 @@ export default async function Landing() {
           <Link href="/login" className="btn sm white">Log in</Link>
         </nav>
         <div className="collage" aria-hidden>
-          {photos.map((a) => <img key={a.id} src={a.media.url} alt="" />)}
+          {photos.map((a) => <img key={a.id} src={a.media.site?.image ?? a.media.url} alt="" />)}
         </div>
         <div className="landing-copy">
           <img src="/brand/lively-logo.png" alt="Lively" className="landing-logo" />
@@ -78,6 +83,7 @@ export default async function Landing() {
             <Link href="/signup" className="btn primary">Get started, it's free</Link>
             <Link href="/login" className="btn">Log in</Link>
           </div>
+          <p style={{ marginTop: 12 }}><Link href="/discover" className="linkish">Look around first: ideas, places and what's on in London →</Link></p>
           <p className="muted small" style={{ marginTop: 28 }}>Pilot in London, Ontario · for adults 18 and over</p>
         </div>
       </main>
@@ -143,7 +149,7 @@ export default async function Landing() {
           </p>
           <div className="row" style={{ justifyContent: "center" }}>
             <Link href="/signup" className="btn primary">Create your account</Link>
-            <Link href="/login" className="btn">Log in</Link>
+            <Link href="/discover" className="btn">Look around first</Link>
           </div>
         </div>
       </section>

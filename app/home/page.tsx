@@ -15,6 +15,9 @@ import PilotSurveyPrompt from "@/components/PilotSurvey";
 import { getActivity, getFeed, listBoard, listReflections } from "@/lib/services";
 import { BOARD_STATE_LABELS } from "@/lib/types";
 import type { Recommendation } from "@/lib/recommend";
+import { listEvents, todayInLondon, type CityEventView } from "@/lib/cityEvents";
+import { dateLabel, weekendRange } from "@/components/events/format";
+import Icon from "@/components/Icon";
 
 export const dynamic = "force-dynamic";
 
@@ -35,7 +38,13 @@ export default async function Home() {
   const rest = feed.filter((r) => !used.has(r.activity.id));
   const plans = await Promise.all(board.filter((b) => b.state === "planning" || b.state === "want_to_try").slice(0, 8).map(async (b) => ({ ...b, activity: b.activityId ? await getActivity(b.activityId, u.id) : null })));
   const tried = (await listReflections(u.id)).length;
-  const hour = new Date().getHours();
+  // Real dated events for this weekend, from What's on.
+  const [wkFrom, wkTo] = weekendRange(todayInLondon());
+  const thisWeekend = (await listEvents(u.id, { from: wkFrom, to: wkTo, limit: 60 }).catch(() => [] as CityEventView[]))
+    .filter((e) => e.kind !== "promotion")
+    .slice(0, 6);
+  // The server runs on UTC; greet in London time.
+  const hour = Number(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto", hour: "numeric", hourCycle: "h23" }).format(new Date()));
   const [trust, survey] = await Promise.all([trustStatus(u.id), surveyStatus(u.id)]);
   const hello = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
 
@@ -62,12 +71,37 @@ export default async function Home() {
         />
       )}
 
+      <Link href="/guide" className="guide-cta">
+        <Icon name="spark" size={22} />
+        <span><b>Not sure what you want?</b><span className="muted small"> Answer a few questions and get three real things to try, or a plan for your weekend.</span></span>
+      </Link>
+
+      {thisWeekend.length > 0 && (
+        <>
+          <div className="row between"><h2 className="section-title">This weekend in London</h2><Link href="/events?when=weekend" className="btn sm">See all</Link></div>
+          <ul className="ev-list" style={{ marginBottom: 18 }}>
+            {thisWeekend.map((e) => (
+              <li key={e.id}>
+                <Link href={`/events/${e.id}`} className="ev-row">
+                  <div className="ev-date"><b>{new Date(`${e.startsOn}T12:00:00`).getDate()}</b><span>{new Date(`${e.startsOn}T12:00:00`).toLocaleDateString("en-CA", { month: "short" })}</span></div>
+                  <div className="ev-main">
+                    <b className="ellipsis">{e.title}</b>
+                    <span className="muted small ellipsis">{[dateLabel(e.startsOn, e.endsOn), e.timeText, e.venue, e.priceText].filter(Boolean).join(" · ")}</span>
+                  </div>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
       <div className="hub-row">
         {[
           { href: "/food", label: "Food guide", sub: "870+ places to eat · recipes", photo: "1517248135467-4c7edcad34c4" },
           { href: "/travel", label: "Travel", sub: "Day trips · Florida · Mexico", photo: "1665618980645-ca9cd5e68508" },
           { href: "/gym", label: "Gym & sports", sub: "Workouts · gyms · teams · fishing", photo: "1741478551868-a17b1644228d" },
           { href: "/careers", label: "Careers", sub: `${CAREERS.length} jobs · how to get in`, photo: "1505373877841-8d25f7d46678" },
+          { href: "/events", label: "What's on", sub: "Concerts · comedy · markets · classes", photo: "1501281668745-f7f57925c3b4" },
           { href: "/map", label: "Map", sub: "What's near you", photo: "1517935706615-2717063c2225" },
         ].map((h) => (
           <Link key={h.href} href={h.href} className="hub-tile" style={{ backgroundImage: `linear-gradient(180deg,rgba(0,0,0,.05),rgba(0,0,0,.65)),url(${unsplash(h.photo, 500, 0.75)})` }}>
@@ -96,7 +130,7 @@ export default async function Home() {
       )}
 
       <Shelf title="Ideas for tonight" recs={tonight} />
-      <Shelf title="For this weekend" recs={weekend} />
+      <Shelf title="Ideas for the weekend" recs={weekend} />
 
       <h2 className="section-title">More ideas for you</h2>
       <PinGrid recs={rest} />

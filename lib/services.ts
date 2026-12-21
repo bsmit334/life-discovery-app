@@ -316,7 +316,7 @@ export async function deleteBoardItem(userId: string, itemId: string) {
 
 // Not a diagnostic. If someone writes something that suggests serious distress,
 // we show support resources alongside saving their entry.
-const DISTRESS = /\b(suicid\w*|kill myself|end it all|self[- ]?harm|hurt myself|don'?t want to (be here|live)|no reason to live|hopeless)\b/i;
+export const DISTRESS = /\b(suicid\w*|kill myself|end it all|self[- ]?harm|hurt myself|don'?t want to (be here|live)|no reason to live|hopeless)\b/i;
 
 export async function addReflection(
   userId: string,
