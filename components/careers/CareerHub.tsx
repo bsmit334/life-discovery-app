@@ -6,6 +6,7 @@ import type { FieldId, Route, Style } from "@/lib/careers/types";
 import CareerCard from "./CareerCard";
 import { usePlans } from "./usePlans";
 import { progress } from "@/lib/careers/roadmap";
+import { fieldPhoto } from "@/lib/careers/photos";
 
 type GuideLite = { id: string; kind: string; title: string; summary: string };
 
@@ -80,11 +81,19 @@ export default function CareerHub({ guides = [] }: { guides?: GuideLite[] }) {
 
       <section>
         <h2 className="section-title">Browse by field</h2>
-        <div className="pills" role="tablist">
-          <button type="button" className={`pill ${field === "all" ? "on" : ""}`} onClick={() => setField("all")}>All</button>
-          {FIELDS.map((f) => (
-            <button key={f.id} type="button" className={`pill ${field === f.id ? "on" : ""}`} onClick={() => setField(f.id)}>{f.name}</button>
-          ))}
+        <div className="cfields" role="tablist">
+          <button type="button" role="tab" aria-selected={field === "all"} className={`cfield ${field === "all" ? "on" : ""}`} onClick={() => setField("all")} style={{ background: "var(--accent)" }}>
+            <span>All fields</span>
+          </button>
+          {FIELDS.map((f) => {
+            const ph = fieldPhoto(f.id);
+            return (
+              <button key={f.id} type="button" role="tab" aria-selected={field === f.id} className={`cfield ${field === f.id ? "on" : ""}`} onClick={() => setField(f.id)} style={{ background: f.gradient }}>
+                {ph && <img src={ph} alt="" loading="lazy" />}
+                <span>{f.name}</span>
+              </button>
+            );
+          })}
         </div>
         {field !== "all" && <p className="muted">{FIELDS.find((f) => f.id === field)!.blurb}</p>}
         <div className="cgrid">

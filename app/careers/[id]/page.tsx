@@ -6,6 +6,7 @@ import CareerCard from "@/components/careers/CareerCard";
 import CareerPlan from "@/components/careers/CareerPlan";
 import { CAREERS, CREDENTIAL_KINDS, FIELDS, ROUTES, careerById, jobBankUrl } from "@/lib/careers/data";
 import { guideFor } from "@/lib/guides";
+import { careerPhoto } from "@/lib/careers/photos";
 import { requirePageUser } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -19,6 +20,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   if (!c) notFound();
   const field = FIELDS.find((f) => f.id === c.field)!;
   const route = ROUTES.find((r) => r.id === c.route)!;
+  const photo = careerPhoto(c.id, 1400, 0.32);
   const guides = (c.guides ?? []).map((g) => guideFor(g)).filter((g) => !!g);
   const related = CAREERS.filter((x) => x.id !== c.id && (x.field === c.field || x.styles[0] === c.styles[0])).slice(0, 6);
 
@@ -28,7 +30,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       <div className="mid careers">
         <Link href="/careers" className="icon-btn" aria-label="Back to careers" style={{ marginBottom: 8 }}><Icon name="back" /></Link>
 
-        <header className="cdetail-hero" style={{ background: field.gradient }}>
+        <header className={`cdetail-hero ${photo ? "has-photo" : ""}`} style={{ background: photo ? `linear-gradient(90deg, rgba(0,0,0,.72), rgba(0,0,0,.25)), url(${photo}) center / cover` : field.gradient }}>
           
           <div>
             <span className="cdetail-field">{field.name}</span>
