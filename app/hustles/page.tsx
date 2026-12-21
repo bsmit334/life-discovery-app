@@ -7,6 +7,8 @@ import { unsplash } from "@/lib/photos";
 import { guideFor } from "@/lib/guides";
 import { BIZ_GROUPS, GROUPS, HUSTLES, RULES, SCAMS, SCAM_LINKS, localList, type GroupId } from "@/lib/hustles";
 import { outHref, outRel } from "@/lib/affiliate";
+import { memberSkills, ratingSummaries } from "@/lib/community";
+import { RatingBadge } from "@/components/Stars";
 
 export const dynamic = "force-dynamic";
 
@@ -49,6 +51,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ g
   const shown = group ? cards.filter((c) => c.group === group) : cards;
   const help = localList("business", city.id);
   const makers = localList("makers", city.id);
+  const skills = await memberSkills(city.id, 12);
+  const skillStars = await ratingSummaries(skills.map((s) => s.id));
 
   return (
     <main className="page">
@@ -69,6 +73,28 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ g
       {group && <p className="muted" style={{ margin: "-4px 0 12px" }}>{GROUPS.find((g) => g.id === group)!.blurb}</p>}
 
       <Cards items={shown} />
+
+      <section className="cblock">
+        <div className="row between">
+          <h2 style={{ margin: 0 }}>Skills members added</h2>
+          <Link href="/add?kind=skill" className="btn sm">Add a skill</Link>
+        </div>
+        {skills.length > 0 ? (
+          <div className="place-row" style={{ marginTop: 12 }}>
+            {skills.map((s) => (
+              <Link key={s.id} href={`/activity/${s.id}`} className="place-chip">
+                {s.media.url ? <img src={s.media.url} alt="" loading="lazy" /> : <span className="chip-fallback" style={{ background: s.media.gradient }} />}
+                <span>
+                  <b className="ellipsis">{s.title}</b>
+                  {skillStars[s.id] ? <RatingBadge {...skillStars[s.id]} size={12} /> : <span className="muted small ellipsis">{s.timeText}</span>}
+                </span>
+              </Link>
+            ))}
+          </div>
+        ) : (
+          <p className="muted small">Know something worth learning? Add it with how to start, and people can rate it once they've tried it.</p>
+        )}
+      </section>
 
       <section className="hs-band">
         <h2>Before you start: the Ontario basics</h2>

@@ -10,6 +10,8 @@ import { requirePageUser } from "@/lib/session";
 import { adminOverview } from "@/lib/services";
 import { adminPostReports } from "@/lib/social";
 import ClaimsPanel from "@/components/ClaimsPanel";
+import RatingReportsPanel from "@/components/RatingReportsPanel";
+import { adminRatingReports } from "@/lib/community";
 import { adminClaims } from "@/lib/business";
 import RevenuePanel from "@/components/RevenuePanel";
 import { allFlags } from "@/lib/flags";
@@ -32,6 +34,7 @@ export default async function Page() {
         <AnalyticsPanel initial={await adminAnalytics(u.id)} />
         <SitePhotosPanel initial={await adminSitePhotos(u.id).catch(() => null)} />
         <EventsAdmin initial={await adminEvents(u.id).catch(() => null)} />
+        <RatingReportsPanel initial={await adminRatingReports(u.id).catch(() => [])} />
         <AdminPanel initial={{ ...(await adminOverview(u.id)), postReports: await adminPostReports(u.id) }} />
       </div>
     </main>

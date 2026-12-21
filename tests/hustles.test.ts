@@ -62,3 +62,30 @@ describe("side hustle roadmaps", () => {
     expect(act?.title).toBe(HUSTLES[0].title);
   });
 });
+
+describe("hustle descriptions", () => {
+  it("every hustle has a normal week, who it suits and who should skip it", async () => {
+    const { HUSTLES } = await import("../lib/hustles");
+    const { HUSTLE_LIFE } = await import("../lib/hustles/life");
+    for (const h of HUSTLES) {
+      const l = HUSTLE_LIFE[h.id];
+      expect(l, h.id).toBeTruthy();
+      expect(l.week.length, h.id).toBeGreaterThan(150);
+      expect(l.fit.length, h.id).toBeGreaterThan(0);
+      expect(l.skip.length, h.id).toBeGreaterThan(0);
+      expect(/\p{Extended_Pictographic}/u.test(JSON.stringify(l)), h.id).toBe(false);
+    }
+    expect(Object.keys(HUSTLE_LIFE).length).toBe(HUSTLES.length);
+  });
+});
+
+describe("guide refresh", () => {
+  it("shows the current guide photo and text over an old database row", async () => {
+    const { refineGuide, guideActivities } = await import("../lib/guides");
+    const g = guideActivities().find((a) => a.id === "gd_biz-pet-care")!;
+    const stale = { ...g, summary: "old", media: { ...g.media, url: "https://example.com/old.jpg" } };
+    const fresh = refineGuide(stale);
+    expect(fresh.summary).toBe(g.summary);
+    expect(fresh.media.url).toContain("1782218948504-2fe2efd680a7");
+  });
+});

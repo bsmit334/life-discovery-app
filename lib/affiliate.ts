@@ -6,7 +6,7 @@
 // program yet, /go still forwards to the plain link, so nothing breaks before sign-up.
 // /go only ever forwards to the program sites listed here, so it can't be used as an open redirect.
 
-export type ProgramId = "ticketmaster" | "getyourguide" | "viator" | "booking" | "amazon" | "udemy" | "coursera";
+export type ProgramId = "ticketmaster" | "getyourguide" | "viator" | "booking" | "amazon" | "lego" | "indigo" | "udemy" | "coursera";
 
 export interface Program {
   id: ProgramId;
@@ -56,6 +56,18 @@ export const PROGRAMS: Program[] = [
     signup: "https://associates.amazon.ca",
     setup: "Paste your store ID as: tag=lively0c-20",
     terms: "1 to 10% by category, 24-hour cookie. Needs sales within the first 180 days to stay approved.", estCentsPerClick: 2,
+  },
+  {
+    id: "lego", name: "LEGO.com (Canada)", domains: ["lego.com"], env: "AFFILIATE_LEGO", network: "Rakuten Advertising",
+    signup: "https://www.lego.com/en-ca/page/affiliate-program",
+    setup: "In Rakuten, open LEGO Brand Retail (CA) > Links > Deep link, make a link for https://www.lego.com/en-ca and replace that address in it with {url}.",
+    terms: "Commission on LEGO.com orders (excludes shipping and tax), set in the Rakuten contract.", estCentsPerClick: 4,
+  },
+  {
+    id: "indigo", name: "Indigo", domains: ["indigo.ca"], env: "AFFILIATE_INDIGO", network: "CJ Affiliate",
+    signup: "https://www.cj.com",
+    setup: "Join CJ as a publisher, apply to Indigo in the CJ marketplace, then use the Deep Link generator and replace the page address with {url}.",
+    terms: "About 5% of sales, 7-day cookie.", estCentsPerClick: 2,
   },
   {
     id: "udemy", name: "Udemy", domains: ["udemy.com"], env: "AFFILIATE_UDEMY", network: "Impact",
@@ -113,7 +125,7 @@ export const AMAZON_DISCLOSURE = "As an Amazon Associate, Lively earns from qual
 
 // ---------- helpful search links (only shown once a program is switched on) ----------
 
-export type LinkKind = "stays" | "tours" | "tickets" | "courses" | "gear";
+export type LinkKind = "stays" | "tours" | "tickets" | "courses" | "books" | "gear";
 
 const enc = encodeURIComponent;
 const SEARCH: Record<LinkKind, { program: ProgramId; label: (q: string) => string; url: (q: string) => string }[]> = {
@@ -127,8 +139,21 @@ const SEARCH: Record<LinkKind, { program: ProgramId; label: (q: string) => strin
     { program: "coursera", label: () => "Courses on Coursera", url: (q) => `https://www.coursera.org/search?query=${enc(q)}` },
     { program: "udemy", label: () => "Courses on Udemy", url: (q) => `https://www.udemy.com/courses/search/?q=${enc(q)}` },
   ],
+  books: [{ program: "indigo", label: () => "Books (Indigo)", url: (q) => `https://www.indigo.ca/search?q=${enc(q)}` }],
   gear: [{ program: "amazon", label: () => "Starter gear (Amazon.ca)", url: (q) => `https://www.amazon.ca/s?k=${enc(q)}` }],
 };
+
+const STORE_SEARCH: Record<"amazon" | "lego" | "indigo", (q: string) => string> = {
+  amazon: (q) => `https://www.amazon.ca/s?k=${enc(q)}`,
+  lego: (q) => `https://www.lego.com/en-ca/search?q=${enc(q)}`,
+  indigo: (q) => `https://www.indigo.ca/search?q=${enc(q)}`,
+};
+
+/** Starter-kit items as store search links, limited to stores whose program is switched on. */
+export function kitLinks(items: { label: string; query: string; store: "amazon" | "lego" | "indigo" }[], active: ProgramId[]) {
+  const on = new Set(active);
+  return items.filter((i) => on.has(i.store)).map((i) => ({ program: i.store as ProgramId, label: i.label, url: STORE_SEARCH[i.store](i.query) }));
+}
 
 /** Search links (kind -> what to search for), limited to programs that are switched on. */
 export function searchLinks(queries: Partial<Record<LinkKind, string>>, active: ProgramId[]): { program: ProgramId; label: string; url: string }[] {

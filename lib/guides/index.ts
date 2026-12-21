@@ -58,3 +58,16 @@ export function guideActivities(list: Guide[] = ALL_GUIDES): Activity[] {
     placeKind: g.lat != null ? "venue" : undefined,
   }));
 }
+
+let guideMap: Map<string, Activity> | undefined;
+/**
+ * Guides are seeded once, so rows already in the database keep the text and photo they were
+ * first written with. Read-time refresh: show the current copy from code for any gd_ activity.
+ */
+export function refineGuide(a: Activity): Activity {
+  if (!a.id.startsWith("gd_")) return a;
+  guideMap ??= new Map(guideActivities().map((g) => [g.id, g]));
+  const g = guideMap.get(a.id);
+  if (!g) return a;
+  return { ...a, title: g.title, summary: g.summary, howToBegin: g.howToBegin, costText: g.costText, timeText: g.timeText, media: { ...g.media, site: a.media.site } };
+}

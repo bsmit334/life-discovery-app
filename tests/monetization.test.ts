@@ -157,3 +157,24 @@ describe("business Pro plan", () => {
     await expect(proStats(u.id, "act_001")).rejects.toThrow(/not found/);
   });
 });
+
+describe("starter kits", () => {
+  it("matches hobbies, classes and hustles, never eateries or look-alikes", async () => {
+    const { kitFor } = await import("@/lib/kits");
+    const { kitLinks } = await import("@/lib/affiliate");
+    expect(kitFor({ title: "LEGO building (sets)", tags: ["collectibles"] })?.id).toBe("lego");
+    expect(kitFor({ title: "Pokémon TCG collecting", tags: ["trading-cards"] })?.id).toBe("cards");
+    expect(kitFor({ title: "Boxing 101", tags: ["boxing & muay thai"] })?.id).toBe("boxing");
+    expect(kitFor({ title: "Sneaker reselling" })?.id).toBe("sneakers");
+    expect(kitFor({ title: "Collect and return empties", tags: ["recycling"] })).toBeUndefined();
+    expect(kitFor({ title: "Coffee with someone in a job you're curious about", tags: ["networking"] })).toBeUndefined();
+    expect(kitFor({ title: "Evergreen Brick Works", tags: ["park"] })).toBeUndefined();
+    expect(kitFor({ title: "Paintball Toronto", tags: ["games"] })?.id).not.toBe("paint");
+    expect(kitFor({ title: "Sushi Yoga", tags: ["japanese"], placeKind: "eatery" })).toBeUndefined();
+    const lego = kitFor({ title: "LEGO MOCs" })!;
+    expect(kitLinks(lego.items, [])).toEqual([]);
+    const links = kitLinks(lego.items, ["lego"]);
+    expect(links.length).toBeGreaterThan(0);
+    expect(links.every((l) => l.url.startsWith("https://www.lego.com/en-ca/search?q="))).toBe(true);
+  });
+});
