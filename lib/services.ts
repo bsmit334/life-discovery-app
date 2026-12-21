@@ -7,6 +7,7 @@ import { db, newId, now, type Tx } from "./db";
 import { hashPassword, verifyPassword } from "./password";
 import { buildFeed, defaultPreferences, learnFromFeedback, learnFromReflection, learnFromSignal, type Signal } from "./recommend";
 import { sitePhotoMap, withSitePhoto } from "./sitephoto";
+import { refinePlace } from "./placeInfo";
 import { feedHistory, track, trackFromClient, viewedBefore, type EventType } from "./analytics";
 import {
   insertActivity, insertBoard, insertBusiness, insertUser, savePrefsRow, toActivity, toBoard, toBusiness, toFeedback,
@@ -127,7 +128,7 @@ export async function resetLearning(userId: string) {
 export async function allPublished(city: CityId = DEFAULT_CITY): Promise<Activity[]> {
   const [rows, photos] = await Promise.all([(await db()).query(`select * from activities where status = 'published' and ${citySql(city)}`), sitePhotoMap()]);
   // Chains and fast-food brands stay out of discovery (feed, Guide, search, related places).
-  return rows.map((r) => withSitePhoto(toActivity(r), photos)).filter((a) => !(a.placeKind === "eatery" && isMainstreamEatery(a)));
+  return rows.map((r) => withSitePhoto(refinePlace(toActivity(r)), photos)).filter((a) => !(a.placeKind === "eatery" && isMainstreamEatery(a)));
 }
 
 export async function getFeed(userId: string, city: CityId = DEFAULT_CITY) {
@@ -200,7 +201,7 @@ export async function getActivity(activityId: string, viewerId?: string): Promis
   const d = await db();
   const [row] = await d.query("select * from activities where id = $1", [activityId]);
   if (!row) return null;
-  const a = withSitePhoto(toActivity(row), await sitePhotoMap());
+  const a = withSitePhoto(refinePlace(toActivity(row)), await sitePhotoMap());
   if (a.status === "published") return a;
   // Unpublished content is only visible to admins and the submitter.
   if (!viewerId) return null;

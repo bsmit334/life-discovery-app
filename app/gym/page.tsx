@@ -83,7 +83,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
         <>
           <div className="pills">
             <Link href="/gym?tab=places" className={`pill ${!sp.kind ? "on" : ""}`}>All ({gyms.length})</Link>
-            {kinds.map((k) => <Link key={k} href={`/gym?tab=places&kind=${encodeURIComponent(k)}`} className={`pill ${sp.kind === k ? "on" : ""}`}>{k}</Link>)}
+            {[...kinds, ...[...new Set(gyms.map(kindOf))].filter((k) => !kinds.includes(k)).sort()].map((k) => <Link key={k} href={`/gym?tab=places&kind=${encodeURIComponent(k)}`} className={`pill ${sp.kind === k ? "on" : ""}`}>{k}</Link>)}
             <Link href="/map?filter=active" className="pill">On the map</Link>
           </div>
           <div className="eat-grid">

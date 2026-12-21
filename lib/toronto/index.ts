@@ -17,6 +17,7 @@ import type { Database } from "../db";
 import { eateryActivities, type Eatery } from "../eateries";
 import { gymActivities, type Gym } from "../gyms";
 import { styleActivities, type StyleShop } from "../style";
+import { guideActivities, HOOD_GUIDES } from "../guides";
 import styleRaw from "../data/toronto/style.json";
 import type { LondonPlace } from "../london";
 import { unsplash } from "../photos";
@@ -120,12 +121,13 @@ export async function torontoActivities(): Promise<Activity[]> {
     ...eateryActivities(TORONTO_EATERIES),
     ...gymActivities(TORONTO_GYMS, "Toronto"),
     ...styleActivities(TORONTO_STYLE),
+    ...guideActivities(HOOD_GUIDES),
     ...venueActivities(),
     ...(await torontoIdeaActivities()),
     ...festivalActivities(),
   ];
 }
-export const TORONTO_COUNT = TORONTO_PLACES.length + TORONTO_TRIPS.length + TORONTO_EATERIES.length + TORONTO_GYMS.length + TORONTO_STYLE.length + TORONTO_VENUES.length + TORONTO_IDEAS.length + TORONTO_FESTIVALS.length;
+export const TORONTO_COUNT = TORONTO_PLACES.length + TORONTO_TRIPS.length + TORONTO_EATERIES.length + TORONTO_GYMS.length + TORONTO_STYLE.length + HOOD_GUIDES.length + TORONTO_VENUES.length + TORONTO_IDEAS.length + TORONTO_FESTIVALS.length;
 
 /** Adds any Toronto listings not in the database yet. Cheap when nothing is missing. */
 export async function seedToronto(db: Database) {
