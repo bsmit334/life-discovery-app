@@ -13,11 +13,12 @@ import { trustStatus } from "@/lib/trust";
 import { surveyStatus } from "@/lib/survey";
 import VerifyEmailBanner from "@/components/VerifyEmailBanner";
 import PilotSurveyPrompt from "@/components/PilotSurvey";
-import { getActivity, getFeed, listBoard, listReflections } from "@/lib/services";
+import { allPublished, getActivity, getFeed, listBoard, listReflections } from "@/lib/services";
 import { BOARD_STATE_LABELS } from "@/lib/types";
 import type { Recommendation } from "@/lib/recommend";
 import { listEvents, todayInLondon, type CityEventView } from "@/lib/cityEvents";
 import { dateLabel, weekendRange } from "@/components/events/format";
+import { eventPhoto } from "@/lib/eventPhoto";
 import Icon from "@/components/Icon";
 
 export const dynamic = "force-dynamic";
@@ -54,7 +55,11 @@ export default async function Home() {
   const [wkFrom, wkTo] = weekendRange(todayInLondon());
   const thisWeekend = (await listEvents(u.id, { from: wkFrom, to: wkTo, limit: 60 }).catch(() => [] as CityEventView[]))
     .filter((e) => e.kind !== "promotion")
-    .slice(0, 6);
+    .slice(0, 8);
+  const places = thisWeekend.length ? await allPublished() : [];
+  // Events with their own or their venue's photo first; general category photos last.
+  const shown = new Set<string>();
+  const weekendCards = thisWeekend.map((e) => ({ e, photo: eventPhoto(e, places, shown) })).sort((x, y) => Number(x.photo.generic) - Number(y.photo.generic));
   // The server runs on UTC; greet in London time.
   const hour = Number(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto", hour: "numeric", hourCycle: "h23" }).format(new Date()));
   const [trust, survey] = await Promise.all([trustStatus(u.id), surveyStatus(u.id)]);
@@ -91,19 +96,20 @@ export default async function Home() {
       {thisWeekend.length > 0 && (
         <>
           <div className="row between"><h2 className="section-title">This weekend in London</h2><Link href="/events?when=weekend" className="btn sm">See all</Link></div>
-          <ul className="ev-list" style={{ marginBottom: 18 }}>
-            {thisWeekend.map((e) => (
-              <li key={e.id}>
-                <Link href={`/events/${e.id}`} className="ev-row">
-                  <div className="ev-date"><b>{new Date(`${e.startsOn}T12:00:00`).getDate()}</b><span>{new Date(`${e.startsOn}T12:00:00`).toLocaleDateString("en-CA", { month: "short" })}</span></div>
-                  <div className="ev-main">
-                    <b className="ellipsis">{e.title}</b>
-                    <span className="muted small ellipsis">{[dateLabel(e.startsOn, e.endsOn), e.timeText, e.venue, e.priceText].filter(Boolean).join(" · ")}</span>
-                  </div>
-                </Link>
-              </li>
+          <div className="shelf" style={{ marginBottom: 18 }}>
+            {weekendCards.map(({ e, photo }) => (
+              <Link key={e.id} href={`/events/${e.id}`} className="shelf-card wk-card">
+                <div className="wk-photo">
+                  <img src={photo.src} alt="" loading="lazy" referrerPolicy="no-referrer" />
+                  {e.startsOn < wkFrom
+                    ? <span className="wk-date">Now on</span>
+                    : <span className="wk-date"><b>{new Date(`${e.startsOn}T12:00:00`).getDate()}</b>{new Date(`${e.startsOn}T12:00:00`).toLocaleDateString("en-CA", { month: "short" })}</span>}
+                </div>
+                <div className="pin-title">{e.title}</div>
+                <div className="pin-why">{[dateLabel(e.startsOn, e.endsOn), e.venue, e.priceText].filter(Boolean).join(" · ")}</div>
+              </Link>
             ))}
-          </ul>
+          </div>
         </>
       )}
 
