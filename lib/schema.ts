@@ -573,7 +573,29 @@ alter table affiliate_payouts enable row level security;
 alter table placements enable row level security;
 alter table placement_stats enable row level security;
 alter table business_subscriptions enable row level security;
--- going out: "I'm going" plans for a night, who can see them, blocks and account reports (015)
+create table if not exists activity_ratings (
+  user_id text not null references users(id) on delete cascade,
+  activity_id text not null references activities(id) on delete cascade,
+  stars int not null check (stars between 1 and 5),
+  text text not null default '',
+  status text not null default 'published' check (status in ('published','hidden')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  primary key (user_id, activity_id)
+);
+create index if not exists activity_ratings_activity_idx on activity_ratings(activity_id);
+create table if not exists rating_reports (
+  id text primary key,
+  user_id text not null references users(id) on delete cascade,
+  activity_id text not null references activities(id) on delete cascade,
+  author_id text not null references users(id) on delete cascade,
+  reason text not null default '',
+  status text not null default 'open',
+  created_at timestamptz not null default now()
+);
+alter table activity_ratings enable row level security;
+alter table rating_reports enable row level security;
+-- going out: "I'm going" plans for a night, who can see them, blocks and account reports (017)
 create table if not exists night_plans (
   id text primary key,
   user_id text not null references users(id) on delete cascade,

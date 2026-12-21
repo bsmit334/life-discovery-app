@@ -1,4 +1,4 @@
--- 015: going out and social sharing.
+-- 017: going out and social sharing.
 -- "I'm going" plans for a night at a place (night_plans), who can see your name on event RSVPs,
 -- who can see your Life Board, blocking and reporting accounts.
 -- Run once in the Supabase SQL editor. Until it runs, these features say they aren't switched on yet.
