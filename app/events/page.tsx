@@ -7,6 +7,7 @@ import { eventPhoto } from "@/lib/eventPhoto";
 import { warmEventImages } from "@/lib/eventImages";
 import { allPublished } from "@/lib/services";
 import { after } from "next/server";
+import StoryRow from "@/components/StoryRow";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +26,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ w
   return (
     <main className="page">
       <Nav admin={u?.role === "admin"} name={u?.name} guest={!u} />
+      <StoryRow current="/events" />
       <div className="mid"><WhatsOn photos={photos} cityName={city.name} events={events} today={todayInLondon()} initialWhen={w === "weekend" || w === "week" || w === "month" ? w : "all"} /></div>
     </main>
   );

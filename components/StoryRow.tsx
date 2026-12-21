@@ -1,0 +1,28 @@
+import Link from "next/link";
+import { unsplash } from "@/lib/photos";
+
+/** Every section of Lively, one tap away: a row of round photo circles, like Instagram stories. */
+export const SECTIONS = [
+  { href: "/events", label: "What's on", photo: "1501281668745-f7f57925c3b4" },
+  { href: "/food", label: "Food", photo: "1517248135467-4c7edcad34c4" },
+  { href: "/travel", label: "Travel", photo: "1665618980645-ca9cd5e68508" },
+  { href: "/gym", label: "Gym & sports", photo: "1741478551868-a17b1644228d" },
+  { href: "/style", label: "Style", photo: "1520006403909-838d6b92c22e" },
+  { href: "/careers", label: "Careers", photo: "1505373877841-8d25f7d46678" },
+  { href: "/guide", label: "Guide", photo: "1501761095094-94d36f57edbb" },
+] as const;
+
+export const SECTION_PATHS = SECTIONS.map((s) => s.href);
+
+export default function StoryRow({ current }: { current?: string }) {
+  return (
+    <nav className="stories" aria-label="Sections">
+      {SECTIONS.map((s) => (
+        <Link key={s.href} href={s.href} className={`story ${current === s.href ? "on" : ""}`} aria-current={current === s.href ? "page" : undefined}>
+          <span className="story-ring"><img src={unsplash(s.photo, 160, 1)} alt="" loading="lazy" /></span>
+          <span className="story-label">{s.label}</span>
+        </Link>
+      ))}
+    </nav>
+  );
+}

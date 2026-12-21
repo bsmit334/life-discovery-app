@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { fmtKm, km, locate } from "@/lib/geo";
 import { CITIES, type CityId } from "@/lib/cities";
 import PinGrid from "./PinGrid";
+import StoryRow from "./StoryRow";
 import Avatar from "./Avatar";
 import type { Recommendation } from "@/lib/recommend";
 import { CATEGORIES, CATEGORY_LABELS, type Category, type Profile } from "@/lib/types";
@@ -50,14 +51,9 @@ export default function Discover({ recs, q, cat, accounts = [], city = "london" 
 
   return (
     <>
+      <StoryRow />
       <div className="pills">
         <button className={`pill ${near ? "on" : ""}`} onClick={nearMe} disabled={asking}>{asking ? "Finding you…" : "Near me"}</button>
-        <Link className="pill hub" href="/events">What's on</Link>
-        <Link className="pill hub" href="/food">Food guide</Link>
-        <Link className="pill hub" href="/travel">Travel</Link>
-        <Link className="pill hub" href="/gym">Gym & sports</Link>
-        <Link className="pill hub" href="/style">Style</Link>
-        <Link className="pill" href="/map">Map</Link>
         <button className={`pill ${cat === "all" ? "on" : ""}`} onClick={() => go("all")}>For you</button>
         {CATEGORIES.map((c) => <button key={c} className={`pill ${cat === c ? "on" : ""}`} onClick={() => go(c)}>{CATEGORY_LABELS[c]}</button>)}
       </div>

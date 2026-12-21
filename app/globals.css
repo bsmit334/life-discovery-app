@@ -109,22 +109,20 @@ hr.sep { border: 0; border-top: 1px solid var(--line); margin: 20px 0; }
 .pin-media { position: relative; border-radius: var(--radius); overflow: hidden; background: var(--soft); cursor: zoom-in; display: block; }
 .pin-media img { width: 100%; height: auto; }
 .fallback { aspect-ratio: 4 / 5; display: flex; align-items: center; justify-content: center; font-size: 64px; width: 100%; }
-.pin-overlay { position: absolute; inset: 0; background: rgba(0,0,0,.38); opacity: 0; transition: opacity .15s; display: flex; flex-direction: column; justify-content: space-between; padding: 12px; }
-.pin-media:hover .pin-overlay, .pin-media:focus-within .pin-overlay { opacity: 1; }
-.pin-overlay .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; }
-.pin-overlay .bottom { display: flex; justify-content: flex-end; gap: 8px; }
-.pin-overlay .icon-btn { width: 36px; height: 36px; background: rgba(255,255,255,.92); }
-.pin-label { color: #fff; font-size: 12px; font-weight: 600; background: rgba(0,0,0,.35); padding: 6px 10px; border-radius: 999px; }
 .badge { position: absolute; left: 10px; bottom: 10px; background: rgba(255,255,255,.92); color: var(--ink); font-size: 11px; font-weight: 600; padding: 5px 9px; border-radius: 999px; }
 .pin-meta { padding: 8px 4px 0; }
 .pin-title { font-size: 14px; font-weight: 600; line-height: 1.3; }
 .pin-why { font-size: 12px; color: var(--muted); margin-top: 3px; line-height: 1.35; }
-.pin-quick { display: flex; gap: 6px; margin-top: 6px; }
-.pin-quick button { flex: 1; border: 0; border-radius: 999px; background: var(--soft); font-size: 12px; font-weight: 600; padding: 7px 4px; cursor: pointer; color: var(--ink); }
-.pin-quick button.try { background: var(--accent); color: #fff; }
-.pin-quick button.done { outline: 2px solid var(--ink); }
-@media (hover: hover) and (min-width: 800px) { .pin-quick { display: none; } }
-@media (hover: none), (max-width: 799px) { .pin-overlay { display: none; } }
+.pin-save { position: absolute; right: 10px; bottom: 10px; width: 40px; height: 40px; border-radius: 50%; border: 0; background: rgba(255,255,255,.94); color: var(--ink); display: grid; place-items: center; cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,.15); }
+.pin-save.on { background: var(--accent); color: #fff; cursor: default; }
+.pin-head { display: flex; align-items: flex-start; gap: 4px; }
+.pin-head .pin-title { flex: 1; min-width: 0; }
+.pin-more { border: 0; background: none; color: var(--muted); padding: 2px; margin: -2px -4px 0 0; cursor: pointer; border-radius: 999px; flex-shrink: 0; }
+.pin-more:hover { background: var(--soft); color: var(--ink); }
+.pin-meta { position: relative; }
+.pin-menu { position: absolute; right: 0; top: 26px; z-index: 5; background: #fff; border-radius: 12px; box-shadow: 0 6px 24px rgba(0,0,0,.16); padding: 6px; display: flex; flex-direction: column; min-width: 150px; }
+.pin-menu button { border: 0; background: none; text-align: left; padding: 9px 10px; border-radius: 8px; font: inherit; font-size: 14px; cursor: pointer; color: var(--ink); }
+.pin-menu button:hover { background: var(--soft); }
 
 /* closeup (detail) */
 .closeup { display: grid; grid-template-columns: 1fr; border-radius: 32px; overflow: hidden; box-shadow: 0 1px 20px rgba(0,0,0,.1); background: #fff; }
@@ -412,8 +410,8 @@ th, td { text-align: left; padding: 10px 6px; border-bottom: 1px solid var(--lin
 
 .passport { border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; margin-bottom: 14px; display: grid; gap: 8px; }
 .passport-stamps { display: flex; flex-wrap: wrap; gap: 5px; }
-.stamp { width: 22px; height: 22px; border-radius: 50%; border: 2px dashed var(--soft-2); display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; }
-.stamp.on { border: 2px solid var(--good); background: var(--good); color: #fff; }
+.pstamp { width: 22px; height: 22px; border-radius: 50%; border: 2px dashed var(--soft-2); display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; }
+.pstamp.on { border: 2px solid var(--good); background: var(--good); color: #fff; }
 .cuisine-rail { display: flex; gap: 12px; overflow-x: auto; scrollbar-width: none; padding: 2px 2px 10px; }
 .cuisine { border: 0; background: none; padding: 0; cursor: pointer; display: grid; justify-items: center; gap: 6px; flex: 0 0 76px; font-size: 12px; font-weight: 600; text-align: center; color: var(--ink); }
 .cuisine img { width: 68px; height: 68px; border-radius: 50%; object-fit: cover; border: 3px solid #fff; box-shadow: 0 0 0 2px var(--soft-2); }
@@ -1196,3 +1194,30 @@ h3 { font-size: 15px; }
 .cbig-link { display: flex; justify-content: space-between; align-items: center; gap: 12px; border-radius: var(--radius-lg); background: var(--cream); padding: 14px 18px; margin: 14px 0; }
 .ev-thumb { flex: 0 0 auto; width: 120px; height: 80px; object-fit: cover; border-radius: 12px; background: var(--soft); margin-left: auto; }
 @media (max-width: 600px) { .ev-thumb { width: 84px; height: 64px; } }
+/* Section circles, Instagram-stories style (StoryRow) */
+.stories { display: flex; gap: 14px; overflow-x: auto; scrollbar-width: none; padding: 4px 4px 14px; margin: 0 0 6px; }
+.stories::-webkit-scrollbar { display: none; }
+.story { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 72px; flex-shrink: 0; text-align: center; }
+.story-ring { width: 68px; height: 68px; border-radius: 50%; padding: 3px; background: linear-gradient(135deg, #C5DC58, #164A3A); display: block; }
+.story-ring img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; border: 2px solid #fff; display: block; }
+.story-label { font-size: 12px; line-height: 1.2; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 76px; }
+.story.on .story-label { font-weight: 600; }
+.story.on .story-ring { background: var(--ink); }
+@media (min-width: 800px) { .stories { gap: 20px; } .story { width: 84px; } .story-ring { width: 76px; height: 76px; } }
+
+/* Life Board: first-visit picks (BoardStarter) and Journey tab */
+.bstarter { margin: 6px 0 24px; }
+.bstarter-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin: 4px 4px 14px; flex-wrap: wrap; }
+.bstarter-head h2 { margin: 0 0 4px; font-size: 18px; }
+.bstarter-head p { margin: 0; font-size: 14px; }
+.bstarter-count { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; }
+.bstarter-count i { width: 26px; height: 6px; border-radius: 999px; background: var(--soft); display: block; }
+.bstarter-count i.on { background: var(--accent); }
+.bstarter-count span { margin-left: 4px; }
+.journey-head.embedded { margin-top: 4px; }
+.journey-head.embedded h2 { font-size: 22px; margin: 0 0 4px; }
+.jtodo { background: var(--soft); border-radius: 16px; padding: 12px 14px; margin: 4px 0 18px; }
+.jtodo b { display: block; margin-bottom: 8px; font-size: 14px; }
+/* An empty board keeps its header short, so the first picks show on the first screen. */
+.bhero.compact { min-height: 0; }
+@media (max-width: 799px) { .bhero.compact .bhero-body { padding-top: 20px; } }
