@@ -89,3 +89,22 @@ explore, get qualified, break in, your chosen type, level up. Plans and goals ar
 (supabase/007_plans_goals.sql: career_plans, life_goals), private to the user, included in data export and
 deleted with the account. Until 007 is applied online, plans stay on the device and goals show a "switching on
 soon" note instead of failing. Plans made on a device before this move to the account automatically.
+
+## 20. Trust basics, landing page and pilot survey (Dec 20, 2026, Brenden's request)
+- **18+ only.** Signup asks for date of birth plus a checkbox for the Terms and Privacy Policy. The date is checked on
+  the server and never stored; we keep only "confirmed 18+ at" and which terms version was accepted (user_trust).
+- **Privacy Policy (/privacy) and Terms (/terms)** are plain-language drafts marked "not yet reviewed by a lawyer".
+  Written for PIPEDA and Ontario law. Contact email and operator name come from CONTACT_EMAIL / OPERATOR_NAME.
+- **Email confirmation is a nudge, not a wall:** a banner on Home until confirmed (only once email is switched on), so
+  nobody is locked out during the pilot. Accounts that existed before migration 009 count as confirmed.
+- **Password reset:** one-time link, 60 minutes, only a SHA-256 hash stored, max 3 links an hour, same answer whether
+  or not the email has an account, signs out all other sessions. Links use APP_URL / the Vercel production address,
+  never the request Host header.
+- **Email provider:** free tier only. Brevo (300/day, no domain needed) recommended; Resend supported if a domain is
+  bought later. Without a key, the app works and simply doesn't send. One module, lib/email.ts, shared with reminders.
+- **Pilot survey:** "How would you feel if you could no longer use Lively?" (the standard product/market fit question,
+  40% "very disappointed" is the usual bar), usefulness 1-5, and "has it helped you try something new?", plus two
+  optional comments. Asked on Home after 3 days or a first logged first, then monthly; "Later" snoozes it a week;
+  always available at /feedback (linked from Settings). Admin Analytics shows totals per tester's latest answer and
+  comments without names. Included in data export and deleted with the account.
+- **Landing page** at / for logged-out visitors: how it works, what you'll find (live counts), privacy promises, footer.

@@ -11,7 +11,13 @@ const LINKS = [
   { href: "/map", label: "Map", icon: "map" },
   { href: "/board", label: "Life Board", icon: "board" },
 ];
-const DESKTOP_ONLY = [{ href: "/events", label: "What's on" }, { href: "/careers", label: "Careers" }, { href: "/journey", label: "Journey" }];
+// Signed-out visitors: the pages anyone can browse.
+const GUEST_LINKS = [
+  { href: "/discover", label: "Explore", icon: "search" },
+  { href: "/events", label: "What's on", icon: "calendar" },
+  { href: "/guide", label: "Guide", icon: "spark" },
+];
+const DESKTOP_ONLY = [{ href: "/events", label: "What's on" }, { href: "/guide", label: "Guide" }, { href: "/careers", label: "Careers" }, { href: "/journey", label: "Journey" }];
 
 function Search() {
   const router = useRouter();
@@ -31,7 +37,7 @@ function Search() {
   );
 }
 
-export default function Nav({ admin, name = "", immersive }: { admin?: boolean; name?: string; immersive?: boolean }) {
+export default function Nav({ admin, name = "", immersive, guest }: { admin?: boolean; name?: string; immersive?: boolean; guest?: boolean }) {
   const path = usePathname();
   const active = (h: string) => (path.startsWith(h) ? "active" : "");
   const onProfile = /^\/(u\/|profile|settings)/.test(path) ? "active" : "";
@@ -43,15 +49,19 @@ export default function Nav({ admin, name = "", immersive }: { admin?: boolean; 
           <img src="/brand/lively-logo.png" alt="" className="full" />
         </Link>
         <nav className="top-links">
-          {[...LINKS, ...DESKTOP_ONLY].map((l) => <Link key={l.href} href={l.href} className={active(l.href)}>{l.label}</Link>)}
+          {(guest ? GUEST_LINKS : [...LINKS, ...DESKTOP_ONLY]).map((l) => <Link key={l.href} href={l.href} className={active(l.href)}>{l.label}</Link>)}
           {admin && <Link href="/admin" className={active("/admin")}>Admin</Link>}
         </nav>
         <Suspense fallback={<div className="search" />}><Search /></Suspense>
-        <Link href="/profile" className="icon-btn" aria-label="Your profile"><span className="avatar">{name.slice(0, 1).toUpperCase() || "?"}</span></Link>
+        {guest
+          ? <div className="row" style={{ gap: 6, flexWrap: "nowrap" }}><Link href="/login" className="btn sm">Log in</Link><Link href="/signup" className="btn primary sm">Sign up</Link></div>
+          : <Link href="/profile" className="icon-btn" aria-label="Your profile"><span className="avatar">{name.slice(0, 1).toUpperCase() || "?"}</span></Link>}
       </header>
       <nav className={`bottomnav ${immersive ? "dark" : ""}`}>
-        {LINKS.map((l) => <Link key={l.href} href={l.href} className={active(l.href)} aria-label={l.label}><Icon name={l.icon} size={26} /></Link>)}
-        {admin
+        {(guest ? GUEST_LINKS : LINKS).map((l) => <Link key={l.href} href={l.href} className={active(l.href)} aria-label={l.label}><Icon name={l.icon} size={26} /></Link>)}
+        {guest
+          ? <Link href="/signup" aria-label="Sign up"><Icon name="user" size={26} /></Link>
+          : admin
           ? <Link href="/admin" className={active("/admin")} aria-label="Admin"><Icon name="tools" size={24} /></Link>
           : <Link href="/profile" className={onProfile} aria-label="Profile"><Icon name="user" size={26} /></Link>}
       </nav>

@@ -5,12 +5,20 @@ import { unsplash } from "@/lib/photos";
 import Nav from "@/components/Nav";
 import Img from "@/components/Img";
 import PinGrid from "@/components/PinGrid";
+import PlanButton from "@/components/PlanButton";
 import HeroCarousel from "@/components/HeroCarousel";
 import { CAREERS } from "@/lib/careers/data";
 import { requirePageUser } from "@/lib/session";
+import { trustStatus } from "@/lib/trust";
+import { surveyStatus } from "@/lib/survey";
+import VerifyEmailBanner from "@/components/VerifyEmailBanner";
+import PilotSurveyPrompt from "@/components/PilotSurvey";
 import { getActivity, getFeed, listBoard, listReflections } from "@/lib/services";
 import { BOARD_STATE_LABELS } from "@/lib/types";
 import type { Recommendation } from "@/lib/recommend";
+import { listEvents, todayInLondon, type CityEventView } from "@/lib/cityEvents";
+import { dateLabel, weekendRange } from "@/components/events/format";
+import Icon from "@/components/Icon";
 
 export const dynamic = "force-dynamic";
 
@@ -27,11 +35,29 @@ export default async function Home() {
   const notHero = feed.filter((r) => !heroes.includes(r));
   const tonight = notHero.filter((r) => /evening|night|hour|min/i.test(r.activity.timeText) && !/full day|weekend|saturday|several|week\b/i.test(r.activity.timeText)).slice(0, 8);
   const weekend = notHero.filter((r) => !tonight.includes(r) && /full day|half day|weekend|saturday|sunday|afternoon|morning/i.test(r.activity.timeText)).slice(0, 8);
-  const used = new Set([...heroes, ...tonight, ...weekend].map((r) => r?.activity.id));
+  // "Your first of the week": one pick that stays the same all week, so there's time to plan it.
+  const onBoard = new Set(board.map((b) => b.activityId));
+  const week = weekKey();
+  const weeklyPool = feed.filter((r) => !onBoard.has(r.activity.id) && !heroes.includes(r) && r.slot !== "surprise").slice(0, 12);
+  const weekly = weeklyPool.length ? weeklyPool[hash(u.id + week) % weeklyPool.length] : undefined;
+  // "Try this next": after you've tried something, ideas that build on it.
+  const lastTried = board.filter((b) => (b.state === "tried" || b.state === "ongoing") && b.activityId).sort((x, y) => (y.updatedAt ?? "").localeCompare(x.updatedAt ?? ""))[0];
+  const triedActivity = lastTried?.activityId ? await getActivity(lastTried.activityId, u.id) : null;
+  const next = triedActivity
+    ? feed.filter((r) => r.activity.id !== triedActivity.id && !onBoard.has(r.activity.id) && r !== weekly && (r.activity.category === triedActivity.category || r.activity.tags.some((t) => triedActivity.tags.includes(t)))).slice(0, 8)
+    : [];
+  const used = new Set([...heroes, ...tonight, ...weekend, ...next, weekly].map((r) => r?.activity.id));
   const rest = feed.filter((r) => !used.has(r.activity.id));
   const plans = await Promise.all(board.filter((b) => b.state === "planning" || b.state === "want_to_try").slice(0, 8).map(async (b) => ({ ...b, activity: b.activityId ? await getActivity(b.activityId, u.id) : null })));
   const tried = (await listReflections(u.id)).length;
-  const hour = new Date().getHours();
+  // Real dated events for this weekend, from What's on.
+  const [wkFrom, wkTo] = weekendRange(todayInLondon());
+  const thisWeekend = (await listEvents(u.id, { from: wkFrom, to: wkTo, limit: 60 }).catch(() => [] as CityEventView[]))
+    .filter((e) => e.kind !== "promotion")
+    .slice(0, 6);
+  // The server runs on UTC; greet in London time.
+  const hour = Number(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto", hour: "numeric", hourCycle: "h23" }).format(new Date()));
+  const [trust, survey] = await Promise.all([trustStatus(u.id), surveyStatus(u.id)]);
   const hello = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
 
   return (
@@ -41,6 +67,9 @@ export default async function Home() {
         <h1>{hello}, {u.name}</h1>
         <p className="muted" style={{ margin: 0 }}>{tried ? `${tried} first${tried > 1 ? "s" : ""} logged so far. ` : ""}What will you try for the first time this week?</p>
       </div>
+
+      {trust.available && trust.emailConfigured && !trust.emailVerified && u.role !== "admin" && <VerifyEmailBanner email={u.email} />}
+      {survey.due && <PilotSurveyPrompt />}
 
       {surprise && (
         <HeroCarousel
@@ -54,13 +83,38 @@ export default async function Home() {
         />
       )}
 
+      <Link href="/guide" className="guide-cta">
+        <Icon name="spark" size={22} />
+        <span><b>Not sure what you want?</b><span className="muted small"> Answer a few questions and get three real things to try, or a plan for your weekend.</span></span>
+      </Link>
+
+      {thisWeekend.length > 0 && (
+        <>
+          <div className="row between"><h2 className="section-title">This weekend in London</h2><Link href="/events?when=weekend" className="btn sm">See all</Link></div>
+          <ul className="ev-list" style={{ marginBottom: 18 }}>
+            {thisWeekend.map((e) => (
+              <li key={e.id}>
+                <Link href={`/events/${e.id}`} className="ev-row">
+                  <div className="ev-date"><b>{new Date(`${e.startsOn}T12:00:00`).getDate()}</b><span>{new Date(`${e.startsOn}T12:00:00`).toLocaleDateString("en-CA", { month: "short" })}</span></div>
+                  <div className="ev-main">
+                    <b className="ellipsis">{e.title}</b>
+                    <span className="muted small ellipsis">{[dateLabel(e.startsOn, e.endsOn), e.timeText, e.venue, e.priceText].filter(Boolean).join(" · ")}</span>
+                  </div>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
       <div className="hub-row">
         {[
           { href: "/food", label: "Food guide", sub: "870+ places to eat · recipes", photo: "1517248135467-4c7edcad34c4" },
           { href: "/travel", label: "Travel", sub: "Day trips · Florida · Mexico", photo: "1665618980645-ca9cd5e68508" },
-          { href: "/gym", label: "Gym & sports", sub: "Workouts · gyms · teams · fishing", photo: "1741478551868-a17b1644228d" },
+          { href: "/gym", label: "Gym & sports", sub: "Classes · workouts · teams", photo: "1741478551868-a17b1644228d" },
           { href: "/style", label: "Style", sub: "Thrift · vintage · brands", photo: "1520006403909-838d6b92c22e" },
           { href: "/careers", label: "Careers", sub: `${CAREERS.length} jobs · how to get in`, photo: "1505373877841-8d25f7d46678" },
+          { href: "/events", label: "What's on", sub: "Concerts · comedy · markets · classes", photo: "1501281668745-f7f57925c3b4" },
           { href: "/map", label: "Map", sub: "What's near you", photo: "1517935706615-2717063c2225" },
         ].map((h) => (
           <Link key={h.href} href={h.href} className="hub-tile" style={{ backgroundImage: `linear-gradient(180deg,rgba(0,0,0,.05),rgba(0,0,0,.65)),url(${unsplash(h.photo, 500, 0.75)})` }}>
@@ -69,6 +123,20 @@ export default async function Home() {
           </Link>
         ))}
       </div>
+
+      {weekly && (
+        <section className="weekly-first">
+          <Link href={`/activity/${weekly.activity.id}`} className="weekly-photo"><Img media={weekly.activity.media} alt={weekly.activity.title} /></Link>
+          <div className="weekly-body">
+            <span className="guide-kicker" style={{ color: "var(--accent)" }}>Your first of the week</span>
+            <Link href={`/activity/${weekly.activity.id}`}><h2 style={{ margin: 0 }}>{weekly.activity.title}</h2></Link>
+            <p className="muted small" style={{ margin: 0 }}>{[weekly.activity.costText, weekly.activity.timeText].filter(Boolean).join(" · ")}</p>
+            {weekly.reasons[0] && <p className="small" style={{ margin: 0 }}>{weekly.reasons[0]}</p>}
+            <PlanButton activityId={weekly.activity.id} label="Plan it for this week" />
+            <p className="muted small" style={{ margin: 0 }}>A new pick every Monday.</p>
+          </div>
+        </section>
+      )}
 
       {plans.length > 0 && (
         <>
@@ -88,8 +156,9 @@ export default async function Home() {
         </>
       )}
 
+      {triedActivity && <Shelf title={`You tried ${triedActivity.title}. Try this next`} recs={next} />}
       <Shelf title="Ideas for tonight" recs={tonight} />
-      <Shelf title="For this weekend" recs={weekend} />
+      <Shelf title="Ideas for the weekend" recs={weekend} />
 
       <h2 className="section-title">More ideas for you</h2>
       <PinGrid recs={rest} />
@@ -113,6 +182,19 @@ function Shelf({ title, recs }: { title: string; recs: Recommendation[] }) {
       </div>
     </>
   );
+}
+
+function hash(s: string) {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+
+/** The Monday of this week (YYYY-MM-DD), so the weekly pick changes every Monday. */
+function weekKey() {
+  const d = new Date();
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  return d.toISOString().slice(0, 10);
 }
 
 function countdown(date: string) {

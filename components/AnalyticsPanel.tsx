@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { call } from "@/lib/client";
 import type { Analytics } from "@/lib/analytics";
+import type { SurveyResults } from "@/lib/survey";
 
 const SLOT_LABEL: Record<string, string> = { familiar: "Familiar (matches interests)", adjacent: "Adjacent (related to what they liked)", surprise: "Something different" };
 
@@ -20,6 +21,71 @@ const Stat = ({ v, l, hint }: { v: React.ReactNode; l: string; hint?: string }) 
     <span className="muted small">{l}</span>
   </div>
 );
+
+const MISS_COLOR: Record<string, string> = { very: "var(--accent)", somewhat: "#8fb04a", not: "var(--soft-2)" };
+
+function SurveySection({ s, days }: { s: SurveyResults; days: number }) {
+  if (!s.ready) {
+    return (
+      <>
+        <h3>Pilot survey: would they miss it?</h3>
+        <p className="muted">The survey isn't switched on in the database yet. Run <code>supabase/009_trust_survey.sql</code> once in the Supabase SQL editor.</p>
+      </>
+    );
+  }
+  const maxUse = Math.max(1, ...s.usefulness.map((u) => u.count));
+  return (
+    <>
+      <h3>Pilot survey: would they miss it?</h3>
+      <p className="muted small" style={{ margin: 0 }}>Each tester's latest answer in the last {days} days. Testers are asked after 3 days (or their first logged first), then monthly, and can answer any time from Settings.</p>
+      {s.responses === 0 ? <p className="muted">No answers yet.</p> : (
+        <>
+          <div className="stats">
+            <Stat v={s.responses} l="Testers answered" />
+            <Stat v={`${s.veryDisappointedPct}%`} l="Very disappointed without it" hint="The standard product/market fit test. 40% or more is a strong sign people would genuinely miss the product." />
+            <Stat v={`${s.avgUsefulness} / 5`} l="Average usefulness" />
+            <Stat v={`${s.tried.find((t) => t.id === "yes")?.pct ?? 0}%`} l="Say they tried something new" />
+          </div>
+          <div className="stack" style={{ gap: 6 }}>
+            {s.miss.map((m) => (
+              <div key={m.id} className="row" style={{ flexWrap: "nowrap" }}>
+                <span className="small" style={{ width: 210 }}>{m.label}</span>
+                <Bar value={m.count} max={s.responses} color={MISS_COLOR[m.id]} />
+                <b className="small" style={{ width: 70, textAlign: "right" }}>{m.count} ({m.pct}%)</b>
+              </div>
+            ))}
+          </div>
+          <table>
+            <thead><tr><th>Has Lively helped them try something new?</th><th>People</th></tr></thead>
+            <tbody>{s.tried.map((t) => <tr key={t.id}><td>{t.label}</td><td>{t.count} <span className="muted">({t.pct}%)</span></td></tr>)}</tbody>
+          </table>
+          <div className="row" style={{ alignItems: "flex-end", gap: 10, height: 90, flexWrap: "nowrap", maxWidth: 360 }}>
+            {s.usefulness.map((u) => (
+              <div key={u.value} title={`${u.value}: ${u.count}`} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}>
+                <span className="small muted">{u.count}</span>
+                <div style={{ width: "100%", maxWidth: 34, background: "var(--accent)", borderRadius: 6, height: Math.max(3, (u.count / maxUse) * 50) }} />
+                <span className="small muted">{u.value}</span>
+              </div>
+            ))}
+          </div>
+          <p className="muted small" style={{ margin: 0 }}>Usefulness, 1 (not useful) to 5 (extremely)</p>
+          <h3>What testers said (anonymous, newest first)</h3>
+          {s.comments.length === 0 ? <p className="muted">No comments yet.</p> : (
+            <div className="stack" style={{ gap: 8 }}>
+              {s.comments.map((c, i) => (
+                <div key={i} className="ev-note small">
+                  <div className="muted" style={{ marginBottom: 4 }}>{new Date(c.at).toLocaleDateString("en-CA", { month: "short", day: "numeric" })} · {s.miss.find((m) => m.id === c.miss)?.label}</div>
+                  {c.benefit && <div><b>Gets from it:</b> {c.benefit}</div>}
+                  {c.improve && <div><b>Would improve:</b> {c.improve}</div>}
+                </div>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+    </>
+  );
+}
 
 export default function AnalyticsPanel({ initial }: { initial: Analytics }) {
   const [data, setData] = useState(initial);
@@ -139,6 +205,8 @@ export default function AnalyticsPanel({ initial }: { initial: Analytics }) {
           ))}
         </div>
       )}
+      <SurveySection s={data.survey} days={data.days} />
+
       <p className="muted small" style={{ margin: 0 }}>Stored in our own database: no IP addresses, device details, locations or search text. Kept 180 days, deleted with the account, included in “Download my data”.</p>
     </div>
   );
