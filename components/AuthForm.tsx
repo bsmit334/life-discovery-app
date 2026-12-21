@@ -14,7 +14,10 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
     setError("");
     try {
       const r = await call<{ next: string }>(`/api/auth/${mode}`, form);
-      window.location.href = r.next;
+      // Come back to the page they were on (only same-site paths), unless they still need onboarding.
+      const back = new URLSearchParams(window.location.search).get("next") ?? "";
+      const safe = back.startsWith("/") && !back.startsWith("//") && r.next === "/home";
+      window.location.href = safe ? back : r.next;
     } catch (err) {
       setError((err as Error).message);
       setBusy(false);
@@ -25,7 +28,7 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
     <main style={{ minHeight: "100dvh", display: "flex", alignItems: "center", justifyContent: "center", padding: 16, background: "var(--soft)" }}>
       <div className="panel" style={{ width: "100%", maxWidth: 440, padding: "32px 28px" }}>
       <div className="center">
-        <div className="logo" style={{ margin: "0 auto 12px" }}>F</div>
+        <img src="/brand/lively-mark.png" alt="Lively" style={{ width: 48, height: 48, margin: "0 auto 12px", display: "block" }} />
         <h1>{mode === "signup" ? "Find your next first" : "Welcome back"}</h1>
       </div>
       <form onSubmit={submit} style={{ marginTop: 16 }}>

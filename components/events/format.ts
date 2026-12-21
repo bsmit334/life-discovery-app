@@ -9,6 +9,14 @@ export function addDays(day: string, n: number): string {
   d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().slice(0, 10);
 }
+/** Friday to Sunday of this weekend (from today on, if it's already the weekend). */
+export function weekendRange(today: string): [string, string] {
+  const dow = new Date(`${today}T12:00:00Z`).getUTCDay(); // 0 Sun .. 6 Sat
+  if (dow === 0) return [today, today];
+  if (dow === 6) return [today, addDays(today, 1)];
+  const fri = addDays(today, 5 - dow);
+  return [fri, addDays(fri, 2)];
+}
 export function monthLabel(day: string): string {
   return new Date(`${day}T12:00:00`).toLocaleDateString("en-CA", { month: "long", year: "numeric" });
 }
