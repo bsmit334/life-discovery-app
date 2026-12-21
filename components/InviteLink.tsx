@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { shareLink } from "@/lib/share";
 
 /** The private link for a plan or shared board. Anyone with it can see the name and join. */
 export default function InviteLink({ path, title }: { path: string; title: string }) {
@@ -8,14 +9,8 @@ export default function InviteLink({ path, title }: { path: string; title: strin
   useEffect(() => setOrigin(window.location.origin), []);
   const url = `${origin}${path}`;
   async function share() {
-    if (navigator.share) {
-      try {
-        return await navigator.share({ title, text: `${title} on Lively. Are you in?`, url });
-      } catch (e) {
-        if ((e as Error).name === "AbortError") return;
-      }
-    }
-    await navigator.clipboard?.writeText(url).catch(() => {});
+    // If neither sharing nor copying works, the link is already on screen to copy by hand.
+    if ((await shareLink(url, title, `${title} on Lively. Are you in?`)) !== "copied") return;
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   }

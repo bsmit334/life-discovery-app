@@ -9,6 +9,7 @@ import PostMedia, { SlideMedia, TrimmedVideo } from "./PostMedia";
 import PostMenu from "./PostMenu";
 import { sendEvent } from "./track";
 import { slidesOf } from "@/lib/postMedia";
+import { shareLink, shareMessage } from "@/lib/share";
 
 /** Full-screen vertical feed: swipe/scroll one post at a time; videos autoplay muted. */
 export default function Reels({ posts, meId }: { posts: PostView[]; meId: string }) {
@@ -74,7 +75,7 @@ export default function Reels({ posts, meId }: { posts: PostView[]; meId: string
 
   const flash = (m: string) => {
     setToast(m);
-    setTimeout(() => setToast(""), 1800);
+    setTimeout(() => setToast(""), m.startsWith("Copy this link") ? 8000 : 1800);
   };
   const patch = (id: string, p: Partial<PostView>) => setItems((xs) => xs.map((x) => (x.id === id ? { ...x, ...p } : x)));
 
@@ -97,15 +98,8 @@ export default function Reels({ posts, meId }: { posts: PostView[]; meId: string
   }
   async function share(p: PostView) {
     const url = `${location.origin}/p/${p.id}`;
-    try {
-      if (navigator.share) await navigator.share({ url, title: `@${p.author.username}` });
-      else {
-        await navigator.clipboard.writeText(url);
-        flash("Link copied");
-      }
-    } catch {
-      /* cancelled */
-    }
+    const msg = shareMessage(await shareLink(url, `@${p.author.username}`), url);
+    if (msg) flash(msg);
   }
 
   return (

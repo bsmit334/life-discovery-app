@@ -16,7 +16,7 @@ import VerifyEmailBanner from "@/components/VerifyEmailBanner";
 import PilotSurveyPrompt from "@/components/PilotSurvey";
 import { allPublished, getActivity, getFeed, listBoard, listReflections } from "@/lib/services";
 import { BOARD_STATE_LABELS } from "@/lib/types";
-import type { Recommendation } from "@/lib/recommend";
+import { toCard, type Recommendation } from "@/lib/recommend";
 import { listEvents, todayInLondon, type CityEventView } from "@/lib/cityEvents";
 import { dateLabel, weekendRange } from "@/components/events/format";
 import { eventPhoto } from "@/lib/eventPhoto";
@@ -37,8 +37,10 @@ export default async function Home() {
   const feed = await getFeed(u.id, city);
   const board = await listBoard(u.id);
   // Rotating banner: a few "something different" picks mixed with top matches.
-  const surprises = feed.filter((r) => r.slot === "surprise").slice(0, 3);
-  const top = feed.filter((r) => r.slot !== "surprise").slice(0, 3);
+  // The banner is big, so only real photos go in it: never a map tile or a plain colour tile.
+  const bannerPhoto = (r: Recommendation) => r.activity.media.kind !== "placeholder" && !r.activity.media.mapTile && !!(r.activity.media.url || r.activity.media.site);
+  const surprises = feed.filter((r) => r.slot === "surprise" && bannerPhoto(r)).slice(0, 3);
+  const top = feed.filter((r) => r.slot !== "surprise" && bannerPhoto(r)).slice(0, 3);
   const heroes = surprises.flatMap((s, k) => (top[k] ? [s, top[k]] : [s])).concat(top.slice(surprises.length)).slice(0, 6);
   const surprise = heroes[0];
   const notHero = feed.filter((r) => !heroes.includes(r));
@@ -47,7 +49,7 @@ export default async function Home() {
   // "Your first of the week": one pick that stays the same all week, so there's time to plan it.
   const onBoard = new Set(board.map((b) => b.activityId));
   const week = weekKey();
-  const weeklyPool = feed.filter((r) => !onBoard.has(r.activity.id) && !heroes.includes(r) && r.slot !== "surprise").slice(0, 12);
+  const weeklyPool = feed.filter((r) => !onBoard.has(r.activity.id) && !heroes.includes(r) && r.slot !== "surprise" && bannerPhoto(r)).slice(0, 12);
   const weekly = weeklyPool.length ? weeklyPool[hash(u.id + week) % weeklyPool.length] : undefined;
   // "Try this next": after you've tried something, ideas that build on it.
   const lastTried = board.filter((b) => (b.state === "tried" || b.state === "ongoing") && b.activityId).sort((x, y) => (y.updatedAt ?? "").localeCompare(x.updatedAt ?? ""))[0];
@@ -160,7 +162,7 @@ export default async function Home() {
       <Shelf title="Ideas for the weekend" recs={weekend} />
 
       <h2 className="section-title">More ideas for you</h2>
-      <PinGrid recs={rest} />
+      <PinGrid recs={rest.map(toCard)} />
     </main>
   );
 }

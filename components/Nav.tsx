@@ -38,6 +38,22 @@ function Bell({ active }: { active: string }) {
   );
 }
 
+/** Messages, with the number of chats that have something new. */
+function MessagesButton({ active }: { active: string }) {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    let live = true;
+    fetch("/api/messages/count").then((r) => (r.ok ? r.json() : { count: 0 })).then((j) => live && setN(j.count || 0)).catch(() => {});
+    return () => { live = false; };
+  }, []);
+  return (
+    <Link href="/messages" className={`icon-btn ${active}`} aria-label={n ? `Messages, ${n} new` : "Messages"} title="Messages">
+      <Icon name="chat" size={24} />
+      {n > 0 && <span className="bell-count">{n > 9 ? "9+" : n}</span>}
+    </Link>
+  );
+}
+
 function Search() {
   const router = useRouter();
   const params = useSearchParams();
@@ -76,6 +92,7 @@ export default function Nav({ admin, name = "", immersive, guest }: { admin?: bo
         <Suspense fallback={<div className="search" />}><Search /></Suspense>
         {!guest && <Link href="/new" className={`icon-btn ${active("/new")}`} aria-label="Create a post or reel" title="Create"><Icon name="create" size={24} /></Link>}
         {!guest && <Link href="/feed" className={`icon-btn ${active("/feed") || active("/friends")}`} aria-label="Following, going out and friends" title="Following"><Icon name="people" size={24} /></Link>}
+        {!guest && <MessagesButton active={active("/messages")} />}
         {!guest && <Bell active={active("/notifications")} />}
         {guest
           ? <div className="row" style={{ gap: 6, flexWrap: "nowrap" }}><Link href="/login" className="btn sm">Log in</Link><Link href="/signup" className="btn primary sm">Sign up</Link></div>

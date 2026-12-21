@@ -2,7 +2,7 @@ import Link from "next/link";
 import Nav from "@/components/Nav";
 import Icon from "@/components/Icon";
 import { CREDENTIAL_KINDS, credentialLibrary } from "@/lib/careers/data";
-import { requirePageUser } from "@/lib/session";
+import { pageViewer } from "@/lib/session";
 import { outHref, outRel } from "@/lib/affiliate";
 
 export const dynamic = "force-dynamic";
@@ -10,11 +10,12 @@ export const dynamic = "force-dynamic";
 const NEED = { required: "required", helpful: "helps", later: "later" } as const;
 
 export default async function Page() {
-  const u = await requirePageUser();
+  // Anyone can browse; saving or planning asks a signed-out visitor to sign up.
+  const { user: u } = await pageViewer();
   const lib = credentialLibrary();
   return (
     <main className="page">
-      <Nav admin={u.role === "admin"} name={u.name} />
+      <Nav admin={u?.role === "admin"} name={u?.name} guest={!u} />
       <div className="mid careers">
         <Link href="/careers" className="icon-btn" aria-label="Back to careers" style={{ marginBottom: 8 }}><Icon name="back" /></Link>
         <section className="chero">
