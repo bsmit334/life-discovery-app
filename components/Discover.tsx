@@ -7,10 +7,14 @@ import { CITIES, type CityId } from "@/lib/cities";
 import PinGrid from "./PinGrid";
 import StoryRow from "./StoryRow";
 import Avatar from "./Avatar";
+import { RatingBadge } from "./Stars";
+import Icon from "./Icon";
 import type { Recommendation } from "@/lib/recommend";
 import { CATEGORIES, CATEGORY_LABELS, type Category, type Profile } from "@/lib/types";
 
-export default function Discover({ recs, q, cat, accounts = [], city = "london" }: { recs: Recommendation[]; q: string; cat: Category | "all"; accounts?: (Profile & { followers: number })[]; city?: CityId }) {
+export interface TopRatedItem { id: string; title: string; photo?: string; sub: string; avg: number; count: number }
+
+export default function Discover({ recs, q, cat, accounts = [], city = "london", top = [] }: { recs: Recommendation[]; q: string; cat: Category | "all"; accounts?: (Profile & { followers: number })[]; city?: CityId; top?: TopRatedItem[] }) {
   const router = useRouter();
   const [near, setNear] = useState<{ lat: number; lng: number; label: string } | null>(null);
   const [radius, setRadius] = useState(10);
@@ -80,6 +84,30 @@ export default function Discover({ recs, q, cat, accounts = [], city = "london" 
           <span className="muted small">of {near.label}</span>
           {near.label !== "you" && <span className="muted small">(location off, so we used downtown)</span>}
         </div>
+      )}
+      {cat === "all" && !q && !near && (
+        <section className="top-rated">
+          <div className="row between" style={{ margin: "4px 4px 10px" }}>
+            <h2 className="section-title" style={{ margin: 0 }}>{top.length ? "Top rated by members" : "Know a great spot?"}</h2>
+            <Link href="/add" className="btn sm"><Icon name="plus" size={16} /> Add a place</Link>
+          </div>
+          {top.length > 0 ? (
+            <div className="place-row">
+              {top.map((t) => (
+                <Link key={t.id} href={`/activity/${t.id}#ratings`} className="place-chip">
+                  {t.photo ? <img src={t.photo} alt="" loading="lazy" /> : <span className="chip-fallback" />}
+                  <span>
+                    <b className="ellipsis">{t.title}</b>
+                    <RatingBadge avg={t.avg} count={t.count} size={12} />
+                    <span className="muted small ellipsis">{t.sub}</span>
+                  </span>
+                </Link>
+              ))}
+            </div>
+          ) : (
+            <p className="muted small" style={{ margin: "0 4px 14px" }}>Add places, activities and skills you love, and rate what you've tried with stars. The best rated show up here.</p>
+          )}
+        </section>
       )}
       {q && <p className="muted" style={{ margin: "4px 4px 14px" }}>{shown.length} result{shown.length === 1 ? "" : "s"} for “{q}” · <Link href="/discover" style={{ textDecoration: "underline" }}>clear</Link></p>}
       <PinGrid
