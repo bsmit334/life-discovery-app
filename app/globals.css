@@ -1297,6 +1297,22 @@ h3 { font-size: 15px; }
 /* An empty board keeps its header short, so the first picks show on the first screen. */
 .bhero.compact { min-height: 0; }
 @media (max-width: 799px) { .bhero.compact .bhero-body { padding-top: 20px; } }
+
+/* No matching photo yet: colour tile with the name (ideas, before their own photo is stored). */
+.fallback.tile-text { padding: 18px; box-sizing: border-box; text-align: left; align-items: flex-end; justify-content: flex-start; }
+.fallback.tile-text span { display: block; color: #fff; font-size: 20px; font-weight: 600; line-height: 1.2; letter-spacing: -0.01em; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.15); }
+.closeup-media .fallback.tile-text span { font-size: 34px; }
+
+/* Activity page: one save button (like the cards), small text actions underneath */
+.save-row { display: flex; gap: 8px; }
+.save-row .save-main { flex: 1; padding: 14px 12px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.save-row .save-main:disabled { opacity: 1; cursor: default; }
+.minor-actions { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.minor-actions button { background: none; border: 0; padding: 4px 0; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
+.minor-actions button:hover:not(:disabled) { color: var(--ink); text-decoration: underline; }
+.minor-actions button.on, .minor-actions button:disabled { color: var(--good, #164a3a); cursor: default; }
+.cta-box { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 16px; background: var(--soft); }
+.cta-box .btn { align-self: flex-start; }
 @media (max-width: 859px) { .ce-caption .ce-stage { height: min(70vw, 34vh); } }
 
 /* Side hustles hub */

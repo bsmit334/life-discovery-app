@@ -19,7 +19,7 @@ const PH = {
   thrift: "1582719188393-bb71ca45dbb9",
   coffee: "1495474472287-4d71bcdd2085",
   bar: "1470337458703-46ad1756a187",
-  gym: "1564769662533-4f00a87b4056",
+  gym: "1761839258420-5c3e2f2e2a74", // a gym workout (was a climbing photo)
 };
 
 const ADMIN = {

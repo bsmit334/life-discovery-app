@@ -7,6 +7,7 @@
 // How often surprises appear adapts to the person: if they engage with them, a few more;
 // if they skip them, a few fewer (always between 1 in 6 and 1 in 3).
 import type { Activity, BoardItem, Category, Feedback, FeedbackAction, Preferences } from "./types";
+import { specificTags } from "./tags";
 import { CATEGORY_LABELS } from "./types";
 
 export type Slot = "familiar" | "adjacent" | "surprise";
@@ -126,9 +127,9 @@ export function scoreActivity(a: Activity, prefs: Preferences, nowMs = Date.now(
   }
   if (prefs.social === "solo" && a.social === "social") fit -= 0.75;
   if (prefs.social === "social" && a.social === "solo") fit -= 0.75;
-  if (prefs.social !== "either" && (a.social === prefs.social || a.social === "either")) {
-    reasons.push(prefs.social === "solo" ? "Works solo" : "A good way to meet people");
-  }
+  // Only claim it's social (or solo-friendly) when the activity itself is.
+  if (prefs.social === "solo" && a.social !== "social") reasons.push("Works solo");
+  if (prefs.social === "social" && a.social === "social") reasons.push("A good way to meet people");
   if (prefs.time === "evening" && /full day|weekend/i.test(a.timeText)) fit -= 0.6;
 
   const ageDays = (nowMs - Date.parse(a.createdAt)) / 864e5;
@@ -186,10 +187,11 @@ export function buildFeed({ activities, prefs, feedback, board, impressions = {}
   for (const b of boardOrder) if (b.state === "tried") addSource(b.activityId, "Because you tried %s");
   for (const b of boardOrder) addSource(b.activityId, "Because you saved %s");
   for (const f of feedback) if (f.action !== "not_for_me") addSource(f.activityId, "Because you liked %s");
-  const sourceTags = new Set(sources.flatMap((s) => s.a.tags));
+  // Only specific tags link two things: "indoor" or "idea" would make anything "because you saved" anything.
+  const sourceTags = new Set(sources.flatMap((s) => specificTags(s.a.tags)));
   // Tags that show up in the categories someone picked, so we can suggest neighbours early on.
   const interestTags = new Map<string, Category>();
-  for (const a of activities) if (prefs.interests.includes(a.category)) for (const t of a.tags) if (!interestTags.has(t)) interestTags.set(t, a.category);
+  for (const a of activities) if (prefs.interests.includes(a.category)) for (const t of specificTags(a.tags)) if (!interestTags.has(t)) interestTags.set(t, a.category);
 
   const scored: Scored[] = activities
     .filter((a) => a.status === "published" && !rejected.has(a.id) && !onBoard.has(a.id))
@@ -210,7 +212,8 @@ export function buildFeed({ activities, prefs, feedback, board, impressions = {}
   const adjacentReason = (a: Activity): string | undefined => {
     const shared = a.tags.find((t) => sourceTags.has(t));
     if (shared) {
-      const src = sources.find((s) => s.a.tags.includes(shared))!;
+      // Prefer a saved thing from the same category, so the reason reads as a real connection.
+      const src = sources.find((s) => s.a.tags.includes(shared) && s.a.category === a.category) ?? sources.find((s) => s.a.tags.includes(shared))!;
       return src.why.replace("%s", `"${src.a.title}"`);
     }
     const t = a.tags.find((x) => interestTags.has(x));

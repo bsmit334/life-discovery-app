@@ -6,6 +6,7 @@ import { db, type Tx } from "./db";
 import { AppError } from "./errors";
 import type { Activity, Media } from "./types";
 import { fetchWikiPhotos, WIKI_TITLES } from "./wikiphotos";
+import { WRONG_STOCK_PHOTO } from "./stockFixes";
 import { isMapListing } from "./placeInfo";
 
 const STALE_DAYS = 30;
@@ -120,7 +121,7 @@ export function withSitePhoto(a: Activity, map: Map<string, string>): Activity {
   const wiki = credit ? map.get(a.id) : undefined;
   if (wiki && credit) return { ...a, media: { ...a.media, site: { image: wiki, label: credit.label, url: credit.url } } };
   const image = a.website ? map.get(a.id) : undefined;
-  if (!image || !a.website) return a.placeKind === "park" || isMapListing(a) ? withMapTile(a) : a;
+  if (!image || !a.website) return a.placeKind === "park" || isMapListing(a) || WRONG_STOCK_PHOTO.has(a.id) || a.id.startsWith("mst_") ? withMapTile(a) : a;
   const media: Media = { ...a.media, site: { image, label: siteLabel(a.website), url: a.website } };
   return { ...a, media };
 }
@@ -200,7 +201,11 @@ async function refreshWikiPhotos(only?: string[]) {
     [ids],
   );
   if (!due.length) return;
-  for (const p of await fetchWikiPhotos(due.map((r) => r.id as string))) {
+  // Wikimedia answers 40 titles per request; do up to 400 a run so the hobby ideas fill in quickly.
+  const dueIds = due.map((r) => r.id as string).slice(0, 400);
+  const found = [];
+  for (let i = 0; i < dueIds.length; i += 40) found.push(...(await fetchWikiPhotos(dueIds.slice(i, i + 40))));
+  for (const p of found) {
     await d.query(
       `insert into site_photos (activity_id, image, status, credit, credit_url, fetched_at) values ($1,$2,$3,$4,$5,now())
        on conflict (activity_id) do update set image = excluded.image, status = excluded.status, credit = excluded.credit, credit_url = excluded.credit_url, fetched_at = excluded.fetched_at`,
