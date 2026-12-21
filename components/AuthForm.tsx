@@ -3,8 +3,33 @@ import { useState } from "react";
 import Link from "next/link";
 import { call } from "@/lib/client";
 
-export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
-  const [form, setForm] = useState({ email: "", name: "", password: "" });
+export function AuthShell({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <main style={{ minHeight: "100dvh", display: "flex", alignItems: "center", justifyContent: "center", padding: 16, background: "var(--soft)" }}>
+      <div className="panel" style={{ width: "100%", maxWidth: 440, padding: "32px 28px" }}>
+        <div className="center">
+          <Link href="/" aria-label="Lively home">
+            <img src="/brand/lively-logo.png" alt="Lively" style={{ height: 44, width: "auto", margin: "0 auto 14px", display: "block" }} />
+          </Link>
+          <h1>{title}</h1>
+        </div>
+        {children}
+      </div>
+    </main>
+  );
+}
+
+const linkStyle = { fontWeight: 600, color: "var(--ink)" } as const;
+
+/** Latest birth date that is 18 today, for the date picker's max. */
+function adultMax() {
+  const d = new Date();
+  d.setFullYear(d.getFullYear() - 18);
+  return d.toISOString().slice(0, 10);
+}
+
+export default function AuthForm({ mode, notice }: { mode: "login" | "signup"; notice?: string }) {
+  const [form, setForm] = useState({ email: "", name: "", password: "", birthDate: "", acceptTerms: false });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -13,7 +38,8 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
     setBusy(true);
     setError("");
     try {
-      const r = await call<{ next: string }>(`/api/auth/${mode}`, form);
+      const data = mode === "signup" ? form : { email: form.email, password: form.password };
+      const r = await call<{ next: string }>(`/api/auth/${mode}`, data);
       // Come back to the page they were on (only same-site paths), unless they still need onboarding.
       const back = new URLSearchParams(window.location.search).get("next") ?? "";
       const safe = back.startsWith("/") && !back.startsWith("//") && r.next === "/home";
@@ -25,12 +51,8 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
   }
 
   return (
-    <main style={{ minHeight: "100dvh", display: "flex", alignItems: "center", justifyContent: "center", padding: 16, background: "var(--soft)" }}>
-      <div className="panel" style={{ width: "100%", maxWidth: 440, padding: "32px 28px" }}>
-      <div className="center">
-        <img src="/brand/lively-mark.png" alt="Lively" style={{ width: 48, height: 48, margin: "0 auto 12px", display: "block" }} />
-        <h1>{mode === "signup" ? "Find your next first" : "Welcome back"}</h1>
-      </div>
+    <AuthShell title={mode === "signup" ? "Find your next first" : "Welcome back"}>
+      {notice && <p className="notice" style={{ marginTop: 16 }}>{notice}</p>}
       <form onSubmit={submit} style={{ marginTop: 16 }}>
         {mode === "signup" && (
           <div className="field">
@@ -46,19 +68,38 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
           <label htmlFor="password">Password</label>
           <input id="password" type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} autoComplete={mode === "signup" ? "new-password" : "current-password"} />
           {mode === "signup" && <p className="muted small" style={{ marginTop: 6 }}>At least 8 characters.</p>}
+          {mode === "login" && (
+            <p className="small" style={{ marginTop: 8, textAlign: "right" }}>
+              <Link href="/forgot-password" style={linkStyle}>Forgot password?</Link>
+            </p>
+          )}
         </div>
+        {mode === "signup" && (
+          <>
+            <div className="field">
+              <label htmlFor="birthDate">Date of birth</label>
+              <input id="birthDate" type="date" max={adultMax()} min="1900-01-01" value={form.birthDate} onChange={(e) => setForm({ ...form, birthDate: e.target.value })} autoComplete="bday" />
+              <p className="muted small" style={{ marginTop: 6 }}>Lively is for adults 18 and over. We only use this to check your age and don't store it.</p>
+            </div>
+            <label className="cremote" style={{ alignItems: "flex-start", fontWeight: 400, marginTop: 16 }}>
+              <input type="checkbox" checked={form.acceptTerms} onChange={(e) => setForm({ ...form, acceptTerms: e.target.checked })} style={{ marginTop: 2, flexShrink: 0 }} />
+              <span className="small" style={{ fontSize: 13 }}>
+                I'm 18 or older and I agree to the <Link href="/terms" target="_blank" style={linkStyle}>Terms</Link> and <Link href="/privacy" target="_blank" style={linkStyle}>Privacy Policy</Link>.
+              </span>
+            </label>
+          </>
+        )}
         {error && <p className="error">{error}</p>}
         <button className="btn primary block" disabled={busy} style={{ marginTop: 20 }}>
           {mode === "signup" ? "Sign up" : "Log in"}
         </button>
       </form>
       <p className="muted small center" style={{ marginTop: 16 }}>
-        {mode === "signup" ? <>Already have an account? <Link href="/login" style={{ fontWeight: 600, color: "var(--ink)" }}>Log in</Link></> : <>New here? <Link href="/signup" style={{ fontWeight: 600, color: "var(--ink)" }}>Create an account</Link></>}
+        {mode === "signup" ? <>Already have an account? <Link href="/login" style={linkStyle}>Log in</Link></> : <>New here? <Link href="/signup" style={linkStyle}>Create an account</Link></>}
       </p>
       {mode === "signup" && (
-        <p className="muted small center">We only collect your name, email and the preferences you choose to share. You can export or delete everything from your profile.</p>
+        <p className="muted small center">We only collect your name, email and the preferences you choose to share. You can download or delete everything from Settings.</p>
       )}
-      </div>
-    </main>
+    </AuthShell>
   );
 }
