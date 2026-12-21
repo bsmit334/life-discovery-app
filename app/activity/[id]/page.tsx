@@ -11,6 +11,7 @@ import Icon from "@/components/Icon";
 import ActionBar from "@/components/ActionBar";
 import OutLink from "@/components/OutLink";
 import ReferralLinks from "@/components/ReferralLinks";
+import StarterKit from "@/components/StarterKit";
 import PinGrid from "@/components/PinGrid";
 import PlanButton from "@/components/PlanButton";
 import Avatar from "@/components/Avatar";
@@ -200,7 +201,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
             {(a.category === "travel" || trip || g?.kind === "bigtrip") && (
               <ReferralLinks src="trip" title="Plan the trip" queries={{ stays: trip ? `${trip.region}, Ontario` : a.location ?? placeName(a.title), tours: a.location ?? placeName(a.title) }} />
             )}
-            {(g?.kind === "skill" || g?.kind === "cert" || g?.kind === "business") && <ReferralLinks src="guide" title="Learn it online" queries={{ courses: a.title }} />}
+            {(g?.kind === "skill" || g?.kind === "cert" || g?.kind === "business") && <ReferralLinks src="guide" title="Learn it online" queries={{ courses: a.title, books: a.title }} />}
+            <StarterKit src="kit" item={a} />
             <div style={{ flex: 1 }} />
             <ActionBar activityId={a.id} onBoard={!!item} />
             {(a.category === "travel" || g?.kind === "team" || g?.kind === "recipe" || a.placeKind) && <PlanButton activityId={a.id} planDate={item?.planDate} label={g?.kind === "recipe" ? "Pick a night to cook it" : "Plan a date"} />}
