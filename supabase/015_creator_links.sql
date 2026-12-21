@@ -17,11 +17,14 @@ create table if not exists page_visits (
 );
 alter table page_visits enable row level security;
 grant select, insert, update, delete on page_visits to app_server;
-do $$ begin
-  if not exists (select 1 from pg_policies where tablename = 'page_visits' and policyname = 'app_server_all') then
-    create policy app_server_all on page_visits for all to app_server using (true) with check (true);
-  end if;
-  if not exists (select 1 from pg_policies where tablename = 'outbound_clicks' and policyname = 'app_server_all') then
-    create policy app_server_all on outbound_clicks for all to app_server using (true) with check (true);
-  end if;
+-- The website role needs a policy on every table with row level security. Migration 014's tables
+-- had none, so referral taps, payouts, switches and placements couldn't be saved; added here.
+do $$
+declare t text;
+begin
+  foreach t in array array['page_visits','outbound_clicks','app_flags','affiliate_payouts','placements','placement_stats','business_subscriptions'] loop
+    if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = t and policyname = 'app_server_all') then
+      execute format('create policy app_server_all on %I for all to app_server using (true) with check (true)', t);
+    end if;
+  end loop;
 end $$;
