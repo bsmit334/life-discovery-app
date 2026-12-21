@@ -25,21 +25,19 @@ export const WIKI_TITLES: Record<string, string> = {
   "ldn_grand-theatre": "Grand Theatre (London, Ontario)",
   ldn_aeolian: "Aeolian Hall (London, Ontario)",
   ldn_palace: "Palace Theatre (London, Ontario)",
-  "ldn_london-music-hall": "London Music Hall",
   "ldn_jet-museum": "Jet Aircraft Museum",
   ldn_radar: "Secrets of Radar Museum",
   ldn_archaeology: "Museum of Ontario Archaeology",
   ldn_banting: "Banting House",
   "ldn_eldon-house": "Eldon House",
   "ldn_pioneer-village": "Fanshawe Pioneer Village",
-  ldn_lpl: "London Public Library",
   ldn_cronyn: "Cronyn Observatory",
   "ldn_childrens-museum-adults": "100 Kellogg Lane",
   "ldn_london-knights": "Canada Life Place",
   "ldn_london-majors": "Labatt Memorial Park",
   "ldn_port-stanley": "Port Stanley, Ontario",
   "ldn_grand-bend": "Pinery Provincial Park",
-  ldn_stratford: "Stratford Festival",
+  ldn_stratford: "Festival Theatre (Stratford, Ontario)",
   ldn_komoka: "Komoka Provincial Park",
   // Toronto (places and day trips from Toronto)
   "tor_toronto-island": "Toronto Islands",
@@ -121,7 +119,9 @@ export async function fetchWikiPhotos(ids: string[]): Promise<WikiPhoto[]> {
   for (const n of [...(r.query.normalized ?? []), ...(r.query.redirects ?? [])]) alias.set(n.from, n.to);
   const resolve = (t: string) => { let x = t; for (let i = 0; i < 3 && alias.has(x); i++) x = alias.get(x)!; return x; };
   const fileOf = new Map<string, string>();
-  for (const p of Object.values(r.query.pages ?? {}) as { title: string; pageimage?: string }[]) if (p.pageimage) fileOf.set(p.title, p.pageimage);
+  // Logos and diagrams (usually .png/.svg) aren't photos of the place.
+  const isPhoto = (f: string) => /\.jpe?g$/i.test(f) && !/logo|map|plan|diagram|sign_?only/i.test(f);
+  for (const p of Object.values(r.query.pages ?? {}) as { title: string; pageimage?: string }[]) if (p.pageimage && isPhoto(p.pageimage)) fileOf.set(p.title, p.pageimage);
   // 2. The file on Commons: a 1280px copy, author and licence. Files only on English Wikipedia
   // (usually non-free) aren't on Commons, so they drop out here.
   const files = [...new Set([...fileOf.values()])];
