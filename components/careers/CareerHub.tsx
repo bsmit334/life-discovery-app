@@ -10,7 +10,7 @@ import { fieldPhoto } from "@/lib/careers/photos";
 
 type GuideLite = { id: string; kind: string; title: string; summary: string };
 
-export default function CareerHub({ guides = [] }: { guides?: GuideLite[] }) {
+export default function CareerHub({ guides = [], nocCount = 515 }: { guides?: GuideLite[]; nocCount?: number }) {
   const [styles, setStyles] = useState<Style[]>([]);
   const [route, setRoute] = useState<Route | "any">("any");
   const [remote, setRemote] = useState(false);
@@ -29,6 +29,11 @@ export default function CareerHub({ guides = [] }: { guides?: GuideLite[] }) {
         <h1>Find work that actually fits you</h1>
         <p>{CAREERS.length} careers across {FIELDS.length} fields, with the real Ontario route in: the courses, licences, certifications and a first step you can take this week.</p>
       </section>
+
+      <Link href="/careers/all" className="cbig-link">
+        <span><b>Every job in Canada, A to Z</b><br /><span className="muted small">All {nocCount} official occupations: search any job, see the training it takes, and find openings and people near you.</span></span>
+        <span className="btn sm primary">Browse all</span>
+      </Link>
 
       {ready && active.length > 0 && (
         <section>

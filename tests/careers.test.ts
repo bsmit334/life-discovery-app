@@ -96,3 +96,16 @@ describe("acting on a career", () => {
     expect(deadlinesFor(CAREERS.find((c) => c.id === "physician")!)[0].what).toMatch(/OMSAS/);
   });
 });
+
+import { OCCUPATIONS, guideNocs } from "@/lib/careers/catalog";
+describe("every occupation (NOC)", () => {
+  it("lists 500+ unique occupations and links guides only to real careers", () => {
+    expect(OCCUPATIONS.length).toBeGreaterThan(500);
+    expect(new Set(OCCUPATIONS.map((o) => o.code)).size).toBe(OCCUPATIONS.length);
+    for (const o of OCCUPATIONS) { expect(o.code).toMatch(/^\d{5}$/); expect(o.teer).toBeLessThanOrEqual(5); }
+    for (const [code, id] of Object.entries(guideNocs())) {
+      expect(OCCUPATIONS.some((o) => o.code === code), code).toBe(true);
+      expect(CAREERS.some((c) => c.id === id), id).toBe(true);
+    }
+  });
+});
