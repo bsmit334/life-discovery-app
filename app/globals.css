@@ -1356,6 +1356,46 @@ h3 { font-size: 15px; }
 .hs-fit h3 { font-size: 14px; font-weight: 600; margin: 0 0 6px; }
 @media (max-width: 640px) { .hs-fit { grid-template-columns: 1fr; gap: 8px; } }
 
+/* going out: "I'm going", Tonight / This weekend, Following feed, shared boards */
+.seg { display: flex; gap: 4px; background: var(--soft); border-radius: 999px; padding: 4px; align-self: center; max-width: 100%; overflow-x: auto; }
+.seg a { padding: 8px 14px; border-radius: 999px; font-size: 14px; font-weight: 600; color: var(--ink-2); white-space: nowrap; }
+.seg a.on { background: #fff; color: var(--ink); box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+.going { display: flex; flex-direction: column; gap: 8px; }
+.going-mine { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: var(--cream); border-radius: 12px; padding: 8px 12px; font-size: 14px; }
+.going-mine select { width: auto; padding: 6px 10px; font-size: 13px; border-radius: 999px; }
+.going-people { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+.going-person { display: inline-flex; align-items: center; gap: 6px; }
+.vis-options { display: grid; gap: 8px; margin-top: 6px; }
+.vis-option { text-align: left; border: 1.5px solid var(--soft-2); background: #fff; border-radius: 12px; padding: 10px 12px; display: grid; gap: 2px; cursor: pointer; color: var(--ink); font-size: 14px; }
+.vis-option.on { border-color: var(--accent); background: #f3f8f5; }
+.vis-option:disabled { opacity: .55; cursor: default; }
+.out-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
+.out-card { display: grid; grid-template-columns: 84px 1fr; gap: 12px; align-items: center; border: 1px solid var(--line); border-radius: 16px; padding: 8px; min-width: 0; }
+.out-card:hover { background: #fafafa; }
+.out-photo { width: 84px; height: 84px; border-radius: 12px; overflow: hidden; background: var(--soft); }
+.out-photo img, .out-photo .fallback { width: 100%; height: 100%; object-fit: cover; aspect-ratio: auto; font-size: 11px; }
+.out-body { display: grid; gap: 3px; min-width: 0; font-size: 14px; }
+.out-count { font-weight: 600; font-size: 13px; color: var(--accent); }
+.out-people { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.avatar-stack { display: inline-flex; }
+.avatar-stack > * { margin-left: -6px; border: 2px solid #fff; border-radius: 50%; }
+.avatar-stack > *:first-child { margin-left: 0; }
+.out-mine { display: flex; justify-content: space-between; gap: 10px; align-items: center; background: var(--cream); border-radius: 12px; padding: 10px 14px; font-size: 14px; }
+.feed-list { display: flex; flex-direction: column; }
+.feed-row { display: grid; grid-template-columns: 40px 1fr 52px; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.feed-text { min-width: 0; line-height: 1.35; }
+.feed-text a b { font-weight: 600; }
+.feed-text > a:not(:first-child) { font-weight: 600; }
+.feed-thumb { width: 52px; height: 52px; border-radius: 8px; overflow: hidden; background: var(--soft); display: block; }
+.feed-thumb img, .feed-thumb video, .feed-thumb .fallback { width: 100%; height: 100%; object-fit: cover; aspect-ratio: auto; font-size: 9px; }
+.feed-thumb-blank { display: block; width: 100%; height: 100%; }
+.profile-plans { display: flex; gap: 8px; align-items: center; overflow-x: auto; padding: 0 16px 10px; }
+.shared-collage { columns: 3 160px; column-gap: 6px; padding-top: 6px; }
+.shared-tile { position: relative; display: block; break-inside: avoid; margin-bottom: 6px; border-radius: 12px; overflow: hidden; background: var(--soft); }
+.shared-tile img, .shared-tile .fallback { width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: cover; font-size: 13px; }
+.shared-tile:nth-child(3n+2) img, .shared-tile:nth-child(3n+2) .fallback { aspect-ratio: 1; }
+.shared-cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 18px 8px 6px; background: linear-gradient(transparent, rgba(0,0,0,.6)); color: #fff; display: grid; font-size: 12px; }
+.shared-cap span { opacity: .85; }
 /* Member star ratings and recommendations */
 .stars { display: inline-flex; gap: 1px; vertical-align: -2px; }
 .star { position: relative; display: inline-block; color: #dcdcdc; line-height: 0; }

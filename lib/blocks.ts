@@ -1,0 +1,92 @@
+// Blocking and reporting accounts. Blocking is two-way invisible: neither of you sees the other's
+// profile, posts in Reels, plans, Life Board or activity, and any follows between you are removed.
+import { db, newId, now } from "./db";
+import { AppError, missingTable, notSwitchedOn } from "./errors";
+import { REPORT_KINDS } from "./reportKinds";
+import { toProfile } from "./repo";
+import type { Profile } from "./types";
+
+async function guard<T>(fn: () => Promise<T>, fallback?: T): Promise<T> {
+  try {
+    return await fn();
+  } catch (e) {
+    if (missingTable(e)) {
+      if (fallback !== undefined) return fallback;
+      throw notSwitchedOn();
+    }
+    throw e;
+  }
+}
+
+export async function blockState(viewerId: string, otherId: string): Promise<{ byMe: boolean; byThem: boolean }> {
+  return guard(async () => {
+    const rows = await (await db()).query(
+      "select blocker_id from user_blocks where (blocker_id = $1 and blocked_id = $2) or (blocker_id = $2 and blocked_id = $1)",
+      [viewerId, otherId],
+    );
+    return { byMe: rows.some((r) => r.blocker_id === viewerId), byThem: rows.some((r) => r.blocker_id === otherId) };
+  }, { byMe: false, byThem: false });
+}
+
+export async function isBlockedEitherWay(a: string, b: string) {
+  const s = await blockState(a, b);
+  return s.byMe || s.byThem;
+}
+
+async function userIdOf(username: string): Promise<string> {
+  const [u] = await (await db()).query("select id from users where username = $1", [username.toLowerCase().replace(/^@/, "")]);
+  if (!u) throw new AppError(404, "Account not found.");
+  return u.id;
+}
+
+export async function setBlock(userId: string, username: string, block: boolean) {
+  const other = await userIdOf(username);
+  if (other === userId) throw new AppError(400, "You can't block yourself.");
+  await guard(async () => {
+    const d = await db();
+    if (block) {
+      await d.transaction(async (tx) => {
+        await tx.query("insert into user_blocks (blocker_id, blocked_id) values ($1,$2) on conflict do nothing", [userId, other]);
+        await tx.query("delete from follows where (follower_id = $1 and followee_id = $2) or (follower_id = $2 and followee_id = $1)", [userId, other]);
+      });
+    } else await d.query("delete from user_blocks where blocker_id = $1 and blocked_id = $2", [userId, other]);
+  });
+  return { blocked: block };
+}
+
+export async function listBlocked(userId: string): Promise<Profile[]> {
+  return guard(async () => (await (await db()).query(
+    "select u.* from user_blocks b join users u on u.id = b.blocked_id where b.blocker_id = $1 order by b.created_at desc", [userId],
+  )).map(toProfile), []);
+}
+
+export async function reportUser(userId: string, username: string, input: { kind?: unknown; reason?: unknown }) {
+  const other = await userIdOf(username);
+  if (other === userId) throw new AppError(400, "You can't report yourself.");
+  const kind = typeof input.kind === "string" && input.kind in REPORT_KINDS ? input.kind : "other";
+  const reason = typeof input.reason === "string" ? input.reason.trim().slice(0, 1000) : "";
+  await guard(async () => (await db()).query(
+    "insert into user_reports (id, reporter_id, user_id, kind, reason, created_at) values ($1,$2,$3,$4,$5,$6)",
+    [newId("urp"), userId, other, kind, reason, now()],
+  ));
+  return { ok: true };
+}
+
+async function requireAdmin(adminId: string) {
+  const [r] = await (await db()).query("select role from users where id = $1", [adminId]);
+  if (r?.role !== "admin") throw new AppError(403, "Admins only.");
+}
+
+export async function adminUserReports(adminId: string) {
+  await requireAdmin(adminId);
+  return guard(async () => (await (await db()).query(
+    `select r.id, r.kind, r.reason, r.created_at, u.username, u.name, rp.username as reporter
+       from user_reports r join users u on u.id = r.user_id join users rp on rp.id = r.reporter_id
+      where r.status = 'open' order by r.created_at desc limit 100`,
+  )).map((r) => ({ id: r.id as string, kind: r.kind as string, reason: r.reason as string, username: r.username as string, name: r.name as string, reporter: r.reporter as string })), []);
+}
+
+export async function adminResolveUserReport(adminId: string, reportId: string) {
+  await requireAdmin(adminId);
+  await guard(async () => (await db()).query("update user_reports set status = 'resolved' where id = $1", [reportId]));
+}
