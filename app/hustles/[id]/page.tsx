@@ -10,6 +10,7 @@ import { guideFor } from "@/lib/guides";
 import { HUSTLES, RULES, activityId, groupById, hustleById, hustleRoadmap, localFor, planId } from "@/lib/hustles";
 import { outHref, outRel } from "@/lib/affiliate";
 import ReferralLinks from "@/components/ReferralLinks";
+import { HUSTLE_LIFE } from "@/lib/hustles/life";
 import StarterKit from "@/components/StarterKit";
 
 export const dynamic = "force-dynamic";
@@ -18,6 +19,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const u = await requirePageUser();
   const { id } = await params;
   const h = hustleById(id);
+  const life = h ? HUSTLE_LIFE[h.id] : undefined;
   if (!h) notFound();
   const city = await currentCity();
   const group = groupById(h.group);
@@ -53,6 +55,23 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
             {local.flatMap((l) => l.spots).filter((s, i, all) => all.findIndex((x) => x.name === s.name) === i).slice(0, 4).map((s) => <a key={s.name} className="chip" href={outHref(s.url, { src: "hustle" })} target="_blank" rel={outRel(s.url)}>{s.name}</a>)}
             <a className="chip" href="#local">All local spots</a>
           </nav>
+        )}
+
+        {life && (
+          <section className="cblock">
+            <h2>A normal week</h2>
+            <p>{life.week}</p>
+            <div className="hs-fit">
+              <div>
+                <h3>Good fit if you</h3>
+                <ul className="hs-list">{life.fit.map((f) => <li key={f}>{f}</li>)}</ul>
+              </div>
+              <div>
+                <h3>Maybe skip it if you</h3>
+                <ul className="hs-list">{life.skip.map((f) => <li key={f}>{f}</li>)}</ul>
+              </div>
+            </div>
+          </section>
         )}
 
         <section className="cblock try">
