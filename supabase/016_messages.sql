@@ -47,3 +47,4 @@ alter table conversations enable row level security;
 alter table messages enable row level security;
 alter table message_reports enable row level security;
 alter table message_settings enable row level security;
+grant select, insert, update, delete on conversations, messages, message_reports, message_settings to app_server;
