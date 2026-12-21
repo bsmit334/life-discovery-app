@@ -407,6 +407,7 @@ export async function exportMyData(userId: string) {
     reflections: (await q("reflections")).map(toReflection),
     reports: (await q("reports")).map(toReport),
     profile: { username: u.username, bio: u.bio, website: u.website, accountType: u.account_type, avatarUrl: u.avatar_url },
+    community: { school: u.community ?? null, club: u.community_note ?? "", inviteCode: u.invite_code ?? null, invitedBy: u.invited_by ?? null },
     posts: await q("posts"),
     following: (await d.query("select u.username from follows f join users u on u.id = f.followee_id where f.follower_id = $1", [userId])).map((r) => r.username),
     likedPosts: (await q("post_likes")).map((r) => r.post_id),

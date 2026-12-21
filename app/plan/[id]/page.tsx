@@ -5,6 +5,8 @@ import { userOrLogin } from "@/lib/joinLink";
 import { getPlan } from "@/lib/friends";
 import { getActivity } from "@/lib/services";
 import { AppError } from "@/lib/errors";
+import ShareLinkPanel from "@/components/ShareLinkPanel";
+import { myShareLink } from "@/lib/growth";
 
 export const dynamic = "force-dynamic";
 
@@ -22,6 +24,7 @@ export default async function Page({ params, searchParams }: Props) {
     if (e instanceof AppError && e.status === 503) off = true;
     else throw e;
   }
+  const shareLink = plan?.myStatus ? await myShareLink(u.id, "plan", plan.id) : null;
   const activity = plan?.activityId ? await getActivity(plan.activityId, u.id) : null;
   return (
     <main className="page">
@@ -29,7 +32,10 @@ export default async function Page({ params, searchParams }: Props) {
       <div className="narrow">
         <Link href="/friends" className="muted small">Back to friends and plans</Link>
         {plan ? (
-          <PlanView initial={plan} me={u.username} code={code} activity={activity ? { id: activity.id, title: activity.title, media: activity.media, costText: activity.costText, address: activity.address } : null} />
+          <>
+            <PlanView initial={plan} me={u.username} code={code} activity={activity ? { id: activity.id, title: activity.title, media: activity.media, costText: activity.costText, address: activity.address } : null} />
+            {plan.myStatus && <div style={{ marginTop: 12 }}><ShareLinkPanel kind="plan" id={plan.id} token={shareLink?.token} title={plan.title} /></div>}
+          </>
         ) : (
           <div className="panel center" style={{ marginTop: 16 }}>
             <h2>{off ? "Plans with friends aren't switched on yet" : "This plan isn't available"}</h2>

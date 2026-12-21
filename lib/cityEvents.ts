@@ -40,6 +40,11 @@ export interface CityEvent {
   submittedBy?: string;
   status: "published" | "hidden";
   createdAt: string;
+  /** A Lively First: hosted by Lively, with a cap on how many can say they're going. */
+  hosted?: boolean;
+  capacity?: number;
+  /** A Lively partner's event (card show, hockey game, market): labelled and shown in the partner row. */
+  partner?: string;
 }
 
 export interface CityEventView extends CityEvent {
@@ -59,6 +64,8 @@ export const toCityEvent = (r: Row): CityEvent => ({
   timeText: r.time_text, venue: r.venue, address: opt(r.address), lat: r.lat == null ? undefined : Number(r.lat), lng: r.lng == null ? undefined : Number(r.lng),
   url: opt(r.url), imageUrl: opt(r.image_url), imageCredit: opt(r.image_credit), priceText: r.price_text, source: r.source, sourceId: opt(r.source_id), externalId: opt(r.external_id),
   verification: r.verification, activityId: opt(r.activity_id), submittedBy: opt(r.submitted_by), status: r.status,
+  hosted: r.hosted ? true : undefined, capacity: r.capacity == null ? undefined : Number(r.capacity),
+  partner: r.partner && (!r.partner_until || String(day(r.partner_until)) >= todayInLondon()) ? String(r.partner) : undefined,
   createdAt: r.created_at instanceof Date ? r.created_at.toISOString() : String(r.created_at),
 });
 
@@ -256,8 +263,16 @@ export async function deleteOwnEvent(userId: string, eventId: string) {
 
 export async function setRsvp(userId: string, eventId: string, state: "going" | "interested" | null) {
   const d = await db();
-  const [e] = await d.query("select status from city_events where id = $1", [eventId]);
+  const [e] = await d.query("select * from city_events where id = $1", [eventId]);
   if (!e || e.status !== "published") throw new AppError(404, "That event isn't available.");
+  // Lively Firsts have a fixed number of spots.
+  if (state === "going" && e.hosted && e.capacity != null) {
+    const [c] = await d.query(
+      "select count(*) filter (where state = 'going')::int as going, bool_or(user_id = $2 and state = 'going') as mine from city_event_rsvps where event_id = $1",
+      [eventId, userId],
+    );
+    if (!c?.mine && (c?.going ?? 0) >= Number(e.capacity)) throw new AppError(409, "This one's full. Tap Interested and we'll keep you posted on the next one.");
+  }
   if (state === null) await d.query("delete from city_event_rsvps where user_id = $1 and event_id = $2", [userId, eventId]);
   else if (state === "going" || state === "interested")
     await d.query("insert into city_event_rsvps (user_id,event_id,state) values ($1,$2,$3) on conflict (user_id,event_id) do update set state = excluded.state", [userId, eventId, state]);
