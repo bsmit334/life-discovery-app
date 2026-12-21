@@ -1,3 +1,4 @@
+import { OCCUPATIONS } from "@/lib/careers/catalog";
 import Nav from "@/components/Nav";
 import CareerHub from "@/components/careers/CareerHub";
 import { CAREER_GUIDES } from "@/lib/guides/career";
@@ -11,7 +12,7 @@ export default async function Page() {
     <main className="page">
       <Nav admin={u.role === "admin"} name={u.name} />
       <div className="mid">
-        <CareerHub guides={CAREER_GUIDES.map((g) => ({ id: g.id, kind: g.kind, title: g.title, summary: g.summary }))} />
+        <CareerHub guides={CAREER_GUIDES.map((g) => ({ id: g.id, kind: g.kind, title: g.title, summary: g.summary }))} nocCount={OCCUPATIONS.length} />
       </div>
     </main>
   );
