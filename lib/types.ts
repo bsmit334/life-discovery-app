@@ -70,6 +70,9 @@ export interface Post {
   isDemo: boolean;
   createdAt: string;
   sponsored?: boolean; // "Paid partnership": the poster was paid or gifted something
+  format?: "post" | "reel";
+  aspect?: "1:1" | "4:5" | "16:9" | "9:16";
+  slides?: import("./postMedia").Slide[]; // every photo/video in order (empty on older posts)
 }
 
 export interface PostView extends Post {

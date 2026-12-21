@@ -6,6 +6,7 @@ import { citySql, DEFAULT_CITY, type CityId } from "./cities";
 import { db, newId, now, type Tx } from "./db";
 import { AppError, missingTable } from "./errors";
 import { notify } from "./notifications";
+import { cleanAspect, cleanFormat, cleanFraming, MAX_SLIDES, type Slide } from "./postMedia";
 import { REPORT_KINDS, type ReportKind } from "./reportKinds";
 export { REPORT_KINDS, type ReportKind };
 import { insertBoard, insertPost, toActivity, toBoard, toPost, toProfile } from "./repo";
@@ -219,11 +220,36 @@ export async function getPost(postId: string, viewerId: string): Promise<PostVie
   return v;
 }
 
-export async function createPost(userId: string, input: { path: string; caption?: string; activityId?: string; rightsConfirmed?: boolean; sponsored?: boolean }): Promise<Post> {
+export interface NewPostInput {
+  path: string;
+  caption?: string;
+  activityId?: string;
+  rightsConfirmed?: boolean;
+  sponsored?: boolean;
+  format?: string;
+  aspect?: string;
+  /** Every slide in order (the first must be `path`). Older clients send only `path`. */
+  slides?: { path: string; filter?: string; x?: number; y?: number; start?: number; end?: number }[];
+}
+
+export async function createPost(userId: string, input: NewPostInput): Promise<Post> {
   const path = String(input.path || "");
   if (!input.rightsConfirmed) throw new AppError(400, "Please confirm you made this (or have permission), including any music or audio.");
-  if (!ownsPath(userId, path)) throw new AppError(400, "Upload a photo or video first.");
-  if (!(await objectExists(path))) throw new AppError(400, "That file didn't finish uploading. Try again.");
+  const format = cleanFormat(input.format);
+  const raw = Array.isArray(input.slides) && input.slides.length ? input.slides : [{ path }];
+  if (raw.length > MAX_SLIDES) throw new AppError(400, `A post can have up to ${MAX_SLIDES} photos.`);
+  if (String(raw[0]?.path) !== path) throw new AppError(400, "Upload a photo or video first.");
+  const slides: Slide[] = [];
+  for (const r of raw) {
+    const p = String(r?.path || "");
+    if (!ownsPath(userId, p)) throw new AppError(400, "Upload a photo or video first.");
+    if (slides.some((x) => x.path === p)) continue;
+    const kind = kindOfPath(p);
+    slides.push({ kind, url: publicUrl(p), path: p, ...cleanFraming(r as Record<string, unknown>, kind) });
+  }
+  if (slides.length > 1 && slides.some((x) => x.kind === "video")) throw new AppError(400, "Share one video on its own, or up to 10 photos together.");
+  if (format === "reel" && slides[0].kind !== "video") throw new AppError(400, "Reels are videos. To share photos, choose Post.");
+  for (const x of slides) if (!(await objectExists(x.path!))) throw new AppError(400, "That file didn't finish uploading. Try again.");
   const d = await db();
   let activityId: string | undefined;
   if (input.activityId) {
@@ -231,13 +257,21 @@ export async function createPost(userId: string, input: { path: string; caption?
     activityId = a?.id;
   }
   const post: Post = {
-    id: newId("pst"), userId, mediaKind: kindOfPath(path), mediaUrl: publicUrl(path), storagePath: path,
+    id: newId("pst"), userId, mediaKind: slides[0].kind, mediaUrl: slides[0].url, storagePath: path,
     caption: String(input.caption || "").slice(0, 2200), activityId, archived: false, status: "published", isDemo: false, createdAt: now(),
   };
   await insertPost(d, post);
   // Creators (supabase/011): keep a record of the rights confirmation and label paid partnerships.
   post.sponsored = !!input.sponsored;
   await d.query("update posts set rights_confirmed_at = now(), sponsored = $2 where id = $1", [post.id, post.sponsored]).catch((e) => {
+    if (!missingTable(e)) throw e;
+  });
+  // Instagram-style posting (supabase/013): format, crop shape, carousel slides and framing.
+  post.format = format;
+  post.aspect = cleanAspect(input.aspect, format);
+  const framed = slides.length > 1 || slides.some((x) => Object.keys(x).length > 3);
+  post.slides = framed ? slides : undefined;
+  await d.query("update posts set format = $2, aspect = $3, slides = $4::jsonb where id = $1", [post.id, post.format, post.aspect, JSON.stringify(post.slides ?? [])]).catch((e) => {
     if (!missingTable(e)) throw e;
   });
   return post;
@@ -264,7 +298,8 @@ export async function deletePost(userId: string, postId: string) {
   const [row] = await d.query("select * from posts where id = $1", [postId]);
   if (!row || (row.user_id !== userId && !(await isAdmin(d, userId)))) throw new AppError(404, "Post not found.");
   await d.query("delete from posts where id = $1", [postId]);
-  if (row.storage_path) await removeObject(row.storage_path);
+  const paths = new Set<string>([row.storage_path, ...(Array.isArray(row.slides) ? row.slides.map((x: Slide) => x.path) : [])].filter(Boolean));
+  for (const p of paths) await removeObject(p);
 }
 
 export async function setLike(userId: string, postId: string, like: boolean) {

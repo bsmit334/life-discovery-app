@@ -74,11 +74,12 @@ export default function Nav({ admin, name = "", immersive, guest }: { admin?: bo
           {admin && <Link href="/admin" className={active("/admin")}>Admin</Link>}
         </nav>
         <Suspense fallback={<div className="search" />}><Search /></Suspense>
+        {!guest && <Link href="/new" className={`icon-btn ${active("/new")}`} aria-label="Create a post or reel" title="Create"><Icon name="create" size={24} /></Link>}
         {!guest && <Link href="/friends" className={`icon-btn ${active("/friends")}`} aria-label="Friends and plans"><Icon name="people" size={24} /></Link>}
         {!guest && <Bell active={active("/notifications")} />}
         {guest
           ? <div className="row" style={{ gap: 6, flexWrap: "nowrap" }}><Link href="/login" className="btn sm">Log in</Link><Link href="/signup" className="btn primary sm">Sign up</Link></div>
-          : <Link href="/profile" className="icon-btn" aria-label="Your profile"><span className="avatar">{name.slice(0, 1).toUpperCase() || "?"}</span></Link>}
+          : <Link href="/profile" className="icon-btn top-me" aria-label="Your profile"><span className="avatar">{name.slice(0, 1).toUpperCase() || "?"}</span></Link>}
       </header>
       <nav className={`bottomnav ${immersive ? "dark" : ""}`}>
         {(guest ? GUEST_LINKS : LINKS).map((l) => <Link key={l.href} href={l.href} className={active(l.href)} aria-label={l.label}><Icon name={l.icon} size={26} /></Link>)}

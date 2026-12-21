@@ -161,3 +161,17 @@ Boards stay private; sharing lives in the separate friends work.
   Overture for coordinates. Day trips from Toronto are in `lib/toronto/trips.ts` and include GO and VIA options.
 - **Events:** member posts made while browsing Toronto are Toronto events. A Toronto Ticketmaster source
   (`src_tor_ticketmaster`) runs when TICKETMASTER_API_KEY is set.
+
+## 24. Instagram-style posting (Dec 21, 2026, Brenden's request)
+Brenden asked for posting to work more like Instagram. The create flow at /new (the "+" in the top bar) now goes:
+choose Post or Reel, pick files (drag and drop works on desktop), Crop, Filters / Edit, then the caption screen with
+Add location, Paid partnership and the rights checkbox, and Share.
+- A post is up to 10 photos (a swipeable carousel) or one video, in Portrait 4:5, Square 1:1 or Landscape 16:9.
+  A reel is one video, always 9:16. Mixing a video with photos is refused, as before only your own uploads count.
+- Photos: the crop, zoom and filter are baked into a 1080 px JPEG in the browser before upload, so every screen
+  shows the same thing. Browsers without canvas filters (older Safari) save the filter as a setting instead.
+- Videos keep the original file (no re-encoding in the browser, which is slow and unreliable on phones). The framing,
+  filter and trim are saved with the post (posts.slides, supabase/013) and applied when it plays. The full file can
+  still be downloaded by someone determined; trim is for presentation, not for hiding footage.
+- Filters have our own names (Bright, Warm, Golden, Forest, Mono...), not Instagram's.
+- Guardrails unchanged: rights confirmation required, Paid partnership label, report and takedown.
