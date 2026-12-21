@@ -412,6 +412,7 @@ export async function exportMyData(userId: string) {
     journeyPhotos: Object.values((await listJourneyPhotos(userId)).photos).flat(),
     ...(await exportTogether(userId)),
     goingOut: await (await import("./going")).exportGoing(userId),
+    social: await (await import("./interact")).exportInteractions(userId),
     ratings: (await q("activity_ratings")).map((r) => ({ activityId: r.activity_id, stars: r.stars, text: r.text, at: r.updated_at })),
     added: (await d.query("select id, title, status, created_at from activities where submitted_by = $1 and business_id is null", [userId])),
     activityLog: await q("events").then((rows) => rows.map((r) => ({ type: r.type, activityId: r.activity_id, slot: r.slot, at: r.created_at }))).catch(() => []),
@@ -420,7 +421,8 @@ export async function exportMyData(userId: string) {
 
 export async function deleteMyAccount(userId: string) {
   let paths: string[] = [];
-  const extra = [...(await journeyPaths(userId)), ...ownUploadsIn((await getBoardStyle(userId)).style, userId)];
+  const storyFiles = await (await db()).query("select storage_path from stories where user_id = $1 and storage_path is not null", [userId]).then((r) => r.map((x) => x.storage_path as string)).catch(() => [] as string[]);
+  const extra = [...(await journeyPaths(userId)), ...ownUploadsIn((await getBoardStyle(userId)).style, userId), ...storyFiles];
   await (await db()).transaction(async (tx) => {
     const [u] = await tx.query("select role from users where id = $1", [userId]);
     if (!u) throw new AppError(404, "Not found.");

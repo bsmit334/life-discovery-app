@@ -67,11 +67,14 @@ export type NotifyKind =
   | "plan_invite" | "plan_rsvp" | "plan_change" | "board_invite" | "board_item" // friends
   | "plan_reminder" | "weekly_picks" // reminders
   | "claim" // business
-  | "post_hidden"; // creators
+  | "post_hidden" // creators
+  | "reaction" | "comment" | "tag" | "match" | "story" // social
+  | "recap"; // monthly recap
 
 const SETTING_FOR: Partial<Record<NotifyKind, keyof ReminderSettings>> = {
   plan_invite: "friendActivity", plan_rsvp: "friendActivity", plan_change: "friendActivity", board_invite: "friendActivity", board_item: "friendActivity",
   plan_reminder: "planReminders", weekly_picks: "weeklyPicks",
+  reaction: "friendActivity", comment: "friendActivity", tag: "friendActivity", match: "friendActivity", story: "friendActivity", recap: "weeklyPicks",
 };
 
 export interface Notification {
@@ -212,7 +215,8 @@ export async function remindersFor(userId: string, today = localDate()): Promise
       if (await notify(userId, { kind: "plan_reminder", title: `${when}: ${r.title}`, body: `${when}: ${r.title}. ${r.body} Have fun.`.replace(/\s+/g, " ").trim(), url: r.url, dedupe: r.key })) sent++;
     }
   }
-  const saturday = weekendFor(today);
+  // The Friday drop: one message for the weekend, on Friday (or Saturday if Friday was missed).
+  const saturday = weekday(today) >= 5 ? weekendFor(today) : null;
   if (settings.weeklyPicks && saturday) {
     const key = `weekly:${saturday}`;
     const exists = await d.query("select 1 from notifications where user_id = $1 and dedupe_key = $2", [userId, key]);
@@ -220,13 +224,46 @@ export async function remindersFor(userId: string, today = localDate()): Promise
     if (!exists.length && p?.onboarded) {
       const picks = (await getFeed(userId)).slice(0, 3).map((r) => r.activity.title);
       const events = await weekendEvents(saturday, 2);
-      if (picks.length) {
-        const body = `Three ideas for this weekend: ${listWords(picks)}.${events.length ? ` Also on in London: ${listWords(events.map((e) => e.title))}.` : ""} No pressure, just ideas.`;
-        if (await notify(userId, { kind: "weekly_picks", title: "Your weekend picks", body, url: "/weekend", dedupe: key })) sent++;
+      const social = await weekendSocial(userId, today);
+      if (picks.length || social.lines.length) {
+        const body = [
+          ...social.lines,
+          picks.length ? `Three ideas for this weekend: ${listWords(picks)}.` : "",
+          events.length ? `Also on in London: ${listWords(events.map((e) => e.title))}.` : "",
+          "No pressure, just ideas.",
+        ].filter(Boolean).join(" ");
+        if (await notify(userId, { kind: "weekly_picks", title: "Your weekend", body, url: social.friendsOut ? "/going?when=weekend" : "/weekend", dedupe: key })) sent++;
       }
     }
   }
+  // Early in a new month: last month's recap, if there's anything in it.
+  if (settings.weeklyPicks) {
+    const { recapNotice } = await import("./recap");
+    if (await recapNotice(userId, today)) sent++;
+  }
   return sent;
+}
+
+/** Friends heading out this weekend and friend matches, for the Friday drop. Names follow the usual privacy rules. */
+async function weekendSocial(userId: string, today: string): Promise<{ lines: string[]; friendsOut: boolean }> {
+  try {
+    const { goingOut, weekendNights } = await import("./going");
+    const { friendMatches } = await import("./matches");
+    const nights = weekendNights(today);
+    const spots = [...(await goingOut(userId, nights, "london")).spots, ...(await goingOut(userId, nights, "toronto")).spots].filter((s) => s.people.length);
+    const people = [...new Set(spots.flatMap((s) => s.people.map((p) => p.username)))];
+    const lines: string[] = [];
+    if (people.length) {
+      const names = people.length > 3 ? `${people.slice(0, 2).join(", ")} and ${people.length - 2} more friends` : listWords(people);
+      lines.push(`${names} ${people.length === 1 ? "is" : "are"} going out this weekend: ${listWords(spots.slice(0, 3).map((s) => s.title))}.`);
+    }
+    const [m] = await friendMatches(userId, 1);
+    if (m) lines.push(`You and ${m.friends[0].username} both want to try ${m.activity.title}. Make it a plan?`);
+    return { lines, friendsOut: people.length > 0 };
+  } catch (e) {
+    console.error("weekend social failed", e);
+    return { lines: [], friendsOut: false };
+  }
 }
 
 /** Daily cron: reminders for everyone who has signed in within the last 30 days. */

@@ -10,7 +10,7 @@ import PostMedia from "./PostMedia";
 import PostMenu from "./PostMenu";
 
 /** Single post page, laid out like an Instagram post. */
-export default function PostCard({ initial, meId, isFollowing }: { initial: PostView; meId: string; isFollowing: boolean }) {
+export default function PostCard({ initial, meId, isFollowing, children }: { initial: PostView; meId: string; isFollowing: boolean; children?: React.ReactNode }) {
   const router = useRouter();
   const [p, setP] = useState(initial);
   const [following, setFollowing] = useState(isFollowing);
@@ -70,6 +70,7 @@ export default function PostCard({ initial, meId, isFollowing }: { initial: Post
           <b className="small">{p.likes} like{p.likes === 1 ? "" : "s"}</b>
           <div className="muted small">{timeAgo(p.createdAt)}</div>
         </div>
+        {children}
       </div>
       {menu && (
         <PostMenu post={p} mine={mine} onClose={() => setMenu(false)} onDone={(m, removed, patch) => {

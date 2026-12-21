@@ -225,6 +225,7 @@ export async function getPost(postId: string, viewerId: string): Promise<PostVie
   const v = toView(row);
   if (v.userId === viewerId) return v;
   if (v.archived) return null;
+  if (viewerId !== "guest" && (await isBlockedEitherWay(viewerId, v.userId))) return null;
   if (v.status !== "published" && !(await isAdmin(d, viewerId))) return null;
   return v;
 }

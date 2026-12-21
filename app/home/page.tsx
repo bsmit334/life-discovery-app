@@ -21,6 +21,12 @@ import { listEvents, todayInLondon, type CityEventView } from "@/lib/cityEvents"
 import { dateLabel, weekendRange } from "@/components/events/format";
 import { eventPhoto } from "@/lib/eventPhoto";
 import { withFeatured } from "@/lib/placements";
+import StoriesBar from "@/components/StoriesBar";
+import FriendMatches from "@/components/FriendMatches";
+import { storyRings } from "@/lib/stories";
+import { friendMatches } from "@/lib/matches";
+import { getOwnProfile } from "@/lib/social";
+import { storageMode } from "@/lib/storage";
 
 export const dynamic = "force-dynamic";
 
@@ -65,17 +71,22 @@ export default async function Home() {
   const weekendCards = thisWeekend.map((e) => ({ e, photo: eventPhoto(e, places, shown) })).sort((x, y) => Number(x.photo.generic) - Number(y.photo.generic));
   // The server runs on UTC; greet in London time.
   const hour = Number(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto", hour: "numeric", hourCycle: "h23" }).format(new Date()));
-  const [trust, survey] = await Promise.all([trustStatus(u.id), surveyStatus(u.id)]);
+  const [trust, survey, stories, matches, me] = await Promise.all([trustStatus(u.id), surveyStatus(u.id), storyRings(u.id), friendMatches(u.id, 8), getOwnProfile(u.id)]);
   const hello = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
 
   return (
     <main className="page">
       <Nav admin={u.role === "admin"} name={u.name} />
+      {stories.available && <StoriesBar initial={stories.rings} me={me} uploads={storageMode() !== "off"} />}
       <StoryRow />
       <div style={{ margin: "4px 4px 16px" }}>
         <h1>{hello}, {u.name}</h1>
-        <p className="muted" style={{ margin: 0 }}>{tried ? `${tried} first${tried > 1 ? "s" : ""} logged so far. ` : ""}What will you try for the first time this week?</p>
+        <p className="muted" style={{ margin: 0 }}>
+          {tried ? `${tried} first${tried > 1 ? "s" : ""} logged so far. ` : ""}What will you try for the first time this week?{" "}
+          <Link href="/recap" className="linkish">Your month</Link>
+        </p>
       </div>
+      {matches.length > 0 && <div style={{ margin: "0 4px 18px" }}><FriendMatches matches={matches} /></div>}
 
       {trust.available && trust.emailConfigured && !trust.emailVerified && u.role !== "admin" && <VerifyEmailBanner email={u.email} />}
       {survey.due && <PilotSurveyPrompt />}
