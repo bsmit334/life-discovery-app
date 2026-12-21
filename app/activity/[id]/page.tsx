@@ -36,7 +36,8 @@ import { mapsSearch } from "@/lib/eateries";
 import { webSearchUrl } from "@/lib/placeInfo";
 
 import { GENERIC_TAGS } from "@/lib/tags";
-import { ideaExtras } from "@/lib/ideas";
+import { demoExtras, ideaExtras } from "@/lib/ideas";
+import { localizeActivity, localizeGuide, localLinks } from "@/lib/localize";
 import { tripMeta } from "@/lib/trips";
 import { fmtKm } from "@/lib/geo";
 import { unsplash } from "@/lib/photos";
@@ -64,8 +65,10 @@ type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ ref?: st
 /** Link previews show the place or idea's photo and name. */
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
-  const a = await getActivity(id).catch(() => null);
-  if (!a || a.status !== "published") return { title: "Lively" };
+  const found = await getActivity(id).catch(() => null);
+  if (!found || found.status !== "published") return { title: "Lively" };
+  const own = cityOfId(found.id);
+  const a = localizeActivity(found, own === "any" ? await currentCityId() : own);
   const description = a.summary.slice(0, 180);
   const image = `/api/og/activity/${encodeURIComponent(a.id)}`;
   return {
@@ -81,17 +84,19 @@ export default async function Page({ params, searchParams }: Props) {
   const { ref } = await searchParams;
   // Side hustle guides have their own page with a trackable roadmap.
   if (id.startsWith("gd_hustle-")) redirect(`/hustles/${id.slice("gd_hustle-".length)}`);
-  const a = await getActivity(id, viewer);
-  if (!a) notFound();
+  const found = await getActivity(id, viewer);
+  if (!found) notFound();
+  // A listing that belongs to a city shows that city's places; anything else uses the city being browsed.
+  const own = cityOfId(found.id);
+  const city = own === "any" ? await currentCityId() : own;
+  // Shared guides and ideas read for the city being browsed (no London college in Toronto).
+  const a = localizeActivity(found, city);
   if (u && a.status === "published") await recordView(u.id, a.id);
   const ua = (await headers()).get("user-agent");
   if (ref) after(() => recordRefView(ref, `activity:${a.id}`, u?.id ?? null, ua));
   // Look up the place's own website photo after the page is sent, so next time it shows.
   if (WIKI_TITLES[a.id] && !a.media.site) after(() => ensureWikiPhoto(a.id).catch(() => {}));
   else if (a.website && !a.media.site && !isMemberItem(a.id)) after(() => ensureSitePhoto(a).catch(() => {}));
-  // A listing that belongs to a city shows that city's places; anything else uses the city being browsed.
-  const own = cityOfId(a.id);
-  const city = own === "any" ? await currentCityId() : own;
   // "I'm going" fits somewhere you can turn up on a night: real places, bars and nights out.
   const goable = a.status === "published" && (!!a.address || !!a.placeKind || a.category === "nightlife");
   const [feed, board, posts, related, all, deals, managed, ratings, adder, going] = await Promise.all([
@@ -100,7 +105,8 @@ export default async function Page({ params, searchParams }: Props) {
   ]);
   const rec = feed.find((r) => r.activity.id === a.id);
   const item = board.find((b) => b.activityId === a.id);
-  const g = guideFor(a.id);
+  const guide = guideFor(a.id);
+  const g = guide && localizeGuide(guide, city);
   const trip = tripMeta(a.id);
   const places = placesFor(a, all, 8, CITIES[city].name);
   const isEatery = a.placeKind === "eatery";
@@ -109,18 +115,18 @@ export default async function Page({ params, searchParams }: Props) {
   const sameCat = feed.filter((r) => r.activity.id !== a.id && r.activity.category === a.category);
   const close = sameCat.filter((r) => r.activity.tags.some((t) => specific.includes(t)));
   const more = [...close, ...sameCat.filter((r) => !close.includes(r))].slice(0, 15);
-  const idea = ideaExtras(a.id);
+  const idea = ideaExtras(a.id) ?? demoExtras(a.id, CITIES[city].name as "London" | "Toronto");
   const shownRelated = related.filter((p) => !posts.some((q) => q.id === p.id));
   // Everything related, up top, so nobody has to scroll to find it.
   // Only accounts that posted about it or about the same kind of thing (not every "movement" post).
   const byId = new Map(all.map((x) => [x.id, x]));
   const relevant = shownRelated.filter((p) => { const o = p.activityId ? byId.get(p.activityId) : undefined; return !!o && o.category === a.category && o.tags.some((t) => specific.includes(t)); });
   const accounts = [...new Map([...posts, ...relevant].map((p) => [p.author.username, p.author])).values()].slice(0, 10);
-  const links = [
+  const links = localLinks(a.id, [
     ...(g?.links ?? []).map((l) => ({ label: l.label, url: l.url })),
     ...(!g && a.bookingUrl && !a.address ? [{ label: "Booking & details", url: a.bookingUrl }] : []),
     ...(idea?.links ?? []),
-  ].slice(0, 6);
+  ], city).slice(0, 6);
   const jumps = [
     a.status === "published" && { id: "ratings", label: ratings.count ? `Ratings (${ratings.count})` : "Rate it" },
     (posts.length > 0 || relevant.length > 0) && { id: "videos", label: "Videos & posts" },
@@ -143,7 +149,7 @@ export default async function Page({ params, searchParams }: Props) {
           <div className="closeup-body">
             <span className="muted small">
               {CATEGORY_LABELS[a.category]}
-              {a.isDemo ? " · Demo listing (fictional)" : a.permission === "listing" ? ` · Real place in ${CITIES[city].name}` : g ? ` · ${{ recipe: "Recipe", bigtrip: "Trip guide", skill: "Skill path", cert: "Certification", business: "Side business", workout: "Workout", team: "Local team", class: "Class guide", style: "Style guide", hobby: "Passion guide", hood: "Neighbourhood guide" }[g.kind]}` : ""}
+              {a.isDemo ? " · Idea" : a.permission === "listing" ? ` · Real place in ${CITIES[city].name}` : g ? ` · ${{ recipe: "Recipe", bigtrip: "Trip guide", skill: "Skill path", cert: "Certification", business: "Side business", workout: "Workout", team: "Local team", class: "Class guide", style: "Style guide", hobby: "Passion guide", hood: "Neighbourhood guide" }[g.kind]}` : ""}
               {a.status !== "published" ? ` · ${a.status}` : ""}
             </span>
             <h1 className="closeup-title">{a.title}</h1>
@@ -162,8 +168,10 @@ export default async function Page({ params, searchParams }: Props) {
             <RefCapture source={`activity:${a.id}`} />
             {idea && (
               <div className="cta-box">
-                <OutLink activityId={a.id} className="btn primary sm" href={idea.cta.url}>{idea.cta.label} ↗</OutLink>
-                <span className="muted small">{idea.cta.url.includes("/maps/") ? `Opens a map of places in ${CITIES[city].name}. Check reviews and book a beginner session.` : "A good place to start."}</span>
+                {idea.cta.url.startsWith("/")
+                  ? <Link className="btn primary sm" href={idea.cta.url}>{idea.cta.label}</Link>
+                  : <OutLink activityId={a.id} className="btn primary sm" href={idea.cta.url}>{idea.cta.label} ↗</OutLink>}
+                <span className="muted small">{idea.cta.url.includes("/maps/") ? `Opens a map of real places in ${CITIES[city].name}. Check reviews and book a beginner session.` : "A good place to start."}</span>
               </div>
             )}
             {deals.map((d) => (
@@ -252,7 +260,7 @@ export default async function Page({ params, searchParams }: Props) {
             {going && <GoingButton activityId={a.id} initial={going} nights={nightOptions()} signedIn={!!u} />}
             {(a.category === "travel" || g?.kind === "team" || g?.kind === "recipe" || a.placeKind) && <PlanButton activityId={a.id} planDate={item?.planDate} label={g?.kind === "recipe" ? "Pick a night to cook it" : "Plan a date"} />}
             {u && a.status === "published" && <Together activityId={a.id} title={a.title} />}
-            {a.isDemo && <p className="muted small" style={{ margin: 0 }}>Demo listing: prices, times and links are illustrative. Photo via Unsplash.</p>}
+            {a.isDemo && <p className="muted small" style={{ margin: 0 }}>An idea to try anywhere: prices and times are typical, not for one place. Photo via Unsplash.</p>}
             {a.address && !managed && <Link href={`/business?claim=${a.id}`} className="claim-link">Is this your business? Claim this listing</Link>}
             {a.permission === "listing" && <p className="muted small" style={{ margin: 0 }}>{a.media.site ? (a.media.site.url.includes("wikimedia.org") ? `Photo: ${a.media.site.label} (free licence).` : `Photo from ${a.media.site.label}, shown with credit. Businesses can ask us to remove it.`) : a.media.mapTile ? "Map of the spot until we have a real photo." : "Illustrative photo via Unsplash."} Location © OpenStreetMap contributors.</p>}
             {g && <p className="muted small" style={{ margin: 0 }}>{g.photoNote ?? "Photo via Unsplash."} Check official sites for current prices and rules.</p>}

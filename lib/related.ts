@@ -16,6 +16,15 @@ export interface PlaceLink { id: string; title: string; sub: string; photo?: str
 // Curated places, then venues and shops, then places to eat.
 const rank = (x: Activity) => (x.permission === "listing" && !/^tor_(osm|eat|gym|cls|sty)_/.test(x.id) ? 0 : x.placeKind === "eatery" ? 2 : 1);
 
+const WEAK_TAGS = new Set(["winter", "summer", "fitness", "volunteer", "volunteering", "community", "water", "nature", "science", "class", "classes", "art", "sports", "hands-on", "night-out", "events", "beginner", "outdoors", "meet-people", "learning", "creative", "history", "music", "games", "food", "friends", "skills", "course", "useful"]);
+// Ideas whose only tag match is a different activity (juggling and aerial are not theatre).
+const NO_PLACES = new Set(["juggling-poi-and-flow-arts", "aerial-silks-and-circus-arts", "polymer-clay-jewellery", "rock-climbing-outdoors", "magic-tricks-and-card-magic", "act_010", "ldn_fcssc"]);
+const RUN_TAGS = new Set(["running", "run", "parkrun", "trail", "trails", "jogging"]);
+const TRAIN_KINDS = new Set(["Gym", "YMCA", "CrossFit gym", "Campus rec centre"]);
+// Map data files arts centres and gymnastics clubs as "Rec centre": only fitness names count.
+const trainsHere = (x: Activity) => !/gymnastic|creative|\barts?\b|figure skating|curling|swim club|dance|ballet|soccer|basketball|hockey|volleyball/i.test(x.title)
+  && (TRAIN_KINDS.has(x.costText) || (/centre/i.test(x.costText) && /fitness|\bgym\b|athletic|wellness centre/i.test(x.title)));
+
 export function placesFor(a: Activity, all: Activity[], max = 8, cityName = "London"): { heading: string; places: PlaceLink[] } | null {
   const real = all.filter((x) => x.id !== a.id && x.lat != null && x.lng != null);
   const link = (x: Activity, d?: number): PlaceLink => ({ id: x.id, title: x.title, sub: [x.costText, x.address].filter(Boolean).join(" · "), photo: x.media.url, distance: d });
@@ -67,10 +76,23 @@ export function placesFor(a: Activity, all: Activity[], max = 8, cityName = "Lon
     return places.length ? { heading: `Where to go in ${cityName}`, places } : null;
   }
   // Workouts: gyms, pools and rec centres.
+  // At-home workouts need no place; mobility fits a yoga studio, group classes a class studio,
+  // and the rest a real gym (not an arena, a youth club or a velodrome).
   if (a.id.startsWith("gd_workout-") && !a.tags.includes("outdoors")) {
-    const places = real.filter((x) => x.placeKind === "gym" || x.tags.includes("climbing") || x.tags.includes("bouldering")).slice(0, max).map((x) => link(x));
-    return places.length ? { heading: `Places to train in ${cityName}`, places } : null;
+    if (a.tags.includes("home")) return null;
+    const fits = a.tags.includes("mobility") ? (x: Activity) => x.costText === "Yoga studio"
+      : a.tags.includes("classes") ? (x: Activity) => x.tags.includes("classes") || x.costText === "Spin & pilates" || x.costText === "CrossFit gym"
+      : trainsHere;
+    const places = real.filter((x) => x.placeKind === "gym" && !x.tags.includes("chain") && fits(x)).slice(0, max).map((x) => link(x));
+    return places.length ? { heading: a.tags.includes("mobility") ? `Yoga studios in ${cityName}` : `Places to train in ${cityName}`, places } : null;
   }
+  // Running plans: trails, paths and parkruns, not every "fitness" place.
+  if (a.id.startsWith("gd_workout-") && a.tags.includes("running")) {
+    const places = real.filter((x) => x.tags.some((t) => RUN_TAGS.has(t)) && !/climb|boulder|swim|fish/i.test(x.title)).slice(0, max).map((x) => link(x));
+    return places.length ? { heading: `Where to run in ${cityName}`, places } : null;
+  }
+  // Festivals are the place themselves; tag matches only found unrelated shops.
+  if (a.id.startsWith("fest_") || a.id.startsWith("tor_fest_")) return null;
   // Anything with a location: what's nearby (food first for games and trips, then other ideas).
   if (a.lat != null && a.lng != null) {
     const near = real.map((x) => ({ x, d: km(a as { lat: number; lng: number }, x as { lat: number; lng: number }) })).filter(({ d }) => d <= 2.5).sort((p, q) => p.d - q.d);
@@ -81,8 +103,13 @@ export function placesFor(a: Activity, all: Activity[], max = 8, cityName = "Lon
   }
   // Ideas without a place: real spots in the same category with matching tags.
   // Specific tags only: "outdoor" or "idea" put fishing spots on a bonsai page.
-  const mine = specificTags(a.tags);
-  const tagged = real.filter((x) => x.category === a.category && x.placeKind !== "eatery" && x.placeKind !== "gym" && x.tags.some((t) => mine.includes(t)));
+  // Broad themes ("winter", "volunteer", "science") linked ice fishing to skating rinks and
+  // genealogy to a museum, so they don't count here.
+  if (NO_PLACES.has(a.id.replace(/^(tor_)?idea_/, ""))) return null;
+  const mine = specificTags(a.tags).filter((t) => !WEAK_TAGS.has(t));
+  const mini = /mini/i.test(a.title);
+  const tagged = real.filter((x) => x.category === a.category && x.placeKind !== "eatery" && x.placeKind !== "gym" && x.tags.some((t) => mine.includes(t))
+    && (mini || x.costText !== "Mini golf"));
   const places = tagged.slice(0, max).map((x) => link(x));
   const heading = a.id.startsWith("gd_trip-") ? `Can't wait? Day trips from ${cityName}` : `Where to do this in ${cityName}`;
   return places.length ? { heading, places } : null;

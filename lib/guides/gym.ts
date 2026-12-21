@@ -10,6 +10,14 @@ type W = {
 };
 const SAFETY = "Warm up for 5–10 minutes first. Stop if anything hurts sharply. Not medical advice: check with a doctor or physio if you have an injury or condition.";
 
+// First steps that fit the kind of workout: a stretch routine isn't "log what you lifted".
+const STEPS = (tags: string[]): string[] =>
+  tags.includes("mobility") ? ["Pick a time: after work or before bed", "Do the routine once today, gently and with no pain", "Repeat daily for two weeks and notice what loosens up"]
+  : tags.includes("running") ? ["Pick three days a week and put them in your calendar", "Do run 1 this week, slower than you think", "Log each run so you can see the progress"]
+  : tags.includes("classes") ? ["Pick a class type below and book a beginner session", "Tell the instructor it's your first class", "Book your second class before you leave"]
+  : tags.includes("home") ? ["Clear a space the size of a yoga mat", "Do session 1 today, lighter than you think", "Tick off each session in your calendar"]
+  : ["Pick your training days and put them in your calendar", "Do session 1 this week, lighter than you think", "Log what you lifted so you can beat it next time"];
+
 function workout(w: W): Guide {
   return {
     id: `gd_workout-${w.id}`, kind: "workout", category: "movement", title: w.title, summary: w.summary, photos: [w.photo],
@@ -17,7 +25,7 @@ function workout(w: W): Guide {
     energy: w.energy ?? "high", social: w.social ?? "solo",
     facts: [["Level", w.level], ["How often", w.days], ["Session length", w.length], ["Equipment", w.equipment]],
     sections: [...w.plan.map((p) => ({ heading: p.heading, items: p.items })), { heading: "Coaching tips", items: [...w.tips, SAFETY] }],
-    links: [], steps: ["Pick your training days and put them in your calendar", "Do session 1 this week, lighter than you think", "Log what you lifted or ran so you can beat it next time"],
+    links: [], steps: STEPS(w.tags),
   };
 }
 
