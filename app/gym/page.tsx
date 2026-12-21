@@ -8,6 +8,7 @@ import GuideCards from "@/components/GuideCards";
 import { requirePageUser } from "@/lib/session";
 import { allPublished } from "@/lib/services";
 import { unsplash } from "@/lib/photos";
+import StoryRow from "@/components/StoryRow";
 
 export const dynamic = "force-dynamic";
 
@@ -40,6 +41,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
   return (
     <main className="page">
       <Nav admin={u.role === "admin"} name={u.name} />
+      <StoryRow current="/gym" />
       <section className="guide-hero" style={{ backgroundImage: `linear-gradient(180deg,rgba(0,0,0,.15),rgba(0,0,0,.65)),url(${unsplash("1741478551868-a17b1644228d", 1400, 0.4)})` }}>
         <div>
           <span className="guide-kicker">Gym & sports · {city.full}</span>

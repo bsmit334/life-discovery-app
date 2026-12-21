@@ -17,7 +17,7 @@ function PhotoView({ p, cover }: { p: JourneyPhoto; cover?: boolean }) {
 }
 
 /** Your journal of firsts: each entry with your rating, your note and your own photos and videos. */
-export default function Journey({ reflections, photos: initialPhotos, photosOn }: { reflections: Row[]; photos: Record<string, JourneyPhoto[]>; photosOn: boolean }) {
+export default function Journey({ reflections, photos: initialPhotos, photosOn, embedded }: { reflections: Row[]; photos: Record<string, JourneyPhoto[]>; photosOn: boolean; embedded?: boolean }) {
   const [logging, setLogging] = useState(false);
   const [title, setTitle] = useState("");
   const [card, setCard] = useState<Row | null>(null);
@@ -54,8 +54,8 @@ export default function Journey({ reflections, photos: initialPhotos, photosOn }
 
   return (
     <div className="journey">
-      <header className="journey-head">
-        <h1>My Journey</h1>
+      <header className={`journey-head ${embedded ? "embedded" : ""}`}>
+        {embedded ? <h2>My Journey</h2> : <h1>My Journey</h1>}
         <p>{reflections.length ? `${reflections.length} firsts logged · ${loved} you loved · ${total} photos` : "Things you've tried, what you thought, and the photos to prove it."}</p>
         <button className="btn primary" onClick={() => setLogging(true)}><Icon name="plus" size={18} /> Log something you did</button>
       </header>

@@ -7,6 +7,7 @@ import { requirePageUser } from "@/lib/session";
 import { allPublished, listBoard } from "@/lib/services";
 import { tripMeta } from "@/lib/trips";
 import { BIG_TRIPS } from "@/lib/guides/travel";
+import StoryRow from "@/components/StoryRow";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +27,7 @@ export default async function Page() {
   return (
     <main className="page">
       <Nav admin={u.role === "admin"} name={u.name} />
+      <StoryRow current="/travel" />
       <TravelGuide city={await currentCityId()} trips={trips} bigTrips={bigTrips} plans={plans} />
     </main>
   );

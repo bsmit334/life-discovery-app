@@ -12,6 +12,7 @@ import { after } from "next/server";
 import { sitePhotoMap, siteLabel, warmSitePhotos } from "@/lib/sitephoto";
 import { requirePageUser } from "@/lib/session";
 import { listBoard } from "@/lib/services";
+import StoryRow from "@/components/StoryRow";
 
 export const dynamic = "force-dynamic";
 
@@ -29,6 +30,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
     return (
       <main className="page">
         <Nav admin={u.role === "admin"} name={u.name} />
+        <StoryRow current="/food" />
         <section className="guide-hero" style={{ backgroundImage: `linear-gradient(180deg,rgba(0,0,0,.15),rgba(0,0,0,.65)),url(${unsplash("1543352632-5a4b24e4d2a6", 1400, 0.4)})` }}>
           <div>
             <span className="guide-kicker">Recipes</span>
@@ -66,6 +68,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
   return (
     <main className="page">
       <Nav admin={u.role === "admin"} name={u.name} />
+      <StoryRow current="/food" />
       {tabs}
       <FoodGuide city={city} places={places} saved={saved} tried={tried} cuisines={cuisines} />
     </main>

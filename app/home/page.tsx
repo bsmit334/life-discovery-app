@@ -3,13 +3,12 @@ import { CITIES } from "@/lib/cities";
 import { after } from "next/server";
 import { warmSitePhotos } from "@/lib/sitephoto";
 import Link from "next/link";
-import { unsplash } from "@/lib/photos";
 import Nav from "@/components/Nav";
 import Img from "@/components/Img";
 import PinGrid from "@/components/PinGrid";
 import PlanButton from "@/components/PlanButton";
 import HeroCarousel from "@/components/HeroCarousel";
-import { CAREERS } from "@/lib/careers/data";
+import StoryRow from "@/components/StoryRow";
 import { requirePageUser } from "@/lib/session";
 import { trustStatus } from "@/lib/trust";
 import { surveyStatus } from "@/lib/survey";
@@ -21,7 +20,6 @@ import type { Recommendation } from "@/lib/recommend";
 import { listEvents, todayInLondon, type CityEventView } from "@/lib/cityEvents";
 import { dateLabel, weekendRange } from "@/components/events/format";
 import { eventPhoto } from "@/lib/eventPhoto";
-import Icon from "@/components/Icon";
 
 export const dynamic = "force-dynamic";
 
@@ -71,7 +69,8 @@ export default async function Home() {
   return (
     <main className="page">
       <Nav admin={u.role === "admin"} name={u.name} />
-      <div style={{ margin: "8px 4px 20px" }}>
+      <StoryRow />
+      <div style={{ margin: "4px 4px 16px" }}>
         <h1>{hello}, {u.name}</h1>
         <p className="muted" style={{ margin: 0 }}>{tried ? `${tried} first${tried > 1 ? "s" : ""} logged so far. ` : ""}What will you try for the first time this week?</p>
       </div>
@@ -90,11 +89,6 @@ export default async function Home() {
           }))}
         />
       )}
-
-      <Link href="/guide" className="guide-cta">
-        <Icon name="spark" size={22} />
-        <span><b>Not sure what you want?</b><span className="muted small"> Answer a few questions and get three real things to try, or a plan for your weekend.</span></span>
-      </Link>
 
       {thisWeekend.length > 0 && (
         <>
@@ -115,23 +109,6 @@ export default async function Home() {
           </div>
         </>
       )}
-
-      <div className="hub-row">
-        {[
-          { href: "/food", label: "Food guide", sub: `${city === "toronto" ? "5,000+" : "870+"} places to eat · recipes`, photo: "1517248135467-4c7edcad34c4" },
-          { href: "/travel", label: "Travel", sub: "Day trips · Florida · Mexico", photo: "1665618980645-ca9cd5e68508" },
-          { href: "/gym", label: "Gym & sports", sub: "Classes · workouts · teams", photo: "1741478551868-a17b1644228d" },
-          { href: "/style", label: "Style", sub: "Thrift · vintage · brands", photo: "1520006403909-838d6b92c22e" },
-          { href: "/careers", label: "Careers", sub: `${CAREERS.length} jobs · how to get in`, photo: "1505373877841-8d25f7d46678" },
-          { href: "/events", label: "What's on", sub: "Concerts · comedy · markets · classes", photo: "1501281668745-f7f57925c3b4" },
-          { href: "/map", label: "Map", sub: "What's near you", photo: "1517935706615-2717063c2225" },
-        ].map((h) => (
-          <Link key={h.href} href={h.href} className="hub-tile" style={{ backgroundImage: `linear-gradient(180deg,rgba(0,0,0,.05),rgba(0,0,0,.65)),url(${unsplash(h.photo, 500, 0.75)})` }}>
-            <b>{h.label}</b>
-            <span>{h.sub}</span>
-          </Link>
-        ))}
-      </div>
 
       {weekly && (
         <section className="weekly-first">

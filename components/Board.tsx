@@ -17,7 +17,7 @@ import {
 const LOCAL_KEY = "lively.boardStyle";
 const STEPS: BoardState[] = ["curious", "want_to_try", "planning", "tried"];
 const done = (s: BoardState) => s === "tried" || s === "ongoing";
-type Tab = "board" | "moments" | "design";
+type Tab = "board" | "journey" | "design";
 type Picking = { kind: "item"; item: Item } | { kind: "cover" } | { kind: "draft" } | { kind: "bg" } | null;
 
 function themeVars(id: BoardThemeId): CSSProperties {
@@ -56,8 +56,13 @@ function Stamp({ date, small }: { date: string; small?: boolean }) {
 }
 
 export default function Board({
-  initial, name, style: savedStyle, styleSaved, reflections: initialReflections, journeyPhotos = {}, uploads, design,
+  initial, name, style: savedStyle, styleSaved, reflections: initialReflections, journeyPhotos = {}, uploads, design, journey, starter, initialTab = "board",
 }: {
+  /** Your Journey (things you've tried, with your own photos), shown as a tab of the board. */
+  journey?: ReactNode;
+  /** First-visit picks ("save 3 things to start your board"), shown while the board is nearly empty. */
+  starter?: ReactNode;
+  initialTab?: Tab;
   journeyPhotos?: Record<string, JourneyPhoto[]>;
   initial: Item[];
   name: string;
@@ -70,7 +75,7 @@ export default function Board({
   const [items, setItems] = useState(initial);
   const [style, setStyle] = useState(savedStyle);
   const [reflections, setReflections] = useState(initialReflections);
-  const [tab, setTab] = useState<Tab>("board");
+  const [tab, setTab] = useState<Tab>(initialTab);
   const [state, setState] = useState<BoardState | "all">("all");
   const [collection, setCollection] = useState<string | null>(null);
   const [arranging, setArranging] = useState(false);
@@ -234,7 +239,7 @@ export default function Board({
   return (
     <div className={`lboard theme-${style.theme} font-${style.font} ${dark ? "dark" : ""} ${style.bgColor || style.bgPhoto ? "custom-bg" : ""}`} style={vars}>
       {/* ---------- hero ---------- */}
-      <section className="bhero">
+      <section className={`bhero ${items.length === 0 ? "compact" : ""}`}>
         <div className="bhero-art">
           {coverUrl ? (
             <img src={coverUrl} alt="" referrerPolicy="no-referrer" />
@@ -272,7 +277,7 @@ export default function Board({
 
       {/* ---------- tabs ---------- */}
       <div className="btabs" role="tablist">
-        {([["board", "Board", items.length], ["moments", "Tried moments", moments.length], ["design", "Design your life", null]] as const).map(([id, label, n]) => (
+        {([["board", "Board", items.length], ["journey", "Journey", reflections.length], ["design", "Design your life", null]] as const).map(([id, label, n]) => (
           <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? "on" : ""} onClick={() => { setTab(id); setArranging(false); }}>
             {label}{n !== null && <span>{n}</span>}
           </button>
@@ -281,45 +286,20 @@ export default function Board({
 
       {tab === "design" && <div className="bdesign">{design}</div>}
 
-      {/* ---------- moments ---------- */}
-      {tab === "moments" && (
+      {/* ---------- journey (things you've tried) ---------- */}
+      {tab === "journey" && (
         <section>
-          <div className="bsection-head">
-            <h2>{moments.length ? `${moments.length} ${moments.length === 1 ? "first" : "firsts"} and counting` : "Your firsts will live here"}</h2>
-            <p>{moments.length ? "Every new thing you've tried, with what you thought of it." : "When you try something on your board, tap I tried it. It lands here with your rating and a note to look back on."}</p>
-          </div>
-          <div className="moments">
-            {moments.map((i) => {
-              const r = reflections.find((x) => x.boardItemId === i.id);
-              const own = r ? (journeyPhotos[r.id] ?? []) : [];
-              const first = own.find((p) => p.kind === "image") ?? own[0];
-              return (
-                <article key={i.id} className="moment">
-                  <button className="moment-photo" onClick={() => setEditing(i)} aria-label={i.title}>
-                    {first ? (first.kind === "video" ? <video className="tm" src={first.url} muted playsInline preload="metadata" /> : <img className="tm" src={first.url} alt="" loading="lazy" />) : <TileMedia i={i} photos={style.photos} large />}
-                    {own.length > 1 && <span className="moment-count"><Icon name="image" size={12} /> {own.length}</span>}
-                    <Stamp date={triedAt(i)} />
-                  </button>
-                  <div className="moment-body">
-                    <div className="moment-meta">{themeLabel(i.theme)} · {fmtDate(triedAt(i), { month: "long", day: "numeric", year: "numeric" })}</div>
-                    <h3>{i.title}</h3>
-                    {r ? (
-                      <>
-                        <div className="moment-rating" aria-label={`${r.enjoyment} of 5`}>
-                          {[1, 2, 3, 4, 5].map((n) => <span key={n} className={n <= r.enjoyment ? "on" : ""}><Icon name="star" size={15} /></span>)}
-                          {r.wouldDoAgain && <em>Would do again</em>}
-                        </div>
-                        {r.text && <blockquote>{r.text}</blockquote>}
-                        <Link href="/journey" className="moment-link">{own.length ? "See it on your Journey" : "Add your photos on your Journey"}</Link>
-                      </>
-                    ) : (
-                      <button className="btn small-btn" onClick={() => setReflecting(i)}>Add how it went</button>
-                    )}
-                  </div>
-                </article>
-              );
-            })}
-          </div>
+          {moments.some((i) => !reflections.some((r) => r.boardItemId === i.id)) && (
+            <div className="jtodo">
+              <b>How did these go?</b>
+              <div className="row">
+                {moments.filter((i) => !reflections.some((r) => r.boardItemId === i.id)).slice(0, 6).map((i) => (
+                  <button key={i.id} className="chip" onClick={() => setReflecting(i)}>{i.title}</button>
+                ))}
+              </div>
+            </div>
+          )}
+          {journey}
         </section>
       )}
 
@@ -380,7 +360,9 @@ export default function Board({
             </div>
           )}
 
-          {items.length === 0 && (
+          {starter && items.length < 3 && starter}
+
+          {items.length === 0 && !starter && (
             <div className="bempty">
               <h2>Start your board</h2>
               <p>Save anything that sparks something. A class, a trip, a place to eat, a goal. Your board fills up as you go, and it's only ever yours.</p>
@@ -585,7 +567,7 @@ export default function Board({
         <div className="modal-back" onClick={() => setReflecting(null)}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
             <h2>How did “{reflecting.title}” go?</h2>
-            <p className="muted small">Only you can see this. It goes on your Tried moments and helps us suggest better things next time.</p>
+            <p className="muted small">Only you can see this. It goes on your Journey and helps us suggest better things next time.</p>
             <ReflectionForm
               boardItemId={reflecting.id}
               onDone={() => {
@@ -611,9 +593,9 @@ export default function Board({
             <div className="celebrate-body">
               <span className="muted small">A new first</span>
               <h2>{celebrate.title}</h2>
-              <p className="muted">Added to your Tried moments. {triedCount > 1 ? `That's ${triedCount} things you've tried.` : "Your first of many."}</p>
+              <p className="muted">Added to your Journey. {triedCount > 1 ? `That's ${triedCount} things you've tried.` : "Your first of many."}</p>
               <div className="row" style={{ flexWrap: "nowrap" }}>
-                <button className="btn primary" style={{ flex: 1 }} onClick={() => { setCelebrate(null); setTab("moments"); }}>See my moments</button>
+                <button className="btn primary" style={{ flex: 1 }} onClick={() => { window.location.href = "/board?tab=journey"; }}>See my Journey</button>
                 <button className="btn" style={{ flex: 1 }} onClick={() => setCelebrate(null)}>Back to board</button>
               </div>
             </div>

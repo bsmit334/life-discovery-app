@@ -214,7 +214,8 @@ export function buildFeed({ activities, prefs, feedback, board, impressions = {}
       return src.why.replace("%s", `"${src.a.title}"`);
     }
     const t = a.tags.find((x) => interestTags.has(x));
-    if (t) return `Shares "${t.replace(/-/g, " ")}" with ${CATEGORY_LABELS[interestTags.get(t)!].toLowerCase()}, which you're into`;
+    // Plain words only: tags are internal labels (some come from imports), so never show them.
+    if (t) return `Because you're into ${CATEGORY_LABELS[interestTags.get(t)!].toLowerCase()}`;
     return undefined;
   };
 

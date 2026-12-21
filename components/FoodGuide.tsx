@@ -107,7 +107,7 @@ export default function FoodGuide({ places, saved: savedIds, tried: triedIds, cu
           <span className="muted small"> · {triedCuisines.size} of {cuisines.length} cuisines tried · {saved.size} spots saved</span>
         </div>
         <div className="passport-stamps">
-          {cuisines.map((c) => <span key={c.name} className={`stamp ${triedCuisines.has(c.name) ? "on" : ""}`} title={c.name}>{triedCuisines.has(c.name) ? "✓" : ""}</span>)}
+          {cuisines.map((c) => <span key={c.name} className={`pstamp ${triedCuisines.has(c.name) ? "on" : ""}`} title={c.name}>{triedCuisines.has(c.name) ? "✓" : ""}</span>)}
         </div>
         <span className="muted small">Mark a place as “Tried” on your Life Board to stamp its cuisine.</span>
       </div>

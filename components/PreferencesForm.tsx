@@ -32,7 +32,7 @@ export default function PreferencesForm({ initial, mode }: { initial: Preference
   async function finish() {
     setBusy(true);
     await call("/api/preferences", { ...p, onboarded: true });
-    if (mode === "onboarding") window.location.href = "/discover";
+    if (mode === "onboarding") window.location.href = "/board?welcome=1";
     else { setSaved(true); setBusy(false); }
   }
 
@@ -89,7 +89,7 @@ export default function PreferencesForm({ initial, mode }: { initial: Preference
         {step === 0 ? <button className="btn" onClick={finish} disabled={busy}>Skip for now</button> : <button className="btn" onClick={() => setStep(step - 1)}>Back</button>}
         {step < steps.length - 1
           ? <button className="btn dark" onClick={() => setStep(step + 1)}>Next</button>
-          : <button className="btn primary" disabled={busy} onClick={finish}>Show me ideas</button>}
+          : <button className="btn primary" disabled={busy} onClick={finish}>Start my Life Board</button>}
       </div>
     </div>
   );

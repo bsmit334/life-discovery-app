@@ -29,7 +29,7 @@ export default async function Page() {
         <EditProfile initial={await getOwnProfile(u.id)} uploads={storageMode() !== "off"} />
         <div className="row">
           <Link href="/board" className="btn">Life Board</Link>
-          <Link href="/journey" className="btn">Journey</Link>
+          <Link href="/board?tab=journey" className="btn">Journey</Link>
         </div>
         <h2 className="section-title center">Discover yourself</h2>
         <p className="muted center">Your feed uses these answers plus your Interested / Want to try / Not for me taps. It never locks you into a type: about 1 in 4 ideas is deliberately something different.</p>

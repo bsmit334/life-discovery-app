@@ -21,7 +21,7 @@ export function useFeedback() {
       if (action === "not_for_me") {
         setHidden((h) => new Set(h).add(id));
         flash("Got it. We'll show less like this");
-      } else if (action === "want_to_try") flash("Saved to Want to try on your Life Board");
+      } else if (action === "want_to_try") flash("Saved to your Life Board");
       else flash("Noted. More like this coming");
     } catch (e) {
       flash((e as Error).message);

@@ -10,6 +10,7 @@ import { warmSitePhotos } from "@/lib/sitephoto";
 import { unsplash } from "@/lib/photos";
 import { BRANDS } from "@/lib/guides/style";
 import type { Activity } from "@/lib/types";
+import StoryRow from "@/components/StoryRow";
 
 export const dynamic = "force-dynamic";
 
@@ -56,6 +57,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
   return (
     <main className="page">
       <Nav admin={u.role === "admin"} name={u.name} />
+      <StoryRow current="/style" />
       <section className="guide-hero" style={{ backgroundImage: `linear-gradient(180deg,rgba(0,0,0,.15),rgba(0,0,0,.65)),url(${unsplash("1445205170230-053b83016050", 1400, 0.4)})` }}>
         <div>
           <span className="guide-kicker">Style & fashion · {city.full}</span>

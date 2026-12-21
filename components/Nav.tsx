@@ -18,7 +18,9 @@ const GUEST_LINKS = [
   { href: "/events", label: "What's on", icon: "calendar" },
   { href: "/guide", label: "Guide", icon: "spark" },
 ];
-const DESKTOP_ONLY = [{ href: "/events", label: "What's on" }, { href: "/guide", label: "Guide" }, { href: "/careers", label: "Careers" }, { href: "/journey", label: "Journey" }];
+// The sections (What's on, Food, Travel, Gym, Style, Careers, Guide) live in the circles at the top of
+// Home and Explore, so phone and desktop share the same five links. Inside a section, Explore stays lit.
+const SECTION_PATHS = ["/events", "/food", "/travel", "/gym", "/style", "/careers", "/guide"];
 
 /** Bell with the number of unread notifications (plan invites, reminders, weekend picks). */
 function Bell({ active }: { active: string }) {
@@ -56,7 +58,8 @@ function Search() {
 
 export default function Nav({ admin, name = "", immersive, guest }: { admin?: boolean; name?: string; immersive?: boolean; guest?: boolean }) {
   const path = usePathname();
-  const active = (h: string) => (path.startsWith(h) ? "active" : "");
+  const inSection = SECTION_PATHS.some((p) => path.startsWith(p));
+  const active = (h: string) => (path.startsWith(h) || (h === "/discover" && inSection && !guest) ? "active" : "");
   const onProfile = /^\/(u\/|profile|settings)/.test(path) ? "active" : "";
   return (
     <>
@@ -67,7 +70,7 @@ export default function Nav({ admin, name = "", immersive, guest }: { admin?: bo
         </Link>
         <CitySwitcher />
         <nav className="top-links">
-          {(guest ? GUEST_LINKS : [...LINKS, ...DESKTOP_ONLY]).map((l) => <Link key={l.href} href={l.href} className={active(l.href)}>{l.label}</Link>)}
+          {(guest ? GUEST_LINKS : LINKS).map((l) => <Link key={l.href} href={l.href} className={active(l.href)}>{l.label}</Link>)}
           {admin && <Link href="/admin" className={active("/admin")}>Admin</Link>}
         </nav>
         <Suspense fallback={<div className="search" />}><Search /></Suspense>
