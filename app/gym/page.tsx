@@ -29,7 +29,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
   const outdoors = all.filter((a) => a.id.startsWith("gd_outdoor-") || ["ldn_boler", "ldn_tvp"].includes(a.id) || a.tags.includes("skating"));
   const teams = all.filter((a) => a.id.startsWith("gd_team-") || a.id === "ldn_london-knights" || a.id === "ldn_london-majors");
   const gyms = all.filter((a) => a.placeKind === "gym" || a.placeKind === "court" || a.tags.includes("bouldering") || a.tags.includes("climbing"));
-  const kinds = ["Gym", "Boxing & Muay Thai", "BJJ & MMA", "Martial arts", "Dance & pole", "Spin & pilates", "Yoga studio", "Pool", "Arena & rink", "Rec centre", "Courts", "Climbing"];
+  const kinds = ["Gym", "Boxing & Muay Thai", "BJJ & MMA", "Martial arts", "Dance & pole", "Spin & pilates", "Axe & archery", "Yoga studio", "Pool", "Arena & rink", "Rec centre", "Courts", "Climbing"];
   const kindOf = (a: (typeof all)[number]) => (a.placeKind === "gym" ? a.costText : a.placeKind === "court" ? "Courts" : "Climbing");
   const shownGyms = sp.kind ? gyms.filter((a) => kindOf(a) === sp.kind) : gyms;
   return (

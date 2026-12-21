@@ -35,8 +35,17 @@ export default async function Page() {
           <p className="muted">Switch your account type to Business above, post photos and videos, and submit activities for the London pilot. Activities are reviewed before they appear.</p>
           <Link href="/business" className="btn dark">Submit an activity</Link>
         </div>
+        <div className="panel stack">
+          <h2>Help shape Lively</h2>
+          <p className="muted" style={{ margin: 0 }}>Three quick questions about the pilot. Answer any time things change.</p>
+          <Link href="/feedback" className="btn dark">Give pilot feedback</Link>
+        </div>
         <AccountActions />
         <p className="muted small center">Signed in as {u.email}</p>
+        <p className="small center" style={{ display: "flex", gap: 16, justifyContent: "center", fontWeight: 600 }}>
+          <Link href="/privacy">Privacy Policy</Link>
+          <Link href="/terms">Terms of Use</Link>
+        </p>
       </div>
     </main>
   );

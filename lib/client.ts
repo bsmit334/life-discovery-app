@@ -6,6 +6,11 @@ export async function call<T = any>(url: string, data?: unknown, method = "POST"
     body: data ? JSON.stringify(data) : undefined,
   });
   const json = await res.json().catch(() => ({}));
+  // Signed-out visitors can browse; anything that saves or posts sends them to sign up, then back here.
+  if (res.status === 401 && typeof window !== "undefined") {
+    window.location.href = `/signup?next=${encodeURIComponent(window.location.pathname + window.location.search)}`;
+    throw new Error("Sign up or log in to do that.");
+  }
   if (!res.ok) throw new Error(json.error || "Something went wrong.");
   return json as T;
 }

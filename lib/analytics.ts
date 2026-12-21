@@ -6,6 +6,7 @@ import { db, newId, now, type Tx } from "./db";
 import { AppError } from "./errors";
 import type { SlotStats } from "./recommend";
 import { CATEGORIES, CATEGORY_LABELS } from "./types";
+import { surveyResults } from "./survey";
 
 export const EVENT_TYPES = [
   "impression", // a card was on screen in the feed
@@ -248,6 +249,7 @@ export async function adminAnalytics(adminId: string, days = 28) {
     categories,
     top,
     daily,
+    survey: await surveyResults(days),
   };
 }
 

@@ -45,6 +45,14 @@ export function placesFor(a: Activity, all: Activity[], max = 8): { heading: str
     const places = PHOTO_SPOTS.map((id) => byId.get(id)).filter((x): x is Activity => !!x).map((x) => link(x));
     return places.length ? { heading: "Stops on the walk", places } : null;
   }
+  // Style guides: London thrift, vintage, boutique and menswear shops with a matching tag.
+  if (a.id.startsWith("gd_style-")) {
+    const want = new Set(a.tags.filter((t) => !["fashion", "style", "personal-style", "challenge", "capsule", "life-board", "budget"].includes(t)));
+    const shops = real.filter((x) => x.placeKind === "shop" && x.tags.includes("fashion"));
+    const match = shops.filter((x) => x.tags.some((t) => want.has(t))).sort((p, q) => Number(p.tags.includes("chain")) - Number(q.tags.includes("chain")));
+    const places = (match.length ? match : shops.filter((x) => x.tags.includes("local"))).slice(0, max).map((x) => link(x));
+    return places.length ? { heading: "Where to go in London", places } : null;
+  }
   // Workouts: gyms, pools and rec centres.
   if (a.id.startsWith("gd_workout-") && !a.tags.includes("outdoors")) {
     const places = real.filter((x) => x.placeKind === "gym" || x.tags.includes("climbing") || x.tags.includes("bouldering")).slice(0, max).map((x) => link(x));
