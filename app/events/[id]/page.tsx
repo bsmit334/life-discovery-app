@@ -4,6 +4,8 @@ import { after } from "next/server";
 import Nav from "@/components/Nav";
 import Icon from "@/components/Icon";
 import EventDetail from "@/components/events/EventDetail";
+import { programFor } from "@/lib/affiliate";
+import { activePrograms } from "@/lib/affiliateServer";
 import { eventNotes, getEvent, listEvents } from "@/lib/cityEvents";
 import { TORONTO_PREFIX } from "@/lib/cities";
 import { eventPhoto } from "@/lib/eventPhoto";
@@ -37,7 +39,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       <Nav admin={u?.role === "admin"} name={u?.name} guest={!u} />
       <div className="mid">
         <Link href="/events" className="icon-btn" aria-label="Back" style={{ marginBottom: 8 }}><Icon name="back" /></Link>
-        <EventDetail initial={e} photo={photo} related={related} sameVenue={sameVenue.length > 0} notes={notes} isMine={!!u && e.submittedBy === u.id} isAdmin={u?.role === "admin"} />
+        <EventDetail initial={e} photo={photo} related={related} sameVenue={sameVenue.length > 0} notes={notes} isMine={!!u && e.submittedBy === u.id} isAdmin={u?.role === "admin"} referral={!!e.url && activePrograms().includes(programFor(e.url)?.id as never)} />
       </div>
     </main>
   );

@@ -4,7 +4,7 @@ import { useState } from "react";
 import Icon from "./Icon";
 import Img from "./Img";
 import { useFeedback } from "./useFeedback";
-import { useImpressions } from "./track";
+import { sendEvent, useImpressions } from "./track";
 import type { Recommendation } from "@/lib/recommend";
 
 /**
@@ -26,10 +26,10 @@ export default function PinGrid({ recs, empty, onSaved }: { recs: Recommendation
           // Skip placeholder text like "Check hours before you go": only real facts earn the line.
           const facts = [a.costText, a.timeText].filter((t) => t && !/^check /i.test(t)).join(" · ");
           return (
-            <div className="pin" key={a.id} ref={seen} data-activity={a.id} data-slot={r.slot}>
+            <div className={`pin${r.featured ? " featured" : ""}`} key={a.id} ref={seen} data-activity={a.id} data-slot={r.slot} data-placement={r.featured?.placementId} data-surface={r.featured?.surface}>
               <div className="pin-media">
-                <Link href={`/activity/${a.id}`} aria-label={a.title}><Img media={a.media} alt={a.title} /></Link>
-                {r.slot === "surprise" && <span className="badge">Something different</span>}
+                <Link href={`/activity/${a.id}`} aria-label={a.title} onClick={() => r.featured && sendEvent({ type: "featured_click", placementId: r.featured.placementId, surface: r.featured.surface })}><Img media={a.media} alt={a.title} /></Link>
+                {r.featured ? <span className="badge featured-badge">{r.featured.label}</span> : r.slot === "surprise" && <span className="badge">Something different</span>}
                 <button
                   className={`pin-save ${saved ? "on" : ""}`}
                   aria-label={saved ? "Saved to your Life Board" : "Save to your Life Board"}
@@ -42,7 +42,7 @@ export default function PinGrid({ recs, empty, onSaved }: { recs: Recommendation
               </div>
               <div className="pin-meta">
                 <div className="pin-head">
-                  <Link href={`/activity/${a.id}`} className="pin-title">{a.title}</Link>
+                  <Link href={`/activity/${a.id}`} className="pin-title" onClick={() => r.featured && sendEvent({ type: "featured_click", placementId: r.featured.placementId, surface: r.featured.surface })}>{a.title}</Link>
                   <button className="pin-more" aria-label="More options" aria-expanded={menu === a.id} onClick={() => setMenu(menu === a.id ? null : a.id)}><Icon name="dots" size={18} /></button>
                 </div>
                 {facts && <div className="pin-why">{facts}</div>}

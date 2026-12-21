@@ -8,6 +8,8 @@ import { currentCity } from "@/lib/city";
 import { unsplash } from "@/lib/photos";
 import { guideFor } from "@/lib/guides";
 import { HUSTLES, RULES, activityId, groupById, hustleById, hustleRoadmap, localFor, planId } from "@/lib/hustles";
+import { outHref, outRel } from "@/lib/affiliate";
+import ReferralLinks from "@/components/ReferralLinks";
 
 export const dynamic = "force-dynamic";
 
@@ -47,7 +49,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         {local.length > 0 && (
           <nav className="csearch" aria-label={`In ${city.name}`}>
             <span className="muted small">In {city.name}:</span>
-            {local.flatMap((l) => l.spots).filter((s, i, all) => all.findIndex((x) => x.name === s.name) === i).slice(0, 4).map((s) => <a key={s.name} className="chip" href={s.url} target="_blank" rel="noopener noreferrer">{s.name}</a>)}
+            {local.flatMap((l) => l.spots).filter((s, i, all) => all.findIndex((x) => x.name === s.name) === i).slice(0, 4).map((s) => <a key={s.name} className="chip" href={outHref(s.url, { src: "hustle" })} target="_blank" rel={outRel(s.url)}>{s.name}</a>)}
             <a className="chip" href="#local">All local spots</a>
           </nav>
         )}
@@ -62,8 +64,9 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         <section className="cblock">
           <h2>Resources</h2>
           <div className="clinks">
-            {h.resources.map((l) => <a key={l.url} className="link" href={l.url} target="_blank" rel="noopener noreferrer">{l.label} ↗</a>)}
+            {h.resources.map((l) => <a key={l.url} className="link" href={outHref(l.url, { src: "hustle" })} target="_blank" rel={outRel(l.url)}>{l.label} ↗</a>)}
           </div>
+          <ReferralLinks src="hustle" title="Learn it online" queries={{ courses: h.title }} />
         </section>
 
         {local.length > 0 && (
@@ -75,7 +78,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
                 <ul className="hs-spots">
                   {l.spots.map((s) => (
                     <li key={s.name}>
-                      <a href={s.url} target="_blank" rel="noopener noreferrer"><b>{s.name}</b> ↗</a>
+                      <a href={outHref(s.url, { src: "hustle" })} target="_blank" rel={outRel(s.url)}><b>{s.name}</b> ↗</a>
                       {s.address && <span className="muted small">{s.address}</span>}
                       <span className="small">{s.note}</span>
                     </li>
@@ -94,7 +97,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
               <div key={k} className="hs-rule">
                 <b>{RULES[k].title}</b>
                 <p className="small">{RULES[k].text}</p>
-                <a className="link small" href={RULES[k].link.url} target="_blank" rel="noopener noreferrer">{RULES[k].link.label} ↗</a>
+                <a className="link small" href={outHref(RULES[k].link.url, { src: "hustle" })} target="_blank" rel={outRel(RULES[k].link.url)}>{RULES[k].link.label} ↗</a>
               </div>
             ))}
           </div>

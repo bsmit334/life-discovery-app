@@ -3,6 +3,7 @@ import Nav from "@/components/Nav";
 import Icon from "@/components/Icon";
 import { CREDENTIAL_KINDS, credentialLibrary } from "@/lib/careers/data";
 import { requirePageUser } from "@/lib/session";
+import { outHref, outRel } from "@/lib/affiliate";
 
 export const dynamic = "force-dynamic";
 
@@ -33,7 +34,7 @@ export default async function Page() {
                   <div key={c.name} className="ccred">
                     <b>{c.name}</b>
                     {c.what && <p className="small" style={{ margin: "4px 0 0" }}>{c.what}</p>}
-                    {c.link && <a className="link small" href={c.link.url} target="_blank" rel="noopener noreferrer">{c.link.label} ↗</a>}
+                    {c.link && <a className="link small" href={outHref(c.link.url, { src: "career" })} target="_blank" rel={outRel(c.link.url)}>{c.link.label} ↗</a>}
                     <div className="cchips" style={{ marginTop: 8 }}>
                       {c.careers.map((x) => <Link key={x.id} href={`/careers/${x.id}`} className="chip">{x.title} · {NEED[x.need as keyof typeof NEED]}</Link>)}
                     </div>

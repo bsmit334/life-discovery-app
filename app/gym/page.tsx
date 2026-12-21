@@ -9,6 +9,7 @@ import { requirePageUser } from "@/lib/session";
 import { allPublished } from "@/lib/services";
 import { unsplash } from "@/lib/photos";
 import StoryRow from "@/components/StoryRow";
+import { outHref, outRel } from "@/lib/affiliate";
 
 export const dynamic = "force-dynamic";
 
@@ -99,7 +100,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
             ))}
           </div>
           {shownGyms.length > 300 && <p className="muted small center" style={{ margin: 12 }}>Showing 300 of {shownGyms.length}. Pick a type above or use the map to see the rest.</p>}
-          <p className="muted small center" style={{ margin: 20 }}>{city.id === "toronto" ? "Locations from Overture Maps open data." : "Locations from OpenStreetMap (© OpenStreetMap contributors)."} City pools and arenas: see <a href={city.cityHall.url} target="_blank" rel="noopener noreferrer">{city.cityHall.label}</a> for swim and skate times.</p>
+          <p className="muted small center" style={{ margin: 20 }}>{city.id === "toronto" ? "Locations from Overture Maps open data." : "Locations from OpenStreetMap (© OpenStreetMap contributors)."} City pools and arenas: see <a href={outHref(city.cityHall.url, { src: "gym" })} target="_blank" rel={outRel(city.cityHall.url)}>{city.cityHall.label}</a> for swim and skate times.</p>
         </>
       )}
     </main>

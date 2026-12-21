@@ -2,6 +2,7 @@ import { everydayRank, isMainstreamEatery } from "./chains";
 // Domain operations. Every function that touches user data takes the acting
 // userId and enforces ownership here, so API routes and pages can't forget to.
 import { citySql, DEFAULT_CITY, type CityId } from "./cities";
+import { recordPlacementEvents } from "./placements";
 import crypto from "node:crypto";
 import { db, newId, now, type Tx } from "./db";
 import { hashPassword, verifyPassword } from "./password";
@@ -164,6 +165,7 @@ export async function recordView(userId: string, activityId: string) {
 
 /** Events sent from the browser: cards shown in the feed, and taps on website/booking links. */
 export async function recordClientEvents(userId: string, events: unknown) {
+  await recordPlacementEvents(events);
   const res = await trackFromClient(userId, events);
   const outbound = new Set(
     (Array.isArray(events) ? events : []).filter((e) => e?.type === "outbound" && typeof e.activityId === "string").map((e) => e.activityId as string),

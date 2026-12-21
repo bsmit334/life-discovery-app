@@ -8,6 +8,7 @@ import { fmtKm, km, locate } from "@/lib/geo";
 import type { City } from "@/lib/cities";
 import { CATEGORY_LABELS, type Activity, type PostView } from "@/lib/types";
 import Icon from "./Icon";
+import { outHref, outRel } from "@/lib/affiliate";
 
 type Filter = "all" | "food" | "active" | "courts" | "creative" | "learning" | "community" | "career" | "travel" | "nightlife" | "style";
 const FILTERS: { id: Filter; label: string }[] = [
@@ -267,7 +268,7 @@ export default function MapView({ city, places, posts, initialPlace, initialFilt
           )}
           <div className="row">
             <button className="btn primary sm" onClick={() => save(sel)}>Want to try</button>
-            {sel.website && <a className="btn dark sm" href={sel.website} target="_blank" rel="noopener noreferrer">Website ↗</a>}
+            {sel.website && <a className="btn dark sm" href={outHref(sel.website, { src: "map" })} target="_blank" rel={outRel(sel.website)}>Website ↗</a>}
             <a className="btn sm" href={`https://www.google.com/maps/dir/?api=1&destination=${sel.lat},${sel.lng}`} target="_blank" rel="noopener noreferrer">Directions ↗</a>
             <Link className="btn sm" href={`/activity/${sel.id}`}>Details</Link>
           </div>

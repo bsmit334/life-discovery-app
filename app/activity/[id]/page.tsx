@@ -10,6 +10,7 @@ import Img from "@/components/Img";
 import Icon from "@/components/Icon";
 import ActionBar from "@/components/ActionBar";
 import OutLink from "@/components/OutLink";
+import ReferralLinks from "@/components/ReferralLinks";
 import PinGrid from "@/components/PinGrid";
 import PlanButton from "@/components/PlanButton";
 import Avatar from "@/components/Avatar";
@@ -43,6 +44,9 @@ function PostTile({ p }: { p: PostView }) {
     </Link>
   );
 }
+
+/** "Miami: South Beach + Wynwood" -> "Miami", for travel searches. */
+const placeName = (title: string) => title.split(/[:+(]| by | done /)[0].trim() || title;
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { user: u, id: viewer } = await pageViewer();
@@ -193,6 +197,10 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
                 <p className="muted small" style={{ margin: 0 }}>{a.website ? "Check the website for current hours and prices." : "We don't have their website yet, so check hours before you go."}</p>
               </div>
             )}
+            {(a.category === "travel" || trip || g?.kind === "bigtrip") && (
+              <ReferralLinks src="trip" title="Plan the trip" queries={{ stays: trip ? `${trip.region}, Ontario` : a.location ?? placeName(a.title), tours: a.location ?? placeName(a.title) }} />
+            )}
+            {(g?.kind === "skill" || g?.kind === "cert" || g?.kind === "business") && <ReferralLinks src="guide" title="Learn it online" queries={{ courses: a.title }} />}
             <div style={{ flex: 1 }} />
             <ActionBar activityId={a.id} onBoard={!!item} />
             {(a.category === "travel" || g?.kind === "team" || g?.kind === "recipe" || a.placeKind) && <PlanButton activityId={a.id} planDate={item?.planDate} label={g?.kind === "recipe" ? "Pick a night to cook it" : "Plan a date"} />}

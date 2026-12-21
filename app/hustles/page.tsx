@@ -6,6 +6,7 @@ import { currentCity } from "@/lib/city";
 import { unsplash } from "@/lib/photos";
 import { guideFor } from "@/lib/guides";
 import { BIZ_GROUPS, GROUPS, HUSTLES, RULES, SCAMS, SCAM_LINKS, localList, type GroupId } from "@/lib/hustles";
+import { outHref, outRel } from "@/lib/affiliate";
 
 export const dynamic = "force-dynamic";
 
@@ -75,7 +76,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ g
             <div key={k} className="hs-rule">
               <b>{RULES[k].title}</b>
               <p className="small">{RULES[k].text}</p>
-              <a className="link small" href={RULES[k].link.url} target="_blank" rel="noopener noreferrer">{RULES[k].link.label} ↗</a>
+              <a className="link small" href={outHref(RULES[k].link.url, { src: "hustle" })} target="_blank" rel={outRel(RULES[k].link.url)}>{RULES[k].link.label} ↗</a>
             </div>
           ))}
         </div>
@@ -93,7 +94,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ g
           ))}
         </div>
         <div className="row" style={{ gap: 14, flexWrap: "wrap" }}>
-          {SCAM_LINKS.map((l) => <a key={l.url} className="link small" href={l.url} target="_blank" rel="noopener noreferrer">{l.label} ↗</a>)}
+          {SCAM_LINKS.map((l) => <a key={l.url} className="link small" href={outHref(l.url, { src: "hustle" })} target="_blank" rel={outRel(l.url)}>{l.label} ↗</a>)}
         </div>
       </section>
 
@@ -103,7 +104,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ g
           <ul className="hs-spots">
             {x.spots.map((s) => (
               <li key={s.name}>
-                <a href={s.url} target="_blank" rel="noopener noreferrer"><b>{s.name}</b> ↗</a>
+                <a href={outHref(s.url, { src: "hustle" })} target="_blank" rel={outRel(s.url)}><b>{s.name}</b> ↗</a>
                 {s.address && <span className="muted small">{s.address}</span>}
                 <span className="small">{s.note}</span>
               </li>

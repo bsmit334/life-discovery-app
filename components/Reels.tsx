@@ -7,6 +7,7 @@ import Avatar from "./Avatar";
 import Icon from "./Icon";
 import PostMedia, { SlideMedia, TrimmedVideo } from "./PostMedia";
 import PostMenu from "./PostMenu";
+import { sendEvent } from "./track";
 import { slidesOf } from "@/lib/postMedia";
 
 /** Full-screen vertical feed: swipe/scroll one post at a time; videos autoplay muted. */
@@ -17,6 +18,16 @@ export default function Reels({ posts, meId }: { posts: PostView[]; meId: string
   const [toast, setToast] = useState("");
   const [menu, setMenu] = useState<PostView | null>(null);
   const root = useRef<HTMLDivElement>(null);
+  const seenFeatured = useRef(new Set<string>());
+  // Featured (paid) reels: count one impression per visit, for the business's totals.
+  useEffect(() => {
+    const f = items[active]?.featured;
+    if (f && !seenFeatured.current.has(f.placementId)) {
+      seenFeatured.current.add(f.placementId);
+      sendEvent({ type: "featured_impression", placementId: f.placementId, surface: "reels" });
+    }
+  }, [active, items]);
+  const featuredClick = (p: PostView) => p.featured && sendEvent({ type: "featured_click", placementId: p.featured.placementId, surface: "reels" });
 
   useEffect(() => {
     const el = root.current;
@@ -126,16 +137,16 @@ export default function Reels({ posts, meId }: { posts: PostView[]; meId: string
               </div>
               <div className="reel-info">
                 <div className="row" style={{ flexWrap: "nowrap" }}>
-                  <Link href={`/u/${p.author.username}`} className="row" style={{ flexWrap: "nowrap", gap: 10 }}>
+                  <Link href={`/u/${p.author.username}`} className="row" style={{ flexWrap: "nowrap", gap: 10 }} onClick={() => featuredClick(p)}>
                     <Avatar p={p.author} size={34} ring />
                     <b>{p.author.username}</b>
                   </Link>
                   {p.author.id !== meId && <FollowChip username={p.author.username} />}
                 </div>
-                {p.sponsored && <span className="paid-tag">Paid partnership</span>}
+                {p.featured ? <span className="paid-tag">{p.featured.label}</span> : p.sponsored && <span className="paid-tag">Paid partnership</span>}
                 <Caption text={p.caption} />
                 {p.activityId && p.activityTitle && (
-                  <Link href={`/activity/${p.activityId}`} className="reel-idea">Try it: {p.activityTitle} ›</Link>
+                  <Link href={`/activity/${p.activityId}`} className="reel-idea" onClick={() => featuredClick(p)}>Try it: {p.activityTitle} ›</Link>
                 )}
               </div>
             </div>

@@ -80,6 +80,8 @@ export interface PostView extends Post {
   likes: number;
   liked: boolean;
   activityTitle?: string;
+  /** Set on a paid, labelled Featured post in Reels (lib/placements.ts). */
+  featured?: { placementId: string; label: string; surface: "home" | "explore" | "reels" };
 }
 
 export interface Session {

@@ -5,6 +5,7 @@ import { call } from "@/lib/client";
 import { fmtKm, km, locate } from "@/lib/geo";
 import { CITIES, type CityId } from "@/lib/cities";
 import { unsplash } from "@/lib/photos";
+import { outHref, outRel } from "@/lib/affiliate";
 
 export interface EatCard {
   id: string;
@@ -166,7 +167,7 @@ export default function FoodGuide({ places, saved: savedIds, tried: triedIds, cu
               </div>
               <div className="row" style={{ marginTop: 6 }}>
                 <button className={`btn sm ${saved.has(p.id) ? "dark" : "primary"}`} onClick={() => save(p)} disabled={saved.has(p.id)}>{saved.has(p.id) ? "Saved" : "Want to try"}</button>
-                {p.website ? <a className="btn sm" href={p.website} target="_blank" rel="noopener noreferrer">Website ↗</a> : <a className="btn sm" href={mapsSearch(p)} target="_blank" rel="noopener noreferrer">Menu & reviews ↗</a>}
+                {p.website ? <a className="btn sm" href={outHref(p.website, { src: "food" })} target="_blank" rel={outRel(p.website)}>Website ↗</a> : <a className="btn sm" href={outHref(mapsSearch(p), { src: "food" })} target="_blank" rel={outRel(mapsSearch(p))}>Menu & reviews ↗</a>}
                 <Link className="btn sm" href={`/map?place=${p.id}`} aria-label="Show on map">Map</Link>
               </div>
             </div>

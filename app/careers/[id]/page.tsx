@@ -11,6 +11,8 @@ import { requirePageUser } from "@/lib/session";
 import { currentCity } from "@/lib/city";
 import { coffeeChat, deadlinesFor, employersFor, networkFor, searchesFor } from "@/lib/careers/act";
 import CopyText from "@/components/careers/CopyText";
+import { outHref, outRel } from "@/lib/affiliate";
+import ReferralLinks from "@/components/ReferralLinks";
 
 export const dynamic = "force-dynamic";
 
@@ -51,14 +53,14 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           <span className="fact">{route.short}</span>
           <span className="fact">{c.timeToStart}</span>
           {c.remoteFriendly && <span className="fact">Remote-friendly</span>}
-          {c.regulated && <a className="fact" href={c.regulated.url} target="_blank" rel="noopener noreferrer">Regulated by {c.regulated.label} ↗</a>}
-          <a className="fact" href={jobBankUrl(c.jobBank)} target="_blank" rel="noopener noreferrer">Ontario wages and outlook (Job Bank) ↗</a>
+          {c.regulated && <a className="fact" href={outHref(c.regulated.url, { src: "career" })} target="_blank" rel={outRel(c.regulated.url)}>Regulated by {c.regulated.label} ↗</a>}
+          <a className="fact" href={outHref(jobBankUrl(c.jobBank), { src: "career" })} target="_blank" rel={outRel(jobBankUrl(c.jobBank))}>Ontario wages and outlook (Job Bank) ↗</a>
         </div>
 
         <nav className="csearch" aria-label="Search now">
           <span className="muted small">Search now in {city.name}:</span>
           {searches.map((s) => (
-            <a key={s.label} className="chip" href={s.url} target="_blank" rel="noopener noreferrer" title={s.note}>{s.label} ↗</a>
+            <a key={s.label} className="chip" href={outHref(s.url, { src: "career" })} target="_blank" rel={outRel(s.url)} title={s.note}>{s.label} ↗</a>
           ))}
         </nav>
 
@@ -83,23 +85,23 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
               <div className="cact-col">
                 <h3>Places to work</h3>
                 <ul className="cact-list">
-                  {employers.map((e) => <li key={e.name}><a className="link" href={e.url} target="_blank" rel="noopener noreferrer">{e.name} ↗</a></li>)}
+                  {employers.map((e) => <li key={e.name}><a className="link" href={outHref(e.url, { src: "career" })} target="_blank" rel={outRel(e.url)}>{e.name} ↗</a></li>)}
                 </ul>
-                <p className="muted small">Plus every opening on <a className="link" href={searches.find((s) => s.label === "Job Bank")!.url} target="_blank" rel="noopener noreferrer">Job Bank</a> and <a className="link" href={searches[0].url} target="_blank" rel="noopener noreferrer">LinkedIn</a>.</p>
+                <p className="muted small">Plus every opening on <a className="link" href={outHref(searches.find((s) => s.label === "Job Bank")!.url, { src: "career" })} target="_blank" rel={outRel(searches.find((s) => s.label === "Job Bank")!.url)}>Job Bank</a> and <a className="link" href={outHref(searches[0].url, { src: "career" })} target="_blank" rel={outRel(searches[0].url)}>LinkedIn</a>.</p>
               </div>
             )}
             <div className="cact-col">
               <h3>Network</h3>
               <ul className="cact-list">
-                {network.map((n) => <li key={n.url}><a className="link" href={n.url} target="_blank" rel="noopener noreferrer">{n.label} ↗</a></li>)}
-                <li><a className="link" href={searches[1].url} target="_blank" rel="noopener noreferrer">People doing this job in {city.name} ↗</a></li>
+                {network.map((n) => <li key={n.url}><a className="link" href={outHref(n.url, { src: "career" })} target="_blank" rel={outRel(n.url)}>{n.label} ↗</a></li>)}
+                <li><a className="link" href={outHref(searches[1].url, { src: "career" })} target="_blank" rel={outRel(searches[1].url)}>People doing this job in {city.name} ↗</a></li>
               </ul>
             </div>
             {deadlines.length > 0 && (
               <div className="cact-col">
                 <h3>Application deadlines</h3>
                 <ul className="cact-list">
-                  {deadlines.map((d) => <li key={d.what}><b className="small">{d.what}</b><br /><span className="small">{d.when}</span><br /><a className="link small" href={d.link.url} target="_blank" rel="noopener noreferrer">{d.link.label} ↗</a></li>)}
+                  {deadlines.map((d) => <li key={d.what}><b className="small">{d.what}</b><br /><span className="small">{d.when}</span><br /><a className="link small" href={outHref(d.link.url, { src: "career" })} target="_blank" rel={outRel(d.link.url)}>{d.link.label} ↗</a></li>)}
                 </ul>
               </div>
             )}
@@ -122,7 +124,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
                   </div>
                   <span className="muted small">{kind.name}</span>
                   {cr.what && <p className="small" style={{ margin: "6px 0 0" }}>{cr.what}</p>}
-                  {cr.link && <a className="link small" href={cr.link.url} target="_blank" rel="noopener noreferrer">{cr.link.label} ↗</a>}
+                  {cr.link && <a className="link small" href={outHref(cr.link.url, { src: "career" })} target="_blank" rel={outRel(cr.link.url)}>{cr.link.label} ↗</a>}
                 </div>
               );
             })}
@@ -150,6 +152,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           <section className="cblock">
             <h2>Skills to build</h2>
             <div className="cchips">{c.skills.map((s) => <span key={s} className="chip static">{s}</span>)}</div>
+            <ReferralLinks src="career" title="Learn it online" queries={{ courses: c.title }} />
           </section>
           <section className="cblock">
             <h2>Where it can lead</h2>
@@ -164,7 +167,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
             {c.schools && c.schools.length > 0 && (
               <div className="cschools">
                 {c.schools.map((s) => (
-                  <a key={s.name + s.programs} className="cschool" href={s.url} target="_blank" rel="noopener noreferrer">
+                  <a key={s.name + s.programs} className="cschool" href={outHref(s.url, { src: "career" })} target="_blank" rel={outRel(s.url)}>
                     <b>{s.name}</b>
                     <span className="small">{s.programs}</span>
                     <span className="muted small">{s.where} ↗</span>
