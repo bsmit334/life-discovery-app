@@ -20,7 +20,7 @@ const GUEST_LINKS = [
 ];
 // The sections (What's on, Food, Travel, Gym, Style, Careers, Guide) live in the circles at the top of
 // Home and Explore, so phone and desktop share the same five links. Inside a section, Explore stays lit.
-const SECTION_PATHS = ["/events", "/food", "/travel", "/gym", "/style", "/careers", "/hustles", "/guide"];
+const SECTION_PATHS = ["/events", "/going", "/food", "/travel", "/gym", "/style", "/careers", "/hustles", "/guide"];
 
 /** Bell with the number of unread notifications (plan invites, reminders, weekend picks). */
 function Bell({ active }: { active: string }) {
@@ -33,6 +33,22 @@ function Bell({ active }: { active: string }) {
   return (
     <Link href="/notifications" className={`icon-btn bell ${active}`} aria-label={n ? `Notifications, ${n} new` : "Notifications"}>
       <Icon name="bell" size={24} />
+      {n > 0 && <span className="bell-count">{n > 9 ? "9+" : n}</span>}
+    </Link>
+  );
+}
+
+/** Messages, with the number of chats that have something new. */
+function MessagesButton({ active }: { active: string }) {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    let live = true;
+    fetch("/api/messages/count").then((r) => (r.ok ? r.json() : { count: 0 })).then((j) => live && setN(j.count || 0)).catch(() => {});
+    return () => { live = false; };
+  }, []);
+  return (
+    <Link href="/messages" className={`icon-btn ${active}`} aria-label={n ? `Messages, ${n} new` : "Messages"} title="Messages">
+      <Icon name="chat" size={24} />
       {n > 0 && <span className="bell-count">{n > 9 ? "9+" : n}</span>}
     </Link>
   );
@@ -75,7 +91,8 @@ export default function Nav({ admin, name = "", immersive, guest }: { admin?: bo
         </nav>
         <Suspense fallback={<div className="search" />}><Search /></Suspense>
         {!guest && <Link href="/new" className={`icon-btn ${active("/new")}`} aria-label="Create a post or reel" title="Create"><Icon name="create" size={24} /></Link>}
-        {!guest && <Link href="/friends" className={`icon-btn ${active("/friends")}`} aria-label="Friends and plans"><Icon name="people" size={24} /></Link>}
+        {!guest && <Link href="/feed" className={`icon-btn ${active("/feed") || active("/friends")}`} aria-label="Following, going out and friends" title="Following"><Icon name="people" size={24} /></Link>}
+        {!guest && <MessagesButton active={active("/messages")} />}
         {!guest && <Bell active={active("/notifications")} />}
         {guest
           ? <div className="row" style={{ gap: 6, flexWrap: "nowrap" }}><Link href="/login" className="btn sm">Log in</Link><Link href="/signup" className="btn primary sm">Sign up</Link></div>

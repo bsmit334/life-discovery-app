@@ -4,6 +4,7 @@ import Nav from "@/components/Nav";
 import { pageViewer } from "@/lib/session";
 import { getFeed } from "@/lib/services";
 import { withFeatured } from "@/lib/placements";
+import { toCard } from "@/lib/recommend";
 import { searchAccounts } from "@/lib/social";
 import { ratingSummaries, topRated } from "@/lib/community";
 import { CATEGORIES, CATEGORY_LABELS, type Category } from "@/lib/types";
@@ -29,7 +30,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
   return (
     <main className="page">
       <Nav admin={u?.role === "admin"} name={u?.name} guest={!u} />
-      <Discover city={city} recs={recs} q={sp.q ?? ""} cat={cat} accounts={sp.q ? await searchAccounts(sp.q, viewer, 12) : []} top={top} />
+      <Discover city={city} recs={recs.map(toCard)} q={sp.q ?? ""} cat={cat} accounts={sp.q ? await searchAccounts(sp.q, viewer, 12) : []} top={top} />
     </main>
   );
 }

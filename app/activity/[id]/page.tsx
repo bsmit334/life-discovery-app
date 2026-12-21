@@ -21,6 +21,8 @@ import PinGrid from "@/components/PinGrid";
 import PlanButton from "@/components/PlanButton";
 import Avatar from "@/components/Avatar";
 import Together from "@/components/Together";
+import GoingButton from "@/components/GoingButton";
+import { goingFor, nightOptions } from "@/lib/going";
 import RatingSection from "@/components/RatingSection";
 import { RatingBadge } from "@/components/Stars";
 import { addedBy, isMemberItem, ratingsFor } from "@/lib/community";
@@ -90,9 +92,11 @@ export default async function Page({ params, searchParams }: Props) {
   // A listing that belongs to a city shows that city's places; anything else uses the city being browsed.
   const own = cityOfId(a.id);
   const city = own === "any" ? await currentCityId() : own;
-  const [feed, board, posts, related, all, deals, managed, ratings, adder] = await Promise.all([
+  // "I'm going" fits somewhere you can turn up on a night: real places, bars and nights out.
+  const goable = a.status === "published" && (!!a.address || !!a.placeKind || a.category === "nightlife");
+  const [feed, board, posts, related, all, deals, managed, ratings, adder, going] = await Promise.all([
     getFeed(viewer, city), u ? listBoard(u.id) : Promise.resolve([]), postsForActivity(a.id, viewer), relatedPosts(a, viewer, 12, city), allPublished(city),
-    liveDeals(a.id), a.address ? listingManaged(a.id) : true, ratingsFor(a.id, u?.id), addedBy(a),
+    liveDeals(a.id), a.address ? listingManaged(a.id) : true, ratingsFor(a.id, u?.id), addedBy(a), goable ? goingFor(a.id, viewer) : Promise.resolve(null),
   ]);
   const rec = feed.find((r) => r.activity.id === a.id);
   const item = board.find((b) => b.activityId === a.id);
@@ -245,6 +249,7 @@ export default async function Page({ params, searchParams }: Props) {
             <StarterKit src="kit" item={a} />
             <div style={{ flex: 1 }} />
             <ActionBar activityId={a.id} onBoard={!!item} />
+            {going && <GoingButton activityId={a.id} initial={going} nights={nightOptions()} signedIn={!!u} />}
             {(a.category === "travel" || g?.kind === "team" || g?.kind === "recipe" || a.placeKind) && <PlanButton activityId={a.id} planDate={item?.planDate} label={g?.kind === "recipe" ? "Pick a night to cook it" : "Plan a date"} />}
             {u && a.status === "published" && <Together activityId={a.id} title={a.title} />}
             {a.isDemo && <p className="muted small" style={{ margin: 0 }}>Demo listing: prices, times and links are illustrative. Photo via Unsplash.</p>}

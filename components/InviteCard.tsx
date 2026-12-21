@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { call } from "@/lib/client";
+import { shareLink } from "@/lib/share";
 
 /** Your personal invite link with a share button. Sharing it is counted (totals only). */
 export default function InviteCard({ code, compact }: { code: string; compact?: boolean }) {
@@ -11,12 +12,8 @@ export default function InviteCard({ code, compact }: { code: string; compact?: 
   async function share() {
     call("/api/share", { kind: "invite" }).catch(() => {});
     const text = "I'm using Lively to find new things to try around the city. Join me:";
-    if (navigator.share) {
-      try { return await navigator.share({ title: "Join me on Lively", text, url }); } catch (e) { if ((e as Error).name === "AbortError") return; }
-    }
-    await navigator.clipboard?.writeText(`${text} ${url}`).catch(() => {});
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2200);
+    const r = await shareLink(url, "Join me on Lively", text);
+    if (r === "copied") { setCopied(true); setTimeout(() => setCopied(false), 2200); }
   }
   return (
     <div className={compact ? "stack" : "panel stack"} style={{ gap: 8 }}>

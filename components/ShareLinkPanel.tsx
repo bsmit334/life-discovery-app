@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { call } from "@/lib/client";
+import { shareLink, shareMessage } from "@/lib/share";
 
 /**
  * The public link to your Life Board or a plan. Off until you tap Share. Anyone with the link can
@@ -26,13 +27,9 @@ export default function ShareLinkPanel({ kind, id, token: initial, title }: { ki
         link = `${window.location.origin}${r.url}`;
       }
       const text = kind === "board" ? "Here's what I want to try. Make your own on Lively:" : `${title}: are you in?`;
-      if (navigator.share) {
-        try { await navigator.share({ title, text, url: link }); } catch (e) { if ((e as Error).name !== "AbortError") throw e; }
-      } else {
-        await navigator.clipboard?.writeText(link).catch(() => {});
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2200);
-      }
+      const r = await shareLink(link, title, text);
+      if (r === "copied") { setCopied(true); setTimeout(() => setCopied(false), 2200); }
+      if (r === "failed") setErr(shareMessage(r, link));
     } catch (e) {
       setErr((e as Error).message);
     }

@@ -483,7 +483,7 @@ export default function Board({
                 <div className="muted small">{themeLabel(editing.theme)}</div>
                 <h2 style={{ margin: "2px 0 0" }}>{editing.title}</h2>
               </div>
-              <div className="steps" role="group" aria-label="Where you are with this">
+              <div className="state-steps" role="group" aria-label="Where you are with this">
                 {STEPS.map((s, n) => {
                   const at = editing.state === "ongoing" ? 3 : STEPS.indexOf(editing.state);
                   return (

@@ -3,6 +3,8 @@ import Nav from "@/components/Nav";
 import ProfileView from "@/components/ProfileView";
 import { requirePageUser } from "@/lib/session";
 import { getProfile, profilePosts } from "@/lib/social";
+import { boardForViewer, getBoardVisibility } from "@/lib/sharing";
+import { cityToday, nightLabel, visiblePlansOf } from "@/lib/going";
 
 export const dynamic = "force-dynamic";
 
@@ -12,11 +14,18 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const sp = await searchParams;
   const data = await getProfile(decodeURIComponent(username), u.id);
   if (!data) notFound();
-  const tab = sp.tab === "videos" ? "videos" : sp.tab === "archive" && data.isMe ? "archive" : "posts";
+  const [board, plans, vis] = await Promise.all([
+    boardForViewer(data.profile.id, u.id),
+    visiblePlansOf(data.profile.id, u.id),
+    data.isMe ? getBoardVisibility(u.id) : Promise.resolve(null),
+  ]);
+  const tab = sp.tab === "videos" ? "videos" : sp.tab === "archive" && data.isMe ? "archive" : sp.tab === "board" && board ? "board" : "posts";
+  const today = cityToday();
   return (
     <main className="page">
       <Nav admin={u.role === "admin"} name={u.name} />
-      <ProfileView {...data} tab={tab} posts={await profilePosts(data.profile.username, u.id, tab)} />
+      <ProfileView {...data} tab={tab} posts={tab === "board" ? [] : await profilePosts(data.profile.username, u.id, tab)}
+        board={board} boardVisibility={vis?.visibility} plans={plans.map((p) => ({ ...p, when: nightLabel(p.night, today) }))} />
     </main>
   );
 }

@@ -595,6 +595,86 @@ create table if not exists rating_reports (
 );
 alter table activity_ratings enable row level security;
 alter table rating_reports enable row level security;
+-- going out: "I'm going" plans for a night, who can see them, blocks and account reports (017)
+create table if not exists night_plans (
+  id text primary key,
+  user_id text not null references users(id) on delete cascade,
+  activity_id text not null references activities(id) on delete cascade,
+  night date not null,
+  visibility text not null default 'friends' check (visibility in ('friends','public','private')),
+  created_at timestamptz not null default now(),
+  unique (user_id, activity_id, night)
+);
+create index if not exists night_plans_night_idx on night_plans(night, activity_id);
+create index if not exists night_plans_user_idx on night_plans(user_id, night);
+alter table city_event_rsvps add column if not exists visibility text not null default 'friends';
+alter table users add column if not exists board_visibility text not null default 'private';
+create table if not exists user_blocks (
+  blocker_id text not null references users(id) on delete cascade,
+  blocked_id text not null references users(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (blocker_id, blocked_id)
+);
+create index if not exists user_blocks_blocked_idx on user_blocks(blocked_id);
+create table if not exists user_reports (
+  id text primary key,
+  reporter_id text not null references users(id) on delete cascade,
+  user_id text not null references users(id) on delete cascade,
+  kind text not null default 'other',
+  reason text not null default '',
+  status text not null default 'open',
+  created_at timestamptz not null default now()
+);
+alter table night_plans enable row level security;
+alter table user_blocks enable row level security;
+alter table user_reports enable row level security;
+-- direct messages (supabase/016), blocking uses user_blocks above
+create table if not exists conversations (
+  id text primary key,
+  user_a text not null references users(id) on delete cascade,
+  user_b text not null references users(id) on delete cascade,
+  status text not null default 'active' check (status in ('request','active')),
+  started_by text references users(id) on delete set null,
+  a_read_at timestamptz,
+  b_read_at timestamptz,
+  a_cleared_at timestamptz,
+  b_cleared_at timestamptz,
+  last_message_at timestamptz not null default now(),
+  created_at timestamptz not null default now(),
+  check (user_a < user_b),
+  unique (user_a, user_b)
+);
+create index if not exists conversations_a_idx on conversations(user_a, last_message_at desc);
+create index if not exists conversations_b_idx on conversations(user_b, last_message_at desc);
+create table if not exists messages (
+  id text primary key,
+  conversation_id text not null references conversations(id) on delete cascade,
+  sender_id text not null references users(id) on delete cascade,
+  body text not null default '',
+  share jsonb,
+  deleted_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create index if not exists messages_conversation_idx on messages(conversation_id, created_at);
+create index if not exists messages_sender_idx on messages(sender_id, created_at);
+create table if not exists message_reports (
+  id text primary key,
+  message_id text not null references messages(id) on delete cascade,
+  reporter_id text not null references users(id) on delete cascade,
+  reason text not null default '',
+  status text not null default 'open' check (status in ('open','dismissed','removed')),
+  created_at timestamptz not null default now(),
+  unique (message_id, reporter_id)
+);
+create table if not exists message_settings (
+  user_id text primary key references users(id) on delete cascade,
+  allow_requests boolean not null default true,
+  updated_at timestamptz not null default now()
+);
+alter table conversations enable row level security;
+alter table messages enable row level security;
+alter table message_reports enable row level security;
+alter table message_settings enable row level security;
 -- 018: growth. Invite codes and who invited whom, an optional school or community, public share
 -- links (Life Board, plans), growth counts, and hosted "Lively Firsts" events with a cap on spots.
 alter table users add column if not exists invite_code text;

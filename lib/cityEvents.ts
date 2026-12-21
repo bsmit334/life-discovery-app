@@ -164,7 +164,7 @@ export async function listEvents(viewerId: string, o: ListOpts = {}): Promise<Ci
   params.push(Math.min(o.limit ?? 300, 500));
   const rows = await d.query(
     `select e.*, u.username as a_username, u.name as a_name,
-       (select count(*)::int from city_event_rsvps r where r.event_id = e.id and r.state = 'going') as going,
+       (select count(*)::int from city_event_rsvps r where r.event_id = e.id and r.state = 'going' and r.visibility <> 'private') as going,
        (select count(*)::int from city_event_rsvps r where r.event_id = e.id and r.state = 'interested') as interested,
        (select r.state from city_event_rsvps r where r.event_id = e.id and r.user_id = $2) as my_rsvp
      from city_events e left join users u on u.id = e.submitted_by
@@ -182,7 +182,7 @@ export async function getEvent(id: string, viewerId: string): Promise<CityEventV
   const d = await db();
   const [r] = await d.query(
     `select e.*, u.username as a_username, u.name as a_name,
-       (select count(*)::int from city_event_rsvps r where r.event_id = e.id and r.state = 'going') as going,
+       (select count(*)::int from city_event_rsvps r where r.event_id = e.id and r.state = 'going' and r.visibility <> 'private') as going,
        (select count(*)::int from city_event_rsvps r where r.event_id = e.id and r.state = 'interested') as interested,
        (select r.state from city_event_rsvps r where r.event_id = e.id and r.user_id = $2) as my_rsvp
      from city_events e left join users u on u.id = e.submitted_by where e.id = $1`,

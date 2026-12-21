@@ -9,12 +9,12 @@ import StoryRow from "./StoryRow";
 import Avatar from "./Avatar";
 import { RatingBadge } from "./Stars";
 import Icon from "./Icon";
-import type { Recommendation } from "@/lib/recommend";
+import type { CardRec } from "@/lib/recommend";
 import { CATEGORIES, CATEGORY_LABELS, type Category, type Profile } from "@/lib/types";
 
 export interface TopRatedItem { id: string; title: string; photo?: string; sub: string; avg: number; count: number }
 
-export default function Discover({ recs, q, cat, accounts = [], city = "london", top = [] }: { recs: Recommendation[]; q: string; cat: Category | "all"; accounts?: (Profile & { followers: number })[]; city?: CityId; top?: TopRatedItem[] }) {
+export default function Discover({ recs, q, cat, accounts = [], city = "london", top = [] }: { recs: CardRec[]; q: string; cat: Category | "all"; accounts?: (Profile & { followers: number })[]; city?: CityId; top?: TopRatedItem[] }) {
   const router = useRouter();
   const [near, setNear] = useState<{ lat: number; lng: number; label: string } | null>(null);
   const [radius, setRadius] = useState(10);

@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { call } from "@/lib/client";
+import { shareLink } from "@/lib/share";
 import type { CityEventView } from "@/lib/cityEvents";
 import { dateLabel } from "./format";
 
@@ -52,14 +53,9 @@ export default function GoWith({ e, guest }: { e: CityEventView; guest?: boolean
 
   async function shareGroup() {
     const text = `Who's in for ${e.title} (${dateLabel(e.startsOn, e.endsOn)})? Tap to say you're in.`;
-    if (navigator.share) {
-      try { return await navigator.share({ title: e.title, text, url: groupUrl }); } catch (x) { if ((x as Error).name === "AbortError") return; }
-    }
-    await navigator.clipboard?.writeText(`${text} ${groupUrl}`).catch(() => {});
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2200);
+    const r = await shareLink(groupUrl, e.title, text);
+    if (r === "copied") { setCopied(true); setTimeout(() => setCopied(false), 2200); }
   }
-
   return (
     <div className="go-with">
       <b>How are you going?</b>

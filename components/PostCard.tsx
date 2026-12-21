@@ -8,6 +8,7 @@ import Avatar from "./Avatar";
 import Icon from "./Icon";
 import PostMedia from "./PostMedia";
 import PostMenu from "./PostMenu";
+import SendTo from "./messages/SendTo";
 
 /** Single post page, laid out like an Instagram post. */
 export default function PostCard({ initial, meId, isFollowing }: { initial: PostView; meId: string; isFollowing: boolean }) {
@@ -15,10 +16,11 @@ export default function PostCard({ initial, meId, isFollowing }: { initial: Post
   const [p, setP] = useState(initial);
   const [following, setFollowing] = useState(isFollowing);
   const [menu, setMenu] = useState(false);
+  const [sending, setSending] = useState(false);
   const [toast, setToast] = useState("");
   const flash = (m: string) => {
     setToast(m);
-    setTimeout(() => setToast(""), 1800);
+    setTimeout(() => setToast(""), m.startsWith("Copy this link") ? 8000 : 1800);
   };
   const mine = p.author.id === meId;
 
@@ -58,10 +60,7 @@ export default function PostCard({ initial, meId, isFollowing }: { initial: Post
         <div className="post-actions">
           <div className="row">
             <button className={`icon-btn ${p.liked ? "liked" : ""}`} onClick={like} aria-label="Like"><Icon name={p.liked ? "heart" : "heartline"} size={26} /></button>
-            <button className="icon-btn" aria-label="Share" onClick={async () => {
-              await navigator.clipboard?.writeText(location.href).catch(() => {});
-              flash("Link copied");
-            }}><Icon name="share" size={24} /></button>
+            <button className="icon-btn" aria-label="Send to a friend" onClick={() => setSending(true)}><Icon name="share" size={24} /></button>
             <Link className="icon-btn" href={`/reels?start=${p.id}`} aria-label="Watch in Reels"><Icon name="reels" size={24} /></Link>
             <button className="icon-btn" style={{ marginLeft: "auto" }} aria-label="Save to Life Board" onClick={async () => {
               await call(`/api/posts/${p.id}/save`).then(() => flash("Saved to your Life Board"), (e) => flash(e.message));
@@ -71,6 +70,7 @@ export default function PostCard({ initial, meId, isFollowing }: { initial: Post
           <div className="muted small">{timeAgo(p.createdAt)}</div>
         </div>
       </div>
+      {sending && <SendTo share={{ kind: "post", id: p.id }} link={`/p/${p.id}`} onClose={() => setSending(false)} onDone={flash} />}
       {menu && (
         <PostMenu post={p} mine={mine} onClose={() => setMenu(false)} onDone={(m, removed, patch) => {
           flash(m);

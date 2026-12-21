@@ -8,6 +8,10 @@ import { CATEGORY_LABELS } from "@/lib/types";
 import type { EventPhoto } from "@/lib/eventPhoto";
 import { dateLabel, factualDescription, icsFor, KIND_LABEL, longDateLabel, SOURCE_LABEL } from "./format";
 import { DISCLOSURE, outHref, outRel } from "@/lib/affiliate";
+import type { Profile } from "@/lib/types";
+import Avatar from "../Avatar";
+
+type Going = { people: Profile[]; myVisibility: "friends" | "public" | "private" | null };
 
 const NOTE_KINDS: { id: NoteKind; label: string; hint: string }[] = [
   { id: "tip", label: "Tip", hint: "Parking, best seats, what to bring..." },
@@ -18,7 +22,7 @@ const NOTE_KINDS: { id: NoteKind; label: string; hint: string }[] = [
 
 type Related = { e: CityEventView; photo: EventPhoto };
 
-export default function EventDetail({ initial, photo, related, sameVenue, notes: initialNotes, isMine, isAdmin, referral = false, extra }: { extra?: React.ReactNode; referral?: boolean; initial: CityEventView; photo: EventPhoto; related: Related[]; sameVenue: boolean; notes: EventNote[]; isMine: boolean; isAdmin: boolean }) {
+export default function EventDetail({ initial, photo, related, sameVenue, notes: initialNotes, isMine, isAdmin, referral = false, going: initialGoing, extra }: { extra?: React.ReactNode; going?: Going; referral?: boolean; initial: CityEventView; photo: EventPhoto; related: Related[]; sameVenue: boolean; notes: EventNote[]; isMine: boolean; isAdmin: boolean }) {
   const cityFull = initial.id.startsWith("tor_") ? "Toronto, ON" : "London, ON";
   const router = useRouter();
   const [e, setE] = useState(initial);
@@ -29,10 +33,17 @@ export default function EventDetail({ initial, photo, related, sameVenue, notes:
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const [reported, setReported] = useState(false);
+  const [going, setGoing] = useState<Going>(initialGoing ?? { people: [], myVisibility: null });
 
   async function rsvp(state: "going" | "interested") {
     setErr("");
-    try { setE(await call<CityEventView>(`/api/city-events/${e.id}/rsvp`, { state: e.myRsvp === state ? null : state })); } catch (x) { setErr((x as Error).message); }
+    try {
+      setE(await call<CityEventView>(`/api/city-events/${e.id}/rsvp`, { state: e.myRsvp === state ? null : state }));
+      setGoing(await fetch(`/api/city-events/${e.id}/going`).then((r) => r.json()));
+    } catch (x) { setErr((x as Error).message); }
+  }
+  async function setVisibility(visibility: string) {
+    try { setGoing(await call<Going>(`/api/city-events/${e.id}/going`, { visibility })); } catch (x) { setErr((x as Error).message); }
   }
   async function addNote(ev: React.FormEvent) {
     ev.preventDefault();
@@ -105,6 +116,24 @@ export default function EventDetail({ initial, photo, related, sameVenue, notes:
         <button className="btn" onClick={addToCalendar}>Add to calendar</button>
         {e.activityId && <Link className="btn" href={`/activity/${e.activityId}`}>About the place</Link>}
       </div>
+      {e.myRsvp === "going" && going.myVisibility && (
+        <div className="going-mine">
+          <b>You're going</b>
+          <select aria-label="Who can see you're going" value={going.myVisibility} onChange={(x) => setVisibility(x.target.value)}>
+            <option value="friends">Visible to: Friends</option>
+            <option value="public">Visible to: Everyone</option>
+            <option value="private">Visible to: Only me</option>
+          </select>
+        </div>
+      )}
+      {going.people.length > 0 && (
+        <div className="going-people">
+          {going.people.slice(0, 8).map((p) => (
+            <Link key={p.id} href={`/u/${p.username}`} className="going-person"><Avatar p={p} size={28} /><span className="small"><b>{p.username}</b></span></Link>
+          ))}
+          {going.people.length > 8 && <span className="muted small">and {going.people.length - 8} more you know</span>}
+        </div>
+      )}
       {extra}
       {referral && <p className="muted small" style={{ margin: 0 }}>{DISCLOSURE}</p>}
       <p className="muted small" style={{ margin: 0 }}>
