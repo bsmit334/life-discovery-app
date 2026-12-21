@@ -1,0 +1,126 @@
+"use client";
+import { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { call } from "@/lib/client";
+import Avatar from "./Avatar";
+import Img from "./Img";
+import FriendPicker from "./FriendPicker";
+import InviteLink from "./InviteLink";
+import type { GroupPlan, RsvpStatus } from "@/lib/friends";
+import type { Media } from "@/lib/types";
+
+const LABEL: Record<RsvpStatus, string> = { in: "In", maybe: "Maybe", out: "Can't make it", invited: "Invited" };
+const fmt = (d: string) => new Date(d + "T12:00:00").toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
+
+export default function PlanView({ initial, me, code, activity }: { initial: GroupPlan; me: string; code?: string; activity: { id: string; title: string; media: Media; costText: string; address?: string } | null }) {
+  const router = useRouter();
+  const [p, setP] = useState(initial);
+  const [err, setErr] = useState("");
+  const [inviting, setInviting] = useState(false);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState({ planDate: p.planDate ?? "", timeText: p.timeText, note: p.note });
+  const isOwner = p.members.some((m) => m.isOwner && m.username === me);
+  const going = p.members.filter((m) => m.status === "in");
+
+  async function run(fn: () => Promise<GroupPlan | void>) {
+    setErr("");
+    try {
+      const out = await fn();
+      if (out) setP(out);
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  }
+  const respond = (status: RsvpStatus) => run(() => call<GroupPlan>(`/api/plans/${p.id}`, { action: "respond", status, code }));
+
+  return (
+    <div className="stack" style={{ marginTop: 12 }}>
+      <div className="panel stack">
+        {activity && (
+          <Link href={`/activity/${activity.id}`} className="list-row" style={{ padding: 0 }}>
+            <div style={{ width: 64, height: 64, borderRadius: 14, overflow: "hidden", flexShrink: 0 }}><Img media={activity.media} className="fill" /></div>
+            <span style={{ minWidth: 0 }}><span className="muted small">{activity.costText}</span><b className="ellipsis">{activity.title}</b>{activity.address && <span className="muted small ellipsis">{activity.address}</span>}</span>
+          </Link>
+        )}
+        <div>
+          <div className="plan-date">{p.planDate ? fmt(p.planDate) : "Day to be decided"}{p.timeText ? ` · ${p.timeText}` : ""}</div>
+          <h1 style={{ margin: "4px 0 0" }}>{p.title}</h1>
+          {p.note && <p style={{ margin: "6px 0 0" }}>{p.note}</p>}
+          <p className="muted small" style={{ margin: "6px 0 0" }}>{going.length} going</p>
+        </div>
+
+        {!isOwner && (
+          <div>
+            <label>{p.myStatus ? "Your answer" : "Are you in?"}</label>
+            <div className="rsvp">
+              {(["in", "maybe", "out"] as const).map((s) => (
+                <button key={s} className={`pill ${p.myStatus === s ? "on" : ""}`} onClick={() => respond(s)}>{s === "in" ? "I'm in" : LABEL[s]}</button>
+              ))}
+            </div>
+          </div>
+        )}
+        {err && <p className="error">{err}</p>}
+      </div>
+
+      {p.myStatus && (
+        <div className="panel">
+          <h2>Who's in</h2>
+          <div className="who">
+            {p.members.map((m) => (
+              <Link key={m.username} href={`/u/${m.username}`} className="who-row">
+                <Avatar p={m} size={40} />
+                <span style={{ flex: 1, minWidth: 0 }}><b className="ellipsis">{m.name}</b><span className="muted small">@{m.username}{m.isOwner ? " · made the plan" : ""}</span></span>
+                <span className={`status-tag ${m.status}`}>{LABEL[m.status]}</span>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {p.inviteCode && (
+        <div className="panel stack">
+          <h2>Invite more people</h2>
+          {inviting ? (
+            <>
+              <FriendPicker value={picked} onChange={setPicked} exclude={p.members.map((m) => m.username)} />
+              <div className="row">
+                <button className="btn primary" disabled={!picked.length} onClick={() => run(async () => { const out = await call<GroupPlan>(`/api/plans/${p.id}`, { action: "invite", usernames: picked }); setPicked([]); setInviting(false); return out; })}>Invite</button>
+                <button className="btn" onClick={() => setInviting(false)}>Cancel</button>
+              </div>
+            </>
+          ) : (
+            <button className="btn" onClick={() => setInviting(true)}>Invite friends on Lively</button>
+          )}
+          <InviteLink path={`/plan/${p.id}?code=${p.inviteCode}`} title={p.title} />
+        </div>
+      )}
+
+      {isOwner && (
+        <div className="panel stack">
+          {editing ? (
+            <>
+              <h2>Change the plan</h2>
+              <div className="row" style={{ flexWrap: "nowrap" }}>
+                <div style={{ flex: 1 }}><label htmlFor="ed">Day</label><input id="ed" type="date" value={draft.planDate} onChange={(e) => setDraft({ ...draft, planDate: e.target.value })} /></div>
+                <div style={{ flex: 1 }}><label htmlFor="et">Time</label><input id="et" value={draft.timeText} onChange={(e) => setDraft({ ...draft, timeText: e.target.value })} /></div>
+              </div>
+              <div><label htmlFor="en">Note</label><input id="en" value={draft.note} onChange={(e) => setDraft({ ...draft, note: e.target.value })} /></div>
+              <div className="row">
+                <button className="btn primary" onClick={() => run(async () => { const out = await call<GroupPlan>(`/api/plans/${p.id}`, draft, "PATCH"); setEditing(false); return out; })}>Save</button>
+                <button className="btn" onClick={() => setEditing(false)}>Cancel</button>
+              </div>
+              <p className="muted small" style={{ margin: 0 }}>If you change the day, everyone who's in, maybe or invited gets a heads-up.</p>
+            </>
+          ) : (
+            <div className="row">
+              <button className="btn" onClick={() => setEditing(true)}>Change day or details</button>
+              <button className="btn" onClick={() => run(async () => { if (!window.confirm("Delete this plan for everyone?")) return; await call(`/api/plans/${p.id}`, undefined, "DELETE"); router.push("/friends"); })}>Delete plan</button>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
