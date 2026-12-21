@@ -5,6 +5,7 @@ import { call } from "@/lib/client";
 import type { PostView, Profile } from "@/lib/types";
 import Avatar from "./Avatar";
 import Icon from "./Icon";
+import { filterCss, objectPosition, slidesOf } from "@/lib/postMedia";
 
 type Tab = "posts" | "videos" | "archive";
 type Stats = { posts: number; followers: number; following: number };
@@ -112,10 +113,15 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, posts, 
         <div className="grid3">
           {posts.map((p) => (
             <Link key={p.id} href={`/p/${p.id}`} className="tile" aria-label={p.caption.slice(0, 60) || "Post"}>
-              {p.mediaKind === "video"
-                ? <video src={`${p.mediaUrl}#t=0.1`} muted playsInline preload="metadata" />
-                : <img src={p.mediaUrl.replace(/w=\d+/, "w=500").replace(/(\?|&)h=\d+/, "$1h=500")} alt="" loading="lazy" />}
+              {(() => {
+                const s = slidesOf(p)[0];
+                const look = { filter: filterCss(s.filter), objectPosition: objectPosition(s) };
+                return p.mediaKind === "video"
+                  ? <video src={`${p.mediaUrl}#t=${s.start ?? 0.1}`} muted playsInline preload="metadata" style={look} />
+                  : <img src={p.mediaUrl.replace(/w=\d+/, "w=500").replace(/(\?|&)h=\d+/, "$1h=500")} alt="" loading="lazy" style={look} />;
+              })()}
               {p.mediaKind === "video" && <span className="tile-badge"><Icon name="reels" size={18} /></span>}
+              {(p.slides?.length ?? 0) > 1 && <span className="tile-badge"><Icon name="stack" size={18} /></span>}
               {p.status === "hidden" && <span className="tile-hidden">Hidden</span>}
             </Link>
           ))}
