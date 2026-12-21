@@ -180,10 +180,17 @@ async function refreshBatch(batch: number) {
   cache = null;
 }
 
+/** Fetch one public place's Wikimedia photo when its page is viewed (if never checked, or stale). */
+export async function ensureWikiPhoto(id: string) {
+  if (!WIKI_TITLES[id]) return;
+  await refreshWikiPhotos([id]);
+  cache = null;
+}
+
 /** Public places with a Wikipedia article: their free lead photo from Commons, with credit. */
-async function refreshWikiPhotos() {
+async function refreshWikiPhotos(only?: string[]) {
   const d = await db();
-  const ids = Object.keys(WIKI_TITLES);
+  const ids = only ?? Object.keys(WIKI_TITLES);
   const due = await d.query(
     `select a.id from activities a left join site_photos s on s.activity_id = a.id
      where a.id = any($1::text[]) and (s.activity_id is null or s.fetched_at < now() - interval '${STALE_DAYS} days')`,

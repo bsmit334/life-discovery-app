@@ -1,9 +1,10 @@
+import { WIKI_TITLES } from "@/lib/wikiphotos";
 import { CITIES, cityOfId } from "@/lib/cities";
 import { currentCityId } from "@/lib/city";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { after } from "next/server";
-import { ensureSitePhoto } from "@/lib/sitephoto";
+import { ensureWikiPhoto, ensureSitePhoto } from "@/lib/sitephoto";
 import Nav from "@/components/Nav";
 import Img from "@/components/Img";
 import Icon from "@/components/Icon";
@@ -46,7 +47,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   if (!a) notFound();
   if (u && a.status === "published") await recordView(u.id, a.id);
   // Look up the place's own website photo after the page is sent, so next time it shows.
-  if (a.website && !a.media.site) after(() => ensureSitePhoto(a).catch(() => {}));
+  if (WIKI_TITLES[a.id] && !a.media.site) after(() => ensureWikiPhoto(a.id).catch(() => {}));
+  else if (a.website && !a.media.site) after(() => ensureSitePhoto(a).catch(() => {}));
   // A listing that belongs to a city shows that city's places; anything else uses the city being browsed.
   const own = cityOfId(a.id);
   const city = own === "any" ? await currentCityId() : own;
