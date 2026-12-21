@@ -15,6 +15,7 @@ export function SiteFooter() {
       <Link href="/">Lively</Link>
       <Link href="/privacy">Privacy</Link>
       <Link href="/terms">Terms</Link>
+      <Link href="/creators">For creators</Link>
       <span className="muted">London, Ontario pilot</span>
     </footer>
   );

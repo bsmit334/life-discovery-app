@@ -17,12 +17,17 @@ export async function currentUser(): Promise<PublicUser | null> {
 }
 
 /** For pages: send logged-out users to /login and un-onboarded users to /onboarding. */
-export async function requirePageUser(opts: { allowUnonboarded?: boolean; admin?: boolean } = {}): Promise<PublicUser> {
+export async function requirePageUser(opts: { allowUnonboarded?: boolean; admin?: boolean; next?: string } = {}): Promise<PublicUser> {
   const u = await currentUser();
-  if (!u) redirect("/login");
+  if (!u) redirect(loginUrl(opts.next));
   if (opts.admin && u.role !== "admin") redirect("/home");
   if (!opts.allowUnonboarded && u.role !== "admin" && !(await getPreferences(u.id)).onboarded) redirect("/onboarding");
   return u;
+}
+
+/** The login page, coming back to `next` (a path on this site) afterwards. */
+export function loginUrl(next?: string): string {
+  return next && next.startsWith("/") && !next.startsWith("//") ? `/login?next=${encodeURIComponent(next)}` : "/login";
 }
 
 /** Who is looking at a public page. Signed-out visitors browse as a guest: they see the

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { call } from "@/lib/client";
 import { shareLink, shareMessage } from "@/lib/share";
-import type { PostView, Profile } from "@/lib/types";
+import type { PostView, Profile, ProfileLink } from "@/lib/types";
 import Avatar from "./Avatar";
 import Icon from "./Icon";
 import { filterCss, objectPosition, slidesOf } from "@/lib/postMedia";
@@ -16,9 +16,11 @@ const STATE = { curious: "Curious", want_to_try: "Want to try", planning: "Plann
 type Stats = { posts: number; followers: number; following: number };
 
 /** Instagram-style profile: header with counts, bio and buttons, then a 3-column grid. */
-export default function ProfileView({ profile, stats, isMe, isFollowing, posts, tab, board = null, boardVisibility, plans = [], blockedByMe = false }: {
+export default function ProfileView({ profile, stats, isMe, isFollowing, posts, tab, board = null, boardVisibility, plans = [], blockedByMe = false, links = [], disclosure = [], guest }: {
   profile: Profile; stats: Stats; isMe: boolean; isFollowing: boolean; posts: PostView[]; tab: Tab;
   board?: SharedTile[] | null; boardVisibility?: "private" | "friends" | "public"; plans?: { title: string; href: string; when: string }[]; blockedByMe?: boolean;
+  /** Link in bio (creator and business pages). */ links?: ProfileLink[]; disclosure?: string[];
+  /** Not signed in: follow and message ask them to sign up, and follower lists stay closed. */ guest?: boolean;
 }) {
   const [menu, setMenu] = useState<null | "menu" | "report">(null);
   const [blocked, setBlocked] = useState(blockedByMe);
@@ -68,6 +70,7 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, posts, 
     }
   }
   async function openList(type: "followers" | "following") {
+    if (guest) return;
     setList({ title: type === "followers" ? "Followers" : "Following", people: null });
     const people = await fetch(`/api/users/${profile.username}/follows?type=${type}`).then((r) => r.json());
     setList({ title: type === "followers" ? "Followers" : "Following", people: Array.isArray(people) ? people : [] });
@@ -81,11 +84,13 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, posts, 
     setTimeout(() => setToast(""), result === "failed" ? 8000 : 1800);
   }
 
+  const spots = profile.accountType === "person" ? [] : [...new Map(posts.filter((p) => p.activityId && p.activityTitle).map((p) => [p.activityId!, { id: p.activityId!, title: p.activityTitle! }])).values()].slice(0, 12);
+
   const tabs: { id: Tab; icon: string; label: string }[] = [
     { id: "posts", icon: "grid", label: "Posts" },
     { id: "videos", icon: "reels", label: "Reels" },
     ...(board ? [{ id: "board" as Tab, icon: "board", label: "Life Board" }] : []),
-    { id: "tagged" as Tab, icon: "user", label: "Tagged" },
+    ...(guest ? [] : [{ id: "tagged" as Tab, icon: "user", label: "Tagged" }]),
     ...(isMe ? [{ id: "archive" as Tab, icon: "archive", label: "Archive" }] : []),
   ];
 
@@ -98,7 +103,7 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, posts, 
             <h1>{profile.username}</h1>
             {isMe && <Link href="/new" className="icon-btn" aria-label="New post"><Icon name="plus" size={24} /></Link>}
             {isMe && <Link href="/settings" className="icon-btn" aria-label="Settings"><Icon name="gear" size={22} /></Link>}
-            {!isMe && <button className="icon-btn" aria-label="More" onClick={() => setMenu("menu")}><Icon name="dots" size={22} /></button>}
+            {!isMe && !guest && <button className="icon-btn" aria-label="More" onClick={() => setMenu("menu")}><Icon name="dots" size={22} /></button>}
           </div>
           <div className="profile-stats">
             <span><b>{stats.posts}</b> posts</span>
@@ -114,6 +119,22 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, posts, 
         {profile.bio && <p>{profile.bio}</p>}
         {profile.website && <a href={profile.website} target="_blank" rel="noopener noreferrer nofollow" className="link">{profile.website.replace(/^https:\/\//, "")}</a>}
       </div>
+      {links.length > 0 && (
+        <div className="bio-links">
+          {links.map((l, i) => (
+            <a key={i} href={`/l/${profile.username}/${i}`} target="_blank" rel="noopener noreferrer nofollow sponsored" className="bio-link">{l.label}</a>
+          ))}
+          {disclosure.map((d) => <p key={d} className="muted small" style={{ margin: 0 }}>{d}</p>)}
+        </div>
+      )}
+      {spots.length > 0 && tab === "posts" && (
+        <div className="bio-spots">
+          <span className="muted small">Spots</span>
+          <div className="row" style={{ flexWrap: "nowrap", overflowX: "auto", gap: 6 }}>
+            {spots.map((s) => <Link key={s.id} href={`/activity/${s.id}`} className="chip">{s.title}</Link>)}
+          </div>
+        </div>
+      )}
       {plans.length > 0 && (
         <div className="profile-plans">
           <span className="muted small">Going out</span>
@@ -128,7 +149,12 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, posts, 
             <Link href="/board" className="btn sm">Life Board</Link>
           </>
         ) : (
-          blocked ? (
+          guest ? (
+            <>
+              <Link href={`/signup?next=${encodeURIComponent(`/u/${profile.username}`)}`} className="btn sm primary">Follow</Link>
+              <button className="btn sm" onClick={share}>Share profile</button>
+            </>
+          ) : blocked ? (
             <button className="btn sm" onClick={toggleBlock}>Unblock</button>
           ) : (
             <>

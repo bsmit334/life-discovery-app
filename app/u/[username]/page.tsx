@@ -1,32 +1,63 @@
-import { notFound } from "next/navigation";
+import type { Metadata } from "next";
+import { notFound, redirect } from "next/navigation";
 import Nav from "@/components/Nav";
 import ProfileView from "@/components/ProfileView";
-import { requirePageUser } from "@/lib/session";
+import { GUEST_ID, loginUrl, pageViewer } from "@/lib/session";
 import { getProfile, profilePosts } from "@/lib/social";
+import { getEarningIds, hasPublicPage, recordPageVisit } from "@/lib/creators";
+import { creatorDisclosure } from "@/lib/creatorEarn";
 import { boardForViewer, getBoardVisibility } from "@/lib/sharing";
 import { cityToday, nightLabel, visiblePlansOf } from "@/lib/going";
 import { taggedPosts } from "@/lib/interact";
 
 export const dynamic = "force-dynamic";
 
-export default async function Page({ params, searchParams }: { params: Promise<{ username: string }>; searchParams: Promise<{ tab?: string }> }) {
-  const u = await requirePageUser();
+type Props = { params: Promise<{ username: string }>; searchParams: Promise<{ tab?: string }> };
+
+/** Creator and business pages are public, so a link in an Instagram or TikTok bio works for everyone.
+ * Personal profiles stay visible to signed-in members only. */
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const username = decodeURIComponent((await params).username);
+  const data = await getProfile(username, GUEST_ID);
+  if (!data || !hasPublicPage(data.profile)) return { title: "Lively", robots: { index: false } };
+  const p = data.profile;
+  const title = `${p.name} (@${p.username}) · Lively`;
+  const description = p.bio || `${p.name}'s favourite places and things to try, on Lively.`;
+  return {
+    title, description,
+    alternates: { canonical: `/u/${p.username}` },
+    openGraph: { title, description, type: "profile", url: `/u/${p.username}`, images: p.avatarUrl ? [{ url: p.avatarUrl }] : undefined },
+    twitter: { card: "summary", title, description },
+  };
+}
+
+export default async function Page({ params, searchParams }: Props) {
   const { username } = await params;
+  const path = `/u/${username}`;
+  const { user: u, id: viewerId } = await pageViewer();
   const sp = await searchParams;
-  const data = await getProfile(decodeURIComponent(username), u.id);
+  const data = await getProfile(decodeURIComponent(username), viewerId);
   if (!data) notFound();
-  const [board, plans, vis] = await Promise.all([
-    boardForViewer(data.profile.id, u.id),
-    visiblePlansOf(data.profile.id, u.id),
-    data.isMe ? getBoardVisibility(u.id) : Promise.resolve(null),
-  ]);
-  const tab = sp.tab === "videos" ? "videos" : sp.tab === "archive" && data.isMe ? "archive" : sp.tab === "board" && board ? "board" : sp.tab === "tagged" ? "tagged" : "posts";
+  if (!u && !hasPublicPage(data.profile)) redirect(loginUrl(path));
+  // Visitors who aren't signed in see posts and links only: boards and plans stay for members.
+  const [board, plans, vis] = u
+    ? await Promise.all([
+      boardForViewer(data.profile.id, u.id),
+      visiblePlansOf(data.profile.id, u.id),
+      data.isMe ? getBoardVisibility(u.id) : Promise.resolve(null),
+    ])
+    : [null, [], null];
+  const tab = sp.tab === "videos" ? "videos" : sp.tab === "archive" && data.isMe ? "archive" : sp.tab === "board" && board ? "board" : sp.tab === "tagged" && u ? "tagged" : "posts";
+  if (tab === "posts") await recordPageVisit("profile", data.profile.id, data.profile.id, u?.id ?? null);
   const today = cityToday();
+  const links = hasPublicPage(data.profile) ? data.profile.links ?? [] : [];
+  const disclosure = data.profile.accountType === "creator" ? creatorDisclosure(data.profile.username, links.map((l) => l.url), await getEarningIds(data.profile.id)) : [];
   return (
     <main className="page">
-      <Nav admin={u.role === "admin"} name={u.name} />
-      <ProfileView {...data} tab={tab} posts={tab === "board" ? [] : tab === "tagged" ? await taggedPosts(data.profile.id, u.id) : await profilePosts(data.profile.username, u.id, tab)}
-        board={board} boardVisibility={vis?.visibility} plans={plans.map((p) => ({ ...p, when: nightLabel(p.night, today) }))} />
+      <Nav admin={u?.role === "admin"} name={u?.name} guest={!u} />
+      <ProfileView {...data} tab={tab} posts={tab === "board" ? [] : tab === "tagged" ? await taggedPosts(data.profile.id, viewerId) : await profilePosts(data.profile.username, viewerId, tab)}
+        board={board} boardVisibility={vis?.visibility} plans={plans.map((p) => ({ ...p, when: nightLabel(p.night, today) }))}
+        links={links} disclosure={disclosure} guest={!u} />
     </main>
   );
 }

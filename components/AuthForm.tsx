@@ -47,7 +47,9 @@ export default function AuthForm({ mode, notice }: { mode: "login" | "signup"; n
       const back = new URLSearchParams(window.location.search).get("next") ?? "";
       const invite = /^\/(plan|shared)\/[A-Za-z0-9_]+(\?code=[A-Za-z0-9_-]+)?$/.test(back);
       const safe = back.startsWith("/") && !back.startsWith("//") && (r.next === "/home" || invite);
-      window.location.href = safe ? back : r.next;
+      // New sign-ups still go through onboarding first, then on to the page they came from.
+      const later = back.startsWith("/") && !back.startsWith("//") && r.next === "/onboarding" ? `/onboarding?next=${encodeURIComponent(back)}` : r.next;
+      window.location.href = safe ? back : later;
     } catch (err) {
       setError((err as Error).message);
       setBusy(false);
@@ -101,6 +103,9 @@ export default function AuthForm({ mode, notice }: { mode: "login" | "signup"; n
       <p className="muted small center" style={{ marginTop: 16 }}>
         {mode === "signup" ? <>Already have an account? <Link href={`/login${qs}`} style={linkStyle}>Log in</Link></> : <>New here? <Link href={`/signup${qs}`} style={linkStyle}>Create an account</Link></>}
       </p>
+      {mode === "signup" && (
+        <p className="muted small center">Make travel or food content? <Link href="/creators" style={linkStyle}>Lively for creators</Link></p>
+      )}
       {mode === "signup" && (
         <p className="muted small center">We only collect your name, email and the preferences you choose to share. You can download or delete everything from Settings.</p>
       )}

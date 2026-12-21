@@ -55,6 +55,13 @@ export interface Profile {
   website?: string;
   accountType: AccountType;
   isDemo: boolean;
+  /** Link in bio: up to 8 labelled links (creators and businesses show them on their page). */
+  links?: ProfileLink[];
+}
+
+export interface ProfileLink {
+  label: string;
+  url: string;
 }
 
 export interface Post {
