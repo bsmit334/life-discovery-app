@@ -16,7 +16,7 @@ Format: date · decision · why · reversible? Items marked **OPEN** need the fo
 10. **Brand name: Lively** (founder decision, Dec 20). Replaced the placeholder "Firsts". Logo from the founder's artwork, cut to transparent PNGs in `public/brand/`; app icons in `app/icon.png`, `app/apple-icon.png`. Accent colour forest green #164A3A, lime #C5DC58.
 
 12. **Hosting (Dec 20, founder approved "host it online"):** private GitHub repo → Vercel Hobby (free) → Supabase free project `life-discovery-pilot` in ca-central-1 (Canada). The app connects as a limited `app_server` role; RLS on every table with no public policies. Kept our own email/password auth rather than Supabase Auth, because Supabase's built-in email sender is heavily rate-limited on the free plan (would block sign-ups during a pilot). Revisit with magic links + a real email provider later.
-13. **Native iPhone app deferred.** Testers add the site to their home screen first; App Store (needs US$99/yr Apple account and a native-feeling build) after the pilot validates.
+13. **Native iPhone app deferred.** Testers add the site to their home screen first (installable web app since Dec 21: manifest, Apple tags, launch screens in public/splash, notch-safe bars, install tip on phones, offline page via public/sw.js which only handles page loads that fail); App Store (needs US$99/yr Apple account and a native-feeling build) after the pilot validates.
 
 ## OPEN: founder decisions needed
 - **Custom domain** (optional, ~CAD 15–25/yr) instead of the free vercel.app link.
