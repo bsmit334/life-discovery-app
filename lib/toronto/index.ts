@@ -1,7 +1,7 @@
 // Toronto: the second city. Everything here has an id starting "tor_" (see lib/cities.ts).
 //  - places.json: hand-picked places, checked Dec 20, 2026 against each venue's own site and
 //    Overture Maps (locations). Prices and hours change, so we show a cost level and link out.
-//  - eateries.json, gyms.json, venues.json: independent places to eat, gyms/pools/rinks, and
+//  - eateries.json, gyms.json, classes.json, venues.json: independent places to eat, gyms/pools/rinks, and
 //    parks, shops, galleries, music venues and more, from Overture Maps Foundation open data
 //    (release 2026-12-16; sources include Meta, Microsoft and Foursquare; CDLA-Permissive-2.0 /
 //    Apache-2.0). OpenStreetMap's bulk API was down when this was collected, so Toronto uses
@@ -10,6 +10,7 @@
 import curated from "../data/toronto/places.json";
 import eateriesRaw from "../data/toronto/eateries.json";
 import gymsRaw from "../data/toronto/gyms.json";
+import classesRaw from "../data/toronto/classes.json";
 import venuesRaw from "../data/toronto/venues.json";
 import festivalsRaw from "../data/toronto/festivals.json";
 import type { Database } from "../db";
@@ -25,7 +26,8 @@ import { LONDON_ONLY_IDEAS, TORONTO_STARTS, TORONTO_SUMMARIES } from "./ideas";
 
 export const TORONTO_PLACES = curated as unknown as LondonPlace[];
 export const TORONTO_EATERIES = eateriesRaw as unknown as Eatery[];
-export const TORONTO_GYMS = gymsRaw as unknown as Gym[];
+/** Gyms, pools and rinks, then class studios (boxing, BJJ, martial arts, dance and pole, spin and pilates). */
+export const TORONTO_GYMS = [...(gymsRaw as unknown as Gym[]), ...(classesRaw as unknown as Gym[])];
 
 export interface Venue { id: string; name: string; category: Category; kind: string; area: string; address: string; website: string; lat: number; lng: number; src: string }
 export const TORONTO_VENUES = venuesRaw as unknown as Venue[];
