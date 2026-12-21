@@ -84,7 +84,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           <div className="closeup-body">
             <span className="muted small">
               {CATEGORY_LABELS[a.category]}
-              {a.isDemo ? " · Demo listing (fictional)" : a.permission === "listing" ? ` · Real place in ${CITIES[city].name}` : g ? ` · ${{ recipe: "Recipe", bigtrip: "Trip guide", skill: "Skill path", cert: "Certification", business: "Side business", workout: "Workout", team: "Local team", class: "Class guide" }[g.kind]}` : ""}
+              {a.isDemo ? " · Demo listing (fictional)" : a.permission === "listing" ? ` · Real place in ${CITIES[city].name}` : g ? ` · ${{ recipe: "Recipe", bigtrip: "Trip guide", skill: "Skill path", cert: "Certification", business: "Side business", workout: "Workout", team: "Local team", class: "Class guide", style: "Style guide", hobby: "Passion guide" }[g.kind]}` : ""}
               {a.status !== "published" ? ` · ${a.status}` : ""}
             </span>
             <h1 className="closeup-title">{a.title}</h1>
@@ -121,6 +121,9 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
                   </div>
                 )}
               </div>
+            )}
+            {(item?.state === "tried" || item?.state === "ongoing") && more.length > 0 && (
+              <a href="#similar" className="tried-next"><b>You've tried this.</b> See what to try next</a>
             )}
             {u && rec && <div className="why-box"><b>Why you're seeing this:</b> {rec.reasons.join(" · ")}</div>}
             {g ? (
@@ -235,7 +238,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       </div>
       {more.length > 0 && (
         <>
-          <h2 className="section-title center" id="similar">Similar ideas</h2>
+          <h2 className="section-title center" id="similar">{item?.state === "tried" || item?.state === "ongoing" ? "What to try next" : "Similar ideas"}</h2>
           <PinGrid recs={more} />
         </>
       )}

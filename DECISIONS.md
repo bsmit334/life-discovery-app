@@ -109,7 +109,18 @@ soon" note instead of failing. Plans made on a device before this move to the ac
   comments without names. Included in data export and deleted with the account.
 - **Landing page** at / for logged-out visitors: how it works, what you'll find (live counts), privacy promises, footer.
 
-## 21. Toronto, the second city (Dec 20, 2026, Brenden's request)
+## 21. The Life Board as the centerpiece (Dec 20, 2026, Brenden's request)
+The board is the place people come back to, so it leads with a big cover (a photo you pick, or a collage of
+your board), your board's name, and progress (saved, planning, tried). Three layouts (mood board collage,
+pinned prints, even grid) and six themes (Lively, Paper, Sage, Cork, Forest, Night). You can drag tiles to
+reorder, change tile sizes, and pick any tile's photo from Lively's photo library, a link, or your own upload.
+Collections group saves by theme with Pinterest-style covers; "Up next" counts down to planned dates; tried
+items get a lime "Tried" stamp and land in Tried moments with your rating and note. The look is one private
+row per user (supabase/010_board_styles.sql: board_styles, a cleaned JSON style), included in data export and
+deleted with the account. Until 010 is applied online, the look is kept on the device instead of failing.
+Boards stay private; sharing lives in the separate friends work.
+
+## 22. Toronto, the second city (Dec 20, 2026, Brenden's request)
 - **One app, a city switcher.** The top bar has a London / Toronto picker. The choice is a browsing cookie
   (`lively_city`), not an account setting, so it needs no database change and works before sign-in.
 - **City comes from the id.** Every Toronto listing and event id starts with `tor_`. London content keeps its old
