@@ -94,7 +94,8 @@ which adds Lively's referral ID and counts the tap (day, site, page; never who).
 `/go` forwards to the plain link. After you're approved by a program, add its variable in Vercel
 (Settings → Environment Variables) and redeploy. Admin → Revenue shows which are live, taps, a rough
 estimate, and payouts you record. "Book it" search links (Booking.com, GetYourGuide, Viator,
-Coursera, Udemy) only appear once that program's variable is set.
+Coursera, Udemy, Indigo) and "Starter kit" gear picks on hobby, class, sport and side-hustle pages
+(Amazon.ca, LEGO.com, Indigo; see lib/kits.ts) only appear once that store's variable is set.
 
 | Name | Program | Value |
 | --- | --- | --- |
@@ -103,6 +104,8 @@ Coursera, Udemy) only appear once that program's variable is set.
 | `AFFILIATE_VIATOR` | Viator Partner Program | `pid=P00123456&mcid=42383&medium=link` |
 | `AFFILIATE_BOOKING` | Booking.com (direct or Awin) | `aid=1234567`, or an Awin deep link with `{url}` |
 | `AFFILIATE_AMAZON` | Amazon.ca Associates | `tag=yourstore-20` |
+| `AFFILIATE_LEGO` | LEGO.com Canada via Rakuten | Rakuten deep link with `{url}` where the page address goes |
+| `AFFILIATE_INDIGO` | Indigo via CJ | CJ deep link with `{url}` |
 | `AFFILIATE_UDEMY` | Udemy via Impact | tracking link with `{url}` |
 | `AFFILIATE_COURSERA` | Coursera via Impact | tracking link with `{url}` |
 
