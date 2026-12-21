@@ -40,6 +40,13 @@ describe("Wikimedia place photos", () => {
     expect(res.find((r) => r.activityId === "ldn_museum-london")!.image).toBeNull(); // no photo
   });
 
+  it("skips logos", async () => {
+    const logo = { query: { pages: { "1": { title: "Eldon House", pageimage: "Eldon_logo.png" } } } };
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => ({ ok: true, json: async () => (String(url).includes("commons") ? commons : logo) })));
+    const [r] = await fetchWikiPhotos(["ldn_eldon-house"]);
+    expect(r.image).toBeNull();
+  });
+
   it("maps real London places to articles", () => {
     expect(WIKI_TITLES.ldn_tvp).toBe("Thames Valley Parkway");
   });
