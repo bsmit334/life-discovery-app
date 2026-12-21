@@ -1,3 +1,4 @@
+import { isMainstreamEatery } from "@/lib/chains";
 import { beforeEach, describe, expect, it } from "vitest";
 import { freshDB } from "./helpers";
 import { allPublished, getActivity, getFeed, signup } from "@/lib/services";
@@ -14,7 +15,9 @@ describe("food, travel, gym and guides", () => {
   it("seeds every eatery, gym, day trip and guide once", async () => {
     await signup({ email: "a@test.dev", name: "A", password: "password1" });
     const all = await allPublished();
-    expect(all.filter((a) => a.placeKind === "eatery")).toHaveLength(EATERIES.length);
+    // Chains are seeded but kept out of discovery; independents are all there.
+    expect(all.filter((a) => a.placeKind === "eatery")).toHaveLength(EATERIES.filter((e) => !isMainstreamEatery(e)).length);
+    expect(all.some((a) => /harvey|tim hortons|mcdonald/i.test(a.title))).toBe(false);
     expect(all.filter((a) => a.placeKind === "gym")).toHaveLength(GYMS.length);
     expect(all.filter((a) => a.id.startsWith("gd_"))).toHaveLength(ALL_GUIDES.length);
     for (const t of DAY_TRIPS) expect(tripMeta(`ldn_${t.key}`)).toBeTruthy();

@@ -1,3 +1,4 @@
+import { isMainstreamEatery } from "@/lib/chains";
 import { beforeEach, describe, expect, it } from "vitest";
 import { freshDB } from "./helpers";
 import { allPublished, getFeed, signup } from "@/lib/services";
@@ -38,7 +39,8 @@ describe("cities: London and Toronto", () => {
     const u = await signup({ email: "c@test.dev", name: "C", password: "password1" });
     const tor = await allPublished("toronto");
     const ldn = await allPublished("london");
-    expect(tor.filter((a) => a.id.startsWith("tor_")).length).toBe(TORONTO_COUNT);
+    // Chain eateries are seeded but kept out of discovery.
+    expect(tor.filter((a) => a.id.startsWith("tor_")).length).toBe(TORONTO_COUNT - TORONTO_EATERIES.filter((e) => isMainstreamEatery(e)).length);
     expect(tor.some((a) => cityOfId(a.id) === "london")).toBe(false);
     expect(ldn.some((a) => a.id.startsWith("tor_"))).toBe(false);
     expect(tor.some((a) => a.id.startsWith("gd_recipe-"))).toBe(true);
@@ -48,7 +50,7 @@ describe("cities: London and Toronto", () => {
     const torMap = await mapData(u.id, "toronto");
     expect(torMap.places.length).toBeGreaterThan(5000);
     expect(torMap.places.every((a) => a.id.startsWith("tor_") || cityOfId(a.id) === "any")).toBe(true);
-  });
+  }, 30_000); // loads ~10,000 listings for two cities; slow under a full parallel run
 
   it("events posted while browsing Toronto stay in Toronto", async () => {
     const u = await signup({ email: "e@test.dev", name: "E", password: "password1" });

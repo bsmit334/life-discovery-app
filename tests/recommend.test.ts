@@ -74,3 +74,14 @@ describe("recommendations", () => {
     expect(rank(await getFeed(u.id), "act_002")).toBe(-1);
   });
 });
+
+describe("explanations", () => {
+  it("never explains a match with a filler word like 'the'", async () => {
+    const { scoreActivity } = await import("@/lib/recommend");
+    const prefs = { interests: [], learned: {}, curiousAbout: "I want to try the outdoors and the river", typicalDay: "work, then the gym", budget: "any", onboarded: true } as never;
+    const a = { id: "x", title: "Walk the Thames Valley Parkway", category: "movement", tags: ["outdoors", "the"], costTier: 0, energy: "low", social: "either", createdAt: new Date().toISOString(), quality: 0.5 } as never;
+    const { reasons } = scoreActivity(a, prefs);
+    expect(reasons.join(" ")).not.toMatch(/"the"/);
+    expect(reasons.join(" ")).toMatch(/"outdoors"/);
+  });
+});

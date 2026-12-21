@@ -80,8 +80,10 @@ function bump(prefs: Preferences, key: string, delta: number) {
   prefs.learned[key] = clamp((prefs.learned[key] ?? 0) + delta);
 }
 
+// Common words that say nothing about interests ("Matches \"the\"" was showing up).
+const STOPWORDS = new Set("the and for you your are was were with from that this have has had not but all any can our out who what when where which how why its into onto than then them they their there these those just like more most some very really much many also get got about after before over under again only own same too will would could should been being doing does did its i'm im day days week weeks time times work working job jobs stuff thing things lot lots try want need make made going go new one two three".split(" "));
 function words(s: string): string[] {
-  return s.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2);
+  return s.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !STOPWORDS.has(w));
 }
 
 /** Small deterministic jitter so feeds vary day to day without being random in tests. */
