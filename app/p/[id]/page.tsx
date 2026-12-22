@@ -7,7 +7,8 @@ import { GUEST_ID, loginUrl, pageViewer } from "@/lib/session";
 import { getPost, getProfile } from "@/lib/social";
 import { getEarningIds, hasPublicPage, recordPageVisit, recordPostView } from "@/lib/creators";
 import PostSocial from "@/components/PostSocial";
-import { listComments, myReactions, postTags } from "@/lib/interact";
+import { myReactions, postTags } from "@/lib/interact";
+import { listComments, type CommentList } from "@/lib/comments";
 
 export const dynamic = "force-dynamic";
 
@@ -44,7 +45,7 @@ export default async function Page({ params }: Props) {
   // Tags, comments and reactions are for signed-in members.
   const [tags, comments, reacted] = u
     ? await Promise.all([postTags(post.id, u.id), listComments(post.id, u.id), myReactions(u.id, "post", [post.id])])
-    : [[], { available: false, comments: [] }, {} as Record<string, string>];
+    : [[], { available: false, comments: [], canComment: false, mine: false } as CommentList, {} as Record<string, string>];
   const ids = post.author.accountType === "creator" && post.activityId && post.activityTitle ? await getEarningIds(post.author.id) : {};
   return (
     <main className="page">
@@ -53,7 +54,7 @@ export default async function Page({ params }: Props) {
         extra={post.activityId && post.activityTitle
           ? <CreatorBookLinks username={post.author.username} postId={post.id} activityId={post.activityId} activityTitle={post.activityTitle} ids={ids} />
           : null}>
-        {u && <PostSocial postId={post.id} mine={post.userId === u.id} meId={u.id} tags={tags} comments={comments.comments} available={comments.available} myReaction={reacted[post.id]} />}
+        {u && <PostSocial postId={post.id} mine={post.userId === u.id} meId={u.id} tags={tags} comments={comments} myReaction={reacted[post.id]} />}
       </PostCard>
     </main>
   );

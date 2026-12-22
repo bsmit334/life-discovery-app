@@ -102,6 +102,7 @@ describe("who can see what", () => {
     const d = await db();
     const [act] = await d.query("select id from activities where status = 'published' limit 1");
     await d.query("insert into posts (id, user_id, activity_id, caption, media_url, media_kind) values ('pst_a', $1, $2, 'hi', $3, 'image')", [a.id, act.id, `${a.id}/x.jpg`]);
+    await d.query("update users set review_status = 'ok' where id = $1", [a.id]); // checked once by a curator
     const seen = async (viewer: string) => (await postsForActivity(act.id, viewer, 50)).some((p) => p.id === "pst_a");
     expect(await seen(b.id)).toBe(true);
     expect(await seen("guest")).toBe(false);

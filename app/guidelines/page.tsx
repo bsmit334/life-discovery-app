@@ -17,6 +17,25 @@ export default function Page() {
         <li>Don&apos;t pretend to be someone else, and don&apos;t scam or spam people.</li>
       </ul>
 
+      <h2>Real people, real businesses</h2>
+      <p>Lively is for people sharing things they actually do, and local businesses sharing what they offer. Creators are welcome when they make things about a hobby, a craft, food, travel, fitness or their own work.</p>
+      <ul>
+        <li>Be the person or business you say you are. No fake, bought or AI-made people.</li>
+        <li>No meme pages, brainrot, clip accounts (podcast, streamer, TV or movie clips), fan pages or repost pages.</li>
+        <li>No engagement bait, follow-for-follow, or uploading the same thing over and over.</li>
+        <li>A sense of humour is great. A funny video of your own first pottery class belongs here.</li>
+      </ul>
+      <p>We look at each new account once before its posts reach Reels, the map and suggestions. Until then, they show on your page and to your followers.</p>
+
+      <h2>Comments</h2>
+      <ul>
+        <li>Threats, slurs, sexual harassment, and wishing or joking about sexual violence are blocked before they post.</li>
+        <li>Anything we&apos;re not sure about, and comments with links or phone numbers, waits for a person to read it. You&apos;ll see a note when that happens.</li>
+        <li>Talking about something you lived through is welcome. It isn&apos;t treated as abuse.</li>
+        <li>Three blocked attempts in a week pauses your commenting for a day.</li>
+        <li>On your own posts you can choose who comments, hide words, pin and delete.</li>
+      </ul>
+
       <h2>Post what&apos;s yours, and what&apos;s true</h2>
       <ul>
         <li>Only post photos, videos and music you made or have permission to use. Ask people before you post a clear photo of them.</li>

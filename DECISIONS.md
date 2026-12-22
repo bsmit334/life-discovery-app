@@ -223,3 +223,17 @@ Brenden asked for a full audit so the site is hard to sue over, with the fixes m
 - **Photo location data is removed on the phone** before upload, by redrawing the photo. Videos keep theirs, and the Privacy Policy says so.
 - **Not done, on purpose:** identity checks, automatic image scanning (both need paid services), and pinning the database's TLS
   certificate (the connection is encrypted, but the pooler's certificate isn't checked against a known one).
+
+## 28. Moderated comments and real accounts (Dec 22, 2026, Brenden's request)
+Brenden wants Instagram-style comments that are monitored, and only real people and real businesses: no brainrot, clippers or meme pages.
+- **Checked before posting, for free.** `checkText` (lib/moderation.ts) runs on our server. Threats, slurs, sexual harassment and
+  wishing or joking about sexual violence are refused. Doubtful comments, links and phone numbers wait for a curator. It undoes
+  common tricks (r4pe, r.a.p.e). A word list misses things, so reports sit behind it: two members reporting a comment hides it.
+- **Survivors aren't abusers.** "I was raped" goes up and the writer is offered support lines. Someone who may be in crisis sees 9-8-8,
+  and their comment waits at the top of the curator queue. That is not an emergency service, and nobody watches it round the clock.
+- **No comment-like counts**, in keeping with the earlier decision. A heart tells the writer, and "Liked by the poster" shows.
+- **New accounts get one look.** They can post at once and followers see it. Reels, the map and suggestions wait until a curator
+  says they're real (users.review_status). The `open_reels` switch in Admin turns this off. Accounts from before 027 count as checked.
+- **Hints, not penalties.** Words like "clips daily" only flag an account or post for a person to judge.
+- **Limits:** 10 posts a day, 3 refused attempts in a week pauses commenting for a day, refused text is deleted after 90 days.
+- **Not covered:** photos and videos aren't scanned (that needs a paid service), and direct messages rely on reports and blocking.

@@ -45,7 +45,7 @@ export default function Page() {
         <li>You keep ownership of what you post. You give us a free, non-exclusive, worldwide permission to store, resize, show and share it inside Lively and in links and previews people share from Lively, so the features work. That ends when you delete it, except for copies others already shared and routine backups.</li>
         <li>You confirm that you made it or have permission to use it, including any music, and that the people clearly shown in it agreed.</li>
         <li>Follow the <Link href="/guidelines">Community guidelines</Link>. Nothing illegal, hateful, harassing, sexually explicit, defamatory or misleading, and nobody&apos;s private information.</li>
-        <li>Posts, comments, ratings and recommendations are the opinions of the members who wrote them, not ours. We don&apos;t check them before they appear. You&apos;re free to post an honest review, good or bad.</li>
+        <li>Posts, comments, ratings and recommendations are the opinions of the members who wrote them, not ours. An automatic check blocks some abuse, but we don&apos;t read everything before it appears. You&apos;re free to post an honest review, good or bad.</li>
         <li>Say clearly when you were paid or given something for a post. Canadian advertising law applies to you as well.</li>
       </ul>
 

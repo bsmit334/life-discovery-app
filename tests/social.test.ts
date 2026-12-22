@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { freshDB } from "./helpers";
+import { db } from "@/lib/db";
 import { signup, listBoard, deleteMyAccount } from "@/lib/services";
 import {
   createPost, deletePost, getPost, getProfile, profilePosts, reelsFeed, reportPost, savePost, searchAccounts, setFollow, setLike,
@@ -48,6 +49,7 @@ describe("profiles, posts, follows", () => {
     const vid = await upload(a.id, "video/mp4");
     const post = await createPost(a.id, { path: vid, caption: "first!", activityId: "act_015", rightsConfirmed: true });
     expect(post.mediaKind).toBe("video");
+    await (await db()).query("update users set review_status = 'ok' where id = $1", [a.id]); // checked once by a curator
     expect((await reelsFeed(b.id))[0].id).toBe(post.id); // new real videos lead Reels
     expect((await getProfile("alice", b.id))!.stats.posts).toBe(1);
   });

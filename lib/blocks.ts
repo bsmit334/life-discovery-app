@@ -108,6 +108,7 @@ export async function adminSuspend(adminId: string, username: string, suspend: b
     await tx.query("update stories set expires_at = now() where user_id = $1 and expires_at > now()", [id]);
     await tx.query("update share_links set active = false where user_id = $1", [id]);
     await tx.query("delete from night_plans where user_id = $1", [id]);
+    await tx.query("update comment_reports set status = 'resolved' where author_id = $1", [id]);
     await tx.query("update user_reports set status = 'resolved' where user_id = $1", [id]);
   }));
   return { suspended: suspend };

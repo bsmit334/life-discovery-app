@@ -60,7 +60,7 @@ export default function PostCard({ initial, meId, isFollowing, guest, extra, chi
         </div>
         <div className="post-body">
           {p.archived && <p className="notice">Archived: only you can see this post.</p>}
-          {p.status === "hidden" && <p className="notice">Hidden by a curator.</p>}
+          {p.status === "hidden" && <p className="notice">Only you can see this post. A curator hid it, or is about to check it.</p>}
           {p.sponsored && <span className="paid-tag">Paid partnership</span>}
           {p.caption && <p><Link href={`/u/${p.author.username}`}><b>{p.author.username}</b></Link> {p.caption}</p>}
           {p.activityId && p.activityTitle && <Link href={`/activity/${p.activityId}`} className="idea-chip">Try it: {p.activityTitle} ›</Link>}
