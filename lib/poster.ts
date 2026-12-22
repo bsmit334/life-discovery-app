@@ -3,7 +3,7 @@
 
 export type PosterLook = "photo" | "forest" | "lime" | "night" | "coral" | "sky";
 export type DrawnLook = Exclude<PosterLook, "photo">;
-export type Motif = "sun" | "moon" | "plate" | "sound" | "ball" | "holds" | "snow" | "hills";
+export type Motif = "sun" | "moon" | "plate" | "sound" | "ball" | "holds" | "snow" | "hills" | "screen" | "film";
 
 interface Palette { label: string; bg: string; ink: string; sticker: string; stickerInk: string; a: string; b: string; c: string }
 export const LOOKS: Record<DrawnLook, Palette> = {
@@ -29,8 +29,12 @@ const MOTIFS: [Motif, RegExp][] = [
   ["ball", /\b(soccer|basketball|volleyball|tennis|pickleball|bowling|golf|baseball|game|games|gym|sports?|arena)\b/i],
   ["hills", /\b(hike|hiking|trail|trails|walk|park|camp|camping|beach|kayak|paddle|canoe|garden|outdoors?|nature|bike|cycling|market)\b/i],
 ];
+/** These say what the plan is, whatever the game or the movie is called ("Ice Age: Boiling Point movie night"). */
+const FIRST: [Motif, RegExp][] = [["screen", /\bwatch part(y|ies)\b/i], ["film", /\bmovie night\b/i]];
 /** The drawing that suits a plan: whatever its name mentions first, or failing that its tags. */
 export function motifFor(title: string, tags: string[] = []): Motif {
+  const sure = FIRST.find(([, re]) => re.test(title));
+  if (sure) return sure[0];
   for (const text of [title, tags.join(" ")]) {
     const found = MOTIFS.map(([m, re]) => ({ m, at: text.search(re) })).filter((f) => f.at >= 0).sort((a, b) => a.at - b.at)[0];
     if (found) return found.m;
@@ -68,6 +72,19 @@ function drawing(m: Motif, p: Palette): string {
     const arm = `<path d="M0 0V-250M0-95l-62-62M0-95l62-62M0-170l-46-46M0-170l46-46"/>`;
     const flake = (x: number, y: number, s: number, w: number, color: string) => `<g transform="translate(${x} ${y}) scale(${s})" fill="none" stroke="${color}" stroke-width="${w}" stroke-linecap="round">${[0, 60, 120, 180, 240, 300].map((a) => `<g transform="rotate(${a})">${arm}</g>`).join("")}</g>`;
     return `${flake(480, 330, 1.05, 30, p.a)}${flake(190, 130, .32, 34, p.b)}${flake(800, 520, .42, 34, p.b)}${flake(190, 560, .26, 38, p.c)}`;
+  }
+  if (m === "screen") {
+    // A big TV with a game on, and a bucket of popcorn in front.
+    const corn = [[-70, -8, 34], [-20, -34, 40], [40, -28, 38], [84, -4, 30], [8, -70, 30]].map(([x, y, r]) => dot(x, y, r, p.c)).join("");
+    return `<g transform="translate(20 60)"><rect x="40" y="0" width="760" height="450" rx="36" fill="${p.a}"/><rect x="76" y="36" width="688" height="378" rx="16" fill="${p.b}"/>`
+      // A scoreboard, so it suits any sport.
+      + `<rect x="130" y="120" width="220" height="210" rx="28" fill="${p.a}"/><rect x="490" y="120" width="220" height="210" rx="28" fill="${p.a}"/>${dot(420, 185, 20, p.c)}${dot(420, 265, 20, p.c)}<g fill="none" stroke="${p.bg}" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"><path d="M205 175h70v50h-70v50h70"/><path d="M600 170v110M575 188l25-18"/></g>`
+      + `<path d="M300 450h240l30 60H270z" fill="${p.a}"/><g transform="translate(800 470)">${corn}<path d="M-120 0h260l-34 150h-192z" fill="${p.a}" stroke="${p.bg}" stroke-width="12"/></g></g>`;
+  }
+  if (m === "film") {
+    // The projector's beam and rows of seats.
+    const seats = (y: number, n: number, w: number, color: string) => Array.from({ length: n }, (_, i) => `<rect x="${(1000 - n * (w + 24) + 24) / 2 + i * (w + 24)}" y="${y}" width="${w}" height="190" rx="34" fill="${color}"/>`).join("");
+    return `<path d="M500 -40 L90 330 H910 Z" fill="${p.b}"/><rect x="120" y="60" width="760" height="320" rx="14" fill="${p.a}"/>${dot(500, 220, 92, p.bg)}<path d="M470 165l92 55-92 55z" fill="${p.c}"/>${seats(450, 7, 112, p.b)}${seats(560, 6, 142, p.c)}`;
   }
   if (m === "hills") {
     return `${dot(480, 230, 130, p.c)}<path d="M0 560 250 250l190 230 150-160 410 420v260H0z" fill="${p.b}"/><path d="M0 700c220-150 420-90 560-20s290 60 440-50v370H0z" fill="${p.a}"/>`

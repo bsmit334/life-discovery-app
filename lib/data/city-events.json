@@ -165,7 +165,8 @@
 "address": "99 Dundas St",
 "url": "https://www.canadalifeplace.com/events",
 "source": "Canada Life Place site",
-"verification": "Verified Dec 20 2026"
+"verification": "Verified Dec 20 2026",
+"time": "4 pm"
 },
 {
 "id": "cev_a8d296e973",
@@ -213,7 +214,8 @@
 "address": "99 Dundas St",
 "url": "https://www.canadalifeplace.com/events",
 "source": "Canada Life Place site",
-"verification": "Verified Dec 20 2026"
+"verification": "Verified Dec 20 2026",
+"time": "7 pm"
 },
 {
 "id": "cev_ffa6c010ae",
@@ -249,7 +251,8 @@
 "address": "99 Dundas St",
 "url": "https://www.canadalifeplace.com/events",
 "source": "Canada Life Place site",
-"verification": "Verified Dec 20 2026"
+"verification": "Verified Dec 20 2026",
+"time": "4 pm"
 },
 {
 "id": "cev_c057a23ea9",
@@ -297,7 +300,8 @@
 "address": "99 Dundas St",
 "url": "https://www.canadalifeplace.com/events",
 "source": "Canada Life Place site",
-"verification": "Verified Dec 20 2026"
+"verification": "Verified Dec 20 2026",
+"time": "7 pm"
 },
 {
 "id": "cev_5b6297f05b",
@@ -393,7 +397,8 @@
 "address": "99 Dundas St",
 "url": "https://www.canadalifeplace.com/events",
 "source": "Canada Life Place site",
-"verification": "Verified Dec 20 2026"
+"verification": "Verified Dec 20 2026",
+"time": "7 pm"
 },
 {
 "id": "cev_98d7fd2e52",
@@ -489,7 +494,8 @@
 "address": "99 Dundas St",
 "url": "https://www.canadalifeplace.com/events",
 "source": "Canada Life Place site",
-"verification": "Verified Dec 20 2026"
+"verification": "Verified Dec 20 2026",
+"time": "4 pm"
 },
 {
 "id": "cev_02a3ddabd1",
@@ -1630,5 +1636,317 @@
 "url": "",
 "source": "Songkick",
 "verification": "Listed by secondary source"
+},
+{
+"id": "cev_knights-2027-01-29",
+"startsOn": "2027-01-29",
+"endsOn": null,
+"title": "London Knights vs. Brantford Bulldogs",
+"type": "Sports",
+"venue": "Canada Life Place",
+"address": "99 Dundas St",
+"url": "https://www.canadalifeplace.com/events",
+"source": "Canada Life Place site",
+"verification": "Verified Dec 22 2026",
+"time": "7 pm"
+},
+{
+"id": "cev_knights-2027-02-03",
+"startsOn": "2027-02-03",
+"endsOn": null,
+"title": "London Knights vs. Kitchener Rangers",
+"type": "Sports",
+"venue": "Canada Life Place",
+"address": "99 Dundas St",
+"url": "https://www.canadalifeplace.com/events",
+"source": "Canada Life Place site",
+"verification": "Verified Dec 22 2026",
+"time": "7 pm"
+},
+{
+"id": "cev_knights-2027-02-05",
+"startsOn": "2027-02-05",
+"endsOn": null,
+"title": "London Knights vs. Brampton Steelheads",
+"type": "Sports",
+"venue": "Canada Life Place",
+"address": "99 Dundas St",
+"url": "https://www.canadalifeplace.com/events",
+"source": "Canada Life Place site",
+"verification": "Verified Dec 22 2026",
+"time": "7 pm"
+},
+{
+"id": "cev_knights-2027-02-15",
+"startsOn": "2027-02-15",
+"endsOn": null,
+"title": "London Knights vs. Owen Sound Attack",
+"type": "Sports",
+"venue": "Canada Life Place",
+"address": "99 Dundas St",
+"url": "https://www.canadalifeplace.com/events",
+"source": "Canada Life Place site",
+"verification": "Verified Dec 22 2026",
+"time": "4 pm"
+},
+{
+"id": "cev_knights-2027-02-19",
+"startsOn": "2027-02-19",
+"endsOn": null,
+"title": "London Knights vs. Erie Otters",
+"type": "Sports",
+"venue": "Canada Life Place",
+"address": "99 Dundas St",
+"url": "https://www.canadalifeplace.com/events",
+"source": "Canada Life Place site",
+"verification": "Verified Dec 22 2026",
+"time": "7 pm"
+},
+{
+"id": "cev_knights-2027-02-26",
+"startsOn": "2027-02-26",
+"endsOn": null,
+"title": "London Knights vs. Owen Sound Attack",
+"type": "Sports",
+"venue": "Canada Life Place",
+"address": "99 Dundas St",
+"url": "https://www.canadalifeplace.com/events",
+"source": "Canada Life Place site",
+"verification": "Verified Dec 22 2026",
+"time": "7 pm"
+},
+{
+"id": "cev_knights-2027-03-03",
+"startsOn": "2027-03-03",
+"endsOn": null,
+"title": "London Knights vs. Kitchener Rangers",
+"type": "Sports",
+"venue": "Canada Life Place",
+"address": "99 Dundas St",
+"url": "https://www.canadalifeplace.com/events",
+"source": "Canada Life Place site",
+"verification": "Verified Dec 22 2026",
+"time": "7 pm"
+},
+{
+"id": "cev_knights-2027-03-05",
+"startsOn": "2027-03-05",
+"endsOn": null,
+"title": "London Knights vs. Barrie Colts",
+"type": "Sports",
+"venue": "Canada Life Place",
+"address": "99 Dundas St",
+"url": "https://www.canadalifeplace.com/events",
+"source": "Canada Life Place site",
+"verification": "Verified Dec 22 2026",
+"time": "7 pm"
+},
+{
+"id": "cev_knights-2027-03-12",
+"startsOn": "2027-03-12",
+"endsOn": null,
+"title": "London Knights vs. Windsor Spitfires",
+"type": "Sports",
+"venue": "Canada Life Place",
+"address": "99 Dundas St",
+"url": "https://www.canadalifeplace.com/events",
+"source": "Canada Life Place site",
+"verification": "Verified Dec 22 2026",
+"time": "7 pm"
+},
+{
+"id": "cev_knights-2027-03-19",
+"startsOn": "2027-03-19",
+"endsOn": null,
+"title": "London Knights vs. Saginaw Spirit",
+"type": "Sports",
+"venue": "Canada Life Place",
+"address": "99 Dundas St",
+"url": "https://www.canadalifeplace.com/events",
+"source": "Canada Life Place site",
+"verification": "Verified Dec 22 2026",
+"time": "7 pm"
+},
+{
+"id": "cev_mustangs-hockey-2027-01-08",
+"startsOn": "2027-01-08",
+"endsOn": null,
+"title": "Western Mustangs men's hockey vs. TMU Bold",
+"type": "Sports",
+"venue": "Thompson Arena",
+"address": "Western University",
+"url": "https://westernmustangs.ca/sports/mens-ice-hockey/schedule/2026-27",
+"source": "Western Mustangs site",
+"verification": "Verified Dec 22 2026",
+"time": "7 pm"
+},
+{
+"id": "cev_mustangs-hockey-2027-01-09",
+"startsOn": "2027-01-09",
+"endsOn": null,
+"title": "Western Mustangs men's hockey vs. Toronto Varsity Blues",
+"type": "Sports",
+"venue": "Thompson Arena",
+"address": "Western University",
+"url": "https://westernmustangs.ca/sports/mens-ice-hockey/schedule/2026-27",
+"source": "Western Mustangs site",
+"verification": "Verified Dec 22 2026",
+"time": "3 pm"
+},
+{
+"id": "cev_mustangs-hockey-2027-01-29",
+"startsOn": "2027-01-29",
+"endsOn": null,
+"title": "Western Mustangs men's hockey vs. York Lions",
+"type": "Sports",
+"venue": "Thompson Arena",
+"address": "Western University",
+"url": "https://westernmustangs.ca/sports/mens-ice-hockey/schedule/2026-27",
+"source": "Western Mustangs site",
+"verification": "Verified Dec 22 2026",
+"time": "7 pm"
+},
+{
+"id": "cev_mustangs-hockey-2027-01-30",
+"startsOn": "2027-01-30",
+"endsOn": null,
+"title": "Western Mustangs men's hockey vs. Brock Badgers",
+"type": "Sports",
+"venue": "Thompson Arena",
+"address": "Western University",
+"url": "https://westernmustangs.ca/sports/mens-ice-hockey/schedule/2026-27",
+"source": "Western Mustangs site",
+"verification": "Verified Dec 22 2026",
+"time": "3 pm"
+},
+{
+"id": "cev_mustangs-hockey-2027-02-12",
+"startsOn": "2027-02-12",
+"endsOn": null,
+"title": "Western Mustangs men's hockey vs. Lakehead Thunderwolves",
+"type": "Sports",
+"venue": "Thompson Arena",
+"address": "Western University",
+"url": "https://westernmustangs.ca/sports/mens-ice-hockey/schedule/2026-27",
+"source": "Western Mustangs site",
+"verification": "Verified Dec 22 2026",
+"time": "7 pm"
+},
+{
+"id": "cev_mustangs-hockey-2027-02-13",
+"startsOn": "2027-02-13",
+"endsOn": null,
+"title": "Western Mustangs men's hockey vs. Lakehead Thunderwolves",
+"type": "Sports",
+"venue": "Thompson Arena",
+"address": "Western University",
+"url": "https://westernmustangs.ca/sports/mens-ice-hockey/schedule/2026-27",
+"source": "Western Mustangs site",
+"verification": "Verified Dec 22 2026",
+"time": "3 pm"
+},
+{
+"id": "cev_mustangs-hockey-2027-02-19",
+"startsOn": "2027-02-19",
+"endsOn": null,
+"title": "Western Mustangs men's hockey vs. Waterloo Warriors",
+"type": "Sports",
+"venue": "Thompson Arena",
+"address": "Western University",
+"url": "https://westernmustangs.ca/sports/mens-ice-hockey/schedule/2026-27",
+"source": "Western Mustangs site",
+"verification": "Verified Dec 22 2026",
+"time": "7 pm"
+},
+{
+"id": "cev_mustangs-hockey-2027-02-20",
+"startsOn": "2027-02-20",
+"endsOn": null,
+"title": "Western Mustangs men's hockey vs. Laurier Golden Hawks",
+"type": "Sports",
+"venue": "Thompson Arena",
+"address": "Western University",
+"url": "https://westernmustangs.ca/sports/mens-ice-hockey/schedule/2026-27",
+"source": "Western Mustangs site",
+"verification": "Verified Dec 22 2026",
+"time": "7 pm"
+},
+{
+"id": "cev_mustangs-basketball-2027-01-09",
+"startsOn": "2027-01-09",
+"endsOn": null,
+"title": "Western Mustangs men's basketball vs. McMaster Marauders",
+"type": "Sports",
+"venue": "Western University",
+"address": "",
+"url": "https://westernmustangs.ca/sports/mens-basketball/schedule/2026-27",
+"source": "Western Mustangs site",
+"verification": "Verified Dec 22 2026",
+"time": "8 pm"
+},
+{
+"id": "cev_mustangs-basketball-2027-01-10",
+"startsOn": "2027-01-10",
+"endsOn": null,
+"title": "Western Mustangs men's basketball vs. Windsor Lancers",
+"type": "Sports",
+"venue": "Western University",
+"address": "",
+"url": "https://westernmustangs.ca/sports/mens-basketball/schedule/2026-27",
+"source": "Western Mustangs site",
+"verification": "Verified Dec 22 2026",
+"time": "4 pm"
+},
+{
+"id": "cev_mustangs-basketball-2027-01-22",
+"startsOn": "2027-01-22",
+"endsOn": null,
+"title": "Western Mustangs men's basketball vs. Brock Badgers",
+"type": "Sports",
+"venue": "Western University",
+"address": "",
+"url": "https://westernmustangs.ca/sports/mens-basketball/schedule/2026-27",
+"source": "Western Mustangs site",
+"verification": "Verified Dec 22 2026",
+"time": "8 pm"
+},
+{
+"id": "cev_mustangs-basketball-2027-01-23",
+"startsOn": "2027-01-23",
+"endsOn": null,
+"title": "Western Mustangs men's basketball vs. Nipissing Lakers",
+"type": "Sports",
+"venue": "Western University",
+"address": "",
+"url": "https://westernmustangs.ca/sports/mens-basketball/schedule/2026-27",
+"source": "Western Mustangs site",
+"verification": "Verified Dec 22 2026",
+"time": "6 pm"
+},
+{
+"id": "cev_mustangs-basketball-2027-01-29",
+"startsOn": "2027-01-29",
+"endsOn": null,
+"title": "Western Mustangs men's basketball vs. Guelph Gryphons",
+"type": "Sports",
+"venue": "Western University",
+"address": "",
+"url": "https://westernmustangs.ca/sports/mens-basketball/schedule/2026-27",
+"source": "Western Mustangs site",
+"verification": "Verified Dec 22 2026",
+"time": "8 pm"
+},
+{
+"id": "cev_mustangs-basketball-2027-01-30",
+"startsOn": "2027-01-30",
+"endsOn": null,
+"title": "Western Mustangs men's basketball vs. Laurentian Voyageurs",
+"type": "Sports",
+"venue": "Western University",
+"address": "",
+"url": "https://westernmustangs.ca/sports/mens-basketball/schedule/2026-27",
+"source": "Western Mustangs site",
+"verification": "Verified Dec 22 2026",
+"time": "6 pm"
 }
 ]

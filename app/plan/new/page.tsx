@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import Icon from "@/components/Icon";
 import Nav from "@/components/Nav";
 import NightPlanner from "@/components/night/NightPlanner";
 import { requirePageUser } from "@/lib/session";
@@ -27,6 +28,7 @@ export default async function Page({ searchParams }: Props) {
       <Nav admin={u.role === "admin"} name={u.name} />
       <div className="narrow">
         <Link href="/friends" className="muted small">Back to friends and plans</Link>
+        {!around && <Link href="/watch" className="plan-from" style={{ marginTop: 12 }}><Icon name="play" size={20} /><span><b>Watching a game or a movie?</b><span className="muted small">Plan a watch party instead</span></span></Link>}
         <NightPlanner
           today={cityToday()}
           nights={nightOptions()}

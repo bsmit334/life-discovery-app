@@ -105,11 +105,11 @@ export function shortDescription(text: string | undefined, max = 420): string {
 }
 
 // ---------- seeding the researched list ----------
-type Curated = { id: string; startsOn: string; endsOn: string | null; title: string; type: string; venue: string; address: string; url: string; source: string; verification: string };
+type Curated = { id: string; startsOn: string; endsOn: string | null; title: string; type: string; venue: string; address: string; url: string; source: string; verification: string; /** "7 pm", when the official schedule gives one. */ time?: string };
 export function curatedEvents(): CityEvent[] {
   return ([...curated, ...torontoCurated] as Curated[]).map((c) => ({
     id: c.id, title: c.title, summary: (descriptions as Record<string, string>)[c.id] ?? "", kind: "event", category: TYPE_CAT[c.type] ?? guessCategory(c.title), tags: [c.type.toLowerCase()], startsOn: c.startsOn,
-    endsOn: c.endsOn ?? undefined, timeText: "", venue: c.venue, address: c.address || undefined, url: c.url || undefined, priceText: "",
+    endsOn: c.endsOn ?? undefined, timeText: c.time ?? "", venue: c.venue, address: c.address || undefined, url: c.url || undefined, priceText: "",
     source: "curated", sourceId: "curated", externalId: c.id, verification: `${c.verification} (source: ${c.source})`, status: "published", createdAt: now(),
   }));
 }
@@ -129,6 +129,14 @@ export async function seedCityEvents(database: Awaited<ReturnType<typeof db>>): 
     if (empty > 0) {
       await database.transaction(async (tx) => {
         for (const e of list) if (e.summary) await tx.query("update city_events set summary = $2 where id = $1 and source = 'curated' and summary = ''", [e.id, e.summary]);
+      });
+    }
+    // Start times found after the first import: only where a listing still has none.
+    const timed = list.filter((e) => e.timeText);
+    const [{ late }] = await database.query<{ late: number }>("select count(*)::int as late from city_events where source = 'curated' and time_text = '' and id = any($1::text[])", [timed.map((e) => e.id)]);
+    if (late > 0) {
+      await database.transaction(async (tx) => {
+        for (const e of timed) await tx.query("update city_events set time_text = $2 where id = $1 and source = 'curated' and time_text = ''", [e.id, e.timeText]);
       });
     }
     for (const s of DEFAULT_SOURCES) {

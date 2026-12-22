@@ -28,6 +28,7 @@ export const SECTION_PHOTOS: Record<string, string> = {
   "side hustles": unsplash("1563986768494-4dee2763ff3f", 900, 1),
   style: unsplash("1567401893414-76b7b1e5a7a5", 900, 1),
   nightlife: unsplash("1566737236500-c8ac43014a67", 900, 1),
+  "watch parties": unsplash("1517604931442-7e0c8ed2963c", 900, 1),
   creative: unsplash("1513364776144-60967b0f800f", 900, 1),
   learning: unsplash("1521587760476-6c12a4b040da", 900, 1),
   community: unsplash("1582213782179-e0d53f98f2ca", 900, 1),
