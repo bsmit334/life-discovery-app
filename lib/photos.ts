@@ -33,3 +33,9 @@ export const SECTION_PHOTOS: Record<string, string> = {
   community: unsplash("1582213782179-e0d53f98f2ca", 900, 1),
   collecting: unsplash("1483412033650-1015ddeb83d1", 900, 1),
 };
+/** By its key, or by a word in its name ("Career goals", "Gym 2027"). */
+export function sectionPhoto(key: string, name: string): string | null {
+  const words = name.toLowerCase().split(/[^a-z]+/);
+  const also: Record<string, string> = { gym: "movement", fitness: "movement", workout: "movement", job: "career", work: "career", trip: "travel", trips: "travel", hustle: "side hustles", business: "side hustles", outfits: "style", books: "learning", art: "creative", friends: "community" };
+  return SECTION_PHOTOS[key] ?? words.map((w) => SECTION_PHOTOS[also[w] ?? w]).find(Boolean) ?? null;
+}

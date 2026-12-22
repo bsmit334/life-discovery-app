@@ -6,7 +6,7 @@ import { call, uploadFile } from "@/lib/client";
 import Icon from "./Icon";
 import ReflectionForm from "./ReflectionForm";
 import PhotoPicker from "./board/PhotoPicker";
-import Canvas, { type CanvasHandle } from "./board/Canvas";
+import Canvas, { type Arrival, type CanvasHandle } from "./board/Canvas";
 import FreeBoard from "./board/FreeBoard";
 import ReelsBoard from "./board/ReelsBoard";
 import CardComposer from "./board/CardComposer";
@@ -24,11 +24,13 @@ import {
   BOARD_FONTS, BOARD_LAYOUTS, MAX_SECTION_DEPTH, BOARD_SHAPES, OVERLAP_LEVELS, isCollageLayout, type ShapeId, type OverlapLevel, BOARD_LOOKS, BOARD_THEMES, REELS_KEY, SECTION_PRESETS, TILE_SIZES, sectionKey, TILE_SIZE_LABELS, arrange, weave, autoSize, cleanStyle, sectionTileId,
   type BoardCard, type BoardFontId, type BoardLayoutId, type BoardLookId, type BoardSection, type BoardStyle, type BoardThemeId, type TileSize,
 } from "@/lib/boardTheme";
-import { SECTION_PHOTOS } from "@/lib/photos";
+import { SECTION_PHOTOS, sectionPhoto } from "@/lib/photos";
 
 const LOCAL_KEY = "lively.boardStyle";
 const STEPS: BoardState[] = ["curious", "want_to_try", "planning", "tried"];
 const done = (s: BoardState) => s === "tried" || s === "ongoing";
+/** Set while moving between your boards, so the next one picks up the zoom where this one left it. */
+let crossing: Arrival | null = null;
 type Tab = "board" | "plan" | "journey" | "design";
 const TAB_NAMES: Record<Tab, string> = { board: "Board", plan: "Plan", journey: "Journey", design: "Design your life" };
 /** One of your other boards (personal is the default, with every save). */
@@ -98,16 +100,32 @@ export default function Board({
   const [style, setStyle] = useState(savedStyle);
   const [reflections, setReflections] = useState(initialReflections);
   const [tab, openTab] = useState<Tab>(initialTab);
+  /** The tools stay folded away until asked for, so the board is what you see. */
+  const [tools, setTools] = useState(false);
   const [sheet, setSheet] = useState<"add" | "more" | null>(null);
+  /** The board being deleted: a section by its key, or this whole board (null). */
+  const [deleting, setDeleting] = useState<{ key: string | null } | null>(null);
+  const [busyDelete, setBusyDelete] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
   const canvas = useRef<CanvasHandle>(null);
   const tapped = useRef<Element | null>(null);
+  const [arrival, setArrival] = useState<Arrival | null>(() => { const c = crossing; crossing = null; return c; });
   const [state, setState] = useState<BoardState | "all">("all");
   const [collection, openCollection] = useState<string | null>(initialSection);
   const plan = usePieces(initialPieces, current);
   // Each section and each part of the page has its own address, so the phone's back button goes
   // back to the board and a section can be linked to.
-  function go(k: string | null, t: Tab) {
+  /** Which way the zoom goes between two sections: into one, or back out to the one it sits in. */
+  const wayTo = (k: string | null): Arrival | null => {
+    if (k === collection) return null;
+    if (k && !(collection && pathOf(collection).includes(k))) return { way: "in", photo: null };
+    const path = collection ? pathOf(collection) : [];
+    return { way: "out", from: path[k ? path.indexOf(k) + 1 : 0] ?? collection ?? "" };
+  };
+  function go(k: string | null, t: Tab, photo?: string | null) {
     if (k === collection && t === tab) return;
+    const w = t === "board" ? wayTo(k) : null;
+    setArrival(w?.way === "in" ? { ...w, photo: photo ?? null } : w);
     openCollection(k);
     openTab(t);
     setArranging(false);
@@ -119,10 +137,14 @@ export default function Board({
   }
   const setCollection = (k: string | null) => go(k, tab === "plan" ? "plan" : "board");
   const setTab = (t: Tab) => go(t === "journey" || t === "design" ? null : collection, t);
+  const latest = useRef(wayTo);
+  useEffect(() => { latest.current = wayTo; });
   useEffect(() => {
     const back = () => {
       const q = new URL(window.location.href).searchParams, t = q.get("tab") ?? "";
-      openCollection(q.get("s"));
+      const k = q.get("s");
+      setArrival(latest.current(k));
+      openCollection(k);
       openTab(t in TAB_NAMES ? (t as Tab) : "board");
       setState("all");
       setArranging(false);
@@ -273,16 +295,42 @@ export default function Board({
     const list = style.sections.some((x) => x.key === collection) ? style.sections.map((x) => (x.key === collection ? next : x)) : [...style.sections, next];
     saveStyle({ sections: list });
   }
-  async function removeSection() {
-    if (!collection || collection === REELS_KEY) return;
-    const key = collection;
-    // Its subsections and saves move up to the section it sat in.
-    const up = secConf(key)?.parent ?? null;
-    saveStyle({ sections: style.sections.filter((x) => x.key !== key).map((x) => (x.parent === key ? { ...x, parent: up } : x)) });
-    for (const p of plan.pieces.filter((x) => x.section === key && x.mine)) plan.change(p.id, { section: up ?? "" });
-    for (const i of items.filter((x) => x.theme === key)) await patch(i.id, { theme: up ?? "my ideas" });
+  // Deleting a board inside this one. Its saves either stay (moved out onto the board above) or go with it.
+  function askDelete(key: string | null) {
+    setSheet(null);
     setSectionModal(null);
-    setCollection(up);
+    setCustomizing(false);
+    setDeleteError("");
+    setDeleting({ key });
+  }
+  async function deleteSection(key: string, withSaves: boolean) {
+    setBusyDelete(true);
+    setDeleteError("");
+    try {
+      const up = secConf(key)?.parent ?? null, inside = familyOf(key);
+      const minePieces = plan.pieces.filter((x) => x.mine && (withSaves ? inside.has(x.section) : x.section === key));
+      if (withSaves) {
+        for (const i of items.filter((x) => inside.has(x.theme) && !x.addedBy)) await remove(i.id);
+        for (const p of minePieces) await plan.remove(p.id);
+      } else {
+        // On another board the save itself isn't changed, because your Life Board files it by the same section.
+        if (!board) for (const i of items.filter((x) => x.theme === key)) await patch(i.id, { theme: up ?? "my ideas" });
+        for (const p of minePieces) plan.change(p.id, { section: up ?? "" });
+      }
+      const gone = (k?: string | null) => !!k && (withSaves ? inside.has(k) : k === key);
+      saveStyle({
+        sections: style.sections.filter((x) => !gone(x.key)).map((x) => (x.parent === key ? { ...x, parent: up } : x)),
+        cards: withSaves ? style.cards.filter((c) => !gone(c.section)) : style.cards.map((c) => (c.section === key ? { ...c, section: up } : c)),
+        flat: board && !withSaves ? [...style.flat, key] : style.flat,
+      });
+      setDeleting(null);
+      setArranging(false);
+      if (collection && inside.has(collection)) setCollection(up);
+    } catch (e) {
+      setDeleteError((e as Error).message);
+    } finally {
+      setBusyDelete(false);
+    }
   }
 
   const shown = ordered.filter((i) => (state === "all" || i.state === state) && inSection(i));
@@ -297,17 +345,18 @@ export default function Board({
   };
   const sectionTile = (k: string): Item => {
     const xs = k === REELS_KEY ? savedReels : countIn(k);
-    const photo = secConf(k)?.cover ?? SECTION_PHOTOS[k] ?? firstPhoto(xs);
+    const photo = secConf(k)?.cover ?? SECTION_PHOTOS[k] ?? firstPhoto(xs) ?? sectionPhoto(k, secLabel(k));
     const f = familyOf(k);
     return tileFor(sectionTileId(k), secLabel(k), photo, { key: k, count: xs.length, plan: plan.pieces.some((p) => f.has(p.section)) });
   };
-  // A part of your life becomes a section once you make it one, or once it has a few saves or a plan.
-  const isFolder = (k: string) => !!secConf(k) || countIn(k).length > 1 || plan.pieces.some((p) => p.section === k);
+  // A part of your life becomes a section once you make it one or plan it. On a fuller board, kinds of
+  // saves gather into sections by themselves; a small board just shows everything.
+  const isFolder = (k: string) => !!secConf(k) || (k !== "my ideas" && !style.flat.includes(k) && ((countIn(k).length > 1 && items.length > 8) || plan.pieces.some((p) => p.section === k)));
   const folderKeys = collection === REELS_KEY ? [] : collection ? childrenOf(collection) : [...topSections.map(([k]) => k).filter(isFolder), ...(savedReels.length > 1 ? [REELS_KEY] : [])];
   const linkTiles = plan.pieces.flatMap((p) => {
     const to = p.kind === "board" && p.section === (collection ?? "") ? boards.find((b) => b.id === p.data.boardId) : undefined;
     if (!to) return [];
-    const photo = firstPhoto(allItems.filter((i) => to.itemIds.includes(i.id)));
+    const photo = firstPhoto(allItems.filter((i) => to.itemIds.includes(i.id))) ?? sectionPhoto("", to.name);
     return [tileFor(sectionTileId(`board ${to.id}`), to.name, photo, { key: "", href: `/board?b=${to.id}`, count: to.itemIds.length, plan: false })];
   });
   const folders = state === "all" && collection !== REELS_KEY ? [...folderKeys.map(sectionTile), ...linkTiles] : [];
@@ -329,11 +378,30 @@ export default function Board({
   function openPiece(i: Item) {
     if (!i.section) return setEditing(i);
     const open = () => {
-      if (i.section!.href) router.push(i.section!.href);
-      else { setCollection(i.section!.key); setState("all"); }
+      if (i.section!.href) { crossing = { way: "in", photo: secPhotos[i.id] ?? null }; router.push(i.section!.href); }
+      else { go(i.section!.key, "board", secPhotos[i.id]); setState("all"); }
     };
     if (tapped.current && canvas.current) canvas.current.flyTo(tapped.current, open);
     else open();
+  }
+  /** Zooming out of a section goes back to the board it sits on; out of a separate board, to your Life Board. */
+  function stepBack() {
+    if (collection) { setCollection(collection !== REELS_KEY ? secConf(collection)?.parent ?? null : null); setState("all"); }
+    else if (board) { crossing = { way: "out", from: sectionTileId(`board ${board.id}`) }; router.push("/board"); }
+  }
+  const stepOut = () => { if (!canvas.current?.stepOut()) stepBack(); };
+  /** Make a separate board part of your Life Board. */
+  async function foldIn() {
+    if (!board) return;
+    setBusyDelete(true);
+    setDeleteError("");
+    try {
+      const { section } = await call<{ section: string }>(`/api/boards/${board.id}/fold`, {});
+      window.location.href = `/board?s=${encodeURIComponent(section)}`;
+    } catch (e) {
+      setDeleteError((e as Error).message);
+      setBusyDelete(false);
+    }
   }
   function saveCard(c: BoardCard) {
     const exists = style.cards.some((x) => x.id === c.id);
@@ -354,9 +422,16 @@ export default function Board({
     setBoards((xs) => xs.map((x) => (x.id === board.id ? { ...x, name: b.name, visibility: b.visibility } : x)));
   }
   async function deleteThisBoard() {
-    if (!board || !window.confirm(`Delete "${board.name}"? Your saves stay on your personal board.`)) return;
-    await call(`/api/boards/${board.id}`, undefined, "DELETE");
-    window.location.href = "/board";
+    if (!board) return;
+    setBusyDelete(true);
+    setDeleteError("");
+    try {
+      await call(`/api/boards/${board.id}`, undefined, "DELETE");
+      window.location.href = "/board";
+    } catch (e) {
+      setDeleteError((e as Error).message);
+      setBusyDelete(false);
+    }
   }
   async function openInvite() {
     if (!board) return;
@@ -519,6 +594,7 @@ export default function Board({
           {layout !== "grid" && <button onClick={() => cycleSize(i, n)} aria-label={`Size: ${TILE_SIZE_LABELS[size]}. Change size`}><Icon name="resize" size={15} /><span>{TILE_SIZE_LABELS[size]}</span></button>}
           {!i.section && <button onClick={() => setPicking({ kind: "item", item: i })} aria-label="Change photo"><Icon name="image" size={15} /></button>}
           <button onClick={() => nudge(i.id, 1)} aria-label="Move later"><Icon name="right" size={16} /></button>
+          {i.section?.key && i.section.key !== REELS_KEY && <button onClick={() => askDelete(i.section!.key)} aria-label={`Delete ${i.title}`}><Icon name="trash" size={13} /></button>}
         </div>
       </div>
     );
@@ -554,6 +630,7 @@ export default function Board({
 
   // Boards that aren't a surface to move around: saved reels, and boards with nothing (or almost nothing) on them yet.
   const plain = view.layout === "reels" || pieces.length === 0 || (!!starter && !board && !collection && items.length < 3);
+  const planCount = plan.pieces.filter((p) => p.kind !== "board" && (collection ? familyOf(collection).has(p.section) : true)).length;
   const titled = !collageLayout && view.layout !== "vision" && view.layout !== "cover";
   const SQUARES: Record<TileSize, number> = { s: 1, t: 2, w: 2, l: 4 };
   let photoN = 0;
@@ -697,7 +774,7 @@ export default function Board({
       {tab === "board" && (
         <div onClickCapture={(e) => { tapped.current = (e.target as Element).closest(".bc-world button"); }} className={`bc-shell ${plain ? "plain" : ""} ${collection ? "in-section" : ""}`}>
           {collection && (
-            <button className="bc-back" onClick={() => { setCollection(collection !== REELS_KEY ? secConf(collection)?.parent ?? null : null); setState("all"); }}>
+            <button className="bc-back" onClick={stepOut}>
               <Icon name="back" size={16} /> <span>{collection !== REELS_KEY && secConf(collection)?.parent ? pathLabel(secConf(collection)!.parent!) : title}</span>
             </button>
           )}
@@ -752,7 +829,7 @@ export default function Board({
             </section>
           )}
 
-          {collection && collection !== REELS_KEY && !arranging && (pathOf(collection).length < MAX_SECTION_DEPTH || childrenOf(collection).length > 0) && (
+          {collection && collection !== REELS_KEY && !arranging && childrenOf(collection).length > 0 && (
             <section className="sub-folders">
               <div className="row between" style={{ flexWrap: "nowrap" }}>
                 <h2 className="bh2">{pathOf(collection).length > 1 ? <span className="crumb">{pathLabel(collection)}</span> : <>Inside {secLabel(collection)}</>}</h2>
@@ -826,19 +903,25 @@ export default function Board({
               {view.layout !== "reels" && body}
             </div>
           ) : (
-            <Canvas key={`${collection ?? ""}|${view.layout}|${arranging && looksLayout}`} handle={canvas} locked={arranging} name={collection ? secLabel(collection) : title}
+            <Canvas key={`${collection ?? ""}|${view.layout}|${arranging && looksLayout}`} handle={canvas} locked={arranging} spot={`${board?.id ?? ""}|${collection ?? ""}`} arrival={arranging ? null : arrival} onArrived={() => setArrival(null)}
+              onLeave={arranging || (!collection && !board) ? undefined : stepBack}
+              onDeep={arranging ? undefined : (id, el) => { const i = folders.find((x) => (x.section!.key || x.id) === id); if (i) { tapped.current = el; openPiece(i); } }} name={collection ? secLabel(collection) : title}
               layout={arranging && looksLayout ? "grid" : view.layout} pieces={pieces.length} squares={squares} blocks={onlyFolders && view.layout === "collage" ? folders.length + (folders.length % 2) : undefined}>
               {titled ? <header className="bc-title"><h1>{collection ? secLabel(collection) : title}</h1>{!collection && <p>{tagline}</p>}</header> : <h1 className="sr-only">{collection ? secLabel(collection) : title}</h1>}
               {body}
             </Canvas>
           )}
-          {!arranging && (
+          {!arranging && !tools && (
+            <button className="bc-open" aria-expanded={false} onClick={() => setTools(true)}><Icon name="brush" size={16} /> Customize</button>
+          )}
+          {!arranging && tools && (
             <nav className="bc-bar" aria-label="Board tools">
               {collection !== REELS_KEY && <button className="main" onClick={() => setSheet("add")}><Icon name="plus" size={20} /><span>Add</span></button>}
-              {collection !== REELS_KEY && <button onClick={() => setTab("plan")}><Icon name="flow" size={20} /><span>Plan</span></button>}
+              {collection !== REELS_KEY && <button onClick={() => setTab("plan")}><Icon name="flow" size={20} /><span>Plan</span>{planCount > 0 && <i className="bc-count" aria-label={`${planCount} in your plan`}>{planCount}</i>}</button>}
               {collection !== REELS_KEY && <button onClick={() => (collection ? setSectionModal("edit") : setCustomizing(true))}><Icon name="brush" size={20} /><span>Style</span></button>}
               {!plain && pieces.length > 1 && <button onClick={() => setArranging(true)}><Icon name="move" size={20} /><span>Arrange</span></button>}
               <button onClick={() => setSheet("more")}><Icon name="dots" size={20} /><span>More</span></button>
+              <button className="shut" onClick={() => setTools(false)} aria-label="Close tools"><Icon name="x" size={16} /></button>
             </nav>
           )}
         </div>
@@ -897,9 +980,50 @@ export default function Board({
               </div>
             )}
             {share && !board && items.length > 0 && !collection && share}
+            {collection && collection !== REELS_KEY && <button className="btn block bdel" onClick={() => askDelete(collection)}><Icon name="trash" size={16} /> Delete {secLabel(collection)}</button>}
+            {!collection && board && isOwner && !(board.editors ?? []).length && (
+              <div className="bfold">
+                <b>Make it part of my Life Board</b>
+                <span>It becomes a photo on your main board that you zoom into. Its saves, words, plans and look move with it.</span>
+                {deleteError && <span className="error">{deleteError}</span>}
+                <button className="btn primary" disabled={busyDelete} onClick={foldIn}>{busyDelete ? "Moving..." : "Move it in"}</button>
+              </div>
+            )}
+            {!collection && board && isOwner && <button className="btn block bdel" onClick={() => askDelete(null)}><Icon name="trash" size={16} /> Delete this board</button>}
+            {!collection && board && !isOwner && <button className="btn block bdel" onClick={() => removeEditor(null)}>Leave this board</button>}
           </div>
         </div>
       )}
+
+      {/* ---------- delete a board ---------- */}
+      {deleting && (() => {
+        const k = deleting.key, inside = k ? familyOf(k) : null;
+        const own = k ? items.filter((x) => inside!.has(x.theme) && !x.addedBy) : [];
+        const saves = k ? countIn(k).length : 0, boardsInside = inside ? inside.size - 1 : 0;
+        const plans = k ? plan.pieces.filter((x) => x.mine && inside!.has(x.section)).length : 0;
+        const up = k && secConf(k)?.parent ? secLabel(secConf(k)!.parent!) : board ? board.name : "your Life Board";
+        const name = k ? secLabel(k) : board?.name ?? "";
+        const some = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+        const also = [own.length && some(own.length, "save"), plans && some(plans, "plan item"), boardsInside && `${some(boardsInside, "board")} inside it`].filter(Boolean).join(", ");
+        return (
+          <div className="modal-back" onClick={() => !busyDelete && setDeleting(null)}>
+            <div className="modal stack" role="alertdialog" aria-modal="true" aria-label={`Delete ${name}`} onClick={(e) => e.stopPropagation()}>
+              <h2 style={{ margin: 0 }}>Delete {name}?</h2>
+              {k ? (
+                <p className="muted" style={{ margin: 0 }}>{saves || plans || boardsInside ? `What you saved and planned in it can stay. It moves to ${up}${boardsInside ? ", and so do the boards inside" : ""}.` : "There's nothing saved in it."}</p>
+              ) : (
+                <p className="muted" style={{ margin: 0 }}>Your saves and plans stay on your Life Board. The look, and any words and photos you added only here, are gone for good.{(board?.editors?.length ?? 0) > 0 ? ` ${some(board!.editors!.length, "friend")} will lose it too.` : ""}</p>
+              )}
+              {deleteError && <p className="error small">{deleteError}</p>}
+              <button className="btn primary block" disabled={busyDelete} onClick={() => (k ? deleteSection(k, false) : deleteThisBoard())}>{busyDelete ? "Deleting..." : k && (saves || plans || boardsInside) ? "Delete board, keep what's in it" : "Delete board"}</button>
+              {/* Only on your own Life Board: elsewhere the saves belong to it, so they're never deleted from another board. */}
+              {k && !board && also && <button className="btn block bdel" disabled={busyDelete} onClick={() => deleteSection(k, true)}>Delete everything in it too ({also})</button>}
+              {k && !board && own.length > 0 && <p className="muted small center" style={{ margin: 0 }}>Deleting everything can't be undone. It also comes off any other board you put it on. Your Journey stays.</p>}
+              <button className="btn block" disabled={busyDelete} onClick={() => setDeleting(null)}>Cancel</button>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* ---------- customize ---------- */}
       {customizing && (
@@ -1016,7 +1140,7 @@ export default function Board({
             </div>
             {!styleSaved && <p className="muted small">Your look is saved on this device for now.</p>}
             <button className="btn primary block" onClick={() => setCustomizing(false)}>Done</button>
-            {board && isOwner && <button className="btn block" style={{ color: "var(--bad)", background: "transparent" }} onClick={deleteThisBoard}>Delete this board</button>}
+            {board && isOwner && <button className="btn block" style={{ color: "var(--bad)", background: "transparent" }} onClick={() => askDelete(null)}>Delete this board</button>}
             {board && !isOwner && <button className="btn block" style={{ color: "var(--bad)", background: "transparent" }} onClick={() => removeEditor(null)}>Leave this board</button>}
           </div>
         </div>
@@ -1299,8 +1423,8 @@ export default function Board({
             </div>
             <div className="row">
               <button className="btn primary" onClick={() => setSectionModal(null)}>Done</button>
-              <button className="btn" style={{ marginLeft: "auto", color: "var(--bad)", background: "transparent" }} onClick={removeSection}>
-                Remove {sec?.parent ? "folder" : "section"}{scopeItems.length ? ` (its saves move ${sec?.parent ? `to ${secLabel(sec.parent)}` : "to My ideas"})` : ""}
+              <button className="btn" style={{ marginLeft: "auto", color: "var(--bad)", background: "transparent" }} onClick={() => askDelete(collection)}>
+                Delete this board
               </button>
             </div>
           </div>

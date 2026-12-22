@@ -60,3 +60,11 @@ export function zoomAt(v: View, factor: number, at: { x: number; y: number }, mi
   const k = s / v.s;
   return { s, x: at.x - (at.x - v.x) * k, y: at.y - (at.y - v.y) * k };
 }
+
+/** How far you've zoomed out past the whole board: enough to step back out of a section. */
+export const steppedBack = (wanted: number, min: number) => wanted < min * 0.72;
+/** The view that puts one piece (in board units) across the whole screen, where you land from when leaving its board. */
+export function onPiece(piece: { x: number; y: number; w: number; h: number }, screen: Size): View {
+  const s = Math.max(screen.w / Math.max(1, piece.w), screen.h / Math.max(1, piece.h));
+  return { s, x: screen.w / 2 - (piece.x + piece.w / 2) * s, y: screen.h / 2 - (piece.y + piece.h / 2) * s };
+}

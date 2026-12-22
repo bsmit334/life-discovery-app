@@ -41,13 +41,13 @@ export function TileMedia({ i, photos, large, controls }: { i: Item; photos: Rec
     return <video ref={ref} className="tm" src={i.cover.url} muted loop playsInline preload="metadata" autoPlay={controls} controls={controls} />;
   }
   const src = photoOf(i, photos, large);
-if (src && !failed) {
-    const img =   <img className="tm" src={src} alt="" loading={large ? "eager" : "lazy"} referrerPolicy="no-referrer" onError={() => setFailed(true)} />;
+  if (src && !failed) {
+    const img = <img className="tm" src={src} alt="" loading={large ? "eager" : "lazy"} referrerPolicy="no-referrer" onError={() => setFailed(true)} />;
     // A section always wears its name, whatever the layout.
-    return i.section ? <>{img}<span className="sec-name"><b>{i.title}</b><small>{sectionLine(i)}</small></span></> : img;
+    return i.section ? <>{img}<span className="sec-name" data-sec={i.section.key || i.id}><b>{i.title}</b><small>{sectionLine(i)}</small></span></> : img;
   }
   return (
-    <div className="tm tm-note">
+    <div className="tm tm-note" data-sec={i.section ? i.section.key || i.id : undefined}>
       <span className="tm-note-kicker">{i.section ? sectionLine(i) : themeLabel(i.theme)}</span>
       <span className="tm-note-title">{i.title}</span>
     </div>

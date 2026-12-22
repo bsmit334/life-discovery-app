@@ -1038,7 +1038,7 @@ h3 { font-size: 15px; }
 .collections { margin-bottom: 6px; }
 .coll { flex: 0 0 168px; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; color: var(--b-ink); font: inherit; scroll-snap-align: start; }
 @media (min-width: 800px) { .coll { flex-basis: 210px; } }
-.coll-cover { display: grid; grid-template-columns: 2fr 1fr; grid-template-rows: 1fr 1fr; gap: 2px; height: 120px; border-radius: 18px; overflow: hidden; background: color-mix(in srgb, var(--b-ink) 8%, transparent); margin-bottom: 8px; transition: transform .2s; }
+.coll-cover { display: grid; grid-template-columns: 2fr 1fr; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); gap: 2px; height: 120px; border-radius: 18px; overflow: hidden; background: color-mix(in srgb, var(--b-ink) 8%, transparent); margin-bottom: 8px; transition: transform .2s; }
 @media (min-width: 800px) { .coll-cover { height: 140px; } }
 .coll-cover > :first-child { grid-row: span 2; }
 .coll-cover .tm { width: 100%; height: 100%; object-fit: cover; min-height: 0; }
@@ -2625,12 +2625,20 @@ html:has(.lboard.on-canvas) { overflow: hidden; overscroll-behavior: none; }
 @media (max-width: 799px) { .lboard.on-canvas { --bc-b: calc(var(--nav-h) + 8px); } }
 /* The surface takes the board's own background. Pop-ups are outside it, so they still cover the tab bar. */
 .bc-shell { position: fixed; top: var(--top-h); left: 0; right: 0; bottom: 0; z-index: 1; background: inherit; overflow: hidden; }
-.bc-port { position: absolute; inset: 0; overflow: hidden; touch-action: none; cursor: grab; outline-offset: -3px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; padding: 62px 14px calc(var(--bc-b) + 70px); }
+.bc-port { position: absolute; inset: 0; overflow: hidden; touch-action: none; cursor: grab; outline-offset: -3px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; padding: 62px 14px calc(var(--bc-b) + 56px); }
+.bc-shell, .bc-shell * { -webkit-tap-highlight-color: transparent; }
 .bc-port.moving, .bc-port.moving * { cursor: grabbing !important; }
 .bc-port:focus:not(:focus-visible) { outline: none; }
 .bc-port.locked { padding-top: 146px; }
 .bc-world { position: absolute; top: 0; left: 0; transform-origin: 0 0; visibility: hidden; }
 .bc-world.ready { visibility: visible; }
+.bc-world.leaving { opacity: 0; transition: opacity .2s ease-in; }
+.bc-world.arrive { animation: bc-arrive .4s ease-out; }
+@keyframes bc-arrive { from { opacity: 0; } }
+/* Going into a section: you pass through its photo onto its board. */
+.bc-through { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 3; pointer-events: none; animation: bc-through .46s ease-in forwards; }
+@keyframes bc-through { to { opacity: 0; transform: scale(1.35); } }
+@media (prefers-reduced-motion: reduce) { .bc-through, .bc-world.arrive { animation-duration: .01s; } }
 .bc-world img, .bc-world video { -webkit-user-drag: none; }
 .bc-title { padding: 6px 4px 16px; }
 .bc-title h1, .bc-name { font-family: var(--b-font, inherit); font-size: 38px; font-weight: 700; letter-spacing: -.03em; line-height: 1.05; margin: 0; color: var(--b-ink); }
@@ -2672,9 +2680,14 @@ html:has(.lboard.on-canvas) { overflow: hidden; overscroll-behavior: none; }
 .bc-shell:not(.in-section) .bc-filter { top: 60px; }
 .bc-bar { position: absolute; left: 50%; bottom: var(--bc-b); transform: translateX(-50%); z-index: 4; display: flex; gap: 2px; padding: 5px; border-radius: 22px; background: rgba(255,255,255,.94); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); box-shadow: 0 6px 26px rgba(0,0,0,.2); }
 .bc-bar button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 60px; height: 50px; border: 0; border-radius: 17px; background: none; color: #222; font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; }
+.bc-bar button { position: relative; }
+.bc-count { position: absolute; top: 3px; right: 10px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 99px; background: #c5dc58; color: #164a3a; font-size: 10.5px; font-style: normal; font-weight: 700; line-height: 17px; text-align: center; }
 .bc-bar button:hover { background: rgba(0,0,0,.06); }
 .bc-bar button.main { background: #164a3a; color: #fff; }
-.bc-zoom { position: absolute; right: 14px; bottom: calc(var(--bc-b) + 76px); z-index: 4; display: flex; flex-direction: column; border-radius: 16px; overflow: hidden; background: rgba(255,255,255,.94); box-shadow: 0 4px 18px rgba(0,0,0,.18); }
+.bc-bar button.shut { min-width: 36px; color: #666; }
+.bc-open { position: absolute; left: 50%; transform: translateX(-50%); bottom: var(--bc-b); z-index: 4; display: inline-flex; align-items: center; gap: 7px; height: 40px; padding: 0 16px; border: 0; border-radius: 999px; background: rgba(255,255,255,.94); color: #222; font: inherit; font-size: 13px; font-weight: 600; box-shadow: 0 3px 14px rgba(0,0,0,.2); cursor: pointer; }
+@media (max-width: 420px) { .bc-bar button { min-width: 56px; } }
+.bc-zoom { position: absolute; right: 14px; bottom: calc(var(--bc-b) + 72px); z-index: 4; display: flex; flex-direction: column; border-radius: 16px; overflow: hidden; background: rgba(255,255,255,.94); box-shadow: 0 4px 18px rgba(0,0,0,.18); }
 .bc-zoom button { width: 44px; height: 44px; border: 0; background: none; color: #222; display: grid; place-items: center; cursor: pointer; }
 .bc-zoom button + button { border-top: 1px solid rgba(0,0,0,.08); }
 .bc-zoom button:hover { background: rgba(0,0,0,.06); }
@@ -2693,3 +2706,7 @@ html:has(.lboard.on-canvas) { overflow: hidden; overscroll-behavior: none; }
 .bpage-head .btabs { margin-top: 10px; }
 .bplan { max-width: 1100px; margin: 0 auto; }
 .bplan-title { font-size: 26px; font-weight: 600; letter-spacing: -.02em; margin: 14px 0 10px; }
+.lboard .bdel { color: var(--bad); background: transparent; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.bfold { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 14px; border-radius: 16px; background: var(--soft); font-size: 13px; color: var(--ink-2); }
+.bfold b { font-size: 14.5px; font-weight: 600; color: var(--ink); }
+.bfold .btn { margin-top: 8px; }

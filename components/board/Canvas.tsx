@@ -4,13 +4,18 @@
 // The board is moved directly on the page (not through React), so it stays smooth with many photos.
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref } from "react";
 import Icon from "../Icon";
-import { fitAll, keepInside, layBoard, minZoom, openView, zoomAt, type Laid, type Room, type Size, type View } from "@/lib/canvas";
+import { MAX_ZOOM, fitAll, keepInside, layBoard, minZoom, onPiece, openView, steppedBack, zoomAt, type Laid, type Room, type Size, type View } from "@/lib/canvas";
 
-export interface CanvasHandle { scale: () => number; flyTo: (el: Element, then: () => void) => void }
+export interface CanvasHandle { scale: () => number; stepOut: () => boolean; flyTo: (el: Element, then: () => void) => void }
+
+/** How you got here: into a section through its photo, or back out of one. */
+export type Arrival = { way: "in"; photo: string | null } | { way: "out"; from: string };
+/** Where each board was when you left it, so zooming back out returns you to the same spot. */
+const lastSeen = new Map<string, { view: View; width: number }>();
 
 const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-export default function Canvas({ children, layout, squares, blocks, pieces, name, handle, locked }: {
+export default function Canvas({ children, layout, squares, blocks, pieces, name, handle, locked, spot, arrival, onArrived, onLeave, onDeep }: {
   children: ReactNode;
   /** What it's laid out from (see layBoard). */
   layout: string; squares: number; blocks?: number; pieces: number;
@@ -19,6 +24,14 @@ export default function Canvas({ children, layout, squares, blocks, pieces, name
   handle?: Ref<CanvasHandle>;
   /** While arranging: dragging a piece moves the piece, not the board. */
   locked: boolean;
+  /** Which board this is, to remember where you were on it. */
+  spot: string;
+  arrival: Arrival | null;
+  onArrived?: () => void;
+  /** Zooming out past the whole board steps back to the one it sits on. */
+  onLeave?: () => void;
+  /** Zooming right into a section's photo goes through it. */
+  onDeep?: (section: string, el: Element) => void;
 }) {
   const port = useRef<HTMLDivElement>(null);
   const world = useRef<HTMLDivElement>(null);
@@ -26,6 +39,13 @@ export default function Canvas({ children, layout, squares, blocks, pieces, name
   const touched = useRef(false);
   const anim = useRef(0);
   const [laid, setLaid] = useState<Laid | null>(null);
+  const way = useRef(arrival);
+  const [cameIn] = useState(arrival?.way === "in");
+  /** Your place on this board from before it flew into a photo or shrank away. */
+  const kept = useRef<View | null>(null);
+  const [through, setThrough] = useState(arrival?.way === "in" ? arrival.photo : null);
+  const leave = useRef(onLeave), deep = useRef(onDeep);
+  useEffect(() => { leave.current = onLeave; deep.current = onDeep; });
 
   const screen = (): Size => ({ w: port.current!.clientWidth, h: port.current!.clientHeight });
   const board = (): Size => ({ w: world.current!.offsetWidth, h: world.current!.offsetHeight });
@@ -51,14 +71,27 @@ export default function Canvas({ children, layout, squares, blocks, pieces, name
     };
     anim.current = requestAnimationFrame(step);
   }, []);
+  /** Shrink away, then show the board this one sits on. */
+  const stepOut = useCallback(() => {
+    const go = leave.current;
+    if (!go) return false;
+    leave.current = undefined;
+    kept.current = view.current;
+    const v = view.current, p = screen(), k = 0.55;
+    world.current?.classList.add("leaving");
+    glide({ s: v.s * k, x: p.w / 2 - (p.w / 2 - v.x) * k, y: p.h / 2 - (p.h / 2 - v.y) * k }, 220, go);
+    return true;
+  }, [glide]);
   const inside = (v: View) => keepInside(v, board(), screen(), room());
   const least = () => minZoom(board(), screen(), room());
 
   const zoom = useCallback((factor: number) => {
     const s = screen();
     touched.current = true;
+    // Already as small as it goes: one more step out leaves the section.
+    if (factor < 1 && view.current.s <= least() * 1.02 && stepOut()) return;
     glide(inside(zoomAt(view.current, factor, { x: s.w / 2, y: s.h / 2 }, least())));
-  }, [glide]);
+  }, [glide, stepOut]);
   const fit = useCallback(() => {
     touched.current = true;
     const s = fitAll(board(), screen(), room());
@@ -67,13 +100,16 @@ export default function Canvas({ children, layout, squares, blocks, pieces, name
 
   useImperativeHandle(handle, () => ({
     scale: () => view.current.s,
+    stepOut,
     flyTo: (el, then) => {
+      // Zoomed right in, coming back to the same spot would only show this photo again.
+      kept.current = view.current.s > 1.7 ? openView(board(), screen(), room()) : view.current;
       const p = port.current!.getBoundingClientRect(), r = el.getBoundingClientRect(), v = view.current;
-      const k = Math.min(2.6, Math.max(p.width / r.width, p.height / r.height));
+      const k = Math.min(8, Math.max(p.width / r.width, p.height / r.height));
       const cx = r.left - p.left + r.width / 2, cy = r.top - p.top + r.height / 2;
       glide({ s: v.s * k, x: p.width / 2 - (cx - v.x) * k, y: p.height / 2 - (cy - v.y) * k }, 300, then);
     },
-  }), [glide]);
+  }), [glide, stepOut]);
 
   // Lay the board out to match the screen's shape. Only the width counts on phones, so the
   // address bar or keyboard coming and going doesn't rearrange everything.
@@ -90,16 +126,41 @@ export default function Canvas({ children, layout, squares, blocks, pieces, name
   useLayoutEffect(() => {
     if (!laid) return;
     const settle = () => draw(touched.current ? inside(view.current) : openView(board(), screen(), room()));
-    settle();
-    const ro = new ResizeObserver(settle);
+    const came = way.current, seen = lastSeen.get(spot);
+    way.current = null;
+    let ro: ResizeObserver | null = null;
+    const home = seen && Math.abs(seen.width - laid.width) < 1 && came?.way === "out" ? inside(seen.view) : openView(board(), screen(), room());
+    const el = came?.way === "out" ? [...world.current!.querySelectorAll("[data-sec]")].find((x) => x.getAttribute("data-sec") === came.from)?.closest("button") : null;
+    if (el) {
+      // Start on the section you were in and pull back to where you were.
+      draw({ x: 0, y: 0, s: 1 });
+      const w = world.current!.getBoundingClientRect(), b = el.getBoundingClientRect();
+      draw(onPiece({ x: b.left - w.left, y: b.top - w.top, w: b.width, h: b.height }, screen()));
+      touched.current = true;
+      glide(home, 420);
+    } else if (came) {
+      const p = screen(), k = came.way === "in" ? 0.72 : 1.25;
+      draw({ s: home.s * k, x: p.w / 2 - (p.w / 2 - home.x) * k, y: p.h / 2 - (p.h / 2 - home.y) * k });
+      touched.current = true;
+      glide(home, 420, () => { if (came.way === "in") touched.current = false; });
+    } else settle();
+    let first = true;
+    ro = new ResizeObserver(() => { if (first) { first = false; if (came) return; } settle(); });
     ro.observe(world.current!);
-    return () => ro.disconnect();
+    return () => { ro?.disconnect(); lastSeen.set(spot, { view: kept.current ?? view.current, width: laid.width }); };
   }, [laid?.width]);
+  useEffect(() => { onArrived?.(); }, []);
+  // The photo you came in through fades away over the board behind it.
+  useEffect(() => {
+    if (!through) return;
+    const t = setTimeout(() => setThrough(null), 460);
+    return () => clearTimeout(t);
+  }, [through]);
 
   useEffect(() => {
     const el = port.current!;
     const fingers = new Map<number, { x: number; y: number }>();
-    let from: View | null = null, start = { x: 0, y: 0, gap: 0 }, moved = false, speed = { x: 0, y: 0 }, last = { x: 0, y: 0, t: 0 };
+    let from: View | null = null, pinched = false, pull = 0, start = { x: 0, y: 0, gap: 0 }, moved = false, speed = { x: 0, y: 0 }, last = { x: 0, y: 0, t: 0 };
     const spot = (x: number, y: number) => { const r = el.getBoundingClientRect(); return { x: x - r.left, y: y - r.top }; };
     const grip = () => {
       const [a, b] = [...fingers.values()];
@@ -119,6 +180,19 @@ export default function Canvas({ children, layout, squares, blocks, pieces, name
       speed = { x: 0, y: 0 };
       last = { ...start, t: e.timeStamp };
     };
+    // A section's photo that fills the screen after zooming in opens.
+    const goDeep = () => {
+      if (!deep.current) return false;
+      const p = el.getBoundingClientRect();
+      const mid = document.elementsFromPoint(p.left + p.width / 2, p.top + p.height / 2).map((x) => x.closest(".bc-world button")).find((x) => x?.querySelector("[data-sec]"));
+      const id = mid?.querySelector("[data-sec]")?.getAttribute("data-sec");
+      if (!mid || !id) return false;
+      const b = mid.getBoundingClientRect();
+      const seen = Math.max(0, Math.min(b.right, p.right) - Math.max(b.left, p.left)) * Math.max(0, Math.min(b.bottom, p.bottom) - Math.max(b.top, p.top));
+      if (seen < p.width * p.height * 0.88 && view.current.s < MAX_ZOOM * 0.98) return false;
+      deep.current(id, mid);
+      return true;
+    };
     const grab = (id: number) => { try { el.setPointerCapture(id); } catch { /* the finger already lifted */ } };
     const move = (e: PointerEvent) => {
       if (!fingers.has(e.pointerId) || !from) return;
@@ -134,7 +208,11 @@ export default function Canvas({ children, layout, squares, blocks, pieces, name
       }
       touched.current = true;
       let v: View = { ...from, x: from.x + now.x - start.x, y: from.y + now.y - start.y };
-      if (start.gap && now.gap) v = zoomAt(v, now.gap / start.gap, now, least());
+      if (start.gap && now.gap) {
+        if (steppedBack(from.s * (now.gap / start.gap), least()) && leave.current) { fingers.clear(); from = null; el.classList.remove("moving"); stepOut(); return; }
+        v = zoomAt(v, now.gap / start.gap, now, least());
+        pinched = now.gap > start.gap;
+      }
       draw(inside(v));
       const dt = e.timeStamp - last.t;
       if (dt > 0) speed = { x: speed.x * 0.6 + ((now.x - last.x) / dt) * 0.4, y: speed.y * 0.6 + ((now.y - last.y) / dt) * 0.4 };
@@ -142,6 +220,7 @@ export default function Canvas({ children, layout, squares, blocks, pieces, name
     };
     const up = (e: PointerEvent) => {
       if (!fingers.delete(e.pointerId)) return;
+      if (pinched) { pinched = false; if (goDeep()) { fingers.clear(); from = null; el.classList.remove("moving"); return; } }
       if (fingers.size) { restart(); last = { ...start, t: e.timeStamp }; speed = { x: 0, y: 0 }; return; }
       from = null;
       el.classList.remove("moving");
@@ -166,6 +245,11 @@ export default function Canvas({ children, layout, squares, blocks, pieces, name
       stop();
       touched.current = true;
       const unit = e.deltaMode === 1 ? 18 : 1;
+      if (e.ctrlKey || e.metaKey) {
+        pull = e.deltaY > 0 && view.current.s <= least() * 1.02 ? pull + e.deltaY * unit : 0;
+        if (pull > 60 && stepOut()) return;
+        if (e.deltaY < 0 && view.current.s > 1.8 && goDeep()) return;
+      }
       if (e.ctrlKey || e.metaKey) draw(inside(zoomAt(view.current, Math.exp(-e.deltaY * unit * 0.008), spot(e.clientX, e.clientY), least())));
       else draw(inside({ ...view.current, x: view.current.x - (e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX) * unit, y: view.current.y - (e.shiftKey && !e.deltaX ? 0 : e.deltaY) * unit }));
     };
@@ -215,12 +299,13 @@ export default function Canvas({ children, layout, squares, blocks, pieces, name
       el.removeEventListener("dragstart", noGhost);
       el.removeEventListener("scroll", noScroll);
     };
-  }, [glide, zoom, fit]);
+  }, [glide, zoom, fit, stepOut]);
 
   return (
     <>
       <div ref={port} className={`bc-port ${locked ? "locked" : ""}`} tabIndex={0} role="group" aria-label={`${name}. Drag to move around, pinch or use the zoom buttons.`}>
-        <div ref={world} className={`bc-world ${laid ? "ready" : ""}`} style={{ width: laid?.width ?? 720, "--cols": laid?.cols ?? 4, "--vcols": laid?.vision ?? 8, "--pcols": laid?.pinned ?? 3, "--scols": laid?.spreads ?? 1 } as CSSProperties}>{children}</div>
+        <div ref={world} className={`bc-world ${laid ? "ready" : ""} ${cameIn ? "arrive" : ""}`} style={{ width: laid?.width ?? 720, "--cols": laid?.cols ?? 4, "--vcols": laid?.vision ?? 8, "--pcols": laid?.pinned ?? 3, "--scols": laid?.spreads ?? 1 } as CSSProperties}>{children}</div>
+        {through && <img className="bc-through" src={through} alt="" referrerPolicy="no-referrer" />}
       </div>
       <div className="bc-zoom" role="group" aria-label="Zoom">
         <button onClick={() => zoom(1.35)} aria-label="Zoom in"><Icon name="plus" size={18} /></button>

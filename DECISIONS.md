@@ -303,8 +303,14 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 - **A section is a photo with its name on it.** Tap it and its own board opens, laid out like the main one, with its own look if you
   give it one. It wears a photo that fits (SECTION_PHOTOS in lib/photos.ts) until you choose one.
 - **Saves live inside their section.** The main board shows sections plus saves that are the only one of their kind. "Also show the
-  saves inside each section" (More) brings them all back. A kind of save becomes a section at two saves, or once you design or plan it.
-- **Everything else is one tap away** in the bar: Add, Plan, Style, Arrange, More. Plan, Journey and Design your life are pages.
+  saves inside each section" (More) brings them all back. You make a section, or planning one does. Past eight saves, kinds with two or
+  more gather into sections by themselves; a smaller board just shows everything.
+- **Going into a section is a zoom, not a page.** You pass through its photo onto its board. Zooming out past it, the back button on the
+  phone or the button at the top takes you back to where you were. A separate board linked on yours works the same way.
+- **One board for everything is a choice.** A separate board can be moved into your Life Board (`foldBoard`), and separate boards stay.
+- **Any board but the main one can be deleted,** after asking. Keeping what's in it is the first choice. Deleting the saves too is only
+  offered on your own Life Board. Only the owner deletes a board shared with friends.
+- **Tools are folded away** behind a small Customize button: Add, Plan, Style, Arrange, More. Plan, Journey and Design your life are pages.
 - **Section photos aren't saves.** They're built when the board is drawn (`sectionTileId`), so only their place, size and shape are stored.
 - **Reels layout and nearly empty boards scroll normally**, since there is nothing to move around.
 ## 33. Training programs by goal and sport (Dec 22, 2026, Brenden's request)

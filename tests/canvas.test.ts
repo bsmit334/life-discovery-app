@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_ZOOM, fitAll, keepInside, layBoard, minZoom, openView, zoomAt } from "../lib/canvas";
+import { MAX_ZOOM, fitAll, keepInside, layBoard, minZoom, onPiece, openView, steppedBack, zoomAt } from "../lib/canvas";
 import { cleanStyle, DEFAULT_STYLE, sectionTileId } from "../lib/boardTheme";
 
 const phone = { w: 390, h: 664 }, desk = { w: 1280, h: 728 }, room = { top: 62, right: 14, bottom: 150, left: 14 };
@@ -34,11 +34,20 @@ describe("full-screen Life Board", () => {
     expect(zoomAt(v, 100, at, 0.3).s).toBe(MAX_ZOOM);
     expect(zoomAt(v, 0.001, at, 0.3).s).toBe(0.3);
   });
+  it("steps out of a section when you zoom out past it, and comes back from the piece you were in", () => {
+    expect(steppedBack(0.3, 0.3)).toBe(false);
+    expect(steppedBack(0.2, 0.3)).toBe(true);
+    const piece = { x: 400, y: 200, w: 300, h: 300 }, v = onPiece(piece, phone);
+    expect(v.x + (piece.x + 150) * v.s).toBeCloseTo(phone.w / 2);
+    expect(piece.w * v.s).toBeGreaterThanOrEqual(phone.w);
+    expect(piece.h * v.s).toBeGreaterThanOrEqual(phone.h - 0.001);
+  });
   it("keeps the order of section photos and the show-every-save switch", () => {
     const id = sectionTileId("side hustles");
     const s = cleanStyle({ ...DEFAULT_STYLE, showAll: true, order: [id] });
     expect(s.showAll).toBe(true);
     expect(s.order).toContain(id);
     expect(cleanStyle({ ...DEFAULT_STYLE, showAll: "yes" }).showAll).toBe(false);
+    expect(cleanStyle({ flat: ["Career", 4] }).flat).toEqual(["career"]);
   });
 });
