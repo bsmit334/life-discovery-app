@@ -1,4 +1,5 @@
 "use client";
+import { cityToday } from "@/lib/dates";
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import type { Career, Specialty } from "@/lib/careers/types";
@@ -18,7 +19,7 @@ function ItemRow({ s, on, tracking, toggle, n }: { s: RoadmapItem; on: boolean; 
       <div>
         <b>{s.title}</b>
         {s.detail && <p className="small" style={{ margin: "2px 0 0" }}>{s.detail}</p>}
-        {s.link && <a className="link small" href={outHref(s.link.url, { src: "career" })} target="_blank" rel={outRel(s.link.url)}>{s.link.label} ↗</a>}
+        {s.link && <a className="link small" href={outHref(s.link.url, { src: "career" })} target="_blank" rel={outRel(s.link.url)}>{s.link.label} ↗︎</a>}
       </div>
     </li>
   );
@@ -156,7 +157,7 @@ export default function CareerPlan({ career, children, city = "london" }: { care
           )}
           <label className="field">
             <span>When do you want to be working in it? (optional)</span>
-            <input type="date" value={draft.targetDate} min={new Date().toISOString().slice(0, 10)} onChange={(e) => setDraft({ ...draft, targetDate: e.target.value })} />
+            <input type="date" value={draft.targetDate} min={cityToday()} onChange={(e) => setDraft({ ...draft, targetDate: e.target.value })} />
           </label>
           <p className="muted small" style={{ margin: 0 }}>Typical time to start: {career.timeToStart}.</p>
           <div className="row" style={{ gap: 8 }}>

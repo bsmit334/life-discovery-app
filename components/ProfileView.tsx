@@ -109,7 +109,7 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, posts, 
           </div>
           <div className="profile-stats">
             <span><b>{stats.posts}</b> posts</span>
-            <button onClick={() => openList("followers")}><b>{followers}</b> followers</button>
+            <button onClick={() => openList("followers")}><b>{followers}</b> {followers === 1 ? "follower" : "followers"}</button>
             <button onClick={() => openList("following")}><b>{stats.following}</b> following</button>
           </div>
         </div>
@@ -278,7 +278,7 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, posts, 
           </div>
         </div>
       )}
-      {toast && <div className="toast">{toast}</div>}
+      {toast && <div className="toast" role="status">{toast}</div>}
     </div>
   );
 }

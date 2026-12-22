@@ -13,7 +13,7 @@ import { ensureWikiPhoto, ensureSitePhoto } from "@/lib/sitephoto";
 import Nav from "@/components/Nav";
 import Img from "@/components/Img";
 import Icon from "@/components/Icon";
-import ActionBar from "@/components/ActionBar";
+import ActionBar, { MinorActions } from "@/components/ActionBar";
 import OutLink from "@/components/OutLink";
 import ReferralLinks from "@/components/ReferralLinks";
 import StarterKit from "@/components/StarterKit";
@@ -39,6 +39,7 @@ import { GENERIC_TAGS } from "@/lib/tags";
 import { demoExtras, ideaExtras } from "@/lib/ideas";
 import { localizeActivity, localizeGuide, localLinks } from "@/lib/localize";
 import { tripMeta } from "@/lib/trips";
+import { photosFirst } from "@/lib/recommend";
 import { fmtKm } from "@/lib/geo";
 import { unsplash } from "@/lib/photos";
 import { CATEGORY_LABELS, type PostView } from "@/lib/types";
@@ -52,7 +53,7 @@ function PostTile({ p }: { p: PostView }) {
   return (
     <Link href={`/p/${p.id}`} className="tile" aria-label={`Post by ${p.author.username}`}>
       {p.mediaKind === "video" ? <video src={`${p.mediaUrl}#t=0.1`} muted playsInline preload="metadata" /> : <img src={p.mediaUrl.replace(/w=\d+/, "w=300")} alt="" loading="lazy" />}
-      {p.mediaKind === "video" && <span className="tile-play">▶</span>}
+      {p.mediaKind === "video" && <span className="tile-play">▶︎</span>}
     </Link>
   );
 }
@@ -160,17 +161,13 @@ export default async function Page({ params, searchParams }: Props) {
               </div>
             )}
             <p className="closeup-summary">{a.summary}</p>
-            {a.status === "published" && (
-              <div className="row" style={{ marginBottom: 8 }}>
-                <ShareButton kind="activity" id={a.id} title={a.title} text={`${a.title}. Want to try it with me?`} guest={!u} small label="Share" />
-              </div>
-            )}
+            {a.status === "published" && <ActionBar activityId={a.id} onBoard={!!item} guest={!u} title={a.title} />}
             <RefCapture source={`activity:${a.id}`} />
             {idea && (
               <div className="cta-box">
                 {idea.cta.url.startsWith("/")
                   ? <Link className="btn primary sm" href={idea.cta.url}>{idea.cta.label}</Link>
-                  : <OutLink activityId={a.id} className="btn primary sm" href={idea.cta.url}>{idea.cta.label} ↗</OutLink>}
+                  : <OutLink activityId={a.id} className="btn primary sm" href={idea.cta.url}>{idea.cta.label} ↗︎</OutLink>}
                 <span className="muted small">{idea.cta.url.includes("/maps/") ? `Opens a map of real places in ${CITIES[city].name}. Check reviews and book a beginner session.` : "A good place to start."}</span>
               </div>
             )}
@@ -180,7 +177,7 @@ export default async function Page({ params, searchParams }: Props) {
                 {d.detail && <span className="small" style={{ display: "block", marginTop: 2 }}>{d.detail}</span>}
                 <span className="muted small">
                   Deal from the business{d.endsOn ? ` · until ${new Date(d.endsOn + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" })}` : ""}
-                  {d.url && <> · <OutLink activityId={a.id} href={d.url} className="linkish">Details ↗</OutLink></>}
+                  {d.url && <> · <OutLink activityId={a.id} href={d.url} className="linkish">Details ↗︎</OutLink></>}
                 </span>
               </div>
             ))}
@@ -211,7 +208,7 @@ export default async function Page({ params, searchParams }: Props) {
                   <div className="quick-row">
                     <span className="quick-label">Links</span>
                     <div className="quick-scroll">
-                      {links.map((l) => l.url.startsWith("/") ? <Link key={l.url} className="quick-chip" href={l.url}>{l.label}</Link> : <OutLink key={l.url} activityId={a.id} className="quick-chip" href={l.url}>{l.label} ↗</OutLink>)}
+                      {links.map((l) => l.url.startsWith("/") ? <Link key={l.url} className="quick-chip" href={l.url}>{l.label}</Link> : <OutLink key={l.url} activityId={a.id} className="quick-chip" href={l.url}>{l.label} ↗︎</OutLink>)}
                     </div>
                   </div>
                 )}
@@ -240,11 +237,11 @@ export default async function Page({ params, searchParams }: Props) {
                 <div><b>{a.address}</b></div>
                 <div className="row">
                   {a.website
-                    ? <OutLink activityId={a.id} className="btn dark sm" href={a.website}>Website ↗</OutLink>
-                    : !isEatery && <OutLink activityId={a.id} className="btn dark sm" href={webSearchUrl(a, CITIES[city].name)}>Search the web ↗</OutLink>}
+                    ? <OutLink activityId={a.id} className="btn dark sm" href={a.website}>Website ↗︎</OutLink>
+                    : !isEatery && <OutLink activityId={a.id} className="btn dark sm" href={webSearchUrl(a, CITIES[city].name)}>Search the web ↗︎</OutLink>}
                   {a.phone && <a className="btn sm" href={`tel:${a.phone.replace(/[^0-9+]/g, "")}`}>Call {a.phone}</a>}
-                  {isEatery && <OutLink activityId={a.id} className="btn sm" href={mapsSearch({ name: a.title, address: a.address })}>Menu & reviews ↗</OutLink>}
-                  {a.lat != null && <OutLink activityId={a.id} className="btn sm" href={`https://www.google.com/maps/dir/?api=1&destination=${a.lat},${a.lng}`}>Directions ↗</OutLink>}
+                  {isEatery && <OutLink activityId={a.id} className="btn sm" href={mapsSearch({ name: a.title, address: a.address })}>Menu & reviews ↗︎</OutLink>}
+                  {a.lat != null && <OutLink activityId={a.id} className="btn sm" href={`https://www.google.com/maps/dir/?api=1&destination=${a.lat},${a.lng}`}>Directions ↗︎</OutLink>}
                   {a.lat != null && <Link className="btn sm" href={`/map?place=${a.id}`}>See on map</Link>}
                 </div>
                 <p className="muted small" style={{ margin: 0 }}>{a.website ? "Check the website for current hours and prices." : "We don't have their website yet, so check hours before you go."}</p>
@@ -256,10 +253,10 @@ export default async function Page({ params, searchParams }: Props) {
             {(g?.kind === "skill" || g?.kind === "cert" || g?.kind === "business") && <ReferralLinks src="guide" title="Learn it online" queries={{ courses: a.title, books: a.title }} />}
             <StarterKit src="kit" item={a} />
             <div style={{ flex: 1 }} />
-            <ActionBar activityId={a.id} onBoard={!!item} />
             {going && <GoingButton activityId={a.id} initial={going} nights={nightOptions()} signedIn={!!u} />}
             {(a.category === "travel" || g?.kind === "team" || g?.kind === "recipe" || a.placeKind) && <PlanButton activityId={a.id} planDate={item?.planDate} label={g?.kind === "recipe" ? "Pick a night to cook it" : "Plan a date"} />}
-            {u && a.status === "published" && <Together activityId={a.id} title={a.title} />}
+            {u && a.status === "published" && <Together activityId={a.id} title={a.title} extra={<ShareButton kind="activity" id={a.id} title={a.title} text={`${a.title}. Want to try it with me?`} label="Share link" />} />}
+            {a.status === "published" && <MinorActions activityId={a.id} />}
             {a.isDemo && <p className="muted small" style={{ margin: 0 }}>An idea to try anywhere: prices and times are typical, not for one place. Photo via Unsplash.</p>}
             {a.address && !managed && <Link href={`/business?claim=${a.id}`} className="claim-link">Is this your business? Claim this listing</Link>}
             {a.permission === "listing" && <p className="muted small" style={{ margin: 0 }}>{a.media.site ? (a.media.site.url.includes("wikimedia.org") ? `Photo: ${a.media.site.label} (free licence).` : `Photo from ${a.media.site.label}, shown with credit. Businesses can ask us to remove it.`) : a.media.mapTile ? "Map of the spot until we have a real photo." : "Illustrative photo via Unsplash."} Location © OpenStreetMap contributors.</p>}
@@ -328,7 +325,7 @@ export default async function Page({ params, searchParams }: Props) {
               <div className="guide-section">
                 <h2>Official links</h2>
                 <div className="link-list">
-                  {g.links.map((l) => <a key={l.url} href={l.url} target="_blank" rel="noopener noreferrer">{l.label} ↗</a>)}
+                  {g.links.map((l) => <a key={l.url} href={l.url} target="_blank" rel="noopener noreferrer">{l.label} ↗︎</a>)}
                 </div>
               </div>
             )}
@@ -340,14 +337,14 @@ export default async function Page({ params, searchParams }: Props) {
             <h2 className="section-title">How to begin</h2>
             <ol className="steps">{a.howToBegin.map((s) => <li key={s}>{s}</li>)}</ol>
             {a.accessibility && <p className="small"><b>Accessibility:</b> {a.accessibility}</p>}
-            {a.bookingUrl && !a.address && <OutLink activityId={a.id} className="btn" href={a.bookingUrl}>Booking & details ↗</OutLink>}
+            {a.bookingUrl && !a.address && <OutLink activityId={a.id} className="btn" href={a.bookingUrl}>Booking & details ↗︎</OutLink>}
           </section>
         )}
       </div>
       {more.length > 0 && (
         <>
           <h2 className="section-title center" id="similar">{item?.state === "tried" || item?.state === "ongoing" ? "What to try next" : "Similar ideas"}</h2>
-          <PinGrid recs={more} />
+          <PinGrid recs={photosFirst(more, 5)} />
         </>
       )}
     </main>

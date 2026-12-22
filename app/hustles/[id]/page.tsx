@@ -85,7 +85,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         <section className="cblock">
           <h2>Resources</h2>
           <div className="clinks">
-            {h.resources.map((l) => <a key={l.url} className="link" href={outHref(l.url, { src: "hustle" })} target="_blank" rel={outRel(l.url)}>{l.label} ↗</a>)}
+            {h.resources.map((l) => <a key={l.url} className="link" href={outHref(l.url, { src: "hustle" })} target="_blank" rel={outRel(l.url)}>{l.label} ↗︎</a>)}
           </div>
           <ReferralLinks src="hustle" title="Learn it online" queries={{ courses: h.title }} />
           <StarterKit src="hustle-kit" item={{ title: h.title, tags: h.tags }} />
@@ -100,7 +100,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
                 <ul className="hs-spots">
                   {l.spots.map((s) => (
                     <li key={s.name}>
-                      <a href={outHref(s.url, { src: "hustle" })} target="_blank" rel={outRel(s.url)}><b>{s.name}</b> ↗</a>
+                      <a href={outHref(s.url, { src: "hustle" })} target="_blank" rel={outRel(s.url)}><b>{s.name}</b> ↗︎</a>
                       {s.address && <span className="muted small">{s.address}</span>}
                       <span className="small">{s.note}</span>
                     </li>
@@ -119,7 +119,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
               <div key={k} className="hs-rule">
                 <b>{RULES[k].title}</b>
                 <p className="small">{RULES[k].text}</p>
-                <a className="link small" href={outHref(RULES[k].link.url, { src: "hustle" })} target="_blank" rel={outRel(RULES[k].link.url)}>{RULES[k].link.label} ↗</a>
+                <a className="link small" href={outHref(RULES[k].link.url, { src: "hustle" })} target="_blank" rel={outRel(RULES[k].link.url)}>{RULES[k].link.label} ↗︎</a>
               </div>
             ))}
           </div>

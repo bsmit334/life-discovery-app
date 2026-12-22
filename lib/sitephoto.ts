@@ -22,8 +22,11 @@ export const siteLabel = (url: string) => {
 
 // City, government and social sites share one generic preview across many places, so skip them.
 const GENERIC_HOSTS = /(^|\.)(london\.ca|ontario\.ca|canada\.ca|gc\.ca|facebook\.com|instagram\.com|linktr\.ee|google\.com)$/i;
-// Only one place per website: chains and city pages would show the same photo everywhere.
-const UNIQUE_SITE = "(select count(*) from activities b where b.website = a.website) = 1";
+// Listings with a website nobody else uses: chains and city pages would show the same photo everywhere.
+// A window count is one pass over the table. Counting per row took 25 seconds and froze the app on every restart.
+const UNIQUE_SITES = `(select id, title, website from (
+    select id, title, website, status, count(*) over (partition by website) as same_site from activities where website is not null and website <> ''
+  ) w where same_site = 1 and status = 'published')`;
 
 /** Only fetch ordinary public https/http sites, never local or raw-IP addresses. */
 export function safeUrl(raw: string): URL | null {
@@ -163,8 +166,8 @@ export async function warmSitePhotos(batch = 15) {
 async function refreshBatch(batch: number) {
   const d = await db();
   const todo = await d.query(
-    `select a.id, a.website from activities a left join site_photos s on s.activity_id = a.id
-     where a.status = 'published' and a.website is not null and a.website <> '' and ${UNIQUE_SITE} and (s.activity_id is null or s.fetched_at < now() - interval '${STALE_DAYS} days')
+    `select a.id, a.website from ${UNIQUE_SITES} a left join site_photos s on s.activity_id = a.id
+     where (s.activity_id is null or s.fetched_at < now() - interval '${STALE_DAYS} days')
        and not (a.id = any($2::text[]))
      order by a.id limit $1`,
     [batch, Object.keys(WIKI_TITLES)],
@@ -223,8 +226,8 @@ export async function adminSitePhotos(adminId: string) {
      where s.status = 'ok' order by s.hidden desc, a.title`,
   );
   const [{ left }] = await d.query(
-    `select count(*)::int as left from activities a left join site_photos s on s.activity_id = a.id
-     where a.status = 'published' and a.website is not null and a.website <> '' and ${UNIQUE_SITE} and s.activity_id is null`,
+    `select count(*)::int as left from ${UNIQUE_SITES} a left join site_photos s on s.activity_id = a.id
+     where s.activity_id is null`,
   );
   const [{ none }] = await d.query("select count(*)::int as none from site_photos where status = 'none'");
   return {

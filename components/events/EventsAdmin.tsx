@@ -76,9 +76,9 @@ export default function EventsAdmin({ initial }: { initial: AdminEvents | null }
         <p className="muted small" style={{ margin: 0 }}>Only add feeds an organization publishes for others to use. No social media, nothing behind a login.</p>
         <input value={src.name} onChange={(e) => setSrc({ ...src, name: e.target.value })} placeholder="Name, e.g. Museum London events" />
         <select value={src.city} onChange={(e) => setSrc({ ...src, city: e.target.value })} aria-label="City"><option value="london">London events</option><option value="toronto">Toronto events</option></select>
-        <select value={src.kind} onChange={(e) => setSrc({ ...src, kind: e.target.value })}>{Object.entries(KIND_HELP).map(([k, h]) => <option key={k} value={k}>{h}</option>)}</select>
+        <select value={src.kind} onChange={(e) => setSrc({ ...src, kind: e.target.value })} aria-label="Kind of source">{Object.entries(KIND_HELP).map(([k, h]) => <option key={k} value={k}>{h}</option>)}</select>
         {src.kind !== "ticketmaster" && <input value={src.url} onChange={(e) => setSrc({ ...src, url: e.target.value })} placeholder={src.kind === "eventbrite" ? "Organizer ID" : "https://..."} />}
-        <select value={src.category} onChange={(e) => setSrc({ ...src, category: e.target.value })}><option value="">Guess the type from each event</option>{CATEGORIES.map((c) => <option key={c} value={c}>{CATEGORY_LABELS[c]}</option>)}</select>
+        <select value={src.category} onChange={(e) => setSrc({ ...src, category: e.target.value })} aria-label="Type of event"><option value="">Guess the type from each event</option>{CATEGORIES.map((c) => <option key={c} value={c}>{CATEGORY_LABELS[c]}</option>)}</select>
         <button className="btn sm" disabled={!!busy || !src.name}>Add source</button>
       </form>
     </div>

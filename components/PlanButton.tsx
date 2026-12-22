@@ -1,9 +1,9 @@
 "use client";
 import { useState } from "react";
 import { call } from "@/lib/client";
+import { cityToday, daysUntil } from "@/lib/dates";
 import type { BoardItem } from "@/lib/types";
 
-const daysUntil = (date: string) => Math.ceil((new Date(date + "T12:00:00").getTime() - Date.now()) / 86400000);
 
 /** "Plan it": pick a date, the idea goes on your board as Planning, and we count it down. */
 export default function PlanButton({ activityId, planDate: initial, label = "Plan a date" }: { activityId: string; planDate?: string; label?: string }) {
@@ -34,7 +34,7 @@ export default function PlanButton({ activityId, planDate: initial, label = "Pla
   }
   return open ? (
     <div className="plan-box">
-      <input type="date" value={date} min={new Date().toISOString().slice(0, 10)} onChange={(e) => { setDate(e.target.value); setErr(""); }} aria-label="Date" />
+      <input type="date" value={date} min={cityToday()} onChange={(e) => { setDate(e.target.value); setErr(""); }} aria-label="Date" />
       <button className="btn primary sm" onClick={save}>Set date</button>
       <button className="btn sm" onClick={() => setOpen(false)}>Cancel</button>
       {err && <span className="small" style={{ color: "var(--accent)" }}>{err}</span>}

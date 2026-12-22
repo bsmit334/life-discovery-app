@@ -238,7 +238,7 @@ export default function NewPost({ ideas, username, name, enabled }: { ideas: { i
   if (step === "pick") {
     return (
       <div className="ce ce-pick">
-        <div className="ce-head"><span /><b>Create new {format === "reel" ? "reel" : "post"}</b><span /></div>
+        <div className="ce-head"><span /><h1>Create new {format === "reel" ? "reel" : "post"}</h1><span /></div>
         <div
           className={`ce-drop ${over ? "over" : ""}`}
           onDragOver={(e) => { e.preventDefault(); setOver(true); }}
@@ -246,7 +246,7 @@ export default function NewPost({ ideas, username, name, enabled }: { ideas: { i
           onDrop={(e) => { e.preventDefault(); setOver(false); add(e.dataTransfer.files); }}
         >
           <Icon name={format === "reel" ? "reels" : "stack"} size={64} />
-          <p className="ce-drop-title">{format === "reel" ? "Drag a video here" : "Drag photos and videos here"}</p>
+          <p className="ce-drop-title"><span className="drag-word">{format === "reel" ? "Drag a video here" : "Drag photos and videos here"}</span><span className="tap-word">{format === "reel" ? "Pick a video to share" : "Pick photos or a video to share"}</span></p>
           <p className="muted small" style={{ margin: 0 }}>
             {format === "reel" ? "Vertical videos fill the screen in Reels. Up to 50 MB." : "Up to 10 photos as a carousel, or one video. Up to 50 MB each."}
           </p>

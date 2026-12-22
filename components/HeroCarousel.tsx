@@ -14,7 +14,8 @@ export default function HeroCarousel({ slides }: { slides: Slide[] }) {
   const n = slides.length;
 
   useEffect(() => {
-    if (paused || n < 2) return;
+    // No self-moving banner for people who ask their device for less motion.
+    if (paused || n < 2 || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const t = setTimeout(() => setI((x) => (x + 1) % n), 5000);
     return () => clearTimeout(t);
   }, [i, paused, n]);
@@ -23,6 +24,10 @@ export default function HeroCarousel({ slides }: { slides: Slide[] }) {
   return (
     <div
       className="hero-carousel"
+      role="group"
+      aria-label="Picks for you"
+      onFocus={() => setPaused(true)}
+      onBlur={() => setPaused(false)}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onTouchStart={(e) => (touchX.current = e.touches[0].clientX)}
@@ -39,7 +44,7 @@ export default function HeroCarousel({ slides }: { slides: Slide[] }) {
           <Img media={s.media} large alt={s.title} />
           <div className="shade">
             <span className="small" style={{ fontWeight: 600, opacity: 0.9 }}>{s.label}</span>
-            <h1 style={{ fontSize: 28, margin: "4px 0" }}>{s.title}</h1>
+            <h2 className="hero-title">{s.title}</h2>
             <span style={{ opacity: 0.9 }}>{s.meta}</span>
           </div>
         </Link>

@@ -9,7 +9,7 @@ import ReactButton from "@/components/ReactButton";
 import StoriesBar from "@/components/StoriesBar";
 import { myReactions } from "@/lib/interact";
 import { storyRings } from "@/lib/stories";
-import { getOwnProfile } from "@/lib/social";
+import { getOwnProfile, suggestedAccounts } from "@/lib/social";
 import { storageMode } from "@/lib/storage";
 
 type Mine = { post: Record<string, string>; going: Record<string, string>; board: Record<string, string> };
@@ -34,7 +34,7 @@ function Row({ it, mine }: { it: FeedItem; mine: Mine }) {
     const s = slidesOf(p)[0];
     return (
       <div className="feed-row">
-        <Link href={`/u/${it.user.username}`}><Avatar p={it.user} size={40} /></Link>
+        <Link href={`/u/${it.user.username}`} aria-label={`${it.user.username}'s profile`}><Avatar p={it.user} size={40} /></Link>
         <div className="feed-text">
           {who} shared a {p.mediaKind === "video" ? "reel" : "post"}{p.activityTitle ? <> about <Link href={`/activity/${p.activityId}`}>{p.activityTitle}</Link></> : ""}
           {p.caption && <span className="muted ellipsis" style={{ display: "block" }}>{p.caption}</span>}
@@ -53,7 +53,7 @@ function Row({ it, mine }: { it: FeedItem; mine: Mine }) {
   const verb = it.kind === "going" ? <>is going to <Link href={it.href}>{it.title}</Link> {it.nightText === "Tonight" || it.nightText === "Tomorrow" ? it.nightText.toLowerCase() : `on ${it.nightText}`}</> : <>{STATE_TEXT[it.state]} <Link href={it.href}>{it.title}</Link></>;
   return (
     <div className="feed-row">
-      <Link href={`/u/${it.user.username}`}><Avatar p={it.user} size={40} /></Link>
+      <Link href={`/u/${it.user.username}`} aria-label={`${it.user.username}'s profile`}><Avatar p={it.user} size={40} /></Link>
       <div className="feed-text">
         {who} {verb}
         <span className="feed-meta">
@@ -75,6 +75,7 @@ export default async function Page() {
   const [feed, stories, me] = await Promise.all([followingFeed(u.id), storyRings(u.id), getOwnProfile(u.id)]);
   const ids = (k: FeedItem["kind"]) => feed.items.filter((i) => i.kind === k).map((i) => (i.kind === "post" ? i.post.id : i.kind === "going" ? i.planId ?? "" : i.kind === "board" ? i.itemId : "")).filter(Boolean);
   const [rp, rg, rb] = await Promise.all([myReactions(u.id, "post", ids("post")), myReactions(u.id, "going", ids("going")), myReactions(u.id, "board", ids("board"))]);
+  const suggested = feed.items.length === 0 ? await suggestedAccounts(u.id) : [];
   const mine: Mine = { post: rp, going: rg, board: rb };
   return (
     <main className="page">
@@ -96,6 +97,17 @@ export default async function Page() {
             <p className="muted" style={{ margin: 0 }}>
               {feed.following === 0 ? "Find friends and local accounts in Reels or with the search bar." : "When people you follow post, say they're going out or share their Life Board, it shows up here."}
             </p>
+            {suggested.length > 0 && (
+              <div className="accounts-shelf" style={{ textAlign: "left" }}>
+                {suggested.map((a) => (
+                  <Link key={a.id} href={`/u/${a.username}`} className="account-card">
+                    <Avatar p={a} size={64} />
+                    <b className="ellipsis">{a.username}</b>
+                    <span className="muted small ellipsis">{a.accountType === "business" ? "Business" : a.name}</span>
+                  </Link>
+                ))}
+              </div>
+            )}
             <Link href="/reels" className="btn primary">Browse Reels</Link>
           </div>
         ) : (
