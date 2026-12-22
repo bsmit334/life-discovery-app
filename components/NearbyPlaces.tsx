@@ -7,6 +7,8 @@ import { fmtKm, km, locate } from "@/lib/geo";
 import type { PlaceLink } from "@/lib/related";
 
 type Shown = PlaceLink & { n: number; gear?: boolean };
+/** A better kind of place is worth a few extra km: the chess club comes before a closer library. */
+const away = (p: PlaceLink) => Math.min(p.fit ?? 0, 4) * 4;
 type Point = { lat: number; lng: number };
 
 /**
@@ -28,7 +30,7 @@ export default function NearbyPlaces({ heading, places, gear, self, center, city
   const [note, setNote] = useState("");
 
   const { main, supplies } = useMemo(() => {
-    const near = (list: PlaceLink[], count: number) => (me ? list.map((p) => ({ ...p, distance: km(me, p) })).sort((a, b) => a.distance - b.distance) : list).slice(0, count);
+    const near = (list: PlaceLink[], count: number) => (me ? list.map((p) => ({ ...p, distance: km(me, p) })).sort((a, b) => a.distance + away(a) - b.distance - away(b)) : list).slice(0, count);
     const m = near(places, gear?.length ? Math.min(max, 6) : max).map((p, i): Shown => ({ ...p, n: i + 1 }));
     const s = near(gear ?? [], 4).map((p, i): Shown => ({ ...p, n: m.length + i + 1, gear: true }));
     return { main: m, supplies: s };
@@ -104,7 +106,7 @@ export default function NearbyPlaces({ heading, places, gear, self, center, city
     <section className="detail-section near" id="places">
       <div className="near-head">
         <h2 className="section-title">{heading}</h2>
-        <button className="btn sm" onClick={nearMe} disabled={asking}>{asking ? "Finding you…" : me ? "Sorted by distance" : "Near me"}</button>
+        <button className="btn sm" onClick={nearMe} disabled={asking}>{asking ? "Finding you…" : me ? "Near you" : "Near me"}</button>
       </div>
       {note && <p className="muted small" role="status">{note}</p>}
       <div className="near-grid">

@@ -75,22 +75,40 @@ function score(a: Activity, center: { lat: number; lng: number }): number {
 /** Name matches skip restaurants ("Board & Brew Diner" is no board game club) unless they're bars or pubs. */
 const nameable = (a: Activity) => a.placeKind !== "eatery" || /bar|pub/i.test(a.costText);
 
+/** Places the idea itself names ("Wink's Eatery (karaoke nights)"): checked by hand, so they come first. */
+function namedPlaces(where: string | undefined, info: { a: Activity }[]): Activity[] {
+  if (!where) return [];
+  const text = `-${slugOf(where)}-`;
+  return info.map(({ a }) => a).filter((a) => { const t = slugOf(a.title); return t.length > 7 && t.includes("-") && text.includes(`-${t}-`); });
+}
+
+/** The same place listed twice ("Heroes" and "Heroes Comics" at one address). */
+function twin(a: Activity, list: Activity[]): boolean {
+  const t = slugOf(a.title);
+  return list.some((b) => { const o = slugOf(b.title); return (o.includes(t) || t.includes(o)) && km({ lat: a.lat!, lng: a.lng! }, { lat: b.lat!, lng: b.lng! }) < 0.2; });
+}
+
 /** Every matching place per group, best first. Places far from the city only count when the idea names them. */
-export function matchPlaces(id: string, all: Activity[], center: { lat: number; lng: number }): Record<Role, Activity[]> | null {
+export function matchPlaces(id: string, all: Activity[], center: { lat: number; lng: number }): (Record<Role, Activity[]> & { fit: Map<string, number> }) | null {
   const text = textFor(id);
   if (text === undefined) return null;
   const spec = parse(text);
-  const out: Record<Role, Activity[]> = { do: [], gear: [], ask: [] };
+  // fit: 0 for the best kind of place, then 1, 2... so "Near me" doesn't put any library above the chess club.
+  const fit = new Map<string, number>();
+  const out = { do: [] as Activity[], gear: [] as Activity[], ask: [] as Activity[], fit };
   if (!text) return out;
   const real = all.filter((x) => x.id !== id && x.lat != null && x.lng != null && !NOT_THESE.test(x.title) && (x.permission === "listing" || x.id.startsWith("gd_outdoor-")));
   const info = real.map((a) => ({ a, s: placeSlugs(a), n: score(a, center), near: km(center, { lat: a.lat!, lng: a.lng! }) < LOCAL_KM }));
   const used = new Set<string>();
+  const where = isIdea(id) ? all.find((x) => x.id === id)?.location : undefined;
+  for (const a of spec.groups.do.length || !spec.groups.gear.length ? namedPlaces(where, info) : []) { if (twin(a, out.do)) continue; used.add(a.id); fit.set(a.id, 0); out.do.push(a); }
   for (const role of ["do", "gear", "ask"] as Role[]) {
     const tiers = spec.groups[role].map((m) => info
       .filter(({ a, s, near }) => ("slug" in m ? near && s.has(m.slug) : nameable(a) && m.name.test(a.title)))
-      .sort((p, q) => q.n - p.n).map(({ a }) => a));
+      .sort((p, q) => q.n - p.n).map(({ a }) => a)).filter((t) => t.length);
+    tiers.forEach((t, i) => t.forEach((a) => { if (!fit.has(a.id)) fit.set(a.id, spec.each ? 0 : i); }));
     const list = spec.each ? tiers.flatMap((_, i) => tiers.map((t) => t[i]).filter(Boolean)) : tiers.flat();
-    for (const a of list) if (!used.has(a.id) && out[role].length < MOST) { used.add(a.id); out[role].push(a); }
+    for (const a of list) if (!used.has(a.id) && out[role].length < MOST && !twin(a, out[role])) { used.add(a.id); out[role].push(a); }
   }
   return out;
 }

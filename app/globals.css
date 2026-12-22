@@ -2332,7 +2332,9 @@ label.btn.off { opacity: .55; }
 
 /* Places for an idea, on our own map (components/NearbyPlaces.tsx) */
 .near { scroll-margin-top: calc(var(--top-h) + 12px); }
-.near-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.near-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.near-head .section-title { margin: 0; }
+.near-head .btn { flex-shrink: 0; white-space: nowrap; }
 .near-grid { display: grid; gap: 14px; }
 .near-map-wrap { position: relative; isolation: isolate; border-radius: 18px; overflow: hidden; border: 1px solid var(--line); }
 .near-map { height: 260px; background: #eef0f2; }

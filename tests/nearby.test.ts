@@ -49,6 +49,11 @@ describe("places for an idea, on our own map", () => {
     }
   });
 
+  it("a place the idea names comes first, and is listed once", () => {
+    expect(find("london", "karaoke")!.places[0].title).toMatch(/Winks/);
+    expect(find("london", "comic-books")!.places.filter((p) => /^Heroes/.test(p.title)).length).toBe(1);
+  });
+
   it("only suggests places in the city being browsed, or a real day trip", () => {
     for (const city of ["london", "toronto"] as const) for (const a of all[city].filter((x) => hasKinds(x.id))) {
       const m = matchPlaces(a.id, all[city], CITIES[city].center)!;

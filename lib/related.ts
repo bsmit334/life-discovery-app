@@ -13,7 +13,7 @@ const TAG_CUISINE: Record<string, string[]> = {
   brunch: ["Breakfast & brunch"], breakfast: ["Breakfast & brunch"], "bubble-tea": ["Bubble tea"], bread: ["Bakery"], baking: ["Bakery"], noodles: ["Japanese & sushi", "Vietnamese", "Asian"],
 };
 
-export interface PlaceLink { id: string; title: string; sub: string; photo?: string; distance?: number; lat: number; lng: number }
+export interface PlaceLink { id: string; title: string; sub: string; photo?: string; distance?: number; fit?: number; lat: number; lng: number }
 /** `gear` is where to buy what the idea needs. `total` counts every match, for "see them all on the map". */
 export interface Places { heading: string; places: PlaceLink[]; gear?: PlaceLink[]; total?: number }
 
@@ -40,14 +40,15 @@ export function placesFor(a: Activity, all: Activity[], max = 8, cityName = "Lon
   // Ideas, class guides and side hustles: the kinds of places chosen for each one.
   const matched = matchPlaces(a.id, all, CITIES[cityName.toLowerCase() as CityId]?.center ?? CITIES.london.center);
   if (matched) {
-    const { gear } = matched;
+    const { gear, fit } = matched;
+    const fitted = (x: Activity): PlaceLink => ({ ...link(x), fit: fit.get(x.id) });
     const main = matched.do.length ? matched.do : gear.length ? [] : matched.ask;
     if (!main.length && !gear.length) return null;
-    const gearLinks = spread(gear).slice(0, GEAR_POOL).map((x) => link(x));
+    const gearLinks = spread(gear).slice(0, GEAR_POOL).map(fitted);
     if (!main.length) return { heading: `Where to get supplies in ${cityName}`, places: gearLinks, total: gear.length };
     return {
       heading: matched.do.length ? `Places for this in ${cityName}` : `Good places to ask in ${cityName}`,
-      places: spread(main).slice(0, POOL).map((x) => link(x)), gear: gearLinks.length ? gearLinks : undefined, total: main.length + gear.length,
+      places: spread(main).slice(0, POOL).map(fitted), gear: gearLinks.length ? gearLinks : undefined, total: main.length + gear.length,
     };
   }
 
