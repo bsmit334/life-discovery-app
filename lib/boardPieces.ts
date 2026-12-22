@@ -6,7 +6,7 @@ import { cleanFlow, day, line, text, webLink, type Flow } from "./flow";
 export const PIECE_KINDS = {
   flow: { label: "Flow chart", hint: "Your goal at the top and every step to get there", icon: "flow" },
   booking: { label: "Booking", hint: "Hotel, flight, table or ticket, with the dates and code", icon: "ticket" },
-  link: { label: "Link or file", hint: "A spreadsheet, doc, video or any page", icon: "link" },
+  link: { label: "Link or file", hint: "A spreadsheet, doc or any page", icon: "link" },
   list: { label: "Checklist", hint: "Packing, groceries, things to do", icon: "check" },
   budget: { label: "Budget", hint: "What it costs and what you've paid", icon: "money" },
   tracker: { label: "Progress goal", hint: "A number to reach: savings, weight on the bar, books", icon: "trend" },
@@ -124,10 +124,20 @@ export function linkInfo(url: string): { label: string; tone: string; short: str
   if (is("dropbox.com")) return { label: "Dropbox file", tone: "#0061fe", short: "FILE" };
   if (is("icloud.com")) return { label: "iCloud file", tone: "#3478f6", short: "FILE" };
   if (is("notion.so", "notion.site")) return { label: "Notion page", tone: "#37352f", short: "DOC" };
-  if (is("youtube.com", "youtu.be", "tiktok.com", "vimeo.com")) return { label: "Video", tone: "#b3261e", short: "PLAY" };
+  if (is("youtube.com", "youtu.be", "tiktok.com", "vimeo.com") || is("instagram.com") && /^\/([^/]+\/)?(reels?|p|tv)\//.test(p)) return { label: "Video", tone: "#b3261e", short: "PLAY" };
   if (is("google.com") && p.startsWith("/maps") || is("maps.app.goo.gl", "maps.apple.com")) return { label: "Map", tone: "#188038", short: "MAP" };
   return { label: h, tone: "#5b6b60", short: "WWW" };
 }
+
+/** A YouTube address's video id, so it can show its picture and play right on the board. */
+export function youtubeId(url: string): string | null {
+  let u: URL;
+  try { u = new URL(url); } catch { return null; }
+  const h = u.hostname.replace(/^(www|m|music)\./, ""), parts = u.pathname.split("/");
+  const id = h === "youtu.be" ? parts[1] : h === "youtube.com" || h === "youtube-nocookie.com" ? (parts[1] === "watch" ? u.searchParams.get("v") : ["shorts", "embed", "live"].includes(parts[1]) ? parts[2] : null) : null;
+  return id && /^[A-Za-z0-9_-]{11}$/.test(id) ? id : null;
+}
+export const isVideo = (url: string) => linkInfo(url).label === "Video";
 
 export function trackerNow(t: Tracker) {
   const now = t.log.length ? t.log[t.log.length - 1].value : t.start;

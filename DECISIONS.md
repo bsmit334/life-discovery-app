@@ -424,3 +424,10 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
   predictions, a "Just the food" mode without numbers, and NEDIC's support line on the page. If under-18s join, keep numbers off for them.
 - **Food numbers are the USDA's Standard Reference** (public domain, free), kept in `lib/data/foods.json` and built by `scripts/build-foods.mjs`.
 - Needs `supabase/039_own_guides_food_diary.sql`. Until it runs, these pages say they aren't switched on yet.
+
+## 40. Kinds of boards, and videos on boards (Dec 22, 2026, Brenden's request)
+
+- **New board asks what it's for:** Couple, Friends, Gym, Trip, Home, Big goal or Blank (`lib/boardTypes.ts`). Each comes with sections, a look and a few pieces, all of which can be renamed, moved or deleted. The kind isn't stored: it only decides how the board starts.
+- **Couple, Friends and Home boards are for editing together.** They open on inviting people, their pieces are shared with the people invited, and they start private to that group.
+- **The gym board asks for lifts** and never makes up numbers. Empty rows are skipped.
+- **Videos are links, not uploads.** Uploaded video would fill the free storage plan quickly. YouTube videos play on the board through YouTube's no-cookie player, which loads only after you press play. It's the only outside address pages may embed. TikTok and Instagram links open in their own app.

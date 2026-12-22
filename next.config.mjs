@@ -12,7 +12,8 @@ const CSP = [
   `connect-src 'self' https://*.supabase.co https://images.unsplash.com data: blob:${dev ? " ws:" : ""}`,
   "worker-src 'self' blob:",
   "manifest-src 'self'",
-  "frame-src 'none'",
+  // Only YouTube's no-cookie player, for videos on a Life Board.
+  "frame-src https://www.youtube-nocookie.com",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",

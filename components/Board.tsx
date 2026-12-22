@@ -19,7 +19,7 @@ import { AddPhotos, CompareView, PhotoView, photoDate } from "./board/Album";
 import { cityToday } from "@/lib/dates";
 import { albums, comparesPhotos, photoDay, photoSrc, thenAndNow, type AlbumPhoto } from "@/lib/albums";
 import { pieceTitle } from "./board/PlanFace";
-import { PIECE_KINDS, type Piece as PlanPiece, type PieceKind } from "@/lib/boardPieces";
+import { isVideo, PIECE_KINDS, type Piece as PlanPiece, type PieceKind } from "@/lib/boardPieces";
 import PlanIt, { niceDay } from "./board/PlanIt";
 import { boardVars, themeVars } from "./board/vars";
 import { TileMedia, photoOf, themeLabel, openHref, fmtDate, countdown, daysUntil, tilt, type Item, sheetSize, spokenTitle } from "./board/media";
@@ -63,7 +63,7 @@ function Stamp({ date, small }: { date: string; small?: boolean }) {
 
 export default function Board({
   initial, name, style: savedStyle, styleSaved, reflections: initialReflections, journeyPhotos = {}, uploads, design, journey, starter, share, initialTab = "board",
-  boards: initialBoards = [], current = null, boardsOn = false, personalVisibility = "private", others: initialOthers = [], me = "", pieces: initialPieces = [], piecesOn = false, album: initialAlbum = [], albumOn = false, initialSection = null,
+  boards: initialBoards = [], current = null, boardsOn = false, personalVisibility = "private", others: initialOthers = [], me = "", pieces: initialPieces = [], piecesOn = false, album: initialAlbum = [], albumOn = false, initialSection = null, askInvite = false,
 }: {
   /** Plan pieces (flow charts, bookings, links...) you can see on this board. Off until their table exists. */
   pieces?: PlanPiece[];
@@ -71,6 +71,8 @@ export default function Board({
   /** Your own photos on this board, and whether adding them is switched on. */
   album?: AlbumPhoto[];
   albumOn?: boolean;
+  /** A new couple or friends board opens on inviting the others. */
+  askInvite?: boolean;
   /** The section to open first (from a link like /board?s=travel). */
   initialSection?: string | null;
   /** Your user id (to tell your saves from friends' on a shared board). */
@@ -109,7 +111,7 @@ export default function Board({
   const [composing, setComposing] = useState<BoardCard | "new" | null>(null);
   const [boardSettings, setBoardSettings] = useState(false);
   /** The kind of plan piece you're making, the one you have open, and the one to move the board to. */
-  const [newPiece, setNewPiece] = useState<PieceKind | null>(null);
+  const [newPiece, setNewPiece] = useState<PieceKind | "video" | null>(null);
   const [viewing, setViewing] = useState<string | null>(null);
   const [showing, setShowing] = useState<string | null>(null);
   /** Your own photos: all of them on this board, the section you're adding to, and the one (or the comparison) you have open. */
@@ -499,6 +501,11 @@ export default function Board({
     const r = await call<{ friends: BoardPerson[] }>(`/api/boards/${board.id}/editors`, undefined, "GET").catch(() => ({ friends: [] }));
     setInvite(r.friends);
   }
+  useEffect(() => {
+    if (!askInvite) return;
+    window.history.replaceState(null, "", `/board?b=${current}`);
+    void openInvite();
+  }, []);
   async function addEditor(p: BoardPerson) {
     if (!board) return;
     const b = await call<OtherBoard>(`/api/boards/${board.id}/editors`, { userId: p.id });
@@ -957,6 +964,7 @@ export default function Board({
               <h2>{isAlbum ? `Fill ${secLabel(collection)} with your photos` : `Nothing in ${secLabel(collection)} yet`}</h2>
               <p>{isAlbum ? "Add as many as you like at once. Only you can see them." : "Move things in from your board, or find new ideas to save straight into it."}</p>
               <div className="row" style={{ justifyContent: "center" }}>
+                {piecesOn && collection === "videos" && <button className="btn primary" onClick={() => setNewPiece("video")}><Icon name="play" size={16} /> Add a video</button>}
                 {albumOn && <button className={`btn ${isAlbum ? "primary" : ""}`} onClick={() => setAddPhotos(collection)}>Add photos</button>}
                 {items.length > 0 && <button className={`btn ${isAlbum ? "" : "primary"}`} onClick={() => setFilling(true)}>Add from my board</button>}
                 {!isAlbum && <Link href={SECTION_PRESETS.find((x) => x.key === collection)?.hub ?? "/discover"} className="btn">Find ideas</Link>}
@@ -1011,6 +1019,7 @@ export default function Board({
                   {(Object.keys(PIECE_KINDS) as PieceKind[]).filter((k) => k !== "board").map((k) => (
                     <button key={k} onClick={() => { setSheet(null); setNewPiece(k); }}><span><Icon name={PIECE_KINDS[k].icon} size={18} /></span><b>{PIECE_KINDS[k].label}</b><small>{PIECE_KINDS[k].hint}</small></button>
                   ))}
+                  <button onClick={() => { setSheet(null); setNewPiece("video"); }}><span><Icon name="play" size={18} /></span><b>Video</b><small>From YouTube, TikTok or Instagram</small></button>
                 </div>
                 <h3 className="ps-head">To fill it with</h3>
               </>
@@ -1030,7 +1039,7 @@ export default function Board({
 
       {newPiece && (
         <PieceSheet
-          kind={newPiece} section={collection ?? ""} together={together} items={[...allItems, ...initialOthers].filter((i) => !i.addedBy)} sectionItems={scopeItems} photos={style.photos}
+          kind={newPiece === "video" ? "link" : newPiece} video={newPiece === "video"} section={collection ?? ""} together={together} items={[...allItems, ...initialOthers].filter((i) => !i.addedBy)} sectionItems={scopeItems} photos={style.photos}
           boards={boards.filter((b) => b.id !== current)} inspo={collection ? scopeItems.filter((i) => !i.addedBy && photoOf(i, style.photos)).slice(0, 4).map((i) => i.id) : []}
           onClose={() => setNewPiece(null)}
           onSave={async (kind, data, shared) => {
@@ -1063,7 +1072,7 @@ export default function Board({
         <div className="modal-back" onClick={() => setViewing(null)}>
           <div className={`modal plan-view ${viewed.kind === "flow" ? "wide" : ""}`} role="dialog" aria-modal="true" aria-label={pieceTitle(viewed)} onClick={(e) => e.stopPropagation()} style={vars}>
             <div className="row between" style={{ flexWrap: "nowrap", marginBottom: 12 }}>
-              <h2 className="bh2" style={{ margin: 0 }}>{PIECE_KINDS[viewed.kind].label}</h2>
+              <h2 className="bh2" style={{ margin: 0 }}>{viewed.kind === "link" && isVideo(viewed.data.url) ? "Video" : PIECE_KINDS[viewed.kind].label}</h2>
               <button className="icon-btn" aria-label="Close" onClick={() => setViewing(null)}><Icon name="x" size={18} /></button>
             </div>
             <Pieces api={plan} only={viewed.id} section={viewed.section} label="" items={[...allItems, ...initialOthers]} sectionItems={scopeItems}
@@ -1283,7 +1292,7 @@ export default function Board({
             </div>
             <p className="muted small" style={{ margin: 0 }}>Friends you add can put their own saves, words and photos on "{board.name}" and change its look. Only you can rename it, delete it or change who sees it.</p>
             {invite.length === 0 ? (
-              <p className="muted small">{(board.editors?.length ?? 0) > 0 ? "All your friends are already on it." : "No friends to invite yet. Friends are people you follow who follow you back."}</p>
+              <p className="muted small">{(board.editors?.length ?? 0) > 0 ? "All your friends are already on it." : <>No friends to invite yet. Friends are people you follow who follow you back. Once you are, invite them here from Customize.</>} <Link href="/friends" className="btn" style={{ display: "flex", width: "fit-content", marginTop: 12 }}><Icon name="people" size={16} /> Find or invite friends</Link></p>
             ) : (
               <div className="invite-list">
                 {invite.map((p) => (
