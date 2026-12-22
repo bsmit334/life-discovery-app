@@ -36,7 +36,7 @@ function MuscleSets({ p }: { p: Program }) {
   return (
     <section className="cblock">
       <h2>Sets per muscle each week</h2>
-      <p className="small">In the last phase. A move counts fully for its main muscle and half for helpers. Around 10 a week is a good target for growth, and beginners grow on less.</p>
+      <p className="small">In the last phase. A move counts fully for its main muscle and half for helpers, and arms add up biceps and triceps. Around 10 a week is a good target for growth, and beginners grow on less.</p>
       <dl className="set-bars">
         {rows.map(([m, n]) => <div key={m}><dt className="small">{m}</dt><dd><span className="set-bar" style={{ width: `${(n / top) * 100}%` }} /><b className="small">{n}</b></dd></div>)}
       </dl>

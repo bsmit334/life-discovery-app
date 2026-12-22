@@ -31,8 +31,8 @@ const trainsHere = (x: Activity) => !/gymnastic|creative|\barts?\b|figure skatin
  * or a gym when the plan needs one. Teams to watch, shops and trips never count as a place to train.
  */
 export function programPlaces(p: Program, all: Activity[], cityName: string, max = 6): { heading: string; places: PlaceLink[] } | null {
-  const real = all.filter((x) => x.kind === "business" && !x.tags.includes("chain") && !/^gd_|^(tor_)?(idea|fest)_/.test(x.id));
-  const venue = (x: Activity) => x.placeKind === "gym" || x.placeKind === "court" || x.category === "movement" || x.category === "outdoors";
+  const real = all.filter((x) => x.lat != null && !x.tags.includes("chain") && !/^gd_|^(tor_)?(idea|fest)_/.test(x.id));
+  const venue = (x: Activity) => x.placeKind === "gym" || x.placeKind === "court" || x.category === "movement";
   const sport = sportOf(p.sport);
   const link = (x: Activity) => ({ id: x.id, title: x.title, sub: x.costText || x.address || "" });
   if (sport) {
