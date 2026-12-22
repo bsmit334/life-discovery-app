@@ -12,7 +12,7 @@ import PieceSheet from "./PieceSheet";
 import { calendarHref } from "./PlanIt";
 import { TileMedia, countdown, daysUntil, fmtDate, photoOf, type Item } from "./media";
 import type { PieceApi } from "./usePieces";
-import { BOOKING_TYPES, PACKING, PIECE_KINDS, TRIP_BUDGET, budgetSum, linkInfo, newPieceRow, trackerNow, type Booking, type Budget, type ListPiece, type Piece, type PieceKind, type Tracker } from "@/lib/boardPieces";
+import { BOOKING_TYPES, PACKING, PIECE_KINDS, TRIP_BUDGET, budgetSum, linkInfo, youtubeId, newPieceRow, trackerNow, type Booking, type Budget, type ListPiece, type Piece, type PieceKind, type Tracker } from "@/lib/boardPieces";
 import { FLOW_TEMPLATES, flowProgress, templateFor, type Flow } from "@/lib/flow";
 
 export interface LinkedBoard { id: string; name: string; itemIds: string[] }
@@ -100,7 +100,8 @@ export default function Pieces({ api, section, label, items, sectionItems, photo
             switch (p.kind) {
               case "booking": return <BookingCard key={p.id} b={p.data} who={who(p)} onEdit={() => edit(p)} />;
               case "link": {
-                const k = linkInfo(p.data.url);
+                const k = linkInfo(p.data.url), yt = youtubeId(p.data.url);
+                if (yt) return <div key={p.id} className="pc pc-video">{head(p.data.title)}<VideoCard id={yt} title={p.data.title} />{p.data.note && <p>{p.data.note}</p>}<a className="chip" href={p.data.url} target="_blank" rel="noopener noreferrer nofollow">Open in YouTube</a></div>;
                 return (
                   <div key={p.id} className="pc pc-link">
                     <a href={p.data.url} target="_blank" rel="noopener noreferrer nofollow">
@@ -152,6 +153,16 @@ export default function Pieces({ api, section, label, items, sectionItems, photo
         />
       )}
     </section>
+  );
+}
+
+/** Nothing is loaded from YouTube's player until you press play. */
+function VideoCard({ id, title }: { id: string; title: string }) {
+  const [on, setOn] = useState(false);
+  return on ? (
+    <iframe className="vid" src={`https://www.youtube-nocookie.com/embed/${id}?autoplay=1&playsinline=1&rel=0`} title={title} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
+  ) : (
+    <button className="vid" onClick={() => setOn(true)} aria-label={`Play ${title}`}><img src={`https://i.ytimg.com/vi/${id}/hqdefault.jpg`} alt="" referrerPolicy="no-referrer" /><span className="pf-play"><Icon name="play" size={20} /></span></button>
   );
 }
 

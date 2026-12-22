@@ -3,7 +3,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import Icon from "../Icon";
 import { daysUntil } from "@/lib/dates";
-import { BOOKING_TYPES, PIECE_KINDS, budgetSum, linkInfo, trackerNow, type Piece } from "@/lib/boardPieces";
+import { BOOKING_TYPES, PIECE_KINDS, budgetSum, isVideo, linkInfo, trackerNow, youtubeId, type Piece } from "@/lib/boardPieces";
 import { FLOW_BOX, drawFlow, flowProgress, type Flow } from "@/lib/flow";
 
 /** A plan piece's name, for its tile. */
@@ -30,7 +30,7 @@ export default function PlanFace({ piece: p, photo }: { piece: Piece; photo?: st
     case "booking": {
       // The confirmation number stays inside: the board is the part people see over your shoulder.
       const b = p.data, soon = b.start ? away(b.start) : "";
-      return card(BOOKING_TYPES[b.type], (
+      return card(b.type === "other" ? "Save the date" : BOOKING_TYPES[b.type], (
         <>
           <b className="pf-title">{b.title}</b>
           <span className="pf-foot"><span>{b.start ? `${dayOf(b.start)}${b.end ? ` to ${dayOf(b.end)}` : ""}` : b.place}</span>{soon && <em>{soon}</em>}</span>
@@ -38,7 +38,8 @@ export default function PlanFace({ piece: p, photo }: { piece: Piece; photo?: st
       ), "ticket");
     }
     case "link": {
-      const k = linkInfo(p.data.url);
+      const k = linkInfo(p.data.url), yt = youtubeId(p.data.url);
+      if (isVideo(p.data.url)) return <span className="tm pf pf-video">{yt && <img src={`https://i.ytimg.com/vi/${yt}/hqdefault.jpg`} alt="" loading="lazy" referrerPolicy="no-referrer" />}<span className="pf-play"><Icon name="play" size={16} /></span><b className="pf-title">{p.data.title}</b></span>;
       return card(k.label, <><span className="pf-file" style={{ background: k.tone }}>{k.short}</span><b className="pf-title">{p.data.title}</b></>);
     }
     case "list": {

@@ -5,30 +5,48 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Icon from "../Icon";
 import { call } from "@/lib/client";
+import { BOARD_TYPES, type BoardType, type BoardTypeId } from "@/lib/boardTypes";
+import { cityToday } from "@/lib/dates";
 
 type Vis = "private" | "friends" | "public";
 const NEW_BOARD = "lively:new-board";
-const IDEAS = ["2027 vision board", "Summer plans", "Date ideas", "With friends", "Glow up"];
+const IDEAS = ["2027 vision board", "Summer plans", "Glow up"];
+const LIFTS = ["Bench press", "Squat", "Deadlift"].map((name) => ({ name, now: "", goal: "" }));
 
 export default function BoardSwitcher({ boards, current }: { boards: { id: string; name: string; visibility: Vis; ownerName?: string | null; editors?: number }[]; current: string | null }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [vis, setVis] = useState<Vis>("private");
+  // null: still choosing. "blank": an empty board.
+  const [type, setType] = useState<BoardTypeId | "blank" | null>(null);
+  const [day, setDay] = useState("");
+  const [lifts, setLifts] = useState(LIFTS);
+  const [unit, setUnit] = useState<"lb" | "kg">("lb");
+  const t: BoardType | null = type && type !== "blank" ? BOARD_TYPES[type] : null;
+  function choose(k: BoardTypeId | "blank") {
+    setType(k);
+    setError("");
+    setName(k === "blank" ? "" : BOARD_TYPES[k].name(Number(cityToday().slice(0, 4))));
+    if (k !== "blank") setVis("private");
+  }
+  const begin = () => { setType(null); setError(""); setOpen(true); };
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   // The "make a board to share" card at the end of the board opens this same form.
   useEffect(() => {
-    const start = (e: Event) => { setVis((e as CustomEvent<Vis>).detail); setOpen(true); };
+    const start = (e: Event) => { setVis((e as CustomEvent<Vis>).detail); begin(); };
     window.addEventListener(NEW_BOARD, start);
     return () => window.removeEventListener(NEW_BOARD, start);
   }, []);
   async function create() {
+    const open = t?.ask === "lifts" ? lifts.find((x) => x.now.trim() && !x.goal.trim()) : null;
+    if (open) return setError(`Add a goal for ${open.name || "that lift"}, or clear its number.`);
     setBusy(true);
     setError("");
     try {
-      const b = await call<{ id: string }>("/api/boards", { name, visibility: vis });
-      router.push(`/board?b=${b.id}`);
+      const b = await call<{ id: string }>("/api/boards", { name, visibility: vis, ...(t ? { type, answers: { date: day, lifts, unit } } : {}) });
+      router.push(`/board?b=${b.id}${t?.together ? "&invite=1" : ""}`);
       router.refresh();
       setOpen(false);
     } catch (e) {
@@ -47,34 +65,56 @@ export default function BoardSwitcher({ boards, current }: { boards: { id: strin
             {(b.ownerName || (b.editors ?? 0) > 0) && <span className="bswitch-together">Together</span>}
           </Link>
         ))}
-        <button className="bswitch-chip add" onClick={() => setOpen(true)}><Icon name="plus" size={12} /> New board</button>
+        <button className="bswitch-chip add" onClick={begin}><Icon name="plus" size={12} /> New board</button>
       </nav>
       {open && (
         <div className="modal-back" onClick={() => setOpen(false)}>
-          <div className="modal stack" onClick={(e) => e.stopPropagation()}>
+          <div className="modal stack" role="dialog" aria-modal="true" aria-label="New board" onClick={(e) => e.stopPropagation()}>
             <div className="row between" style={{ flexWrap: "nowrap" }}>
-              <h2 style={{ margin: 0 }}>New board</h2>
+              {type ? <button className="btn sm" onClick={() => setType(null)}><Icon name="back" size={14} /> Kinds of boards</button> : <h2 style={{ margin: 0 }}>What's this board for?</h2>}
               <button className="icon-btn" aria-label="Close" onClick={() => setOpen(false)}><Icon name="x" size={18} /></button>
             </div>
-            <p className="muted small" style={{ margin: 0 }}>A separate board with its own look. Fill it from things you've saved, plus your own words and photos. You can invite friends to add to it with you.</p>
+            {!type && (
+              <div className="bt-grid">
+                {(Object.keys(BOARD_TYPES) as BoardTypeId[]).map((k) => (
+                  <button key={k} className="bt" onClick={() => choose(k)}><img src={BOARD_TYPES[k].photo} alt="" referrerPolicy="no-referrer" /><b>{BOARD_TYPES[k].label}</b><span>{BOARD_TYPES[k].hint}</span></button>
+                ))}
+                <button className="bt blank" onClick={() => choose("blank")}><Icon name="plus" size={20} /><b>Blank</b><span>Start from nothing and make it yours</span></button>
+              </div>
+            )}
+            {type && <>
+            {t && <div className="bt-top"><img src={t.photo} alt="" referrerPolicy="no-referrer" /><div><h2>{t.label} board</h2><p>Comes with {t.sections.map((s) => s.name).join(", ")}. Rename, move or delete any of it.</p></div></div>}
+            {!t && <p className="muted small" style={{ margin: 0 }}>A separate board with its own look. Fill it from things you've saved, plus your own words and photos. You can invite friends to add to it with you.</p>}
             <div className="field">
               <label htmlFor="nb-name">Name</label>
               <input id="nb-name" value={name} maxLength={60} placeholder="e.g. Summer 2027" onChange={(e) => setName(e.target.value)} />
-              <div className="pills" style={{ marginTop: 6 }}>{IDEAS.map((t) => <button key={t} className="pill" onClick={() => setName(t)}>{t}</button>)}</div>
+              {!t && <div className="pills" style={{ marginTop: 6 }}>{IDEAS.map((x) => <button key={x} className="pill" onClick={() => setName(x)}>{x}</button>)}</div>}
             </div>
+            {t?.ask === "date" && <div className="field"><label htmlFor="nb-day">Your anniversary (optional)</label><input id="nb-day" type="date" max={cityToday()} value={day} onChange={(e) => setDay(e.target.value)} /><p className="muted small" style={{ margin: "6px 0 0" }}>Puts a countdown to the next one on the board.</p></div>}
+            {t?.ask === "lifts" && (
+              <div className="field">
+                <div className="row between"><label>Your lifts (optional)</label><div className="pills" role="group" aria-label="Unit">{(["lb", "kg"] as const).map((u) => <button key={u} type="button" className={`pill ${unit === u ? "on" : ""}`} aria-pressed={unit === u} onClick={() => setUnit(u)}>{u}</button>)}</div></div>
+                {lifts.map((x, k) => {
+                  const set = (d: Partial<typeof x>) => setLifts((l) => l.map((y, n) => (n === k ? { ...y, ...d } : y)));
+                  return <div key={k} className="bt-lift"><input value={x.name} maxLength={80} aria-label="Lift" onChange={(e) => set({ name: e.target.value })} /><input inputMode="decimal" value={x.now} placeholder="Best" aria-label={`${x.name}: your best`} onChange={(e) => set({ now: e.target.value })} /><input inputMode="decimal" value={x.goal} placeholder="Goal" aria-label={`${x.name}: your goal`} onChange={(e) => set({ goal: e.target.value })} /></div>;
+                })}
+                <p className="muted small" style={{ margin: "6px 0 0" }}>Each one shows on your board and you update it when you beat it.</p>
+              </div>
+            )}
             <div className="field">
               <label>Who can see it</label>
               <div className="pills">
                 {(["private", "friends", "public"] as const).map((v) => (
-                  <button key={v} className={`pill ${vis === v ? "on" : ""}`} aria-pressed={vis === v} onClick={() => setVis(v)}>{v === "private" ? "Only me" : v === "friends" ? "Friends" : "Everyone"}</button>
+                  <button key={v} className={`pill ${vis === v ? "on" : ""}`} aria-pressed={vis === v} onClick={() => setVis(v)}>{v === "private" ? (t?.together ? "Only us" : "Only me") : v === "friends" ? "Friends" : "Everyone"}</button>
                 ))}
               </div>
               <p className="muted small" style={{ margin: "6px 0 0" }}>
-                {vis === "private" ? "Private. You can share it later." : vis === "friends" ? "People you follow who follow you back see it on your profile." : "Any member can see it on your profile."} Others only ever see photos, titles and your words.
+                {vis === "private" ? (t?.together ? "Just you and the people you invite. You pick them next." : "Private. You can share it later.") : vis === "friends" ? "People you follow who follow you back see it on your profile." : "Any member can see it on your profile."} Others only ever see photos, titles and your words.
               </p>
             </div>
             {error && <p className="error small">{error}</p>}
-            <button className="btn primary block" disabled={!name.trim() || busy} onClick={create}>{busy ? "Creating..." : "Create board"}</button>
+            <button className="btn primary block" disabled={!name.trim() || busy} onClick={create}>{busy ? "Creating..." : t?.together ? "Create and invite" : "Create board"}</button>
+            </>}
           </div>
         </div>
       )}

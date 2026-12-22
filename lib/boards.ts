@@ -8,6 +8,8 @@
 import { db, newId, now } from "./db";
 import { AppError, missingTable, notSwitchedOn } from "./errors";
 import { cleanStyle, DEFAULT_STYLE, SECTION_PRESETS, sectionKey, type BoardSection, type BoardStyle } from "./boardTheme";
+import { boardSetup, isBoardType } from "./boardTypes";
+import { cityToday } from "./dates";
 import { getBoardStyle, saveBoardStyle } from "./boardStyle";
 import { BOARD_VISIBILITIES, type BoardVisibility } from "./sharing";
 import { mutualSql, notBlockedSql } from "./going";
@@ -117,7 +119,7 @@ async function mine(userId: string, id: string): Promise<LifeBoard> {
   return b;
 }
 
-export async function createBoard(userId: string, input: { name?: unknown; visibility?: unknown; itemIds?: unknown }): Promise<LifeBoard> {
+export async function createBoard(userId: string, input: { name?: unknown; visibility?: unknown; itemIds?: unknown; type?: unknown; answers?: unknown }): Promise<LifeBoard> {
   const name = cleanName(input.name);
   if (!name) throw new AppError(400, "Give your board a name.");
   const visibility = cleanVis(input.visibility) ?? "private";
@@ -130,12 +132,21 @@ export async function createBoard(userId: string, input: { name?: unknown; visib
     throw e;
   }
   const itemIds = await ownItems(userId, Array.isArray(input.itemIds) ? input.itemIds : []);
+  // A kind of board (couple, gym, trip) starts with its own sections, look and pieces.
+  const setup = isBoardType(input.type) ? boardSetup(input.type, { name, answers: input.answers, today: cityToday(), photosOn: (await (await import("./boardPhotos")).listPhotos(userId, null)).available }) : null;
   const id = newId("lb");
   const at = now();
   await d.query(
     "insert into life_boards (id, user_id, name, visibility, style, item_ids, created_at, updated_at) values ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7, $7)",
-    [id, userId, name, visibility, JSON.stringify({ ...DEFAULT_STYLE, title: name, tagline: "" }), JSON.stringify(itemIds), at],
+    [id, userId, name, visibility, JSON.stringify(cleanStyle(setup?.style ?? {}, { ...DEFAULT_STYLE, title: name, tagline: "" })), JSON.stringify(itemIds), at],
   );
+  if (setup) {
+    const { addPiece } = await import("./boardBlocks");
+    for (const p of setup.pieces) {
+      // The board is made either way: a piece that can't be added (plan pieces off, or at the limit) is just left out.
+      try { await addPiece(userId, { ...p, boardId: id }); } catch (e) { if (!(e instanceof AppError)) throw e; break; }
+    }
+  }
   return mine(userId, id);
 }
 

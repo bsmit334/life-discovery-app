@@ -2987,6 +2987,19 @@ html:has(.lboard.on-canvas) { overflow: hidden; overscroll-behavior: none; }
 .modal.plan-view { background: var(--b-bg); color: var(--b-ink); } .modal.plan-view .plan { margin: 0; } .modal.plan-view .pc-grid { columns: 1; } .modal.plan-view .fc { margin: 0; }
 @media (min-width: 800px) { .modal.plan-view.wide { max-width: min(1080px, 94vw); } }
 
+/* ---------- kinds of boards, and videos on a board ---------- */
+.bt-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 10px; }
+.bt { display: flex; flex-direction: column; gap: 2px; text-align: left; border: 0; background: none; padding: 0; font: inherit; color: var(--ink); cursor: pointer; border-radius: 16px; }
+.bt img { width: 100%; aspect-ratio: 1.5; object-fit: cover; border-radius: 16px; margin-bottom: 6px; } .bt b { font-size: 15px; font-weight: 600; } .bt span { font-size: 12.5px; line-height: 1.35; color: var(--ink-2); }
+.bt:hover img { filter: brightness(.93); } .bt.blank svg { width: 100%; height: auto; aspect-ratio: 1.5; padding: 0 38%; background: var(--soft); border-radius: 16px; margin-bottom: 6px; box-sizing: border-box; }
+@media (min-width: 640px) { .bt-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.bt-top { display: flex; gap: 14px; align-items: center; } .bt-top img { width: 88px; height: 88px; object-fit: cover; border-radius: 16px; flex: 0 0 auto; } .bt-top h2 { margin: 0; } .bt-top p { margin: 4px 0 0; font-size: 13px; color: var(--ink-2); }
+.bt-lift { display: grid; grid-template-columns: minmax(0, 1fr) 76px 76px; gap: 8px; margin-top: 8px; } .bt-lift input { min-width: 0; }
+.pf-video { background: #1b1917; color: #fff; } .pf-video img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.pf-video .pf-title { position: absolute; left: 0; right: 0; bottom: 0; padding: 16cqmin 7cqmin 6cqmin; background: linear-gradient(transparent, rgba(0,0,0,.78)); }
+.pf-play { position: absolute; left: 50%; top: 44%; transform: translate(-50%, -50%); display: grid; place-items: center; width: clamp(28px, 26cqmin, 64px); aspect-ratio: 1; border-radius: 50%; background: rgba(255,255,255,.94); color: #111; }
+.vid { position: relative; display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; padding: 0; border-radius: 12px; overflow: hidden; background: #1b1917; cursor: pointer; margin: 8px 0 10px; } .vid img { width: 100%; height: 100%; object-fit: cover; } .vid .pf-play { width: 56px; top: 50%; }
+
 /* ---------- photo albums on the board ---------- */
 .al-drop { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; min-height: 170px; padding: 24px 18px; border-radius: 20px; border: 2px dashed var(--line); background: var(--soft); cursor: pointer; color: var(--accent); }
 .al-drop:hover, .al-drop:focus-within { border-color: var(--accent); } .al-drop.busy { cursor: progress; }
