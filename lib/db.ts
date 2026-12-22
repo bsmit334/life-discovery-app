@@ -5,7 +5,6 @@
 import crypto from "node:crypto";
 import path from "node:path";
 import { SCHEMA_SQL } from "./schema";
-import { seedDatabase } from "./seed";
 
 export type Row = Record<string, any>;
 export interface Tx {
@@ -94,6 +93,10 @@ async function seedOncePerVersion(db: Database) {
     .then(() => db.query("delete from app_flags where key like 'seeded:%' and key <> $1 and updated_at < now() - interval '1 day'", [key]))
     .catch((e) => console.warn("seed mark not saved:", (e as Error).message));
 }
+
+// Loaded when it's needed, not with this file: the starter content uses most of lib/, and all of lib/ uses this
+// file. Importing it at the top made one big circle, and which page a server opened first decided whether it broke.
+const seedDatabase = async (db: Database) => (await import("./seed")).seedDatabase(db);
 
 const g = globalThis as unknown as { __ldpDb?: Promise<Database> };
 
