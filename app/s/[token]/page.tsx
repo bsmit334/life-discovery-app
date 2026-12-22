@@ -77,6 +77,11 @@ export default async function Page({ params }: Props) {
               {[p.planDate ? dateLabel(p.planDate) : "Date to be decided", p.timeText].filter(Boolean).join(", ")}
               {p.activity?.address && <><br /><span className="muted">{p.activity.address}</span></>}
             </p>
+            {p.stops.length > 0 && (
+              <ul className="share-stops">
+                {p.stops.map((s, i) => <li key={i}><span className="plan-date">{s.timeText || s.label}</span><b>{s.spot ?? s.label}</b>{!s.spot && <span className="muted small">{s.choices} spots to vote on</span>}</li>)}
+              </ul>
+            )}
             <p className="muted small" style={{ margin: 0 }}>{p.goingCount} {p.goingCount === 1 ? "person is" : "people are"} in so far.</p>
             {u ? (
               <Link href={`/plan/${p.planId}?code=${encodeURIComponent(p.inviteCode)}`} className="btn primary block">I&apos;m in</Link>

@@ -70,6 +70,7 @@ export default function GoWith({ e, guest }: { e: CityEventView; guest?: boolean
           <span>With a group</span><small>A link for your group chat, club or team</small>
         </button>
       </div>
+      <a className="linkish small" href={`/plan/new?event=${encodeURIComponent(e.id)}`}>Make a night of it: add food and drinks close by</a>
       {mode === "solo" && !busy && (
         <p className="small" style={{ margin: 0 }}>
           You're going. {e.going > 0 ? `${e.going} ${e.going === 1 ? "person has" : "people have"} said they're going too. ` : ""}

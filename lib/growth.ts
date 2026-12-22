@@ -16,6 +16,8 @@ import { BOARD_STATE_LABELS, type BoardState, type Media } from "./types";
 import { getActivity, listBoard } from "./services";
 import { getPost } from "./social";
 import { notify } from "./notifications";
+import { loadNight } from "./planStops";
+import { leads } from "./nightKinds";
 import { WRONG_STOCK_PHOTO } from "./stockFixes";
 
 export type GrowthEventType = "share" | "share_view" | "invite_open" | "campus_open" | "signup" | "partner_view";
@@ -200,6 +202,8 @@ export interface PublicTile { title: string; state?: string; image?: string; gra
 export interface PublicBoard { kind: "board"; owner: Inviter & { inviteCode: string }; tiles: PublicTile[]; counts: { saved: number; tried: number } }
 export interface PublicPlan {
   kind: "plan"; owner: Inviter & { inviteCode: string }; planId: string; inviteCode: string; title: string; planDate?: string; timeText: string;
+  /** A night out's stops: listed places only, never a spot a friend typed in. */
+  stops: { timeText: string; label: string; spot?: string; choices: number }[];
   goingCount: number; activity?: { id: string; title: string; image?: string; gradient: string; address?: string };
 }
 
@@ -248,8 +252,10 @@ export async function getSharedPage(token: string): Promise<PublicBoard | Public
   );
   if (!p) return null;
   const a = p.activity_id ? await getActivity(p.activity_id).catch(() => null) : null;
+  const night = await loadNight(p.id, "guest", false, p.owner_id);
   return {
-    kind: "plan", owner, planId: p.id, inviteCode: p.invite_code, title: p.title,
+    kind: "plan",
+    stops: leads(night).filter((x) => x.stop.options.length).map(({ stop, option }) => ({ timeText: stop.timeText, label: stop.label, spot: night.settled || stop.options.length === 1 ? option?.title : undefined, choices: stop.options.length })), owner, planId: p.id, inviteCode: p.invite_code, title: p.title,
     planDate: p.plan_date ? (p.plan_date instanceof Date ? p.plan_date.toISOString() : String(p.plan_date)).slice(0, 10) : undefined,
     timeText: p.time_text ?? "", goingCount: p.going ?? 0,
     activity: a ? { id: a.id, title: a.title, image: photoOf(a), gradient: a.media.gradient, address: a.address } : undefined,
