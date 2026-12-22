@@ -1772,10 +1772,14 @@ h3 { font-size: 15px; }
 .vb-cell { position: relative; overflow: hidden; border: 0; padding: 0; margin: 0; font: inherit; color: inherit; background: #3a3430; cursor: pointer; display: block; text-align: left; }
 .vb-photo .tm { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: saturate(.74) contrast(1.03); transition: filter .3s, transform .5s; }
 .vb-photo:hover .tm { filter: none; transform: scale(1.03); }
-.vb-cut { position: absolute; max-width: calc(100% - 12px); left: 6px; bottom: 6px; padding: 3px 8px; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vb-cut { position: absolute; max-width: calc(100% - 12px); left: 6px; bottom: 6px; padding: 3px 7px; font-size: 10px; line-height: 1.25; letter-spacing: .1em; text-transform: uppercase; font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+@media (min-width: 640px) { .vb-cut { font-size: 11px; letter-spacing: .12em; } }
 .vb-cut.light { background: #efe9e1; color: #2b2724; }
-.vb-cut.dark { background: #2b2724; color: #efe9e1; top: 6px; bottom: auto; }
-.vb-cut.serif { font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; font-style: italic; letter-spacing: 0; text-transform: none; font-size: 13px; font-weight: 500; }
+.vb-cut.dark { background: #2b2724; color: #efe9e1; }
+.vb-cut.serif { font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; font-style: italic; letter-spacing: 0; text-transform: none; font-size: 12.5px; font-weight: 500; }
+.vb-text { background: #efe9e1; color: #2b2724; display: flex; align-items: center; justify-content: center; padding: 14px 12px; text-align: center; container-type: inline-size; }
+.vb-text.alt { background: #164a3a; color: #efe9e1; }
+.vb-text b { font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; font-weight: 700; font-size: min(22px, 11cqw); line-height: 1.15; }
 .vb-card .cf { position: absolute; inset: 0; }
 .vb-card .cf-sticky { transform: none; box-shadow: none; }
 .vb-title { background: #efe9e1; color: #2b2724; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center; padding: 8px; z-index: 2; box-shadow: 0 8px 22px rgba(0,0,0,.35); cursor: default; }
@@ -1846,6 +1850,7 @@ h3 { font-size: 15px; }
 .theme-studio .bt-pin, .theme-noir .bt-pin, .theme-afterdark .bt-pin { background: radial-gradient(circle at 35% 30%, #fff 0, #e9e9e9 40%, #9a9a9a 100%); }
 
 /* someone else's board on their profile */
+.lboard .share-panel > div > b { color: var(--ink); }
 .shared-lboard { margin: 8px 0 0; padding: 14px 12px 28px; border-radius: 18px; min-height: 0; }
 .shared-lboard-head { padding: 4px 4px 12px; }
 .shared-lboard-head h2 { margin: 0; font-family: var(--b-font, inherit); font-size: 24px; }
