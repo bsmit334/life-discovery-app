@@ -8,6 +8,7 @@ import Icon from "../Icon";
 import { call } from "@/lib/client";
 import { cityToday } from "@/lib/dates";
 import FlowChart from "./FlowChart";
+import RecordsCard from "./RecordsCard";
 import PieceSheet from "./PieceSheet";
 import { calendarHref } from "./PlanIt";
 import { TileMedia, countdown, daysUntil, fmtDate, photoOf, type Item } from "./media";
@@ -119,6 +120,7 @@ export default function Pieces({ api, section, label, items, sectionItems, photo
               case "budget": return <div key={p.id} className="pc">{head(p.data.title)}<BudgetCard b={p.data} onChange={(d) => api.change(p.id, { data: d })} onEdit={() => edit(p)} /></div>;
               case "tracker": return <div key={p.id} className="pc">{head(p.data.title)}<TrackerCard t={p.data} onChange={(d) => api.change(p.id, { data: d })} /></div>;
               case "note": return <div key={p.id} className="pc">{head(p.data.title || "Note")}{p.data.text && <button className="pc-note" onClick={() => edit(p)}>{p.data.text}</button>}</div>;
+              case "records": return <div key={p.id} className="pc">{head(p.data.title)}<RecordsCard r={p.data} onChange={(d) => api.change(p.id, { data: d })} onEdit={() => edit(p)} /></div>;
               case "recipe":
               case "program": return (
                 <div key={p.id} className="pc pc-board">

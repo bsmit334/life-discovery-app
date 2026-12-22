@@ -109,3 +109,19 @@
 .ps-own button.on { outline: 3px solid var(--accent); outline-offset: -3px; }
 .ps-own img, .ps-own button > span:first-child:not(:last-child) { flex: 0 0 56px; width: 56px; height: 56px; border-radius: 10px; object-fit: cover; display: grid; place-items: center; }
 .ps-own b, .ps-own small { display: block; } .ps-own b { font-weight: 600; } .ps-own small { color: var(--muted); }
+.pf-prs { display: grid; gap: 3.5cqmin; min-height: 0; overflow: hidden; }
+.pf-prs > span { display: block; min-width: 0; } .pf-prs small, .pf-prs b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.15; }
+.pf-prs small { font-size: max(9px, 6.6cqmin); opacity: .75; } .pf-prs b { font-size: max(11px, 9.6cqmin); font-weight: 700; letter-spacing: -.02em; }
+.pr-list, .pr-log { list-style: none; margin: 0; padding: 0; }
+.pr-list > li + li { border-top: 1px solid color-mix(in srgb, var(--b-ink) 12%, transparent); }
+.pr-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 52px; padding: 6px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.pr-row span { min-width: 0; } .pr-row b { display: block; font-weight: 600; overflow-wrap: anywhere; } .pr-row small { color: var(--b-sub); font-size: 12.5px; }
+.pr-row strong { font-size: 18px; font-weight: 700; letter-spacing: -.02em; white-space: nowrap; }
+.pr-open { padding-bottom: 12px; }
+.pr-add { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 6px; }
+.pr-add input { flex: 1 1 90px; min-width: 0; padding: 9px 12px; font-size: 14px; border-radius: 10px; border-width: 1px; background: transparent; color: var(--b-ink); border-color: color-mix(in srgb, var(--b-ink) 22%, transparent); }
+.pr-add input::placeholder { color: var(--b-sub); opacity: 1; } .pr-add input[type="date"] { flex: 0 1 140px; }
+.pr-log { margin-top: 8px; font-size: 13.5px; } .pr-log li { display: flex; align-items: center; gap: 10px; min-height: 36px; } .pr-log span { flex: 1; color: var(--b-sub); }
+.pr-log b { font-weight: 600; } .pr-log em { font-style: normal; font-size: 11px; margin-left: 6px; padding: 2px 7px; border-radius: 99px; background: var(--lime); color: #164a3a; }
+.pc-row select.pr-unit { flex: 0 1 auto; width: auto; max-width: 46%; }
+@media (max-width: 560px) { .pc-row.pr-other { flex-wrap: wrap; } .pc-row.pr-other input { flex: 1 1 100%; } .pc-row.pr-other select.pr-unit { flex: 1; max-width: none; } }
