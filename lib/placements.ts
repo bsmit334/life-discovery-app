@@ -1,9 +1,9 @@
-// Featured placements: a business pays a flat monthly fee for a clearly labelled "Featured" card.
+// Featured placements: a business pays a flat monthly fee for a clearly labelled "Sponsored" card.
 // Rules that keep ads from overriding relevance:
 //  - at most about 1 card in 10 is featured (FEATURED_EVERY), never the first few cards;
 //  - a featured card is only shown to people whose interests match it (their picks or what
 //    the recommender has learned); guests and people with no match never see one;
-//  - it is always labelled "Featured";
+//  - it is always labelled "Sponsored" (Competition Bureau: a paid spot must say so in plain words);
 //  - the whole thing is behind the featured_placements switch, which is OFF until Brenden turns it on.
 // Businesses see impressions and taps as totals only, never who.
 import { db, newId, now } from "./db";
@@ -12,6 +12,9 @@ import { flagOn } from "./flags";
 import { getActivity, getPreferences } from "./services";
 import type { Recommendation } from "./recommend";
 import type { Activity, Preferences, PostView } from "./types";
+
+/** The only label a paid card may carry. "Featured" alone does not tell people it was paid for. */
+export const PAID_LABEL = "Sponsored";
 
 export const SURFACES = ["home", "explore", "reels"] as const;
 export type Surface = (typeof SURFACES)[number];
@@ -97,7 +100,7 @@ export async function withFeatured(recs: Recommendation[], viewerId: string, sur
   for (const p of live.sort((a, b) => hash(seed + a.id) - hash(seed + b.id))) {
     const a = await getActivity(p.activityId!, viewerId);
     if (!a || a.status !== "published" || !interestsMatch(p, a, prefs)) continue;
-    picked.push({ activity: a, score: 0, slot: "familiar", reasons: [], featured: { placementId: p.id, label: p.label || "Featured", surface } });
+    picked.push({ activity: a, score: 0, slot: "familiar", reasons: [], featured: { placementId: p.id, label: PAID_LABEL, surface } });
   }
   if (!picked.length) return recs;
   const ids = new Set(picked.map((r) => r.activity.id));
@@ -115,7 +118,7 @@ export async function withFeaturedPosts(posts: PostView[], viewerId: string, cit
     if (!post) continue;
     const a = p.activityId ? await getActivity(p.activityId, viewerId) : null;
     if (!interestsMatch(p, a, prefs)) continue;
-    picked.push({ ...post, featured: { placementId: p.id, label: p.label || "Featured", surface: "reels" } });
+    picked.push({ ...post, featured: { placementId: p.id, label: PAID_LABEL, surface: "reels" } });
   }
   if (!picked.length) return posts;
   const ids = new Set(picked.map((p) => p.id));
@@ -202,7 +205,7 @@ export async function createPlacement(adminId: string, input: PlacementInput): P
   const [r] = await d.query(
     `insert into placements (id, activity_id, post_id, advertiser, label, surfaces, interests, city, starts_on, ends_on, status, fee_cents, notes, created_by, created_at)
      values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'active',$11,$12,$13,$14) returning *`,
-    [newId("plc"), a.id, postId, str(input.advertiser, 80) || a.title, str(input.label, 24) || "Featured", JSON.stringify(surfaces), JSON.stringify(interests),
+    [newId("plc"), a.id, postId, str(input.advertiser, 80) || a.title, PAID_LABEL, JSON.stringify(surfaces), JSON.stringify(interests),
       str(input.city ?? "", 20) || null, startsOn, endsOn, fee, str(input.notes, 400), adminId, now()],
   );
   return toPlacement({ ...r, activity_title: a.title });
@@ -233,7 +236,7 @@ export async function requestPlacement(userId: string, input: { activityId?: str
   const today = new Date().toISOString().slice(0, 10);
   const [r] = await d.query(
     `insert into placements (id, activity_id, owner_user_id, advertiser, label, surfaces, interests, starts_on, ends_on, status, notes, created_at)
-     values ($1,$2,$3,$4,'Featured','["home","explore"]','[]',$5,$5,'requested',$6,$7) returning *`,
+     values ($1,$2,$3,$4,'Sponsored','["home","explore"]','[]',$5,$5,'requested',$6,$7) returning *`,
     [newId("plc"), own.id, userId, own.title, today, str(input.note, 400), now()],
   );
   return toPlacement({ ...r, activity_title: own.title });

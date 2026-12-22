@@ -70,7 +70,7 @@ export async function setPartner(adminId: string, eventId: string, input: { part
   if (until && !/^\d{4}-\d{2}-\d{2}$/.test(until)) throw new AppError(400, "Pick an end date for the promotion.");
   const d = await db();
   try {
-    const rows = await d.query("update city_events set partner = $2, partner_until = $3, updated_at = now() where id = $1 returning id", [eventId.trim(), name || null, name ? until : null]);
+    const rows = await d.query("update city_events set partner = $2, partner_until = $3, partner_paid = (partner_paid and $2::text is not null), updated_at = now() where id = $1 returning id", [eventId.trim(), name || null, name ? until : null]);
     if (!rows.length) throw new AppError(404, "No event with that id. Copy it from the event's address: /events/<id>.");
   } catch (e) {
     if (e instanceof AppError) throw e;

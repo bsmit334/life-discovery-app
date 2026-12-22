@@ -184,10 +184,17 @@ interface Placed {
   caption: boolean;
 }
 
-export function CollageLayout({ layout, pieces, photos, shapes, overlap, onOpen, onCard, badge, title, tagline, year }: Props) {
+export function CollageLayout({ layout, pieces: all, photos, shapes, overlap, onOpen, onCard, badge, title, tagline, year }: Props) {
+  // Plan pieces are there to be read, so they never go in the pile: each flow chart gets its own sheet
+  // beside the spreads, and small ones are pinned up two by two.
+  const pieces = all.filter((p) => !(p.kind === "item" && p.item.piece));
+  const plans = all.flatMap((p) => (p.kind === "item" && p.item.piece ? [p.item] : []));
+  const flows = plans.filter((i) => i.piece!.of.kind === "flow"), notes = plans.filter((i) => i.piece!.of.kind !== "flow");
+  const sheets: Item[][] = [...flows.map((i) => [i]), ...Array.from({ length: Math.ceil(notes.length / 4) }, (_, k) => notes.slice(k * 4, k * 4 + 4))];
   const per = SPREADS[0].slots.length;
   const spreads: Piece[][] = [];
   for (let k = 0; k < pieces.length; k += per) spreads.push(pieces.slice(k, k + per));
+  if (!spreads.length) spreads.push([]);
   const spin = overlap === 0 ? 0.35 : overlap === 2 ? 1.7 : 1;
   const grow = overlap === 0 ? -0.09 : overlap === 2 ? 0.08 : 0;
   // Room left for tilts, so text is clear of a neighbour even when both are rotated.
@@ -347,6 +354,16 @@ export function CollageLayout({ layout, pieces, photos, shapes, overlap, onOpen,
           </div>
         );
       })}
+      {sheets.map((xs, k) => (
+        <div key={xs[0].id} className={`cl-plans ${xs[0].piece!.of.kind === "flow" ? "flow" : ""}`}>
+          {xs.map((i, n) => (
+            <button key={i.id} className="cl-plan" data-piece={i.id} style={{ "--r": `${((k + n) % 2 ? 0.8 : -0.7) * Math.min(spin, 1)}deg` } as CSSProperties} onClick={() => onOpen(i)} aria-label={`Open ${i.title}`}>
+              <TileMedia i={i} photos={photos} />
+              {layout !== "shapes" && <span className="cl-tape t-top" />}
+            </button>
+          ))}
+        </div>
+      ))}
     </div>
   );
 }

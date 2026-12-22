@@ -28,7 +28,7 @@ export default function BusinessGrowth({ featuredOn, plan, pro, placements: init
       <div className="panel stack">
         <div className="row between"><h2 style={{ margin: 0, fontSize: 16 }}>Featured placements</h2>{!featuredOn && <span className="soon-tag">Coming soon</span>}</div>
         <p className="muted small" style={{ margin: 0 }}>
-          A clearly labelled Featured spot for your listing in Home, Explore or Reels, shown only to people whose interests match what you do, for a flat monthly fee. You&apos;ll see how many people saw it and tapped it, never who.
+          A clearly labelled Sponsored spot for your listing in Home, Explore or Reels, shown only to people whose interests match what you do, for a flat monthly fee. You&apos;ll see how many people saw it and tapped it, never who.
         </p>
         {!featuredOn && <p className="small" style={{ margin: 0 }}>Not open yet. We&apos;ll let businesses on Lively know when it is.</p>}
         {featuredOn && (
@@ -38,7 +38,7 @@ export default function BusinessGrowth({ featuredOn, plan, pro, placements: init
               <div className="row">
                 <select value={pick} onChange={(e) => setPick(e.target.value)} aria-label="Listing">{listings.map((l) => <option key={l.id} value={l.id}>{l.title}</option>)}</select>
                 <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Anything we should know (dates, budget)" aria-label="Note" />
-                <button className="btn sm primary" onClick={ask}>Ask about a Featured spot</button>
+                <button className="btn sm primary" onClick={ask}>Ask about a Sponsored spot</button>
               </div>
             ) : <p className="muted small" style={{ margin: 0 }}>Claim your listing first, then ask here.</p>}
             {err && <p className="error">{err}</p>}

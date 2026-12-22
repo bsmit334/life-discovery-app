@@ -71,7 +71,7 @@ export default function PieceSheet({ kind: startKind, piece, section, together, 
 
   return (
     <div className="modal-back" onClick={onClose}>
-      <div className="modal stack" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
+      <div className="modal stack ps-sheet" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
         <div className="row between" style={{ flexWrap: "nowrap" }}>
           <h2 style={{ margin: 0 }}>{title}</h2>
           <button className="icon-btn" aria-label="Close" onClick={onClose}><Icon name="x" size={18} /></button>
@@ -195,7 +195,7 @@ export default function PieceSheet({ kind: startKind, piece, section, together, 
         {error && <p className="small" role="alert" style={{ color: "var(--bad)" }}>{error}</p>}
         {kind && d && (
           <div className="row">
-            <button className="btn primary" disabled={busy} onClick={save}>{piece ? "Save" : kind === "flow" ? "Create flow chart" : "Add to plan"}</button>
+            <button className="btn primary" disabled={busy} onClick={save}>{piece ? "Save" : kind === "flow" ? "Create flow chart" : "Add"}</button>
             {piece?.mine && <button className="btn" style={{ marginLeft: "auto", color: "var(--bad)", background: "transparent" }} disabled={busy}
               onClick={() => { if (kind !== "flow" || window.confirm("Remove this flow chart and all its steps?")) void onRemove(); }}>Remove</button>}
           </div>

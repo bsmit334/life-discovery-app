@@ -102,7 +102,9 @@ export default function EventDetail({ initial, photo, related, sameVenue, notes:
       </span>
       {(e.partner || e.hosted) && (
         <div className="row" style={{ gap: 6 }}>
-          {e.partner && <span className="promo-tag" title="Lively promotes this partner's event">Lively partner · {e.partner}</span>}
+          {e.partner && (e.partnerPaid
+            ? <span className="promo-tag" title="The organizer paid Lively to promote this event">Sponsored · {e.partner}</span>
+            : <span className="promo-tag" title="Lively promotes this partner's event">Lively partner · {e.partner}</span>)}
           {e.hosted && <span className="promo-tag hosted">Hosted by Lively</span>}
         </div>
       )}

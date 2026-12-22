@@ -378,7 +378,7 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 - **You can share your own posts, and creators' and businesses', to a story.** Not someone's personal photos.
 - **Left out:** music (needs a licence), face filters, GIFs (needs an outside service) and live video.
 
-## 36. Filters inside each map section (Dec 22, 2026, Brenden's request)
+## 37. Filters inside each map section (Dec 22, 2026, Brenden's request)
 - **The map looks the same until you open a section.** Then a second row shows the kinds of places in it, and "Search and filter" opens
   a panel with search, cuisine or activity style, area, distance, free, hide chains and has a website.
 - **A filter is only offered when places have it**, with the number it would leave. Lists are in lib/mapFilters.ts; tests fail if a section has
@@ -388,3 +388,10 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 - **Left out on purpose:** price (we only guess it from the type of place), ratings, and "open now" (about one in five London food places
   has hours, and none in Toronto). Dietary options say "where listed" because most places don't record them.
 - Filters stay in the page's address, so Back and shared links keep them. Location never leaves the browser.
+
+## 36. Plan pieces sit on the board (Dec 22, 2026, Brenden's request)
+- **Flow charts, bookings, links, lists, budgets, goals and notes are tiles on the board**, in every layout, and each has its own button
+  under Customize, Add. Tapping one opens the full version. "Show this on the board" takes one off without deleting it (`style.off`, ids only).
+- **Still private.** They come from board_blocks, never from the look that visitors get. A booking's confirmation number isn't on its tile.
+- **On overlapping collages they get their own sheets** beside the photo spreads, so nothing covers them.
+- **The small chart is a drawing** (`drawFlow`): the first 14 steps, and plans with no branches snake down in two columns.

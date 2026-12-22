@@ -20,7 +20,7 @@ const money = (n: number) => `$${n.toLocaleString(undefined, { minimumFractionDi
 const shortDay = (d: string) => fmtDate(d, { weekday: "short", month: "short", day: "numeric" });
 const clock = (t: string) => { const [h, m] = t.split(":").map(Number); return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`; };
 
-export default function Pieces({ api, section, label, items, sectionItems, photos, boards, boardId, together, onOpenItem }: {
+export default function Pieces({ api, section, label, items, sectionItems, photos, boards, boardId, together, onOpenItem, only }: {
   api: PieceApi;
   /** The section you're in. "" is the board itself. */
   section: string;
@@ -30,15 +30,18 @@ export default function Pieces({ api, section, label, items, sectionItems, photo
   /** This board is edited with friends. */
   together: boolean;
   onOpenItem: (i: Item) => void;
+  /** Just this piece, opened from the board. */
+  only?: string;
 }) {
   const [sheet, setSheet] = useState<{ kind: PieceKind | null; piece?: Piece } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const here = api.pieces.filter((p) => p.section === section);
+  const here = api.pieces.filter((p) => (only ? p.id === only : p.section === section));
   const flows = here.filter((p) => p.kind === "flow");
   const cards = here.filter((p) => p.kind !== "flow");
   const kit = templateFor(section);
-  const inspo = sectionItems.filter((i) => !i.addedBy && photoOf(i, photos)).slice(0, 4).map((i) => i.id);
+  // On the main board your saves are about everything, so none are picked for you.
+  const inspo = section ? sectionItems.filter((i) => !i.addedBy && photoOf(i, photos)).slice(0, 4).map((i) => i.id) : [];
 
   async function startPlan() {
     setBusy(true);
@@ -61,13 +64,13 @@ export default function Pieces({ api, section, label, items, sectionItems, photo
 
   return (
     <section className="plan">
-      <div className="row between" style={{ flexWrap: "nowrap" }}>
+      {!only && <div className="row between" style={{ flexWrap: "nowrap" }}>
         <h2 className="bh2">{section ? "The plan" : "Bookings, links and lists"}</h2>
         {(here.length > 0 || !section) && <button className="chip" onClick={() => setSheet({ kind: null })}><Icon name="plus" size={12} /> {section ? "Add to plan" : "Add"}</button>}
-      </div>
+      </div>}
       {(api.error || error) && <p className="pc-error" role="alert">{api.error || error}</p>}
 
-      {here.length === 0 && section && (
+      {here.length === 0 && section && !only && (
         <div className="plan-start">
           <span className="plan-art" aria-hidden><i /><i /><i /><i /></span>
           <div>
