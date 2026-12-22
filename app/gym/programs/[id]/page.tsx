@@ -10,10 +10,11 @@ import StarterKit from "@/components/StarterKit";
 import Together from "@/components/Together";
 import ProgramCards from "@/components/gym/ProgramCards";
 import ProgramPlan from "@/components/gym/ProgramPlan";
+import { listPieces } from "@/lib/boardBlocks";
 import { currentCity } from "@/lib/city";
 import { guideFor } from "@/lib/guides";
 import { unsplash } from "@/lib/photos";
-import { EXERCISES, SOURCES, levelText, programActivityId, programById, programPlanId, programWeeks, sportOf, watchUrl, weeklySets, type Program } from "@/lib/programs";
+import { EXERCISES, SOURCES, levelText, programActivityId, programById, programHref, programPlanId, programWeeks, sportOf, watchUrl, weeklySets, type Program } from "@/lib/programs";
 import { programPlaces } from "@/lib/related";
 import { allPublished, listBoard } from "@/lib/services";
 import { pageViewer } from "@/lib/session";
@@ -51,7 +52,7 @@ export default async function Page({ params }: Props) {
   const p = programById((await params).id);
   if (!p) notFound();
   const city = await currentCity();
-  const [all, board] = await Promise.all([allPublished(city.id), u ? listBoard(u.id) : Promise.resolve([])]);
+  const [all, board, plan] = await Promise.all([allPublished(city.id), u ? listBoard(u.id) : Promise.resolve([]), u ? listPieces(u.id, null) : { available: false }]);
   const activityId = programActivityId(p);
   const places = programPlaces(p, all, city.name);
   const related = (p.related ?? []).map((id) => guideFor(id)).filter((g) => !!g).filter((g) => city.id === "london" || !/^gd_(team|outdoor)-/.test(g.id));
@@ -96,7 +97,7 @@ export default async function Page({ params }: Props) {
           </div>
         </section>
 
-        <ProgramPlan planId={programPlanId(p)} activityId={activityId} weeks={programWeeks(p)} sessions={sessions} tests={p.test} />
+        <ProgramPlan planId={programPlanId(p)} activityId={activityId} weeks={programWeeks(p)} sessions={sessions} tests={p.test} title={p.title} href={programHref(p)} canChart={plan.available} />
 
         <div className="ctwo">
           <section className="cblock"><h2>How to move up</h2><ul className="hs-list">{p.progress.map((x) => <li key={x}>{x}</li>)}</ul></section>

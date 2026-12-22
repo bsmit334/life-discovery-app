@@ -3,14 +3,15 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { call } from "@/lib/client";
 import { usePlans } from "@/components/careers/usePlans";
+import { flowFromPhases } from "@/lib/flow";
 import type { WeekView } from "@/lib/programs";
 
 export interface MoveView { name: string; works: string; how: string; swap: string; watch: string; sets: string[]; rest?: string; note?: string }
 export interface SessionView { id: string; name: string; time: string; about?: string; warmup: string[]; moves: MoveView[] }
-interface Props { planId: string; activityId: string; weeks: WeekView[]; sessions: SessionView[]; tests: string[] }
+interface Props { planId: string; activityId: string; weeks: WeekView[]; sessions: SessionView[]; tests: string[]; title: string; href: string; canChart: boolean }
 
 /** The plan itself: pick a week, tick off sessions, open each workout. Progress is saved to the account and shown on the Life Board. */
-export default function ProgramPlan({ planId, activityId, weeks, sessions, tests }: Props) {
+export default function ProgramPlan({ planId, activityId, weeks, sessions, tests, title, href, canChart }: Props) {
   const { plans, ready, error, start, update, stop, toggle } = usePlans();
   const plan = plans[planId];
   const tracking = ready && !!plan;
@@ -43,6 +44,27 @@ export default function ProgramPlan({ planId, activityId, weeks, sessions, tests
     // Also pin it to the Life Board so it shows with everything else you're planning.
     await call("/api/board", { activityId, state: "planning" }).catch(() => {});
     flash("Program saved to your Life Board");
+  }
+  const [charted, setCharted] = useState(false);
+  const [busy, setBusy] = useState(false);
+  // The program as a flow chart on the Life Board: one step per phase, its weeks inside as to-dos.
+  async function chart() {
+    setBusy(true);
+    const phases = [...new Set(weeks.map((w) => w.phase))].map((ph) => {
+      const mine = weeks.filter((w) => w.phase === ph);
+      return {
+        title: `${mine[0].phaseName}: ${mine.length > 1 ? `weeks ${mine[0].n} to ${mine.at(-1)!.n}` : `week ${mine[0].n}`}`,
+        steps: mine.map((w) => ({ title: `Week ${w.n}: ${w.days.length} sessions`, done: !!plan && w.days.every((d) => plan.done.includes(d.key)) })),
+      };
+    });
+    try {
+      await call("/api/board/blocks", { section: "movement", kind: "flow", data: flowFromPhases({ goal: title, href, phases }) });
+      setCharted(true);
+      flash("Flow chart added to your Life Board");
+    } catch (e) {
+      flash(e instanceof Error ? e.message : "That didn't work. Try again.");
+    }
+    setBusy(false);
   }
   function openSession(id: string) {
     setOpen(id);
@@ -143,6 +165,11 @@ export default function ProgramPlan({ planId, activityId, weeks, sessions, tests
           <div className="field" style={{ marginTop: 12 }}>
             <label htmlFor="prog-notes">My numbers and notes (only you see this)</label>
             <textarea id="prog-notes" key={planId} maxLength={2000} defaultValue={plan.notes} style={{ minHeight: 110 }} placeholder={"Week 1: squat 60 kg × 8\nWeek 2: 62.5 kg × 8"} onBlur={(e) => { if (e.target.value !== plan.notes) { update(planId, { notes: e.target.value }); flash("Notes saved"); } }} />
+            {canChart && (
+              <div style={{ margin: "10px 0" }}>
+                {charted ? <Link href="/board?s=movement" className="btn sm">See it on my board</Link> : <button type="button" className="btn sm" disabled={busy} onClick={chart}>Put it on my board as a flow chart</button>}
+              </div>
+            )}
             <div style={{ marginTop: 8 }}><button type="button" className="linkish small muted" onClick={() => { if (done === 0 || confirm("Stop this program? Your ticks and notes for it will be cleared.")) { stop(planId); flash("Program removed"); } }}>Stop this program</button></div>
           </div>
         )}
