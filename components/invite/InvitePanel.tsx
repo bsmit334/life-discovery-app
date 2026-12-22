@@ -84,7 +84,7 @@ export default function InvitePanel({ planId, plan, token: initialToken, look: i
         {token && <a className="btn" href={`/s/${token}`}>See what friends see</a>}
         {token && <button type="button" className="btn" onClick={turnOff}>Turn off link</button>}
       </div>
-      <p className="muted small" style={{ margin: 0 }}>Anyone with the link can see the day, time, place and your note, and how many are in. Names stay inside the plan.</p>
+      <p className="muted small" style={{ marginBottom: 0 }}>Anyone with the link can see the day, time, place and your note, and how many are in. Names stay inside the plan.</p>
       {msg && <p className="small" role="status" style={{ margin: 0, overflowWrap: "anywhere" }}>{msg}</p>}
       {err && <p className="error" role="alert" style={{ margin: 0 }}>{err}</p>}
       {guests.length > 0 && (

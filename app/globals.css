@@ -2712,7 +2712,7 @@ label.pill.night-date { margin: 0; }
 .invite-closed { margin: 0; padding: 16px 20px; border-radius: 16px; background: var(--soft); }
 .invite-join { margin: 0; color: var(--ink-2); font-size: 14px; }
 @media (min-width: 800px) { .invite { max-width: none; grid-template-columns: minmax(0, 460px) minmax(0, 420px); gap: 48px; justify-content: center; padding-top: 16px; } }
-.poster-pick { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; border: 0; margin: 0; padding: 0; }
+.poster-pick { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; border: 0; margin: 0; padding: 8px 0 0; min-width: 0; }
 .poster-pick legend { font-weight: 600; margin-bottom: 8px; padding: 0; }
 .poster-pick label { margin: 0; cursor: pointer; font-size: 12px; font-weight: 600; text-align: center; }
 .poster-pick input { position: absolute; opacity: 0; width: 1px; height: 1px; }

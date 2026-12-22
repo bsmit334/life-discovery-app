@@ -50,7 +50,7 @@ async function planPoster(token: string, base: string): Promise<Response | null>
       <div style={{ width: "100%", height: "100%", display: "flex", position: "relative", background: c.bg, color: c.ink, fontFamily: font ? "Poster" : undefined }}>
         <img src={photo ?? posterArt(look, p.motif)} width={630} height={630} style={{ position: "absolute", right: 0, top: 0, width: 630, height: 630, objectFit: "cover" }} alt="" />
         <div style={{ position: "absolute", left: 570, top: 0, width: 300, height: 630, display: "flex", backgroundImage: `linear-gradient(to right, ${c.bg} 15%, ${c.bg}00)` }} />
-        <div style={{ position: "absolute", left: 56, top: 52, bottom: 52, width: 610, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
+        <div style={{ position: "absolute", left: 56, top: 52, bottom: 52, width: 580, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
           <div style={{ display: "flex", fontSize: 34 }}>{`${p.owner.name.slice(0, 40)} asks: are you in?`}</div>
           <div style={{ display: "flex", fontSize: size, lineHeight: 0.96, letterSpacing: -1 }}>{p.title}</div>
         </div>
