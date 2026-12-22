@@ -170,6 +170,15 @@ describe("friends going out", () => {
 });
 
 describe("the daily run", () => {
+  it("can't be started from outside", async () => {
+    const { GET } = await import("@/app/api/cron/reminders/route");
+    delete process.env.CRON_SECRET;
+    expect((await GET(new Request("http://x/api/cron/reminders"))).status).toBe(401);
+    process.env.CRON_SECRET = "s3cret";
+    expect((await GET(new Request("http://x/api/cron/reminders", { headers: { authorization: "Bearer nope" } }))).status).toBe(401);
+    delete process.env.CRON_SECRET;
+  });
+
   it("runs once a day, after 9 a.m., and alerts phones about Friday picks", async () => {
     const a = await person("Ann");
     await (await db()).query("insert into preferences (user_id, onboarded) values ($1, true) on conflict (user_id) do update set onboarded = true", [a.id]);

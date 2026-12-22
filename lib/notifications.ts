@@ -303,8 +303,8 @@ export async function runAllReminders(today = localDate()): Promise<{ people: nu
 }
 
 /**
- * The daily run, at most once a day and not before 9 a.m. Safe for anyone to trigger, so the schedule
- * works even when CRON_SECRET isn't set up.
+ * The daily run, at most once a day and not before 9 a.m. Started by a signed-in member opening the
+ * app, so alerts still go out on days the scheduled run doesn't (for example, no CRON_SECRET).
  */
 export async function runDailyOnce(at = new Date()): Promise<boolean> {
   const hour = Number(new Intl.DateTimeFormat("en-CA", { timeZone: TZ, hour: "2-digit", hourCycle: "h23" }).format(at));

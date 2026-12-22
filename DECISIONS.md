@@ -197,5 +197,5 @@ Replaces "no push notifications" in #17 and "web push was left out" in #22. The 
   resetting the password stops alerts there.
 - **Free, no account or key to set up:** `web-push` signs alerts with a key pair the app makes on first use (app_state,
   supabase/022_push.sql). Deleting that row disconnects every device until its owner turns alerts on again.
-- **Daily run without a secret:** `/api/cron/reminders` now also works when CRON_SECRET isn't set. Without the secret it
-  runs at most once a day, after 9 a.m., and reveals nothing.
+- **Daily run:** `/api/cron/reminders` still needs CRON_SECRET, so nobody outside can call it. As a backup, the first
+  signed-in member to open the app after 9 a.m. starts the day's run for everyone, at most once a day.
