@@ -296,3 +296,14 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
   They stay on until cleared, are always shown under the tabs, and live in a cookie on the device, not on the account.
 - **Paid posts don't run in a filtered feed,** because they'd ignore what the person asked for.
 - **The feed ends** with a nudge to the Life Board. No endless scroll.
+
+## The Life Board is a surface you move around (Dec 22, 2026, Brenden's request)
+- **It fills the page.** No banner or lists above it. Drag in any direction, pinch or use the buttons to zoom, scroll with a mouse or
+  trackpad. The rules are in lib/canvas.ts, the moving part in components/board/Canvas.tsx.
+- **A section is a photo with its name on it.** Tap it and its own board opens, laid out like the main one, with its own look if you
+  give it one. It wears a photo that fits (SECTION_PHOTOS in lib/photos.ts) until you choose one.
+- **Saves live inside their section.** The main board shows sections plus saves that are the only one of their kind. "Also show the
+  saves inside each section" (More) brings them all back. A kind of save becomes a section at two saves, or once you design or plan it.
+- **Everything else is one tap away** in the bar: Add, Plan, Style, Arrange, More. Plan, Journey and Design your life are pages.
+- **Section photos aren't saves.** They're built when the board is drawn (`sectionTileId`), so only their place, size and shape are stored.
+- **Reels layout and nearly empty boards scroll normally**, since there is nothing to move around.

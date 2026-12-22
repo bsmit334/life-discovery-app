@@ -1,0 +1,232 @@
+"use client";
+// The Life Board as a big surface you move around: drag in any direction, pinch or use the buttons
+// to zoom, scroll with a trackpad or mouse wheel. Arrow keys, plus, minus and 0 do the same.
+// The board is moved directly on the page (not through React), so it stays smooth with many photos.
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref } from "react";
+import Icon from "../Icon";
+import { fitAll, keepInside, layBoard, minZoom, openView, zoomAt, type Laid, type Room, type Size, type View } from "@/lib/canvas";
+
+export interface CanvasHandle { scale: () => number; flyTo: (el: Element, then: () => void) => void }
+
+const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+export default function Canvas({ children, layout, squares, blocks, pieces, name, handle, locked }: {
+  children: ReactNode;
+  /** What it's laid out from (see layBoard). */
+  layout: string; squares: number; blocks?: number; pieces: number;
+  /** What's on it, for screen readers. */
+  name: string;
+  handle?: Ref<CanvasHandle>;
+  /** While arranging: dragging a piece moves the piece, not the board. */
+  locked: boolean;
+}) {
+  const port = useRef<HTMLDivElement>(null);
+  const world = useRef<HTMLDivElement>(null);
+  const view = useRef<View>({ x: 0, y: 0, s: 1 });
+  const touched = useRef(false);
+  const anim = useRef(0);
+  const [laid, setLaid] = useState<Laid | null>(null);
+
+  const screen = (): Size => ({ w: port.current!.clientWidth, h: port.current!.clientHeight });
+  const board = (): Size => ({ w: world.current!.offsetWidth, h: world.current!.offsetHeight });
+  const room = (): Room => {
+    const c = getComputedStyle(port.current!);
+    const px = (n: string) => parseFloat(c.getPropertyValue(n)) || 0;
+    return { top: px("padding-top"), right: px("padding-right"), bottom: px("padding-bottom"), left: px("padding-left") };
+  };
+  const draw = (v: View) => {
+    view.current = v;
+    if (world.current) world.current.style.transform = `translate3d(${v.x}px, ${v.y}px, 0) scale(${v.s})`;
+  };
+  const stop = () => cancelAnimationFrame(anim.current);
+  const glide = useCallback((to: View, ms = 260, then?: () => void) => {
+    stop();
+    if (calm() || ms === 0) { draw(to); then?.(); return; }
+    const from = view.current, t0 = performance.now();
+    const step = (t: number) => {
+      const k = Math.min(1, (t - t0) / ms), e = 1 - Math.pow(1 - k, 3);
+      draw({ x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e, s: from.s + (to.s - from.s) * e });
+      if (k < 1) anim.current = requestAnimationFrame(step);
+      else then?.();
+    };
+    anim.current = requestAnimationFrame(step);
+  }, []);
+  const inside = (v: View) => keepInside(v, board(), screen(), room());
+  const least = () => minZoom(board(), screen(), room());
+
+  const zoom = useCallback((factor: number) => {
+    const s = screen();
+    touched.current = true;
+    glide(inside(zoomAt(view.current, factor, { x: s.w / 2, y: s.h / 2 }, least())));
+  }, [glide]);
+  const fit = useCallback(() => {
+    touched.current = true;
+    const s = fitAll(board(), screen(), room());
+    glide(inside({ x: 0, y: 0, s: Math.min(1.5, s) }), 320);
+  }, [glide]);
+
+  useImperativeHandle(handle, () => ({
+    scale: () => view.current.s,
+    flyTo: (el, then) => {
+      const p = port.current!.getBoundingClientRect(), r = el.getBoundingClientRect(), v = view.current;
+      const k = Math.min(2.6, Math.max(p.width / r.width, p.height / r.height));
+      const cx = r.left - p.left + r.width / 2, cy = r.top - p.top + r.height / 2;
+      glide({ s: v.s * k, x: p.width / 2 - (cx - v.x) * k, y: p.height / 2 - (cy - v.y) * k }, 300, then);
+    },
+  }), [glide]);
+
+  // Lay the board out to match the screen's shape. Only the width counts on phones, so the
+  // address bar or keyboard coming and going doesn't rearrange everything.
+  useLayoutEffect(() => {
+    const el = port.current!;
+    const lay = () => setLaid(layBoard(layout, { squares, blocks, pieces }, { w: el.clientWidth, h: el.clientHeight }));
+    lay();
+    let w = el.clientWidth;
+    const ro = new ResizeObserver(() => { if (Math.abs(el.clientWidth - w) > 1) { w = el.clientWidth; touched.current = false; lay(); } draw(inside(view.current)); });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [layout, squares, blocks, pieces]);
+  // Open filling the screen, and keep doing so while photos load, until you move it yourself.
+  useLayoutEffect(() => {
+    if (!laid) return;
+    const settle = () => draw(touched.current ? inside(view.current) : openView(board(), screen(), room()));
+    settle();
+    const ro = new ResizeObserver(settle);
+    ro.observe(world.current!);
+    return () => ro.disconnect();
+  }, [laid?.width]);
+
+  useEffect(() => {
+    const el = port.current!;
+    const fingers = new Map<number, { x: number; y: number }>();
+    let from: View | null = null, start = { x: 0, y: 0, gap: 0 }, moved = false, speed = { x: 0, y: 0 }, last = { x: 0, y: 0, t: 0 };
+    const spot = (x: number, y: number) => { const r = el.getBoundingClientRect(); return { x: x - r.left, y: y - r.top }; };
+    const grip = () => {
+      const [a, b] = [...fingers.values()];
+      return b ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, gap: Math.hypot(a.x - b.x, a.y - b.y) || 1 } : { x: a.x, y: a.y, gap: 0 };
+    };
+    const restart = () => { from = view.current; start = grip(); };
+    const down = (e: PointerEvent) => {
+      const t = e.target as Element;
+      if (e.button !== 0) return;
+      if (fingers.size === 0 && t.closest("[data-piece-drag]")) return;
+      if (fingers.size === 0 && e.pointerType === "mouse" && t.closest("[draggable=true]")) return;
+      stop();
+      if (fingers.size === 0) moved = false;
+      fingers.set(e.pointerId, spot(e.clientX, e.clientY));
+      if (fingers.size > 1) { moved = true; for (const id of fingers.keys()) grab(id); }
+      restart();
+      speed = { x: 0, y: 0 };
+      last = { ...start, t: e.timeStamp };
+    };
+    const grab = (id: number) => { try { el.setPointerCapture(id); } catch { /* the finger already lifted */ } };
+    const move = (e: PointerEvent) => {
+      if (!fingers.has(e.pointerId) || !from) return;
+      fingers.set(e.pointerId, spot(e.clientX, e.clientY));
+      const now = grip();
+      if (!moved) {
+        if (Math.hypot(now.x - start.x, now.y - start.y) < 7) return;
+        moved = true;
+        grab(e.pointerId);
+        restart();
+        el.classList.add("moving");
+        return;
+      }
+      touched.current = true;
+      let v: View = { ...from, x: from.x + now.x - start.x, y: from.y + now.y - start.y };
+      if (start.gap && now.gap) v = zoomAt(v, now.gap / start.gap, now, least());
+      draw(inside(v));
+      const dt = e.timeStamp - last.t;
+      if (dt > 0) speed = { x: speed.x * 0.6 + ((now.x - last.x) / dt) * 0.4, y: speed.y * 0.6 + ((now.y - last.y) / dt) * 0.4 };
+      last = { x: now.x, y: now.y, t: e.timeStamp };
+    };
+    const up = (e: PointerEvent) => {
+      if (!fingers.delete(e.pointerId)) return;
+      if (fingers.size) { restart(); last = { ...start, t: e.timeStamp }; speed = { x: 0, y: 0 }; return; }
+      from = null;
+      el.classList.remove("moving");
+      // A flick keeps going a little, then slows down.
+      if (moved && e.timeStamp - last.t < 60 && Math.hypot(speed.x, speed.y) > 0.25 && !calm()) {
+        let t0 = performance.now(), { x, y } = speed;
+        const coast = (t: number) => {
+          const dt = Math.min(40, t - t0);
+          t0 = t;
+          draw(inside({ ...view.current, x: view.current.x + x * dt, y: view.current.y + y * dt }));
+          const slow = Math.pow(0.995, dt);
+          x *= slow; y *= slow;
+          if (Math.hypot(x, y) > 0.02) anim.current = requestAnimationFrame(coast);
+        };
+        anim.current = requestAnimationFrame(coast);
+      }
+    };
+    // Letting go after a drag shouldn't open whatever was under your finger.
+    const click = (e: MouseEvent) => { if (moved && e.detail !== 0) { e.preventDefault(); e.stopPropagation(); } moved = false; };
+    const wheel = (e: WheelEvent) => {
+      e.preventDefault();
+      stop();
+      touched.current = true;
+      const unit = e.deltaMode === 1 ? 18 : 1;
+      if (e.ctrlKey || e.metaKey) draw(inside(zoomAt(view.current, Math.exp(-e.deltaY * unit * 0.008), spot(e.clientX, e.clientY), least())));
+      else draw(inside({ ...view.current, x: view.current.x - (e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX) * unit, y: view.current.y - (e.shiftKey && !e.deltaX ? 0 : e.deltaY) * unit }));
+    };
+    const key = (e: KeyboardEvent) => {
+      if (e.target !== el || e.ctrlKey || e.metaKey || e.altKey) return;
+      const by = { ArrowLeft: [90, 0], ArrowRight: [-90, 0], ArrowUp: [0, 90], ArrowDown: [0, -90] }[e.key];
+      if (by) glide(inside({ ...view.current, x: view.current.x + by[0], y: view.current.y + by[1] }), 140);
+      else if (e.key === "+" || e.key === "=") zoom(1.3);
+      else if (e.key === "-") zoom(1 / 1.3);
+      else if (e.key === "0") fit();
+      else return;
+      touched.current = true;
+      e.preventDefault();
+    };
+    // Tabbing to a piece brings it on screen. The browser would scroll the frame, so undo that and move the board instead.
+    const focus = (e: FocusEvent) => {
+      el.scrollTop = 0; el.scrollLeft = 0;
+      const t = e.target as HTMLElement;
+      if (t === el || !t.matches(":focus-visible")) return;
+      const p = el.getBoundingClientRect(), r = t.getBoundingClientRect(), m = room(), v = view.current;
+      const dx = r.left < p.left + m.left ? p.left + m.left - r.left : r.right > p.right - m.right ? p.right - m.right - r.right : 0;
+      const dy = r.top < p.top + m.top ? p.top + m.top - r.top : r.bottom > p.bottom - m.bottom ? p.bottom - m.bottom - r.bottom : 0;
+      if (dx || dy) { touched.current = true; glide(inside({ ...v, x: v.x + dx, y: v.y + dy }), 180); }
+    };
+    const noGhost = (e: DragEvent) => { if (!(e.target as Element).closest?.("[draggable=true]")) e.preventDefault(); };
+    const noScroll = () => { if (el.scrollTop || el.scrollLeft) { el.scrollTop = 0; el.scrollLeft = 0; } };
+    el.addEventListener("pointerdown", down);
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", up);
+    el.addEventListener("pointercancel", up);
+    el.addEventListener("click", click, true);
+    el.addEventListener("wheel", wheel, { passive: false });
+    el.addEventListener("keydown", key);
+    el.addEventListener("focusin", focus);
+    el.addEventListener("dragstart", noGhost);
+    el.addEventListener("scroll", noScroll);
+    return () => {
+      stop();
+      el.removeEventListener("pointerdown", down);
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerup", up);
+      el.removeEventListener("pointercancel", up);
+      el.removeEventListener("click", click, true);
+      el.removeEventListener("wheel", wheel);
+      el.removeEventListener("keydown", key);
+      el.removeEventListener("focusin", focus);
+      el.removeEventListener("dragstart", noGhost);
+      el.removeEventListener("scroll", noScroll);
+    };
+  }, [glide, zoom, fit]);
+
+  return (
+    <>
+      <div ref={port} className={`bc-port ${locked ? "locked" : ""}`} tabIndex={0} role="group" aria-label={`${name}. Drag to move around, pinch or use the zoom buttons.`}>
+        <div ref={world} className={`bc-world ${laid ? "ready" : ""}`} style={{ width: laid?.width ?? 720, "--cols": laid?.cols ?? 4, "--vcols": laid?.vision ?? 8, "--pcols": laid?.pinned ?? 3, "--scols": laid?.spreads ?? 1 } as CSSProperties}>{children}</div>
+      </div>
+      <div className="bc-zoom" role="group" aria-label="Zoom">
+        <button onClick={() => zoom(1.35)} aria-label="Zoom in"><Icon name="plus" size={18} /></button>
+        <button onClick={() => zoom(1 / 1.35)} aria-label="Zoom out"><Icon name="minus" size={18} /></button>
+        <button onClick={fit} aria-label="See the whole board"><Icon name="fit" size={18} /></button>
+      </div>
+    </>
+  );
+}

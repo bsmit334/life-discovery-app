@@ -6,10 +6,14 @@ import { daysUntil } from "@/lib/dates";
 
 export type Item = BoardItem & { activity: Activity | null; cover?: { kind: "image" | "video"; url: string; href: string } | null;
   /** On a board you share with friends: the friend who added it (their save, not yours). */
-  addedBy?: string };
+  addedBy?: string;
+  /** Not a save: a section of the board, shown as a photo that opens its own board. */
+  section?: { key: string; href?: string; count: number; plan: boolean } };
 
 export const themeLabel = (t: string) => CATEGORY_LABELS[t as Category] ?? (t ? t.replace(/^./, (c) => c.toUpperCase()) : "My ideas");
 export const openHref = (i: Item) => (i.cover ? i.cover.href : i.activityId ? `/activity/${i.activityId}` : null);
+
+const sectionLine = (i: Item) => [i.section!.count ? `${i.section!.count} saved` : i.section!.plan ? "" : "Start this board", i.section!.plan ? "Plan" : ""].filter(Boolean).join(" · ");
 
 /** The best photo for a tile: the one you picked, then the saved post, then the idea's own photo. */
 export function photoOf(i: Item, photos: Record<string, string>, large = false): string | null {
@@ -37,10 +41,14 @@ export function TileMedia({ i, photos, large, controls }: { i: Item; photos: Rec
     return <video ref={ref} className="tm" src={i.cover.url} muted loop playsInline preload="metadata" autoPlay={controls} controls={controls} />;
   }
   const src = photoOf(i, photos, large);
-  if (src && !failed) return <img className="tm" src={src} alt="" loading={large ? "eager" : "lazy"} referrerPolicy="no-referrer" onError={() => setFailed(true)} />;
+if (src && !failed) {
+    const img =   <img className="tm" src={src} alt="" loading={large ? "eager" : "lazy"} referrerPolicy="no-referrer" onError={() => setFailed(true)} />;
+    // A section always wears its name, whatever the layout.
+    return i.section ? <>{img}<span className="sec-name"><b>{i.title}</b><small>{sectionLine(i)}</small></span></> : img;
+  }
   return (
     <div className="tm tm-note">
-      <span className="tm-note-kicker">{themeLabel(i.theme)}</span>
+      <span className="tm-note-kicker">{i.section ? sectionLine(i) : themeLabel(i.theme)}</span>
       <span className="tm-note-title">{i.title}</span>
     </div>
   );

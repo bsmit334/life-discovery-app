@@ -168,9 +168,11 @@ export interface BoardStyle {
   shapes: Record<string, ShapeId>;
   /** How much the collage layouts pile up. */
   overlap: OverlapLevel;
+  /** true: the main board also shows every save that's inside a section, not just the section's photo. */
+  showAll: boolean;
 }
 
-export const DEFAULT_STYLE: BoardStyle = { title: "", tagline: "", theme: "lively", layout: "collage", coverId: null, order: [], sizes: {}, photos: {}, font: "clean", bgColor: null, bgPhoto: null, free: {}, sections: [], cards: [], shapes: {}, overlap: 1 };
+export const DEFAULT_STYLE: BoardStyle = { title: "", tagline: "", theme: "lively", layout: "collage", coverId: null, order: [], sizes: {}, photos: {}, font: "clean", bgColor: null, bgPhoto: null, free: {}, sections: [], cards: [], shapes: {}, overlap: 1, showAll: false };
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 /** Freeform positions are per view: an item id, or "section.itemId" for a section's own arrangement. */
@@ -200,6 +202,7 @@ export function cleanStyle(input: unknown, base: BoardStyle = DEFAULT_STYLE): Bo
     for (const [k, v] of Object.entries(i.shapes as Record<string, unknown>).slice(0, 2000)) if (ID.test(k) && typeof v === "string" && v in BOARD_SHAPES) out.shapes[k] = v as ShapeId;
   }
   if (has("overlap") && (i.overlap === 0 || i.overlap === 1 || i.overlap === 2)) out.overlap = i.overlap;
+  if (has("showAll")) out.showAll = i.showAll === true;
   if (has("title")) out.title = str(i.title, 60);
   if (has("tagline")) out.tagline = str(i.tagline, 140);
   if (has("theme") && typeof i.theme === "string" && i.theme in BOARD_THEMES) out.theme = i.theme as BoardThemeId;
@@ -323,4 +326,11 @@ export function weave<T extends { id: string }>(items: T[], cards: T[], order: s
 const RHYTHM: TileSize[] = ["l", "s", "t", "s", "s", "w", "s", "t", "s", "s", "l", "s", "s", "w"];
 export function autoSize(n: number): TileSize {
   return RHYTHM[n % RHYTHM.length];
+}
+
+/** The id a section's photo has on the board, so it can be moved, resized and shaped like any other piece. */
+export function sectionTileId(key: string): string {
+  let h = 5381;
+  for (const c of key) h = ((h * 33) ^ c.charCodeAt(0)) >>> 0;
+  return `s_${key.replace(/[^a-z0-9]+/g, "-").slice(0, 40)}_${h.toString(36)}`;
 }

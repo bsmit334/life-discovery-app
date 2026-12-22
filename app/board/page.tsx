@@ -62,7 +62,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
   // First picks are what a new board is built from, so show ones with a real photo (not a map tile).
   const realPhoto = (m: { kind: string; mapTile?: boolean; url?: string; site?: unknown }) => m.kind !== "placeholder" && !m.mapTile && !!(m.url || m.site);
   const starter = items.length < 3 ? (await getFeed(u.id, await currentCityId()).catch(() => [])).filter((r) => realPhoto(r.activity.media)).slice(0, 6) : [];
-  const tab = sp.tab === "journey" || sp.tab === "design" ? sp.tab : "board";
+  const tab = sp.tab === "journey" || sp.tab === "design" || sp.tab === "plan" ? sp.tab : "board";
   return (
     <main className="page board-page">
       <Nav admin={u.role === "admin"} name={u.name} />
@@ -85,7 +85,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
         reflections={reflections}
         journeyPhotos={journey.photos}
         uploads={storageMode() !== "off"}
-        initialTab={current || section ? "board" : tab}
+        initialTab={(current || section) && tab !== "plan" ? "board" : tab}
         journey={<Journey embedded reflections={journeyRows} photos={journey.photos} photosOn={journey.available && storageMode() !== "off"} />}
         starter={starter.length ? <BoardStarter recs={starter} have={items.length} welcome={sp.welcome === "1"} /> : undefined}
         share={<div className="board-share"><ShareLinkPanel kind="board" token={shareLink?.token} title={`${u.name}'s Life Board`} />{other.available && other.boards.length === 0 && <ShareBoardPromo />}</div>}
