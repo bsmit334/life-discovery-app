@@ -88,8 +88,8 @@ export function VisionLayout({ pieces, photos, onOpen, onCard, badge, title, yea
       );
       return;
     }
-    const [c, r] = VISION_SPANS[n++ % VISION_SPANS.length];
     const i = p.item;
+    const [c, r] = i.section ? ([3, 4] as const) : VISION_SPANS[n++ % VISION_SPANS.length];
     // Your own ideas with no photo become a word card, so the collage stays photos and words.
     if (!photoOf(i, photos) && i.cover?.kind !== "video") {
       cells.push(
@@ -104,7 +104,7 @@ export function VisionLayout({ pieces, photos, onOpen, onCard, badge, title, yea
       <button key={p.id} className="vb-cell vb-photo" style={{ gridColumn: `span ${c}`, gridRow: `span ${r}` }} onClick={() => onOpen(i)} aria-label={i.title}>
         <TileMedia i={i} photos={photos} large={c * r >= 8} />
         {badge(i)}
-        <span className={`vb-cut ${n % 2 ? "light" : "dark"} ${n % 3 === 0 ? "serif" : ""} ${c >= 3 ? "wide" : ""}`}>{i.title}</span>
+        {!i.section && <span className={`vb-cut ${n % 2 ? "light" : "dark"} ${n % 3 === 0 ? "serif" : ""} ${c >= 3 ? "wide" : ""}`}>{i.title}</span>}
       </button>,
     );
   });
@@ -138,7 +138,7 @@ export function ScrapbookLayout({ pieces, photos, onOpen, onCard, badge }: Commo
           <button key={p.id} className="sb-pol" style={rot} onClick={() => onOpen(i)} aria-label={i.title}>
             <span className="sb-tape" />
             <span className="sb-photo"><TileMedia i={i} photos={photos} />{badge(i)}</span>
-            <span className="sb-cap" style={{ fontFamily: HAND }}>{i.title}</span>
+            <span className="sb-cap" style={{ fontFamily: HAND }}>{i.section ? "" : i.title}</span>
           </button>
         );
       })}

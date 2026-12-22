@@ -167,7 +167,7 @@ export default function ProgramPlan({ planId, activityId, weeks, sessions, tests
             <textarea id="prog-notes" key={planId} maxLength={2000} defaultValue={plan.notes} style={{ minHeight: 110 }} placeholder={"Week 1: squat 60 kg × 8\nWeek 2: 62.5 kg × 8"} onBlur={(e) => { if (e.target.value !== plan.notes) { update(planId, { notes: e.target.value }); flash("Notes saved"); } }} />
             {canChart && (
               <div style={{ margin: "10px 0" }}>
-                {charted ? <Link href="/board?s=movement" className="btn sm">See it on my board</Link> : <button type="button" className="btn sm" disabled={busy} onClick={chart}>Put it on my board as a flow chart</button>}
+                {charted ? <Link href="/board?s=movement&tab=plan" className="btn sm">See it on my board</Link> : <button type="button" className="btn sm" disabled={busy} onClick={chart}>Put it on my board as a flow chart</button>}
               </div>
             )}
             <div style={{ marginTop: 8 }}><button type="button" className="linkish small muted" onClick={() => { if (done === 0 || confirm("Stop this program? Your ticks and notes for it will be cleared.")) { stop(planId); flash("Program removed"); } }}>Stop this program</button></div>

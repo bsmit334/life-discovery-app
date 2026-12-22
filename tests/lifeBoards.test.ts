@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { freshDB } from "./helpers";
 import { db } from "@/lib/db";
-import { deleteBoardItem, exportMyData, saveToBoard, signup } from "@/lib/services";
+import { deleteBoardItem, exportMyData, listBoard, saveToBoard, signup } from "@/lib/services";
+import { addPiece, listPieces } from "@/lib/boardBlocks";
+import { getBoardStyle } from "@/lib/boardStyle";
 import { setFollow } from "@/lib/social";
 import { cleanStyle, weave } from "@/lib/boardTheme";
-import { addEditor, boardsForViewer, createBoard, deleteBoard, inviteOptions, listBoards, othersOnBoard, removeEditor, updateBoard } from "@/lib/boards";
+import { addEditor, boardsForViewer, createBoard, deleteBoard, foldBoard, inviteOptions, listBoards, othersOnBoard, removeEditor, updateBoard } from "@/lib/boards";
 
 const two = async () => {
   const a = await signup({ email: "lb1@test.dev", name: "Ann", password: "test-pass-1" });
@@ -209,5 +211,28 @@ describe("collage layouts", () => {
     expect(s.overlap).toBe(2);
     expect(s.shapes).toEqual({ brd_1: "circle" });
     expect(cleanStyle({ overlap: 7 }).overlap).toBe(1);
+  });
+});
+
+describe("one board for everything", () => {
+  it("moves a separate board into the Life Board with its saves, words, plans and look, and removes links to it", async () => {
+    await freshDB();
+    const { a, b } = await two();
+    const [x, y] = await someIdeas(2);
+    const s1 = await saveToBoard(a.id, x, "want_to_try"), s2 = await saveToBoard(a.id, y, "want_to_try");
+    const lb = await createBoard(a.id, { name: "Career", itemIds: [s1.id] });
+    await updateBoard(a.id, lb.id, { style: { theme: "night", layout: "pinned", cards: [{ id: "c_good0001", kind: "quote", text: "Say yes" }] } });
+    await addPiece(a.id, { kind: "note", section: "", boardId: lb.id, data: { text: "Call Sam" } });
+    await addPiece(a.id, { kind: "board", section: "", data: { boardId: lb.id } });
+    await expect(foldBoard(b.id, lb.id)).rejects.toThrow();
+    expect(await foldBoard(a.id, lb.id)).toEqual({ section: "career" });
+    const { style } = await getBoardStyle(a.id);
+    expect(style.sections).toMatchObject([{ key: "career", name: "Career", theme: "night", layout: "pinned" }]);
+    expect(style.cards[0]).toMatchObject({ text: "Say yes", section: "career" });
+    const items = await listBoard(a.id);
+    expect(items.find((i) => i.id === s1.id)!.theme).toBe("career");
+    expect(items.find((i) => i.id === s2.id)!.theme).toBe(s2.theme);
+    expect((await listPieces(a.id, null)).pieces.map((p) => [p.kind, p.section])).toEqual([["note", "career"]]);
+    expect((await listBoards(a.id)).boards).toEqual([]);
   });
 });

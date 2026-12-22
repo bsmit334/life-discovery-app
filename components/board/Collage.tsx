@@ -235,6 +235,7 @@ export function CollageLayout({ layout, pieces, photos, shapes, overlap, onOpen,
           }
           let label: Label | undefined = layout === "shapes" ? (s.label ? "strip" : undefined) : layout === "torn" && s.label ? "ransom" : s.label;
           if (label === "ransom" && (item?.title.length ?? 0) > 30) label = "cut";
+          if (item?.section) label = "cut";
           if (!item || noPhoto || shape === "polaroid") label = undefined;
           const rank = isWords(p) ? 20 + s.z : shape === "polaroid" ? 10 + s.z : s.z;
           return { piece: p, slot: s, rect: { x, y, w, h }, shape, rank, label, caption: !!item && !noPhoto && shape === "polaroid" };
@@ -251,7 +252,11 @@ export function CollageLayout({ layout, pieces, photos, shapes, overlap, onOpen,
           if (!e.caption) continue;
           const cap = { x: e.rect.x, y: e.rect.y + e.rect.h * 0.8, w: e.rect.w, h: e.rect.h * 0.2 };
           if (clearOf(cap, e)) texts.push(cap);
-          else e.caption = false;
+          else {
+            e.caption = false;
+            // A section is never left without its name.
+            if (e.piece.kind === "item" && e.piece.item.section) e.label = "cut";
+          }
         }
         // Then labels and date badges, top pieces first, each in the first corner that's clear.
         for (const e of [...placed].sort((a, b) => b.rank - a.rank)) {
@@ -265,6 +270,14 @@ export function CollageLayout({ layout, pieces, photos, shapes, overlap, onOpen,
               e.labelAt = at;
               e.labelInset = insetFor(e.shape, at, e.rect);
               texts.push(inCorner(e.rect, at, box.w, box.h, e.labelInset));
+            } else if (item.section) {
+              // Not just the corners: a section's name goes anywhere on its photo that's clear.
+              const free: [number, number][] = [];
+              for (let y = e.rect.h - box.h - 3; y >= 3; y -= 2) for (let x = 3; x <= Math.max(3, e.rect.w - box.w - 3); x += 2) free.push([x, y]);
+              const spot = free.find((n) => clearOf(inCorner(e.rect, "tl", box.w, box.h, n), e)) ?? [4, 4];
+              e.labelAt = "tl";
+              e.labelInset = spot;
+              texts.push(inCorner(e.rect, "tl", box.w, box.h, spot));
             } else e.label = undefined;
           }
           const tried = item.state === "tried" || item.state === "ongoing";

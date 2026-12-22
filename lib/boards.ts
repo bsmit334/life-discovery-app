@@ -7,7 +7,8 @@
 // Owners can invite friends to edit a board with them (supabase/021_board_members.sql).
 import { db, newId, now } from "./db";
 import { AppError, missingTable, notSwitchedOn } from "./errors";
-import { cleanStyle, DEFAULT_STYLE, type BoardStyle } from "./boardTheme";
+import { cleanStyle, DEFAULT_STYLE, SECTION_PRESETS, sectionKey, type BoardSection, type BoardStyle } from "./boardTheme";
+import { getBoardStyle, saveBoardStyle } from "./boardStyle";
 import { BOARD_VISIBILITIES, type BoardVisibility } from "./sharing";
 import { mutualSql, notBlockedSql } from "./going";
 import { toActivity } from "./repo";
@@ -201,6 +202,39 @@ export async function deleteBoard(userId: string, id: string): Promise<{ ok: tru
   await (await import("./boardBlocks")).bringPiecesHome(id);
   await (await db()).query("delete from life_boards where id = $1 and user_id = $2", [id, userId]);
   return { ok: true };
+}
+
+/**
+ * Turn a separate board into a section of your Life Board: its saves, words, plans and look move in,
+ * links to it go away (the section takes their place) and the separate board is gone.
+ */
+export async function foldBoard(userId: string, id: string): Promise<{ section: string }> {
+  const b = await mine(userId, id);
+  if (b.editors.length) throw new AppError(400, "Friends can edit this board. Take them off it first, then you can move it into your Life Board.");
+  const named = b.name.trim().toLowerCase();
+  const key = SECTION_PRESETS.find((x) => x.name.toLowerCase() === named)?.key ?? (sectionKey(b.name) || "board");
+  const { style } = await getBoardStyle(userId);
+  const have = new Set(style.sections.map((x) => x.key));
+  // Its own sections come along inside it, unless your Life Board already has that one.
+  const inner = b.style.sections.filter((x) => x.key !== key && !have.has(x.key)).map((x) => ({ ...x, parent: x.parent && x.parent !== key ? x.parent : key }));
+  const keep = new Set(inner.map((x) => x.key));
+  // A board that never got its own look takes on your Life Board's.
+  const look: BoardSection = { key, name: b.name.slice(0, 40), theme: b.style.theme === DEFAULT_STYLE.theme ? null : b.style.theme, layout: b.style.layout === DEFAULT_STYLE.layout ? null : b.style.layout, cover: b.style.photos.__cover ?? null, font: b.style.font === DEFAULT_STYLE.font ? null : b.style.font, bgColor: b.style.bgColor, overlap: b.style.overlap, parent: null };
+  await saveBoardStyle(userId, {
+    sections: [...style.sections, ...(have.has(key) ? [] : [look]), ...inner],
+    cards: [...style.cards, ...b.style.cards.filter((c) => !style.cards.some((x) => x.id === c.id)).map((c) => ({ ...c, section: c.section && keep.has(c.section) ? c.section : key }))],
+    photos: { ...Object.fromEntries(Object.entries(b.style.photos).filter(([k]) => !k.startsWith("__"))), ...style.photos },
+  });
+  const d = await db();
+  for (const itemId of b.itemIds) await d.query("update board_items set theme = $3 where id = $1 and user_id = $2 and not (theme = any($4::text[]))", [itemId, userId, key, [...keep]]);
+  try {
+    await d.query("delete from board_blocks where user_id = $1 and kind = 'board' and data->>'boardId' = $2", [userId, id]);
+    await d.query("update board_blocks set board_id = null, shared = false, section = case when section = any($4::text[]) then section else $3 end where board_id = $1 and user_id = $2", [id, userId, key, [...keep]]);
+  } catch (e) {
+    if (!missingTable(e)) throw e;
+  }
+  await deleteBoard(userId, id);
+  return { section: key };
 }
 
 /** Friends (mutual follows) the owner could invite. */
