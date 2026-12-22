@@ -3,6 +3,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import Icon from "../Icon";
 import { daysUntil } from "@/lib/dates";
+import { bestOf, sayRecord } from "@/lib/records";
 import { smallPhoto } from "@/lib/photoSize";
 import { BOOKING_TYPES, PIECE_KINDS, budgetSum, isVideo, linkInfo, trackerNow, youtubeId, type Piece } from "@/lib/boardPieces";
 import { FLOW_BOX, drawFlow, flowProgress, type Flow } from "@/lib/flow";
@@ -70,6 +71,12 @@ export default function PlanFace({ piece: p, photo }: { piece: Piece; photo?: st
     }
     case "note":
       return card("Note", <>{p.data.title && <b className="pf-title">{p.data.title}</b>}<span className="pf-text">{p.data.text}</span></>, "sticky");
+    case "records": {
+      const rows = p.data.items.flatMap((i) => { const b = bestOf(i); return b ? [{ i, b }] : []; }).sort((x, y) => y.b.at.localeCompare(x.b.at)).slice(0, 4);
+      return card(p.data.title, rows.length
+        ? <span className="pf-prs">{rows.map(({ i, b }) => <span key={i.id}><small>{i.name}</small><b>{sayRecord(i, b)}</b></span>)}</span>
+        : <b className="pf-title">{p.data.items.length ? "Tap to add your first result" : "Tap to add your records"}</b>);
+    }
     case "recipe":
     case "program": {
       const g = p.data;
