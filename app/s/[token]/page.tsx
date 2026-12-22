@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { after } from "next/server";
 import { headers } from "next/headers";
 import Nav from "@/components/Nav";
+import PlanInvite from "@/components/invite/PlanInvite";
 import RefCapture from "@/components/RefCapture";
 import { currentUser } from "@/lib/session";
 import { getSharedPage, recordShareView } from "@/lib/growth";
@@ -20,8 +21,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const title = p.kind === "board" ? `${p.owner.name}'s Life Board` : `${p.title}: are you in?`;
   const description = p.kind === "board"
     ? `${p.counts.saved} things ${p.owner.name} wants to try around the city. Make your own on Lively.`
-    : `${[p.planDate ? dateLabel(p.planDate) : "", p.timeText].filter(Boolean).join(", ")}. ${p.goingCount} going. ${p.owner.name} shared this plan on Lively.`;
-  const image = `/api/og/s/${token}`;
+    : [[p.planDate ? dateLabel(p.planDate) : "", p.timeText].filter(Boolean).join(", "), `${p.owner.name} wants to know if you're in`, "Answer with just your first name"].filter(Boolean).join(". ") + ".";
+  // The address changes with the poster, so a new look isn't hidden behind a chat app's saved copy.
+  const image = `/api/og/s/${token}${p.kind === "plan" ? `?v=${encodeURIComponent([p.look, p.planDate, p.timeText].join("-"))}` : ""}`;
   return {
     title: `${title} · Lively`, description, robots: { index: false },
     openGraph: { title, description, type: "website", images: [{ url: image, width: 1200, height: 630 }] },
@@ -36,10 +38,14 @@ export default async function Page({ params }: Props) {
   if (!p) notFound();
   const ua = (await headers()).get("user-agent");
   after(() => recordShareView(token, p.owner.id, u?.id ?? null, ua));
+  const guestInvite = p.kind === "plan" && !u;
   const join = `/signup?next=${encodeURIComponent(`/s/${token}`)}`;
   return (
-    <main className="page">
-      <Nav admin={u?.role === "admin"} name={u?.name} guest={!u} />
+    <main className={`page ${guestInvite ? "guest-invite" : ""}`}>
+      {/* A guest answering an invite gets one question, not the whole app's menus on top of it. */}
+      {guestInvite
+        ? <header className="invite-top"><Link href="/" aria-label="Lively, home"><img src="/brand/lively-logo.png" alt="Lively" /></Link><Link href={`/login?next=${encodeURIComponent(`/s/${token}`)}`} className="btn sm">Log in</Link></header>
+        : <Nav admin={u?.role === "admin"} name={u?.name} guest={!u} />}
       <RefCapture code={p.owner.inviteCode} source="share" />
       <div className="mid stack">
         {p.kind === "board" ? (
@@ -69,30 +75,7 @@ export default async function Page({ params }: Props) {
             </div>
           </>
         ) : (
-          <div className="panel stack share-plan">
-            {p.activity?.image && <img src={p.activity.image} alt="" className="share-plan-photo" referrerPolicy="no-referrer" />}
-            <span className="muted small">{p.owner.name} shared a plan</span>
-            <h1 style={{ margin: 0 }}>{p.title}</h1>
-            <p style={{ margin: 0 }}>
-              {[p.planDate ? dateLabel(p.planDate) : "Date to be decided", p.timeText].filter(Boolean).join(", ")}
-              {p.activity?.address && <><br /><span className="muted">{p.activity.address}</span></>}
-            </p>
-            {p.stops.length > 0 && (
-              <ul className="share-stops">
-                {p.stops.map((s, i) => <li key={i}><span className="plan-date">{s.timeText || s.label}</span><b>{s.spot ?? s.label}</b>{!s.spot && <span className="muted small">{s.choices} spots to vote on</span>}</li>)}
-              </ul>
-            )}
-            <p className="muted small" style={{ margin: 0 }}>{p.goingCount} {p.goingCount === 1 ? "person is" : "people are"} in so far.</p>
-            {u ? (
-              <Link href={`/plan/${p.planId}?code=${encodeURIComponent(p.inviteCode)}`} className="btn primary block">I&apos;m in</Link>
-            ) : (
-              <>
-                <Link href={`/signup?next=${encodeURIComponent(`/plan/${p.planId}?code=${p.inviteCode}`)}`} className="btn primary block">Join Lively to say you&apos;re in</Link>
-                <p className="muted small center" style={{ margin: 0 }}>Already on Lively? <Link href={`/login?next=${encodeURIComponent(`/plan/${p.planId}?code=${p.inviteCode}`)}`} className="linkish">Log in</Link></p>
-              </>
-            )}
-            {p.activity && <Link href={`/activity/${p.activity.id}`} className="btn block">About {p.activity.title}</Link>}
-          </div>
+          <PlanInvite token={token} plan={p} user={u} />
         )}
       </div>
     </main>

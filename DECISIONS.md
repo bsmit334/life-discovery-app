@@ -358,3 +358,14 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
   see a message someone reported. Group names are held to the profile bar, since people see them before joining.
 - **Alerts** say who and which group, never what was said. Groups can be muted, which also takes them off the unread number.
 - Messages share one table with one-to-one chats (supabase/032), so unsend, reports and account deletion are the same code.
+
+## 35. Stories like Instagram's (Dec 22, 2026, Brenden's request)
+- **Text and stickers are kept as data, not painted into the photo** (lib/storyStickers.ts). The word check can read them, polls and links
+  work, and screen readers can speak them. Positions are percentages of a 9:16 frame, sized in cqw. Filters, framing and drawings are painted in.
+- **Who can see a story is one SQL rule** (lib/storyAccess.ts), used by stories, likes, highlights and messages. Hiding and blocking win.
+  A mention lets that person see the story. Sending a story never widens who sees it.
+- **Likes are private.** The heart is the old "Love this" reaction. Only the person who posted sees who liked; nobody sees a count.
+- **Replies are ordinary messages** with a small card. The picture leaves the chat after 24 hours.
+- **Photo stories stay in a private archive** (can be turned off). Videos don't, because storage is limited; a highlight keeps them.
+- **You can share your own posts, and creators' and businesses', to a story.** Not someone's personal photos.
+- **Left out:** music (needs a licence), face filters, GIFs (needs an outside service) and live video.
