@@ -248,3 +248,7 @@ Brenden wants Instagram-style comments that are monitored, and only real people 
 - **Hints, not penalties.** Words like "clips daily" only flag an account or post for a person to judge.
 - **Limits:** 10 posts a day, 3 refused attempts in a week pauses commenting for a day, refused text is deleted after 90 days.
 - **Not covered:** photos and videos aren't scanned (that needs a paid service), and direct messages rely on reports and blocking.
+
+**Words on profiles** (added after the comments filter, #28 follow-up): names, usernames, bios, pronouns and highlight names use
+the same word check. There's no waiting state on a profile, so doubtful words are refused with a chance to reword. Contact details
+and links are allowed because businesses need them. Only changed fields are checked. Sign-up names are checked too.

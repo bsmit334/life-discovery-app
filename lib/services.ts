@@ -23,6 +23,7 @@ import type { Activity, BoardItem, BoardState, Category, FeedbackAction, Prefere
 import { BOARD_STATES, CATEGORIES } from "./types";
 
 import { AppError } from "./errors";
+import { screenProfileText } from "./moderationServer";
 import { assignUsername } from "./social";
 import { removeObject, removeUserFiles } from "./storage";
 import { exportPlansAndGoals } from "./plans";
@@ -44,6 +45,7 @@ export async function signup(input: { email: string; name: string; password: str
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new AppError(400, "Please enter a valid email.");
   if (!name) throw new AppError(400, "Please enter a first name.");
   checkPassword(input.password);
+  await screenProfileText(null, "name", name);
   const d = await db();
   return d.transaction(async (tx) => {
     if ((await tx.query("select 1 from users where email = $1", [email])).length) throw new AppError(409, "An account with that email already exists.");
