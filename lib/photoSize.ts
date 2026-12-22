@@ -1,0 +1,18 @@
+// Photos come from many sites, often far bigger than a card on a phone. These sites can send a smaller
+// copy if the address asks for one. Anything else is used as it is.
+export function smallPhoto(url: string, width = 500): string {
+  try {
+    if (/^https:\/\/(thumb|upload)\.wikimedia\.org\/.*\/thumb\/.*\/1280px-/.test(url)) return url.replace("/1280px-", `/${width <= 330 ? 330 : 500}px-`); // only their standard sizes
+    const u = new URL(url);
+    if (u.hostname === "images.unsplash.com") {
+      const w = Number(u.searchParams.get("w")), h = Number(u.searchParams.get("h"));
+      if (!w || w <= width) return url;
+      return url.replace(/([?&])w=\d+/, `$1w=${width}`).replace(/([?&])h=\d+/, `$1h=${Math.round((h * width) / w)}`);
+    }
+    if (/\.squarespace(-cdn)?\.com$/.test(u.hostname)) { u.searchParams.set("format", width <= 300 ? "300w" : "500w"); return u.toString(); }
+    if (u.hostname === "cdn.shopify.com") { u.searchParams.set("width", String(width)); return u.toString(); }
+    return url;
+  } catch {
+    return url;
+  }
+}

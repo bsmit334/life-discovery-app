@@ -12,6 +12,9 @@ export default function HeroCarousel({ slides }: { slides: Slide[] }) {
   const [paused, setPaused] = useState(false);
   const touchX = useRef<number | null>(null);
   const n = slides.length;
+  // These photos are the biggest on Home: fetch the one showing and the next, not all six at once.
+  const [reached, setReached] = useState(1);
+  useEffect(() => setReached((r) => Math.max(r, i + 1)), [i]);
 
   useEffect(() => {
     // No self-moving banner for people who ask their device for less motion.
@@ -40,8 +43,8 @@ export default function HeroCarousel({ slides }: { slides: Slide[] }) {
       }}
     >
       {slides.map((s, k) => (
-        <Link key={s.id} href={`/activity/${s.id}`} className={`hero-slide ${k === i ? "on" : ""}`} aria-hidden={k !== i} tabIndex={k === i ? 0 : -1}>
-          <Img media={s.media} large alt={s.title} />
+        <Link prefetch={false} key={s.id} href={`/activity/${s.id}`} className={`hero-slide ${k === i ? "on" : ""}`} aria-hidden={k !== i} tabIndex={k === i ? 0 : -1}>
+          {(k <= reached || k === i) && <Img media={s.media} large alt={s.title} />}
           <div className="shade">
             <span className="small" style={{ fontWeight: 600, opacity: 0.9 }}>{s.label}</span>
             <h2 className="hero-title">{s.title}</h2>

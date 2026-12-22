@@ -34,7 +34,7 @@ export default function FriendMatches({ matches }: { matches: FriendMatch[] }) {
       <div className="match-row">
         {matches.map((m) => (
           <div key={m.activity.id} className="match-card">
-            <Link href={`/activity/${m.activity.id}`} className="match-photo"><Img media={m.activity.media} alt={m.activity.title} /></Link>
+            <Link prefetch={false} href={`/activity/${m.activity.id}`} className="match-photo"><Img media={m.activity.media} alt={m.activity.title} /></Link>
             <div className="match-body">
               <b className="ellipsis">{m.activity.title}</b>
               <span className="row" style={{ gap: 6, flexWrap: "nowrap", minWidth: 0 }}>

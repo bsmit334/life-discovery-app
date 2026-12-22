@@ -100,7 +100,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ w
             <h2 className="section-title" style={{ margin: 0 }}>Happening {when}</h2>
             <div className="out-list">
               {happening.map((e) => (
-                <Link key={e.id} href={`/events/${e.id}`} className="out-card">
+                <Link prefetch={false} key={e.id} href={`/events/${e.id}`} className="out-card">
                   <div className="out-photo"><img src={photoOf(e.id)} alt="" loading="lazy" /></div>
                   <div className="out-body">
                     <b className="ellipsis">{e.title}</b>
@@ -118,7 +118,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ w
             <h2 className="section-title" style={{ margin: 0 }}>Bars and nights out</h2>
             <div className="out-list">
               {bars.map((a) => (
-                <Link key={a.id} href={`/activity/${a.id}`} className="out-card">
+                <Link prefetch={false} key={a.id} href={`/activity/${a.id}`} className="out-card">
                   <div className="out-photo"><Img media={a.media} alt={a.title} /></div>
                   <div className="out-body">
                     <b className="ellipsis">{a.title}</b>

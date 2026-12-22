@@ -109,7 +109,7 @@ export default function Guide({ signedIn, initialInterests, cityName = "London" 
           <div className="gd-picks">
             {res.picks.map((p) => (
               <div key={p.id} className="gd-card">
-                <Link href={`/activity/${p.id}`} className="gd-card-link">
+                <Link prefetch={false} href={`/activity/${p.id}`} className="gd-card-link">
                   {p.photo && <img src={p.photo} alt="" loading="lazy" />}
                   <div>
                     {p.fresh && <span className="chip mini">Something new</span>}
@@ -150,7 +150,7 @@ export default function Guide({ signedIn, initialInterests, cityName = "London" 
               <ul className="ev-list">
                 {res.events.map((e) => (
                   <li key={e.id} className="row between" style={{ flexWrap: "nowrap" }}>
-                    <Link href={`/events/${e.id}`} className="ev-row" style={{ flex: 1, minWidth: 0 }}>
+                    <Link prefetch={false} href={`/events/${e.id}`} className="ev-row" style={{ flex: 1, minWidth: 0 }}>
                       <div className="ev-main">
                         <b className="ellipsis">{e.title}</b>
                         <span className="muted small ellipsis">{[dateLabel(e.startsOn, e.endsOn), e.timeText, e.venue, e.priceText].filter(Boolean).join(" · ")}</span>

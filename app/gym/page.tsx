@@ -120,7 +120,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           </div>
           <div className="eat-grid">
             {shownStudios.map((a) => (
-              <Link key={a.id} href={`/activity/${a.id}`} className="eat-card">
+              <Link prefetch={false} key={a.id} href={`/activity/${a.id}`} className="eat-card">
                 <span className="eat-photo"><span className="bg-photo" style={{ backgroundImage: a.media.site ? `url("${a.media.site.image}"), url("${a.media.url}")` : `url("${a.media.url}")` }} />{a.media.site && <span className="eat-credit">Photo: {a.media.site.label}</span>}<span className="eat-tag">{a.costText}</span></span>
                 <span className="eat-body">
                   <b className="ellipsis">{a.title}</b>
@@ -144,7 +144,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           </div>
           <div className="eat-grid">
             {shownGyms.slice(0, 300).map((a) => (
-              <Link key={a.id} href={`/activity/${a.id}`} className="eat-card">
+              <Link prefetch={false} key={a.id} href={`/activity/${a.id}`} className="eat-card">
                 <span className="eat-photo"><span className="bg-photo" style={{ backgroundImage: a.media.site ? `url("${a.media.site.image}"), url("${a.media.url}")` : `url("${a.media.url}")` }} />{a.media.site && <span className="eat-credit">Photo: {a.media.site.label}</span>}<span className="eat-tag">{kindOf(a)}</span></span>
                 <span className="eat-body">
                   <b className="ellipsis">{a.title}</b>

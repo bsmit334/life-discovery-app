@@ -13,7 +13,7 @@ export default function PartnerShelf({ items, heading = "From Lively partners" }
       </div>
       <div className="shelf">
         {items.map(({ e, photo }) => (
-          <Link key={e.id} href={`/events/${e.id}`} className="shelf-card wk-card">
+          <Link prefetch={false} key={e.id} href={`/events/${e.id}`} className="shelf-card wk-card">
             <div className="wk-photo">
               <img src={photo} alt="" loading="lazy" referrerPolicy="no-referrer" />
               <span className="promo-tag on-photo">Lively partner</span>

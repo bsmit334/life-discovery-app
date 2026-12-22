@@ -148,7 +148,7 @@ export default function CareerHub({ guides = [], nocCount = 515 }: { guides?: Gu
           <p className="muted" style={{ marginTop: -6 }}>Earn on your own terms while you train, or test if you like running something. Each has a step-by-step start guide.</p>
           <div className="ckinds">
             {guides.filter((g) => g.kind === "business").map((g) => (
-              <Link key={g.id} href={`/activity/${g.id}`} className="ckind"><b>{g.title}</b><span className="muted small">{g.summary}</span></Link>
+              <Link prefetch={false} key={g.id} href={`/activity/${g.id}`} className="ckind"><b>{g.title}</b><span className="muted small">{g.summary}</span></Link>
             ))}
           </div>
         </section>
@@ -159,7 +159,7 @@ export default function CareerHub({ guides = [], nocCount = 515 }: { guides?: Gu
           <h2 className="section-title">Skill paths</h2>
           <div className="ckinds">
             {guides.filter((g) => g.kind === "skill").map((g) => (
-              <Link key={g.id} href={`/activity/${g.id}`} className="ckind"><b>{g.title}</b><span className="muted small">{g.summary}</span></Link>
+              <Link prefetch={false} key={g.id} href={`/activity/${g.id}`} className="ckind"><b>{g.title}</b><span className="muted small">{g.summary}</span></Link>
             ))}
           </div>
         </section>

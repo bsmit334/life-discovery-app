@@ -341,3 +341,12 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
   see a message someone reported. Group names are held to the profile bar, since people see them before joining.
 - **Alerts** say who and which group, never what was said. Groups can be muted, which also takes them off the unread number.
 - Messages share one table with one-to-one chats (supabase/032), so unsend, reports and account deletion are the same code.
+
+## Speed (Dec 22)
+- The server runs in Montréal (`regions` in `vercel.json`), next to the database. It used to run in Washington, so every question to the database crossed the border and back.
+- Published listings are kept in server memory (`allPublished`): changes show at once on the same server, within about two minutes on others. Never edit an item from it in place. Any write to `activities` through `lib/db.ts` clears it.
+- Built-in content is checked once per released version, not on every server start (mark: `app_flags` key `seeded:<version>`).
+- Every main page has a `loading.tsx` (`components/PageLoading.tsx`) so a tap answers right away. Bars remember what they showed last. New main pages should add one.
+- Links in long lists use `prefetch={false}`: each visible link was asking the server for its page.
+- Card grids load in separate blocks of 36, so cards already on screen never move. Photos have their space set before they load.
+- The map fetches small pins from `/api/map/pins` and draws only what's on screen. Never put a whole city's places in a page.

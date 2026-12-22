@@ -59,7 +59,7 @@ const SOCIAL = { solo: "Solo", social: "Social", either: "Solo or social" };
 
 function PostTile({ p }: { p: PostView }) {
   return (
-    <Link href={`/p/${p.id}`} className="tile" aria-label={`Post by ${p.author.username}`}>
+    <Link prefetch={false} href={`/p/${p.id}`} className="tile" aria-label={`Post by ${p.author.username}`}>
       {p.mediaKind === "video" ? <video src={`${p.mediaUrl}#t=0.1`} muted playsInline preload="metadata" /> : <img src={p.mediaUrl.replace(/w=\d+/, "w=300")} alt="" loading="lazy" />}
       {p.mediaKind === "video" && <span className="tile-play">▶︎</span>}
     </Link>
@@ -102,7 +102,7 @@ export default async function Page({ params, searchParams }: Props) {
   const city = own === "any" ? await currentCityId() : own;
   // Shared guides and ideas read for the city being browsed (no London college in Toronto).
   const a = localizeActivity(found, city);
-  if (u && a.status === "published") await recordView(u.id, a.id);
+  if (u && a.status === "published") after(() => recordView(u.id, a.id).catch(() => {}));
   const ua = (await headers()).get("user-agent");
   if (ref) after(() => recordRefView(ref, `activity:${a.id}`, u?.id ?? null, ua));
   // Look up the place's own website photo after the page is sent, so next time it shows.
@@ -175,14 +175,14 @@ export default async function Page({ params, searchParams }: Props) {
             {(ratings.count > 0 || adder) && (
               <div className="closeup-meta">
                 {ratings.count > 0 && <a href="#ratings"><RatingBadge avg={ratings.avg} count={ratings.count} /></a>}
-                {adder && <span className="muted small">Added by <Link href={`/u/${adder.username}`} className="linkish">{adder.username}</Link></span>}
+                {adder && <span className="muted small">Added by <Link prefetch={false} href={`/u/${adder.username}`} className="linkish">{adder.username}</Link></span>}
               </div>
             )}
             {official && <OfficialAccount p={official} posts={theirs.length} />}
             {official && pageParts.some((s) => s.items.length > 0) && (
               <div className="official-next">
-                {nextOn.map((i) => <Link key={i.id} href={`/u/${official.username}/i/${i.id}`}><b className="ellipsis">{i.title}</b><span className="muted small">{whenLabel(i)}</span></Link>)}
-                <div className="quick-scroll">{pageParts.filter((s) => s.items.length > 0 && s.status === "published").map((s) => <Link key={s.id} href={`/u/${official.username}?section=${s.id}`} className="quick-chip">{s.title}</Link>)}</div>
+                {nextOn.map((i) => <Link prefetch={false} key={i.id} href={`/u/${official.username}/i/${i.id}`}><b className="ellipsis">{i.title}</b><span className="muted small">{whenLabel(i)}</span></Link>)}
+                <div className="quick-scroll">{pageParts.filter((s) => s.items.length > 0 && s.status === "published").map((s) => <Link prefetch={false} key={s.id} href={`/u/${official.username}?section=${s.id}`} className="quick-chip">{s.title}</Link>)}</div>
               </div>
             )}
             <p className="closeup-summary">{a.summary}</p>
@@ -215,7 +215,7 @@ export default async function Page({ params, searchParams }: Props) {
                     <span className="quick-label">Accounts</span>
                     <div className="quick-scroll">
                       {accounts.map((p) => (
-                        <Link key={p.username} href={`/u/${p.username}`} className="quick-acct">
+                        <Link prefetch={false} key={p.username} href={`/u/${p.username}`} className="quick-acct">
                           <Avatar p={p} size={44} />
                           <span>{p.username}</span>
                         </Link>
@@ -227,7 +227,7 @@ export default async function Page({ params, searchParams }: Props) {
                   <div className="quick-row">
                     <span className="quick-label">{places.heading.startsWith("Can't") ? "Day trips" : places.heading === "Nearby" ? "Nearby" : "Places"}</span>
                     <div className="quick-scroll">
-                      {places.places.slice(0, 8).map((p) => <Link key={p.id} href={`/activity/${p.id}`} className="quick-chip">{p.title}</Link>)}
+                      {places.places.slice(0, 8).map((p) => <Link prefetch={false} key={p.id} href={`/activity/${p.id}`} className="quick-chip">{p.title}</Link>)}
                     </div>
                   </div>
                 )}
@@ -306,7 +306,7 @@ export default async function Page({ params, searchParams }: Props) {
               <>
                 <h2 className="section-title">From @{official.username}</h2>
                 <div className="post-strip">{officialPosts.map((p) => <PostTile key={p.id} p={p} />)}</div>
-                {theirs.length > officialPosts.length && <p><Link href={`/u/${official.username}`} className="linkish small">See all {theirs.length} posts</Link></p>}
+                {theirs.length > officialPosts.length && <p><Link prefetch={false} href={`/u/${official.username}`} className="linkish small">See all {theirs.length} posts</Link></p>}
               </>
             )}
             {memberPosts.length > 0 && (
