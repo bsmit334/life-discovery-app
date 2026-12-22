@@ -18,7 +18,7 @@ describe("demo ideas", () => {
         const x = demoExtras(a.id, city);
         expect(x, `${a.id} ${city}`).toBeDefined();
         expect(x!.cta.url).toMatch(/^(https:\/\/|\/)/);
-        if (x!.cta.label.startsWith("Search nearby")) expect(decodeURIComponent(x!.cta.url)).toContain(city);
+        if (x!.cta.label.startsWith("Search the web")) expect(decodeURIComponent(x!.cta.url)).toContain(city);
       }
       const r = refineIdea(a);
       expect(r.location ?? "").not.toMatch(/\bdemo\b/i);
