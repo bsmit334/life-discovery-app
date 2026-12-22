@@ -11,6 +11,16 @@ export const REEL_ASPECT: Aspect = "9:16";
 export const MAX_SLIDES = 10;
 export const MAX_VIDEO_SECONDS = 600;
 
+/** Adding photos to a post: keep what fits under the limit, and say so when some are left out. */
+export function takePhotos<T>(have: number, picked: T[]): { keep: T[]; note: string } {
+  const keep = picked.slice(0, Math.max(0, MAX_SLIDES - have));
+  const left = picked.length - keep.length;
+  return { keep, note: left ? `A post holds up to ${MAX_SLIDES} photos, so ${left} ${left === 1 ? "was" : "were"} left out.` : "" };
+}
+
+/** iPhone photos (HEIC) sometimes arrive with no type at all, so the name counts too. */
+export const isHeic = (f: { type: string; name: string }) => /^image\/hei[cf]$/.test(f.type) || (!f.type && /\.hei[cf]$/i.test(f.name));
+
 export const ASPECT_RATIO: Record<Aspect, number> = { "1:1": 1, "4:5": 4 / 5, "16:9": 16 / 9, "9:16": 9 / 16 };
 export const ASPECT_LABEL: Record<Aspect, string> = { "1:1": "Square", "4:5": "Portrait", "16:9": "Landscape", "9:16": "Full screen" };
 

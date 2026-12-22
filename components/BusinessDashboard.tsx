@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { call, uploadFile } from "@/lib/client";
 import type { Deal, ListingStats } from "@/lib/business";
+import { takePhotos } from "@/lib/postMedia";
 
 type Clip = { id: string; kind: "image" | "video"; url: string };
 
@@ -37,16 +38,24 @@ export function ListingPanel({ activity, stats, deals: initialDeals, clips: init
       setErr((e as Error).message);
     }
   }
-  async function upload(file?: File) {
-    if (!file) return;
+  /** One clip, or up to 10 photos shared together as one post. */
+  async function upload(picked: File[]) {
+    if (!picked.length) return;
     setErr("");
-    if (file.size > 50 * 1024 * 1024) return setErr("That file is over 50 MB. Try a shorter clip.");
+    if (picked.length > 1 && picked.some((f) => f.type.startsWith("video/"))) return setErr("Share one clip on its own, or up to 10 photos together.");
+    const { keep: files, note } = takePhotos(0, picked);
+    if (files.some((f) => f.size > 50 * 1024 * 1024)) return setErr("Each file can be up to 50 MB. Try a shorter clip.");
     try {
       setProgress(0);
-      const up = await uploadFile(file, setProgress);
-      const p = await call<{ id: string; mediaKind: "image" | "video"; mediaUrl: string }>("/api/posts", { path: up.path, caption, activityId: activity.id, rightsConfirmed: rights });
+      const slides: { path: string }[] = [];
+      for (let n = 0; n < files.length; n++) {
+        const up = await uploadFile(files[n], (pct) => setProgress(Math.round(((n + pct / 100) / files.length) * 100)));
+        slides.push({ path: up.path });
+      }
+      const p = await call<{ id: string; mediaKind: "image" | "video"; mediaUrl: string }>("/api/posts", { path: slides[0].path, slides, caption, activityId: activity.id, rightsConfirmed: rights });
       setClips([{ id: p.id, kind: p.mediaKind, url: p.mediaUrl }, ...clips]);
       setCaption("");
+      setErr(note);
     } catch (e) {
       setErr((e as Error).message);
     }
@@ -134,10 +143,10 @@ export function ListingPanel({ activity, stats, deals: initialDeals, clips: init
               <span className="small">We made this or have permission to use it, including any music, and anyone shown agreed.</span>
             </label>
             <label className="btn dark" style={{ margin: 0, alignSelf: "flex-start", opacity: rights ? 1 : 0.5 }}>
-              {progress === null ? "Upload a clip or photo" : `Uploading ${progress}%`}
-              <input type="file" accept="image/*,video/*" hidden disabled={progress !== null || !rights} onChange={(e) => upload(e.target.files?.[0])} />
+              {progress === null ? "Upload a clip or photos" : `Uploading ${progress}%`}
+              <input type="file" accept="image/*,video/*" multiple hidden disabled={progress !== null || !rights} onChange={(e) => { const picked = [...(e.target.files ?? [])]; e.target.value = ""; upload(picked); }} />
             </label>
-            <p className="muted small" style={{ margin: 0 }}>Up to 50 MB.</p>
+            <p className="muted small" style={{ margin: 0 }}>Pick up to 10 photos to share together, or one clip. Up to 50 MB each.</p>
           </div>
         ) : (
           <p className="notice">Uploads switch on once the site's storage keys are added.</p>
