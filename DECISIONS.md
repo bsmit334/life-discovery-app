@@ -225,7 +225,17 @@ Brenden asked for a full audit so the site is hard to sue over, with the fixes m
 - **Not done, on purpose:** identity checks, automatic image scanning (both need paid services), and pinning the database's TLS
   certificate (the connection is encrypted, but the pooler's certificate isn't checked against a known one).
 
-## 28. Official accounts on locations (Dec 22, 2026, Brenden's request)
+## 28. Profiles people design themselves (Dec 22, 2026, Brenden's request)
+- **Banner.** A wide picture behind the profile photo, like LinkedIn: your own photo (moved and zoomed in the frame) or a
+  ready-made one. One shape (7:2) on phones and computers, so the crop is what people see. No banner means the old layout.
+- **Your grid.** Up to three pinned posts and your own order. New posts still show first, after the pins.
+- **Highlights** keep posts and stories in named circles. A friends-only story stays friends only. Posts are looked up live,
+  so an archived, deleted or taken down post disappears from highlights too. Deleting a story removes it everywhere.
+- **Pronouns** for anyone, and a "what you're about" line for creators and businesses, from a fixed list.
+- **Curators** can take down a banner, profile photo or highlight, and the person is told about a banner or photo.
+- Stored in `users.profile_style` and `highlights` (supabase/028). The app works as before until that runs.
+
+## 29. Official accounts on locations (Dec 22, 2026, Brenden's request)
 A business can claim its location. Once approved, its account and posts show there, and its profile links back.
 - **Proof uses details Lively already had, never ones the claimant typed.** A code on the listing's own website, a code sent to an
   email at that website's domain (needs an email provider), or a call to the business's public number. All free.

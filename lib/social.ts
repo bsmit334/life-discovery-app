@@ -5,8 +5,9 @@ import { specificTags } from "./tags";
 // a post puts it on the saver's own board, which nobody else can see.
 import { citySql, DEFAULT_CITY, type CityId } from "./cities";
 import { db, newId, now, type Tx } from "./db";
-import { AppError, missingTable } from "./errors";
+import { AppError, missingTable, notSwitchedOn } from "./errors";
 import { notify } from "./notifications";
+import { cleanCategory, cleanPronouns, isPreset, MAX_ORDER, MAX_PINS, styleOf, type ProfileStyle } from "./profileStyle";
 import { cleanAspect, cleanFormat, cleanFraming, MAX_SLIDES, type Slide } from "./postMedia";
 import { REPORT_KINDS, type ReportKind } from "./reportKinds";
 export { REPORT_KINDS, type ReportKind };
@@ -82,10 +83,11 @@ export async function getProfile(username: string, viewerId: string) {
 
 export async function updateProfile(
   userId: string,
-  input: { username?: string; name?: string; bio?: string; website?: string; accountType?: AccountType; avatarPath?: string | null },
+  input: { username?: string; name?: string; bio?: string; website?: string; accountType?: AccountType; avatarPath?: string | null; banner?: unknown; pronouns?: unknown; category?: unknown },
 ): Promise<Profile> {
-  return (await db()).transaction(async (tx) => {
-    const [row] = await tx.query("select * from users where id = $1", [userId]);
+  const oldFiles: string[] = [];
+  const saved = await (await db()).transaction(async (tx) => {
+    const [row] = await tx.query("select * from users where id = $1 for update", [userId]);
     if (!row) throw new AppError(404, "Not found.");
     const p = toProfile(row);
     if (typeof input.username === "string" && input.username.trim().toLowerCase() !== p.username) {
@@ -103,6 +105,7 @@ export async function updateProfile(
       p.website = w || undefined;
     }
     if (input.accountType === "person" || input.accountType === "creator" || input.accountType === "business") p.accountType = input.accountType;
+    const oldAvatar = /u\/[^/]+\/[a-f0-9]{24}\.\w+$/.exec(p.avatarUrl ?? "")?.[0];
     if (input.avatarPath === null) p.avatarUrl = undefined;
     else if (typeof input.avatarPath === "string") {
       if (!ownsPath(userId, input.avatarPath) || kindOfPath(input.avatarPath) !== "image") throw new AppError(400, "Pick a photo for your profile picture.");
@@ -112,7 +115,89 @@ export async function updateProfile(
     await tx.query("update users set username=$2, name=$3, bio=$4, website=$5, account_type=$6, avatar_url=$7 where id=$1", [
       userId, p.username, p.name, p.bio, p.website ?? null, p.accountType, p.avatarUrl ?? null,
     ]);
+    if (oldAvatar && ownsPath(userId, oldAvatar) && !p.avatarUrl?.endsWith(oldAvatar)) oldFiles.push(oldAvatar);
+    // Banner, pronouns and category live in profile_style (supabase/028); only touched when they change.
+    const was = styleOf(row.profile_style);
+    const next: ProfileStyle = { ...was };
+    if (typeof input.pronouns === "string") next.pronouns = cleanPronouns(input.pronouns);
+    if (typeof input.category === "string") next.category = cleanCategory(input.category);
+    if (input.banner !== undefined) {
+      next.banner = await cleanBanner(userId, input.banner);
+      if (was.banner?.path && was.banner.path !== next.banner?.path) oldFiles.push(was.banner.path);
+    }
+    if (JSON.stringify(next) !== JSON.stringify(was)) {
+      const [out] = await saveStyle(tx, userId, next);
+      return toProfile(out);
+    }
     return p;
+  });
+  for (const f of oldFiles) await removeObject(f);
+  return saved;
+}
+
+async function saveStyle(tx: Tx, userId: string, style: ProfileStyle) {
+  try {
+    return await tx.query("update users set profile_style = $2::jsonb where id = $1 returning *", [userId, JSON.stringify(style)]);
+  } catch (e) {
+    throw missingTable(e) ? notSwitchedOn() : e;
+  }
+}
+
+/** A banner is a photo they uploaded for it, or one of our ready-made ones. */
+async function cleanBanner(userId: string, input: unknown): Promise<ProfileStyle["banner"]> {
+  if (input === null) return undefined;
+  const b = (input ?? {}) as { path?: unknown; preset?: unknown };
+  if (isPreset(b.preset)) return { preset: b.preset };
+  if (typeof b.path !== "string" || !ownsPath(userId, b.path) || kindOfPath(b.path) !== "image") throw new AppError(400, "Pick a photo for your banner.");
+  if (!(await objectExists(b.path))) throw new AppError(400, "That photo didn't finish uploading. Try again.");
+  return { path: b.path, url: publicUrl(b.path) };
+}
+
+/** Take down someone's banner or profile photo (reported accounts). They're told, and can add another. */
+export async function adminClearProfilePicture(adminId: string, username: string, what: "banner" | "avatar") {
+  const d = await db();
+  if (!(await isAdmin(d, adminId))) throw new AppError(403, "Admins only.");
+  const row = await profileRow(d, username);
+  if (!row) throw new AppError(404, "Account not found.");
+  await updateProfile(row.id, what === "banner" ? { banner: null } : { avatarPath: null });
+  await notify(row.id, {
+    kind: "post_hidden", title: what === "banner" ? "Your banner was taken down" : "Your profile photo was taken down",
+    body: "A curator removed it because it breaks the community guidelines. You can add a different one. If you think that's a mistake, use the Contact page.",
+    url: "/guidelines", dedupe: `clear-${what}:${row.id}:${now()}`,
+  });
+}
+
+// ---------- your grid: pinned posts and your own order ----------
+
+/** Keep a post at the front of your profile, newest pin first. */
+export async function pinPost(userId: string, postId: string, pin: boolean): Promise<{ pinned: boolean }> {
+  return (await db()).transaction(async (tx) => {
+    const [row] = await tx.query("select * from users where id = $1 for update", [userId]);
+    const post = await ownedPost(tx, userId, postId);
+    if (pin && post.archived) throw new AppError(400, "Show this post on your profile first, then pin it.");
+    const style = styleOf(row.profile_style);
+    // Deleted and archived posts give their place back.
+    const live = new Set((await tx.query("select id from posts where user_id = $1 and not archived and id = any($2::text[])", [userId, style.pins ?? []])).map((r) => r.id as string));
+    const pins = (style.pins ?? []).filter((id) => live.has(id) && id !== postId);
+    if (pin && pins.length >= MAX_PINS) throw new AppError(400, `You can pin up to ${MAX_PINS} posts. Unpin one first.`);
+    await saveStyle(tx, userId, { ...style, pins: pin ? [postId, ...pins] : pins });
+    return { pinned: pin };
+  });
+}
+
+/** Save the arrangement of your grid. New posts still appear at the front, after your pins. No ids: back to newest first. */
+export async function arrangeGrid(userId: string, input: { order?: unknown; pins?: unknown }): Promise<{ order: string[]; pins: string[] }> {
+  const ids = (v: unknown, max: number) => [...new Set(Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [])].slice(0, max);
+  const order = ids(input.order, MAX_ORDER);
+  const pins = ids(input.pins, MAX_PINS + 1);
+  if (pins.length > MAX_PINS) throw new AppError(400, `You can pin up to ${MAX_PINS} posts. Unpin one first.`);
+  return (await db()).transaction(async (tx) => {
+    const [row] = await tx.query("select * from users where id = $1 for update", [userId]);
+    if (!row) throw new AppError(404, "Not found.");
+    const mine = new Set((await tx.query("select id from posts where user_id = $1 and not archived and id = any($2::text[])", [userId, [...order, ...pins]])).map((r) => r.id as string));
+    const next = { order: order.filter((id) => mine.has(id)), pins: pins.filter((id) => mine.has(id)) };
+    await saveStyle(tx, userId, { ...styleOf(row.profile_style), ...next });
+    return next;
   });
 }
 
@@ -209,7 +294,15 @@ export async function profilePosts(username: string, viewerId: string, tab: "pos
     isMe ? "true" : "p.status = 'published'",
     tab === "videos" ? "p.media_kind = 'video'" : "true",
   ].join(" and ");
-  return (await d.query(`${POST_VIEW_SQL} where ${where} order by p.created_at desc limit 300`, [viewerId, row.id])).map(toView);
+  // The main grid follows its owner's arrangement: pins, then anything new, then their own order.
+  const { pins = [], order = [] } = tab === "posts" ? styleOf(row.profile_style) : {};
+  if (!pins.length && !order.length) return (await d.query(`${POST_VIEW_SQL} where ${where} order by p.created_at desc limit 300`, [viewerId, row.id])).map(toView);
+  const rows = await d.query(
+    `${POST_VIEW_SQL} where ${where}
+      order by array_position($3::text[], p.id) nulls last, array_position($4::text[], p.id) nulls first, p.created_at desc limit 300`,
+    [viewerId, row.id, pins, order],
+  );
+  return rows.map(toView).map((p) => (pins.includes(p.id) ? { ...p, pinned: true } : p));
 }
 
 /** Reels: everything public, newest first, with accounts you follow pulled forward. */
@@ -246,7 +339,10 @@ export async function getPost(postId: string, viewerId: string): Promise<PostVie
   const [row] = await d.query(`${POST_VIEW_SQL} where p.id = $2`, [viewerId, postId]);
   if (!row) return null;
   const v = toView(row);
-  if (v.userId === viewerId) return v;
+  if (v.userId === viewerId) {
+    const [me] = await d.query("select * from users where id = $1", [viewerId]);
+    return { ...v, pinned: !!styleOf(me?.profile_style).pins?.includes(v.id) };
+  }
   if (v.archived) return null;
   if (viewerId !== "guest" && (await isBlockedEitherWay(viewerId, v.userId))) return null;
   if (v.status !== "published" && !(await isAdmin(d, viewerId))) return null;

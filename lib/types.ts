@@ -57,7 +57,14 @@ export interface Profile {
   isDemo: boolean;
   /** Link in bio: up to 8 labelled links (creators and businesses show them on their page). */
   links?: ProfileLink[];
+  /** The wide picture behind the profile photo: their own photo, or one of ours by id (lib/profileStyle.ts). */
+  banner?: Banner;
+  pronouns?: string;
+  /** What a creator or business is about, like "Fitness" (from CATEGORIES in lib/profileStyle.ts). */
+  category?: string;
 }
+
+export type Banner = { url: string } | { preset: string };
 
 export interface ProfileLink {
   label: string;
@@ -87,6 +94,8 @@ export interface PostView extends Post {
   likes: number;
   liked: boolean;
   activityTitle?: string;
+  /** Kept at the front of its author's profile. Only set where the profile's own order matters. */
+  pinned?: boolean;
   /** Set on a paid, labelled Featured post in Reels (lib/placements.ts). */
   featured?: { placementId: string; label: string; surface: "home" | "explore" | "reels" };
 }
