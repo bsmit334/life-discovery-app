@@ -123,6 +123,7 @@ describe("blocking and reporting", () => {
     await expect(setFollow(b.id, a.username, true)).rejects.toThrow(/not found/i);
     expect((await goingFor(place.id, a.id)).people).toEqual([]);
     expect((await goingFor(place.id, c.id)).people).toHaveLength(1);
+    await (await db()).query("update users set review_status = 'ok' where id = $1", [b.id]); // checked once by a curator
     await (await db()).query("insert into posts (id, user_id, media_kind, media_url) values ('pb', $1, 'image', 'https://images.unsplash.com/x?w=1')", [b.id]);
     expect((await reelsFeed(a.id)).some((p) => p.id === "pb")).toBe(false);
     expect((await reelsFeed(c.id)).some((p) => p.id === "pb")).toBe(true);

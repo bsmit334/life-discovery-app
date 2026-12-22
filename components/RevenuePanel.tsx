@@ -19,6 +19,7 @@ const FLAG_TEXT: Record<FlagKey, string> = {
   featured_placements: "Featured placements (Home, Explore, Reels)",
   business_pro: "Business Pro plan",
   hide_website_photos: "Hide photos from businesses' own websites",
+  open_reels: "Let new accounts into Reels without a first check",
 };
 
 /** Admin > Revenue: referral link taps and income, featured placements, and the Pro plan. */

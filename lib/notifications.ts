@@ -72,6 +72,7 @@ export type NotifyKind =
   | "plan_reminder" | "weekly_picks" // reminders
   | "claim" // business
   | "post_hidden" // creators
+  | "comment_removed" | "account_review" // curators
   | "reaction" | "comment" | "tag" | "match" | "story" // social
   | "recap" // monthly recap
   | "invite_joined"; // growth: someone joined from your invite

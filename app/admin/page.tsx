@@ -14,6 +14,10 @@ import { adminMessageReports } from "@/lib/messages";
 import { adminSuspended, adminUserReports } from "@/lib/blocks";
 import ContactPanel from "@/components/ContactPanel";
 import { adminContacts } from "@/lib/contact";
+import CommentsPanel from "@/components/CommentsPanel";
+import AccountsPanel from "@/components/AccountsPanel";
+import { adminComments } from "@/lib/comments";
+import { adminAccounts } from "@/lib/accountReview";
 import ClaimsPanel from "@/components/ClaimsPanel";
 import RatingReportsPanel from "@/components/RatingReportsPanel";
 import { adminRatingReports } from "@/lib/community";
@@ -38,6 +42,8 @@ export default async function Page() {
       <div className="mid stack">
         <h1>Curation & admin</h1>
         <p className="muted">Review business submissions, handle reports, tune tags and quality (they feed the recommendations), and watch pilot metrics.</p>
+        <CommentsPanel initial={await adminComments(u.id)} />
+        <AccountsPanel initial={await adminAccounts(u.id)} />
         <ContactPanel initial={await adminContacts(u.id)} />
         <GrowthPanel initial={await growthDashboard(u.id).catch(() => ({ available: false as const }))} />
         <PromoAdmin initial={await adminPromo(u.id)} />
