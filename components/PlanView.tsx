@@ -91,7 +91,10 @@ export default function PlanView({ initial, me, code, activity, invite }: { init
                   : <span style={{ width: 40, flexShrink: 0 }} />}
               </div>
             ))}
-            {<button className="btn sm" style={{ marginTop: 8 }} onClick={() => setSending(true)}>Send this plan in a message</button>}
+            <div className="row" style={{ marginTop: 8 }}>
+              {p.myStatus !== "out" && p.members.length > 1 && <button className="btn primary sm" onClick={() => run(async () => { const c = await call<{ url: string }>("/api/messages/plan", { planId: p.id }); router.push(c.url); })}><Icon name="chat" size={16} /> Group chat</button>}
+              <button className="btn sm" onClick={() => setSending(true)}>Send this plan in a message</button>
+            </div>
             <p className="muted small" style={{ margin: "10px 0 0" }}>Meeting someone for the first time? Pick a public place and tell a friend. <Link href="/guidelines" className="linkish">Safety tips</Link></p>
           </div>
         </div>

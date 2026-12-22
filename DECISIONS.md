@@ -297,7 +297,7 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 - **Paid posts don't run in a filtered feed,** because they'd ignore what the person asked for.
 - **The feed ends** with a nudge to the Life Board. No endless scroll.
 
-## 34. Planning a night out with friends (Dec 22, 2026, Brenden's request)
+## 35. Planning a night out with friends (Dec 22, 2026, Brenden's request)
 - **It's the group plan we already had, with stops.** One page, /plan/[id], for who's in, the vote and the final route. A plan made
   from one place or game can grow into a night ("Make it a night"), and /plan/new builds a whole one.
 - **Lively does the first draft.** Pick a night and a mood, and each stop (food, something to do, drinks, late night, dessert) comes
