@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import Icon from "../Icon";
 import { TileMedia, photoOf, type Item } from "./media";
+import { RecordsForm, withNext } from "./RecordsCard";
+import { BLANK_RECORDS } from "@/lib/records";
 import type { LinkedBoard } from "./Pieces";
 import { usePlans } from "../careers/usePlans";
 import { CAREERS } from "@/lib/careers/data";
@@ -23,6 +25,7 @@ const BLANK: Record<PieceKind, any> = {
   budget: { title: "", target: "", items: [] },
   tracker: { title: "", unit: "", start: "", goal: "", log: [] },
   note: { title: "", text: "" },
+  records: BLANK_RECORDS,
   recipe: { guideId: "" },
   program: { guideId: "" },
   board: { boardId: "" },
@@ -54,6 +57,7 @@ export default function PieceSheet({ kind: startKind, video, piece, section, tog
       let data = d;
       // A row typed but not added yet still counts.
       if ((kind === "list" || kind === "budget") && row.trim()) data = { ...d, items: [...d.items, { id: newPieceRow(), text: row.trim(), done: false, paid: false, amount }] };
+      if (kind === "records") data = withNext(d);
       if (kind === "board" && !data.boardId && name.trim()) data = { boardId: await makeBoard(name.trim()) };
       const clean = cleanPiece(kind, data);
       if ("error" in clean) throw new Error(clean.error as string);
@@ -176,6 +180,7 @@ export default function PieceSheet({ kind: startKind, video, piece, section, tog
           </>
         )}
 
+        {kind === "records" && <RecordsForm r={d} set={set} />}
         {(kind === "recipe" || kind === "program") && <OwnPick kind={kind} value={d.guideId} onPick={(g) => set({ guideId: g })} />}
 
         {kind === "note" && (

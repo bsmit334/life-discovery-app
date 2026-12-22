@@ -1,6 +1,7 @@
 // Plan pieces on a Life Board section: flow charts, bookings, links, checklists, budgets, progress
 // goals, notes, and boards inside boards. Pure code, shared by the server and the browser.
 // They are kept apart from the board's look (style) because the look is what visitors get to see.
+import { cleanRecords, type Records } from "./records";
 import { cleanFlow, day, line, text, webLink, type Flow } from "./flow";
 
 export const PIECE_KINDS = {
@@ -10,6 +11,7 @@ export const PIECE_KINDS = {
   list: { label: "Checklist", hint: "Packing, groceries, things to do", icon: "check" },
   budget: { label: "Budget", hint: "What it costs and what you've paid", icon: "money" },
   tracker: { label: "Progress goal", hint: "A number to reach: savings, weight on the bar, books", icon: "trend" },
+  records: { label: "Personal records", hint: "Your best lifts, times and distances, with their history", icon: "star" },
   note: { label: "Note", hint: "Longer writing, all in one place", icon: "note" },
   recipe: { label: "Recipe", hint: "One of your own recipes, one tap away", icon: "bookmark" },
   program: { label: "Fitness plan", hint: "A training plan you wrote", icon: "trend" },
@@ -29,7 +31,7 @@ export interface NotePiece { title: string; text: string }
 export interface BoardLink { boardId: string }
 /** Points at a recipe or fitness plan you wrote. The server fills in everything but the id. */
 export interface OwnPiece { guideId: string; title: string; photo: string | null; facts: string }
-export interface PieceData { flow: Flow; booking: Booking; link: LinkPiece; list: ListPiece; budget: Budget; tracker: Tracker; note: NotePiece; recipe: OwnPiece; program: OwnPiece; board: BoardLink }
+export interface PieceData { flow: Flow; booking: Booking; link: LinkPiece; list: ListPiece; budget: Budget; tracker: Tracker; note: NotePiece; records: Records; recipe: OwnPiece; program: OwnPiece; board: BoardLink }
 
 export type Piece = { [K in PieceKind]: {
   id: string; kind: K; data: PieceData[K];
@@ -97,6 +99,7 @@ export function cleanPiece<K extends PieceKind>(kind: K, input: unknown): PieceD
         const t = text(i.text, 6000);
         return t || line(i.title, 80) ? { title: line(i.title, 80), text: t } : { error: "Write something first." };
       }
+      case "records": return cleanRecords(i);
       case "recipe":
       case "program":
         return typeof i.guideId === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(i.guideId) ? { guideId: i.guideId, title: line(i.title, 100), photo: webLink(i.photo), facts: line(i.facts, 120) } : { error: kind === "recipe" ? "Pick a recipe." : "Pick a plan." };

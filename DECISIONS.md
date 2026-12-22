@@ -443,6 +443,12 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 - **The gym board asks for lifts** and never makes up numbers. Empty rows are skipped.
 - **Videos are links, not uploads.** Uploaded video would fill the free storage plan quickly. YouTube videos play on the board through YouTube's no-cookie player, which loads only after you press play. It's the only outside address pages may embed. TikTok and Instagram links open in their own app.
 
+## 41. Personal records on the Life Board (Dec 22, 2026, Brenden's request)
+- **One piece holds any number of records** (`records`, lib/records.ts): heaviest weight, most reps, fastest or longest time, longest distance.
+  Each keeps its dated results, so the best is always worked out, never typed in.
+- **No bodyweight type and no estimated one-rep max.** Private like every other piece. Units are labels: a record's unit is fixed once it has results.
+- Allowed by `supabase/039_own_guides_food_diary.sql`; until then adding one says it isn't switched on yet.
+
 ## 42. Files never import each other in a circle (Dec 22, 2026, after an outage)
 - For about six minutes most pages returned an error. 26 files in `lib/` imported each other in a circle through `lib/db.ts` and `lib/seed.ts`.
   Whether that works depends on which page a fresh server opens first: `/food` first broke that server until the next deploy.
