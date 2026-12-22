@@ -83,7 +83,6 @@ export default function NightStops({ p, setP, isOwner }: { p: GroupPlan; setP: (
   const pins = route.flatMap((x, i) => (x.option?.lat != null ? [{ n: i + 1, title: x.option.title, lat: x.option.lat, lng: x.option.lng! }] : []));
 
   if (settled) {
-    const url = typeof window === "undefined" ? "" : `${window.location.origin}/plan/${p.id}`;
     return (
       <div className="panel stack">
         <h2>The night</h2>
@@ -109,7 +108,7 @@ export default function NightStops({ p, setP, isOwner }: { p: GroupPlan; setP: (
         {err && <p className="error" role="alert">{err}</p>}
         {member && (
           <div className="row">
-            {p.planDate && <a className="btn" href={`data:text/calendar;charset=utf-8,${encodeURIComponent(nightCalendar(p.title, p.planDate, p.night, url))}`} download="night-out.ics"><Icon name="calendar" size={16} /> Add to calendar</a>}
+            {p.planDate && <a className="btn" href="#calendar" download="night-out.ics" onClick={(e) => { e.currentTarget.href = `data:text/calendar;charset=utf-8,${encodeURIComponent(nightCalendar(p.title, p.planDate!, p.night, `${window.location.origin}/plan/${p.id}`))}`; }}><Icon name="calendar" size={16} /> Add to calendar</a>}
             {isOwner && <button type="button" className="btn" disabled={!!busy} onClick={() => run("reopen", { action: "reopen" })}>Change the spots</button>}
           </div>
         )}
