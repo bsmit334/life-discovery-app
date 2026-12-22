@@ -8,7 +8,7 @@ import { Faces } from "./bits";
 import PeoplePicker, { type Person } from "./PeoplePicker";
 
 /** "Send to": share an idea, post or plan to people or group chats, with an optional note. */
-export default function SendTo({ share, link, onClose, onDone }: { share: { kind: ShareKind; id: string }; link?: string; onClose: () => void; onDone: (msg: string) => void }) {
+export default function SendTo({ share, link, story, onClose, onDone }: { share: { kind: ShareKind; id: string }; link?: string; /** Offer "Add to your story" for this post. */ story?: string; onClose: () => void; onDone: (msg: string) => void }) {
   const [picked, setPicked] = useState<Person[]>([]);
   const [groups, setGroups] = useState<GroupRow[]>([]);
   const [pickedGroups, setPickedGroups] = useState<string[]>([]);
@@ -58,6 +58,7 @@ export default function SendTo({ share, link, onClose, onDone }: { share: { kind
         {err && <p className="error" style={{ margin: 0 }}>{err}</p>}
         <button className="btn primary block" disabled={!chats || busy} onClick={() => send()}>{busy ? "Sending..." : chats > 1 ? "Send separately" : "Send"}</button>
         {picked.length > 1 && !pickedGroups.length && <button className="btn block" disabled={busy} onClick={() => send(true)}>Send in a new group chat</button>}
+        {story && <a className="btn block" href={`/stories/new?post=${story}`}>Add to your story</a>}
         {link && (
           <button className="btn block" onClick={async () => {
             await navigator.clipboard?.writeText(new URL(link, location.href).href).catch(() => {});
