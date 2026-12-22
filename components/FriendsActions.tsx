@@ -24,9 +24,9 @@ export function NewPlan() {
   const [err, setErr] = useState("");
   return (
     <>
-      <button className="btn primary sm" onClick={() => setOpen(true)}>New plan</button>
+      <button className="btn sm" onClick={() => setOpen(true)}>Quick plan</button>
       {open && (
-        <Sheet title="New plan" onClose={() => setOpen(false)}>
+        <Sheet title="Quick plan" onClose={() => setOpen(false)}>
           <div><label htmlFor="nt">What</label><input id="nt" placeholder="e.g. Bowling night" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></div>
           <div className="row" style={{ flexWrap: "nowrap" }}>
             <div style={{ flex: 1 }}><label htmlFor="nd">Day (optional)</label><input id="nd" type="date" value={f.planDate} onChange={(e) => setF({ ...f, planDate: e.target.value })} /></div>

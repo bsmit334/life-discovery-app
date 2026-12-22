@@ -1,6 +1,7 @@
 "use client";
 import { cityToday } from "@/lib/dates";
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { call } from "@/lib/client";
 import FriendPicker from "./FriendPicker";
@@ -8,7 +9,7 @@ import FriendPicker from "./FriendPicker";
 type BoardSummary = { id: string; title: string; members: number; items: number };
 
 /** "Do it with friends" on an activity: start a plan and see who's in, or add it to a shared board. */
-export default function Together({ activityId, title, extra }: { activityId: string; title: string; extra?: React.ReactNode }) {
+export default function Together({ activityId, title, night, extra }: { activityId: string; title: string; /** Whether it could be a stop on a night out. */ night?: boolean; extra?: React.ReactNode }) {
   const router = useRouter();
   const [mode, setMode] = useState<"plan" | "board" | null>(null);
   const [plan, setPlan] = useState({ planDate: "", timeText: "", note: "" });
@@ -39,6 +40,7 @@ export default function Together({ activityId, title, extra }: { activityId: str
     <>
       <div className="together">
         <button className="btn" onClick={() => setMode("plan")}>Invite friends</button>
+        {night && <Link className="btn" href={`/plan/new?activity=${encodeURIComponent(activityId)}`}>Make a night of it</Link>}
         <button className="btn" onClick={() => setMode("board")}>Add to a shared board</button>
         {extra}
       </div>

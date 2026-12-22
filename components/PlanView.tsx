@@ -9,6 +9,7 @@ import SendTo from "./messages/SendTo";
 import Img from "./Img";
 import FriendPicker from "./FriendPicker";
 import InviteLink from "./InviteLink";
+import NightStops from "./night/NightStops";
 import type { GroupPlan, RsvpStatus } from "@/lib/friends";
 import type { Media } from "@/lib/types";
 
@@ -26,6 +27,7 @@ export default function PlanView({ initial, me, code, activity }: { initial: Gro
   const [toast, setToast] = useState("");
   const [draft, setDraft] = useState({ planDate: p.planDate ?? "", timeText: p.timeText, note: p.note });
   const isOwner = p.members.some((m) => m.isOwner && m.username === me);
+  const night = p.night.stops.length > 0;
   const going = p.members.filter((m) => m.status === "in");
 
   async function run(fn: () => Promise<GroupPlan | void>) {
@@ -42,7 +44,7 @@ export default function PlanView({ initial, me, code, activity }: { initial: Gro
   return (
     <div className="stack" style={{ marginTop: 12 }}>
       <div className="panel stack">
-        {activity && (
+        {activity && !night && (
           <Link href={`/activity/${activity.id}`} className="list-row" style={{ padding: 0 }}>
             <div style={{ width: 64, height: 64, borderRadius: 14, overflow: "hidden", flexShrink: 0 }}><Img media={activity.media} className="fill" /></div>
             <span style={{ minWidth: 0 }}><span className="muted small">{activity.costText}</span><b className="ellipsis">{activity.title}</b>{activity.address && <span className="muted small ellipsis">{activity.address}</span>}</span>
@@ -57,7 +59,7 @@ export default function PlanView({ initial, me, code, activity }: { initial: Gro
         {p.pageItem?.cancelled && <p className="error" style={{ margin: 0 }}>{p.pageItem.from} cancelled this. Your plan is still here if you want to do something else.</p>}
         {p.pageItem?.moved && !p.pageItem.cancelled && <p className="notice" style={{ margin: 0 }}>{p.pageItem.from} now has this on {p.pageItem.when}. {isOwner ? "Change the day below to match." : "Whoever made the plan can change the day."}</p>}
         <div>
-          <div className="plan-date">{p.planDate ? fmt(p.planDate) : "Day to be decided"}{p.timeText ? ` · ${p.timeText}` : ""}</div>
+          <div className="plan-date">{p.planDate ? fmt(p.planDate) : p.night.nights.length ? "Vote on the night" : "Day to be decided"}{p.timeText ? ` · ${p.timeText}` : ""}</div>
           <h1 style={{ margin: "4px 0 0" }}>{p.title}</h1>
           {p.note && <p style={{ margin: "6px 0 0" }}>{p.note}</p>}
           <p className="muted small" style={{ margin: "6px 0 0" }}>{going.length} going</p>
@@ -76,6 +78,8 @@ export default function PlanView({ initial, me, code, activity }: { initial: Gro
         {err && <p className="error">{err}</p>}
       </div>
 
+      <NightStops p={p} setP={setP} isOwner={isOwner} />
+
       {p.myStatus && (
         <div className="panel">
           <h2>Who's in</h2>
@@ -92,7 +96,10 @@ export default function PlanView({ initial, me, code, activity }: { initial: Gro
                   : <span style={{ width: 40, flexShrink: 0 }} />}
               </div>
             ))}
-            {<button className="btn sm" style={{ marginTop: 8 }} onClick={() => setSending(true)}>Send this plan in a message</button>}
+            <div className="row" style={{ marginTop: 8 }}>
+              {p.myStatus !== "out" && p.members.length > 1 && <button className="btn primary sm" onClick={() => run(async () => { const c = await call<{ url: string }>("/api/messages/plan", { planId: p.id }); router.push(c.url); })}><Icon name="chat" size={16} /> Group chat</button>}
+              <button className="btn sm" onClick={() => setSending(true)}>Send this plan in a message</button>
+            </div>
             <p className="muted small" style={{ margin: "10px 0 0" }}>Meeting someone for the first time? Pick a public place and tell a friend. <Link href="/guidelines" className="linkish">Safety tips</Link></p>
           </div>
         </div>

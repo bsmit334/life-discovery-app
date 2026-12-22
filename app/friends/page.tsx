@@ -36,10 +36,10 @@ export default async function Page() {
 
         <div className="row between">
           <h2 className="section-title" style={{ margin: 0 }}>Plans</h2>
-          {plans.available && <NewPlan />}
+          {plans.available && <span className="row"><Link href="/plan/new" className="btn primary sm">Plan a night out</Link><NewPlan /></span>}
         </div>
         {upcoming.length === 0 ? (
-          <p className="muted">No plans yet. Open any idea and tap <b>Invite friends</b>, or start one here.</p>
+          <p className="muted">No plans yet. Open any idea and tap <b>Invite friends</b>, or plan a whole night here.</p>
         ) : (
           <div className="card-list">
             {upcoming.map((p) => (
