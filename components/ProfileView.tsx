@@ -8,6 +8,8 @@ import Avatar from "./Avatar";
 import Icon from "./Icon";
 import { filterCss, objectPosition, slidesOf } from "@/lib/postMedia";
 import type { SharedTile } from "@/lib/sharing";
+import type { SharedBoard } from "@/lib/boards";
+import SharedBoardView from "./board/SharedBoardView";
 import Img from "./Img";
 import { REPORT_KINDS } from "@/lib/reportKinds";
 
@@ -16,9 +18,9 @@ const STATE = { curious: "Curious", want_to_try: "Want to try", planning: "Plann
 type Stats = { posts: number; followers: number; following: number };
 
 /** Instagram-style profile: header with counts, bio and buttons, then a 3-column grid. */
-export default function ProfileView({ profile, stats, isMe, isFollowing, posts, tab, board = null, boardVisibility, plans = [], blockedByMe = false, links = [], disclosure = [], guest }: {
+export default function ProfileView({ profile, stats, isMe, isFollowing, posts, tab, board = null, boardVisibility, otherBoards = [], openBoard, plans = [], blockedByMe = false, links = [], disclosure = [], guest }: {
   profile: Profile; stats: Stats; isMe: boolean; isFollowing: boolean; posts: PostView[]; tab: Tab;
-  board?: SharedTile[] | null; boardVisibility?: "private" | "friends" | "public"; plans?: { title: string; href: string; when: string }[]; blockedByMe?: boolean;
+  board?: SharedTile[] | null; boardVisibility?: "private" | "friends" | "public"; otherBoards?: SharedBoard[]; openBoard?: string; plans?: { title: string; href: string; when: string }[]; blockedByMe?: boolean;
   /** Link in bio (creator and business pages). */ links?: ProfileLink[]; disclosure?: string[];
   /** Not signed in: follow and message ask them to sign up, and follower lists stay closed. */ guest?: boolean;
 }) {
@@ -89,7 +91,7 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, posts, 
   const tabs: { id: Tab; icon: string; label: string }[] = [
     { id: "posts", icon: "grid", label: "Posts" },
     { id: "videos", icon: "reels", label: "Reels" },
-    ...(board ? [{ id: "board" as Tab, icon: "board", label: "Life Board" }] : []),
+    ...(board || otherBoards.length ? [{ id: "board" as Tab, icon: "board", label: "Life Board" }] : []),
     ...(guest ? [] : [{ id: "tagged" as Tab, icon: "user", label: "Tagged" }]),
     ...(isMe ? [{ id: "archive" as Tab, icon: "archive", label: "Archive" }] : []),
   ];
@@ -175,8 +177,15 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, posts, 
       </nav>
       {tab === "archive" && <p className="muted small center" style={{ margin: "10px 0" }}>Only you can see archived posts.</p>}
 
-      {tab === "board" && board ? (
+      {tab === "board" && (otherBoards.length > 0 && (!board || otherBoards.some((b) => b.id === openBoard))) ? (
         <>
+          {(board || otherBoards.length > 1) && <BoardTabs base={`/u/${profile.username}`} board={!!board} others={otherBoards} open={openBoard ?? otherBoards[0].id} />}
+          {isMe && <p className="muted small center" style={{ margin: "10px 0" }}>{(otherBoards.find((b) => b.id === openBoard) ?? otherBoards[0]).visibility === "public" ? "Everyone on Lively can see this board." : "Your friends can see this board."} Photos, titles and your words only. <Link href={`/board?b=${(otherBoards.find((b) => b.id === openBoard) ?? otherBoards[0]).id}`} className="linkish">Edit</Link></p>}
+          <SharedBoardView board={otherBoards.find((b) => b.id === openBoard) ?? otherBoards[0]} />
+        </>
+      ) : tab === "board" && board ? (
+        <>
+          {otherBoards.length > 0 && <BoardTabs base={`/u/${profile.username}`} board others={otherBoards} open={null} />}
           {isMe && (
             <p className="muted small center" style={{ margin: "10px 0" }}>
               {boardVisibility === "public" ? "Everyone can see this." : boardVisibility === "friends" ? "Your friends can see this." : "Only you can see this."} Titles and photos only, never your notes or goals.{" "}
@@ -283,5 +292,15 @@ export function AccountRow({ p, extra }: { p: Profile; extra?: React.ReactNode }
         <div className="muted small ellipsis">{p.name}{p.accountType === "business" ? " · Business" : p.accountType === "creator" ? " · Creator" : ""}{extra}</div>
       </div>
     </Link>
+  );
+}
+
+/** Pick which of someone's boards to look at. */
+function BoardTabs({ base, board, others, open }: { base: string; board: boolean; others: SharedBoard[]; open: string | null }) {
+  return (
+    <nav className="bswitch center-row" aria-label="Boards">
+      {board && <Link href={`${base}?tab=board`} className={`bswitch-chip ${!open ? "on" : ""}`}>Life Board</Link>}
+      {others.map((b) => <Link key={b.id} href={`${base}?tab=board&board=${b.id}`} className={`bswitch-chip ${open === b.id ? "on" : ""}`}>{b.name}</Link>)}
+    </nav>
   );
 }

@@ -338,6 +338,19 @@ create table if not exists board_styles (
   updated_at timestamptz not null default now()
 );
 alter table board_styles enable row level security;
+-- more Life Boards: your own extra boards, each with a name, a look and an audience (020)
+create table if not exists life_boards (
+  id text primary key,
+  user_id text not null references users(id) on delete cascade,
+  name text not null,
+  visibility text not null default 'private' check (visibility in ('private','friends','public')),
+  style jsonb not null default '{}',
+  item_ids jsonb not null default '[]',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists life_boards_user_idx on life_boards(user_id, created_at);
+alter table life_boards enable row level security;
 -- your own photos and videos on Journey entries (private to the user)
 create table if not exists journey_photos (
   id text primary key,

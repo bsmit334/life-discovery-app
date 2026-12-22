@@ -175,3 +175,10 @@ Add location, Paid partnership and the rights checkbox, and Share.
   still be downloaded by someone determined; trim is for presentation, not for hiding footage.
 - Filters have our own names (Bright, Warm, Golden, Forest, Mono...), not Instagram's.
 - Guardrails unchanged: rights confirmation required, Paid partnership label, report and takedown.
+
+## 22. Vision-board looks, your own words, and more than one board
+
+Brenden (Dec 22) wanted the Life Board to feel like a real vision board, with your own stuff on it, and separate boards such as a personal one and one the public can see. He picked "all of it" from the mockups.
+- Four one-tap looks (Vision collage, Scrapbook, Magazine cover, After dark) are presets of theme + layout + font, so people can still mix their own.
+- Your own words and photos are "cards" stored in the board's style JSON (no new table), max 60 per board, cleaned server-side.
+- Extra boards live in `life_boards` (migration 020). Your personal board is unchanged and keeps its own sharing setting (private by default). Extra boards are private when created. A board only lists ids of your own saves; visitors see titles, photos and your words, never notes, dates, goals or Journey. Private boards are never shown on profiles, and guests never see any board.

@@ -9,10 +9,11 @@ import { creatorDisclosure } from "@/lib/creatorEarn";
 import { boardForViewer, getBoardVisibility } from "@/lib/sharing";
 import { cityToday, nightLabel, visiblePlansOf } from "@/lib/going";
 import { taggedPosts } from "@/lib/interact";
+import { boardsForViewer } from "@/lib/boards";
 
 export const dynamic = "force-dynamic";
 
-type Props = { params: Promise<{ username: string }>; searchParams: Promise<{ tab?: string }> };
+type Props = { params: Promise<{ username: string }>; searchParams: Promise<{ tab?: string; board?: string }> };
 
 /** Creator and business pages are public, so a link in an Instagram or TikTok bio works for everyone.
  * Personal profiles stay visible to signed-in members only. */
@@ -40,14 +41,17 @@ export default async function Page({ params, searchParams }: Props) {
   if (!data) notFound();
   if (!u && !hasPublicPage(data.profile)) redirect(loginUrl(path));
   // Visitors who aren't signed in see posts and links only: boards and plans stay for members.
-  const [board, plans, vis] = u
+  const [board, plans, vis, others] = u
     ? await Promise.all([
       boardForViewer(data.profile.id, u.id),
       visiblePlansOf(data.profile.id, u.id),
       data.isMe ? getBoardVisibility(u.id) : Promise.resolve(null),
+      boardsForViewer(data.profile.id, u.id),
     ])
-    : [null, [], null];
-  const tab = sp.tab === "videos" ? "videos" : sp.tab === "archive" && data.isMe ? "archive" : sp.tab === "board" && board ? "board" : sp.tab === "tagged" && u ? "tagged" : "posts";
+    : [null, [], null, []];
+  // Your own private boards aren't on your profile: it shows what others can see.
+  const shownBoards = others.filter((b) => b.visibility !== "private");
+  const tab = sp.tab === "videos" ? "videos" : sp.tab === "archive" && data.isMe ? "archive" : sp.tab === "board" && (board || shownBoards.length) ? "board" : sp.tab === "tagged" && u ? "tagged" : "posts";
   if (tab === "posts") await recordPageVisit("profile", data.profile.id, data.profile.id, u?.id ?? null);
   const today = cityToday();
   const links = hasPublicPage(data.profile) ? data.profile.links ?? [] : [];
@@ -56,7 +60,7 @@ export default async function Page({ params, searchParams }: Props) {
     <main className="page">
       <Nav admin={u?.role === "admin"} name={u?.name} guest={!u} />
       <ProfileView {...data} tab={tab} posts={tab === "board" ? [] : tab === "tagged" ? await taggedPosts(data.profile.id, viewerId) : await profilePosts(data.profile.username, viewerId, tab)}
-        board={board} boardVisibility={vis?.visibility} plans={plans.map((p) => ({ ...p, when: nightLabel(p.night, today) }))}
+        board={board} boardVisibility={vis?.visibility} otherBoards={shownBoards} openBoard={sp.board} plans={plans.map((p) => ({ ...p, when: nightLabel(p.night, today) }))}
         links={links} disclosure={disclosure} guest={!u} />
     </main>
   );
