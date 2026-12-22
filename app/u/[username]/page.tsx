@@ -10,6 +10,7 @@ import { boardForViewer, getBoardVisibility } from "@/lib/sharing";
 import { cityToday, nightLabel, visiblePlansOf } from "@/lib/going";
 import { taggedPosts } from "@/lib/interact";
 import { boardsForViewer } from "@/lib/boards";
+import { officialPlacesOf } from "@/lib/business";
 
 export const dynamic = "force-dynamic";
 
@@ -59,7 +60,7 @@ export default async function Page({ params, searchParams }: Props) {
   return (
     <main className="page">
       <Nav admin={u?.role === "admin"} name={u?.name} guest={!u} />
-      <ProfileView {...data} tab={tab} posts={tab === "board" ? [] : tab === "tagged" ? await taggedPosts(data.profile.id, viewerId) : await profilePosts(data.profile.username, viewerId, tab)}
+      <ProfileView {...data} officialFor={await officialPlacesOf(data.profile.id)} tab={tab} posts={tab === "board" ? [] : tab === "tagged" ? await taggedPosts(data.profile.id, viewerId) : await profilePosts(data.profile.username, viewerId, tab)}
         board={board} boardVisibility={vis?.visibility} otherBoards={shownBoards} openBoard={sp.board} plans={plans.map((p) => ({ ...p, when: nightLabel(p.night, today) }))}
         links={links} disclosure={disclosure} guest={!u} />
     </main>

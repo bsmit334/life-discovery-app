@@ -224,3 +224,14 @@ Brenden asked for a full audit so the site is hard to sue over, with the fixes m
 - **Photo location data is removed on the phone** before upload, by redrawing the photo. Videos keep theirs, and the Privacy Policy says so.
 - **Not done, on purpose:** identity checks, automatic image scanning (both need paid services), and pinning the database's TLS
   certificate (the connection is encrypted, but the pooler's certificate isn't checked against a known one).
+
+## 28. Official accounts on locations (Dec 22, 2026, Brenden's request)
+A business can claim its location. Once approved, its account and posts show there, and its profile links back.
+- **Proof uses details Lively already had, never ones the claimant typed.** A code on the listing's own website, a code sent to an
+  email at that website's domain (needs an email provider), or a call to the business's public number. All free.
+- **An admin still approves every claim.** Approving without a passed check needs a note on how it was confirmed.
+- **Nothing counts when the claimant wrote the listing**, since its website and phone are theirs to choose. The admin sees a warning
+  when another member added it, and when several locations share one website.
+- **No ID or licence uploads.** They're easy to fake, and storing them is a privacy risk.
+- **It can be undone.** An admin can remove an official account, and a business can step down. Its deals come down with it.
+- Adding a place as a member no longer lets you post deals on it as the business.

@@ -8,7 +8,8 @@ import {
   listSharedBoards, removeSharedItem, respondToPlan, setKeen, updatePlan,
 } from "@/lib/friends";
 import { addDays, getReminderSettings, listNotifications, remindersFor, saveReminderSettings, unreadCount, markRead, weekendFor } from "@/lib/notifications";
-import { addDeal, adminClaims, adminReviewClaim, claimListing, claimableSearch, endDeal, listingStats, liveDeals, myListings } from "@/lib/business";
+import { adminClaims, adminDecide } from "@/lib/claimProof";
+import { addDeal, claimListing, claimableSearch, endDeal, listingStats, liveDeals, myListings } from "@/lib/business";
 import { createFirstCard, defaultLabel, deleteFirstCard, getFirstCard } from "@/lib/firsts";
 
 async function people() {
@@ -142,9 +143,10 @@ describe("business dashboard", () => {
     await expect(claimListing(a.id, { activityId: act.id, businessName: "X", contactEmail: "x@x.co" })).rejects.toThrow(/confirm/);
     const claim = await claimListing(a.id, { activityId: act.id, businessName: "Owner Co", contactEmail: "owner@owner.co", confirm: true });
     await expect(addDeal(a.id, act.id, { title: "Half price" })).rejects.toThrow(); // not approved yet
-    await expect(adminReviewClaim(a.id, claim.id, true)).rejects.toThrow(); // not an admin
+    await expect(adminDecide(a.id, claim.id, true, "me")).rejects.toThrow(); // not an admin
     expect((await adminClaims(admin.id))!.map((c) => c.id)).toEqual([claim.id]);
-    await adminReviewClaim(admin.id, claim.id, true);
+    await expect(adminDecide(admin.id, claim.id, true)).rejects.toThrow(/No check has passed/);
+    await adminDecide(admin.id, claim.id, true, "Met the owner in person");
     expect((await myListings(a.id)).map((x) => x.id)).toContain(act.id);
     expect((await listNotifications(a.id)).items[0].kind).toBe("claim");
     await expect(claimListing(b.id, { activityId: act.id, businessName: "Y", contactEmail: "y@y.co", confirm: true })).rejects.toThrow(/already managed/);

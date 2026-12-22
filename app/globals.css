@@ -2227,3 +2227,19 @@ button.linkish, .linkish.small { display: inline-block; min-height: 24px; paddin
 input[type="checkbox"], input[type="radio"] { width: 18px; height: 18px; padding: 0; margin: 0; flex: none; accent-color: var(--accent); }
 .tick { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 500; min-height: 32px; }
 h1, h2 { text-wrap: balance; }
+
+/* Official accounts: a business's verified account on its location, and the steps to prove a claim */
+.official { display: flex; align-items: center; gap: 12px; padding: 12px; margin: 4px 0 12px; border: 1px solid var(--soft-2); border-radius: var(--radius); color: inherit; }
+.official:hover { background: var(--soft); }
+.official-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.official-label { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; color: var(--good); }
+.official .btn { flex: none; }
+.official-for { color: var(--good); font-weight: 600; margin-top: 2px; }
+.official-for svg { vertical-align: -2px; }
+.official-for a { color: inherit; text-decoration: underline; }
+.proof-code { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; background: var(--soft); border-radius: var(--radius); padding: 10px 12px; }
+.proof-code > .small { flex-basis: 100%; }
+.proof-code code { flex: 1; min-width: 0; font-size: 13px; overflow-wrap: anywhere; }
+.proof-code .btn { background: #fff; }
+.proof-phone { font-size: 15px; letter-spacing: 1px; color: var(--ink); }
+.claim-checks { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
