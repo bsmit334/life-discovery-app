@@ -153,8 +153,9 @@ export default function Reels({ posts, meId }: { posts: PostView[]; meId: string
           post={menu}
           mine={menu.author.id === meId}
           onClose={() => setMenu(null)}
-          onDone={(m, removed) => {
+          onDone={(m, removed, patch) => {
             flash(m);
+            if (patch?.pinned !== undefined) setItems((xs) => xs.map((x) => (x.id === menu.id ? { ...x, pinned: patch.pinned } : x)));
             if (removed) setItems((xs) => xs.filter((x) => x.id !== menu.id));
           }}
         />
