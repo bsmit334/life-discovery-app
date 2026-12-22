@@ -4,8 +4,9 @@ import type { CSSProperties } from "react";
 import { useRouter } from "next/navigation";
 import { boardVars } from "../Board";
 import { CardFace, CoverLayout, ScrapbookLayout, VisionLayout, type Piece } from "./Looks";
+import { CollageLayout } from "./Collage";
 import { TileMedia, themeLabel, type Item } from "./media";
-import { weave } from "@/lib/boardTheme";
+import { isCollageLayout, weave } from "@/lib/boardTheme";
 import type { SharedBoard } from "@/lib/boards";
 
 export default function SharedBoardView({ board }: { board: SharedBoard }) {
@@ -32,6 +33,8 @@ export default function SharedBoardView({ board }: { board: SharedBoard }) {
       </div>
       {pieces.length === 0 ? (
         <p className="bnone">Nothing on this board yet.</p>
+      ) : isCollageLayout(s.layout) ? (
+        <CollageLayout layout={s.layout} pieces={pieces} photos={s.photos} shapes={s.shapes ?? {}} overlap={s.overlap ?? 1} onOpen={open} onCard={none} badge={badge} title={title} tagline={s.tagline} year={year} />
       ) : s.layout === "vision" ? (
         <VisionLayout pieces={pieces} photos={s.photos} onOpen={open} onCard={none} badge={badge} title={title} year={year} />
       ) : s.layout === "scrapbook" ? (

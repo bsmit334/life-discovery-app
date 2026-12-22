@@ -24,7 +24,33 @@ export const BOARD_LAYOUTS = {
   vision: { label: "Vision board", hint: "Packed photos with your words cut in, like a real vision board" },
   scrapbook: { label: "Scrapbook", hint: "Taped photos, captions and notes" },
   cover: { label: "Magazine", hint: "A cover story, with your sections inside" },
+  layered: { label: "Layered collage", hint: "Photos piled on top of each other, taped, tilted and cut into shapes" },
+  shapes: { label: "Shapes", hint: "Circles, arches, bursts and pills with bold colour behind" },
+  torn: { label: "Torn paper", hint: "Ripped edges, tape and cut-out letters" },
 } as const;
+
+/** The collage layouts that place photos in shapes and let them overlap. */
+export const COLLAGE_LAYOUTS = ["layered", "shapes", "torn"] as const;
+export const isCollageLayout = (l: string): l is (typeof COLLAGE_LAYOUTS)[number] => (COLLAGE_LAYOUTS as readonly string[]).includes(l);
+
+/** The shape a photo is cut into on a collage layout. */
+export const BOARD_SHAPES = {
+  rect: "Square edge",
+  round: "Rounded",
+  circle: "Circle",
+  arch: "Arch",
+  pill: "Pill",
+  blob: "Pebble",
+  burst: "Burst",
+  torn: "Torn",
+  polaroid: "Polaroid",
+  stamp: "Stamp",
+} as const;
+export type ShapeId = keyof typeof BOARD_SHAPES;
+
+/** How much the collage pieces pile up. */
+export const OVERLAP_LEVELS = { 0: "Tidy", 1: "Layered", 2: "Wild" } as const;
+export type OverlapLevel = 0 | 1 | 2;
 export type BoardLayoutId = keyof typeof BOARD_LAYOUTS;
 
 /** One-tap looks: a theme, layout and font that belong together. You can still change any part. */
@@ -33,6 +59,9 @@ export const BOARD_LOOKS = {
   scrapbook: { label: "Scrapbook", hint: "Polaroids, tape and handwriting", theme: "linen", layout: "scrapbook", font: "serif" },
   cover: { label: "Magazine cover", hint: "Your year as a cover story", theme: "noir", layout: "cover", font: "serif" },
   afterdark: { label: "After dark", hint: "Dark, bold and glowing", theme: "afterdark", layout: "collage", font: "clean" },
+  cutpaste: { label: "Cut and paste", hint: "Piled-up photos, tape and tilts", theme: "linen", layout: "layered", font: "serif" },
+  bold: { label: "Bold shapes", hint: "Circles and arches on colour", theme: "lively", layout: "shapes", font: "clean" },
+  ripped: { label: "Torn paper", hint: "Ripped photos and cut-out letters", theme: "studio", layout: "torn", font: "serif" },
 } as const satisfies Record<string, { label: string; hint: string; theme: BoardThemeId; layout: BoardLayoutId; font: string }>;
 export type BoardLookId = keyof typeof BOARD_LOOKS;
 
@@ -121,9 +150,13 @@ export interface BoardStyle {
   sections: BoardSection[];
   /** Your own words and photos on the board. */
   cards: BoardCard[];
+  /** The shape you picked for an item on the collage layouts. Missing follows the layout. */
+  shapes: Record<string, ShapeId>;
+  /** How much the collage layouts pile up. */
+  overlap: OverlapLevel;
 }
 
-export const DEFAULT_STYLE: BoardStyle = { title: "", tagline: "", theme: "lively", layout: "collage", coverId: null, order: [], sizes: {}, photos: {}, font: "clean", bgColor: null, bgPhoto: null, free: {}, sections: [], cards: [] };
+export const DEFAULT_STYLE: BoardStyle = { title: "", tagline: "", theme: "lively", layout: "collage", coverId: null, order: [], sizes: {}, photos: {}, font: "clean", bgColor: null, bgPhoto: null, free: {}, sections: [], cards: [], shapes: {}, overlap: 1 };
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 /** Freeform positions are per view: an item id, or "section.itemId" for a section's own arrangement. */
@@ -147,7 +180,12 @@ export function cleanPhotoUrl(v: unknown): string | null {
 export function cleanStyle(input: unknown, base: BoardStyle = DEFAULT_STYLE): BoardStyle {
   const i = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
   const has = (k: string) => Object.prototype.hasOwnProperty.call(i, k);
-  const out: BoardStyle = { ...DEFAULT_STYLE, ...base, order: [...base.order], sizes: { ...base.sizes }, photos: { ...base.photos }, free: { ...(base.free ?? {}) }, sections: [...(base.sections ?? [])], cards: [...(base.cards ?? [])] };
+  const out: BoardStyle = { ...DEFAULT_STYLE, ...base, order: [...base.order], sizes: { ...base.sizes }, photos: { ...base.photos }, free: { ...(base.free ?? {}) }, sections: [...(base.sections ?? [])], cards: [...(base.cards ?? [])], shapes: { ...(base.shapes ?? {}) }, overlap: base.overlap ?? 1 };
+  if (has("shapes") && i.shapes && typeof i.shapes === "object") {
+    out.shapes = {};
+    for (const [k, v] of Object.entries(i.shapes as Record<string, unknown>).slice(0, 2000)) if (ID.test(k) && typeof v === "string" && v in BOARD_SHAPES) out.shapes[k] = v as ShapeId;
+  }
+  if (has("overlap") && (i.overlap === 0 || i.overlap === 1 || i.overlap === 2)) out.overlap = i.overlap;
   if (has("title")) out.title = str(i.title, 60);
   if (has("tagline")) out.tagline = str(i.tagline, 140);
   if (has("theme") && typeof i.theme === "string" && i.theme in BOARD_THEMES) out.theme = i.theme as BoardThemeId;

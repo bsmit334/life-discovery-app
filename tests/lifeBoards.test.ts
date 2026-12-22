@@ -102,3 +102,14 @@ describe("more than one board", () => {
     expect((await listBoards(a.id)).boards).toHaveLength(0);
   });
 });
+
+describe("collage layouts", () => {
+  it("keeps known shapes and overlap, drops the rest", async () => {
+    const { cleanStyle } = await import("@/lib/boardTheme");
+    const s = cleanStyle({ layout: "torn", overlap: 2, shapes: { brd_1: "circle", brd_2: "hexagon", "bad id!": "arch" } });
+    expect(s.layout).toBe("torn");
+    expect(s.overlap).toBe(2);
+    expect(s.shapes).toEqual({ brd_1: "circle" });
+    expect(cleanStyle({ overlap: 7 }).overlap).toBe(1);
+  });
+});
