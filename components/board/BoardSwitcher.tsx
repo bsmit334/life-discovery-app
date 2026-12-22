@@ -86,8 +86,8 @@ export default function BoardSwitcher({ boards, current }: { boards: { id: strin
             {t && <div className="bt-top"><img src={t.photo} alt="" referrerPolicy="no-referrer" /><div><h2>{t.label} board</h2><p>Comes with {t.sections.map((s) => s.name).join(", ")}. Rename, move or delete any of it.</p></div></div>}
             {!t && <p className="muted small" style={{ margin: 0 }}>A separate board with its own look. Fill it from things you've saved, plus your own words and photos. You can invite friends to add to it with you.</p>}
             <div className="field">
-              <label htmlFor="nb-name">Name</label>
-              <input id="nb-name" value={name} maxLength={60} placeholder="e.g. Summer 2027" onChange={(e) => setName(e.target.value)} />
+              <label htmlFor="nb-name">{type === "goal" ? "What's the goal?" : "Name"}</label>
+              <input id="nb-name" value={name} maxLength={60} placeholder={type === "goal" ? "e.g. Become an electrician" : "e.g. Summer 2027"} onChange={(e) => setName(e.target.value)} />
               {!t && <div className="pills" style={{ marginTop: 6 }}>{IDEAS.map((x) => <button key={x} className="pill" onClick={() => setName(x)}>{x}</button>)}</div>}
             </div>
             {t?.ask === "date" && <div className="field"><label htmlFor="nb-day">Your anniversary (optional)</label><input id="nb-day" type="date" max={cityToday()} value={day} onChange={(e) => setDay(e.target.value)} /><p className="muted small" style={{ margin: "6px 0 0" }}>Puts a countdown to the next one on the board.</p></div>}

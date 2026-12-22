@@ -19,7 +19,7 @@ import { AddPhotos, CompareView, PhotoView, photoDate } from "./board/Album";
 import { cityToday } from "@/lib/dates";
 import { albums, comparesPhotos, photoDay, photoSrc, thenAndNow, type AlbumPhoto } from "@/lib/albums";
 import { pieceTitle } from "./board/PlanFace";
-import { PIECE_KINDS, type Piece as PlanPiece, type PieceKind } from "@/lib/boardPieces";
+import { isVideo, PIECE_KINDS, type Piece as PlanPiece, type PieceKind } from "@/lib/boardPieces";
 import PlanIt, { niceDay } from "./board/PlanIt";
 import { boardVars, themeVars } from "./board/vars";
 import { TileMedia, photoOf, themeLabel, openHref, fmtDate, countdown, daysUntil, tilt, type Item, sheetSize, spokenTitle } from "./board/media";
@@ -1072,7 +1072,7 @@ export default function Board({
         <div className="modal-back" onClick={() => setViewing(null)}>
           <div className={`modal plan-view ${viewed.kind === "flow" ? "wide" : ""}`} role="dialog" aria-modal="true" aria-label={pieceTitle(viewed)} onClick={(e) => e.stopPropagation()} style={vars}>
             <div className="row between" style={{ flexWrap: "nowrap", marginBottom: 12 }}>
-              <h2 className="bh2" style={{ margin: 0 }}>{PIECE_KINDS[viewed.kind].label}</h2>
+              <h2 className="bh2" style={{ margin: 0 }}>{viewed.kind === "link" && isVideo(viewed.data.url) ? "Video" : PIECE_KINDS[viewed.kind].label}</h2>
               <button className="icon-btn" aria-label="Close" onClick={() => setViewing(null)}><Icon name="x" size={18} /></button>
             </div>
             <Pieces api={plan} only={viewed.id} section={viewed.section} label="" items={[...allItems, ...initialOthers]} sectionItems={scopeItems}

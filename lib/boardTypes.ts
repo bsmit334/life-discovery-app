@@ -42,11 +42,11 @@ export const BOARD_TYPES = {
       { key: "our place", name: "Our place", cover: PICS.room },
       { key: "memories", name: "Our photos", cover: PICS.prints, layout: "layered", photos: true },
     ],
-    pieces: [list("Dates we want to go on", ["Cook something new together", "A day trip somewhere close", "Phones-off night"])],
+    pieces: [list("Dates we want to go on", ["Cook something new", "A day trip nearby", "Phones-off night"])],
   },
   friends: {
     label: "Friends", hint: "One board for the whole group to add to", photo: PICS.friends, name: () => "The group", together: true,
-    look: { theme: "lively", layout: "shapes", font: "clean", tagline: "Everything we keep saying we'll do" },
+    look: { theme: "lively", layout: "shapes", font: "clean", tagline: "What we're doing next" },
     sections: [
       { key: "nightlife", name: "Nights out", cover: SECTION_PHOTOS.nightlife },
       { key: "travel", name: "Group trips", cover: PICS.hike },
@@ -68,7 +68,7 @@ export const BOARD_TYPES = {
   },
   trip: {
     label: "Trip", hint: "Bookings, budget, packing list and places to go", photo: PICS.packing, name: (y) => `Trip ${y + 1}`, together: false,
-    look: { theme: "linen", layout: "layered", font: "serif", tagline: "" },
+    look: { theme: "linen", layout: "layered", font: "serif", tagline: "Booked, packed, gone" },
     sections: [
       { key: "travel", name: "Things to do", cover: PICS.beach },
       { key: "food", name: "Places to eat", cover: SECTION_PHOTOS.food },
@@ -78,7 +78,7 @@ export const BOARD_TYPES = {
   },
   home: {
     label: "Home", hint: "Groceries, chores and bills with roommates or family", photo: PICS.room, name: () => "Our place", together: true,
-    look: { theme: "sage", layout: "layered", font: "clean", tagline: "" },
+    look: { theme: "sage", layout: "layered", font: "clean", tagline: "Who's doing what" },
     sections: [
       { key: "home ideas", name: "Ideas for the place", cover: PICS.room },
       { key: "food", name: "Meals", cover: PICS.bowl },
@@ -86,8 +86,8 @@ export const BOARD_TYPES = {
     pieces: [list("Groceries", ["Milk", "Eggs", "Coffee"]), list("Chores", ["Dishes", "Garbage and recycling", "Bathroom"]), costs("Monthly bills", ["Rent", "Hydro", "Internet"])],
   },
   goal: {
-    label: "Big goal", hint: "Your goal at the top and every step under it", photo: PICS.list, name: (y) => `${y + 1} goal`, together: false,
-    look: { theme: "studio", layout: "layered", font: "serif", tagline: "" },
+    label: "Big goal", hint: "Your goal at the top and every step under it", photo: PICS.list, name: () => "", together: false,
+    look: { theme: "studio", layout: "layered", font: "serif", tagline: "One step at a time" },
     sections: [{ key: "learning", name: "Things to learn", cover: SECTION_PHOTOS.learning }],
     pieces: [{ kind: "flow", data: FLOW_TEMPLATES.goal.flow as unknown as Record<string, unknown> }],
   },
