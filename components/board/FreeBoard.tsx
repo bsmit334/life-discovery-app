@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Icon from "../Icon";
-import { tilt, type Item } from "./media";
+import { sheetSize, spokenTitle, tilt, type Item } from "./media";
 import type { FreePos } from "@/lib/boardTheme";
 
 const ASPECT = 1.25; // tile height = width x 1.25 (photo plus caption)
@@ -89,8 +89,8 @@ export default function FreeBoard({
       {all.map(({ i, p }) => {
         const style = { left: `${p.x}%`, top: `${(p.y * width) / 100}px`, width: `${p.w}%`, transform: `rotate(${p.r}deg)`, zIndex: drag.current?.id === i.id ? 99999 : p.z + 1 };
         return (
-          <div key={i.id} className={`ftile ${i.piece ? "is-piece" : ""}`} data-piece={i.piece ? i.id : undefined} data-piece-drag={arranging ? "" : undefined} style={style} onPointerDown={(e) => start(e, i.id, "move", p)}>
-            <button className="ftile-card" onClick={() => !arranging && onOpen(i)} aria-label={i.title} tabIndex={arranging ? -1 : 0}>
+          <div key={i.id} className={`ftile ${sheetSize(i) ? "is-piece" : ""} ${i.own ? "is-own" : ""}`} data-piece={i.piece || i.own ? i.id : undefined} data-piece-drag={arranging ? "" : undefined} style={style} onPointerDown={(e) => start(e, i.id, "move", p)}>
+            <button className="ftile-card" onClick={() => !arranging && onOpen(i)} aria-label={spokenTitle(i)} tabIndex={arranging ? -1 : 0}>
               <div className="ftile-media">{media(i)}</div>
               {caption(i)}
             </button>

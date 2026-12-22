@@ -200,6 +200,7 @@ export async function updateBoard(userId: string, id: string, input: Record<stri
 export async function deleteBoard(userId: string, id: string): Promise<{ ok: true }> {
   await mine(userId, id);
   await (await import("./boardBlocks")).bringPiecesHome(id);
+  await (await import("./boardPhotos")).bringPhotosHome(id);
   await (await db()).query("delete from life_boards where id = $1 and user_id = $2", [id, userId]);
   return { ok: true };
 }
@@ -233,6 +234,7 @@ export async function foldBoard(userId: string, id: string): Promise<{ section: 
   } catch (e) {
     if (!missingTable(e)) throw e;
   }
+  await (await import("./boardPhotos")).foldPhotos(userId, id, key, [...keep]);
   await deleteBoard(userId, id);
   return { section: key };
 }
@@ -279,6 +281,7 @@ export async function removeEditor(userId: string, boardId: string, editorId: un
   const d = await db();
   await d.query("delete from life_board_members where board_id = $1 and user_id = $2", [boardId, who]);
   await (await import("./boardBlocks")).bringPiecesHome(boardId, who);
+  await (await import("./boardPhotos")).bringPhotosHome(boardId, who);
   const theirs = await ownedIds(who);
   await d.query("update life_boards set item_ids = $2::jsonb where id = $1", [boardId, JSON.stringify(b.itemIds.filter((x) => !theirs.has(x)))]);
   return { ok: true };
