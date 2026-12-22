@@ -73,11 +73,21 @@ export function VisionLayout({ pieces, photos, onOpen, onCard, badge, title, yea
     }
     const [c, r] = VISION_SPANS[n++ % VISION_SPANS.length];
     const i = p.item;
+    // Your own ideas with no photo become a word card, so the collage stays photos and words.
+    if (!photoOf(i, photos) && i.cover?.kind !== "video") {
+      cells.push(
+        <button key={p.id} className={`vb-cell vb-text ${n % 2 ? "" : "alt"}`} style={{ gridColumn: `span ${Math.max(2, c)}`, gridRow: "span 2" }} onClick={() => onOpen(i)} aria-label={i.title}>
+          {badge(i)}
+          <b>{i.title}</b>
+        </button>,
+      );
+      return;
+    }
     cells.push(
       <button key={p.id} className="vb-cell vb-photo" style={{ gridColumn: `span ${c}`, gridRow: `span ${r}` }} onClick={() => onOpen(i)} aria-label={i.title}>
         <TileMedia i={i} photos={photos} large={c * r >= 8} />
         {badge(i)}
-        <span className={`vb-cut ${n % 2 ? "light" : "dark"} ${n % 3 === 0 ? "serif" : ""}`}>{i.title}</span>
+        <span className={`vb-cut ${n % 2 ? "light" : "dark"} ${n % 3 === 0 ? "serif" : ""} ${c >= 3 ? "wide" : ""}`}>{i.title}</span>
       </button>,
     );
   });

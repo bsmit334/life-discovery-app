@@ -361,7 +361,7 @@ export default function Board({
   }
 
   function cardTile(c: BoardCard) {
-    const size: TileSize = style.sizes[c.id] ?? (c.kind === "photo" ? "t" : c.kind === "label" ? "w" : c.text.length > 60 ? "w" : "s");
+    const size: TileSize = style.sizes[c.id] ?? (c.kind === "photo" ? "t" : c.text.length > 60 ? "w" : "s");
     const rot = view.layout === "pinned" ? ({ "--tilt": `${tilt(c.id)}deg` } as CSSProperties) : undefined;
     if (!arranging) {
       return (
