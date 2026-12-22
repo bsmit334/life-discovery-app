@@ -530,25 +530,27 @@ export async function mySubmissions(userId: string): Promise<Activity[]> {
 
 // ---------- admin curation ----------
 
-/** Admin content list: the newest listings, or a search. There are ~10,000, so never send them all. */
-export async function adminFindActivities(adminId: string, q: string): Promise<Activity[]> {
+const ADMIN_PAGE = 60;
+
+/** One screenful of listings for the admin table. Sending all 11,000 made the page 26 MB. */
+export async function adminFindActivities(adminId: string, q = "") {
   const d = await db();
   await requireAdmin(d, adminId);
-  const words = q.toLowerCase().split(/\s+/).filter(Boolean).slice(0, 6).map((w) => `%${w.replace(/[\\%_]/g, "\\$&")}%`);
-  const where = words.map((_, i) => `lower(id || ' ' || title || ' ' || category || ' ' || tags::text) like $${i + 1}`).join(" and ") || "true";
-  return (await d.query(`select * from activities where ${where} order by created_at desc, id limit 50`, words)).map(toActivity);
+  const like = `%${q.trim().toLowerCase().replace(/[\\%_]/g, (c) => "\\" + c)}%`;
+  const where = "lower(title || ' ' || category || ' ' || tags::text) like $1";
+  const [{ n }] = await d.query(`select count(*)::int n from activities where ${where}`, [like]);
+  const rows = await d.query(`select * from activities where ${where} order by created_at desc, id limit ${ADMIN_PAGE}`, [like]);
+  return { total: Number(n), activities: rows.map(toActivity) };
 }
 
 export async function adminOverview(adminId: string) {
   const d = await db();
   await requireAdmin(d, adminId);
-  const reports = await d.query("select r.*, a.title from reports r left join activities a on a.id = r.activity_id where r.status = 'open' order by r.created_at desc");
+  const reports = await d.query("select r.*, a.title as activity_title from reports r left join activities a on a.id = r.activity_id where r.status = 'open' order by r.created_at desc");
   return {
     pending: (await d.query("select * from activities where status = 'pending' order by created_at desc")).map(toActivity),
-    activities: await adminFindActivities(adminId, ""),
-    total: (await d.query("select count(*)::int as n from activities"))[0].n as number,
-    reports: reports.map(toReport),
-    titles: Object.fromEntries(reports.map((r) => [r.activity_id, r.title ?? r.activity_id])) as Record<string, string>,
+    ...(await adminFindActivities(adminId)),
+    reports: reports.map((r) => ({ ...toReport(r), title: String(r.activity_title ?? r.activity_id) })),
     stats: await metrics(d),
   };
 }

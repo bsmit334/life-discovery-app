@@ -10,7 +10,7 @@ export default function GuideCards({ items, meta }: { items: Activity[]; meta?: 
           <span className="trip-photo" style={{ backgroundImage: `url(${a.media.url})` }} />
           <span className="trip-body">
             <span className="muted small">{meta ? meta(a) : a.timeText}</span>
-            <h3>{a.title}</h3>
+            <h2>{a.title}</h2>
             <p className="small">{a.summary}</p>
           </span>
         </Link>

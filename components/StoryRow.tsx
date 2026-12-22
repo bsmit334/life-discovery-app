@@ -16,15 +16,20 @@ export const SECTIONS = [
 
 export const SECTION_PATHS = SECTIONS.map((s) => s.href);
 
-export default function StoryRow({ current }: { current?: string }) {
+/** Just the circles, for a row that already has something else in it (Home puts "Your story" first). */
+export function SectionCircles({ current }: { current?: string }) {
   return (
-    <nav className="stories" aria-label="Sections">
+    <>
       {SECTIONS.map((s) => (
         <Link key={s.href} href={s.href} className={`story ${current === s.href ? "on" : ""}`} aria-current={current === s.href ? "page" : undefined}>
           <span className="story-ring"><img src={unsplash(s.photo, 160, 1)} alt="" loading="lazy" /></span>
           <span className="story-label">{s.label}</span>
         </Link>
       ))}
-    </nav>
+    </>
   );
+}
+
+export default function StoryRow({ current }: { current?: string }) {
+  return <nav className="stories" aria-label="Sections"><SectionCircles current={current} /></nav>;
 }

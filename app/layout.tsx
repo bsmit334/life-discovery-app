@@ -1,6 +1,7 @@
 import "./globals.css";
 import type { Metadata, Viewport } from "next";
 import PwaSetup from "@/components/PwaSetup";
+import PageChrome from "@/components/PageChrome";
 import InstallTip from "@/components/InstallTip";
 import { siteUrl } from "@/lib/siteUrl";
 
@@ -36,6 +37,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en">
       <body>
+        <PageChrome />
         {children}
         <InstallTip />
         <PwaSetup />

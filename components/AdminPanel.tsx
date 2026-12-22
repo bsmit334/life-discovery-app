@@ -1,12 +1,12 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { call } from "@/lib/client";
 import { CATEGORY_LABELS, type Activity, type Report } from "@/lib/types";
 
 type UserReport = { id: string; kind: string; reason: string; username: string; name: string; reporter: string };
 type PostReport = { id: string; reason: string; kind?: string; postId: string; mediaUrl: string; mediaKind: string; caption: string; status: string; username: string };
 
-export default function AdminPanel({ initial }: { initial: { pending: Activity[]; activities: Activity[]; total: number; titles: Record<string, string>; reports: Report[]; stats: Record<string, number>; postReports: PostReport[]; userReports?: UserReport[]; suspended?: { username: string; name: string }[] } }) {
+export default function AdminPanel({ initial }: { initial: { pending: Activity[]; activities: Activity[]; total: number; reports: (Report & { title: string })[]; stats: Record<string, number>; postReports: PostReport[]; userReports?: UserReport[]; suspended?: { username: string; name: string }[] } }) {
   const [data, setData] = useState(initial);
   const [q, setQ] = useState("");
 
@@ -39,13 +39,19 @@ export default function AdminPanel({ initial }: { initial: { pending: Activity[]
       suspended: on ? [{ username, name }, ...(d.suspended ?? [])] : (d.suspended ?? []).filter((x) => x.username !== username),
     }));
   }
-  async function search(e: React.FormEvent) {
-    e.preventDefault();
-    const activities = await call<Activity[]>(`/api/admin/activity?q=${encodeURIComponent(q)}`, undefined, "GET");
-    setData((d) => ({ ...d, activities }));
-  }
-  const title = (id: string) => data.titles[id] ?? id;
   const s = data.stats;
+  // Search runs on the server, a moment after you stop typing.
+  const searched = useRef(false);
+  useEffect(() => {
+    if (!q && !searched.current) return;
+    searched.current = true;
+    let stale = false;
+    const t = setTimeout(async () => {
+      const r = await call<{ activities: Activity[]; total: number }>(`/api/admin/activity?q=${encodeURIComponent(q)}`, undefined, "GET").catch(() => null);
+      if (r && !stale) setData((d) => ({ ...d, ...r }));
+    }, 300);
+    return () => { stale = true; clearTimeout(t); };
+  }, [q]);
 
   return (
     <div className="stack">
@@ -83,7 +89,7 @@ export default function AdminPanel({ initial }: { initial: { pending: Activity[]
         {data.reports.length === 0 && <p className="muted">No open reports.</p>}
         {data.reports.map((r) => (
           <div key={r.id} className="row between" style={{ padding: "8px 0", borderBottom: "1px solid var(--line)" }}>
-            <div><b>{title(r.activityId)}</b><div className="muted small">{r.reason || "(no reason given)"}</div></div>
+            <div><b>{r.title}</b><div className="muted small">{r.reason || "(no reason given)"}</div></div>
             <div className="row">
               <button className="btn danger sm" onClick={() => resolve(r.id, true)}>Hide content</button>
               <button className="btn sm" onClick={() => resolve(r.id, false)}>Dismiss</button>
@@ -134,10 +140,9 @@ export default function AdminPanel({ initial }: { initial: { pending: Activity[]
       </div>
 
       <div className="panel">
-        <div className="row between"><h2>All content ({data.total})</h2><form className="row" style={{ flexWrap: "nowrap" }} onSubmit={search}><input style={{ maxWidth: 220 }} placeholder="Search by title, tag or id" aria-label="Search content" value={q} onChange={(e) => setQ(e.target.value)} /><button className="btn sm">Search</button></form></div>
-        <p className="muted small" style={{ margin: "4px 0 0" }}>Shows up to 50 at a time, newest first.</p>
+        <div className="row between"><h2>All content ({data.total.toLocaleString("en-CA")})</h2><input style={{ maxWidth: 220 }} type="search" aria-label="Search all content" placeholder="Search…" value={q} onChange={(e) => setQ(e.target.value)} /></div>
         <table>
-          <thead><tr><th>Title</th><th>Category</th><th>Status</th><th>Tags · quality</th><th></th></tr></thead>
+          <thead><tr><th>Title</th><th>Category</th><th>Status</th><th>Tags · quality</th><th><span className="sr-only">Action</span></th></tr></thead>
           <tbody>
             {data.activities.map((a) => (
               <tr key={a.id}>
@@ -154,6 +159,7 @@ export default function AdminPanel({ initial }: { initial: { pending: Activity[]
             ))}
           </tbody>
         </table>
+        {data.total > data.activities.length && <p className="muted small" style={{ marginTop: 10 }}>Showing {data.activities.length} of {data.total.toLocaleString("en-CA")}. Search to find a specific one.</p>}
       </div>
     </div>
   );
@@ -164,8 +170,8 @@ function MetaEditor({ a, onSave, compact }: { a: Activity; onSave: (id: string, 
   const [q, setQ] = useState(String(a.quality));
   return (
     <div className="row" style={{ flexWrap: compact ? "nowrap" : "wrap" }}>
-      <input value={tags} onChange={(e) => setTags(e.target.value)} placeholder="tags, comma separated" style={{ padding: "6px 10px", fontSize: 12, minWidth: 140, borderRadius: 10 }} />
-      <input value={q} onChange={(e) => setQ(e.target.value)} type="number" min={0} max={1} step={0.1} style={{ padding: "6px 8px", fontSize: 12, width: 70, borderRadius: 10 }} title="Quality 0–1" />
+      <input value={tags} onChange={(e) => setTags(e.target.value)} aria-label={`Tags for ${a.title}`} placeholder="tags, comma separated" style={{ padding: "6px 10px", fontSize: 12, minWidth: 140, borderRadius: 10 }} />
+      <input value={q} onChange={(e) => setQ(e.target.value)} type="number" aria-label={`Quality of ${a.title}, 0 to 1`} min={0} max={1} step={0.1} style={{ padding: "6px 8px", fontSize: 12, width: 70, borderRadius: 10 }} title="Quality 0–1" />
       <button className="btn sm" onClick={() => onSave(a.id, tags, q)}>Save</button>
     </div>
   );

@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { prettyHours } from "@/lib/hours";
 import { useEffect, useMemo, useState } from "react";
 import { call } from "@/lib/client";
 import { fmtKm, km, locate } from "@/lib/geo";
@@ -105,7 +106,7 @@ export default function FoodGuide({ places, saved: savedIds, tried: triedIds, cu
       <div className="passport">
         <div>
           <b>Food passport</b>
-          <span className="muted small"> · {triedCuisines.size} of {cuisines.length} cuisines tried · {saved.size} spots saved</span>
+          <span className="muted small"> · {triedCuisines.size} of {cuisines.length} cuisines tried · {saved.size} {saved.size === 1 ? "spot" : "spots"} saved</span>
         </div>
         <div className="passport-stamps">
           {cuisines.map((c) => <span key={c.name} className={`pstamp ${triedCuisines.has(c.name) ? "on" : ""}`} title={c.name}>{triedCuisines.has(c.name) ? "✓" : ""}</span>)}
@@ -159,7 +160,7 @@ export default function FoodGuide({ places, saved: savedIds, tried: triedIds, cu
               <Link href={`/activity/${p.id}`}><b className="ellipsis">{p.name}</b></Link>
               <span className="muted small ellipsis">{p.kind} · {p.area}{d != null ? ` · ${fmtKm(d)}` : ""}</span>
               <span className="small ellipsis">{p.address}</span>
-              {p.hours && <span className="muted small ellipsis" title={p.hours}>{p.hours}</span>}
+              {p.hours && <span className="muted small ellipsis" title={prettyHours(p.hours)}>{prettyHours(p.hours)}</span>}
               <div className="eat-tags">
                 {!p.chain && <span className="chip mini">Local</span>}
                 {p.patio && <span className="chip mini">Patio</span>}
@@ -167,7 +168,7 @@ export default function FoodGuide({ places, saved: savedIds, tried: triedIds, cu
               </div>
               <div className="row" style={{ marginTop: 6 }}>
                 <button className={`btn sm ${saved.has(p.id) ? "dark" : "primary"}`} onClick={() => save(p)} disabled={saved.has(p.id)}>{saved.has(p.id) ? "Saved" : "Want to try"}</button>
-                {p.website ? <a className="btn sm" href={outHref(p.website, { src: "food" })} target="_blank" rel={outRel(p.website)}>Website ↗</a> : <a className="btn sm" href={outHref(mapsSearch(p), { src: "food" })} target="_blank" rel={outRel(mapsSearch(p))}>Menu & reviews ↗</a>}
+                {p.website ? <a className="btn sm" href={outHref(p.website, { src: "food" })} target="_blank" rel={outRel(p.website)}>Website ↗︎</a> : <a className="btn sm" href={outHref(mapsSearch(p), { src: "food" })} target="_blank" rel={outRel(mapsSearch(p))}>Menu & reviews ↗︎</a>}
                 <Link className="btn sm" href={`/map?place=${p.id}`} aria-label="Show on map">Map</Link>
               </div>
             </div>
@@ -179,7 +180,7 @@ export default function FoodGuide({ places, saved: savedIds, tried: triedIds, cu
       <p className="muted small center" style={{ margin: "24px 8px" }}>
         Places come from OpenStreetMap (© OpenStreetMap contributors). Photos show the type of food, not the restaurant. Missing a spot? It may not be on the map yet; businesses can add themselves on the <Link href="/business" className="linkish">For businesses</Link> page.
       </p>
-      {toast && <div className="toast">{toast}</div>}
+      {toast && <div className="toast" role="status">{toast}</div>}
     </>
   );
 }

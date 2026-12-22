@@ -15,7 +15,7 @@ export default function StarterKit({ item, src }: { item: { title: string; tags?
     <div className="referral-links">
       <span className="quick-label">{kit.title}</span>
       <div className="row">
-        {links.map((l) => <a key={l.url} className="quick-chip" href={outHref(l.url, { src })} target="_blank" rel="sponsored noopener noreferrer">{l.label} ↗</a>)}
+        {links.map((l) => <a key={l.url} className="quick-chip" href={outHref(l.url, { src })} target="_blank" rel="sponsored noopener noreferrer">{l.label} ↗︎</a>)}
       </div>
       <p className="muted small" style={{ margin: 0 }}>{DISCLOSURE}{links.some((l) => l.program === "amazon") ? ` ${AMAZON_DISCLOSURE}` : ""}</p>
     </div>

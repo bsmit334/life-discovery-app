@@ -15,7 +15,7 @@ import ShareLinkPanel from "@/components/ShareLinkPanel";
 import { myShareLink } from "@/lib/growth";
 import { listBoards, othersOnBoard } from "@/lib/boards";
 import { getBoardVisibility } from "@/lib/sharing";
-import BoardSwitcher from "@/components/board/BoardSwitcher";
+import BoardSwitcher, { ShareBoardPromo } from "@/components/board/BoardSwitcher";
 
 export const dynamic = "force-dynamic";
 
@@ -81,7 +81,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
         initialTab={current ? "board" : tab}
         journey={<Journey embedded reflections={journeyRows} photos={journey.photos} photosOn={journey.available && storageMode() !== "off"} />}
         starter={starter.length ? <BoardStarter recs={starter} have={items.length} welcome={sp.welcome === "1"} /> : undefined}
-        share={<ShareLinkPanel kind="board" token={shareLink?.token} title={`${u.name}'s Life Board`} />}
+        share={<div className="board-share"><ShareLinkPanel kind="board" token={shareLink?.token} title={`${u.name}'s Life Board`} />{other.available && other.boards.length === 0 && <ShareBoardPromo />}</div>}
         design={<LifeDesign initial={goals.goals} available={goals.available} areas={LIFE_AREAS.map((a) => ({ ...a }))} />}
       />
     </main>

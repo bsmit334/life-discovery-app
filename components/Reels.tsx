@@ -104,6 +104,7 @@ export default function Reels({ posts, meId }: { posts: PostView[]; meId: string
 
   return (
     <>
+      <h1 className="sr-only">Reels</h1>
       <div className="reels" ref={root}>
         {items.length === 0 && (
           <div className="reel" style={{ alignItems: "center", color: "#fff", textAlign: "center", padding: 24 }}>
@@ -158,7 +159,7 @@ export default function Reels({ posts, meId }: { posts: PostView[]; meId: string
           }}
         />
       )}
-      {toast && <div className="toast">{toast}</div>}
+      {toast && <div className="toast" role="status">{toast}</div>}
     </>
   );
 }

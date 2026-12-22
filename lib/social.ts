@@ -134,6 +134,21 @@ export async function searchAccounts(q: string, viewerId: string, limit = 20): P
   return rows.map((r) => ({ ...toProfile(r), followers: r.followers, isFollowing: !!r.is_following }));
 }
 
+/** Accounts to follow when your Following page is still empty: people and places that have posted something. */
+export async function suggestedAccounts(viewerId: string, limit = 8): Promise<Profile[]> {
+  const rows = await (await db()).query(
+    `select u.* from users u
+      where u.username is not null and u.role = 'user' and u.id <> $1
+        and exists (select 1 from posts p where p.user_id = u.id and p.status = 'published' and not p.archived)
+        and not exists (select 1 from follows f where f.follower_id = $1 and f.followee_id = u.id)
+        and not exists (select 1 from user_blocks b where (b.blocker_id = $1 and b.blocked_id = u.id) or (b.blocker_id = u.id and b.blocked_id = $1))
+      order by (select count(*) from follows f where f.followee_id = u.id) desc, u.username
+      limit $2`,
+    [viewerId, limit],
+  );
+  return rows.map(toProfile);
+}
+
 // ---------- follows ----------
 
 export async function setFollow(userId: string, username: string, follow: boolean) {

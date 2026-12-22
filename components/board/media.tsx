@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Activity, BoardItem } from "@/lib/types";
 import { CATEGORY_LABELS, type Category } from "@/lib/types";
+import { daysUntil } from "@/lib/dates";
 
 export type Item = BoardItem & { activity: Activity | null; cover?: { kind: "image" | "video"; url: string; href: string } | null;
   /** On a board you share with friends: the friend who added it (their save, not yours). */
@@ -50,12 +51,7 @@ export function fmtDate(iso: string, opts: Intl.DateTimeFormatOptions = { month:
   return d.toLocaleDateString(undefined, opts);
 }
 
-export function daysUntil(date: string) {
-  const t = new Date(`${date}T12:00:00`).getTime();
-  const today = new Date();
-  today.setHours(12, 0, 0, 0);
-  return Math.round((t - today.getTime()) / 86400000);
-}
+export { daysUntil };
 
 export function countdown(date: string) {
   const n = daysUntil(date);

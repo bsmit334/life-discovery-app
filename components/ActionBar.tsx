@@ -5,32 +5,19 @@ import { useRouter } from "next/navigation";
 import { call } from "@/lib/client";
 import { useFeedback } from "./useFeedback";
 import Icon from "./Icon";
+import ShareButton from "./ShareButton";
 import SendTo from "./messages/SendTo";
 
-/**
- * One Save button, the same as on the cards: it puts the idea on the Life Board ("Want to try").
- * "Not for me", "More like this" and "Report" sit underneath as small text buttons.
- * Every button says what happened, right where it was tapped.
- */
-export default function ActionBar({ activityId, onBoard }: { activityId: string; onBoard: boolean }) {
+/** Quiet text buttons under the details: tune the feed, or tell us something is wrong. */
+export function MinorActions({ activityId }: { activityId: string }) {
   const { done, act, flash, Toast } = useFeedback();
   const router = useRouter();
   const [reporting, setReporting] = useState(false);
   const [reason, setReason] = useState("");
   const [sent, setSent] = useState(false);
-  const [sending, setSending] = useState(false);
-  const d = done[activityId] ?? (onBoard ? "want_to_try" : undefined);
-  const saved = d === "want_to_try";
-
+  const d = done[activityId];
   return (
     <>
-      <div className="save-row">
-        <button className={`btn save-main ${saved ? "dark" : "primary"}`} disabled={saved} aria-pressed={saved} onClick={() => act(activityId, "want_to_try")}>
-          <Icon name={saved ? "bookmarked" : "bookmark"} size={18} /> {saved ? "Saved to your Life Board" : "Save to your Life Board"}
-        </button>
-        {saved && <Link href="/board" className="btn">View board</Link>}
-        <button className="btn" onClick={() => setSending(true)} aria-label="Send to a friend"><Icon name="share" size={18} /> Send</button>
-      </div>
       <div className="minor-actions">
         <button className={d === "interested" ? "on" : ""} disabled={d === "interested"} onClick={() => act(activityId, "interested")}>
           {d === "interested" ? "We'll show more like this" : "More like this"}
@@ -60,6 +47,33 @@ export default function ActionBar({ activityId, onBoard }: { activityId: string;
           </div>
         </div>
       )}
+      <Toast />
+    </>
+  );
+}
+
+/**
+ * One Save button, the same as on the cards: it puts the idea on the Life Board ("Want to try").
+ * It sits right under the summary, so nobody scrolls to find it.
+ * Every button says what happened, right where it was tapped.
+ */
+export default function ActionBar({ activityId, onBoard, guest, title }: { activityId: string; onBoard: boolean; guest?: boolean; title: string }) {
+  const { done, act, flash, Toast } = useFeedback();
+  const [sending, setSending] = useState(false);
+  const d = done[activityId] ?? (onBoard ? "want_to_try" : undefined);
+  const saved = d === "want_to_try";
+
+  return (
+    <>
+      <div className="save-row">
+        <button className={`btn save-main ${saved ? "dark" : "primary"}`} disabled={saved} aria-pressed={saved} onClick={() => act(activityId, "want_to_try")}>
+          <Icon name={saved ? "bookmarked" : "bookmark"} size={18} /> {saved ? "Saved to your Life Board" : "Save to your Life Board"}
+        </button>
+        {saved && <Link href="/board" className="btn">View board</Link>}
+        {guest
+          ? <ShareButton kind="activity" id={activityId} title={title} text={`${title}. Want to try it with me?`} guest />
+          : <button className="btn" onClick={() => setSending(true)} aria-label="Send to a friend"><Icon name="share" size={18} /> Send</button>}
+      </div>
       {sending && <SendTo share={{ kind: "activity", id: activityId }} link={`/activity/${activityId}`} onClose={() => setSending(false)} onDone={flash} />}
       <Toast />
     </>

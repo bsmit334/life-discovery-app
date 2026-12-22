@@ -189,11 +189,11 @@ describe("admin content list", () => {
   it("sends a short list and searches the rest, for admins only", async () => {
     const admin = await adminId();
     const o = await adminOverview(admin);
-    expect(o.activities).toHaveLength(50);
+    expect(o.activities.length).toBeLessThanOrEqual(60);
     expect(o.total).toBeGreaterThan(1000);
-    const found = await adminFindActivities(admin, "aeolian");
+    const { activities: found } = await adminFindActivities(admin, "aeolian");
     expect(found.some((a) => a.id === "ldn_aeolian")).toBe(true);
-    expect(await adminFindActivities(admin, "100%_nothing")).toHaveLength(0);
+    expect((await adminFindActivities(admin, "100%_nothing")).total).toBe(0);
     const a = await person("Amy");
     await expect(adminFindActivities(a.id, "")).rejects.toMatchObject({ status: 403 });
   });
