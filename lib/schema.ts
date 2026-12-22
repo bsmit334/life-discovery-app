@@ -1112,4 +1112,19 @@ alter table story_people enable row level security;
 alter table story_settings enable row level security;
 alter table story_mentions enable row level security;
 alter table story_answers enable row level security;
+
+-- poster invites: answers from friends without an account (supabase/036)
+create table if not exists plan_guests (
+  id text primary key,
+  plan_id text not null references group_plans(id) on delete cascade,
+  key_hash text not null,
+  name text not null,
+  status text not null check (status in ('in','maybe','out')),
+  removed_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (plan_id, key_hash)
+);
+alter table plan_guests enable row level security;
+alter table share_links add column if not exists look text not null default 'photo';
 `;

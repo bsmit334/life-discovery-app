@@ -8,17 +8,20 @@ import Icon from "./Icon";
 import SendTo from "./messages/SendTo";
 import Img from "./Img";
 import FriendPicker from "./FriendPicker";
-import InviteLink from "./InviteLink";
+import InvitePanel from "./invite/InvitePanel";
 import NightStops from "./night/NightStops";
 import type { GroupPlan, RsvpStatus } from "@/lib/friends";
 import type { Media } from "@/lib/types";
+import type { PlanGuest } from "@/lib/planGuests";
+import type { Motif, PosterLook } from "@/lib/poster";
 
 const LABEL: Record<RsvpStatus, string> = { in: "In", maybe: "Maybe", out: "Can't make it", invited: "Invited" };
 const fmt = (d: string) => new Date(d + "T12:00:00").toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
 
-export default function PlanView({ initial, me, code, activity }: { initial: GroupPlan; me: string; code?: string; activity: { id: string; title: string; media: Media; costText: string; address?: string } | null }) {
+export default function PlanView({ initial, me, code, activity, invite }: { initial: GroupPlan; invite: { token?: string; look?: PosterLook; guests: PlanGuest[]; photo?: string; motif: Motif }; me: string; code?: string; activity: { id: string; title: string; media: Media; costText: string; address?: string } | null }) {
   const router = useRouter();
   const [p, setP] = useState(initial);
+  const [guests, setGuests] = useState(invite.guests);
   const [err, setErr] = useState("");
   const [inviting, setInviting] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
@@ -28,7 +31,7 @@ export default function PlanView({ initial, me, code, activity }: { initial: Gro
   const [draft, setDraft] = useState({ planDate: p.planDate ?? "", timeText: p.timeText, note: p.note });
   const isOwner = p.members.some((m) => m.isOwner && m.username === me);
   const night = p.night.stops.length > 0;
-  const going = p.members.filter((m) => m.status === "in");
+  const going = p.members.filter((m) => m.status === "in").length + guests.filter((g) => g.status === "in").length;
 
   async function run(fn: () => Promise<GroupPlan | void>) {
     setErr("");
@@ -62,7 +65,7 @@ export default function PlanView({ initial, me, code, activity }: { initial: Gro
           <div className="plan-date">{p.planDate ? fmt(p.planDate) : p.night.nights.length ? "Vote on the night" : "Day to be decided"}{p.timeText ? ` · ${p.timeText}` : ""}</div>
           <h1 style={{ margin: "4px 0 0" }}>{p.title}</h1>
           {p.note && <p style={{ margin: "6px 0 0" }}>{p.note}</p>}
-          <p className="muted small" style={{ margin: "6px 0 0" }}>{going.length} going</p>
+          <p className="muted small" style={{ margin: "6px 0 0" }}>{going} going</p>
         </div>
 
         {!isOwner && (
@@ -106,8 +109,13 @@ export default function PlanView({ initial, me, code, activity }: { initial: Gro
       )}
 
       {p.inviteCode && (
+        <InvitePanel planId={p.id} token={invite.token} look={invite.look} guests={guests} setGuests={setGuests} isOwner={isOwner}
+          plan={{ title: p.title, planDate: p.planDate, timeText: p.timeText || p.night.stops[0]?.timeText || "", motif: invite.motif, photo: invite.photo }} />
+      )}
+
+      {p.inviteCode && (
         <div className="panel stack">
-          <h2>Invite more people</h2>
+          <h2>Invite friends on Lively</h2>
           {inviting ? (
             <>
               <FriendPicker value={picked} onChange={setPicked} exclude={p.members.map((m) => m.username)} />
@@ -117,9 +125,8 @@ export default function PlanView({ initial, me, code, activity }: { initial: Gro
               </div>
             </>
           ) : (
-            <button className="btn" onClick={() => setInviting(true)}>Invite friends on Lively</button>
+            <button className="btn" onClick={() => setInviting(true)}>Pick friends</button>
           )}
-          <InviteLink path={`/plan/${p.id}?code=${p.inviteCode}`} title={p.title} />
         </div>
       )}
 

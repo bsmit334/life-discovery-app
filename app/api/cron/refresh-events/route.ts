@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { refreshSources } from "@/lib/feeds";
 import { clearExpiredLimits } from "@/lib/rateLimit";
 import { clearOldStrikes } from "@/lib/moderationServer";
+import { clearOldGuests } from "@/lib/planGuests";
 import { fillEventImages } from "@/lib/eventImages";
 
 export const maxDuration = 60;
@@ -18,5 +19,6 @@ export async function GET(req: Request) {
   const images = await fillEventImages(60, 20_000).catch((e) => ({ error: (e as Error).message }));
   await clearExpiredLimits();
   await clearOldStrikes();
+  await clearOldGuests();
   return NextResponse.json({ results, images });
 }
