@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
-import { SearchBox } from "./Nav";
+import { SearchBox } from "./NavBar";
 import { fmtKm, km, locate } from "@/lib/geo";
 import { CITIES, type CityId } from "@/lib/cities";
 import PinGrid from "./PinGrid";
@@ -63,6 +63,7 @@ export default function Discover({ recs, q, cat, events = [], accounts = [], cit
       {!q && <StoryRow />}
       <div className="pills">
         <button className={`pill ${near ? "on" : ""}`} onClick={nearMe} disabled={asking}>{asking ? "Finding you…" : "Near me"}</button>
+        <Link href="/map" className="pill mobile-only">Map</Link>
         <button className={`pill ${cat === "all" ? "on" : ""}`} onClick={() => go("all")}>For you</button>
         {CATEGORIES.map((c) => <button key={c} className={`pill ${cat === c ? "on" : ""}`} onClick={() => go(c)}>{CATEGORY_LABELS[c]}</button>)}
       </div>

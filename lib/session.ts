@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { NextResponse } from "next/server";
@@ -11,10 +12,11 @@ export function cookieOptions(req: Request) {
   return { httpOnly: true, sameSite: "lax" as const, secure: https, path: "/", maxAge: 30 * 86400 };
 }
 
-export async function currentUser(): Promise<PublicUser | null> {
+/** Looked up once per page load, however many parts of the page ask. */
+export const currentUser = cache(async (): Promise<PublicUser | null> => {
   const jar = await cookies();
   return await userFromSession(jar.get(SESSION_COOKIE)?.value);
-}
+});
 
 /** For pages: send logged-out users to /login and un-onboarded users to /onboarding. */
 export async function requirePageUser(opts: { allowUnonboarded?: boolean; admin?: boolean; next?: string } = {}): Promise<PublicUser> {

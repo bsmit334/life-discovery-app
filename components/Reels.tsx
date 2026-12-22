@@ -184,7 +184,7 @@ export default function Reels({ items: first, tab, filters, city, friends, board
       <div className="reels" ref={root}>
         {items.map((it, i) => (
           <section className="reel" data-i={i} key={it.key} aria-label={it.kind === "post" ? `Post by ${it.post.author.username}` : `${it.user.username} ${it.line}: ${it.idea.title}`}>
-            <div className="reel-frame">
+            <div className={`reel-frame ${it.kind === "post" ? "" : "is-pick"}`}>
               {it.kind === "post" ? (
                 <Media p={it.post} active={i === active} near={Math.abs(i - active) <= 2} muted={muted} onTap={() => setMuted((m) => !m)} onDoubleTap={() => !it.post.liked && like(it.post, true)} />
               ) : <PickMedia it={it} near={Math.abs(i - active) <= 2} />}
@@ -239,8 +239,9 @@ export default function Reels({ items: first, tab, filters, city, friends, board
                 {it.idea && (
                   <div className="reel-do">
                     <Link href={it.idea.href} onClick={() => it.kind === "post" && featuredClick(it.post)}>
-                      <b className="ellipsis">{it.idea.title}</b>
-                      <span className="ellipsis">{[it.idea.cost, it.idea.time, it.idea.where].filter(Boolean).join(" · ") || "See details"}</span>
+                      {/* A friend's pick already has its name on the card. */}
+                      <b className="ellipsis">{it.kind === "post" ? it.idea.title : [it.idea.cost, it.idea.time].filter(Boolean).join(" · ") || "See details"}</b>
+                      <span className="ellipsis">{(it.kind === "post" ? [it.idea.cost, it.idea.time, it.idea.where].filter(Boolean).join(" · ") : it.idea.where) || "See details"}</span>
                     </Link>
                     {it.idea.plan
                       ? <button onClick={() => setPlanning(it)} aria-label={`Plan it: ${it.idea.title}`}>Plan it</button>

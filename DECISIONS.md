@@ -264,7 +264,17 @@ A business can claim its location. Once approved, its account and posts show the
 - **It can be undone.** An admin can remove an official account, and a business can step down. Its deals come down with it.
 - Adding a place as a member no longer lets you post deals on it as the business.
 
-## 31. Friends tab and filters in Reels (Dec 22, 2026, Brenden's request)
+## 31. Instagram-style bars on phones (Dec 22, 2026, Brenden's request)
+- **The bottom bar floats.** A glass capsule with icons only: Home, Reels, Life Board, Explore, and your profile photo. Life Board takes
+  the middle spot where Instagram has messages, because it is the centre of the app. Signed-out visitors keep names under the icons.
+- **The top bar follows your thumb.** It slides away going down and floats back over the page going up, as round buttons: create on the
+  left, the Lively name in the middle, messages and notifications on the right. The rules are in lib/scrollBar.ts.
+- **The Lively name is a menu.** Map, Following, Friends and plans, Admin and the city picker live there, since they have no tab on phones.
+  Explore also has a Map button.
+- **A chat hides the bottom bar**, so the message box sits at the bottom of the screen. Computers keep the bar they had.
+- In CSS, write `-webkit-backdrop-filter` before `backdrop-filter`: the minifier keeps only the last one when they are the other way round.
+
+## 32. Friends tab and filters in Reels (Dec 22, 2026, Brenden's request)
 Instagram's layout (Reels and Friends tabs, choose what your feed shows), but the cards are about doing things, not watching.
 - **Friends shows more than videos:** posts, nights out and Life Board picks from people you follow who follow you back. Only what
   they already chose to share: the same rules as Following (private boards and "Only me" plans never appear). Two friends with the
