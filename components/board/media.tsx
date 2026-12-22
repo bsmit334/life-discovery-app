@@ -3,12 +3,16 @@ import { useEffect, useRef, useState } from "react";
 import type { Activity, BoardItem } from "@/lib/types";
 import { CATEGORY_LABELS, type Category } from "@/lib/types";
 import { daysUntil } from "@/lib/dates";
+import type { Piece as PlanPiece } from "@/lib/boardPieces";
+import PlanFace from "./PlanFace";
 
 export type Item = BoardItem & { activity: Activity | null; cover?: { kind: "image" | "video"; url: string; href: string } | null;
   /** On a board you share with friends: the friend who added it (their save, not yours). */
   addedBy?: string;
   /** Not a save: a section of the board, shown as a photo that opens its own board. */
-  section?: { key: string; href?: string; count: number; plan: boolean } };
+  section?: { key: string; href?: string; count: number; plan: boolean };
+  /** Not a save either: a plan piece (flow chart, booking, list...) sitting on the board. */
+  piece?: { of: PlanPiece; photo: string | null } };
 
 export const themeLabel = (t: string) => CATEGORY_LABELS[t as Category] ?? (t ? t.replace(/^./, (c) => c.toUpperCase()) : "My ideas");
 export const openHref = (i: Item) => (i.cover ? i.cover.href : i.activityId ? `/activity/${i.activityId}` : null);
@@ -37,6 +41,7 @@ export function TileMedia({ i, photos, large, controls }: { i: Item; photos: Rec
     io.observe(v);
     return () => io.disconnect();
   }, [controls]);
+  if (i.piece) return <PlanFace piece={i.piece.of} photo={i.piece.photo} />;
   if (!picked && i.cover?.kind === "video") {
     return <video ref={ref} className="tm" src={i.cover.url} muted loop playsInline preload="metadata" autoPlay={controls} controls={controls} />;
   }

@@ -14,7 +14,9 @@ import { CardFace, CoverLayout, ScrapbookLayout, VisionLayout, type Piece } from
 import { CollageLayout } from "./board/Collage";
 import Pieces, { PlansOverview } from "./board/Pieces";
 import { usePieces } from "./board/usePieces";
-import type { Piece as PlanPiece } from "@/lib/boardPieces";
+import PieceSheet from "./board/PieceSheet";
+import { pieceTitle } from "./board/PlanFace";
+import { PIECE_KINDS, type Piece as PlanPiece, type PieceKind } from "@/lib/boardPieces";
 import PlanIt, { niceDay } from "./board/PlanIt";
 import { boardVars, themeVars } from "./board/vars";
 import { TileMedia, photoOf, themeLabel, openHref, fmtDate, countdown, daysUntil, tilt, type Item } from "./board/media";
@@ -97,6 +99,10 @@ export default function Board({
   const [invite, setInvite] = useState<BoardPerson[] | null>(null);
   const [composing, setComposing] = useState<BoardCard | "new" | null>(null);
   const [boardSettings, setBoardSettings] = useState(false);
+  /** The kind of plan piece you're making, the one you have open, and the one to move the board to. */
+  const [newPiece, setNewPiece] = useState<PieceKind | null>(null);
+  const [viewing, setViewing] = useState<string | null>(null);
+  const [showing, setShowing] = useState<string | null>(null);
   const [style, setStyle] = useState(savedStyle);
   const [reflections, setReflections] = useState(initialReflections);
   const [tab, openTab] = useState<Tab>(initialTab);
@@ -362,20 +368,39 @@ export default function Board({
   const folders = state === "all" && collection !== REELS_KEY ? [...folderKeys.map(sectionTile), ...linkTiles] : [];
   const tucked = new Set(state === "all" && !style.showAll ? folderKeys.flatMap((k) => (k === REELS_KEY ? [] : [...familyOf(k)])) : []);
   const loose = shown.filter((i) => !tucked.has(i.theme));
+  // Flow charts, bookings and lists sit on the board too, unless you took them off it. Only you see them.
+  const planTiles = state === "all" && collection !== REELS_KEY && view.layout !== "reels"
+    ? plan.pieces.filter((p) => p.kind !== "board" && p.section === (collection ?? "") && !style.off.includes(p.id)).map((of): Item => ({
+      id: of.id, userId: me, title: pieceTitle(of), theme: of.section, state: "curious", notes: "", links: [], isPrivate: true, createdAt: "", updatedAt: "", activity: null, cover: null,
+      piece: { of, photo: of.kind === "flow" ? firstPhoto([...allItems, ...initialOthers].filter((i) => of.data.saves.includes(i.id)).sort((x, y) => of.data.saves.indexOf(x.id) - of.data.saves.indexOf(y.id))) : null },
+    } as Item))
+    : [];
   // Your own words and photos sit among your saves. In a section, only the ones you put there.
   const scopedCards = state === "all" && collection !== REELS_KEY ? style.cards.filter((c) => (!collection || (!!c.section && scopeKeys!.has(c.section))) && !(c.section && tucked.has(c.section))) : [];
-  const onBoard = arrange([...folders, ...loose], style.order);
+  const onBoard = arrange([...folders, ...planTiles, ...loose], style.order);
   const photos = { ...style.photos, ...secPhotos };
   const pieces: Piece[] = weave<Piece>(
     onBoard.map((i): Piece => ({ kind: "item", id: i.id, item: i })),
     scopedCards.map((c): Piece => ({ kind: "card", id: c.id, card: c })),
     style.order,
   );
-  const everyTile = [...sections.map(([k]) => sectionTileId(k)), sectionTileId(REELS_KEY), ...linkTiles.map((x) => x.id)].map((id) => ({ id }));
+  const everyTile = [...sections.map(([k]) => sectionTileId(k)), sectionTileId(REELS_KEY), ...linkTiles.map((x) => x.id), ...plan.pieces.map((x) => x.id)].map((id) => ({ id }));
   const allIds = weave<{ id: string }>([...everyTile, ...ordered], style.cards, style.order).map((x) => x.id);
+  const viewed = viewing ? plan.pieces.find((p) => p.id === viewing) : undefined;
+  // Something you just added: the board moves to it once it's laid out.
+  useEffect(() => {
+    if (!showing || tab !== "board") return;
+    const t = setTimeout(() => {
+      const el = document.querySelector(`.bc-world [data-piece="${showing}"]`);
+      if (el) canvas.current?.show(el);
+      setShowing(null);
+    }, 350);
+    return () => clearTimeout(t);
+  }, [showing, tab]);
   const onlyFolders = folders.length > 0 && pieces.length === folders.length;
   /** Tap a section and the board moves into its photo, then it opens. Anything else opens its details. */
   function openPiece(i: Item) {
+    if (i.piece) return setViewing(i.id);
     if (!i.section) return setEditing(i);
     const open = () => {
       if (i.section!.href) { crossing = { way: "in", photo: secPhotos[i.id] ?? null }; router.push(i.section!.href); }
@@ -516,7 +541,8 @@ export default function Board({
     if (to) move(id, allIds.indexOf(to));
   }
   function sizeOf(i: Item, n: number): TileSize {
-    return style.sizes[i.id] ?? (i.section ? "l" : autoSize(n));
+    const k = i.piece?.of.kind;
+    return style.sizes[i.id] ?? (i.section || k === "flow" ? "l" : k ? (k === "list" || k === "note" ? "t" : k === "booking" ? "w" : "s") : autoSize(n));
   }
   function cycleSize(i: Item, n: number) {
     const cur = sizeOf(i, n);
@@ -549,28 +575,29 @@ export default function Board({
     const size = sizeOf(i, n);
     const layout = view.layout;
     const label = BOARD_STATE_LABELS[i.state];
-    const isNote = !photoOf(i, photos) && i.cover?.kind !== "video";
+    const isNote = !i.piece && !photoOf(i, photos) && i.cover?.kind !== "video";
+    const save = !i.section && !i.piece;
     const body = (
       <>
         <div className="bt-media">
           <TileMedia i={i} photos={photos} large={size === "l"} />
-          {layout === "collage" && !isNote && !i.section && <span className="bt-shade" />}
+          {layout === "collage" && !isNote && save && <span className="bt-shade" />}
           {i.cover?.kind === "video" && !style.photos[i.id] && <span className="bt-video"><Icon name="reels" size={16} /></span>}
-          {!i.section && !done(i.state) && <span className="bt-state">{label}</span>}
+          {save && !done(i.state) && <span className="bt-state">{label}</span>}
           {done(i.state) && <Stamp date={triedAt(i)} small={size === "s" || layout === "grid"} />}
           {i.planDate && !done(i.state) && daysUntil(i.planDate) >= 0 && <span className="bt-date"><Icon name="calendar" size={12} /> {countdown(i.planDate)}</span>}
-          {layout === "collage" && !isNote && !i.section && <span className="bt-title">{i.title}</span>}
+          {layout === "collage" && !isNote && save && <span className="bt-title">{i.title}</span>}
         </div>
-        {layout !== "collage" && !i.section && !(isNote && layout === "pinned") && <span className="bt-caption">{i.title}</span>}
+        {layout !== "collage" && save && !(isNote && layout === "pinned") && <span className="bt-caption">{i.title}</span>}
 
       </>
     );
     const wide = !!i.section && onlyFolders && folders.length % 2 === 1 && pieces[0].id === i.id && !style.sizes[i.id];
-    const cls = `btile sz-${size} ${i.section ? "is-section" : ""} ${wide ? "sz-xl" : ""} ${isNote ? "is-note" : ""} ${done(i.state) ? "is-done" : ""} ${dragId === i.id ? "dragging" : ""}`;
+    const cls = `btile sz-${size} ${i.section ? "is-section" : ""} ${i.piece ? "is-piece" : ""} ${wide ? "sz-xl" : ""} ${isNote ? "is-note" : ""} ${done(i.state) ? "is-done" : ""} ${dragId === i.id ? "dragging" : ""}`;
     const rot = layout === "pinned" ? ({ "--tilt": `${tilt(i.id)}deg` } as CSSProperties) : undefined;
     if (!arranging) {
       return (
-        <button key={i.id} className={cls} style={rot} onClick={() => openPiece(i)} aria-label={i.section ? `Open ${i.title}` : `${i.title}, ${label}`}>
+        <button key={i.id} className={cls} style={rot} data-piece={i.piece ? i.id : undefined} onClick={() => openPiece(i)} aria-label={!save ? `Open ${i.title}` : `${i.title}, ${label}`}>
           {layout === "pinned" && <span className="bt-pin" />}
           {body}
         </button>
@@ -592,7 +619,7 @@ export default function Board({
         <div className="bt-tools">
           <button onClick={() => nudge(i.id, -1)} aria-label="Move earlier"><Icon name="left" size={16} /></button>
           {layout !== "grid" && <button onClick={() => cycleSize(i, n)} aria-label={`Size: ${TILE_SIZE_LABELS[size]}. Change size`}><Icon name="resize" size={15} /><span>{TILE_SIZE_LABELS[size]}</span></button>}
-          {!i.section && <button onClick={() => setPicking({ kind: "item", item: i })} aria-label="Change photo"><Icon name="image" size={15} /></button>}
+          {save && <button onClick={() => setPicking({ kind: "item", item: i })} aria-label="Change photo"><Icon name="image" size={15} /></button>}
           <button onClick={() => nudge(i.id, 1)} aria-label="Move later"><Icon name="right" size={16} /></button>
           {i.section?.key && i.section.key !== REELS_KEY && <button onClick={() => askDelete(i.section!.key)} aria-label={`Delete ${i.title}`}><Icon name="trash" size={13} /></button>}
         </div>
@@ -629,15 +656,15 @@ export default function Board({
   const { vars, dark } = boardVars(view);
 
   // Boards that aren't a surface to move around: saved reels, and boards with nothing (or almost nothing) on them yet.
-  const plain = view.layout === "reels" || pieces.length === 0 || (!!starter && !board && !collection && items.length < 3);
+  const plain = view.layout === "reels" || pieces.length === 0 || (!!starter && !board && !collection && items.length < 3 && planTiles.length === 0);
   const planCount = plan.pieces.filter((p) => p.kind !== "board" && (collection ? familyOf(collection).has(p.section) : true)).length;
   const titled = !collageLayout && view.layout !== "vision" && view.layout !== "cover";
   const SQUARES: Record<TileSize, number> = { s: 1, t: 2, w: 2, l: 4 };
   let photoN = 0;
-  const squares = pieces.reduce((n, p) => n + (p.kind === "card" ? 1.5 : SQUARES[sizeOf(p.item, p.item.section ? 0 : photoN++)]), 0);
+  const squares = pieces.reduce((n, p) => n + (p.kind === "card" ? 1.5 : SQUARES[sizeOf(p.item, p.item.section || p.item.piece ? 0 : photoN++)]), 0);
   const body = (
     <>
-          {loose.length + folders.length > 0 && view.layout === "free" && (
+          {onBoard.length > 0 && view.layout === "free" && (
             <FreeBoard
               items={onBoard}
               scale={() => canvas.current?.scale() ?? 1}
@@ -652,7 +679,7 @@ export default function Board({
                   {i.planDate && !done(i.state) && daysUntil(i.planDate) >= 0 && <span className="bt-date"><Icon name="calendar" size={12} /> {countdown(i.planDate)}</span>}
                 </>
               )}
-              caption={(i) => (i.section ? null : <span className="bt-caption">{i.title}</span>)}
+              caption={(i) => (i.section || i.piece ? null : <span className="bt-caption">{i.title}</span>)}
             />
           )}
           {pieces.length > 0 && looksLayout && !arranging && view.layout === "vision" && (
@@ -906,7 +933,7 @@ export default function Board({
             <Canvas key={`${collection ?? ""}|${view.layout}|${arranging && looksLayout}`} handle={canvas} locked={arranging} spot={`${board?.id ?? ""}|${collection ?? ""}`} arrival={arranging ? null : arrival} onArrived={() => setArrival(null)}
               onLeave={arranging || (!collection && !board) ? undefined : stepBack}
               onDeep={arranging ? undefined : (id, el) => { const i = folders.find((x) => (x.section!.key || x.id) === id); if (i) { tapped.current = el; openPiece(i); } }} name={collection ? secLabel(collection) : title}
-              layout={arranging && looksLayout ? "grid" : view.layout} pieces={pieces.length} squares={squares} blocks={onlyFolders && view.layout === "collage" ? folders.length + (folders.length % 2) : undefined}>
+              layout={arranging && looksLayout ? "grid" : view.layout} pieces={collageLayout ? pieces.length - planTiles.length + 7 * (planTiles.filter((i) => i.piece!.of.kind === "flow").length + Math.ceil(planTiles.filter((i) => i.piece!.of.kind !== "flow").length / 4)) : pieces.length} squares={squares} blocks={onlyFolders && view.layout === "collage" ? folders.length + (folders.length % 2) : undefined}>
               {titled ? <header className="bc-title"><h1>{collection ? secLabel(collection) : title}</h1>{!collection && <p>{tagline}</p>}</header> : <h1 className="sr-only">{collection ? secLabel(collection) : title}</h1>}
               {body}
             </Canvas>
@@ -935,14 +962,56 @@ export default function Board({
               <h2 style={{ margin: 0 }}>Add to {collection ? secLabel(collection) : board ? board.name : "your board"}</h2>
               <button className="icon-btn" aria-label="Close" onClick={() => setSheet(null)}><Icon name="x" size={18} /></button>
             </div>
+            {piecesOn && (
+              <>
+                <h3 className="ps-head">To plan with</h3>
+                <div className="ps-kinds short">
+                  {(Object.keys(PIECE_KINDS) as PieceKind[]).filter((k) => k !== "board").map((k) => (
+                    <button key={k} onClick={() => { setSheet(null); setNewPiece(k); }}><span><Icon name={PIECE_KINDS[k].icon} size={18} /></span><b>{PIECE_KINDS[k].label}</b><small>{PIECE_KINDS[k].hint}</small></button>
+                  ))}
+                </div>
+                <h3 className="ps-head">To fill it with</h3>
+              </>
+            )}
             <div className="ps-kinds">
               {(!collection || pathOf(collection).length < MAX_SECTION_DEPTH) && <button onClick={() => { setSheet(null); openNewSection(undefined, !!collection); }}><span><Icon name="board" size={18} /></span><b>A board inside this one</b><small>{collection ? "Its own photo, opens its own board" : "Career, Travel, Gym or your own, behind one photo"}</small></button>}
               {(board || collection) && <button onClick={() => { setSheet(null); setFilling(true); }}><span><Icon name="bookmark" size={18} /></span><b>Something I saved</b><small>Bring in saves from your {collection ? "board" : "personal board"}</small></button>}
               {!board && <button onClick={() => { setSheet(null); setDraft((d) => ({ ...d, theme: collection ? secLabel(collection) : d.theme })); setAdding(true); }}><span><Icon name="spark" size={18} /></span><b>My own idea</b><small>A goal, a dream trip, anything</small></button>}
               <button onClick={() => { setSheet(null); setComposing("new"); }}><span><Icon name="image" size={18} /></span><b>Words, photo or shape</b><small>A quote, your picture, a sticker</small></button>
-              {piecesOn && <button onClick={() => { setSheet(null); setTab("plan"); }}><span><Icon name="flow" size={18} /></span><b>A plan or booking</b><small>Flow chart, link, spreadsheet, checklist, budget</small></button>}
               <Link href={(collection && SECTION_PRESETS.find((x) => x.key === collection)?.hub) || "/discover"}><span><Icon name="search" size={18} /></span><b>Find something new</b><small>Ideas and places near you</small></Link>
             </div>
+          </div>
+        </div>
+      )}
+
+      {newPiece && (
+        <PieceSheet
+          kind={newPiece} section={collection ?? ""} together={together} items={[...allItems, ...initialOthers].filter((i) => !i.addedBy)} sectionItems={scopeItems} photos={style.photos}
+          boards={boards.filter((b) => b.id !== current)} inspo={collection ? scopeItems.filter((i) => !i.addedBy && photoOf(i, style.photos)).slice(0, 4).map((i) => i.id) : []}
+          onClose={() => setNewPiece(null)}
+          onSave={async (kind, data, shared) => {
+            const p = await plan.add(kind, collection ?? "", data, shared);
+            setNewPiece(null);
+            setTools(false);
+            setState("all");
+            setShowing(p.id);
+          }}
+          onRemove={async () => {}}
+          makeBoard={async (n) => (await call<{ id: string }>("/api/boards", { name: n })).id}
+        />
+      )}
+
+      {/* ---------- a plan piece, opened from the board ---------- */}
+      {viewed && (
+        <div className="modal-back" onClick={() => setViewing(null)}>
+          <div className={`modal plan-view ${viewed.kind === "flow" ? "wide" : ""}`} role="dialog" aria-modal="true" aria-label={pieceTitle(viewed)} onClick={(e) => e.stopPropagation()} style={vars}>
+            <div className="row between" style={{ flexWrap: "nowrap", marginBottom: 12 }}>
+              <h2 className="bh2" style={{ margin: 0 }}>{PIECE_KINDS[viewed.kind].label}</h2>
+              <button className="icon-btn" aria-label="Close" onClick={() => setViewing(null)}><Icon name="x" size={18} /></button>
+            </div>
+            <Pieces api={plan} only={viewed.id} section={viewed.section} label="" items={[...allItems, ...initialOthers]} sectionItems={scopeItems}
+              photos={style.photos} boards={boards} boardId={current} together={together} onOpenItem={(i) => { setViewing(null); setEditing(i); }} />
+            <label className="tick" style={{ marginTop: 14 }}><input type="checkbox" checked={!style.off.includes(viewed.id)} onChange={(e) => saveStyle({ off: e.target.checked ? style.off.filter((x) => x !== viewed.id) : [...style.off, viewed.id] })} /> <span>Show this on the board. {viewed.shared ? "Friends editing it see it too." : "Only you see it there."}</span></label>
           </div>
         </div>
       )}
