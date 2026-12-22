@@ -10,13 +10,15 @@ import { forTab, type ReelFilters, type ReelsTab } from "./reelFilters";
 import { activitiesByIds } from "./services";
 import { followingFeed, type FeedWhere } from "./sharing";
 import { getPost, reelsFeed } from "./social";
+import { videosForSkill, skillsOfPosts, type SkillTag } from "./skillVideos";
+import { skillById } from "./skills";
 import type { Activity, Category, Media, PostView, Profile } from "./types";
 
 /** The thing a card is about, in the words someone needs to decide. */
 export interface ReelIdea { id: string; title: string; href: string; cost: string; time: string; where: string; /** Can be put on a board and planned here. Events have their own page for that. */ plan: boolean }
 
 export type ReelItem =
-  | { kind: "post"; key: string; post: PostView; idea?: ReelIdea; saved: boolean }
+  | { kind: "post"; key: string; post: PostView; idea?: ReelIdea; /** Skills it shows, each with its own page. */ skills: SkillTag[]; saved: boolean }
   | { kind: "going" | "board"; key: string; user: Profile; /** Other friends with the same pick. */ also: string[]; line: string; when?: string; media?: Media; image?: string; idea: ReelIdea; saved: boolean; react?: { id: string; mine?: string } };
 
 // ---------- filters ----------
@@ -82,10 +84,10 @@ async function onMyBoard(userId: string, activityIds: string[], postIds: string[
 
 async function postCards(viewerId: string, posts: PostView[]): Promise<ReelItem[]> {
   const ids = [...new Set(posts.flatMap((p) => (p.activityId && p.activityTitle ? [p.activityId] : [])))];
-  const [acts, mine] = await Promise.all([activitiesByIds(ids), onMyBoard(viewerId, ids, posts.map((p) => p.id))]);
+  const [acts, mine, skills] = await Promise.all([activitiesByIds(ids), onMyBoard(viewerId, ids, posts.map((p) => p.id)), skillsOfPosts(posts.map((p) => p.id))]);
   return posts.map((post) => {
     const a = post.activityId ? acts.get(post.activityId) : undefined;
-    return { kind: "post", key: post.id, post, idea: a && ideaOf(a), saved: mine.posts.has(post.id) || (!!a && mine.ideas.has(a.id)) };
+    return { kind: "post", key: post.id, post, idea: a && ideaOf(a), skills: (skills[post.id] ?? []).map(({ id, name }) => ({ id, name })), saved: mine.posts.has(post.id) || (!!a && mine.ideas.has(a.id)) };
   });
 }
 
@@ -124,12 +126,19 @@ async function friendCards(viewerId: string, f: ReelFilters, city: CityId): Prom
   return { items: [...out.values()], friends };
 }
 
-export interface ReelsPage { items: ReelItem[]; friends: number; city: string; boardCount: number }
+export interface ReelsPage { items: ReelItem[]; friends: number; city: string; boardCount: number; /** Only this skill's videos. */ skill?: SkillTag }
 
-export async function reelsPage(viewerId: string, opts: { tab: ReelsTab; filters: ReelFilters; city: CityId; startId?: string }): Promise<ReelsPage> {
+export async function reelsPage(viewerId: string, opts: { tab: ReelsTab; filters: ReelFilters; city: CityId; startId?: string; skill?: string }): Promise<ReelsPage> {
   const f = forTab(opts.filters, opts.tab);
   const [{ n: boardCount }] = await (await db()).query("select count(*)::int as n from board_items where user_id = $1 and activity_id is not null", [viewerId]);
   const base = { city: CITIES[opts.city].name, boardCount: boardCount as number };
+  // Opened from a skill's page: its videos, lessons first, starting with the one tapped. Filters wait.
+  const skill = opts.skill ? skillById(opts.skill) : undefined;
+  if (skill) {
+    const posts = (await videosForSkill(skill, viewerId)).videos.map((v) => v.post);
+    const i = Math.max(0, posts.findIndex((p) => p.id === opts.startId));
+    return { ...base, friends: 0, skill: { id: skill.id, name: skill.name }, items: await postCards(viewerId, [...posts.slice(i), ...posts.slice(0, i)]) };
+  }
   if (opts.tab === "friends") return { ...base, ...(await friendCards(viewerId, f, opts.city)) };
   const filtered = f.topics.length > 0 || f.doable || f.near || f.free || f.board || f.following;
   const posts = await reelsFeed(viewerId, { startId: opts.startId, where: whereFor(f, opts.city, "post") });

@@ -43,6 +43,9 @@ import { flagOn } from "@/lib/flags";
 import { pageViewer } from "@/lib/session";
 import { allPublished, getActivity, getFeed, listBoard, recordView } from "@/lib/services";
 import { postsForActivity, profilePosts, relatedPosts } from "@/lib/social";
+import SkillVideos from "@/components/skills/SkillVideos";
+import { skillForActivity } from "@/lib/skills";
+import { videosForSkill } from "@/lib/skillVideos";
 import { guideFor } from "@/lib/guides";
 import { programById } from "@/lib/programs";
 import { placesFor } from "@/lib/related";
@@ -115,9 +118,12 @@ export default async function Page({ params, searchParams }: Props) {
   else if (a.website && !a.media.site && !isMemberItem(a.id)) after(() => ensureSitePhoto(a).catch(() => {}));
   // "I'm going" fits somewhere you can turn up on a night: real places, bars and nights out.
   const goable = a.status === "published" && (!!a.address || !!a.placeKind || a.category === "nightlife");
-  const [feed, board, posts, related, all, deals, claimedBy, ratings, adder, going] = await Promise.all([
+  // A skill people learn (guitar, pottery): members' lessons and videos of it.
+  const skill = skillForActivity(a.id);
+  const [feed, board, posts, related, all, deals, claimedBy, ratings, adder, going, learn] = await Promise.all([
     getFeed(viewer, city), u ? listBoard(u.id) : Promise.resolve([]), postsForActivity(a.id, viewer), relatedPosts(a, viewer, 12, city), allPublished(city),
     liveDeals(a.id), officialAccount(a.id, viewer), ratingsFor(a.id, u?.id), addedBy(a), goable ? goingFor(a.id, viewer) : Promise.resolve(null),
+    skill && a.status === "published" ? videosForSkill(skill, viewer, 36) : Promise.resolve({ on: false, videos: [] }),
   ]);
   // First-timer offers (claim a code) only when switched on; otherwise they read as normal deals.
   const offersOn = deals.some((d) => d.firstTimer) && (await flagOn("first_timer_offers"));
@@ -130,7 +136,9 @@ export default async function Page({ params, searchParams }: Props) {
   // Their page sections too: what's next, and a way into each section.
   const pageParts = official ? await pageSections(official.id, viewer) : [];
   const nextOn = nextDates(pageParts, 3);
-  const memberPosts = posts.filter((p) => p.userId !== official?.id);
+  // Videos already in the skill's own rows aren't repeated under it.
+  const inSkill = new Set(learn.videos.map((v) => v.post.id));
+  const memberPosts = posts.filter((p) => p.userId !== official?.id && !inSkill.has(p.id));
   const rec = feed.find((r) => r.activity.id === a.id);
   const item = board.find((b) => b.activityId === a.id);
   const guide = guideFor(a.id);
@@ -144,12 +152,12 @@ export default async function Page({ params, searchParams }: Props) {
   const close = sameCat.filter((r) => r.activity.tags.some((t) => specific.includes(t)));
   const more = [...close, ...sameCat.filter((r) => !close.includes(r))].slice(0, 15);
   const idea = ideaExtras(a.id) ?? demoExtras(a.id, CITIES[city].name as "London" | "Toronto");
-  const shownRelated = related.filter((p) => p.userId !== official?.id && !posts.some((q) => q.id === p.id));
+  const shownRelated = related.filter((p) => p.userId !== official?.id && !inSkill.has(p.id) && !posts.some((q) => q.id === p.id));
   // Everything related, up top, so nobody has to scroll to find it.
   // Only accounts that posted about it or about the same kind of thing (not every "movement" post).
   const byId = new Map(all.map((x) => [x.id, x]));
   const relevant = shownRelated.filter((p) => { const o = p.activityId ? byId.get(p.activityId) : undefined; return !!o && o.category === a.category && o.tags.some((t) => specific.includes(t)); });
-  const accounts = [...new Map([...memberPosts, ...relevant].map((p) => [p.author.username, p.author])).values()].slice(0, 10);
+  const accounts = [...new Map([...learn.videos.map((v) => v.post), ...memberPosts, ...relevant].map((p) => [p.author.username, p.author])).values()].slice(0, 10);
   const links = localLinks(a.id, [
     ...(g?.links ?? []).map((l) => ({ label: l.label, url: l.url })),
     ...(!g && a.bookingUrl && !a.address ? [{ label: "Booking & details", url: a.bookingUrl }] : []),
@@ -157,6 +165,7 @@ export default async function Page({ params, searchParams }: Props) {
   ], city).slice(0, 6);
   const jumps = [
     a.status === "published" && { id: "ratings", label: ratings.count ? `Ratings (${ratings.count})` : "Rate it" },
+    learn.on && { id: "learn", label: "Learn it" },
     (officialPosts.length > 0 || memberPosts.length > 0 || relevant.length > 0) && { id: "videos", label: "Videos & posts" },
     places && { id: "places", label: places.heading.startsWith("Can't") ? "Day trips" : "Places" },
     g && { id: "guide", label: g.kind === "recipe" ? "Recipe" : "Guide" },
@@ -310,6 +319,8 @@ export default async function Page({ params, searchParams }: Props) {
         )}
 
         {a.status === "published" && <RatingSection activityId={a.id} initial={ratings} signedIn={!!u} isPlace={!!a.address} />}
+
+        {skill && <SkillVideos skill={skill} {...learn} guest={!u} id="learn" />}
 
         {guides.length > 0 && (
           <section className="detail-section">
