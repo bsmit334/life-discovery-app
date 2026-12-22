@@ -13,7 +13,7 @@ export const GROUP_NOTE = "lively-group-note";
 export function Card({ s }: { s: SharedCard }) {
   return (
     <Link href={s.url} className="dm-card">
-      {s.image ? <img src={s.image} alt="" loading="lazy" /> : <span className="dm-card-ph"><Icon name={s.kind === "plan" ? "calendar" : s.kind === "post" || s.kind === "story" ? "image" : "spark"} size={26} /></span>}
+      {s.image ? <img src={s.image} alt="" loading="lazy" /> : <span className="dm-card-ph"><Icon name={s.kind === "plan" || s.kind === "schedule" || s.kind === "event" ? "calendar" : s.kind === "post" || s.kind === "story" ? "image" : "spark"} size={26} /></span>}
       <span className="dm-card-text"><b>{s.title}</b>{s.subtitle && <span className="muted small">{s.subtitle}</span>}</span>
     </Link>
   );
