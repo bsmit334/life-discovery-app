@@ -313,6 +313,18 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 - **Tools are folded away** behind a small Customize button: Add, Plan, Style, Arrange, More. Plan, Journey and Design your life are pages.
 - **Section photos aren't saves.** They're built when the board is drawn (`sectionTileId`), so only their place, size and shape are stored.
 - **Reels layout and nearly empty boards scroll normally**, since there is nothing to move around.
+## Sections and schedules on business pages (Dec 22, 2026, Brenden's request)
+- **Four kinds, kept apart from posts:** schedule, events, products, featured. The business names and orders them. "Featured" is
+  what the business puts first on its own page, not a paid spot. Business accounts only.
+- **A whole season goes in at once.** Paste lines from a website or email; we show what we read, and lines we can't read are
+  skipped, never guessed.
+- **Inviting friends to a game makes an ordinary plan** (`group_plans.page_item_id`), so who's in, the invite link and the plan's
+  chat all work. Sharing uses the same message card as everything else. No second kind of invite.
+- **A date that moves is the real risk.** Anyone with a plan is always told. Followers are told about the next two weeks. A date
+  people have plans for has to be cancelled, not deleted, so they hear about it.
+- **Buying and tickets happen on the business's own site.** Lively only links there.
+- A business sees how many people follow a schedule, never who.
+
 ## 33. Training programs by goal and sport (Dec 22, 2026, Brenden's request)
 - **34 multi-week programs in `lib/programs`:** 13 by goal, 9 for running, swimming, cycling and racing, 12 by sport. Six old one-page
   workouts became programs and kept their ids, so saved ones still open.

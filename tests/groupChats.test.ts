@@ -233,7 +233,9 @@ describe("group chats", () => {
     expect((await exportGroups(a.id)).groupMessagesSent).toMatchObject([{ body: "from ann" }]);
     await deleteMyAccount(a.id);
     expect(await texts(b, chatId)).toEqual([]);
-    expect((await getGroup(b.id, chatId)).isOwner).toBe(true);
+    // Both joined at the same moment, so either one may take over, but exactly one does.
+    const owners = (await Promise.all([b, c].map((u) => getGroup(u.id, chatId)))).filter((g) => g.isOwner);
+    expect(owners).toHaveLength(1);
   });
 
   it("one-to-one messages keep working before supabase/032 is run", async () => {

@@ -13,13 +13,15 @@ import { toProfile } from "./repo";
 import type { Profile } from "./types";
 import { setBlock as setAccountBlock } from "./blocks";
 import { afterResponse, sendPush } from "./push";
+import { itemPath, pageItem, pageSection, sectionPath } from "./pages";
+import { KIND_INFO, whenLabel } from "./pageKinds";
 
 export const MAX_LENGTH = 2000;
 export const REQUEST_LIMIT = 3; // messages someone can send before you accept their request
 const PER_MINUTE = 30; // messages one person can send in a minute
 export const NEW_REQUESTS_PER_DAY = 20; // new people someone can message who don't follow them
 
-export type ShareKind = "activity" | "post" | "plan";
+export type ShareKind = "activity" | "post" | "plan" | "schedule" | "event";
 export interface SharedCard { kind: ShareKind; id: string; title: string; image?: string; url: string; subtitle?: string }
 export interface Message { id: string; senderId: string; mine: boolean; body: string; share?: SharedCard; deleted: boolean; createdAt: string }
 export interface InboxRow {
@@ -125,6 +127,20 @@ export async function buildShare(tx: Tx, me: string, share: unknown): Promise<Sh
     const date = g.plan_date ? new Date(g.plan_date).toISOString().slice(0, 10) : "";
     const when = [date && new Date(date + "T12:00:00Z").toLocaleDateString("en-CA", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }), g.time_text].filter(Boolean).join(", ");
     return { kind, id, title: g.title, url: `/plan/${g.id}?code=${g.invite_code}`, subtitle: when ? `Plan · ${when}` : "Plan · date to be decided" };
+  }
+  if (kind === "schedule") {
+    const s = await pageSection(id, me, tx);
+    if (!s) throw new AppError(404, "That schedule isn't available.");
+    const image = s.items.find((i) => i.imageUrl)?.imageUrl ?? s.owner.avatarUrl;
+    return { kind, id, title: `${s.owner.name}: ${s.section.title}`, image, url: sectionPath(s.owner, id), subtitle: `@${s.owner.username} · ${KIND_INFO[s.section.kind].dated ? "tap to see what's next" : KIND_INFO[s.section.kind].label}` };
+  }
+  if (kind === "event") {
+    const i = await pageItem(id, me, tx);
+    if (!i) throw new AppError(404, "That isn't available.");
+    return {
+      kind, id, title: `${i.owner.name}: ${i.item.title}`, image: i.item.imageUrl ?? i.owner.avatarUrl, url: itemPath(i.owner, id),
+      subtitle: [i.item.status === "cancelled" && "Cancelled", whenLabel(i.item), i.item.venue, i.item.priceText].filter(Boolean).join(" · ") || `@${i.owner.username}`,
+    };
   }
   throw new AppError(400, "That can't be shared in a message.");
 }
@@ -241,7 +257,7 @@ export async function shareToPeople(me: string, usernames: unknown, share: unkno
 export function previewOf(m: { deleted: boolean; body: string; share?: SharedCard | null }): string {
   if (m.deleted) return "Message removed";
   if (m.body) return m.body.split("\n")[0].slice(0, 90);
-  return m.share ? `Sent ${m.share.kind === "post" ? "a post" : m.share.kind === "plan" ? "a plan" : "an idea"}: ${m.share.title}` : "";
+  return m.share ? `Sent ${m.share.kind === "post" ? "a post" : m.share.kind === "plan" ? "a plan" : m.share.kind === "schedule" ? "a page section" : m.share.kind === "event" ? "something from a page" : "an idea"}: ${m.share.title}` : "";
 }
 
 /** Your chats and your message requests, newest first. */
