@@ -1,6 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { call } from "@/lib/client";
 import { shareLink, shareMessage } from "@/lib/share";
 import { LOOKS, LOOK_ORDER, type PosterLook } from "@/lib/poster";
@@ -10,19 +9,16 @@ import Poster, { type PosterPlan } from "./Poster";
 const SAYS = { in: "In", maybe: "Maybe", out: "Can't make it" } as const;
 
 /** On a plan: pick the invite's poster, send it, and see who answered without an account. */
-export default function InvitePanel({ planId, plan, token: initialToken, look: initialLook, guests: initialGuests, isOwner }: {
-  planId: string; plan: PosterPlan; token?: string; look?: PosterLook; guests: PlanGuest[]; isOwner: boolean;
+export default function InvitePanel({ planId, plan, token: initialToken, look: initialLook, guests, setGuests, isOwner }: {
+  planId: string; plan: PosterPlan; token?: string; look?: PosterLook; guests: PlanGuest[]; setGuests: (g: PlanGuest[]) => void; isOwner: boolean;
 }) {
-  const router = useRouter();
   const looks = LOOK_ORDER.filter((l) => l !== "photo" || plan.photo);
   const [token, setToken] = useState(initialToken);
   const [look, setLook] = useState<PosterLook>(initialLook && looks.includes(initialLook) ? initialLook : looks[0]);
-  const [guests, setGuests] = useState(initialGuests);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
-  useEffect(() => setGuests(initialGuests), [initialGuests]);
 
   async function pick(l: PosterLook) {
     const was = look;
@@ -64,7 +60,6 @@ export default function InvitePanel({ planId, plan, token: initialToken, look: i
     setErr("");
     try {
       setGuests(await call<PlanGuest[]>(`/api/plans/${planId}/guests`, { guestId: g.id }, "DELETE"));
-      router.refresh();
     } catch (e) {
       setErr((e as Error).message);
     }
@@ -72,7 +67,7 @@ export default function InvitePanel({ planId, plan, token: initialToken, look: i
 
   return (
     <div className="panel stack">
-      <h2>Invite friends who aren&apos;t on Lively</h2>
+      <h2>Invite anyone with a poster</h2>
       <p className="muted" style={{ margin: 0 }}>Send this poster to a group chat. Friends answer with just a first name, no account.</p>
       <fieldset className="poster-pick">
         <legend>Pick a poster</legend>

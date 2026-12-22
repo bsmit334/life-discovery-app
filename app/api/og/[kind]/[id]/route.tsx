@@ -42,7 +42,7 @@ async function planPoster(token: string, base: string): Promise<Response | null>
   ]);
   const look = drawnLook(p.look, !!photo);
   const c = paletteOf(look);
-  const s = stickerLines(p.planDate, p.timeText);
+  const s = stickerLines(p.planDate, p.timeText || p.stops[0]?.timeText);
   const longest = Math.max(...p.title.split(/\s+/).map((w) => w.length));
   const size = Math.min(p.title.length > 70 ? 62 : p.title.length > 44 ? 80 : p.title.length > 24 ? 100 : 128, 1080 / longest);
   return new ImageResponse(

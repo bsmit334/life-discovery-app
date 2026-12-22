@@ -2,7 +2,7 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import Poster from "./Poster";
 import InviteAnswer from "./InviteAnswer";
-import { longDateLabel } from "@/components/events/format";
+import { dateLabel, longDateLabel } from "@/components/events/format";
 import { cityToday } from "@/lib/dates";
 import { memberAnswer } from "@/lib/friends";
 import { GUEST_COOKIE, guestAnswer } from "@/lib/planGuests";
@@ -20,19 +20,31 @@ export default async function PlanInvite({ token, plan: p, user }: { token: stri
   const [guest, mine] = await Promise.all([guestAnswer(p.planId, key), user ? memberAnswer(p.planId, user.id) : null]);
   const isHost = !!user && mine?.isOwner;
   const past = !!p.planDate && p.planDate < cityToday();
-  const place = p.activity?.address;
+  const place = p.stops.length ? p.stops[0].address : p.activity?.address;
+  const timeText = p.timeText || p.stops[0]?.timeText || "";
+  const day = p.planDate ? longDateLabel(p.planDate) : p.nights.length > 1 ? `Deciding between ${p.nights.map((n) => dateLabel(n)).join(" or ")}` : "Day to be decided";
   const initial = user
     ? mine && mine.status !== "invited" ? { name: "", status: mine.status } : null
     : guest.answer;
-  const when = [p.planDate ? longDateLabel(p.planDate) : "Day to be decided", p.timeText].filter(Boolean).join(", ");
+  const when = [day, p.timeText].filter(Boolean).join(", ");
   return (
     <div className="invite">
-      <Poster heading look={p.look} plan={{ title: p.title, planDate: p.planDate, timeText: p.timeText, motif: p.motif, photo: p.activity?.image }} />
+      <Poster heading look={p.look} plan={{ title: p.title, planDate: p.planDate, timeText, motif: p.motif, photo: p.activity?.image }} />
       <div className="invite-body">
         <div>
           <p className="invite-who">{whoIsIn(p)}</p>
           <p style={{ margin: 0 }}>{when}</p>
-          {p.activity && <p style={{ margin: 0 }}><Link href={`/activity/${p.activity.id}`} className="linkish">{p.activity.title}</Link>{place && <span className="muted">, {place}</span>}</p>}
+          {!p.stops.length && p.activity && <p style={{ margin: 0 }}><Link href={`/activity/${p.activity.id}`} className="linkish">{p.activity.title}</Link>{p.activity.address && <span className="muted">, {p.activity.address}</span>}</p>}
+          {p.stops.length > 0 && (
+            <ol className="invite-stops">
+              {p.stops.map((s, i) => (
+                <li key={i}>
+                  <span className="muted small">{[s.timeText, s.label].filter(Boolean).join(", ")}</span>
+                  {s.spot ? <b>{s.href?.startsWith("/") ? <Link href={s.href}>{s.spot}</Link> : s.spot}</b> : <b>{s.choices ? `${s.choices} spots to choose from` : "Somewhere the group picked"}</b>}
+                </li>
+              ))}
+            </ol>
+          )}
           {p.note && <p className="invite-note">{p.note}</p>}
         </div>
         {past ? (

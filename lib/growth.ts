@@ -16,6 +16,8 @@ import { BOARD_STATE_LABELS, type BoardState, type Media } from "./types";
 import { getActivity, listBoard } from "./services";
 import { getPost } from "./social";
 import { notify } from "./notifications";
+import { loadNight } from "./planStops";
+import { leads } from "./nightKinds";
 import { WRONG_STOCK_PHOTO } from "./stockFixes";
 import { guestsIn } from "./planGuests";
 import { isLook, motifFor, type Motif, type PosterLook } from "./poster";
@@ -215,7 +217,12 @@ export interface PublicTile { title: string; state?: string; image?: string; gra
 export interface PublicBoard { kind: "board"; owner: Inviter & { inviteCode: string }; tiles: PublicTile[]; counts: { saved: number; tried: number } }
 export interface PublicPlan {
   kind: "plan"; owner: Inviter & { inviteCode: string }; planId: string; inviteCode: string; title: string; planDate?: string; timeText: string; note: string;
-  goingCount: number; sharerIn: boolean; look: PosterLook; motif: Motif; activity?: { id: string; title: string; image?: string; gradient: string; address?: string };
+  goingCount: number; sharerIn: boolean; look: PosterLook; motif: Motif;
+  /** A night out's stops: listed places only, never a spot a friend typed in. */
+  stops: { timeText: string; label: string; spot?: string; href?: string; address?: string; choices: number }[];
+  /** The nights still being voted on. */
+  nights: string[];
+  activity?: { id: string; title: string; image?: string; gradient: string; address?: string };
 }
 
 /** The photo for share pages and link previews. Those have no room for a credit, so they never use a
@@ -264,11 +271,18 @@ export async function getSharedPage(token: string): Promise<PublicBoard | Public
   );
   if (!p) return null;
   const a = p.activity_id ? await getActivity(p.activity_id).catch(() => null) : null;
+  const night = await loadNight(p.id, "guest", false, p.owner_id);
   return {
     kind: "plan", owner, planId: p.id, inviteCode: p.invite_code, title: p.title,
+    // Before the night is locked in, a stop with several spots shows how many there are, never a winner.
+    stops: leads(night).filter((x) => x.stop.options.length).map(({ stop, option }) => {
+      const spot = night.settled || stop.options.length === 1 ? option : undefined;
+      return { timeText: stop.timeText, label: stop.label, spot: spot?.title, href: spot?.href, address: spot?.address, choices: night.settled ? 0 : stop.options.length };
+    }),
+    nights: p.plan_date ? [] : night.nights.map((n) => n.date).sort(),
     planDate: p.plan_date ? (p.plan_date instanceof Date ? p.plan_date.toISOString() : String(p.plan_date)).slice(0, 10) : undefined,
     timeText: p.time_text ?? "", note: p.note ?? "", goingCount: (p.going ?? 0) + (await guestsIn(p.id)),
-    sharerIn: p.sharer === "in", look: link.look, motif: motifFor(p.title, a?.tags),
+    sharerIn: p.sharer === "in", look: link.look, motif: motifFor(p.title, a?.tags ?? night.stops.map((x) => x.label)),
     activity: a ? { id: a.id, title: a.title, image: photoOf(a), gradient: a.media.gradient, address: a.address } : undefined,
   };
 }

@@ -6,7 +6,6 @@ import { userOrLogin } from "@/lib/joinLink";
 import { getPlan } from "@/lib/friends";
 import { getActivity } from "@/lib/services";
 import { AppError } from "@/lib/errors";
-import InvitePanel from "@/components/invite/InvitePanel";
 import { myShareLink, photoOf } from "@/lib/growth";
 import { listGuests } from "@/lib/planGuests";
 import { motifFor } from "@/lib/poster";
@@ -38,9 +37,7 @@ export default async function Page({ params, searchParams }: Props) {
         {plan ? (
           <>
             {plan.myStatus && <AlertsTip text="Get an alert when friends answer or the day changes." />}
-            <PlanView initial={plan} me={u.username} code={code} activity={activity ? { id: activity.id, title: activity.title, media: activity.media, costText: activity.costText, address: activity.address } : null} />
-            {plan.myStatus && <div style={{ marginTop: 12 }}><InvitePanel planId={plan.id} token={shareLink?.token} look={shareLink?.look} guests={guests} isOwner={plan.ownerId === u.id}
-              plan={{ title: plan.title, planDate: plan.planDate, timeText: plan.timeText, motif: motifFor(plan.title, activity?.tags), photo: photoOf(activity) }} /></div>}
+            <PlanView initial={plan} invite={{ token: shareLink?.token, look: shareLink?.look, guests, photo: photoOf(activity), motif: motifFor(plan.title, activity?.tags ?? plan.night.stops.map((x) => x.label)) }} me={u.username} code={code} activity={activity ? { id: activity.id, title: activity.title, media: activity.media, costText: activity.costText, address: activity.address } : null} />
           </>
         ) : (
           <div className="panel center" style={{ marginTop: 16 }}>
