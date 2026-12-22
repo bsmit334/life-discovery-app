@@ -47,7 +47,10 @@ describe("proving a business claim", () => {
     expect(await officialAccount(place.id, "guest")).toBeNull();
 
     const rival = await claim(other.id);
+    const review = async () => (await (await db()).query("select review_status from users where id = $1", [owner.id]))[0].review_status;
+    expect(await review()).toBe("new");
     await adminDecide(admin.id, c.id, true);
+    expect(await review()).toBe("ok"); // a verified business skips the new-account check
     expect((await officialAccount(place.id, "guest"))!.username).toBe(owner.username);
     expect((await officialAccount(place.id, "guest"))!.accountType).toBe("business");
     expect((await officialPlacesOf(owner.id)).map((p) => p.id)).toEqual([place.id]);

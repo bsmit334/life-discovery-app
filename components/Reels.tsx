@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { call } from "@/lib/client";
 import type { PostView } from "@/lib/types";
 import Avatar from "./Avatar";
+import Comments from "./Comments";
 import Icon from "./Icon";
 import PostMedia, { SlideMedia, TrimmedVideo } from "./PostMedia";
 import PostMenu from "./PostMenu";
@@ -18,6 +19,7 @@ export default function Reels({ posts, meId }: { posts: PostView[]; meId: string
   const [muted, setMuted] = useState(true);
   const [toast, setToast] = useState("");
   const [menu, setMenu] = useState<PostView | null>(null);
+  const [talk, setTalk] = useState<PostView | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const seenFeatured = useRef(new Set<string>());
   // Featured (paid) reels: count one impression per visit, for the business's totals.
@@ -64,6 +66,7 @@ export default function Reels({ posts, meId }: { posts: PostView[]; meId: string
   useEffect(() => {
     // Arrow keys on desktop.
     const onKey = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement).closest?.("input, textarea, .modal")) return;
       if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
       e.preventDefault();
       const next = Math.max(0, Math.min(items.length - 1, active + (e.key === "ArrowDown" ? 1 : -1)));
@@ -126,6 +129,7 @@ export default function Reels({ posts, meId }: { posts: PostView[]; meId: string
                 <button onClick={() => like(p)} aria-label={p.liked ? "Unlike" : "Like"} className={p.liked ? "liked" : ""}>
                   <Icon name={p.liked ? "heart" : "heartline"} size={30} /><span>{p.likes || ""}</span>
                 </button>
+                <button onClick={() => setTalk(p)} aria-label="Comments"><Icon name="chat" size={28} /><span>Comment</span></button>
                 <button onClick={() => save(p)} aria-label="Save to Life Board"><Icon name="bookmark" size={28} /><span>Save</span></button>
                 <button onClick={() => share(p)} aria-label="Share"><Icon name="share" size={28} /><span>Share</span></button>
                 <button onClick={() => setMenu(p)} aria-label="More"><Icon name="dots" size={26} /></button>
@@ -148,6 +152,14 @@ export default function Reels({ posts, meId }: { posts: PostView[]; meId: string
           </section>
         ))}
       </div>
+      {talk && (
+        <div className="modal-back" onClick={() => setTalk(null)}>
+          <div className="modal comments-sheet" role="dialog" aria-label="Comments" onClick={(e) => e.stopPropagation()}>
+            <div className="row between"><h2>Comments</h2><button className="icon-btn" aria-label="Close" onClick={() => setTalk(null)}><Icon name="x" size={18} /></button></div>
+            <Comments key={talk.id} postId={talk.id} meId={meId} sheet />
+          </div>
+        </div>
+      )}
       {menu && (
         <PostMenu
           post={menu}

@@ -7,6 +7,7 @@ import {
   ASPECT_LABEL, ASPECT_RATIO, FILTERS, MAX_SLIDES, POST_ASPECTS, REEL_ASPECT, filterCss,
   type Aspect, type PostFormat,
 } from "@/lib/postMedia";
+import { POST_TOPICS } from "@/lib/postTopics";
 import Avatar from "./Avatar";
 import Icon from "./Icon";
 
@@ -111,6 +112,7 @@ export default function NewPost({ ideas, username, name, enabled }: { ideas: { i
   const [aspect, setAspect] = useState<Aspect>("4:5");
   const [caption, setCaption] = useState("");
   const [idea, setIdea] = useState("");
+  const [topic, setTopic] = useState("");
   const [placeQ, setPlaceQ] = useState("");
   const [rights, setRights] = useState(false);
   const [sponsored, setSponsored] = useState(false);
@@ -180,6 +182,7 @@ export default function NewPost({ ideas, username, name, enabled }: { ideas: { i
     setStep("pick");
     setCaption("");
     setIdea("");
+    setTopic("");
     setRights(false);
     setSponsored(false);
     setDiscard(false);
@@ -187,7 +190,7 @@ export default function NewPost({ ideas, username, name, enabled }: { ideas: { i
   }
 
   async function share() {
-    if (!items.length || !rights) return;
+    if (!items.length || !rights || !(idea || topic)) return;
     setErr("");
     try {
       setProgress(0);
@@ -209,7 +212,7 @@ export default function NewPost({ ideas, username, name, enabled }: { ideas: { i
       }
       setProgress(100);
       const post = await call<{ id: string }>("/api/posts", {
-        path: slides[0].path, slides, format, aspect: box, caption, activityId: idea || undefined, rightsConfirmed: rights, sponsored,
+        path: slides[0].path, slides, format, aspect: box, caption, activityId: idea || undefined, topic: topic || undefined, rightsConfirmed: rights, sponsored,
       });
       // Tag friends after the post exists (a failed tag never loses the post).
       if (tags.length) await call(`/api/posts/${post.id}/tags`, { usernames: tags }).catch(() => {});
@@ -275,7 +278,7 @@ export default function NewPost({ ideas, username, name, enabled }: { ideas: { i
         <button className="icon-btn" aria-label="Back" onClick={back} disabled={progress !== null}><Icon name="back" size={22} /></button>
         <b>{title}</b>
         {step === "caption"
-          ? <button className="ce-next" disabled={!rights || progress !== null} onClick={share}>{progress === null ? "Share" : "Sharing..."}</button>
+          ? <button className="ce-next" disabled={!rights || !(idea || topic) || progress !== null} onClick={share}>{progress === null ? "Share" : "Sharing..."}</button>
           : <button className="ce-next" onClick={next}>Next</button>}
       </div>
       <div className="ce-body">
@@ -358,6 +361,17 @@ export default function NewPost({ ideas, username, name, enabled }: { ideas: { i
                   <p className="muted small" style={{ margin: "6px 0 0 4px" }}>Tagged posts show on that place&apos;s page, so people can see what it&apos;s really like.</p>
                 </div>
               )}
+              {!idea && (
+                <div>
+                  <p className="ce-label" id="ce-topic">What&apos;s it about?</p>
+                  <div className="row" role="group" aria-labelledby="ce-topic" style={{ gap: 6 }}>
+                    {Object.entries(POST_TOPICS).map(([k, label]) => (
+                      <button key={k} type="button" className={`chip ${topic === k ? "on" : ""}`} aria-pressed={topic === k} onClick={() => setTopic(topic === k ? "" : k)}>{label}</button>
+                    ))}
+                  </div>
+                  <p className="muted small" style={{ margin: "6px 0 0 4px" }}>Lively is for things people really do. Memes, clips and reposts don&apos;t belong here. <a className="linkish" href="/guidelines" target="_blank">See the guidelines</a></p>
+                </div>
+              )}
               <div className="ce-row">
                 <span className="ce-row-label"><Icon name="people" size={20} /> {tags.length ? `With ${tags.join(", ")}` : "Tag friends"}</span>
                 <button className="btn sm" onClick={() => setTagOpen(!tagOpen)}>{tagOpen ? "Done" : tags.length ? "Edit" : "Add"}</button>
@@ -372,11 +386,11 @@ export default function NewPost({ ideas, username, name, enabled }: { ideas: { i
                 <span className="small">I made this or have permission to post it, including any music or audio, and anyone shown is OK with it being shared.</span>
               </label>
               {err && <p className="error">{err}</p>}
-              <button className="btn primary block" disabled={!rights || progress !== null} onClick={share}>
+              <button className="btn primary block" disabled={!rights || !(idea || topic) || progress !== null} onClick={share}>
                 {progress === null ? "Share" : progress < 100 ? `Uploading... ${progress}%` : "Posting..."}
               </button>
-              {!rights && <p className="muted small" style={{ margin: 0 }}>Tick the box above to share.</p>}
-              <p className="muted small" style={{ margin: 0 }}>Posts are public to everyone signed in and appear on @{username}{format === "reel" ? " and in Reels" : ""}. Anyone can report a post; curators can remove it.</p>
+              {!(idea || topic) ? <p className="muted small" style={{ margin: 0 }}>Tag a place or pick what it&apos;s about to share.</p> : !rights && <p className="muted small" style={{ margin: 0 }}>Tick the box above to share.</p>}
+              <p className="muted small" style={{ margin: 0 }}>Posts are public to everyone signed in and appear on @{username}{format === "reel" ? " and in Reels" : ""}. If your account is new, a curator has a quick look before your posts reach Reels. Anyone can report a post; curators can remove it.</p>
             </div>
           )}
         </div>

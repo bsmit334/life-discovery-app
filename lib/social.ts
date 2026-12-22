@@ -14,6 +14,10 @@ export { REPORT_KINDS, type ReportKind };
 import { insertBoard, insertPost, toActivity, toBoard, toPost, toProfile } from "./repo";
 import { objectExists, ownsPath, kindOfPath, publicUrl, removeObject } from "./storage";
 import type { Activity, AccountType, BoardItem, Post, PostView, Profile } from "./types";
+import { REAL_ACCOUNT } from "./accountReview";
+import { farmSignals } from "./moderation";
+import { screenText } from "./moderationServer";
+import { isPostTopic } from "./postTopics";
 import { blockState, isBlockedEitherWay } from "./blocks";
 
 // Posts from accounts you blocked, or that blocked you, never show up ($1 is the viewer).
@@ -22,7 +26,7 @@ const HIDE_BLOCKED = `not exists (select 1 from user_blocks bk where (bk.blocker
 // What this viewer may see on shared pages: nothing from blocked accounts, and signed-out visitors
 // only see posts from public accounts (creators, businesses and our own demo accounts).
 // (Suspended accounts are read through to_jsonb so these queries also work before supabase/025 adds the column.)
-const VISIBLE_AUTHOR = `${HIDE_BLOCKED} and ($1 <> 'guest' or u.is_demo or u.account_type in ('creator','business'))`;
+const VISIBLE_AUTHOR = `${HIDE_BLOCKED} and ${REAL_ACCOUNT} and ($1 <> 'guest' or u.is_demo or u.account_type in ('creator','business'))`;
 
 // ---------- usernames ----------
 
@@ -223,7 +227,7 @@ export async function searchAccounts(q: string, viewerId: string, limit = 20): P
 export async function suggestedAccounts(viewerId: string, limit = 8): Promise<Profile[]> {
   const rows = await (await db()).query(
     `select u.* from users u
-      where u.username is not null and u.role = 'user' and u.id <> $1
+      where u.username is not null and u.role = 'user' and u.id <> $1 and ${REAL_ACCOUNT}
         and exists (select 1 from posts p where p.user_id = u.id and p.status = 'published' and not p.archived)
         and not exists (select 1 from follows f where f.follower_id = $1 and f.followee_id = u.id)
         and not exists (select 1 from user_blocks b where (b.blocker_id = $1 and b.blocked_id = u.id) or (b.blocker_id = u.id and b.blocked_id = $1))
@@ -311,7 +315,7 @@ export async function reelsFeed(viewerId: string, opts: { startId?: string; limi
   const rows = await d.query(
     `${POST_VIEW_SQL}
       left join follows f on f.follower_id = $1 and f.followee_id = p.user_id
-     where p.status = 'published' and not p.archived and ${HIDE_BLOCKED}
+     where p.status = 'published' and not p.archived and ${HIDE_BLOCKED} and ${REAL_ACCOUNT}
      order by (p.media_kind = 'video' and not p.is_demo) desc,
               (extract(epoch from p.created_at) + case when f.follower_id is not null then 3*86400 else 0 end) desc
      limit $2`,
@@ -355,10 +359,30 @@ export interface NewPostInput {
   activityId?: string;
   rightsConfirmed?: boolean;
   sponsored?: boolean;
+  /** What it's about (lib/postTopics.ts), when it isn't tagged to a place or idea. */ topic?: string;
   format?: string;
   aspect?: string;
   /** Every slide in order (the first must be `path`). Older clients send only `path`. */
   slides?: { path: string; filter?: string; x?: number; y?: number; start?: number; end?: number }[];
+}
+
+const MAX_POSTS_A_DAY = 10; // real people don't post more; clip farms do
+const AUTO = "Automatic check: ";
+
+interface CaptionCheck { hide: boolean; kind: ReportKind; reason: string }
+/** Refuses abuse. Doubtful words hide the post until a curator looks; hints of a clip or meme page only flag it. */
+async function checkCaption(userId: string, caption: string): Promise<CaptionCheck> {
+  const v = await screenText(userId, "caption", caption);
+  if (v.action === "hold" && ["sensitive", "slur", "insult", "crisis"].includes(v.reason)) return { hide: true, kind: "unsafe", reason: `${AUTO}hidden until a curator looks (${v.reason})` };
+  const farm = farmSignals(caption);
+  return { hide: false, kind: "clip", reason: farm.length ? `${AUTO}${farm.join(", ")}` : "" };
+}
+/** Put a flagged post in the reported posts queue, once. */
+async function fileCheck(post: Post, c: CaptionCheck) {
+  if (!c.reason) return;
+  const d = await db();
+  if ((await d.query("select 1 from post_reports where post_id = $1 and status = 'open' and reason = $2", [post.id, c.reason])).length) return;
+  await d.query("insert into post_reports (id, user_id, post_id, reason, kind, status, created_at) values ($1,$2,$3,$4,$5,'open',$6)", [newId("prp"), post.userId, post.id, c.reason, c.kind, now()]);
 }
 
 export async function createPost(userId: string, input: NewPostInput): Promise<Post> {
@@ -379,7 +403,11 @@ export async function createPost(userId: string, input: NewPostInput): Promise<P
   if (slides.length > 1 && slides.some((x) => x.kind === "video")) throw new AppError(400, "Share one video on its own, or up to 10 photos together.");
   if (format === "reel" && slides[0].kind !== "video") throw new AppError(400, "Reels are videos. To share photos, choose Post.");
   for (const x of slides) if (!(await objectExists(x.path!))) throw new AppError(400, "That file didn't finish uploading. Try again.");
+  const caption = String(input.caption || "").slice(0, 2200);
+  const check = await checkCaption(userId, caption);
   const d = await db();
+  const [{ today }] = await d.query("select count(*)::int as today from posts where user_id = $1 and created_at > now() - interval '1 day'", [userId]);
+  if (today >= MAX_POSTS_A_DAY) throw new AppError(429, `You can share ${MAX_POSTS_A_DAY} posts a day. Pick your favourites and come back tomorrow.`);
   let activityId: string | undefined;
   if (input.activityId) {
     const [a] = await d.query("select id from activities where id = $1 and status = 'published'", [input.activityId]);
@@ -387,9 +415,11 @@ export async function createPost(userId: string, input: NewPostInput): Promise<P
   }
   const post: Post = {
     id: newId("pst"), userId, mediaKind: slides[0].kind, mediaUrl: slides[0].url, storagePath: path,
-    caption: String(input.caption || "").slice(0, 2200), activityId, archived: false, status: "published", isDemo: false, createdAt: now(),
+    caption, activityId, archived: false, status: check.hide ? "hidden" : "published", isDemo: false, createdAt: now(),
   };
   await insertPost(d, post);
+  if (isPostTopic(input.topic)) await d.query("update posts set topic = $2 where id = $1", [post.id, input.topic]);
+  await fileCheck(post, check);
   // Creators (supabase/011): keep a record of the rights confirmation and label paid partnerships.
   post.sponsored = !!input.sponsored;
   await d.query("update posts set rights_confirmed_at = now(), sponsored = $2 where id = $1", [post.id, post.sponsored]).catch((e) => {
@@ -413,13 +443,18 @@ async function ownedPost(tx: Tx, userId: string, postId: string): Promise<Post> 
 }
 
 export async function updatePost(userId: string, postId: string, patch: { archived?: boolean; caption?: string }): Promise<Post> {
-  return (await db()).transaction(async (tx) => {
+  const caption = typeof patch.caption === "string" ? patch.caption.slice(0, 2200) : undefined;
+  const check = caption === undefined ? null : await checkCaption(userId, caption);
+  const post = await (await db()).transaction(async (tx) => {
     const p = await ownedPost(tx, userId, postId);
     if (typeof patch.archived === "boolean") p.archived = patch.archived;
-    if (typeof patch.caption === "string") p.caption = patch.caption.slice(0, 2200);
-    await tx.query("update posts set archived = $2, caption = $3 where id = $1", [p.id, p.archived, p.caption]);
+    if (caption !== undefined) p.caption = caption;
+    if (check?.hide) p.status = "hidden";
+    await tx.query("update posts set archived = $2, caption = $3, status = $4 where id = $1", [p.id, p.archived, p.caption, p.status]);
     return p;
   });
+  if (check) await fileCheck(post, check);
+  return post;
 }
 
 export async function deletePost(userId: string, postId: string) {
@@ -505,14 +540,19 @@ export async function adminResolvePostReport(adminId: string, reportId: string, 
     if (!(await isAdmin(tx, adminId))) throw new AppError(403, "Admins only.");
     const [r] = await tx.query("update post_reports set status = 'resolved' where id = $1 returning *", [reportId]);
     if (!r) throw new AppError(404, "Report not found.");
-    if (!hide) return null;
-    const [p] = await tx.query("update posts set status = 'hidden' where id = $1 and status <> 'hidden' returning user_id", [r.post_id]);
+    if (!hide) {
+      // Hidden by the automatic check, and a curator says it's fine.
+      if (String(r.reason).startsWith(`${AUTO}hidden`)) await tx.query("update posts set status = 'published' where id = $1", [r.post_id]);
+      return null;
+    }
+    const auto = String(r.reason).startsWith(`${AUTO}hidden`);
+    const [p] = await tx.query("update posts set status = 'hidden' where id = $1 and (status <> 'hidden' or $2) returning user_id", [r.post_id, auto]);
     return p ? { userId: p.user_id as string, postId: r.post_id as string, kind: (r.kind ?? "other") as ReportKind } : null;
   });
   // Tell the creator, so a takedown is never a mystery.
   if (taken) {
-    const why = taken.kind === "copyright" ? "someone said it uses their video, photo or music without permission" : taken.kind === "privacy" ? "someone shown in it said they didn't agree to be posted" : "it was reported and a curator found it breaks the community rules";
-    await notify(taken.userId, { kind: "post_hidden", title: "One of your posts was taken down", body: `A curator hid one of your posts because ${why}. If you think that's a mistake, reply to the email on the Privacy page.`, url: `/p/${taken.postId}`, dedupe: `hidden:${taken.postId}` });
+    const why = taken.kind === "copyright" ? "someone said it uses their video, photo or music without permission" : taken.kind === "privacy" ? "someone shown in it said they didn't agree to be posted" : taken.kind === "clip" ? "it looks like a meme, a clip or someone else's work, and Lively is for things people do themselves" : "it was reported and a curator found it breaks the community rules";
+    await notify(taken.userId, { kind: "post_hidden", title: "One of your posts was taken down", body: `A curator hid one of your posts because ${why}. If you think that's a mistake, you can appeal from the community guidelines page.`, url: `/p/${taken.postId}`, dedupe: `hidden:${taken.postId}` });
   }
 }
 

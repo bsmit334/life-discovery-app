@@ -1,6 +1,7 @@
 // "Out now" stories: a photo or short video of where you are or what you tried, gone after 24 hours.
 // Followers see it by default; "Friends" keeps it to people you follow who follow you back.
 // Blocked accounts never see each other's stories. Only the author sees who viewed.
+import { screenText } from "./moderationServer";
 import { db, newId, now } from "./db";
 import { AppError, missingTable, notSwitchedOn } from "./errors";
 import { mutualSql, notBlockedSql } from "./going";
@@ -53,6 +54,7 @@ export async function createStory(userId: string, input: { path?: unknown; capti
   if (!(await objectExists(path))) throw new AppError(400, "That file didn't finish uploading. Try again.");
   const audience: Audience = input.audience === "friends" ? "friends" : "followers";
   const caption = typeof input.caption === "string" ? input.caption.trim().slice(0, 200) : "";
+  if (caption && (await screenText(userId, "story", caption)).action === "hold") throw new AppError(400, "Please reword that caption. Stories go up right away, so we can't check it first.");
   return guard(async () => {
     const d = await db();
     await purgeExpired();
