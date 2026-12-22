@@ -37,6 +37,10 @@ export const MAX_DAYS = 7;
 export const OWN_PLAN_PREFIX = "own-";
 export const ownPlanId = (id: string) => `${OWN_PLAN_PREFIX}${id}`;
 export const ownHref = (g: { id: string; kind: OwnKind }) => (g.kind === "recipe" ? `/food/recipes/${g.id}` : `/gym/plans/${g.id}`);
+/** The few words under its name on a card: how long, how many. */
+export const ownFacts = (d: Recipe | OwnProgram): string[] => ("ingredients" in d
+  ? [d.time, d.serves ? `Serves ${d.serves}` : ""]
+  : [daysAWeek(d), `${d.weeks} ${d.weeks === 1 ? "week" : "weeks"}`]).filter(Boolean);
 export const BLANK_NUTRITION: Nutrition = { kcal: null, protein: null, carbs: null, fat: null };
 
 const obj = (v: unknown) => (v && typeof v === "object" && !Array.isArray(v) ? v : {}) as Record<string, unknown>;
@@ -81,7 +85,7 @@ export function cleanProgram(input: unknown): OwnProgram | { error: string } {
     if (!name) return { error: "Give every workout a name." };
     const moves = list(s.moves).map(obj).map((m) => {
       const ex = typeof m.ex === "string" && Object.prototype.hasOwnProperty.call(EXERCISES, m.ex) ? m.ex : null;
-      return { ex, name: ex ? EXERCISES[ex].name : line(m.name, 80), sets: line(m.sets, 160), rest: line(m.rest, 30), note: line(m.note, 300) };
+      return { ex, name: ex ? EXERCISES[ex].name : line(m.name, 80), sets: line(m.sets, 240), rest: line(m.rest, 30), note: line(m.note, 300) };
     }).filter((m) => m.name).slice(0, 30);
     seen.add(id);
     sessions.push({ id, name, time: line(s.time, 40), moves });

@@ -94,7 +94,7 @@ export default function PlanEditor({ id, start, uploads }: { id?: string; start?
                   {s.moves.map((m, i) => (
                     <li key={i}>
                       <input list="own-moves" aria-label={`Move ${i + 1}`} maxLength={80} value={m.name} placeholder="Move, like Back squat" onChange={(e) => setMove(s, i, { name: e.target.value, ex: BY_NAME.get(e.target.value.trim().toLowerCase()) ?? null })} />
-                      <input aria-label={`Sets and reps for move ${i + 1}`} maxLength={160} value={m.sets} placeholder="3 × 8" onChange={(e) => setMove(s, i, { sets: e.target.value })} />
+                      <input aria-label={`Sets and reps for move ${i + 1}`} maxLength={240} value={m.sets} placeholder="3 × 8" onChange={(e) => setMove(s, i, { sets: e.target.value })} />
                       <input aria-label={`Rest for move ${i + 1}`} maxLength={30} value={m.rest} placeholder="Rest" onChange={(e) => setMove(s, i, { rest: e.target.value })} />
                       <span className="own-tools">
                         <button type="button" className="icon-btn" aria-label={`Move ${m.name || `row ${i + 1}`} up`} disabled={!i} onClick={() => setSession(s.id, { moves: swap(s.moves, i, i - 1) })}><Icon name="left" size={16} /></button>

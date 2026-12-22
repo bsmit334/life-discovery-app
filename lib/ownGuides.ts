@@ -9,8 +9,9 @@ import { AppError, missingTable, notSwitchedOn } from "./errors";
 import { isBlockedEitherWay, reportUser } from "./blocks";
 import { guideFor } from "./guides";
 import { screenText } from "./moderationServer";
-import { cleanProgram, cleanRecipe, line, ownHref, ownPlanId, planFromProgram, recipeFromGuide, wordsIn, type OwnData, type OwnGuide, type OwnKind } from "./ownKinds";
+import { cleanProgram, cleanRecipe, line, ownFacts, ownHref, ownPlanId, planFromProgram, recipeFromGuide, wordsIn, type OwnData, type OwnGuide, type OwnKind } from "./ownKinds";
 import { programById } from "./programs";
+import type { OwnPiece } from "./boardPieces";
 import { kindOfPath, objectExists, ownsPath, publicUrl } from "./storage";
 import type { PublicUser } from "./services";
 
@@ -75,7 +76,20 @@ export async function updateOwnGuide(userId: string, id: string, input: Record<s
     if (!r) throw new AppError(404, "Not found.");
     const g = await prepare(userId, r.kind, input, parse(r.data).photo ?? null);
     await d.query("update own_guides set title = $3, data = $4::jsonb, shared = $5, updated_at = $6 where id = $1 and user_id = $2", [id, userId, g.title, JSON.stringify(g.data), g.shared, now()]);
+    // Its tile on your Life Board keeps up with the new name and photo.
+    await d.query("update board_blocks set data = $3::jsonb where user_id = $1 and kind in ('recipe','program') and data->>'guideId' = $2", [userId, id, JSON.stringify(pieceOf(id, g.title, g.data))]);
     return toGuide((await d.query(`${SELECT} where g.id = $1`, [id]))[0], userId);
+  });
+}
+
+const pieceOf = (id: string, title: string, data: OwnData[OwnKind]): OwnPiece => ({ guideId: id, title, photo: data.photo, facts: ownFacts(data).join(" · ") });
+
+/** What a Life Board piece keeps about one of your recipes or plans. Only your own can go on your board. */
+export async function ownPiece(userId: string, kind: OwnKind, id: string): Promise<OwnPiece> {
+  return guard(async () => {
+    const [r] = await (await db()).query("select title, data from own_guides where id = $1 and user_id = $2 and kind = $3", [id, userId, kind]);
+    if (!r) throw new AppError(404, kind === "recipe" ? "That recipe isn't one of yours. Save your own copy first." : "That plan isn't one of yours. Save your own copy first.");
+    return pieceOf(id, r.title, parse(r.data));
   });
 }
 

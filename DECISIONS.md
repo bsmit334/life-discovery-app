@@ -377,3 +377,10 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 - **Photo stories stay in a private archive** (can be turned off). Videos don't, because storage is limited; a highlight keeps them.
 - **You can share your own posts, and creators' and businesses', to a story.** Not someone's personal photos.
 - **Left out:** music (needs a licence), face filters, GIFs (needs an outside service) and live video.
+
+## 36. Plan pieces sit on the board (Dec 22, 2026, Brenden's request)
+- **Flow charts, bookings, links, lists, budgets, goals and notes are tiles on the board**, in every layout, and each has its own button
+  under Customize, Add. Tapping one opens the full version. "Show this on the board" takes one off without deleting it (`style.off`, ids only).
+- **Still private.** They come from board_blocks, never from the look that visitors get. A booking's confirmation number isn't on its tile.
+- **On overlapping collages they get their own sheets** beside the photo spreads, so nothing covers them.
+- **The small chart is a drawing** (`drawFlow`): the first 14 steps, and plans with no branches snake down in two columns.

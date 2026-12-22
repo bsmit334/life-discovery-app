@@ -77,7 +77,7 @@ export default async function Page({ params }: Props) {
                   <div className="out-body">
                     <b className="ellipsis">{e.title}</b>
                     <span className="muted small ellipsis">{dateLabel(e.startsOn, e.endsOn)}{e.venue ? ` · ${e.venue}` : ""}</span>
-                    {e.partner && <span className="promo-tag sm">Lively partner</span>}
+                    {e.partner && <span className="promo-tag sm">{e.partnerPaid ? "Sponsored" : "Lively partner"}</span>}
                   </div>
                 </Link>
               ))}

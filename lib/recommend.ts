@@ -19,11 +19,13 @@ export interface Recommendation {
   reasons: string[];
   /** Set on a paid, labelled Featured card (lib/placements.ts). */
   featured?: { placementId: string; label: string; surface: "home" | "explore" | "reels" };
+  /** Set on a free card that Lively chose by hand (lib/picks.ts). Nobody paid for it. */
+  pick?: { note: string };
 }
 
 /** What a photo card needs: enough to draw it and to search or sort it in the browser. */
 export type CardActivity = Pick<Activity, "id" | "title" | "category" | "costText" | "timeText" | "media" | "address" | "lat" | "lng" | "placeKind">;
-export interface CardRec { activity: CardActivity; slot: Slot; reasons: string[]; featured?: Recommendation["featured"] }
+export interface CardRec { activity: CardActivity; slot: Slot; reasons: string[]; featured?: Recommendation["featured"]; pick?: Recommendation["pick"] }
 
 /** Cards never show the large copy, and only need the colour when there's no photo to fall back on. */
 const cardMedia = (m: Activity["media"]): Activity["media"] => ({ kind: m.kind, emoji: "", gradient: m.gradient, url: m.url, ...(m.site ? { site: m.site } : {}), ...(m.mapTile ? { mapTile: true } : {}) });
@@ -39,6 +41,7 @@ export function toCard(r: Recommendation): CardRec {
     slot: r.slot,
     reasons: r.reasons.slice(0, 1),
     ...(r.featured ? { featured: r.featured } : {}),
+    ...(r.pick ? { pick: r.pick } : {}),
   };
 }
 

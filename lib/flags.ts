@@ -4,9 +4,12 @@ import { db, listingsVersion, now } from "./db";
 import { AppError, missingTable } from "./errors";
 
 export const FLAGS = {
-  featured_placements: "Featured placements (labelled Featured cards in Home, Explore and Reels)",
+  featured_placements: "Featured placements (cards labelled Sponsored in Home, Explore and Reels)",
   hide_website_photos: "Hide photos that come from businesses' and venues' own websites (places and events)",
   business_pro: "Business Pro plan (paid tier on the business dashboard)",
+  lively_picks: "Lively Picks (free cards Lively chooses, mixed into Home and Explore)",
+  first_timer_offers: "First-timer offers (claim codes, billed per claim)",
+  business_promote: "Promote page (businesses buy Sponsored spots, Pro and event boosts)",
   open_reels: "Let new accounts into Reels without a first check",
 } as const;
 export type FlagKey = keyof typeof FLAGS;

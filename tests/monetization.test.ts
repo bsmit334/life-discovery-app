@@ -121,7 +121,7 @@ describe("featured placements", () => {
     const shown = await withFeatured(feed, fan.id, "home", "london");
     const featured = shown.filter((r) => r.featured);
     expect(featured).toHaveLength(1);
-    expect(featured[0].featured?.label).toBe("Featured");
+    expect(featured[0].featured?.label).toBe("Sponsored");
     expect(shown.filter((r) => r.activity.id === food.id)).toHaveLength(1);
     expect((await withFeatured(await getFeed(other.id), other.id, "home", "london")).some((r) => r.featured)).toBe(false);
     expect((await withFeatured(feed, "guest", "home", "london")).some((r) => r.featured)).toBe(false);

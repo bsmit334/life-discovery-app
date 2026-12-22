@@ -12,6 +12,8 @@ import PieceSheet from "./PieceSheet";
 import { calendarHref } from "./PlanIt";
 import { TileMedia, countdown, daysUntil, fmtDate, photoOf, type Item } from "./media";
 import type { PieceApi } from "./usePieces";
+import { smallPhoto } from "@/lib/photoSize";
+import { ownHref } from "@/lib/ownKinds";
 import { BOOKING_TYPES, PACKING, PIECE_KINDS, TRIP_BUDGET, budgetSum, linkInfo, newPieceRow, trackerNow, type Booking, type Budget, type ListPiece, type Piece, type PieceKind, type Tracker } from "@/lib/boardPieces";
 import { FLOW_TEMPLATES, flowProgress, templateFor, type Flow } from "@/lib/flow";
 
@@ -20,7 +22,7 @@ const money = (n: number) => `$${n.toLocaleString(undefined, { minimumFractionDi
 const shortDay = (d: string) => fmtDate(d, { weekday: "short", month: "short", day: "numeric" });
 const clock = (t: string) => { const [h, m] = t.split(":").map(Number); return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`; };
 
-export default function Pieces({ api, section, label, items, sectionItems, photos, boards, boardId, together, onOpenItem }: {
+export default function Pieces({ api, section, label, items, sectionItems, photos, boards, boardId, together, onOpenItem, only }: {
   api: PieceApi;
   /** The section you're in. "" is the board itself. */
   section: string;
@@ -30,15 +32,18 @@ export default function Pieces({ api, section, label, items, sectionItems, photo
   /** This board is edited with friends. */
   together: boolean;
   onOpenItem: (i: Item) => void;
+  /** Just this piece, opened from the board. */
+  only?: string;
 }) {
   const [sheet, setSheet] = useState<{ kind: PieceKind | null; piece?: Piece } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const here = api.pieces.filter((p) => p.section === section);
+  const here = api.pieces.filter((p) => (only ? p.id === only : p.section === section));
   const flows = here.filter((p) => p.kind === "flow");
   const cards = here.filter((p) => p.kind !== "flow");
   const kit = templateFor(section);
-  const inspo = sectionItems.filter((i) => !i.addedBy && photoOf(i, photos)).slice(0, 4).map((i) => i.id);
+  // On the main board your saves are about everything, so none are picked for you.
+  const inspo = section ? sectionItems.filter((i) => !i.addedBy && photoOf(i, photos)).slice(0, 4).map((i) => i.id) : [];
 
   async function startPlan() {
     setBusy(true);
@@ -61,13 +66,13 @@ export default function Pieces({ api, section, label, items, sectionItems, photo
 
   return (
     <section className="plan">
-      <div className="row between" style={{ flexWrap: "nowrap" }}>
+      {!only && <div className="row between" style={{ flexWrap: "nowrap" }}>
         <h2 className="bh2">{section ? "The plan" : "Bookings, links and lists"}</h2>
         {(here.length > 0 || !section) && <button className="chip" onClick={() => setSheet({ kind: null })}><Icon name="plus" size={12} /> {section ? "Add to plan" : "Add"}</button>}
-      </div>
+      </div>}
       {(api.error || error) && <p className="pc-error" role="alert">{api.error || error}</p>}
 
-      {here.length === 0 && section && (
+      {here.length === 0 && section && !only && (
         <div className="plan-start">
           <span className="plan-art" aria-hidden><i /><i /><i /><i /></span>
           <div>
@@ -113,6 +118,17 @@ export default function Pieces({ api, section, label, items, sectionItems, photo
               case "budget": return <div key={p.id} className="pc">{head(p.data.title)}<BudgetCard b={p.data} onChange={(d) => api.change(p.id, { data: d })} onEdit={() => edit(p)} /></div>;
               case "tracker": return <div key={p.id} className="pc">{head(p.data.title)}<TrackerCard t={p.data} onChange={(d) => api.change(p.id, { data: d })} /></div>;
               case "note": return <div key={p.id} className="pc">{head(p.data.title || "Note")}{p.data.text && <button className="pc-note" onClick={() => edit(p)}>{p.data.text}</button>}</div>;
+              case "recipe":
+              case "program": return (
+                <div key={p.id} className="pc pc-board">
+                  <Link href={ownHref({ id: p.data.guideId, kind: p.kind })}>
+                    <span className="coll-cover n1">{p.data.photo ? <img className="tm" src={smallPhoto(p.data.photo)} alt="" referrerPolicy="no-referrer" /> : <span className="coll-empty"><Icon name={PIECE_KINDS[p.kind].icon} size={20} /></span>}</span>
+                    <b>{p.data.title}</b><small>{[p.kind === "recipe" ? "Open the recipe" : "Open the plan", p.data.facts].filter(Boolean).join(" · ")}</small>
+                  </Link>
+                  {who(p)}
+                  {p.mine && <button className="pc-edit" onClick={() => edit(p)} aria-label={`Edit ${p.data.title}`}><Icon name="dots" size={16} /></button>}
+                </div>
+              );
               case "board": {
                 const to = boards.find((b) => b.id === p.data.boardId);
                 const pics = to ? items.filter((i) => to.itemIds.includes(i.id) && photoOf(i, photos)).slice(0, 3) : [];

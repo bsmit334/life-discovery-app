@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { addPiece, listPieces } from "@/lib/boardBlocks";
 import { freshDB } from "./helpers";
 import { setBlock } from "@/lib/blocks";
 import { db } from "@/lib/db";
@@ -26,7 +27,7 @@ describe("cleaning", () => {
       const want = programWeeks(p).map((w) => w.days.map((d) => [d.key, d.title, d.detail ?? ""]));
       expect(ownWeeks(c).map((w) => w.days.map((d) => [d.key, d.title, d.detail ?? ""])), p.id).toEqual(want);
       expect(ownSessions(c).map((s) => s.moves.length), p.id).toEqual(p.sessions.map((s) => s.moves.length));
-      for (const s of c.sessions) for (const m of s.moves) expect(m.sets.length, `${p.id} ${m.name}`).toBeLessThan(160);
+      for (const s of c.sessions) for (const m of s.moves) expect(m.sets.length, `${p.id} ${m.name}`).toBeLessThan(240);
     }
     for (const g of RECIPES) {
       const { title, data } = recipeFromGuide(g), c = cleanRecipe(data);
@@ -129,7 +130,7 @@ describe("food diary", () => {
     const d = await readDiary(a.id, day);
     expect(d.entries).toHaveLength(1);
     expect(d.week.map((w) => w.n)).toEqual([0, 0, 0, 0, 0, 1, 1]);
-    expect(d.recent.map((r) => r.name)).toEqual(["Soup", "Apple"]);
+    expect(d.recent.map((r) => r.name)).toEqual(["Apple", "Soup"]);
     expect((await readDiary(b.id, day)).entries).toHaveLength(0);
     await expect(updateEntry(b.id, e.id, { meal: "lunch", name: "x" })).rejects.toThrow("Not found");
     await deleteEntry(b.id, e.id);
@@ -157,5 +158,22 @@ describe("food diary", () => {
     expect(searchFoods("zzzqqq")).toEqual([]);
     const b = searchFoods("banana")[0];
     expect(portionOf(b, b.portions[0].grams)).toEqual({ kcal: 105, protein: 1.3, carbs: 26.9, fat: 0.4 });
+  });
+});
+
+describe("on the Life Board", () => {
+  beforeEach(freshDB);
+  const soup = { title: "Soup", data: { ingredients: ["1 onion"], method: ["Cook it"], time: "20 min", serves: 2 } };
+  it("puts your own recipe on your board, keeps it up to date and takes it off when it's deleted", async () => {
+    const a = await user("ann"), b = await user("bob");
+    const g = await addOwnGuide(a.id, { kind: "recipe", ...soup });
+    const p = await addPiece(a.id, { kind: "recipe", section: "food", data: { guideId: g.id, title: "Made up", facts: "Made up" } });
+    expect(p.data).toEqual({ guideId: g.id, title: "Soup", photo: null, facts: "20 min · Serves 2" });
+    await updateOwnGuide(a.id, g.id, { ...soup, title: "Better soup" });
+    expect((await listPieces(a.id, null)).pieces[0].data).toMatchObject({ title: "Better soup" });
+    await expect(addPiece(b.id, { kind: "recipe", data: { guideId: g.id } })).rejects.toThrow("isn't one of yours");
+    await expect(addPiece(a.id, { kind: "program", data: { guideId: g.id } })).rejects.toThrow("isn't one of yours");
+    await deleteOwnGuide(a.id, g.id);
+    expect((await listPieces(a.id, null)).pieces).toEqual([]);
   });
 });

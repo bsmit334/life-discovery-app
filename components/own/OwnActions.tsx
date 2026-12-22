@@ -15,9 +15,13 @@ export default function OwnActions({ id, kind, mine, shared, hidden, admin, gues
   const [reporting, setReporting] = useState(false);
   const [why, setWhy] = useState("other");
   const [note, setNote] = useState("");
+  const [onBoard, setOnBoard] = useState(false);
   const word = kind === "recipe" ? "recipe" : "plan";
   async function run(fn: () => Promise<unknown>, said?: string) {
     try { await fn(); if (said) setMsg(said); } catch (e) { setMsg((e as Error).message); }
+  }
+  async function toBoard() {
+    await run(async () => { await call("/api/board/blocks", { section: kind === "recipe" ? "food" : "movement", kind, data: { guideId: id } }); setOnBoard(true); });
   }
   async function copyLink() {
     await run(() => navigator.clipboard.writeText(`${window.location.origin}${window.location.pathname}`), "Link copied");
@@ -28,6 +32,7 @@ export default function OwnActions({ id, kind, mine, shared, hidden, admin, gues
         {mine ? (
           <>
             <Link className="btn sm dark" href={`${kind === "recipe" ? "/food/recipes" : "/gym/plans"}/${id}/edit`}>Edit</Link>
+            {onBoard ? <Link className="btn sm" href={`/board?s=${kind === "recipe" ? "food" : "movement"}`}>On your Life Board. See it</Link> : <button type="button" className="btn sm" onClick={toBoard}>Put on my Life Board</button>}
             {shared && <button type="button" className="btn sm" onClick={copyLink}>Copy link</button>}
             <button type="button" className="btn sm" onClick={() => { if (confirm(`Delete this ${word}? You can't get it back.`)) run(async () => { await call(`/api/own-guides/${id}`, undefined, "DELETE"); router.push(back); router.refresh(); }); }}>Delete</button>
           </>

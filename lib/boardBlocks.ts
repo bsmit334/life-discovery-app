@@ -8,6 +8,7 @@ import { AppError, missingTable, notSwitchedOn } from "./errors";
 import { sectionKey } from "./boardTheme";
 import { cleanPiece, PIECE_KINDS, type Piece, type PieceKind } from "./boardPieces";
 import { reach } from "./boards";
+import { ownPiece } from "./ownGuides";
 
 export const MAX_PIECES = 400;
 const MAX_BYTES = 120_000;
@@ -40,13 +41,14 @@ export async function listPieces(userId: string, boardId: string | null): Promis
 }
 
 async function checked(userId: string, kind: PieceKind, data: unknown, boardId: string | null) {
-  const clean = cleanPiece(kind, data);
+  let clean = cleanPiece(kind, data);
   if ("error" in clean) throw new AppError(400, clean.error as string);
   if (kind === "board") {
     const to = (clean as { boardId: string }).boardId;
     if (to === boardId) throw new AppError(400, "A board can't sit inside itself.");
     await reach(userId, to);
   }
+  if (kind === "recipe" || kind === "program") clean = await ownPiece(userId, kind, (clean as { guideId: string }).guideId);
   const json = JSON.stringify(clean);
   if (Buffer.byteLength(json) > MAX_BYTES) throw new AppError(400, "That's too big for one piece. Split it into two.");
   return json;
@@ -99,7 +101,7 @@ export async function updatePiece(userId: string, id: string, input: Record<stri
   const row = await find(userId, id);
   const mine = row.user_id === userId;
   if (!mine && (input.section !== undefined || input.shared !== undefined || input.position !== undefined)) throw new AppError(403, "Only the person who made this can move or share it.");
-  const json = input.data !== undefined ? await checked(userId, row.kind, input.data, row.board_id) : JSON.stringify(parse(row.data));
+  const json = input.data !== undefined ? await checked(row.user_id, row.kind, input.data, row.board_id) : JSON.stringify(parse(row.data));
   const section = input.section !== undefined ? sectionKey(String(input.section)) : row.section;
   const shared = input.shared !== undefined ? input.shared === true && !!row.board_id : row.shared;
   const position = typeof input.position === "number" && Number.isFinite(input.position) ? input.position : Number(row.position);

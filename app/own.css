@@ -99,3 +99,13 @@
 .food-check { display: flex; gap: 10px; align-items: center; font-weight: 400; font-size: 14px; margin: 0; }
 .food-settings { margin: 12px 0; }
 .food-support { margin: 26px 0 10px; }
+
+/* On the Life Board */
+.pf-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.pf-photo .pf-in { justify-content: flex-end; color: #fff; background: linear-gradient(transparent 30%, rgb(0 0 0 / .72)); }
+.pf-photo .pf-foot { color: inherit; }
+.ps-own { display: grid; gap: 6px; max-height: 320px; overflow: auto; }
+.ps-own button { display: flex; align-items: center; gap: 12px; padding: 6px; border: 0; border-radius: 14px; background: var(--soft); color: inherit; text-align: left; cursor: pointer; font: inherit; }
+.ps-own button.on { outline: 3px solid var(--accent); outline-offset: -3px; }
+.ps-own img, .ps-own button > span:first-child:not(:last-child) { flex: 0 0 56px; width: 56px; height: 56px; border-radius: 10px; object-fit: cover; display: grid; place-items: center; }
+.ps-own b, .ps-own small { display: block; } .ps-own b { font-weight: 600; } .ps-own small { color: var(--muted); }
