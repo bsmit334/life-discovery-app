@@ -2,7 +2,7 @@
 // Someone's other board, read-only, in the look they chose. Only titles, photos and their own words.
 import type { CSSProperties } from "react";
 import { useRouter } from "next/navigation";
-import { boardVars } from "../Board";
+import { boardVars } from "./vars";
 import { CardFace, CoverLayout, ScrapbookLayout, VisionLayout, type Piece } from "./Looks";
 import { CollageLayout } from "./Collage";
 import { TileMedia, themeLabel, type Item } from "./media";
