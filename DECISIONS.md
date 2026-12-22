@@ -284,3 +284,15 @@ A business can claim its location. Once approved, its account and posts show the
 - Deleting or leaving a board moves your pieces to your personal board, private again.
 - **Files are links, not uploads.** Uploads sit at public addresses, which is wrong for tickets and spreadsheets.
 - `flowFromPhases` turns any step-by-step roadmap into a flow chart. It is a copy: ticking it doesn't tick the original.
+
+## 32. Friends tab and filters in Reels (Dec 22, 2026, Brenden's request)
+Instagram's layout (Reels and Friends tabs, choose what your feed shows), but the cards are about doing things, not watching.
+- **Friends shows more than videos:** posts, nights out and Life Board picks from people you follow who follow you back. Only what
+  they already chose to share: the same rules as Following (private boards and "Only me" plans never appear). Two friends with the
+  same pick make one card with both names.
+- **A pick looks like a pick.** It's a photo pinned to a board or a night with its date, not a fake reel.
+- **Every reel about a real place or idea says what it costs, how long and where**, with "Plan it" (a day, friends, and onto your board).
+- **Filters:** topics, like my Life Board, things I can do, in my city, free, people I follow; among friends, which kind of update.
+  They stay on until cleared, are always shown under the tabs, and live in a cookie on the device, not on the account.
+- **Paid posts don't run in a filtered feed,** because they'd ignore what the person asked for.
+- **The feed ends** with a nudge to the Life Board. No endless scroll.
