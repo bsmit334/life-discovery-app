@@ -110,8 +110,19 @@ Coursera, Udemy, Indigo) and "Starter kit" gear picks on hobby, class, sport and
 | `AFFILIATE_UDEMY` | Udemy via Impact | tracking link with `{url}` |
 | `AFFILIATE_COURSERA` | Coursera via Impact | tracking link with `{url}` |
 
-**Featured placements and business Pro (built, switched off).** Admin → Revenue → Switches. While
-off, nobody sees Featured cards and businesses see "coming soon". No payment provider is connected.
+**Sponsored placements, Pro, Lively Picks, first-timer offers and the Promote page (built, switched off).**
+Run `supabase/026_business_ads.sql` once in the Supabase SQL editor. Then each part has its own switch in
+Admin → Revenue → Switches. While off, nobody sees Sponsored cards or Lively Picks and businesses see "coming soon".
+Prices live in `lib/adProducts.ts`. The advertiser agreement is at `/advertisers`.
+
+**Card payments (Stripe), optional.** Without these the Promote page still works: businesses send a
+request, you take payment another way (for example a Stripe Payment Link), then press Approve in Admin → Revenue → Ad orders.
+1. Create a Stripe account at https://dashboard.stripe.com/register (Canada, CAD).
+2. Developers → API keys: copy the Secret key into Vercel as `STRIPE_SECRET_KEY`.
+3. Developers → Webhooks → Add endpoint: `https://<your site>/api/stripe/webhook`, events
+   `checkout.session.completed` and `customer.subscription.deleted`. Copy its Signing secret into Vercel as `STRIPE_WEBHOOK_SECRET`.
+4. Settings → Billing → Customer portal: turn it on and allow cancelling (this is the "Receipts and billing" button).
+5. Redeploy. Paid orders show in Admin → Revenue → Ad orders as "in_review"; Approve puts them live. Rejecting does not refund: refund in Stripe.
 
 ## Growth and sharing (invites, share links, partner events, campus pages)
 Run `supabase/018_growth.sql` once in the Supabase SQL editor. It adds invite codes and who invited

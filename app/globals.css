@@ -1453,6 +1453,7 @@ h3 { font-size: 15px; }
 .referral-links { display: grid; gap: 8px; margin: 4px 0; }
 .referral-links .row { gap: 8px; }
 .pin.featured .featured-badge { background: var(--ink); color: #fff; }
+.pick-badge { background: #C5DC58; color: #164A3A; }
 .soon-tag { display: inline-block; font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: #eef3d6; color: #164A3A; }
 .hs-fit { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 12px; }
 .hs-fit h3 { font-size: 14px; font-weight: 600; margin: 0 0 6px; }

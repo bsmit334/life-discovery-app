@@ -24,6 +24,10 @@ import { adminRatingReports } from "@/lib/community";
 import { adminOfficial } from "@/lib/business";
 import { adminClaims } from "@/lib/claimProof";
 import RevenuePanel from "@/components/RevenuePanel";
+import { adminPicks } from "@/lib/picks";
+import { adminOrders } from "@/lib/promote";
+import { adminClaimTotals } from "@/lib/offers";
+import { stripeConfigured } from "@/lib/stripe";
 import { allFlags } from "@/lib/flags";
 import { referralStats } from "@/lib/affiliateServer";
 import { adminPlacements } from "@/lib/placements";
@@ -49,7 +53,7 @@ export default async function Page() {
         <GrowthPanel initial={await growthDashboard(u.id).catch(() => ({ available: false as const }))} />
         <PromoAdmin initial={await adminPromo(u.id)} />
         <ClaimsPanel initial={{ claims: await adminClaims(u.id), official: await adminOfficial(u.id) }} />
-        <RevenuePanel initial={{ flags: await allFlags(), referrals: await referralStats(u.id), placements: await adminPlacements(u.id), subs: await adminSubscriptions(u.id) }} />
+        <RevenuePanel initial={{ flags: await allFlags(), referrals: await referralStats(u.id), placements: await adminPlacements(u.id), subs: await adminSubscriptions(u.id), picks: await adminPicks(u.id), orders: await adminOrders(u.id), claims: await adminClaimTotals(u.id), stripe: stripeConfigured() }} />
         <AnalyticsPanel initial={await adminAnalytics(u.id)} />
         <SitePhotosPanel initial={await adminSitePhotos(u.id).catch(() => null)} />
         <EventsAdmin initial={await adminEvents(u.id).catch(() => null)} />
