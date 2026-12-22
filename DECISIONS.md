@@ -274,6 +274,17 @@ A business can claim its location. Once approved, its account and posts show the
 - **A chat hides the bottom bar**, so the message box sits at the bottom of the screen. Computers keep the bar they had.
 - In CSS, write `-webkit-backdrop-filter` before `backdrop-filter`: the minifier keeps only the last one when they are the other way round.
 
+## Plans on the Life Board (Dec 22, 2026)
+
+- **A section opens as its own board** with its own address (`/board?s=travel`), so the back button works and pages can link to it.
+- **Plan pieces** sit in a section: flow chart, booking, link, checklist, budget, progress goal, note, or another of your boards.
+  Shapes and cleaning are in lib/boardPieces.ts and lib/flow.ts; saving and access in lib/boardBlocks.ts.
+- **They have their own table** (`supabase/030_board_blocks.sql`), never the board's style, because the style is sent to visitors.
+  A piece is private to its maker. On a board edited with friends, the maker can share one with the editors. Viewers never get any.
+- Deleting or leaving a board moves your pieces to your personal board, private again.
+- **Files are links, not uploads.** Uploads sit at public addresses, which is wrong for tickets and spreadsheets.
+- `flowFromPhases` turns any step-by-step roadmap into a flow chart. It is a copy: ticking it doesn't tick the original.
+
 ## 32. Friends tab and filters in Reels (Dec 22, 2026, Brenden's request)
 Instagram's layout (Reels and Friends tabs, choose what your feed shows), but the cards are about doing things, not watching.
 - **Friends shows more than videos:** posts, nights out and Life Board picks from people you follow who follow you back. Only what
@@ -285,3 +296,48 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
   They stay on until cleared, are always shown under the tabs, and live in a cookie on the device, not on the account.
 - **Paid posts don't run in a filtered feed,** because they'd ignore what the person asked for.
 - **The feed ends** with a nudge to the Life Board. No endless scroll.
+
+## 35. Planning a night out with friends (Dec 22, 2026, Brenden's request)
+- **It's the group plan we already had, with stops.** One page, /plan/[id], for who's in, the vote and the final route. A plan made
+  from one place or game can grow into a night ("Make it a night"), and /plan/new builds a whole one.
+- **Lively does the first draft.** Pick a night and a mood, and each stop (food, something to do, drinks, late night, dessert) comes
+  with up to three real spots close together. That night's shows and games come first for "Something to do". Nothing is invented.
+- **Vote for every spot you'd be happy with,** not just one favourite: it settles faster. The same goes for which night. The person who
+  made the plan can pick over the vote, then locks it in, and everyone hears the final plan once.
+- **No opening hours are claimed,** because we don't have them for most places. The plan says to check hours and book ahead.
+- **Not everyone drinks.** "Skip the bars" swaps drinks for dessert, and bar stops carry a 19+ and ride-home reminder.
+- **Private spots stay private.** A place a friend types in ("Sam's place") shows only to people in the plan, never on a shared link.
+
+## Sections and schedules on business pages (Dec 22, 2026, Brenden's request)
+- **Four kinds, kept apart from posts:** schedule, events, products, featured. The business names and orders them. "Featured" is
+  what the business puts first on its own page, not a paid spot. Business accounts only.
+- **A whole season goes in at once.** Paste lines from a website or email; we show what we read, and lines we can't read are
+  skipped, never guessed.
+- **Inviting friends to a game makes an ordinary plan** (`group_plans.page_item_id`), so who's in, the invite link and the plan's
+  chat all work. Sharing uses the same message card as everything else. No second kind of invite.
+- **A date that moves is the real risk.** Anyone with a plan is always told. Followers are told about the next two weeks. A date
+  people have plans for has to be cancelled, not deleted, so they hear about it.
+- **Buying and tickets happen on the business's own site.** Lively only links there.
+- A business sees how many people follow a schedule, never who.
+
+## 33. Training programs by goal and sport (Dec 22, 2026, Brenden's request)
+- **34 multi-week programs in `lib/programs`:** 13 by goal, 9 for running, swimming, cycling and racing, 12 by sport. Six old one-page
+  workouts became programs and kept their ids, so saved ones still open.
+- **Suggestions are rules, not AI:** goal, sport, level, days and equipment. Each match says why it fits, or what it asks for that you don't have.
+- **Every program cites what it's based on,** read in December 2026, limits included. The exact sessions are our own.
+- **Tracking reuses the roadmap table** (`program-<id>` in `career_plans`), so no database change. No streaks: miss a day and carry on.
+- **Long runs stay within about 10% of the past month's longest,** checked by a test, because that's what the injury research points to.
+- **"Where to train" never lists teams to watch or shops.**
+
+## 34. Group chats (Dec 22, 2026, Brenden's request)
+- **Same rule as one-to-one messages for getting in.** People who follow you go straight in. Anyone else is asked first, and sees who's in
+  the group but no messages until they join. Saying no is final for that group, and someone who left has to agree to come back.
+- **Blocking works inside a group.** Two people who blocked each other never see each other's messages or names there. Only the one who
+  blocked is told the other is present. Adding someone into that situation always asks them first, without saying why.
+- **You see messages from when you joined**, not before.
+- **One person runs it** (whoever started it, then the longest-standing member) and can remove people. Anyone can add people or rename it.
+- **A plan's chat follows the plan.** Everyone in, maybe or invited is in it. "Can't make it" leaves it. Inviting happens on the plan.
+- **The worst abuse is refused** by the word check, and unlike comments nothing is recorded, because these are private. Curators still only
+  see a message someone reported. Group names are held to the profile bar, since people see them before joining.
+- **Alerts** say who and which group, never what was said. Groups can be muted, which also takes them off the unread number.
+- Messages share one table with one-to-one chats (supabase/032), so unsend, reports and account deletion are the same code.

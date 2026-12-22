@@ -9,27 +9,48 @@ import { pageViewer } from "@/lib/session";
 import { allPublished } from "@/lib/services";
 import { unsplash } from "@/lib/photos";
 import StoryRow from "@/components/StoryRow";
+import ExerciseGuide from "@/components/gym/ExerciseGuide";
+import ProgramCards from "@/components/gym/ProgramCards";
+import ProgramFinder, { readAnswers } from "@/components/gym/ProgramFinder";
+import { PROGRAMS, SOURCES, SPORTS, programById } from "@/lib/programs";
 import { outHref, outRel } from "@/lib/affiliate";
 
 export const dynamic = "force-dynamic";
 
 const TABS = [
-  { id: "workouts", label: "Workouts" },
+  { id: "programs", label: "Programs" },
+  { id: "sports", label: "By sport" },
+  { id: "moves", label: "Exercise guide" },
   { id: "classes", label: "Classes" },
   { id: "places", label: "Gyms, pools & rinks" },
   { id: "teams", label: "Teams to watch" },
   { id: "outdoors", label: "Outdoors" },
 ] as const;
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ tab?: string; kind?: string }> }) {
+const GROUPS = [
+  { title: "New to training", ids: ["beginner-full-body", "two-day", "home-bodyweight", "couch-to-5k"] },
+  { title: "Muscle and strength", ids: ["upper-lower", "push-pull-legs", "lower-focus", "strong-barbell", "first-pull-up"] },
+  { title: "Fitness and fat loss", ids: ["fit-for-life", "lose-fat-keep-muscle", "cardio-engine", "kettlebell", "dumbbells-home", "loosen-up"] },
+  { title: "Train for a finish line", ids: ["faster-5k", "first-10k", "half-marathon", "strength-for-runners", "swim-1500", "cycling-base", "hyrox"] },
+];
+// The short version of what every program here follows.
+const BASICS = [
+  { source: "acsm", text: "Train every major muscle at least twice a week. Around 10 sets per muscle a week is a good target for size, and heavier weights build the most strength." },
+  { source: "csep", text: "Aim for 150 minutes of moderate to hard activity a week, and sleep 7 to 9 hours." },
+  { source: "protein", text: "About 1.6 g of protein per kg of body weight a day is enough for building muscle. More didn't add much." },
+  { source: "spike", text: "Don't make one run more than about 10% longer than your longest of the past month." },
+  { source: "sprint", text: "Playing your sport isn't enough to get faster. Strength, jumps and sprints twice a week are." },
+];
+
+export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   // Anyone can browse; saving or planning asks a signed-out visitor to sign up.
   const { user: u } = await pageViewer();
   after(() => warmSitePhotos());
   const sp = await searchParams;
-  const tab = TABS.some((t) => t.id === sp.tab) ? sp.tab! : "workouts";
+  const tab = TABS.some((t) => t.id === sp.tab) ? sp.tab! : "programs";
   const city = CITIES[await currentCityId()];
   const all = await allPublished(city.id);
-  const workouts = all.filter((a) => a.id.startsWith("gd_workout-"));
+  const workouts = all.filter((a) => a.id.startsWith("gd_workout-") && !programById(a.id.slice("gd_workout-".length)));
   const classGuides = all.filter((a) => a.id.startsWith("gd_class-"));
   const studios = all.filter((a) => a.placeKind === "gym" && a.tags.includes("classes") && a.costText !== "Yoga studio");
   const outdoors = all.filter((a) => a.id.startsWith("gd_outdoor-") || ["ldn_boler", "ldn_tvp", "tor_martin-goodman", "tor_lower-don", "tor_rouge-park", "tor_scarborough-bluffs", "tor_tommy-thompson", "tor_high-park"].includes(a.id) || (a.tags.includes("skating") && !a.id.startsWith("tor_osm_")));
@@ -48,13 +69,46 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
         <div>
           <span className="guide-kicker">Gym & sports · {city.full}</span>
           <h1>Get moving</h1>
-          <p>Programs to follow, classes to try (boxing, Muay Thai, BJJ and more), real places to train, local teams to cheer for, and outdoor stuff like fishing.</p>
+          <p>Tell us your goal or your sport and get a week by week program. Plus classes to try, places to train, teams to cheer for, and the outdoors.</p>
         </div>
       </section>
       <div className="tabs">
         {TABS.map((t) => <Link key={t.id} href={`/gym?tab=${t.id}`} className={tab === t.id ? "on" : ""}>{t.label}</Link>)}
       </div>
-      {tab === "workouts" && <GuideCards items={workouts} meta={(a) => a.timeText} />}
+      {tab === "programs" && (
+        <div className="gym-programs">
+          <ProgramFinder a={readAnswers(sp)} />
+          {GROUPS.map((g) => (
+            <section key={g.title}>
+              <h2 className="section-title">{g.title}</h2>
+              <ProgramCards items={g.ids.map((id) => programById(id)!)} />
+            </section>
+          ))}
+          <h2 className="section-title">Quick workouts for any day</h2>
+          <GuideCards items={workouts} meta={(a) => a.timeText} />
+          <section className="gym-basics">
+            <h2>What the research agrees on</h2>
+            <ul className="hs-list">
+              {BASICS.map((b) => <li key={b.source}>{b.text} <a className="linkish small" href={SOURCES[b.source].url} target="_blank" rel="noopener noreferrer">{SOURCES[b.source].label} ↗︎</a></li>)}
+            </ul>
+          </section>
+        </div>
+      )}
+      {tab === "sports" && (
+        <div className="gym-programs">
+          <p className="small muted" style={{ margin: "0 4px" }}>Training to do away from practice, so you&apos;re stronger, faster and harder to injure when you play. Each one says what to keep doing in season.</p>
+          <nav className="csearch sport-jump" aria-label="Jump to a sport">{SPORTS.map((s) => <a key={s.id} className="chip" href={`#sport-${s.id}`}>{s.label}</a>)}</nav>
+          <div className="sport-rows">
+            {SPORTS.map((s) => (
+              <section key={s.id} id={`sport-${s.id}`}>
+                <h2 className="section-title">{s.label}</h2>
+                <ProgramCards items={PROGRAMS.filter((p) => p.sport === s.id)} />
+              </section>
+            ))}
+          </div>
+        </div>
+      )}
+      {tab === "moves" && <ExerciseGuide />}
       {tab === "classes" && (
         <>
           <h2 className="section-title">Try a class: beginner guides</h2>

@@ -12,6 +12,7 @@ import { recordRefView } from "@/lib/growth";
 import { ensureWikiPhoto, ensureSitePhoto } from "@/lib/sitephoto";
 import Nav from "@/components/Nav";
 import PhotoCredit from "@/components/PhotoCredit";
+import NearbyPlaces from "@/components/NearbyPlaces";
 import SafetyNote from "@/components/SafetyNote";
 import Img from "@/components/Img";
 import Icon from "@/components/Icon";
@@ -23,6 +24,7 @@ import PinGrid from "@/components/PinGrid";
 import PlanButton from "@/components/PlanButton";
 import Avatar from "@/components/Avatar";
 import Together from "@/components/Together";
+import { stopKindsOf } from "@/lib/nightOut";
 import GoingButton from "@/components/GoingButton";
 import { goingFor, nightOptions } from "@/lib/going";
 import RatingSection from "@/components/RatingSection";
@@ -32,11 +34,14 @@ import { RatingBadge } from "@/components/Stars";
 import { addedBy, isMemberItem, ratingsFor } from "@/lib/community";
 import { liveDeals, officialAccount } from "@/lib/business";
 import { hasPublicPage } from "@/lib/creators";
+import { nextDates, pageSections } from "@/lib/pages";
+import { whenLabel } from "@/lib/pageKinds";
 import OfficialAccount from "@/components/OfficialAccount";
 import { pageViewer } from "@/lib/session";
 import { allPublished, getActivity, getFeed, listBoard, recordView } from "@/lib/services";
 import { postsForActivity, profilePosts, relatedPosts } from "@/lib/social";
 import { guideFor } from "@/lib/guides";
+import { programById } from "@/lib/programs";
 import { placesFor } from "@/lib/related";
 import { mapsSearch } from "@/lib/eateries";
 import { webSearchUrl } from "@/lib/placeInfo";
@@ -46,7 +51,6 @@ import { demoExtras, ideaExtras } from "@/lib/ideas";
 import { localizeActivity, localizeGuide, localLinks } from "@/lib/localize";
 import { tripMeta } from "@/lib/trips";
 import { photosFirst } from "@/lib/recommend";
-import { fmtKm } from "@/lib/geo";
 import { unsplash } from "@/lib/photos";
 import { CATEGORY_LABELS, type PostView } from "@/lib/types";
 
@@ -91,6 +95,8 @@ export default async function Page({ params, searchParams }: Props) {
   const { ref } = await searchParams;
   // Side hustle guides have their own page with a trackable roadmap.
   if (id.startsWith("gd_hustle-")) redirect(`/hustles/${id.slice("gd_hustle-".length)}`);
+  // Training programs too: week by week plan, exercises and tracking.
+  if (id.startsWith("gd_workout-") && programById(id.slice("gd_workout-".length))) redirect(`/gym/programs/${id.slice("gd_workout-".length)}`);
   const found = await getActivity(id, viewer);
   if (!found) notFound();
   // A listing that belongs to a city shows that city's places; anything else uses the city being browsed.
@@ -115,6 +121,9 @@ export default async function Page({ params, searchParams }: Props) {
   const official = claimedBy && (u || hasPublicPage(claimedBy)) ? claimedBy : null;
   const theirs = official ? (await profilePosts(official.username, viewer)).filter((p) => p.status === "published") : [];
   const officialPosts = [...theirs.filter((p) => p.activityId === a.id), ...theirs.filter((p) => p.activityId !== a.id)].slice(0, 18);
+  // Their page sections too: what's next, and a way into each section.
+  const pageParts = official ? await pageSections(official.id, viewer) : [];
+  const nextOn = nextDates(pageParts, 3);
   const memberPosts = posts.filter((p) => p.userId !== official?.id);
   const rec = feed.find((r) => r.activity.id === a.id);
   const item = board.find((b) => b.activityId === a.id);
@@ -173,15 +182,23 @@ export default async function Page({ params, searchParams }: Props) {
               </div>
             )}
             {official && <OfficialAccount p={official} posts={theirs.length} />}
+            {official && pageParts.some((s) => s.items.length > 0) && (
+              <div className="official-next">
+                {nextOn.map((i) => <Link key={i.id} href={`/u/${official.username}/i/${i.id}`}><b className="ellipsis">{i.title}</b><span className="muted small">{whenLabel(i)}</span></Link>)}
+                <div className="quick-scroll">{pageParts.filter((s) => s.items.length > 0 && s.status === "published").map((s) => <Link key={s.id} href={`/u/${official.username}?section=${s.id}`} className="quick-chip">{s.title}</Link>)}</div>
+              </div>
+            )}
             <p className="closeup-summary">{a.summary}</p>
             {a.status === "published" && <ActionBar activityId={a.id} onBoard={!!item} guest={!u} title={a.title} />}
             <RefCapture source={`activity:${a.id}`} />
             {idea && (
               <div className="cta-box">
-                {idea.cta.url.startsWith("/")
+                {idea.local && places
+                  ? <a className="btn primary sm" href="#places">{places.heading.startsWith("Where to get") ? "See where to get supplies" : places.heading.startsWith("Good places") ? "See who to ask nearby" : "See places near you"}</a>
+                  : idea.cta.url.startsWith("/")
                   ? <Link className="btn primary sm" href={idea.cta.url}>{idea.cta.label}</Link>
                   : <OutLink activityId={a.id} className="btn primary sm" href={idea.cta.url}>{idea.cta.label} ↗︎</OutLink>}
-                <span className="muted small">{idea.cta.url.includes("/maps/") ? `Opens a map of real places in ${CITIES[city].name}. Check reviews and book a beginner session.` : "A good place to start."}</span>
+                <span className="muted small">{!idea.local ? "A good place to start." : places ? `${places.total ?? places.places.length} on our ${CITIES[city].name} map, listed below.` : <>We don't have a place for this in {CITIES[city].name} yet. Know one? <Link href="/add" className="linkish">Add it</Link></>}</span>
               </div>
             )}
             {deals.map((d) => (
@@ -269,7 +286,7 @@ export default async function Page({ params, searchParams }: Props) {
             <div style={{ flex: 1 }} />
             {going && <GoingButton activityId={a.id} initial={going} nights={nightOptions()} signedIn={!!u} />}
             {(a.category === "travel" || g?.kind === "team" || g?.kind === "recipe" || a.placeKind) && <PlanButton activityId={a.id} planDate={item?.planDate} label={g?.kind === "recipe" ? "Pick a night to cook it" : "Plan a date"} />}
-            {u && a.status === "published" && <Together activityId={a.id} title={a.title} extra={<ShareButton kind="activity" id={a.id} title={a.title} text={`${a.title}. Want to try it with me?`} label="Share link" />} />}
+            {u && a.status === "published" && <Together activityId={a.id} title={a.title} night={stopKindsOf(a).length > 0} extra={<ShareButton kind="activity" id={a.id} title={a.title} text={`${a.title}. Want to try it with me?`} label="Share link" />} />}
             {a.status === "published" && <MinorActions activityId={a.id} />}
             {a.isDemo && <p className="muted small" style={{ margin: 0 }}>An idea to try anywhere: prices and times are typical, not for one place. Photo via Unsplash.</p>}
             {a.address && !claimedBy && <Link href={`/business?claim=${a.id}`} className="claim-link">Is this your business? Claim this location</Link>}
@@ -318,20 +335,9 @@ export default async function Page({ params, searchParams }: Props) {
         )}
 
         {places && (
-          <section className="detail-section" id="places">
-            <h2 className="section-title">{places.heading}</h2>
-            <div className="place-row">
-              {places.places.map((p) => (
-                <Link key={p.id} href={`/activity/${p.id}`} className="place-chip">
-                  {p.photo && <img src={p.photo} alt="" loading="lazy" />}
-                  <span>
-                    <b className="ellipsis">{p.title}</b>
-                    <span className="muted small ellipsis">{p.distance != null ? `${fmtKm(p.distance)} · ` : ""}{p.sub}</span>
-                  </span>
-                </Link>
-              ))}
-            </div>
-          </section>
+          <NearbyPlaces heading={places.heading} places={places.places} gear={places.gear} total={places.total} cityName={CITIES[city].name} center={CITIES[city].center}
+            self={a.lat != null && a.lng != null ? { lat: a.lat, lng: a.lng, title: a.title } : undefined}
+            mapHref={places.total ? `/map?for=${encodeURIComponent(a.id)}` : a.lat != null ? `/map?place=${encodeURIComponent(a.id)}` : undefined} />
         )}
 
         {g && (

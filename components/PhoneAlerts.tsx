@@ -5,7 +5,7 @@ import { IosSteps } from "./InstallTip";
 import { usePush } from "./usePush";
 
 const ROWS: { key: keyof PushSettings; title: string; text: string }[] = [
-  { key: "messages", title: "Messages", text: "Who sent it, never what it says. Not for message requests." },
+  { key: "messages", title: "Messages", text: "Who sent it, never what it says. Not for requests or groups you've muted." },
   { key: "plans", title: "Plans and friends going out", text: "Invites, answers, a new date, the day before, and when a friend picks a night." },
   { key: "weekend", title: "Friday picks", text: "One alert on Friday with ideas for your weekend." },
 ];

@@ -47,7 +47,7 @@ function postPoint(p: PostView, place: MapPlace, i: number, n: number) {
   return { lat: place.lat! + 0.0005 * Math.sin(ang), lng: place.lng! + 0.0007 * Math.cos(ang) };
 }
 
-export default function MapView({ city, places, posts, initialPlace, initialFilter }: { city: City; places: MapPlace[]; posts: PostView[]; initialPlace?: string; initialFilter?: string }) {
+export default function MapView({ city, places, posts, initialPlace, initialFilter, focus: idea }: { city: City; places: MapPlace[]; posts: PostView[]; initialPlace?: string; initialFilter?: string; /** Set when the map shows only the places for one idea. */ focus?: { id: string; title: string } }) {
   const DOWNTOWN = city.center;
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<Leaflet.Map | null>(null);
@@ -116,6 +116,12 @@ export default function MapView({ city, places, posts, initialPlace, initialFilt
       map.current!.setView([p.lat!, p.lng!], 15);
     }
   }, [ready, initialPlace, byId]);
+
+  // Opened from an idea: show all of its places at once.
+  useEffect(() => {
+    if (!ready || !idea || !places.length) return;
+    map.current!.fitBounds(L.current!.latLngBounds(places.map((p) => [p.lat!, p.lng!] as [number, number])), { padding: [50, 50], maxZoom: 15 });
+  }, [ready, idea?.id, places]);
 
   // Draw markers whenever the filter or selection changes.
   useEffect(() => {
@@ -210,10 +216,15 @@ export default function MapView({ city, places, posts, initialPlace, initialFilt
     <div className="map-page">
       <h1 className="sr-only">Map</h1>
       <div className="map-filters">
-        <div className="pills">
+        {idea ? (
+          <div className="map-focus">
+            <span className="small ellipsis">Places for <Link href={`/activity/${idea.id}`}><b>{idea.title}</b></Link></span>
+            <Link href="/map" className="btn sm">Show everything</Link>
+          </div>
+        ) : <div className="pills">
           {FILTERS.map((f) => <button key={f.id} className={`pill ${filter === f.id ? "on" : ""}`} onClick={() => { setFilter(f.id); setSelected(null); }}>{f.label}</button>)}
           <button className={`pill ${showPosts ? "on" : ""}`} onClick={() => setShowPosts((s) => !s)}>Posts {showPosts ? "on" : "off"}</button>
-        </div>
+        </div>}
       </div>
 
       <aside className={`map-list ${listOpen ? "open" : ""}`}>

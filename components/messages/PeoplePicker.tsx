@@ -6,7 +6,7 @@ import Icon from "../Icon";
 export type Person = { id: string; username: string; name: string; avatarUrl?: string };
 
 /** Search box plus a list of people (friends and people you follow until you type). Tap to pick. */
-export default function PeoplePicker({ multi, picked, onPick }: { multi?: boolean; picked: Person[]; onPick: (p: Person[]) => void }) {
+export default function PeoplePicker({ multi, picked, onPick, exclude = [] }: { multi?: boolean; picked: Person[]; exclude?: string[]; onPick: (p: Person[]) => void }) {
   const [q, setQ] = useState("");
   const [people, setPeople] = useState<Person[] | null>(null);
   useEffect(() => {
@@ -36,7 +36,7 @@ export default function PeoplePicker({ multi, picked, onPick }: { multi?: boolea
       {people === null && <p className="muted small">Loading...</p>}
       {people?.length === 0 && <p className="muted small">{q ? "No accounts found." : "Follow people to see them here, or search by name."}</p>}
       <div className="people-list">
-        {people?.map((p) => (
+        {people?.filter((p) => !exclude.includes(p.username)).map((p) => (
           <button key={p.username} type="button" className="dm-person" onClick={() => toggle(p)} aria-pressed={on(p)}>
             <Avatar p={p} size={44} />
             <span style={{ flex: 1, minWidth: 0, textAlign: "left" }}><b className="ellipsis">{p.name}</b><span className="muted small ellipsis">{p.username}</span></span>

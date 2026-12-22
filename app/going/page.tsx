@@ -49,6 +49,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ w
           <Link href="/going" className={!weekend ? "on" : ""} replace>Tonight</Link>
           <Link href="/going?when=weekend" className={weekend ? "on" : ""} replace>This weekend</Link>
         </nav>
+        <Link href="/plan/new" className="night-cta">
+          <span><b>Plan a night out with friends</b><span className="small">Spots close together, everyone votes, one plan.</span></span>
+          <span className="btn white sm">Start</span>
+        </Link>
         {!out.available && <p className="notice">Going out switches on after a quick database update.</p>}
 
         {out.mine.length > 0 && (

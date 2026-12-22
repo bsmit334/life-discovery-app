@@ -205,7 +205,7 @@ function boardSignal(state: BoardState): { event: EventType; signal?: Signal } {
  * The places-to-eat directory has ~900 entries; showing them all would bury everything else.
  * The feed gets a small daily sample of local (non-chain) spots; the Food page has the rest.
  */
-const isOsmOnly = (id: string) => id.startsWith("osm_") || id.startsWith("tor_osm_");
+const isOsmOnly = (id: string) => /^(tor_)?(osm|spot)_/.test(id);
 function feedPool(all: Activity[], seed: string, eateries = 10) {
   const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
   // Unusual cuisines first (Ethiopian before another pizza place), shuffled daily within each group.
@@ -462,9 +462,12 @@ export async function exportMyData(userId: string) {
     ...(await exportTrust(userId)),
     boardStyle: (await getBoardStyle(userId)).style,
     otherBoards: (await (await import("./boards")).listBoards(userId)).boards.filter((b) => b.role === "owner"),
+    boardPieces: await (await import("./boardBlocks")).exportPieces(userId),
     journeyPhotos: Object.values((await listJourneyPhotos(userId)).photos).flat(),
     ...(await exportTogether(userId)),
     ...(await exportMessages(userId)),
+    ...(await (await import("./pages")).exportPages(userId)),
+    ...(await (await import("./groupChats")).exportGroups(userId)),
     phoneAlerts: await (await import("./push")).exportPush(userId),
     goingOut: await (await import("./going")).exportGoing(userId),
     social: await (await import("./interact")).exportInteractions(userId),
@@ -493,6 +496,8 @@ export async function deleteMyAccount(userId: string) {
     // Everything the user owns (posts, follows, likes, board, reflections) cascades from the users row.
     await tx.query("delete from users where id = $1", [userId]);
   });
+  // Group chats nobody is left in.
+  await (await db()).query("delete from group_chats g where not exists (select 1 from group_chat_members m where m.chat_id = g.id and m.status = 'active')").catch(() => {});
   for (const p of [...paths, ...extra]) await removeObject(p);
   // Then whatever else is in their folder: carousel photos, old profile pictures, unfinished uploads.
   await removeUserFiles(userId);

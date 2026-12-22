@@ -11,6 +11,8 @@ import ArrangeGrid from "./ArrangeGrid";
 import Highlights from "./Highlights";
 import { BannerArt, BannerEditor } from "./ProfileBanner";
 import type { Highlight } from "@/lib/highlights";
+import type { PageItem, PageSection } from "@/lib/pageKinds";
+import SectionView, { AddSection, NextUp } from "./PageSections";
 import Icon from "./Icon";
 import { filterCss, objectPosition, slidesOf } from "@/lib/postMedia";
 import type { SharedTile } from "@/lib/sharing";
@@ -24,13 +26,14 @@ const STATE = { curious: "Curious", want_to_try: "Want to try", planning: "Plann
 type Stats = { posts: number; followers: number; following: number };
 
 /** Instagram-style profile: header with counts, bio and buttons, then a 3-column grid. */
-export default function ProfileView({ profile, stats, isMe, isFollowing, posts, tab, board = null, boardVisibility, otherBoards = [], openBoard, plans = [], blockedByMe = false, links = [], disclosure = [], guest, officialFor = [], highlights = [], uploads = false, admin = false, guides = [] }: {
+export default function ProfileView({ profile, stats, isMe, isFollowing, posts, tab, board = null, boardVisibility, otherBoards = [], openBoard, plans = [], blockedByMe = false, links = [], disclosure = [], guest, officialFor = [], highlights = [], uploads = false, admin = false, sections = [], openSection, nextUp, guides = [] }: {
   profile: Profile; stats: Stats; isMe: boolean; isFollowing: boolean; posts: PostView[]; tab: Tab;
   board?: SharedTile[] | null; boardVisibility?: "private" | "friends" | "public"; otherBoards?: SharedBoard[]; openBoard?: string; plans?: { title: string; href: string; when: string }[]; blockedByMe?: boolean;
   /** Link in bio (creator and business pages). */ links?: ProfileLink[]; disclosure?: string[];
   /** Locations this is the verified account for. */ officialFor?: { id: string; title: string }[];
   /** Not signed in: follow and message ask them to sign up, and follower lists stay closed. */ guest?: boolean;
   /** A creator's guides, shown above the grid. */ guides?: GuideCard[];
+  /** A business page's own sections: schedule, events, products, featured. */ sections?: PageSection[]; openSection?: string; nextUp?: PageItem;
   highlights?: Highlight[]; /** Photo uploads are switched on. */ uploads?: boolean; admin?: boolean;
 }) {
   const router = useRouter();
@@ -72,6 +75,8 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, posts, 
   const [banner, setBanner] = useState(profile.banner);
   const [editBanner, setEditBanner] = useState(false);
   const [arranging, setArranging] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const section = sections.find((s) => s.id === openSection);
   const flash = (m: string) => { setToast(m); setTimeout(() => setToast(""), 2400); };
   async function takeDown(what: "banner" | "avatar") {
     try {
@@ -207,19 +212,35 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, posts, 
       <Highlights initial={highlights} isMe={isMe} admin={admin} uploads={uploads} onMessage={flash} />
       {guides.length > 0 && tab === "posts" && <CreatorGuideCards guides={guides} />}
 
-      <nav className="profile-tabs">
+      {nextUp && !section && tab === "posts" && <NextUp item={nextUp} owner={profile} />}
+
+      {sections.length > 0 ? (
+        <nav className="profile-tabs words" aria-label="On this page">
+          <Link href={`/u/${profile.username}`} className={!section && tab === "posts" ? "on" : ""} replace scroll={false}>Posts</Link>
+          {sections.map((s) => <Link key={s.id} href={`/u/${profile.username}?section=${s.id}`} className={section?.id === s.id ? "on" : ""} replace scroll={false}>{s.title}</Link>)}
+          {tabs.slice(1).map((t) => <Link key={t.id} href={`/u/${profile.username}?tab=${t.id}`} className={!section && tab === t.id ? "on" : ""} replace scroll={false}>{t.label}</Link>)}
+        </nav>
+      ) : <nav className="profile-tabs">
         {tabs.map((t) => (
           <Link key={t.id} href={t.id === "posts" ? `/u/${profile.username}` : `/u/${profile.username}?tab=${t.id}`} className={tab === t.id ? "on" : ""} aria-label={t.label} replace>
             <Icon name={t.icon} size={22} /><span>{t.label}</span>
           </Link>
         ))}
-      </nav>
-      {isMe && tab === "posts" && posts.length > 1 && !arranging && (
+      </nav>}
+      {isMe && profile.accountType === "business" && (section || tab === "posts") && (
+        <div className="psec-add">
+          {sections.length === 0 && <span className="muted small">Give your page its own schedule, events, products or featured items.</span>}
+          <button className="btn sm" onClick={() => setAdding(true)}><Icon name="plus" size={14} /> Add a section</button>
+        </div>
+      )}
+      {isMe && !section && tab === "posts" && posts.length > 1 && !arranging && (
         <div className="grid-tools"><button className="linkish" onClick={() => setArranging(true)}>Arrange posts</button></div>
       )}
       {tab === "archive" && <p className="muted small center" style={{ margin: "10px 0" }}>Only you can see archived posts.</p>}
 
-      {tab === "board" && (otherBoards.length > 0 && (!board || otherBoards.some((b) => b.id === openBoard))) ? (
+      {section ? (
+        <SectionView key={section.id} section={section} owner={profile} isMe={isMe} guest={!!guest} uploads={uploads} first={sections[0].id === section.id} last={sections[sections.length - 1].id === section.id} onMessage={flash} />
+      ) : tab === "board" && (otherBoards.length > 0 && (!board || otherBoards.some((b) => b.id === openBoard))) ? (
         <>
           {(board || otherBoards.length > 1) && <BoardTabs base={`/u/${profile.username}`} board={!!board} others={otherBoards} open={openBoard ?? otherBoards[0].id} />}
           {isMe && <p className="muted small center" style={{ margin: "10px 0" }}>{(otherBoards.find((b) => b.id === openBoard) ?? otherBoards[0]).visibility === "public" ? "Everyone on Lively can see this board." : "Your friends can see this board."} Photos, titles and your words only. <Link href={`/board?b=${(otherBoards.find((b) => b.id === openBoard) ?? otherBoards[0]).id}`} className="linkish">Edit</Link></p>}
@@ -319,6 +340,7 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, posts, 
           </div>
         </div>
       )}
+      {adding && <AddSection username={profile.username} onClose={() => setAdding(false)} />}
       {editBanner && <BannerEditor banner={banner} uploads={uploads} onClose={() => setEditBanner(false)} onSaved={(p) => { setBanner(p.banner); setEditBanner(false); flash(p.banner ? "Banner saved" : "Banner removed"); router.refresh(); }} />}
       {toast && <div className="toast" role="status">{toast}</div>}
     </div>
