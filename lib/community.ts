@@ -189,9 +189,9 @@ export async function rateActivity(userId: string, activityId: string, input: { 
   if (!(stars >= 1 && stars <= 5)) throw new AppError(400, "Pick 1 to 5 stars.");
   const text = String(input.text ?? "").trim().slice(0, 600);
   const d = await db();
-  const [a] = await d.query("select status, submitted_by, business_id from activities where id = $1", [activityId]);
+  const [a] = await d.query("select a.status, b.owner_user_id from activities a left join businesses b on b.id = a.business_id where a.id = $1", [activityId]);
   if (!a || a.status !== "published") throw new AppError(404, "That isn't available to rate.");
-  if (!opts.allowOwn && a.business_id && a.submitted_by === userId) throw new AppError(403, "You can't rate your own business.");
+  if (!opts.allowOwn && a.owner_user_id === userId) throw new AppError(403, "You can't rate your own business.");
   const [claimed] = await d.query("select 1 from listing_claims where activity_id = $1 and user_id = $2 and status = 'approved'", [activityId, userId]).catch(() => []);
   if (claimed) throw new AppError(403, "You can't rate your own business.");
   const [{ n }] = await d.query<{ n: number }>("select count(*)::int as n from activity_ratings where user_id = $1 and updated_at > now() - interval '1 day'", [userId]);

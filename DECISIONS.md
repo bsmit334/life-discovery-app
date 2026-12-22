@@ -252,3 +252,14 @@ Brenden wants Instagram-style comments that are monitored, and only real people 
 **Words on profiles** (added after the comments filter, #28 follow-up): names, usernames, bios, pronouns and highlight names use
 the same word check. There's no waiting state on a profile, so doubtful words are refused with a chance to reword. Contact details
 and links are allowed because businesses need them. Only changed fields are checked. Sign-up names are checked too.
+
+## 30. Official accounts on locations (Dec 22, 2026, Brenden's request)
+A business can claim its location. Once approved, its account and posts show there, and its profile links back.
+- **Proof uses details Lively already had, never ones the claimant typed.** A code on the listing's own website, a code sent to an
+  email at that website's domain (needs an email provider), or a call to the business's public number. All free.
+- **An admin still approves every claim.** Approving without a passed check needs a note on how it was confirmed.
+- **Nothing counts when the claimant wrote the listing**, since its website and phone are theirs to choose. The admin sees a warning
+  when another member added it, and when several locations share one website.
+- **No ID or licence uploads.** They're easy to fake, and storing them is a privacy risk.
+- **It can be undone.** An admin can remove an official account, and a business can step down. Its deals come down with it.
+- Adding a place as a member no longer lets you post deals on it as the business.

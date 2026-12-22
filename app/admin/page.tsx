@@ -21,7 +21,8 @@ import { adminAccounts } from "@/lib/accountReview";
 import ClaimsPanel from "@/components/ClaimsPanel";
 import RatingReportsPanel from "@/components/RatingReportsPanel";
 import { adminRatingReports } from "@/lib/community";
-import { adminClaims } from "@/lib/business";
+import { adminOfficial } from "@/lib/business";
+import { adminClaims } from "@/lib/claimProof";
 import RevenuePanel from "@/components/RevenuePanel";
 import { allFlags } from "@/lib/flags";
 import { referralStats } from "@/lib/affiliateServer";
@@ -47,7 +48,7 @@ export default async function Page() {
         <ContactPanel initial={await adminContacts(u.id)} />
         <GrowthPanel initial={await growthDashboard(u.id).catch(() => ({ available: false as const }))} />
         <PromoAdmin initial={await adminPromo(u.id)} />
-        <ClaimsPanel initial={await adminClaims(u.id)} />
+        <ClaimsPanel initial={{ claims: await adminClaims(u.id), official: await adminOfficial(u.id) }} />
         <RevenuePanel initial={{ flags: await allFlags(), referrals: await referralStats(u.id), placements: await adminPlacements(u.id), subs: await adminSubscriptions(u.id) }} />
         <AnalyticsPanel initial={await adminAnalytics(u.id)} />
         <SitePhotosPanel initial={await adminSitePhotos(u.id).catch(() => null)} />

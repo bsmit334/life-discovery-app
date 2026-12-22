@@ -23,10 +23,11 @@ const STATE = { curious: "Curious", want_to_try: "Want to try", planning: "Plann
 type Stats = { posts: number; followers: number; following: number };
 
 /** Instagram-style profile: header with counts, bio and buttons, then a 3-column grid. */
-export default function ProfileView({ profile, stats, isMe, isFollowing, posts, tab, board = null, boardVisibility, otherBoards = [], openBoard, plans = [], blockedByMe = false, links = [], disclosure = [], guest, highlights = [], uploads = false, admin = false }: {
+export default function ProfileView({ profile, stats, isMe, isFollowing, posts, tab, board = null, boardVisibility, otherBoards = [], openBoard, plans = [], blockedByMe = false, links = [], disclosure = [], guest, officialFor = [], highlights = [], uploads = false, admin = false }: {
   profile: Profile; stats: Stats; isMe: boolean; isFollowing: boolean; posts: PostView[]; tab: Tab;
   board?: SharedTile[] | null; boardVisibility?: "private" | "friends" | "public"; otherBoards?: SharedBoard[]; openBoard?: string; plans?: { title: string; href: string; when: string }[]; blockedByMe?: boolean;
   /** Link in bio (creator and business pages). */ links?: ProfileLink[]; disclosure?: string[];
+  /** Locations this is the verified account for. */ officialFor?: { id: string; title: string }[];
   /** Not signed in: follow and message ask them to sign up, and follower lists stay closed. */ guest?: boolean;
   highlights?: Highlight[]; /** Photo uploads are switched on. */ uploads?: boolean; admin?: boolean;
 }) {
@@ -147,6 +148,9 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, posts, 
       <div className="profile-bio">
         <b>{profile.name}</b>{profile.pronouns && <span className="muted small"> {profile.pronouns}</span>}
         {profile.accountType !== "person" && <div className="muted small">{profile.category ? `${profile.category} · ` : ""}{profile.accountType === "business" ? "Business" : "Creator"}</div>}
+        {officialFor.length > 0 && (
+          <div className="official-for small"><Icon name="check" size={14} /> Official account for {officialFor.slice(0, 3).map((o, i) => <span key={o.id}>{i > 0 && ", "}<Link href={`/activity/${o.id}`}>{o.title}</Link></span>)}{officialFor.length > 3 && ` and ${officialFor.length - 3} more`}</div>
+        )}
         {profile.isDemo && <div className="muted small">Demo account (fictional)</div>}
         {profile.bio && <p>{profile.bio}</p>}
         {profile.website && <a href={profile.website} target="_blank" rel="noopener noreferrer nofollow" className="link">{profile.website.replace(/^https:\/\//, "")}</a>}

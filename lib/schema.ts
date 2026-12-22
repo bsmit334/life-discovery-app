@@ -852,6 +852,27 @@ create table if not exists contact_requests (
 alter table rate_limits enable row level security;
 alter table contact_requests enable row level security;
 
+-- proof for business claims, and official accounts (supabase/029)
+alter table listing_claims
+  add column if not exists site_code text,
+  add column if not exists phone_code text,
+  add column if not exists site_verified_at timestamptz,
+  add column if not exists site_method text,
+  add column if not exists email_verified_at timestamptz,
+  add column if not exists email_code_hash text,
+  add column if not exists email_code_expires_at timestamptz,
+  add column if not exists email_code_tries int not null default 0,
+  add column if not exists phone_verified_at timestamptz,
+  add column if not exists review_note text not null default '';
+update listing_claims set
+    site_code = 'lively-verify-' || substr(md5(gen_random_uuid()::text), 1, 12),
+    phone_code = lpad(floor(random() * 1000000)::int::text, 6, '0')
+  where status = 'pending' and site_code is null;
+alter table listing_claims drop constraint if exists listing_claims_status_check;
+alter table listing_claims add constraint listing_claims_status_check check (status in ('pending','approved','rejected','revoked'));
+create index if not exists listing_claims_activity_idx on listing_claims(activity_id) where status = 'approved';
+create index if not exists listing_claims_user_idx on listing_claims(user_id);
+
 -- profile banner, pinned posts, grid order and highlights (supabase/028)
 alter table users add column if not exists profile_style jsonb not null default '{}'::jsonb;
 create table if not exists highlights (
