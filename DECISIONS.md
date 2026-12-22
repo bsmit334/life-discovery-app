@@ -305,3 +305,16 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 - **Tracking reuses the roadmap table** (`program-<id>` in `career_plans`), so no database change. No streaks: miss a day and carry on.
 - **Long runs stay within about 10% of the past month's longest,** checked by a test, because that's what the injury research points to.
 - **"Where to train" never lists teams to watch or shops.**
+
+## 34. Group chats (Dec 22, 2026, Brenden's request)
+- **Same rule as one-to-one messages for getting in.** People who follow you go straight in. Anyone else is asked first, and sees who's in
+  the group but no messages until they join. Saying no is final for that group, and someone who left has to agree to come back.
+- **Blocking works inside a group.** Two people who blocked each other never see each other's messages or names there. Only the one who
+  blocked is told the other is present. Adding someone into that situation always asks them first, without saying why.
+- **You see messages from when you joined**, not before.
+- **One person runs it** (whoever started it, then the longest-standing member) and can remove people. Anyone can add people or rename it.
+- **A plan's chat follows the plan.** Everyone in, maybe or invited is in it. "Can't make it" leaves it. Inviting happens on the plan.
+- **The worst abuse is refused** by the word check, and unlike comments nothing is recorded, because these are private. Curators still only
+  see a message someone reported. Group names are held to the profile bar, since people see them before joining.
+- **Alerts** say who and which group, never what was said. Groups can be muted, which also takes them off the unread number.
+- Messages share one table with one-to-one chats (supabase/032), so unsend, reports and account deletion are the same code.

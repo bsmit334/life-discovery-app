@@ -1,6 +1,7 @@
 import Nav from "@/components/Nav";
 import Inbox from "@/components/messages/Inbox";
 import { requirePageUser } from "@/lib/session";
+import { listGroups } from "@/lib/groupChats";
 import { inbox } from "@/lib/messages";
 
 export const dynamic = "force-dynamic";
@@ -9,7 +10,7 @@ export const metadata = { title: "Messages · Lively" };
 export default async function Page({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const u = await requirePageUser();
   const { tab } = await searchParams;
-  const data = await inbox(u.id);
+  const data = { ...(await inbox(u.id)), groups: await listGroups(u.id) };
   return (
     <main className="page">
       <Nav admin={u.role === "admin"} name={u.name} />
