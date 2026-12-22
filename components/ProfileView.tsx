@@ -8,6 +8,7 @@ import type { PostView, Profile, ProfileLink } from "@/lib/types";
 import Avatar from "./Avatar";
 import CreatorGuideCards, { type GuideCard } from "./CreatorGuideCards";
 import ArrangeGrid from "./ArrangeGrid";
+import { PostThumb } from "./PostThumb";
 import Highlights from "./Highlights";
 import StoryViewer, { firstUnseen } from "./stories/StoryViewer";
 import type { StoryRing } from "@/lib/stories";
@@ -16,7 +17,6 @@ import type { Highlight } from "@/lib/highlights";
 import type { PageItem, PageSection } from "@/lib/pageKinds";
 import SectionView, { AddSection, NextUp } from "./PageSections";
 import Icon from "./Icon";
-import { filterCss, objectPosition, slidesOf } from "@/lib/postMedia";
 import type { SharedTile } from "@/lib/sharing";
 import type { SharedBoard } from "@/lib/boards";
 import SharedBoardView from "./board/SharedBoardView";
@@ -353,15 +353,6 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, follows
       {toast && <div className="toast" role="status">{toast}</div>}
     </div>
   );
-}
-
-/** A post's first photo or video, sized for the grid. */
-export function PostThumb({ p }: { p: PostView }) {
-  const s = slidesOf(p)[0];
-  const look = { filter: filterCss(s.filter), objectPosition: objectPosition(s) };
-  return p.mediaKind === "video"
-    ? <video src={`${p.mediaUrl}#t=${s.start ?? 0.1}`} muted playsInline preload="metadata" style={look} />
-    : <img src={p.mediaUrl.replace(/w=\d+/, "w=500").replace(/(\?|&)h=\d+/, "$1h=500")} alt="" loading="lazy" draggable={false} style={look} />;
 }
 
 export function AccountRow({ p, extra }: { p: Profile; extra?: React.ReactNode }) {
