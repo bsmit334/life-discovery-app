@@ -297,7 +297,7 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 - **Paid posts don't run in a filtered feed,** because they'd ignore what the person asked for.
 - **The feed ends** with a nudge to the Life Board. No endless scroll.
 
-## 33. Planning a night out with friends (Dec 22, 2026, Brenden's request)
+## 34. Planning a night out with friends (Dec 22, 2026, Brenden's request)
 - **It's the group plan we already had, with stops.** One page, /plan/[id], for who's in, the vote and the final route. A plan made
   from one place or game can grow into a night ("Make it a night"), and /plan/new builds a whole one.
 - **Lively does the first draft.** Pick a night and a mood, and each stop (food, something to do, drinks, late night, dessert) comes
@@ -307,3 +307,12 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 - **No opening hours are claimed,** because we don't have them for most places. The plan says to check hours and book ahead.
 - **Not everyone drinks.** "Skip the bars" swaps drinks for dessert, and bar stops carry a 19+ and ride-home reminder.
 - **Private spots stay private.** A place a friend types in ("Sam's place") shows only to people in the plan, never on a shared link.
+
+## 33. Training programs by goal and sport (Dec 22, 2026, Brenden's request)
+- **34 multi-week programs in `lib/programs`:** 13 by goal, 9 for running, swimming, cycling and racing, 12 by sport. Six old one-page
+  workouts became programs and kept their ids, so saved ones still open.
+- **Suggestions are rules, not AI:** goal, sport, level, days and equipment. Each match says why it fits, or what it asks for that you don't have.
+- **Every program cites what it's based on,** read in December 2026, limits included. The exact sessions are our own.
+- **Tracking reuses the roadmap table** (`program-<id>` in `career_plans`), so no database change. No streaks: miss a day and carry on.
+- **Long runs stay within about 10% of the past month's longest,** checked by a test, because that's what the injury research points to.
+- **"Where to train" never lists teams to watch or shops.**

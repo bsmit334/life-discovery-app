@@ -3,16 +3,17 @@ import type { Activity } from "../types";
 import { BIG_TRIPS } from "./travel";
 import { RECIPES } from "./recipes";
 import { CAREER_GUIDES } from "./career";
-import { WORKOUTS } from "./gym";
+import { QUICK_WORKOUTS } from "./gym";
 import { OUTDOORS, TEAMS } from "./teams";
 import { CLASS_GUIDES } from "./classes";
 import { HOBBY_GUIDES } from "./hobbies";
 import { STYLE_GUIDES } from "./style";
 import { HOOD_GUIDES } from "./hoods";
 import { HUSTLE_GUIDES } from "../hustles";
+import { PROGRAM_GUIDES } from "../programs";
 import type { Guide } from "./types";
 
-export const ALL_GUIDES: Guide[] = [...BIG_TRIPS, ...RECIPES, ...CAREER_GUIDES, ...WORKOUTS, ...CLASS_GUIDES, ...STYLE_GUIDES, ...HOBBY_GUIDES, ...OUTDOORS, ...TEAMS, ...HUSTLE_GUIDES];
+export const ALL_GUIDES: Guide[] = [...BIG_TRIPS, ...RECIPES, ...CAREER_GUIDES, ...QUICK_WORKOUTS, ...PROGRAM_GUIDES, ...CLASS_GUIDES, ...STYLE_GUIDES, ...HOBBY_GUIDES, ...OUTDOORS, ...TEAMS, ...HUSTLE_GUIDES];
 // Toronto neighbourhood guides have tor_ ids and are seeded with the rest of Toronto (lib/toronto).
 export { HOOD_GUIDES };
 const BY_ID = new Map([...ALL_GUIDES, ...HOOD_GUIDES].map((g) => [g.id, g]));
