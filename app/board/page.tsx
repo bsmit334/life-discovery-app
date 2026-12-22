@@ -14,12 +14,14 @@ import BoardStarter from "@/components/BoardStarter";
 import ShareLinkPanel from "@/components/ShareLinkPanel";
 import { myShareLink } from "@/lib/growth";
 import { listBoards, othersOnBoard } from "@/lib/boards";
+import { listPieces } from "@/lib/boardBlocks";
+import { REELS_KEY, sectionKey } from "@/lib/boardTheme";
 import { getBoardVisibility } from "@/lib/sharing";
 import BoardSwitcher, { ShareBoardPromo } from "@/components/board/BoardSwitcher";
 
 export const dynamic = "force-dynamic";
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ tab?: string; welcome?: string; b?: string }> }) {
+export default async function Page({ searchParams }: { searchParams: Promise<{ s?: string; tab?: string; welcome?: string; b?: string }> }) {
   const sp = await searchParams;
   const u = await requirePageUser();
   const items = await Promise.all(
@@ -34,6 +36,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
   ]);
   // Another of your boards, if you picked one; otherwise your personal board.
   const current = other.boards.find((b) => b.id === sp.b) ?? null;
+  const plan = await listPieces(u.id, current?.id ?? null);
+  const section = sp.s === REELS_KEY ? REELS_KEY : typeof sp.s === "string" ? sectionKey(sp.s) || null : null;
   // On a board you share with friends, their saves on it too: titles, photos and the idea only.
   const others = current ? await Promise.all((await othersOnBoard(u.id, current)).map(async (r) => {
     const activity = r.activity_id ? await getActivity(r.activity_id, u.id).catch(() => null) : null;
@@ -67,6 +71,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
         key={current?.id ?? "personal"}
         boards={other.boards.map((b) => ({ id: b.id, name: b.name, visibility: b.visibility, itemIds: b.itemIds, role: b.role, owner: b.owner, editors: b.editors }))}
         others={others}
+        pieces={plan.pieces}
+        piecesOn={plan.available}
+        initialSection={section}
         me={u.id}
         current={current?.id ?? null}
         boardsOn={other.available}
@@ -78,7 +85,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
         reflections={reflections}
         journeyPhotos={journey.photos}
         uploads={storageMode() !== "off"}
-        initialTab={current ? "board" : tab}
+        initialTab={current || section ? "board" : tab}
         journey={<Journey embedded reflections={journeyRows} photos={journey.photos} photosOn={journey.available && storageMode() !== "off"} />}
         starter={starter.length ? <BoardStarter recs={starter} have={items.length} welcome={sp.welcome === "1"} /> : undefined}
         share={<div className="board-share"><ShareLinkPanel kind="board" token={shareLink?.token} title={`${u.name}'s Life Board`} />{other.available && other.boards.length === 0 && <ShareBoardPromo />}</div>}

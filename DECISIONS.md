@@ -274,6 +274,17 @@ A business can claim its location. Once approved, its account and posts show the
 - **A chat hides the bottom bar**, so the message box sits at the bottom of the screen. Computers keep the bar they had.
 - In CSS, write `-webkit-backdrop-filter` before `backdrop-filter`: the minifier keeps only the last one when they are the other way round.
 
+## Plans on the Life Board (Dec 22, 2026)
+
+- **A section opens as its own board** with its own address (`/board?s=travel`), so the back button works and pages can link to it.
+- **Plan pieces** sit in a section: flow chart, booking, link, checklist, budget, progress goal, note, or another of your boards.
+  Shapes and cleaning are in lib/boardPieces.ts and lib/flow.ts; saving and access in lib/boardBlocks.ts.
+- **They have their own table** (`supabase/030_board_blocks.sql`), never the board's style, because the style is sent to visitors.
+  A piece is private to its maker. On a board edited with friends, the maker can share one with the editors. Viewers never get any.
+- Deleting or leaving a board moves your pieces to your personal board, private again.
+- **Files are links, not uploads.** Uploads sit at public addresses, which is wrong for tickets and spreadsheets.
+- `flowFromPhases` turns any step-by-step roadmap into a flow chart. It is a copy: ticking it doesn't tick the original.
+
 ## 32. Friends tab and filters in Reels (Dec 22, 2026, Brenden's request)
 Instagram's layout (Reels and Friends tabs, choose what your feed shows), but the cards are about doing things, not watching.
 - **Friends shows more than videos:** posts, nights out and Life Board picks from people you follow who follow you back. Only what
@@ -285,3 +296,15 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
   They stay on until cleared, are always shown under the tabs, and live in a cookie on the device, not on the account.
 - **Paid posts don't run in a filtered feed,** because they'd ignore what the person asked for.
 - **The feed ends** with a nudge to the Life Board. No endless scroll.
+
+## Sections and schedules on business pages (Dec 22, 2026, Brenden's request)
+- **Four kinds, kept apart from posts:** schedule, events, products, featured. The business names and orders them. "Featured" is
+  what the business puts first on its own page, not a paid spot. Business accounts only.
+- **A whole season goes in at once.** Paste lines from a website or email; we show what we read, and lines we can't read are
+  skipped, never guessed.
+- **Inviting friends to a game makes an ordinary plan** (`group_plans.page_item_id`), so who's in, the invite link and the plan's
+  chat all work. Sharing uses the same message card as everything else. No second kind of invite.
+- **A date that moves is the real risk.** Anyone with a plan is always told. Followers are told about the next two weeks. A date
+  people have plans for has to be cancelled, not deleted, so they hear about it.
+- **Buying and tickets happen on the business's own site.** Lively only links there.
+- A business sees how many people follow a schedule, never who.
