@@ -93,7 +93,7 @@ function LogoMenu({ guest, admin, onOpen }: { guest?: boolean; admin?: boolean; 
     router.refresh();
   }
   const links = [
-    ...(guest ? [] : [{ href: "/map", label: "Map", icon: "map" }, { href: "/feed", label: "Following", icon: "people" }, { href: "/friends", label: "Friends and plans", icon: "calendar" }]),
+    ...(guest ? [] : [{ href: "/people", label: "Find friends", icon: "adduser" }, { href: "/map", label: "Map", icon: "map" }, { href: "/feed", label: "Following", icon: "people" }, { href: "/friends", label: "Friends and plans", icon: "calendar" }]),
     ...(admin ? [{ href: "/admin", label: "Admin", icon: "tools" }] : []),
   ];
   return (
@@ -131,7 +131,7 @@ export function SearchBox({ className = "search" }: { className?: string }) {
       }}
     >
       <Icon name="search" size={18} />
-      <input type="search" enterKeyHint="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search places, ideas, events" aria-label="Search places, ideas, events and accounts" />
+      <input type="search" enterKeyHint="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search places, events, people" aria-label="Search places, ideas, events and accounts" />
     </form>
   );
 }
@@ -175,7 +175,7 @@ export default function NavBar({ admin, name = "", username = "", avatarUrl, imm
         </nav>
         <Suspense fallback={<div className="search" />}><SearchBox /></Suspense>
         {!guest && create}
-        {!guest && <Link href="/feed" className={`icon-btn ${active("/feed") || active("/friends")}`} aria-label="Following, going out and friends" title="Following"><Icon name="people" size={24} /></Link>}
+        {!guest && <Link href="/feed" className={`icon-btn ${active("/feed") || active("/friends") || active("/people")}`} aria-label="Friends: following, going out and find friends" title="Friends"><Icon name="people" size={24} /></Link>}
         {!guest && chats}
         {!guest && bell}
         {guest ? signIn : <Link href="/profile" className="icon-btn" aria-label="Your profile"><Avatar p={{ name, username, avatarUrl }} /></Link>}

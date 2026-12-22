@@ -424,3 +424,12 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
   predictions, a "Just the food" mode without numbers, and NEDIC's support line on the page. If under-18s join, keep numbers off for them.
 - **Food numbers are the USDA's Standard Reference** (public domain, free), kept in `lib/data/foods.json` and built by `scripts/build-foods.mjs`.
 - Needs `supabase/039_own_guides_food_diary.sql`. Until it runs, these pages say they aren't switched on yet.
+
+## 40. Finding friends (Dec 22, 2026, Brenden's request)
+- **One page, `/people`**, linked from the Lively menu, Explore, the Friends pages, Reels, your own profile and empty friend lists.
+- **People are found by name or username only.** Never by email, phone, school, location or bio (a bio is searched only for creators and
+  businesses). Reading someone's contacts isn't built: it would need its own yes from Brenden.
+- **Suggestions need a real link:** they follow you, one of you invited the other, or you have friends in common. No strangers.
+- **Anyone can turn off "Show me in search and friend suggestions"** (`profile_style.unlisted`, no migration). People they follow still find them.
+- **Blocks hide both people from each other, and signed-out visitors only find public pages** (this was open in Explore before).
+- **A follow now sends a notification**, once per person, so friends know to follow back. Creators and businesses only hear about friends.

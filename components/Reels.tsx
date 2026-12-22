@@ -322,8 +322,8 @@ function EndCard({ tab, empty, filtered, friends, onClear, onFilter }: { tab: Re
     <div>
       <h2>See what your friends are up to</h2>
       <p>Their posts, nights out and Life Board picks show up here. Friends are people you follow who follow you back.</p>
-      <Link className="btn end-go" href="/invite">Invite friends</Link>
-      <Link className="btn end-alt" href="/feed">Find people to follow</Link>
+      <Link className="btn end-go" href="/people">Find friends</Link>
+      <Link className="btn end-alt" href="/invite">Invite friends</Link>
     </div>
   );
   if (tab === "friends" && empty) return (

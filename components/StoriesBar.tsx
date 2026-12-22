@@ -43,7 +43,7 @@ export default function StoriesBar({ initial, me, uploads, children }: { initial
         ))}
         {others.length === 0 && !children && (
           <div className="out-now-hint muted small">
-            Out somewhere or trying something new? Share it for 24 hours. <Link href="/feed" className="linkish">Find friends</Link>
+            Out somewhere or trying something new? Share it for 24 hours. <Link href="/people" className="linkish">Find friends</Link>
           </div>
         )}
         {children}
