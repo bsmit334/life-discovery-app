@@ -2010,3 +2010,21 @@ button.bhero-lock { border: 0; font: inherit; font-size: 12px; font-weight: 600;
 .ccomp-kinds .cf-shape, .cf.compact.cf-shape { min-height: 40px; }
 .btile .cf-shape, .bcard .cf-shape { min-height: 140px; }
 .ccomp-card:has(.cf-shape) { box-shadow: none; transform: none; }
+/* Make it happen */
+.planit-cta { justify-content: center; }
+.planit-friends { display: flex; flex-wrap: wrap; gap: 10px; }
+.planit-friend { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 64px; border: 0; background: none; padding: 0; cursor: pointer; color: inherit; font-size: 12px; }
+.planit-friend .invite-av { width: 48px; height: 48px; background: #e9efe4; color: #164a3a; box-shadow: inset 0 0 0 2px transparent; }
+.planit-friend.on .invite-av { background: #164a3a; color: #c5dc58; box-shadow: 0 0 0 3px #c5dc58; }
+.planit-done { display: flex; flex-direction: column; gap: 4px; padding: 16px; border-radius: 16px; background: #164a3a; color: #fff; }
+.planit-done .muted { color: rgba(255,255,255,.78); }
+.planit-day { display: inline-block; align-self: flex-start; background: #c5dc58; color: #164a3a; font-weight: 800; font-size: 12px; padding: 4px 10px; border-radius: 999px; text-transform: uppercase; letter-spacing: .04em; }
+.planit-done b { font-size: 20px; line-height: 1.2; }
+.didyougo { margin-bottom: 6px; }
+.dyg-row { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: none; }
+.dyg-card { flex: 0 0 auto; width: min(320px, 86vw); display: flex; gap: 10px; padding: 8px; border-radius: 16px; background: var(--b-card, #fff); color: var(--b-ink); box-shadow: 0 2px 10px rgba(0,0,0,.08); }
+.dyg-photo { width: 76px; height: 76px; flex: none; border-radius: 12px; overflow: hidden; }
+.dyg-photo .tm { width: 100%; height: 100%; object-fit: cover; }
+.dyg-body { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
+.dyg-body small { color: var(--b-sub); font-size: 11px; }
+.btn.sm.ghost { background: transparent; }
