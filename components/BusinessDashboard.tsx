@@ -1,4 +1,5 @@
 "use client";
+import { cityToday } from "@/lib/dates";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { call, uploadFile } from "@/lib/client";
@@ -20,7 +21,7 @@ export function ListingPanel({ activity, stats, deals: initialDeals, clips: init
   const [progress, setProgress] = useState<number | null>(null);
   const [caption, setCaption] = useState("");
   const [rights, setRights] = useState(false);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = cityToday();
 
   async function addDeal() {
     setErr("");

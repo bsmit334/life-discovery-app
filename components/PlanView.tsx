@@ -132,7 +132,7 @@ export default function PlanView({ initial, me, code, activity }: { initial: Gro
         </div>
       )}
       {sending && <SendTo share={{ kind: "plan", id: p.id }} onClose={() => setSending(false)} onDone={(m) => { setToast(m); setTimeout(() => setToast(""), 2000); }} />}
-      {toast && <div className="toast">{toast}</div>}
+      {toast && <div className="toast" role="status">{toast}</div>}
     </div>
   );
 }

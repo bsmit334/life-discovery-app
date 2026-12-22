@@ -66,7 +66,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ w
         <section className="stack" style={{ gap: 10 }}>
           <h2 className="section-title" style={{ margin: 0 }}>Where people are going</h2>
           {out.spots.length === 0 ? (
-            <p className="muted" style={{ margin: 0 }}>Nobody has said they're going {when} yet. Open a bar, show or event below and tap <b>I'm going</b> to be the first.</p>
+            <p className="muted" style={{ margin: 0 }}>It's wide open {when}. Pick something below, tap <b>I'm going</b>, and your friends will see it.</p>
           ) : (
             <div className="out-list">
               {out.spots.map((s) => (

@@ -516,14 +516,27 @@ export async function mySubmissions(userId: string): Promise<Activity[]> {
 
 // ---------- admin curation ----------
 
+const ADMIN_PAGE = 60;
+
+/** One screenful of listings for the admin table. Sending all 11,000 made the page 26 MB. */
+export async function adminFindActivities(adminId: string, q = "") {
+  const d = await db();
+  await requireAdmin(d, adminId);
+  const like = `%${q.trim().toLowerCase().replace(/[\\%_]/g, (c) => "\\" + c)}%`;
+  const where = "lower(title || ' ' || category || ' ' || tags::text) like $1";
+  const [{ n }] = await d.query(`select count(*)::int n from activities where ${where}`, [like]);
+  const rows = await d.query(`select * from activities where ${where} order by created_at desc, id limit ${ADMIN_PAGE}`, [like]);
+  return { total: Number(n), activities: rows.map(toActivity) };
+}
+
 export async function adminOverview(adminId: string) {
   const d = await db();
   await requireAdmin(d, adminId);
-  const activities = (await d.query("select * from activities order by created_at desc")).map(toActivity);
+  const reports = await d.query("select r.*, a.title as activity_title from reports r left join activities a on a.id = r.activity_id where r.status = 'open' order by r.created_at desc");
   return {
-    pending: activities.filter((a) => a.status === "pending"),
-    activities,
-    reports: (await d.query("select * from reports where status = 'open' order by created_at desc")).map(toReport),
+    pending: (await d.query("select * from activities where status = 'pending' order by created_at desc")).map(toActivity),
+    ...(await adminFindActivities(adminId)),
+    reports: reports.map((r) => ({ ...toReport(r), title: String(r.activity_title ?? r.activity_id) })),
     stats: await metrics(d),
   };
 }

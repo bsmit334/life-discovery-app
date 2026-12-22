@@ -51,11 +51,11 @@ export function SurveyForm({ onDone }: { onDone?: () => void }) {
   return (
     <form onSubmit={submit} className="stack">
       <div>
-        <h3 style={{ margin: "0 0 8px" }}>1. How would you feel if you could no longer use Lively?</h3>
+        <h2 style={{ margin: "0 0 8px" }}>1. How would you feel if you could no longer use Lively?</h2>
         <Choice name="How would you feel" options={MISS} value={a.miss} onChange={(miss) => setA({ ...a, miss })} />
       </div>
       <div>
-        <h3 style={{ margin: "0 0 8px" }}>2. How useful has Lively been for finding things to try?</h3>
+        <h2 style={{ margin: "0 0 8px" }}>2. How useful has Lively been for finding things to try?</h2>
         <div className="row" style={{ gap: 6 }} role="radiogroup" aria-label="Usefulness">
           {USEFUL.map((l, i) => (
             <button type="button" key={l} role="radio" aria-checked={a.usefulness === i + 1} className={`chip ${a.usefulness === i + 1 ? "on" : ""}`} onClick={() => setA({ ...a, usefulness: i + 1 })}>
@@ -65,7 +65,7 @@ export function SurveyForm({ onDone }: { onDone?: () => void }) {
         </div>
       </div>
       <div>
-        <h3 style={{ margin: "0 0 8px" }}>3. Has Lively helped you try something for the first time?</h3>
+        <h2 style={{ margin: "0 0 8px" }}>3. Has Lively helped you try something for the first time?</h2>
         <Choice name="Tried something new" options={TRIED} value={a.triedNew} onChange={(triedNew) => setA({ ...a, triedNew })} />
       </div>
       <div className="field">

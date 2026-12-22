@@ -518,7 +518,7 @@ export default function Board({
           {scoped.length > 0 && (
             <div className="bhero-progress" aria-label={`${pct}% tried`}>
               <div><i style={{ width: `${Math.max(pct, 3)}%` }} /></div>
-              <span>{triedCount ? `You've tried ${triedCount} of ${scoped.length}` : "Your first one is waiting"}</span>
+              <span>{triedCount ? `${triedCount} of ${scoped.length} tried` : "Your first one is waiting"}</span>
             </div>
           )}
           <div className="bhero-actions">
@@ -535,7 +535,7 @@ export default function Board({
                 <button className="btn glass" onClick={() => setCustomizing(true)}><Icon name="brush" size={16} /> Customize</button>
               </>
             ) : null}
-            {collection !== REELS_KEY && <button className="btn glass" onClick={() => setComposing("new")}><Icon name="spark" size={16} /> Words, photos, shapes</button>}
+            {collection !== REELS_KEY && <button className="btn glass" onClick={() => setComposing("new")}><Icon name="image" size={16} /> Words and photos</button>}
             {tab === "board" && scoped.length > 1 && view.layout !== "reels" && (
               <button className={`btn glass ${arranging ? "on" : ""}`} onClick={() => setArranging(!arranging)}><Icon name="move" size={16} /> {arranging ? "Done" : "Arrange"}</button>
             )}
@@ -574,7 +574,6 @@ export default function Board({
       {/* ---------- board ---------- */}
       {tab === "board" && (
         <>
-          {share && !board && items.length > 0 && !arranging && !collection && share}
           {didYouGo.length > 0 && !arranging && (
             <section className="didyougo">
               <h2 className="bh2">How did it go?</h2>
@@ -780,6 +779,8 @@ export default function Board({
               {(() => { let n = 0; return pieces.map((p) => (p.kind === "item" ? tile(p.item, n++) : cardTile(p.card))); })()}
             </div>
           )}
+          {/* Sharing comes after the board itself, so your photos are the first thing you see. */}
+          {share && !board && items.length > 0 && !arranging && !collection && share}
         </>
       )}
 
@@ -983,7 +984,7 @@ export default function Board({
                 })}
               </div>
               {done(editing.state) && (
-                <label className="row small" style={{ gap: 8 }}>
+                <label className="tick">
                   <input type="checkbox" checked={editing.state === "ongoing"} onChange={(e) => patch(editing.id, { state: e.target.checked ? "ongoing" : "tried" })} />
                   I'm still doing this (ongoing)
                 </label>

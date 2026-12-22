@@ -57,13 +57,13 @@ export default function EditProfile({ initial, uploads }: { initial: Profile; up
           {p.avatarUrl && <button className="btn sm" onClick={() => save({ avatarPath: null })}>Remove photo</button>}
         </div>
       </div>
-      <div className="field"><label>Name</label><input value={p.name} onChange={set("name")} maxLength={60} /></div>
-      <div className="field"><label>Username</label><input value={p.username} onChange={set("username")} maxLength={24} autoCapitalize="none" /></div>
-      <div className="field"><label>Bio</label><textarea value={p.bio} onChange={set("bio")} maxLength={300} placeholder="What are you into, or trying next?" /></div>
-      <div className="field"><label>Website</label><input value={p.website ?? ""} onChange={set("website")} placeholder="https://" /></div>
+      <div className="field"><label htmlFor="ep-name">Name</label><input id="ep-name" value={p.name} onChange={set("name")} maxLength={60} /></div>
+      <div className="field"><label htmlFor="ep-user">Username</label><input id="ep-user" value={p.username} onChange={set("username")} maxLength={24} autoCapitalize="none" /></div>
+      <div className="field"><label htmlFor="ep-bio">Bio</label><textarea id="ep-bio" value={p.bio} onChange={set("bio")} maxLength={300} placeholder="What are you into, or trying next?" /></div>
+      <div className="field"><label htmlFor="ep-web">Website</label><input id="ep-web" type="url" inputMode="url" value={p.website ?? ""} onChange={set("website")} placeholder="https://" /></div>
       <div className="field">
-        <label>Account type</label>
-        <select value={p.accountType} onChange={set("accountType")}>
+        <label htmlFor="ep-type">Account type</label>
+        <select id="ep-type" value={p.accountType} onChange={set("accountType")}>
           <option value="person">Personal</option>
           <option value="creator">Creator</option>
           <option value="business">Business, club or organizer</option>

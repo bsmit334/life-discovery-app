@@ -6,6 +6,7 @@ import type { FieldId, Route, Style } from "@/lib/careers/types";
 import CareerCard from "./CareerCard";
 import { usePlans } from "./usePlans";
 import { progress } from "@/lib/careers/roadmap";
+import { unsplash } from "@/lib/photos";
 import { fieldPhoto } from "@/lib/careers/photos";
 import { outHref, outRel } from "@/lib/affiliate";
 
@@ -25,15 +26,17 @@ export default function CareerHub({ guides = [], nocCount = 515 }: { guides?: Gu
 
   return (
     <div className="careers">
-      <section className="chero">
-        <p className="chero-kicker">Careers · Ontario</p>
+      <section className="guide-hero" style={{ backgroundImage: `linear-gradient(180deg,rgba(0,0,0,.2),rgba(0,0,0,.72)),url(${unsplash("1522071820081-009f0129c71c", 1400, 0.4)})` }}>
+        <div>
+        <span className="guide-kicker">Careers · Ontario</span>
         <h1>Find work that actually fits you</h1>
         <p>{CAREERS.length} careers across {FIELDS.length} fields, with the real Ontario route in: the courses, licences, certifications and a first step you can take this week.</p>
+        </div>
       </section>
 
       <Link href="/careers/all" className="cbig-link">
         <span><b>Every job in Canada, A to Z</b><br /><span className="muted small">All {nocCount} official occupations: search any job, see the training it takes, and find openings and people near you.</span></span>
-        <span className="btn sm primary">Browse all</span>
+        <span className="btn sm primary" style={{ whiteSpace: "nowrap", flexShrink: 0 }}>Browse all</span>
       </Link>
 
       {ready && active.length > 0 && (
@@ -117,7 +120,7 @@ export default function CareerHub({ guides = [], nocCount = 515 }: { guides?: Gu
               <p className="small">{r.what}</p>
               <p className="small"><b>Good:</b> {r.pros}</p>
               <p className="small"><b>Watch for:</b> {r.watch}</p>
-              <div className="clinks">{r.links.map((l) => <a key={l.url} href={outHref(l.url, { src: "career" })} target="_blank" rel={outRel(l.url)} className="link">{l.label} ↗</a>)}</div>
+              <div className="clinks">{r.links.map((l) => <a key={l.url} href={outHref(l.url, { src: "career" })} target="_blank" rel={outRel(l.url)} className="link">{l.label} ↗︎</a>)}</div>
             </div>
           ))}
         </div>
@@ -164,7 +167,7 @@ export default function CareerHub({ guides = [], nocCount = 515 }: { guides?: Gu
 
       <section className="notice" style={{ marginTop: 28 }}>
         Not sure where to start? Employment Ontario offers free one-on-one career and training help.{" "}
-        <a className="link" href="https://www.ontario.ca/page/employment-ontario" target="_blank" rel="noopener noreferrer">Find a centre ↗</a>
+        <a className="link" href="https://www.ontario.ca/page/employment-ontario" target="_blank" rel="noopener noreferrer">Find a centre ↗︎</a>
         {" "}Wages and job outlooks change; each career links to the Government of Canada's Job Bank for current Ontario figures.
       </section>
     </div>
