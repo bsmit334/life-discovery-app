@@ -8,6 +8,7 @@ import { AppError, missingTable, notSwitchedOn } from "./errors";
 import { sectionKey } from "./boardTheme";
 import { cleanPiece, PIECE_KINDS, type Piece, type PieceKind } from "./boardPieces";
 import { reach } from "./boards";
+import { ownPiece } from "./ownGuides";
 
 export const MAX_PIECES = 400;
 const MAX_BYTES = 120_000;
@@ -51,13 +52,14 @@ export async function onMyBoard(userId: string, path: string): Promise<boolean> 
 }
 
 async function checked(userId: string, kind: PieceKind, data: unknown, boardId: string | null) {
-  const clean = cleanPiece(kind, data);
+  let clean = cleanPiece(kind, data);
   if ("error" in clean) throw new AppError(400, clean.error as string);
   if (kind === "board") {
     const to = (clean as { boardId: string }).boardId;
     if (to === boardId) throw new AppError(400, "A board can't sit inside itself.");
     await reach(userId, to);
   }
+  if (kind === "recipe" || kind === "program") clean = await ownPiece(userId, kind, (clean as { guideId: string }).guideId);
   const json = JSON.stringify(clean);
   if (Buffer.byteLength(json) > MAX_BYTES) throw new AppError(400, "That's too big for one piece. Split it into two.");
   return json;
@@ -70,6 +72,11 @@ export async function addPiece(userId: string, input: Record<string, unknown>): 
   const json = await checked(userId, input.kind, input.data, boardId);
   const d = await db();
   try {
+    // The same recipe or plan sits on a board once, however often the button is pressed.
+    if (input.kind === "recipe" || input.kind === "program") {
+      const [there] = await d.query("select * from board_blocks where user_id = $1 and kind = $2 and data->>'guideId' = $3 and board_id is not distinct from $4", [userId, input.kind, JSON.parse(json).guideId, boardId]);
+      if (there) return toPiece(there, userId);
+    }
     const [{ n, last }] = await d.query("select count(*)::int as n, coalesce(max(position), 0) as last from board_blocks where user_id = $1", [userId]);
     if (n >= MAX_PIECES) throw new AppError(400, `You can have up to ${MAX_PIECES} plan pieces. Remove one you're done with first.`);
     const [row] = await d.query(
@@ -110,7 +117,7 @@ export async function updatePiece(userId: string, id: string, input: Record<stri
   const row = await find(userId, id);
   const mine = row.user_id === userId;
   if (!mine && (input.section !== undefined || input.shared !== undefined || input.position !== undefined)) throw new AppError(403, "Only the person who made this can move or share it.");
-  const json = input.data !== undefined ? await checked(userId, row.kind, input.data, row.board_id) : JSON.stringify(parse(row.data));
+  const json = input.data !== undefined ? await checked(row.user_id, row.kind, input.data, row.board_id) : JSON.stringify(parse(row.data));
   const section = input.section !== undefined ? sectionKey(String(input.section)) : row.section;
   const shared = input.shared !== undefined ? input.shared === true && !!row.board_id : row.shared;
   const position = typeof input.position === "number" && Number.isFinite(input.position) ? input.position : Number(row.position);

@@ -5,6 +5,8 @@ import { warmSitePhotos } from "@/lib/sitephoto";
 import Link from "next/link";
 import Nav from "@/components/Nav";
 import GuideCards from "@/components/GuideCards";
+import OwnCards from "@/components/own/OwnCards";
+import { myGuides, sharedGuides } from "@/lib/ownGuides";
 import { pageViewer } from "@/lib/session";
 import { allPublished } from "@/lib/services";
 import { unsplash } from "@/lib/photos";
@@ -19,6 +21,7 @@ export const dynamic = "force-dynamic";
 
 const TABS = [
   { id: "programs", label: "Programs" },
+  { id: "mine", label: "My plans" },
   { id: "sports", label: "By sport" },
   { id: "moves", label: "Exercise guide" },
   { id: "classes", label: "Classes" },
@@ -44,10 +47,11 @@ const BASICS = [
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   // Anyone can browse; saving or planning asks a signed-out visitor to sign up.
-  const { user: u } = await pageViewer();
+  const { user: u, id: viewer } = await pageViewer();
   after(() => warmSitePhotos());
   const sp = await searchParams;
   const tab = TABS.some((t) => t.id === sp.tab) ? sp.tab! : "programs";
+  const [mine, theirs] = tab === "mine" ? await Promise.all([u ? myGuides(u.id, "program") : null, sharedGuides(viewer, "program")]) : [null, []];
   const city = CITIES[await currentCityId()];
   const all = await allPublished(city.id);
   const workouts = all.filter((a) => a.id.startsWith("gd_workout-") && !programById(a.id.slice("gd_workout-".length)));
@@ -93,6 +97,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
             </ul>
           </section>
         </div>
+      )}
+      {tab === "mine" && (
+        <>
+          <div className="own-bar"><h2>My plans</h2><Link href="/gym/plans/new" className="btn primary sm">Make a plan</Link></div>
+          {mine?.guides.length ? <OwnCards items={mine.guides} /> : <div className="own-empty"><p>Write your own plan with your own workouts, sets and days, then tick off each session. Want a head start? Open any <Link href="/gym" className="linkish">Lively program</Link> and tap &ldquo;Make it my own&rdquo;.</p></div>}
+          {theirs.length > 0 && <><h2 className="section-title">From members</h2><OwnCards items={theirs} by /></>}
+        </>
       )}
       {tab === "sports" && (
         <div className="gym-programs">

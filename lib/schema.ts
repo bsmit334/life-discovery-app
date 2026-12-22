@@ -1168,6 +1168,47 @@ create table if not exists plan_guests (
 );
 alter table plan_guests enable row level security;
 alter table share_links add column if not exists look text not null default 'photo';
+
+-- your own recipes and fitness plans, and the food diary (supabase/039)
+create table if not exists own_guides (
+  id text primary key,
+  user_id text not null references users(id) on delete cascade,
+  kind text not null check (kind in ('recipe','program')),
+  title text not null,
+  data jsonb not null default '{}',
+  shared boolean not null default false,
+  hidden_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists own_guides_user_idx on own_guides(user_id, kind);
+create index if not exists own_guides_shared_idx on own_guides(kind, updated_at) where shared;
+create table if not exists food_entries (
+  id text primary key,
+  user_id text not null references users(id) on delete cascade,
+  day date not null,
+  meal text not null check (meal in ('breakfast','lunch','dinner','snack')),
+  name text not null,
+  amount text not null default '',
+  kcal int,
+  protein double precision,
+  carbs double precision,
+  fat double precision,
+  created_at timestamptz not null default now()
+);
+create index if not exists food_entries_day_idx on food_entries(user_id, day);
+create table if not exists food_settings (
+  user_id text primary key references users(id) on delete cascade,
+  numbers boolean not null default true,
+  macros boolean not null default false,
+  goal int,
+  updated_at timestamptz not null default now()
+);
+alter table own_guides enable row level security;
+alter table food_entries enable row level security;
+alter table food_settings enable row level security;
+alter table board_blocks drop constraint if exists board_blocks_kind_check;
+alter table board_blocks add constraint board_blocks_kind_check check (kind in ('flow','booking','link','list','budget','tracker','note','board','recipe','program','records'));
 -- a plan at someone's home: the address, kept apart from the plan (supabase/037)
 create table if not exists plan_homes (
   plan_id text primary key references group_plans(id) on delete cascade,

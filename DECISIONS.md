@@ -414,3 +414,13 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
   invited see it. Anyone who came from the link, or was invited by a guest, waits for the host's yes. Deleted 7 days after the day.
 - **We don't know what a bar is showing or when a cinema has shows**, so those plans say to call ahead or check showtimes.
 - **Posters are drawn.** Movie posters and team logos belong to their owners.
+
+## 39. Your own recipes and fitness plans, and a food diary (Dec 22, 2026, Brenden's request)
+- **Recipes and plans you write are private until you share one** (own_guides). Shared ones are word-checked, reportable, can be hidden by a
+  curator, and follow blocks and the real-account rule. Starting from one of Lively's makes a copy that's yours.
+- **They sit on the Life Board as pieces** (`recipe`, `program`). The piece only points at the recipe, and the server fills in its name and photo.
+- **The food diary is off until someone starts it, and only they ever see it.** It never feeds recommendations, boards or profiles.
+- **Built with eating disorders in mind.** No suggested calorie number, no goal under 1,200, no red or green, streaks, reminders or weight
+  predictions, a "Just the food" mode without numbers, and NEDIC's support line on the page. If under-18s join, keep numbers off for them.
+- **Food numbers are the USDA's Standard Reference** (public domain, free), kept in `lib/data/foods.json` and built by `scripts/build-foods.mjs`.
+- Needs `supabase/039_own_guides_food_diary.sql`. Until it runs, these pages say they aren't switched on yet.

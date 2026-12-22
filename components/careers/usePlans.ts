@@ -7,7 +7,11 @@ import type { PlanState } from "@/lib/careers/roadmap";
 // Life Board. Plans made earlier on this device (before account saving existed) move to the
 // account the first time you load them. If account saving isn't switched on yet, plans stay
 // on this device as before.
-export type Plan = PlanState & { started: string };
+export type Plan = PlanState & {
+  started: string;
+  /** A fitness plan you wrote yourself: its name and how far along you are (filled in by the server). */
+  own?: { title: string; href: string; done: number; total: number; week: number; weeks: number; next: string | null };
+};
 const KEY = "careerPlans.v1";
 
 function readLocal(): Record<string, Plan> {
