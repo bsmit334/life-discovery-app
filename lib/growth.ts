@@ -10,13 +10,15 @@
 //    device or location. Link-preview robots (iMessage, WhatsApp, Instagram) are not counted.
 import crypto from "node:crypto";
 import { db, newId, now, type Row, type Tx } from "./db";
-import { AppError } from "./errors";
+import { AppError, missingTable, notSwitchedOn } from "./errors";
 import { COMMUNITIES, communityBySlug, INVITE_CODE_RE, isCommunity } from "./communities";
 import { BOARD_STATE_LABELS, type BoardState, type Media } from "./types";
 import { getActivity, listBoard } from "./services";
 import { getPost } from "./social";
 import { notify } from "./notifications";
 import { WRONG_STOCK_PHOTO } from "./stockFixes";
+import { guestsIn } from "./planGuests";
+import { isLook, motifFor, type Motif, type PosterLook } from "./poster";
 
 export type GrowthEventType = "share" | "share_view" | "invite_open" | "campus_open" | "signup" | "partner_view";
 export type ShareKind = "board" | "plan";
@@ -144,8 +146,8 @@ export async function recordInviteOpen(inviterId: string, viewerId: string | nul
 
 // ---------- share links (Life Board, group plan) ----------
 
-export interface ShareLink { token: string; kind: ShareKind; targetId: string; userId: string; active: boolean; createdAt: string }
-const toShare = (r: Row): ShareLink => ({ token: r.token, kind: r.kind, targetId: r.target_id, userId: r.user_id, active: r.active, createdAt: new Date(r.created_at).toISOString() });
+export interface ShareLink { token: string; kind: ShareKind; targetId: string; userId: string; active: boolean; createdAt: string; look: PosterLook }
+const toShare = (r: Row): ShareLink => ({ token: r.token, kind: r.kind, targetId: r.target_id, userId: r.user_id, active: r.active, createdAt: new Date(r.created_at).toISOString(), look: isLook(r.look) ? r.look : "photo" });
 
 /** Make (or reuse) your public link to your Life Board or a plan you're part of. */
 export async function createShareLink(userId: string, kind: ShareKind, targetId?: string): Promise<ShareLink & { inviteCode: string }> {
@@ -189,6 +191,19 @@ export async function setShareActive(userId: string, token: string, active: bool
   return toShare(rows[0]);
 }
 
+/** Pick how the poster on a plan's invite looks. */
+export async function setShareLook(userId: string, token: string, look: unknown) {
+  if (!isLook(look)) throw new AppError(400, "Pick one of the posters.");
+  try {
+    const rows = await (await db()).query("update share_links set look = $3 where token = $1 and user_id = $2 and kind = 'plan' returning *", [token, userId, look]);
+    if (!rows.length) throw new AppError(404, "Link not found.");
+    return toShare(rows[0]);
+  } catch (e) {
+    if (missingTable(e)) throw notSwitchedOn();
+    throw e;
+  }
+}
+
 /** Record that someone used Share on an event, idea, place or guide page. */
 export async function recordShare(userId: string, kind: "event" | "activity" | "invite", id: string) {
   const known = kind === "invite" ? "" : /^[A-Za-z0-9_-]{1,100}$/.test(id) ? id : "";
@@ -199,8 +214,8 @@ export async function recordShare(userId: string, kind: "event" | "activity" | "
 export interface PublicTile { title: string; state?: string; image?: string; gradient: string; href?: string }
 export interface PublicBoard { kind: "board"; owner: Inviter & { inviteCode: string }; tiles: PublicTile[]; counts: { saved: number; tried: number } }
 export interface PublicPlan {
-  kind: "plan"; owner: Inviter & { inviteCode: string }; planId: string; inviteCode: string; title: string; planDate?: string; timeText: string;
-  goingCount: number; activity?: { id: string; title: string; image?: string; gradient: string; address?: string };
+  kind: "plan"; owner: Inviter & { inviteCode: string }; planId: string; inviteCode: string; title: string; planDate?: string; timeText: string; note: string;
+  goingCount: number; sharerIn: boolean; look: PosterLook; motif: Motif; activity?: { id: string; title: string; image?: string; gradient: string; address?: string };
 }
 
 /** The photo for share pages and link previews. Those have no room for a credit, so they never use a
@@ -208,7 +223,7 @@ export interface PublicPlan {
 export const photoOf = (a?: { id: string; media: Media } | null): string | undefined =>
   a && !a.media.mapTile && !WRONG_STOCK_PHOTO.has(a.id) ? a.media.large || a.media.url : undefined;
 
-/** What anyone with the link sees. Notes, links and dates on your board are never shown. */
+/** What anyone with the link sees. Notes, links and dates on your board are never shown. A plan shows its own note, but never names. */
 export async function getSharedPage(token: string): Promise<PublicBoard | PublicPlan | null> {
   if (!/^[a-z2-9]{6,16}$/.test(token)) return null;
   let link: ShareLink | null = null;
@@ -243,15 +258,17 @@ export async function getSharedPage(token: string): Promise<PublicBoard | Public
     return { kind: "board", owner, tiles, counts: { saved: items.length, tried } };
   }
   const [p] = await d.query(
-    `select p.*, (select count(*)::int from plan_members m where m.plan_id = p.id and m.status = 'in') as going from group_plans p where p.id = $1`,
-    [link.targetId],
+    `select p.*, (select count(*)::int from plan_members m where m.plan_id = p.id and m.status = 'in') as going,
+        (select m.status from plan_members m where m.plan_id = p.id and m.user_id = $2) as sharer from group_plans p where p.id = $1`,
+    [link.targetId, link.userId],
   );
   if (!p) return null;
   const a = p.activity_id ? await getActivity(p.activity_id).catch(() => null) : null;
   return {
     kind: "plan", owner, planId: p.id, inviteCode: p.invite_code, title: p.title,
     planDate: p.plan_date ? (p.plan_date instanceof Date ? p.plan_date.toISOString() : String(p.plan_date)).slice(0, 10) : undefined,
-    timeText: p.time_text ?? "", goingCount: p.going ?? 0,
+    timeText: p.time_text ?? "", note: p.note ?? "", goingCount: (p.going ?? 0) + (await guestsIn(p.id)),
+    sharerIn: p.sharer === "in", look: link.look, motif: motifFor(p.title, a?.tags),
     activity: a ? { id: a.id, title: a.title, image: photoOf(a), gradient: a.media.gradient, address: a.address } : undefined,
   };
 }

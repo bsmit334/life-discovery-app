@@ -29,6 +29,7 @@ export default function Page() {
           <tr><td>Life Board items, plans, goals, career plans, reflections and notes</td><td>So you can keep track of what you want to try and what you've done.</td></tr>
           <tr><td>Plan pieces you add to a Life Board: flow charts, bookings, links, checklists, budgets, progress goals and notes</td><td>To keep your plans in one place. Private to you. On a board you edit with friends, you can choose to share one with them. They never show to people who only view a board.</td></tr>
           <tr><td>Profile details, photos and videos you post, follows, likes, comments, stories, event RSVPs and event notes</td><td>To run the social features. These are visible to other members, and public for Creator and Business accounts. Photos and videos sit at long, unguessable web addresses, so someone who is given the exact address can open the file without logging in.</td></tr>
+          <tr><td>If you answer a friend's invite without an account: the first name you type and whether you're in</td><td>To tell the people in that plan who's coming. Only they see your name. We don't ask for your email or phone number. You can remove your answer from the same page, and we delete it 30 days after the plan (or 180 days after you answer, if no day was set).</td></tr>
           <tr><td>Ratings, and places, activities, skills and events you add</td><td>To help everyone find good things to do. These are public and show your username. We look up the address you type with OpenStreetMap to put it on the map.</td></tr>
           <tr><td>Direct messages you send and receive, who you block, and messages you report</td><td>To deliver your messages. They're private to the two of you in the app, and curators see a message only if someone in the chat reports it. They aren't end-to-end encrypted, so the people who run Lively's database could technically access them, and would only do so if the law required it or to deal with a serious safety or security problem. A copy of a reported message is kept with the report, even if it is unsent. Deleting your account deletes your messages.</td></tr>
           <tr><td>In-app activity (which ideas you saw, opened, saved or tried)</td><td>To improve recommendations and to measure, in totals, whether the pilot helps people try new things. This record has no IP address, device details, location or search words in it.</td></tr>
@@ -38,7 +39,7 @@ export default function Page() {
           <tr><td>Comments, captions, reviews and profile text our automatic word check refuses</td><td>To spot repeated abuse. Curators can read them. Deleted after 90 days. The check runs on our own server and doesn&apos;t send your words to anyone.</td></tr>
           <tr><td>Reports you make about content or people</td><td>To keep the community safe.</td></tr>
           <tr><td>What you write in the contact form, with your name and email</td><td>To answer you, and to keep a record of takedown, privacy and safety requests.</td></tr>
-          <tr><td>A scrambled version of your IP address or email when you log in, sign up, upload or use the contact form</td><td>To stop password guessing and spam. We don't keep the address itself, and the scrambled version is deleted within about two days.</td></tr>
+          <tr><td>A scrambled version of your IP address or email when you log in, sign up, upload, use the contact form or answer an invite</td><td>To stop password guessing and spam. We don't keep the address itself, and the scrambled version is deleted within about two days.</td></tr>
         </tbody>
       </table>
 
@@ -46,7 +47,7 @@ export default function Page() {
       <p>Phones often save the exact place a photo was taken inside the file. We remove that from JPEG, PNG and WebP photos on your device before they upload. We can't do this for videos or GIFs, so turn off location in your camera app first if that matters to you.</p>
 
       <h3>Cookies and storage on your device</h3>
-      <p>We use only what the app needs: a cookie that keeps you logged in (30 days), one that remembers your city, and one that lasts a day if a sign-up is refused because of age. Your browser also stores small things like tips you closed, who invited you and draft plans. There are no advertising or tracking cookies.</p>
+      <p>We use only what the app needs: a cookie that keeps you logged in (30 days), one that remembers your city, one that lets you change your answer to an invite if you don't have an account (180 days), and one that lasts a day if a sign-up is refused because of age. Your browser also stores small things like tips you closed, who invited you and draft plans. There are no advertising or tracking cookies.</p>
 
       <h2>Who else handles your information</h2>
       <p>We use a small number of service providers to run Lively. They process information only to provide their service to us.</p>

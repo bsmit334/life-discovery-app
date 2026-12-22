@@ -6,8 +6,10 @@ import { userOrLogin } from "@/lib/joinLink";
 import { getPlan } from "@/lib/friends";
 import { getActivity } from "@/lib/services";
 import { AppError } from "@/lib/errors";
-import ShareLinkPanel from "@/components/ShareLinkPanel";
-import { myShareLink } from "@/lib/growth";
+import InvitePanel from "@/components/invite/InvitePanel";
+import { myShareLink, photoOf } from "@/lib/growth";
+import { listGuests } from "@/lib/planGuests";
+import { motifFor } from "@/lib/poster";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +28,7 @@ export default async function Page({ params, searchParams }: Props) {
     else throw e;
   }
   const shareLink = plan?.myStatus ? await myShareLink(u.id, "plan", plan.id) : null;
+  const guests = plan?.myStatus ? await listGuests(plan.id, u.id) : [];
   const activity = plan?.activityId ? await getActivity(plan.activityId, u.id) : null;
   return (
     <main className="page">
@@ -36,7 +39,8 @@ export default async function Page({ params, searchParams }: Props) {
           <>
             {plan.myStatus && <AlertsTip text="Get an alert when friends answer or the day changes." />}
             <PlanView initial={plan} me={u.username} code={code} activity={activity ? { id: activity.id, title: activity.title, media: activity.media, costText: activity.costText, address: activity.address } : null} />
-            {plan.myStatus && <div style={{ marginTop: 12 }}><ShareLinkPanel kind="plan" id={plan.id} token={shareLink?.token} title={plan.title} /></div>}
+            {plan.myStatus && <div style={{ marginTop: 12 }}><InvitePanel planId={plan.id} token={shareLink?.token} look={shareLink?.look} guests={guests} isOwner={plan.ownerId === u.id}
+              plan={{ title: plan.title, planDate: plan.planDate, timeText: plan.timeText, motif: motifFor(plan.title, activity?.tags), photo: photoOf(activity) }} /></div>}
           </>
         ) : (
           <div className="panel center" style={{ marginTop: 16 }}>

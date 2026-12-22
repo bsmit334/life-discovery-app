@@ -5,6 +5,7 @@ import { eventPhoto } from "@/lib/eventPhoto";
 import { getSharedPage, inviterByCode, photoOf } from "@/lib/growth";
 import { allPublished, getActivity } from "@/lib/services";
 import { CITIES } from "@/lib/cities";
+import { drawnLook, paletteOf, posterArt, stickerLines } from "@/lib/poster";
 import { dateLabel } from "@/components/events/format";
 
 type Ctx = { params: Promise<{ kind: string; id: string }> };
@@ -31,6 +32,39 @@ async function dataUrl(src: string | undefined, base: string): Promise<string | 
   }
 }
 
+/** The invite's poster, wide. Same look and drawing as the page the link opens. */
+async function planPoster(token: string, base: string): Promise<Response | null> {
+  const p = await getSharedPage(token).catch(() => null);
+  if (p?.kind !== "plan") return null;
+  const [font, photo] = await Promise.all([
+    fetch(new URL("/fonts/anybody-poster.ttf", base)).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null),
+    p.look === "photo" ? dataUrl(p.activity?.image, base) : null,
+  ]);
+  const look = drawnLook(p.look, !!photo);
+  const c = paletteOf(look);
+  const s = stickerLines(p.planDate, p.timeText);
+  const longest = Math.max(...p.title.split(/\s+/).map((w) => w.length));
+  const size = Math.min(p.title.length > 70 ? 62 : p.title.length > 44 ? 80 : p.title.length > 24 ? 100 : 128, 1080 / longest);
+  return new ImageResponse(
+    (
+      <div style={{ width: "100%", height: "100%", display: "flex", position: "relative", background: c.bg, color: c.ink, fontFamily: font ? "Poster" : undefined }}>
+        <img src={photo ?? posterArt(look, p.motif)} width={630} height={630} style={{ position: "absolute", right: 0, top: 0, width: 630, height: 630, objectFit: "cover" }} alt="" />
+        <div style={{ position: "absolute", left: 570, top: 0, width: 300, height: 630, display: "flex", backgroundImage: `linear-gradient(to right, ${c.bg} 15%, ${c.bg}00)` }} />
+        <div style={{ position: "absolute", left: 56, top: 52, bottom: 52, width: 610, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
+          <div style={{ display: "flex", fontSize: 34 }}>{`${p.owner.name.slice(0, 40)} asks: are you in?`}</div>
+          <div style={{ display: "flex", fontSize: size, lineHeight: 0.96, letterSpacing: -1 }}>{p.title}</div>
+        </div>
+        <div style={{ position: "absolute", right: 40, top: 40, width: 218, height: 218, border: `9px solid ${photo ? "transparent" : c.bg}`, borderRadius: 999, background: c.sticker, color: c.stickerInk, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", transform: "rotate(8deg)", lineHeight: 0.98 }}>
+          <div style={{ display: "flex", fontSize: 58 }}>{s.top}</div>
+          <div style={{ display: "flex", fontSize: 58 }}>{s.mid}</div>
+          {s.small && <div style={{ display: "flex", fontSize: 34, marginTop: 6 }}>{s.small}</div>}
+        </div>
+      </div>
+    ),
+    { width: 1200, height: 630, headers: { "cache-control": "public, max-age=300, s-maxage=300" }, ...(font ? { fonts: [{ name: "Poster", data: font, weight: 800 as const, style: "normal" as const }] } : {}) },
+  );
+}
+
 interface Card { kicker: string; title: string; sub?: string; photos: string[]; cta: string }
 
 async function cardFor(kind: string, id: string): Promise<Card | null> {
@@ -40,8 +74,7 @@ async function cardFor(kind: string, id: string): Promise<Card | null> {
     if (p.kind === "board") {
       return { kicker: "LIFE BOARD", title: `${p.owner.name}'s Life Board`, sub: `${p.counts.saved} things to try${p.counts.tried ? `, ${p.counts.tried} tried` : ""}`, photos: p.tiles.map((t) => t.image).filter(Boolean).slice(0, 4) as string[], cta: "Make your own" };
     }
-    const when = [p.planDate ? dateLabel(p.planDate) : "", p.timeText].filter(Boolean).join(", ");
-    return { kicker: "PLAN", title: p.title, sub: [when, `${p.goingCount} going`].filter(Boolean).join(" · "), photos: p.activity?.image ? [p.activity.image] : [], cta: "Are you in?" };
+    return null; // plans have their own poster, above
   }
   if (kind === "event") {
     const e = await getEvent(id, "guest");
@@ -73,6 +106,10 @@ async function cardFor(kind: string, id: string): Promise<Card | null> {
 /** 1200 x 630 link preview for share pages, events, ideas, invites and campus pages. */
 export async function GET(req: Request, ctx: Ctx) {
   const { kind, id } = await ctx.params;
+  if (kind === "s") {
+    const poster = await planPoster(id, req.url);
+    if (poster) return poster;
+  }
   const card = await cardFor(kind, id).catch(() => null);
   if (!card) return new Response("Not found", { status: 404 });
   const [logo, ...photos] = await Promise.all([dataUrl("/brand/lively-logo.png", req.url), ...card.photos.slice(0, 4).map((p) => dataUrl(p, req.url))]);
