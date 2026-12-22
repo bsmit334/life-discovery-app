@@ -4,7 +4,7 @@ import { call } from "@/lib/client";
 import { MAX_PINS } from "@/lib/profileStyle";
 import type { PostView } from "@/lib/types";
 import Icon from "./Icon";
-import { PostThumb } from "./ProfileView";
+import { PostThumb } from "./PostThumb";
 
 /** Arrange your grid: tap a post, then tap where it goes (or drag it on a computer). Pinned posts stay in front. */
 export default function ArrangeGrid({ posts, onClose, onSaved }: { posts: PostView[]; onClose: () => void; onSaved: (msg: string) => void }) {

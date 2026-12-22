@@ -6,7 +6,7 @@ import { SHAPE_MIX, collageSpans, fillSections, scrapbookPages, type ProfileDesi
 import type { PostView } from "@/lib/types";
 import Icon from "../Icon";
 import { SHAPE_CLIP } from "../board/Looks";
-import { PostThumb } from "../ProfileView";
+import { PostThumb } from "../PostThumb";
 
 const EVEN = new Set<string>(["circle", "blob", "burst", "star", "heart"]);
 const shapeAt = (s: ProfileSection, i: number, own?: ShapeId): ShapeId => (s.shape === "mix" ? own ?? SHAPE_MIX[i % SHAPE_MIX.length] : s.shape);

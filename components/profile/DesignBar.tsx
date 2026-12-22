@@ -9,7 +9,7 @@ import {
 import type { PostView } from "@/lib/types";
 import Icon from "../Icon";
 import { SHAPE_CLIP } from "../board/Looks";
-import { PostThumb } from "../ProfileView";
+import { PostThumb } from "../PostThumb";
 import DesignedPosts from "./DesignedPosts";
 
 type Panel = null | "looks" | "colours";
