@@ -7,15 +7,24 @@ const plan = (id: string, kind: string) => ({ kind: "item", id, item: { id, piec
 const ids = (g: Piece[][]) => g.map((x) => x.map((p) => p.id).join(" "));
 
 describe("sharing pieces out over a collage", () => {
-  it("keeps a flow chart with the photos", () => {
-    expect(ids(intoSpreads([photo("a"), photo("b"), photo("c"), photo("d"), plan("f", "flow")]))).toEqual(["a b c d f"]);
+  const many = (n: number) => Array.from({ length: n }, (_, k) => photo(`p${k}`));
+  it("keeps a flow chart with the photos, even when it was added after a board full of them", () => {
+    expect(ids(intoSpreads([...many(4), plan("f", "flow")]))).toEqual(["f p0 p1 p2 p3"]);
+    expect(ids(intoSpreads([...many(8), plan("f", "flow")]))).toEqual(["f p0 p1 p2 p3", "p4 p5 p6 p7"]);
   });
-  it("puts one flow chart and at most two notes on each spread, and loses nothing", () => {
-    const all = [plan("f", "flow"), plan("g", "flow"), ...["n1", "n2", "n3"].map((x) => plan(x, "note")), ...["a", "b", "c", "d", "e"].map(photo)];
-    expect(ids(intoSpreads(all))).toEqual(["f n1 n2 a b c", "g n3 d e"]);
+  it("never puts two charts on one spread, never overfills one, and loses nothing", () => {
+    for (let photos = 0; photos < 20; photos++) for (let charts = 0; charts < 4; charts++) for (let notes = 0; notes < 9; notes++) {
+      const all = [...many(photos), ...Array.from({ length: charts }, (_, k) => plan(`f${k}`, "flow")), ...Array.from({ length: notes }, (_, k) => plan(`n${k}`, "note"))];
+      const out = intoSpreads(all);
+      expect(out.flat().map((p) => p.id).sort()).toEqual(all.map((p) => p.id).sort());
+      for (const g of out) {
+        expect(g.length).toBeLessThanOrEqual(6);
+        expect(g.filter((p) => p.id.startsWith("f")).length).toBeLessThanOrEqual(1);
+      }
+    }
   });
-  it("lets notes share a spread when there are no photos, and copes with an empty board", () => {
-    expect(ids(intoSpreads(["1", "2", "3"].map((x) => plan(x, "note"))))).toEqual(["1 2 3"]);
+  it("leaves a board of only photos as it was, and copes with an empty one", () => {
+    expect(intoSpreads(many(8)).map((g) => g.length)).toEqual([6, 2]);
     expect(intoSpreads([])).toEqual([[]]);
   });
 });

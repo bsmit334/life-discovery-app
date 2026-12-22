@@ -66,15 +66,15 @@ const SPREADS: Spread[] = [
 const SHEET_SPREADS: Spread[] = [
   {
     slots: [
-      { x: 45, y: 49, w: 53, h: 62, r: 2, z: 6, shape: "rect", tape: "top" },
-      { x: 3, y: 3, w: 54, h: 54, r: -2.5, z: 2, shape: "rect", tape: "top" },
-      { x: 52, y: 5, w: 45, h: 49, r: 3.5, z: 3, shape: "polaroid" },
-      { x: 2, y: 71, w: 49, h: 36, r: 2, z: 3, shape: "torn", label: "ransom" },
-      { x: 10, y: 98, w: 35, h: 35, r: 0, z: 4, shape: "circle" },
-      { x: 41, y: 102, w: 56, h: 33, r: -3, z: 2, shape: "round", tape: "tr" },
+      { x: 2, y: 49, w: 53, h: 62, r: -2, z: 6, shape: "rect", tape: "top" },
+      { x: 43, y: 3, w: 54, h: 54, r: 2.5, z: 2, shape: "rect", tape: "top" },
+      { x: 3, y: 5, w: 45, h: 49, r: -3.5, z: 3, shape: "polaroid" },
+      { x: 49, y: 71, w: 49, h: 36, r: -2, z: 3, shape: "torn", label: "ransom" },
+      { x: 55, y: 98, w: 35, h: 35, r: 0, z: 4, shape: "circle" },
+      { x: 3, y: 102, w: 56, h: 33, r: 3, z: 2, shape: "round", tape: "tl" },
     ],
-    title: { x: 1, y: 46, w: 43, r: -3 },
-    sticker: { x: 1, y: 1 },
+    title: { x: 56, y: 46, w: 43, r: 3 },
+    sticker: { x: 84, y: 1 },
   },
   {
     slots: [
@@ -112,27 +112,27 @@ const NOTES: Spread = {
 const PER_SPREAD = 6;
 const sheetOf = (p: Piece) => (p.kind === "item" ? sheetSize(p.item) : null);
 /**
- * Shares the pieces out over the spreads, in their order: at most one big thing to read on each, and
- * two small notes, so there are always photos around them for as long as there are photos.
+ * Shares the pieces out over the spreads. Photos keep their order. Charts and notes are dealt out
+ * among them, first spread first, so they're never left in a group of their own while there are
+ * photos to go around: at most one big thing to read on each spread, and about two small ones.
  */
 export function intoSpreads(pieces: Piece[]): Piece[][] {
-  const out: Piece[][] = [];
-  let left = pieces;
-  while (left.length) {
-    const only = left.every((p) => sheetOf(p) === "small");
-    const group: Piece[] = [], rest: Piece[] = [];
-    let big = 0, small = 0;
-    for (const p of left) {
-      const k = sheetOf(p);
-      if (group.length >= PER_SPREAD || (k === "big" && big > 0) || (k === "small" && !only && small > 1)) { rest.push(p); continue; }
-      if (k === "big") big++;
-      if (k === "small") small++;
-      group.push(p);
-    }
-    out.push(group);
-    left = rest;
-  }
-  return out.length ? out : [[]];
+  const of = (k: "big" | "small" | null) => pieces.filter((p) => sheetOf(p) === k);
+  const big = of("big"), small = of("small"), rest = of(null);
+  const full = Math.max(1, Math.ceil(pieces.length / PER_SPREAD));
+  if (!big.length && !small.length) return Array.from({ length: full }, (_, n) => rest.slice(n * PER_SPREAD, (n + 1) * PER_SPREAD));
+  const n = Math.max(full, big.length, Math.min(Math.ceil(small.length / 2), rest.length));
+  const out: Piece[][] = Array.from({ length: n }, (_, k) => (big[k] ? [big[k]] : []));
+  const emptiest = () => out.reduce((a, b) => (b.length < a.length ? b : a));
+  for (const p of small) emptiest().push(p);
+  // Photos in order: each spread is filled up to an even share before the next one starts.
+  let at = 0;
+  out.forEach((g, k) => {
+    const share = Math.ceil((pieces.length - out.slice(0, k).reduce((t, x) => t + x.length, 0)) / (n - k));
+    while (g.length < share && at < rest.length) g.push(rest[at++]);
+  });
+  while (at < rest.length) emptiest().push(rest[at++]);
+  return out;
 }
 
 /** How each layout re-cuts the shapes drawn in the spreads. */

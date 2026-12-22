@@ -393,7 +393,7 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 - **Flow charts, bookings, links, lists, budgets, goals and notes are tiles on the board**, in every layout, and each has its own button
   under Customize, Add. Tapping one opens the full version. "Show this on the board" takes one off without deleting it (`style.off`, ids only).
 - **Still private.** They come from board_blocks, never from the look that visitors get. A booking's confirmation number isn't on its tile.
-- **On overlapping collages they are pieces of the collage** (Brenden, Dec 22: not "completely separate"). A flow chart takes a place among the photos in each spread, on top of their edges so its words are never covered, and everything is drawn on the collage's paper in the board's own colours and lettering. At most one chart and two notes per spread, so there are photos around them.
+- **On overlapping collages they are pieces of the collage** (Brenden, Dec 22: not "completely separate"). A flow chart takes a place among the photos in each spread, on top of their edges so its words are never covered, and everything is drawn on the collage's paper in the board's own colours and lettering. Charts and notes are dealt out among the photos, one chart per spread at most, so they never end up in a group of their own while there are photos to go around.
 - **The small chart is a drawing** (`drawFlow`): the first 14 steps, and plans with no branches snake down in two columns.
 
 ## 38. Photo albums on the Life Board (Dec 22, 2026)
