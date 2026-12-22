@@ -14,4 +14,4 @@ export const POST_TOPICS = {
   first: "A first for me",
 } as const;
 export type PostTopic = keyof typeof POST_TOPICS;
-export const isPostTopic = (t: unknown): t is PostTopic => typeof t === "string" && t in POST_TOPICS;
+export const isPostTopic = (t: unknown): t is PostTopic => typeof t === "string" && Object.hasOwn(POST_TOPICS, t);

@@ -1,19 +1,25 @@
+import { cookies } from "next/headers";
 import Nav from "@/components/Nav";
 import Reels from "@/components/Reels";
-import { requirePageUser } from "@/lib/session";
-import { getPost, reelsFeed } from "@/lib/social";
-import { withFeaturedPosts } from "@/lib/placements";
 import { currentCityId } from "@/lib/city";
+import { filtersToString, parseFilters, REELS_COOKIE } from "@/lib/reelFilters";
+import { reelsPage } from "@/lib/reels";
+import { requirePageUser } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ start?: string }> }) {
-  const u = await requirePageUser({ next: "/reels" });
-  const { start } = await searchParams;
+/** Reels and Friends: full-screen, one thing at a time, and each one can go on your Life Board. */
+export default async function Page({ searchParams }: { searchParams: Promise<{ start?: string; tab?: string }> }) {
+  const q = await searchParams;
+  const tab = q.tab === "friends" ? "friends" : "reels";
+  const u = await requirePageUser({ next: tab === "friends" ? "/reels?tab=friends" : "/reels" });
+  const filters = parseFilters((await cookies()).get(REELS_COOKIE)?.value);
+  const page = await reelsPage(u.id, { tab, filters, city: await currentCityId(), startId: q.start });
   return (
     <main className="reels-page">
       <Nav admin={u.role === "admin"} name={u.name} immersive />
-      <Reels posts={await withFeaturedPosts(await reelsFeed(u.id, { startId: start }), u.id, await currentCityId(), (id) => getPost(id, u.id))} meId={u.id} />
+      {/* A new choice is a new feed: start again from the top. */}
+      <Reels key={`${tab} ${filtersToString(filters)}`} {...page} tab={tab} filters={filters} meId={u.id} />
     </main>
   );
 }
