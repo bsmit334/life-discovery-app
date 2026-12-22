@@ -4,16 +4,21 @@
 // already saved: adding to a board never copies or shares anything else. Visitors see titles,
 // photos and your words only, never notes, goals, dates or your Journey.
 // Online the table arrives with supabase/020_life_boards.sql; until then boards say available: false.
+// Owners can invite friends to edit a board with them (supabase/021_board_members.sql).
 import { db, newId, now } from "./db";
 import { AppError, missingTable, notSwitchedOn } from "./errors";
 import { cleanStyle, DEFAULT_STYLE, type BoardStyle } from "./boardTheme";
 import { BOARD_VISIBILITIES, type BoardVisibility } from "./sharing";
 import { mutualSql, notBlockedSql } from "./going";
 import { toActivity } from "./repo";
+import { notify } from "./notifications";
 import type { Activity, BoardState } from "./types";
 
 export const MAX_BOARDS = 20;
 export const MAX_BOARD_ITEMS = 300;
+export const MAX_MEMBERS = 20;
+
+export interface BoardPerson { id: string; name: string; username: string | null }
 
 export interface LifeBoard {
   id: string;
@@ -22,40 +27,93 @@ export interface LifeBoard {
   style: BoardStyle;
   itemIds: string[];
   updatedAt: string;
+  /** "owner" for your own boards, "editor" for a board a friend invited you to edit. */
+  role: "owner" | "editor";
+  owner: BoardPerson;
+  /** Everyone the owner invited to edit (not the owner). */
+  editors: BoardPerson[];
 }
 
 const parse = (v: unknown) => (typeof v === "string" ? JSON.parse(v) : v);
-const toBoard = (r: Record<string, any>): LifeBoard => ({
+const toBoard = (r: Record<string, any>, userId: string): LifeBoard => ({
   id: r.id,
   name: r.name,
   visibility: (BOARD_VISIBILITIES as readonly string[]).includes(r.visibility) ? r.visibility : "private",
   style: cleanStyle(parse(r.style) ?? {}),
   itemIds: (parse(r.item_ids) as unknown[] ?? []).filter((x): x is string => typeof x === "string"),
   updatedAt: new Date(r.updated_at).toISOString(),
+  role: r.user_id === userId ? "owner" : "editor",
+  owner: { id: r.user_id, name: r.owner_name ?? "", username: r.owner_username ?? null },
+  editors: [],
 });
 const cleanName = (v: unknown) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, 60) : "");
 const cleanVis = (v: unknown): BoardVisibility | null => ((BOARD_VISIBILITIES as readonly string[]).includes(v as string) ? (v as BoardVisibility) : null);
 
-export async function listBoards(userId: string): Promise<{ available: boolean; boards: LifeBoard[] }> {
+/** Editors of these boards. Empty when the members table isn't there yet. */
+async function editorsOf(boardIds: string[]): Promise<Map<string, BoardPerson[]>> {
+  const out = new Map<string, BoardPerson[]>();
+  if (!boardIds.length) return out;
   try {
-    const rows = await (await db()).query("select * from life_boards where user_id = $1 order by created_at", [userId]);
-    return { available: true, boards: rows.map(toBoard) };
+    const rows = await (await db()).query(
+      `select m.board_id, u.id, u.name, u.username from life_board_members m join users u on u.id = m.user_id
+        where m.board_id = any($1) order by m.created_at`,
+      [boardIds],
+    );
+    for (const r of rows) out.set(r.board_id, [...(out.get(r.board_id) ?? []), { id: r.id, name: r.name, username: r.username ?? null }]);
+  } catch (e) {
+    if (!missingTable(e)) throw e;
+  }
+  return out;
+}
+
+async function withEditors(boards: LifeBoard[]): Promise<LifeBoard[]> {
+  const eds = await editorsOf(boards.map((b) => b.id));
+  return boards.map((b) => ({ ...b, editors: eds.get(b.id) ?? [] }));
+}
+
+const BOARD_SELECT = "select lb.*, ou.name as owner_name, ou.username as owner_username from life_boards lb join users ou on ou.id = lb.user_id";
+
+/** Your boards, then the boards friends invited you to edit. */
+export async function listBoards(userId: string): Promise<{ available: boolean; boards: LifeBoard[] }> {
+  const d = await db();
+  let rows;
+  try {
+    rows = await d.query(`${BOARD_SELECT} where lb.user_id = $1 order by lb.created_at`, [userId]);
   } catch (e) {
     if (missingTable(e)) return { available: false, boards: [] };
     throw e;
   }
+  try {
+    rows = rows.concat(await d.query(
+      `${BOARD_SELECT} join life_board_members m on m.board_id = lb.id and m.user_id = $1 order by m.created_at`,
+      [userId],
+    ));
+  } catch (e) {
+    if (!missingTable(e)) throw e;
+  }
+  return { available: true, boards: await withEditors(rows.map((r) => toBoard(r, userId))) };
 }
 
-async function mine(userId: string, id: string): Promise<LifeBoard> {
+/** A board you own or were invited to edit. */
+async function reach(userId: string, id: string): Promise<LifeBoard> {
   let rows;
   try {
-    rows = await (await db()).query("select * from life_boards where id = $1 and user_id = $2", [id, userId]);
+    rows = await (await db()).query(`${BOARD_SELECT} where lb.id = $1`, [id]);
   } catch (e) {
     if (missingTable(e)) throw notSwitchedOn();
     throw e;
   }
-  if (!rows[0]) throw new AppError(404, "That board isn't yours or doesn't exist.");
-  return toBoard(rows[0]);
+  const missing = new AppError(404, "That board isn't yours or doesn't exist.");
+  if (!rows[0]) throw missing;
+  const [b] = await withEditors([toBoard(rows[0], userId)]);
+  if (b.role !== "owner" && !b.editors.some((e) => e.id === userId)) throw missing;
+  return b;
+}
+
+async function mine(userId: string, id: string): Promise<LifeBoard> {
+  const b = await reach(userId, id);
+  if (b.role !== "owner") throw new AppError(403, "Only the person who made this board can do that.");
+  return b;
 }
 
 export async function createBoard(userId: string, input: { name?: unknown; visibility?: unknown; itemIds?: unknown }): Promise<LifeBoard> {
@@ -75,12 +133,12 @@ export async function createBoard(userId: string, input: { name?: unknown; visib
   const at = now();
   await d.query(
     "insert into life_boards (id, user_id, name, visibility, style, item_ids, created_at, updated_at) values ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7, $7)",
-    [id, userId, name, visibility, JSON.stringify({ ...DEFAULT_STYLE, title: name }), JSON.stringify(itemIds), at],
+    [id, userId, name, visibility, JSON.stringify({ ...DEFAULT_STYLE, title: name, tagline: "" }), JSON.stringify(itemIds), at],
   );
   return mine(userId, id);
 }
 
-/** Only ids of the owner's own saves get onto a board. */
+/** Only ids of your own saves: you can put your saves on a board, never someone else's. */
 async function ownItems(userId: string, ids: unknown[]): Promise<string[]> {
   const want = [...new Set(ids.filter((x): x is string => typeof x === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(x)))].slice(0, MAX_BOARD_ITEMS);
   if (!want.length) return [];
@@ -89,27 +147,52 @@ async function ownItems(userId: string, ids: unknown[]): Promise<string[]> {
   return want.filter((x) => have.has(x));
 }
 
-/** Rename, change who can see it, change its look, or add and remove saves. */
+async function ownedIds(userId: string): Promise<Set<string>> {
+  return new Set((await (await db()).query("select id from board_items where user_id = $1", [userId])).map((r) => r.id as string));
+}
+
+/**
+ * Change a board. Owners and editors can change the look and words and add or take off saves
+ * (each person adds only their own saves). Only the owner renames it or changes who can see it.
+ */
 export async function updateBoard(userId: string, id: string, input: Record<string, unknown>): Promise<LifeBoard> {
-  const cur = await mine(userId, id);
+  const cur = await reach(userId, id);
+  const owner = cur.role === "owner";
+  if (!owner && (input.name !== undefined || input.visibility !== undefined)) throw new AppError(403, "Only the person who made this board can rename it or change who sees it.");
   const name = input.name !== undefined ? cleanName(input.name) || cur.name : cur.name;
   const visibility = input.visibility !== undefined ? cleanVis(input.visibility) ?? cur.visibility : cur.visibility;
   const style = input.style !== undefined ? cleanStyle(input.style, cur.style) : cur.style;
   let itemIds = cur.itemIds;
-  if (Array.isArray(input.itemIds)) itemIds = await ownItems(userId, input.itemIds);
+  let added = false;
+  if (Array.isArray(input.itemIds)) {
+    // Replaces your own saves on the board; everyone else's stay.
+    const yours = await ownedIds(userId);
+    itemIds = [...(await ownItems(userId, input.itemIds)), ...itemIds.filter((x) => !yours.has(x))];
+  }
   if (typeof input.add === "string") {
     const [ok] = await ownItems(userId, [input.add]);
     if (!ok) throw new AppError(404, "That isn't on your board.");
     if (!itemIds.includes(ok)) {
       if (itemIds.length >= MAX_BOARD_ITEMS) throw new AppError(400, `A board holds up to ${MAX_BOARD_ITEMS} saves.`);
       itemIds = [ok, ...itemIds];
+      added = true;
     }
   }
+  // Taking something off a shared board never deletes anyone's save.
   if (typeof input.remove === "string") itemIds = itemIds.filter((x) => x !== input.remove);
   await (await db()).query(
-    "update life_boards set name = $3, visibility = $4, style = $5::jsonb, item_ids = $6::jsonb, updated_at = $7 where id = $1 and user_id = $2",
-    [id, userId, name, visibility, JSON.stringify(style), JSON.stringify(itemIds), now()],
+    "update life_boards set name = $2, visibility = $3, style = $4::jsonb, item_ids = $5::jsonb, updated_at = $6 where id = $1",
+    [id, name, visibility, JSON.stringify(style), JSON.stringify(itemIds), now()],
   );
+  // Tell the others on a shared board, at most once a day each.
+  if (added) {
+    const others = [cur.owner.id, ...cur.editors.map((e) => e.id)].filter((x) => x !== userId);
+    if (others.length) {
+      const [me] = await (await db()).query("select name from users where id = $1", [userId]);
+      const day = new Date().toISOString().slice(0, 10);
+      for (const o of others) await notify(o, { kind: "board_item", title: `${me?.name ?? "A friend"} added to ${name}`, url: `/board?b=${id}`, dedupe: `lbitem:${id}:${day}` });
+    }
+  }
   return { ...cur, name, visibility, style, itemIds, updatedAt: now() };
 }
 
@@ -119,16 +202,80 @@ export async function deleteBoard(userId: string, id: string): Promise<{ ok: tru
   return { ok: true };
 }
 
-/** When a save is removed from your board, it leaves your other boards too. */
+/** Friends (mutual follows) the owner could invite. */
+export async function inviteOptions(userId: string, boardId: string): Promise<BoardPerson[]> {
+  const b = await mine(userId, boardId);
+  const rows = await (await db()).query(
+    `select u.id, u.name, u.username from users u
+      where u.id <> $1 and ${mutualSql("$1", "u.id")} and ${notBlockedSql("$1", "u.id")}
+      order by u.name limit 200`,
+    [userId],
+  );
+  const have = new Set(b.editors.map((e) => e.id));
+  return rows.filter((r) => !have.has(r.id)).map((r) => ({ id: r.id, name: r.name, username: r.username ?? null }));
+}
+
+/** Invite a friend to edit one of your boards. Only friends (mutual follows) who haven't blocked you. */
+export async function addEditor(userId: string, boardId: string, friendId: unknown): Promise<LifeBoard> {
+  const b = await mine(userId, boardId);
+  if (typeof friendId !== "string" || friendId === userId) throw new AppError(400, "Pick a friend to invite.");
+  if (b.editors.some((e) => e.id === friendId)) return b;
+  if (b.editors.length >= MAX_MEMBERS) throw new AppError(400, `A board can have up to ${MAX_MEMBERS} people editing it.`);
+  const d = await db();
+  const [ok] = await d.query(`select 1 from users u where u.id = $2 and ${mutualSql("$1", "u.id")} and ${notBlockedSql("$1", "u.id")}`, [userId, friendId]);
+  if (!ok) throw new AppError(400, "You can invite friends (people you follow who follow you back).");
+  try {
+    await d.query("insert into life_board_members (board_id, user_id, added_by, created_at) values ($1, $2, $3, $4) on conflict do nothing", [boardId, friendId, userId, now()]);
+  } catch (e) {
+    if (missingTable(e)) throw notSwitchedOn();
+    throw e;
+  }
+  const [me] = await d.query("select name from users where id = $1", [userId]);
+  await notify(friendId, { kind: "board_invite", title: `${me?.name ?? "A friend"} invited you to add to their board: ${b.name}`, url: `/board?b=${boardId}`, dedupe: `lboard:${boardId}` });
+  return reach(userId, boardId);
+}
+
+/** The owner removes an editor, or an editor leaves. Their saves come off the board with them. */
+export async function removeEditor(userId: string, boardId: string, editorId: unknown): Promise<{ ok: true }> {
+  const b = await reach(userId, boardId);
+  const who = typeof editorId === "string" ? editorId : userId;
+  if (b.role !== "owner" && who !== userId) throw new AppError(403, "Only the person who made this board can remove people.");
+  if (who === b.owner.id) throw new AppError(400, "The person who made a board can't leave it. Delete it instead.");
+  const d = await db();
+  await d.query("delete from life_board_members where board_id = $1 and user_id = $2", [boardId, who]);
+  const theirs = await ownedIds(who);
+  await d.query("update life_boards set item_ids = $2::jsonb where id = $1", [boardId, JSON.stringify(b.itemIds.filter((x) => !theirs.has(x)))]);
+  return { ok: true };
+}
+
+/** When a save is removed from your board, it leaves every board it was on, shared ones too. */
 export async function dropFromBoards(userId: string, itemId: string): Promise<void> {
   try {
-    const { boards } = await listBoards(userId);
-    for (const b of boards.filter((x) => x.itemIds.includes(itemId))) {
-      await (await db()).query("update life_boards set item_ids = $3::jsonb where id = $1 and user_id = $2", [b.id, userId, JSON.stringify(b.itemIds.filter((x) => x !== itemId))]);
+    const d = await db();
+    const rows = await d.query("select id, item_ids from life_boards where item_ids @> $1::jsonb", [JSON.stringify([itemId])]);
+    for (const r of rows) {
+      const ids = (parse(r.item_ids) as string[]).filter((x) => x !== itemId);
+      await d.query("update life_boards set item_ids = $2::jsonb where id = $1", [r.id, JSON.stringify(ids)]);
     }
   } catch (e) {
     if (!missingTable(e)) throw e;
   }
+}
+
+/**
+ * The saves friends put on a shared board, for the people editing it. Only titles, photos, the
+ * idea and its state, plus who added it: never their notes, links or dates.
+ */
+export async function othersOnBoard(userId: string, b: LifeBoard): Promise<Record<string, any>[]> {
+  const people = [b.owner.id, ...b.editors.map((e) => e.id)].filter((x) => x !== userId);
+  const want = b.itemIds;
+  if (!people.length || !want.length) return [];
+  return (await db()).query(
+    `select b.id, b.user_id, b.title, b.theme, b.state, b.activity_id, b.post_id, b.created_at, b.updated_at, u.name as added_by
+       from board_items b join users u on u.id = b.user_id
+      where b.id = any($1) and b.user_id = any($2)`,
+    [want, people],
+  );
 }
 
 // ---------- what other people see ----------
@@ -165,30 +312,32 @@ export async function boardsForViewer(ownerId: string, viewerId: string): Promis
     if (missingTable(e)) return [];
     throw e;
   }
-  const boards = rows.map(toBoard).filter((b) => ownerId === viewerId || b.visibility !== "private");
+  const boards = (await withEditors(rows.map((r) => toBoard(r, viewerId)))).filter((b) => ownerId === viewerId || b.visibility !== "private");
   if (!boards.length) return [];
   const all = [...new Set(boards.flatMap((b) => b.itemIds))];
   const items = all.length
     ? await (await db()).query(
-        `select a.*, b.id as b_id, b.title as b_title, b.theme as b_theme, b.state as b_state, p.media_url as p_url, p.media_kind as p_kind
+        `select a.*, b.id as b_id, b.user_id as b_user, b.title as b_title, b.theme as b_theme, b.state as b_state, p.media_url as p_url, p.media_kind as p_kind
            from board_items b
            left join activities a on a.id = b.activity_id and a.status = 'published'
            left join posts p on p.id = b.post_id and p.status = 'published'
-          where b.user_id = $1`,
-        [ownerId],
+          where b.id = any($1)`,
+        [all],
       ).catch(async (e) => {
         // Older databases without posts.status: fall back to the board items alone.
         if (!/column|does not exist/i.test(String((e as Error)?.message))) throw e;
         return (await db()).query(
-          `select a.*, b.id as b_id, b.title as b_title, b.theme as b_theme, b.state as b_state from board_items b
-             left join activities a on a.id = b.activity_id and a.status = 'published' where b.user_id = $1`,
-          [ownerId],
+          `select a.*, b.id as b_id, b.user_id as b_user, b.title as b_title, b.theme as b_theme, b.state as b_state from board_items b
+             left join activities a on a.id = b.activity_id and a.status = 'published' where b.id = any($1)`,
+          [all],
         );
       })
     : [];
   const byId = new Map(items.map((r) => [r.b_id as string, r]));
   return boards.map((b) => {
-    const tiles = b.itemIds.map((x) => byId.get(x)).filter(Boolean).map((r) => ({
+    // Only saves of the owner and the people editing it with them.
+    const people = new Set([b.owner.id, ...b.editors.map((e) => e.id)]);
+    const tiles = b.itemIds.map((x) => byId.get(x)).filter((r) => r && people.has(r.b_user)).map((r) => ({
       id: r!.b_id,
       title: r!.b_title,
       theme: r!.b_theme,
@@ -202,5 +351,5 @@ export async function boardsForViewer(ownerId: string, viewerId: string): Promis
 
 /** Your own uploads used on your other boards, so they can be removed with the account. */
 export async function boardUploads(userId: string): Promise<BoardStyle[]> {
-  return (await listBoards(userId)).boards.map((b) => b.style);
+  return (await listBoards(userId)).boards.filter((b) => b.role === "owner").map((b) => b.style);
 }

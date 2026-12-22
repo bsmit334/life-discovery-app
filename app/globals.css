@@ -1894,7 +1894,7 @@ button.bhero-lock { border: 0; font: inherit; font-size: 12px; font-weight: 600;
 .cl-cut.dark { background: #1f1b17; color: #fbfaf6; }
 .cl-strip { position: absolute; left: 8%; top: 10px; max-width: 84%; padding: 4px 9px; background: var(--b-accent); color: #14211b; font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; border-radius: 999px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; z-index: 2; }
 .theme-lively .cl-strip, .theme-paper .cl-strip, .theme-sage .cl-strip, .theme-linen .cl-strip, .theme-cork .cl-strip { color: #fff; }
-.cl-shapes .cl-strip { left: 50%; top: auto; bottom: 8%; transform: translateX(-50%); background: var(--b-ink); color: var(--b-bg); }
+.cl-shapes .cl-strip { background: var(--b-ink); color: var(--b-bg); }
 .cl-ransom { position: absolute; left: 6px; right: 6px; bottom: 8px; display: flex; flex-wrap: wrap; gap: 3px; align-items: flex-end; z-index: 2; pointer-events: none; }
 .cl-ransom .rw { padding: 1px 5px 2px; font-size: 13px; line-height: 1.15; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
 .cl-ransom .rw-0 { background: #fbfaf6; color: #1f1b17; font-family: "Iowan Old Style", Palatino, Georgia, serif; font-weight: 700; transform: rotate(-3deg); }
@@ -1952,11 +1952,25 @@ button.bhero-lock { border: 0; font: inherit; font-size: 12px; font-weight: 600;
 .look-ripped .look-art i:nth-child(3), .li-torn i:nth-child(3) { left: 10%; top: 56%; width: 46%; height: 36%; background: #6b6a5a; transform: rotate(2deg); }
 .look-ripped .look-art i:nth-child(4), .li-torn i:nth-child(4) { left: 46%; top: 66%; width: 30%; height: 18%; background: #c5dc58; clip-path: none; transform: rotate(-4deg); }
 .look-ripped .look-art i:nth-child(5) { left: 22%; top: 40%; width: 24%; height: 14%; background: #fff; clip-path: none; transform: rotate(3deg); }
-.cl-slot .bt-date { z-index: 4; }
-.cl-slot.s-circle .bt-date, .cl-slot.s-burst .bt-date, .cl-slot.s-blob .bt-date, .cl-slot.s-arch .bt-date { left: 50%; right: auto; top: 14%; transform: translateX(-50%); white-space: nowrap; }
-.cl-slot.s-circle .stamp, .cl-slot.s-burst .stamp, .cl-slot.s-blob .stamp { right: 8%; top: 8%; }
-.cl-slot.s-polaroid .bt-date, .cl-slot.s-stamp .bt-date { top: 12px; right: 12px; }
+.cl-badge { position: absolute; z-index: 4; display: block; line-height: 0; }
+.cl-badge > .bt-date, .cl-badge > .stamp { position: static; white-space: nowrap; }
+.cl-badge > .stamp { display: flex; }
+.cl-cut, .cl-strip, .cl-ransom { left: auto; right: auto; top: auto; bottom: auto; }
+.cl-ransom { flex-wrap: wrap; }
+.cl-title { z-index: 40 !important; }
+.cl-title b { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.cl-sticker { z-index: 41; }
 .cl-card { container-type: inline-size; }
 .cl-card .cf-big { font-size: min(30px, 14cqw); }
 .cl-card .cf-statement, .cl-card .cf-quote { font-size: min(18px, 8cqw); }
 .cl-board { overflow-x: clip; }
+.bswitch-together { margin-left: 4px; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 999px; background: #c5dc58; color: #164a3a; }
+.bhero-locks { display: flex; flex-wrap: wrap; gap: 6px; }
+.editors { display: flex; flex-wrap: wrap; gap: 6px; }
+.editor-chip { display: inline-flex; align-items: center; gap: 4px; padding: 5px 10px; border-radius: 999px; background: var(--chip, #f1f1ee); font-size: 13px; }
+.editor-chip button { border: 0; background: none; padding: 0 0 0 2px; cursor: pointer; color: inherit; display: inline-flex; }
+.invite-list { display: flex; flex-direction: column; gap: 8px; max-height: 50vh; overflow: auto; }
+.invite-row { display: flex; align-items: center; gap: 10px; }
+.invite-av { width: 36px; height: 36px; border-radius: 50%; background: #164a3a; color: #c5dc58; display: grid; place-items: center; font-weight: 700; flex: none; }
+.invite-name { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.invite-name small { color: var(--muted, #777); }

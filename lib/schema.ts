@@ -351,6 +351,16 @@ create table if not exists life_boards (
 );
 create index if not exists life_boards_user_idx on life_boards(user_id, created_at);
 alter table life_boards enable row level security;
+-- people the owner invited to edit one of their boards with them
+create table if not exists life_board_members (
+  board_id text not null references life_boards(id) on delete cascade,
+  user_id text not null references users(id) on delete cascade,
+  added_by text not null references users(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (board_id, user_id)
+);
+create index if not exists life_board_members_user_idx on life_board_members(user_id);
+alter table life_board_members enable row level security;
 -- your own photos and videos on Journey entries (private to the user)
 create table if not exists journey_photos (
   id text primary key,
