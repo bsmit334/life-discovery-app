@@ -86,3 +86,22 @@ describe("freeform board and Journey photos", () => {
     expect((await listJourneyPhotos(a.id)).photos).toEqual({});
   });
 });
+
+describe("board sections", () => {
+  it("keeps clean, unique sections with their own look", () => {
+    const s = cleanStyle({
+      sections: [
+        { key: "movement", name: "Gym and fitness", theme: "forest", layout: "pinned", cover: "https://images.unsplash.com/photo-1" },
+        { key: "Movement", name: "Duplicate" },
+        { key: "Summer 2027!!", name: "Summer 2027", theme: "neon", layout: "reels" },
+        { key: "", name: "No key" },
+        "junk",
+      ],
+      free: { "movement.brd_1": { x: 10, y: 5, w: 20 }, "bad key.brd": { x: 1, y: 1, w: 20 } },
+    });
+    expect(s.sections.map((x) => x.key)).toEqual(["movement", "summer 2027"]);
+    expect(s.sections[0]).toMatchObject({ name: "Gym and fitness", theme: "forest", layout: "pinned" });
+    expect(s.sections[1]).toMatchObject({ theme: null, layout: "reels", cover: null });
+    expect(Object.keys(s.free)).toEqual(["movement.brd_1"]);
+  });
+});

@@ -6,19 +6,20 @@ import Icon from "./Icon";
 import ReflectionForm from "./ReflectionForm";
 import PhotoPicker from "./board/PhotoPicker";
 import FreeBoard from "./board/FreeBoard";
+import ReelsBoard from "./board/ReelsBoard";
 import { TileMedia, photoOf, themeLabel, openHref, fmtDate, countdown, daysUntil, tilt, type Item } from "./board/media";
 import type { JourneyPhoto } from "@/lib/journey";
 import { BOARD_STATES, BOARD_STATE_LABELS, CATEGORY_LABELS, type BoardItem, type BoardState, type Reflection } from "@/lib/types";
 import {
-  BOARD_FONTS, BOARD_LAYOUTS, BOARD_THEMES, TILE_SIZES, TILE_SIZE_LABELS, arrange, autoSize, cleanStyle, isDark,
-  type BoardFontId, type BoardLayoutId, type BoardStyle, type BoardThemeId, type TileSize,
+  BOARD_FONTS, BOARD_LAYOUTS, BOARD_THEMES, REELS_KEY, SECTION_PRESETS, TILE_SIZES, sectionKey, TILE_SIZE_LABELS, arrange, autoSize, cleanStyle, isDark,
+  type BoardFontId, type BoardLayoutId, type BoardSection, type BoardStyle, type BoardThemeId, type TileSize,
 } from "@/lib/boardTheme";
 
 const LOCAL_KEY = "lively.boardStyle";
 const STEPS: BoardState[] = ["curious", "want_to_try", "planning", "tried"];
 const done = (s: BoardState) => s === "tried" || s === "ongoing";
 type Tab = "board" | "journey" | "design";
-type Picking = { kind: "item"; item: Item } | { kind: "cover" } | { kind: "draft" } | { kind: "bg" } | null;
+type Picking = { kind: "item"; item: Item } | { kind: "cover" } | { kind: "draft" } | { kind: "bg" } | { kind: "section" } | null;
 
 function themeVars(id: BoardThemeId): CSSProperties {
   const t = BOARD_THEMES[id];
@@ -80,6 +81,15 @@ export default function Board({
   const [tab, setTab] = useState<Tab>(initialTab);
   const [state, setState] = useState<BoardState | "all">("all");
   const [collection, setCollection] = useState<string | null>(null);
+  const [sectionModal, setSectionModal] = useState<"new" | "edit" | null>(null);
+  const [newSec, setNewSec] = useState<{ name: string; key: string; theme: BoardThemeId | null; layout: BoardLayoutId | null; moveId?: string }>({ name: "", key: "", theme: null, layout: null });
+  const [filling, setFilling] = useState(false);
+  const topRef = useRef<HTMLDivElement>(null);
+  // Opening a section swaps the cover at the top, so bring it into view.
+  useEffect(() => {
+    const el = topRef.current;
+    if (el && el.getBoundingClientRect().top < -40) el.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [collection]);
   const [arranging, setArranging] = useState(false);
   const [customizing, setCustomizing] = useState(false);
   const [editing, setEditing] = useState<Item | null>(null);
@@ -119,23 +129,88 @@ export default function Board({
   const tagline = style.tagline || "Everything I want to try, plan and remember.";
   const triedAt = (i: Item) => reflections.find((r) => r.boardItemId === i.id)?.createdAt ?? i.updatedAt;
 
-  const counts = Object.fromEntries(BOARD_STATES.map((s) => [s, items.filter((i) => i.state === s).length])) as Record<BoardState, number>;
+  const scoped = collection ? items.filter((i) => (collection === REELS_KEY ? !!i.cover : i.theme === collection)) : items;
+  const counts = Object.fromEntries(BOARD_STATES.map((s) => [s, scoped.filter((i) => i.state === s).length])) as Record<BoardState, number>;
   const triedCount = counts.tried + counts.ongoing;
-  const pct = items.length ? Math.round((triedCount / items.length) * 100) : 0;
+  const pct = scoped.length ? Math.round((triedCount / scoped.length) * 100) : 0;
 
-  const collections = useMemo(() => {
+  // ---------- sections ----------
+  const secConf = (k: string | null): BoardSection | undefined => (k ? style.sections.find((x) => x.key === k) : undefined);
+  const secLabel = (k: string) => (k === REELS_KEY ? "Saved reels" : secConf(k)?.name ?? themeLabel(k));
+  const keyFor = (label: string) => {
+    const v = label.trim();
+    if (!v) return "my ideas";
+    const low = v.toLowerCase();
+    return style.sections.find((x) => x.name.toLowerCase() === low)?.key
+      ?? Object.entries(CATEGORY_LABELS).find(([, l]) => l.toLowerCase() === low)?.[0]
+      ?? sectionKey(v);
+  };
+  const savedReels = ordered.filter((i) => i.cover);
+  const sections = useMemo(() => {
     const m = new Map<string, Item[]>();
+    for (const x of style.sections) m.set(x.key, []);
     for (const i of ordered) m.set(i.theme, [...(m.get(i.theme) ?? []), i]);
-    return [...m.entries()].sort((a, b) => b[1].length - a[1].length);
-  }, [ordered]);
+    const mine = style.sections.map((x) => x.key);
+    const rest = [...m.keys()].filter((k) => !mine.includes(k)).sort((a, b) => m.get(b)!.length - m.get(a)!.length);
+    return [...mine, ...rest].map((k) => [k, m.get(k)!] as [string, Item[]]);
+  }, [ordered, style.sections]);
+  const inSection = (i: Item) => !collection || (collection === REELS_KEY ? !!i.cover : i.theme === collection);
+  const sec = secConf(collection);
+  const scopeItems = ordered.filter(inSection);
+  // A section can have its own look; otherwise it follows the board.
+  const view: BoardStyle = collection === REELS_KEY
+    ? { ...style, layout: "reels" }
+    : sec ? { ...style, theme: sec.theme ?? style.theme, layout: sec.layout ?? style.layout, ...(sec.theme ? { bgColor: null, bgPhoto: null } : {}) } : style;
+  // Freeform spots are kept per section, so each section can be arranged on its own.
+  const scope = collection ? collection.replace(/[^A-Za-z0-9_-]/g, "-").slice(0, 64) : null;
+  const scopedFree = Object.fromEntries(Object.entries(style.free)
+    .filter(([k]) => (scope ? k.startsWith(`${scope}.`) : !k.includes(".")))
+    .map(([k, v]) => [scope ? k.slice(scope.length + 1) : k, v]));
+  function saveFree(next: Record<string, typeof scopedFree[string]>) {
+    const others = Object.fromEntries(Object.entries(style.free).filter(([k]) => (scope ? !k.startsWith(`${scope}.`) : k.includes("."))));
+    saveStyle({ free: { ...others, ...Object.fromEntries(Object.entries(next).map(([k, v]) => [scope ? `${scope}.${k}` : k, v])) } });
+  }
+  function openNewSection(moveId?: string) {
+    setNewSec({ name: "", key: "", theme: null, layout: null, moveId });
+    setSectionModal("new");
+  }
+  async function createSection() {
+    const name = newSec.name.trim();
+    if (!name) return;
+    const key = newSec.key || keyFor(name);
+    const rest = style.sections.filter((x) => x.key !== key);
+    saveStyle({ sections: [...rest, { key, name, theme: newSec.theme, layout: newSec.layout, cover: null }] });
+    if (newSec.moveId) await patch(newSec.moveId, { theme: key });
+    setSectionModal(null);
+    setEditing(null);
+    setCollection(key);
+    setState("all");
+  }
+  function updateSection(p: Partial<BoardSection>) {
+    if (!collection || collection === REELS_KEY) return;
+    const cur = secConf(collection) ?? { key: collection, name: secLabel(collection), theme: null, layout: null, cover: null };
+    const next = { ...cur, ...p };
+    const list = style.sections.some((x) => x.key === collection) ? style.sections.map((x) => (x.key === collection ? next : x)) : [...style.sections, next];
+    saveStyle({ sections: list });
+  }
+  async function removeSection() {
+    if (!collection || collection === REELS_KEY) return;
+    const key = collection;
+    saveStyle({ sections: style.sections.filter((x) => x.key !== key) });
+    for (const i of items.filter((x) => x.theme === key)) await patch(i.id, { theme: "my ideas" });
+    setSectionModal(null);
+    setCollection(null);
+  }
 
-  const shown = ordered.filter((i) => (state === "all" || i.state === state) && (!collection || i.theme === collection));
-  const upNext = items.filter((i) => i.planDate && !done(i.state) && daysUntil(i.planDate) >= 0).sort((a, b) => a.planDate!.localeCompare(b.planDate!)).slice(0, 8);
+  const shown = ordered.filter((i) => (state === "all" || i.state === state) && inSection(i));
+  const upNext = scoped.filter((i) => i.planDate && !done(i.state) && daysUntil(i.planDate) >= 0).sort((a, b) => a.planDate!.localeCompare(b.planDate!)).slice(0, 8);
   const moments = ordered.filter((i) => done(i.state)).sort((a, b) => triedAt(b).localeCompare(triedAt(a)));
 
   const coverItem = items.find((i) => i.id === style.coverId);
   const coverUrl = style.photos.__cover || (coverItem ? photoOf(coverItem, style.photos, true) : null);
   const mosaic = ordered.map((i) => photoOf(i, style.photos)).filter((u): u is string => !!u).slice(0, 5);
+  const heroCover = collection ? (sec?.cover ?? null) : coverUrl;
+  const heroMosaic = collection ? scopeItems.map((i) => photoOf(i, style.photos)).filter((u): u is string => !!u).slice(0, 5) : mosaic;
   const boardPhotos = [...new Set(ordered.map((i) => photoOf(i, style.photos, true)).filter((u): u is string => !!u))].slice(0, 12);
 
   // ---------- item changes ----------
@@ -151,7 +226,7 @@ export default function Board({
   }
   async function addCustom() {
     if (!draft.title.trim()) return;
-    const item = await call<BoardItem>("/api/board", { title: draft.title, theme: draft.theme.trim() || "my ideas", notes: draft.notes });
+    const item = await call<BoardItem>("/api/board", { title: draft.title, theme: keyFor(draft.theme), notes: draft.notes });
     setItems((xs) => [{ ...item, activity: null }, ...xs]);
     if (draft.photo) saveStyle({ photos: { ...style.photos, [item.id]: draft.photo } });
     setDraft({ title: "", theme: "", notes: "", photo: "" });
@@ -185,7 +260,7 @@ export default function Board({
   // ---------- pieces ----------
   function tile(i: Item, n: number) {
     const size = sizeOf(i, n);
-    const layout = style.layout;
+    const layout = view.layout;
     const label = BOARD_STATE_LABELS[i.state];
     const isNote = !photoOf(i, style.photos) && i.cover?.kind !== "video";
     const body = (
@@ -236,17 +311,17 @@ export default function Board({
     );
   }
 
-  const { vars, dark } = boardVars(style);
+  const { vars, dark } = boardVars(view);
 
   return (
-    <div className={`lboard theme-${style.theme} font-${style.font} ${dark ? "dark" : ""} ${style.bgColor || style.bgPhoto ? "custom-bg" : ""}`} style={vars}>
+    <div className={`lboard theme-${view.theme} font-${style.font} ${dark ? "dark" : ""} ${view.bgColor || view.bgPhoto ? "custom-bg" : ""}`} style={vars} ref={topRef}>
       {/* ---------- hero ---------- */}
-      <section className={`bhero ${items.length === 0 ? "compact" : ""}`}>
+      <section className={`bhero ${items.length === 0 ? "compact" : ""} ${collection ? "section-hero" : ""}`}>
         <div className="bhero-art">
-          {coverUrl ? (
-            <img src={coverUrl} alt="" referrerPolicy="no-referrer" />
-          ) : mosaic.length >= 3 ? (
-            <div className={`bhero-mosaic n${Math.min(mosaic.length, 5)}`}>{mosaic.map((u, n) => <img key={n} src={u} alt="" referrerPolicy="no-referrer" />)}</div>
+          {heroCover ? (
+            <img src={heroCover} alt="" referrerPolicy="no-referrer" />
+          ) : heroMosaic.length >= 3 ? (
+            <div className={`bhero-mosaic n${Math.min(heroMosaic.length, 5)}`}>{heroMosaic.map((u, n) => <img key={n} src={u} alt="" referrerPolicy="no-referrer" />)}</div>
           ) : (
             <div className="bhero-blank" />
           )}
@@ -254,23 +329,33 @@ export default function Board({
         </div>
         <div className="bhero-body">
           <span className="bhero-lock"><Icon name="lock" size={12} /> Private to you</span>
-          <h1>{title}</h1>
-          <p>{tagline}</p>
+          {collection && <button className="bhero-back" onClick={() => { setCollection(null); setArranging(false); }}><Icon name="back" size={14} /> {title}</button>}
+          <h1>{collection ? secLabel(collection) : title}</h1>
+          <p>{collection ? (collection === REELS_KEY ? "Everything you saved from Reels and posts." : "One part of your life, on its own board.") : tagline}</p>
           <div className="bhero-stats">
-            <span><b>{items.length}</b> saved</span>
+            <span><b>{scoped.length}</b> saved</span>
             <span><b>{counts.planning}</b> planning</span>
             <span><b>{triedCount}</b> tried</span>
           </div>
-          {items.length > 0 && (
+          {scoped.length > 0 && (
             <div className="bhero-progress" aria-label={`${pct}% tried`}>
               <div><i style={{ width: `${Math.max(pct, 3)}%` }} /></div>
-              <span>{triedCount ? `You've tried ${triedCount} of ${items.length}` : "Your first one is waiting"}</span>
+              <span>{triedCount ? `You've tried ${triedCount} of ${scoped.length}` : "Your first one is waiting"}</span>
             </div>
           )}
           <div className="bhero-actions">
-            <button className="btn lime" onClick={() => setAdding(true)}><Icon name="plus" size={18} /> Add</button>
-            <button className="btn glass" onClick={() => setCustomizing(true)}><Icon name="brush" size={16} /> Customize</button>
-            {tab === "board" && items.length > 1 && (
+            {collection && collection !== REELS_KEY ? (
+              <>
+                <button className="btn lime" onClick={() => setFilling(true)}><Icon name="plus" size={18} /> Add from my board</button>
+                <button className="btn glass" onClick={() => setSectionModal("edit")}><Icon name="brush" size={16} /> Design this section</button>
+              </>
+            ) : !collection ? (
+              <>
+                <button className="btn lime" onClick={() => setAdding(true)}><Icon name="plus" size={18} /> Add</button>
+                <button className="btn glass" onClick={() => setCustomizing(true)}><Icon name="brush" size={16} /> Customize</button>
+              </>
+            ) : null}
+            {tab === "board" && scoped.length > 1 && view.layout !== "reels" && (
               <button className={`btn glass ${arranging ? "on" : ""}`} onClick={() => setArranging(!arranging)}><Icon name="move" size={16} /> {arranging ? "Done" : "Arrange"}</button>
             )}
           </div>
@@ -308,7 +393,7 @@ export default function Board({
       {/* ---------- board ---------- */}
       {tab === "board" && (
         <>
-          {share && items.length > 0 && !arranging && share}
+          {share && items.length > 0 && !arranging && !collection && share}
           {upNext.length > 0 && !arranging && (
             <section className="upnext">
               <h2 className="bh2">Up next</h2>
@@ -324,25 +409,43 @@ export default function Board({
             </section>
           )}
 
-          {collections.length > 1 && !arranging && (
+          {(items.length > 0 || style.sections.length > 0) && !arranging && (
             <section>
-              <h2 className="bh2">Collections</h2>
+              <div className="row between" style={{ flexWrap: "nowrap" }}>
+                <h2 className="bh2">Sections</h2>
+                <button className="chip" onClick={() => openNewSection()}><Icon name="plus" size={12} /> New section</button>
+              </div>
               <div className="collections">
                 <button className={`coll ${!collection ? "on" : ""}`} onClick={() => setCollection(null)}>
-                  <div className={`coll-cover n${Math.min(3, ordered.length)}`}>{ordered.slice(0, 3).map((i) => <TileMedia key={i.id} i={i} photos={style.photos} />)}</div>
+                  <div className={`coll-cover n${Math.min(3, ordered.length) || 1}`}>{ordered.slice(0, 3).map((i) => <TileMedia key={i.id} i={i} photos={style.photos} />)}</div>
                   <b>Everything</b><span>{items.length} saved</span>
                 </button>
-                {collections.map(([t, xs]) => (
-                  <button key={t} className={`coll ${collection === t ? "on" : ""}`} onClick={() => setCollection(collection === t ? null : t)}>
-                    <div className={`coll-cover n${Math.min(3, xs.length)}`}>{xs.slice(0, 3).map((i) => <TileMedia key={i.id} i={i} photos={style.photos} />)}</div>
-                    <b>{themeLabel(t)}</b><span>{xs.length} saved{xs.some((x) => done(x.state)) ? ` · ${xs.filter((x) => done(x.state)).length} tried` : ""}</span>
+                {sections.map(([t, xs]) => {
+                  const conf = secConf(t);
+                  return (
+                    <button key={t} className={`coll ${collection === t ? "on" : ""}`} onClick={() => { setCollection(collection === t ? null : t); setState("all"); }}>
+                      <div className={`coll-cover n${conf?.cover ? 1 : Math.min(3, xs.length) || 1} ${xs.length || conf?.cover ? "" : "empty"}`}>
+                        {conf?.cover ? <img className="tm" src={conf.cover} alt="" referrerPolicy="no-referrer" /> : xs.length ? xs.slice(0, 3).map((i) => <TileMedia key={i.id} i={i} photos={style.photos} />) : <span className="coll-empty"><Icon name="plus" size={18} /></span>}
+                      </div>
+                      <b>{secLabel(t)}</b><span>{xs.length} saved{xs.some((x) => done(x.state)) ? ` · ${xs.filter((x) => done(x.state)).length} tried` : ""}</span>
+                    </button>
+                  );
+                })}
+                {savedReels.length > 0 && (
+                  <button className={`coll coll-saved-reels ${collection === REELS_KEY ? "on" : ""}`} onClick={() => setCollection(collection === REELS_KEY ? null : REELS_KEY)}>
+                    <div className={`coll-cover n${Math.min(3, savedReels.length)}`}>{savedReels.slice(0, 3).map((i) => <TileMedia key={i.id} i={i} photos={style.photos} />)}<span className="coll-reel-badge"><Icon name="reels" size={14} /></span></div>
+                    <b>Saved reels</b><span>{savedReels.length} saved</span>
                   </button>
-                ))}
+                )}
+                <button className="coll add" onClick={() => openNewSection()}>
+                  <div className="coll-cover empty"><span className="coll-empty"><Icon name="plus" size={22} /></span></div>
+                  <b>New section</b><span>Career, Food, Travel, Gym...</span>
+                </button>
               </div>
             </section>
           )}
 
-          {items.length > 0 && (
+          {items.length > 0 && view.layout !== "reels" && (
             <div className="bfilter">
               <div className="pills">
                 <button className={`pill ${state === "all" ? "on" : ""}`} onClick={() => setState("all")}>All</button>
@@ -350,13 +453,12 @@ export default function Board({
                   <button key={s} className={`pill ${state === s ? "on" : ""}`} onClick={() => setState(s)}>{BOARD_STATE_LABELS[s]} <span className="pill-n">{counts[s]}</span></button>
                 ))}
               </div>
-              {collection && <button className="chip" onClick={() => setCollection(null)}>{themeLabel(collection)} <Icon name="x" size={12} /></button>}
             </div>
           )}
 
           {arranging && (
             <div className="arrange-tip">
-              <Icon name="move" size={16} /> {style.layout === "free"
+              <Icon name="move" size={16} /> {view.layout === "free"
                 ? "Drag anything anywhere. Drag a corner to resize, and use the buttons to tilt or bring to the front."
                 : "Drag photos to reorder, or use the arrows. Change a tile's size or photo with the buttons on it."}
               <button className="btn dark" onClick={() => setArranging(false)}>Done</button>
@@ -377,18 +479,32 @@ export default function Board({
             </div>
           )}
 
-          {items.length > 0 && shown.length === 0 && <p className="bnone">Nothing here with that filter yet.</p>}
+          {collection && collection !== REELS_KEY && scopeItems.length === 0 && (
+            <div className="bempty">
+              <h2>Nothing in {secLabel(collection)} yet</h2>
+              <p>Move things in from your board, or find new ideas to save straight into it.</p>
+              <div className="row" style={{ justifyContent: "center" }}>
+                {items.length > 0 && <button className="btn primary" onClick={() => setFilling(true)}>Add from my board</button>}
+                <Link href={SECTION_PRESETS.find((x) => x.key === collection)?.hub ?? "/discover"} className="btn">Find ideas</Link>
+              </div>
+            </div>
+          )}
+          {items.length > 0 && scopeItems.length > 0 && shown.length === 0 && <p className="bnone">Nothing here with that filter yet.</p>}
 
-          {shown.length > 0 && style.layout === "free" && (
+          {view.layout === "reels" && (collection === REELS_KEY || !collection) && <ReelsBoard items={shown} photos={style.photos} />}
+
+          {view.layout === "reels" && collection && collection !== REELS_KEY && <ReelsBoard items={shown} photos={style.photos} />}
+
+          {shown.length > 0 && view.layout === "free" && (
             <FreeBoard
               items={shown}
-              free={style.free}
+              free={scopedFree}
               arranging={arranging}
               onOpen={setEditing}
-              onChange={(free) => saveStyle({ free })}
+              onChange={saveFree}
               media={(i) => (
                 <>
-                  <TileMedia i={i} photos={style.photos} large={(style.free[i.id]?.w ?? 0) > 30} />
+                  <TileMedia i={i} photos={style.photos} large={(scopedFree[i.id]?.w ?? 0) > 30} />
                   {done(i.state) && <Stamp date={triedAt(i)} small />}
                   {i.planDate && !done(i.state) && daysUntil(i.planDate) >= 0 && <span className="bt-date"><Icon name="calendar" size={12} /> {countdown(i.planDate)}</span>}
                 </>
@@ -396,8 +512,8 @@ export default function Board({
               caption={(i) => <span className="bt-caption">{i.title}</span>}
             />
           )}
-          {shown.length > 0 && style.layout !== "free" && (
-            <div className={`bcanvas layout-${style.layout}`}>
+          {shown.length > 0 && view.layout !== "free" && view.layout !== "reels" && (
+            <div className={`bcanvas layout-${view.layout}`}>
               {shown.map((i, n) => tile(i, n))}
             </div>
           )}
@@ -513,10 +629,12 @@ export default function Board({
                   {style.coverId === editing.id ? "Board cover" : "Make board cover"}
                 </button>
               </div>
-              <div className="field"><label>Collection</label>
-                <input list="board-collections" defaultValue={themeLabel(editing.theme)} onBlur={(e) => { const v = e.target.value.trim(); const key = Object.entries(CATEGORY_LABELS).find(([, l]) => l === v)?.[0] ?? v.toLowerCase(); if (key && key !== editing.theme) patch(editing.id, { theme: key }); }} />
+              <div className="field"><label>Section</label>
+                <select value={editing.theme} onChange={(e) => (e.target.value === "__new" ? openNewSection(editing.id) : patch(editing.id, { theme: e.target.value }))}>
+                  {[...new Set([...sections.map(([k]) => k), editing.theme])].map((k) => <option key={k} value={k}>{secLabel(k)}</option>)}
+                  <option value="__new">+ New section…</option>
+                </select>
               </div>
-              <div className="field"><label>Plan date</label><input type="date" defaultValue={editing.planDate} onBlur={(e) => patch(editing.id, { planDate: e.target.value })} /></div>
               <div className="field"><label>Notes</label><textarea defaultValue={editing.notes} onBlur={(e) => patch(editing.id, { notes: e.target.value })} placeholder="Who to go with, what to bring, questions to ask…" /></div>
               <div className="field"><label>Links (one per line)</label><textarea style={{ minHeight: 60 }} defaultValue={editing.links.join("\n")} onBlur={(e) => patch(editing.id, { links: e.target.value.split("\n").map((s) => s.trim()).filter(Boolean) })} placeholder="https://…" /></div>
               <div className="row">
@@ -527,7 +645,7 @@ export default function Board({
           </div>
         </div>
       )}
-      <datalist id="board-collections">{collections.map(([t]) => <option key={t} value={themeLabel(t)} />)}</datalist>
+      <datalist id="board-collections">{sections.map(([t]) => <option key={t} value={secLabel(t)} />)}</datalist>
 
       {/* ---------- add ---------- */}
       {adding && (
@@ -539,9 +657,124 @@ export default function Board({
               {!draft.photo && <><Icon name="image" size={22} /><span>Add a photo</span></>}
             </button>
             <input placeholder="e.g. See the northern lights" value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
-            <input list="board-collections" placeholder="Collection (e.g. Travel, Get fit, Style)" value={draft.theme} onChange={(e) => setDraft({ ...draft, theme: e.target.value })} />
+            <input list="board-collections" placeholder="Section (e.g. Travel, Gym, Style)" value={draft.theme} onChange={(e) => setDraft({ ...draft, theme: e.target.value })} />
             <textarea placeholder="Notes (optional)" value={draft.notes} onChange={(e) => setDraft({ ...draft, notes: e.target.value })} />
             <div className="row"><button className="btn primary" onClick={addCustom} disabled={!draft.title.trim()}>Add to board</button><button className="btn" onClick={() => setAdding(false)}>Cancel</button></div>
+          </div>
+        </div>
+      )}
+
+      {/* ---------- new section ---------- */}
+      {sectionModal === "new" && (
+        <div className="modal-back" onClick={() => setSectionModal(null)}>
+          <div className="modal stack customize" onClick={(e) => e.stopPropagation()}>
+            <div className="row between" style={{ flexWrap: "nowrap" }}>
+              <h2 style={{ margin: 0 }}>New section</h2>
+              <button className="icon-btn" aria-label="Close" onClick={() => setSectionModal(null)}><Icon name="x" size={18} /></button>
+            </div>
+            <p className="muted small" style={{ margin: 0 }}>Give a part of your life its own board. Ready-made sections fill up with what you've already saved there.</p>
+            <div className="sec-presets">
+              {SECTION_PRESETS.filter((x) => !style.sections.some((y) => y.key === x.key)).map((x) => {
+                const n = items.filter((i) => i.theme === x.key).length;
+                return (
+                  <button key={x.key} className={`sec-preset ${newSec.key === x.key ? "on" : ""}`} onClick={() => setNewSec({ ...newSec, key: x.key, name: x.name })}>
+                    <b>{x.name}</b><span>{n ? `${n} already saved` : "Start fresh"}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="field"><label>Or name your own</label>
+              <input value={newSec.name} maxLength={40} placeholder="e.g. Summer 2027, Date ideas, Get strong" onChange={(e) => setNewSec({ ...newSec, name: e.target.value, key: SECTION_PRESETS.find((x) => x.name === e.target.value)?.key ?? "" })} />
+            </div>
+            <div className="field">
+              <label>Its look</label>
+              <div className="theme-swatches">
+                <button className={`swatch ${!newSec.theme ? "on" : ""}`} style={themeVars(style.theme)} onClick={() => setNewSec({ ...newSec, theme: null })}><span className="swatch-chip"><i /><i /></span>Same as board</button>
+                {(Object.keys(BOARD_THEMES) as BoardThemeId[]).map((t) => (
+                  <button key={t} className={`swatch ${newSec.theme === t ? "on" : ""}`} style={themeVars(t)} onClick={() => setNewSec({ ...newSec, theme: t })}><span className="swatch-chip"><i /><i /></span>{BOARD_THEMES[t].label}</button>
+                ))}
+              </div>
+            </div>
+            <div className="field">
+              <label>Layout</label>
+              <div className="pills">
+                <button className={`pill ${!newSec.layout ? "on" : ""}`} onClick={() => setNewSec({ ...newSec, layout: null })}>Same as board</button>
+                {(Object.keys(BOARD_LAYOUTS) as BoardLayoutId[]).map((l) => <button key={l} className={`pill ${newSec.layout === l ? "on" : ""}`} onClick={() => setNewSec({ ...newSec, layout: l })}>{BOARD_LAYOUTS[l].label}</button>)}
+              </div>
+            </div>
+            <button className="btn primary block" disabled={!newSec.name.trim()} onClick={createSection}>Create section</button>
+          </div>
+        </div>
+      )}
+
+      {/* ---------- design this section ---------- */}
+      {sectionModal === "edit" && collection && collection !== REELS_KEY && (
+        <div className="modal-back" onClick={() => setSectionModal(null)}>
+          <div className="modal stack customize" onClick={(e) => e.stopPropagation()}>
+            <div className="row between" style={{ flexWrap: "nowrap" }}>
+              <h2 style={{ margin: 0 }}>Design {secLabel(collection)}</h2>
+              <button className="icon-btn" aria-label="Close" onClick={() => setSectionModal(null)}><Icon name="x" size={18} /></button>
+            </div>
+            <div className="field"><label>Name</label><input defaultValue={secLabel(collection)} maxLength={40} onBlur={(e) => e.target.value.trim() && updateSection({ name: e.target.value.trim() })} /></div>
+            <div className="field">
+              <label>Cover</label>
+              <div className="row">
+                <button className="btn" onClick={() => setPicking({ kind: "section" })}><Icon name="image" size={16} /> Choose a cover photo</button>
+                {sec?.cover && <button className="btn" onClick={() => updateSection({ cover: null })}>Use a collage</button>}
+              </div>
+            </div>
+            <div className="field">
+              <label>Theme</label>
+              <div className="theme-swatches">
+                <button className={`swatch ${!sec?.theme ? "on" : ""}`} style={themeVars(style.theme)} onClick={() => updateSection({ theme: null })}><span className="swatch-chip"><i /><i /></span>Same as board</button>
+                {(Object.keys(BOARD_THEMES) as BoardThemeId[]).map((t) => (
+                  <button key={t} className={`swatch ${sec?.theme === t ? "on" : ""}`} style={themeVars(t)} onClick={() => updateSection({ theme: t })}><span className="swatch-chip"><i /><i /></span>{BOARD_THEMES[t].label}</button>
+                ))}
+              </div>
+            </div>
+            <div className="field">
+              <label>Layout</label>
+              <div className="layout-opts">
+                {(Object.keys(BOARD_LAYOUTS) as BoardLayoutId[]).map((l) => (
+                  <button key={l} className={`layout-opt ${view.layout === l ? "on" : ""}`} onClick={() => updateSection({ layout: l })} aria-pressed={view.layout === l}>
+                    <span className={`layout-icon li-${l}`}><i /><i /><i /><i /></span>
+                    <b>{BOARD_LAYOUTS[l].label}</b><span>{BOARD_LAYOUTS[l].hint}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="row">
+              <button className="btn primary" onClick={() => setSectionModal(null)}>Done</button>
+              <button className="btn" style={{ marginLeft: "auto", color: "var(--bad)", background: "transparent" }} onClick={removeSection}>
+                Remove section{scopeItems.length ? ` (its ${scopeItems.length} saves move to My ideas)` : ""}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ---------- add from my board ---------- */}
+      {filling && collection && collection !== REELS_KEY && (
+        <div className="modal-back" onClick={() => setFilling(false)}>
+          <div className="modal stack picker" onClick={(e) => e.stopPropagation()}>
+            <div className="row between" style={{ flexWrap: "nowrap" }}>
+              <h2 style={{ margin: 0 }}>Add to {secLabel(collection)}</h2>
+              <button className="icon-btn" aria-label="Close" onClick={() => setFilling(false)}><Icon name="x" size={18} /></button>
+            </div>
+            <p className="muted small" style={{ margin: 0 }}>Tap your saved ideas and posts to move them into this section. Tap again to send them back.</p>
+            <div className="fill-grid">
+              {ordered.map((i) => {
+                const inIt = i.theme === collection;
+                return (
+                  <button key={i.id} className={`fill-tile ${inIt ? "on" : ""}`} onClick={() => patch(i.id, { theme: inIt ? (i.activity?.category ?? "my ideas") === collection ? "my ideas" : i.activity?.category ?? "my ideas" : collection })} aria-pressed={inIt}>
+                    <TileMedia i={i} photos={style.photos} />
+                    <span className="fill-check">{inIt && <Icon name="check" size={16} />}</span>
+                    <span className="fill-title">{i.title}<em>{secLabel(i.theme)}</em></span>
+                  </button>
+                );
+              })}
+            </div>
+            <button className="btn primary block" onClick={() => setFilling(false)}>Done</button>
           </div>
         </div>
       )}
@@ -549,15 +782,16 @@ export default function Board({
       {/* ---------- photo picker ---------- */}
       {picking && (
         <PhotoPicker
-          title={picking.kind === "cover" ? "Choose a cover" : picking.kind === "bg" ? "Background photo" : picking.kind === "draft" ? "Pick a photo" : `Photo for "${picking.item.title}"`}
-          suggested={picking.kind === "cover" || picking.kind === "bg" ? boardPhotos : []}
-          category={picking.kind === "item" ? picking.item.activity?.category ?? picking.item.theme : undefined}
+          title={picking.kind === "cover" || picking.kind === "section" ? "Choose a cover" : picking.kind === "bg" ? "Background photo" : picking.kind === "draft" ? "Pick a photo" : `Photo for "${picking.item.title}"`}
+          suggested={picking.kind === "section" ? [...new Set(scopeItems.map((i) => photoOf(i, style.photos, true)).filter((u): u is string => !!u))].slice(0, 12) : picking.kind === "cover" || picking.kind === "bg" ? boardPhotos : []}
+          category={picking.kind === "item" ? picking.item.activity?.category ?? picking.item.theme : picking.kind === "section" ? collection ?? undefined : undefined}
           uploads={uploads}
           onClose={() => setPicking(null)}
           onClear={picking.kind === "item" && style.photos[picking.item.id] ? () => { setPhoto(picking.item.id, null); setPicking(null); } : undefined}
           onPick={(url) => {
             if (picking.kind === "cover") { setPhoto("__cover", url); saveStyle({ coverId: null }); }
             else if (picking.kind === "bg") saveStyle({ bgPhoto: url });
+            else if (picking.kind === "section") updateSection({ cover: url });
             else if (picking.kind === "draft") setDraft((d) => ({ ...d, photo: url }));
             else setPhoto(picking.item.id, url);
             setPicking(null);
