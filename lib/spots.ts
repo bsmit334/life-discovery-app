@@ -50,11 +50,13 @@ export function spotActivities(list: Spot[] = SPOTS): Activity[] {
 }
 
 /** Adds any of these places not in the database yet. Cheap when nothing is missing. */
-export async function seedSpots(db: Database) {
+export async function seedSpots(db: Database): Promise<boolean> {
   try {
     const [{ n }] = await db.query<{ n: number }>("select count(*)::int as n from activities where id like 'spot\\_%' or id like 'tor\\_spot\\_%'");
     if (n < SPOTS.length) await db.transaction((tx) => insertActivities(tx, spotActivities()));
+    return true;
   } catch (e) {
     console.error("seedSpots", (e as Error).message);
+    return false;
   }
 }

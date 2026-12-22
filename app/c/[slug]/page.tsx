@@ -62,7 +62,7 @@ export default async function Page({ params }: Props) {
           <section className="stack">
             <h2 className="section-title">Popular with {c.short}</h2>
             <ul className="plain-list">
-              {page.popular.map((p) => <li key={p.id}><Link href={`/activity/${p.id}`} className="linkish">{p.title}</Link> <span className="muted small">· saved by {p.saves}</span></li>)}
+              {page.popular.map((p) => <li key={p.id}><Link prefetch={false} href={`/activity/${p.id}`} className="linkish">{p.title}</Link> <span className="muted small">· saved by {p.saves}</span></li>)}
             </ul>
           </section>
         )}
@@ -72,7 +72,7 @@ export default async function Page({ params }: Props) {
             <h2 className="section-title">Coming up in {city.name}</h2>
             <div className="out-list">
               {upcoming.map((e) => (
-                <Link key={e.id} href={`/events/${e.id}`} className="out-card">
+                <Link prefetch={false} key={e.id} href={`/events/${e.id}`} className="out-card">
                   <div className="out-photo"><img src={eventPhoto(e, places, shown).src} alt="" loading="lazy" referrerPolicy="no-referrer" /></div>
                   <div className="out-body">
                     <b className="ellipsis">{e.title}</b>

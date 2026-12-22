@@ -82,7 +82,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ g
         {skills.length > 0 ? (
           <div className="place-row" style={{ marginTop: 12 }}>
             {skills.map((s) => (
-              <Link key={s.id} href={`/activity/${s.id}`} className="place-chip">
+              <Link prefetch={false} key={s.id} href={`/activity/${s.id}`} className="place-chip">
                 {s.media.url ? <img src={s.media.url} alt="" loading="lazy" /> : <span className="chip-fallback" style={{ background: s.media.gradient }} />}
                 <span>
                   <b className="ellipsis">{s.title}</b>

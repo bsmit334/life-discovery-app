@@ -116,7 +116,7 @@ export const DEFAULT_SOURCES = [
   { id: "src_tor_ticketmaster", name: "Ticketmaster: events within 25 km of downtown Toronto", kind: "ticketmaster", url: "", category: null },
 ];
 
-export async function seedCityEvents(database: Awaited<ReturnType<typeof db>>) {
+export async function seedCityEvents(database: Awaited<ReturnType<typeof db>>): Promise<boolean> {
   try {
     const [{ n }] = await database.query<{ n: number }>("select count(*)::int as n from city_events where source = 'curated'");
     const list = curatedEvents();
@@ -131,9 +131,11 @@ export async function seedCityEvents(database: Awaited<ReturnType<typeof db>>) {
     for (const s of DEFAULT_SOURCES) {
       await database.query("insert into event_sources (id,name,kind,url,category) values ($1,$2,$3,$4,$5) on conflict (id) do nothing", [s.id, s.name, s.kind, s.url, s.category]);
     }
+    return true;
   } catch (e) {
     // Online, the tables come from supabase/006_city_events.sql; until it's applied, What's on is just empty.
     console.error("seedCityEvents", (e as Error).message);
+    return false;
   }
 }
 

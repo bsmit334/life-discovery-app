@@ -206,7 +206,8 @@ export function buildSeed(): { admin: User | null; businesses: Business[]; activ
 }
 
 /** Loads demo content into an empty database. Does nothing once any activity exists. */
-export async function seedDatabase(db: Database) {
+/** Adds built-in content that is missing. False when some of it failed, so the caller knows to try again. */
+export async function seedDatabase(db: Database): Promise<boolean> {
   const seed = buildSeed();
   // The admin account is created once, when ADMIN_PASSWORD (or the local default) is available.
   if (seed.admin) {
@@ -225,16 +226,12 @@ export async function seedDatabase(db: Database) {
     const [{ n: after }] = await db.query<{ n: number }>("select count(*)::int as n from activities");
     if (after === 0) throw e;
   }
-  await seedExtras(db);
+  return seedExtras(db);
 }
 
 /** Things added after launch: demo social content, and usernames for older accounts. */
-async function seedExtras(db: Database) {
-  await seedLondon(db);
-  await seedEateries(db);
-  await seedToronto(db);
-  await seedSpots(db);
-  await seedCityEvents(db);
+async function seedExtras(db: Database): Promise<boolean> {
+  const done = [await seedLondon(db), await seedEateries(db), await seedToronto(db), await seedSpots(db), await seedCityEvents(db)];
   await seedSocial(db);
   // Brand rename (Firsts -> Lively) for databases seeded before it.
   await db.query(
@@ -243,6 +240,7 @@ async function seedExtras(db: Database) {
   for (const u of await db.query("select id, name from users where username is null")) {
     await db.transaction((tx) => assignUsername(tx, u.id, u.name)).catch(() => {});
   }
+  return done.every(Boolean);
 }
 
 // ---------- demo social accounts & posts ----------
@@ -384,10 +382,10 @@ export function placeActivity(p: LondonPlace, prefix: string, createdAt = new Da
 const KIND_EMOJI: Record<string, string> = { court: "🏀", park: "🌳", trip: "🚗", club: "🤝", venue: "📍" };
 
 /** Adds any real places not yet in the database. The first time, it also retires the fictional duplicates. */
-export async function seedLondon(db: Database) {
+export async function seedLondon(db: Database): Promise<boolean> {
   const [{ n }] = await db.query<{ n: number }>("select count(*)::int as n from activities where id like 'ldn\\_%'");
-  if (n >= LONDON_PLACES.length + DAY_TRIPS.length) return;
-  await db.transaction(async (tx) => {
+  if (n >= LONDON_PLACES.length + DAY_TRIPS.length) return true;
+  return db.transaction(async (tx) => {
     await insertActivities(tx, londonActivities()); // "on conflict do nothing"
     for (const [id, photo] of Object.entries(TRIP_PHOTO_FIX)) {
       await tx.query("update activities set media = jsonb_set(jsonb_set(media, '{url}', to_jsonb($2::text)), '{large}', to_jsonb($3::text)) where id = $1", [id, unsplash(photo, 600, 1.25), unsplash(photo, 1100)]);
@@ -396,14 +394,14 @@ export async function seedLondon(db: Database) {
       await tx.query("update activities set status = 'hidden' where id = any($1) and is_demo and status = 'published'", [SUPERSEDED_DEMO]);
       for (const [post, act] of Object.entries(RELINK_DEMO_POSTS)) await tx.query("update posts set activity_id = $2 where id = $1", [post, act]);
     }
-  }).catch((e) => console.error("seedLondon", e));
+  }).then(() => true).catch((e) => { console.error("seedLondon", e); return false; });
 }
 
 /**
  * Adds directory content that is not in the database yet: every place to eat (lib/eateries.ts),
  * gyms and pools (lib/gyms.ts) and the guides (lib/guides). Cheap when nothing is missing.
  */
-export async function seedEateries(db: Database) {
+export async function seedEateries(db: Database): Promise<boolean> {
   const [c] = await db.query<{ eat: number; gym: number; sty: number; hob: number; gd: number; mst: number }>(
     "select count(*) filter (where place_kind = 'eatery')::int as eat, count(*) filter (where place_kind = 'gym')::int as gym, count(*) filter (where id like 'sty\\_%')::int as sty, count(*) filter (where id like 'hob\\_%')::int as hob, count(*) filter (where id like 'gd\\_%')::int as gd, count(*) filter (where id like 'mst\\_%' or id like 'osm\\_%' or id like 'idea\\_%' or id like 'fest\\_%')::int as mst from activities",
   );
@@ -415,6 +413,6 @@ export async function seedEateries(db: Database) {
     ...(c.gd < ALL_GUIDES.length ? guideActivities() : []),
     ...(c.mst < MASTER_COUNT ? masterActivities(demoPhoto) : []),
   ];
-  if (!todo.length) return;
-  await db.transaction((tx) => insertActivities(tx, todo)).catch((e) => console.error("seedDirectories", e));
+  if (!todo.length) return true;
+  return db.transaction((tx) => insertActivities(tx, todo)).then(() => true).catch((e) => { console.error("seedDirectories", e); return false; });
 }

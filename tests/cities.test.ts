@@ -2,7 +2,7 @@ import { isMainstreamEatery } from "@/lib/chains";
 import { beforeEach, describe, expect, it } from "vitest";
 import { freshDB } from "./helpers";
 import { allPublished, getFeed, signup } from "@/lib/services";
-import { mapData } from "@/lib/social";
+import { mapPlaces } from "@/lib/services";
 import { cityOfId, inCity } from "@/lib/cities";
 import { festivalActivities, TORONTO_COUNT, TORONTO_EATERIES, TORONTO_GYMS, TORONTO_IDEAS, TORONTO_PLACES, TORONTO_STYLE, TORONTO_VENUES } from "@/lib/toronto";
 import { SPOTS } from "@/lib/spots";
@@ -49,9 +49,9 @@ describe("cities: London and Toronto", () => {
     expect(tor.filter((a) => a.id.startsWith("tor_idea_")).some((a) => /London|Thames|Fanshawe|Richmond Row/.test(a.summary))).toBe(false);
     expect((await getFeed(u.id, "toronto")).some((r) => cityOfId(r.activity.id) === "london")).toBe(false);
     expect((await getFeed(u.id, "london")).some((r) => r.activity.id.startsWith("tor_"))).toBe(false);
-    const torMap = await mapData(u.id, "toronto");
-    expect(torMap.places.length).toBeGreaterThan(5000);
-    expect(torMap.places.every((a) => a.id.startsWith("tor_") || cityOfId(a.id) === "any")).toBe(true);
+    const torMap = await mapPlaces("toronto");
+    expect(torMap.length).toBeGreaterThan(5000);
+    expect(torMap.every((a) => a.id.startsWith("tor_") || cityOfId(a.id) === "any")).toBe(true);
   }, 30_000); // loads ~10,000 listings for two cities; slow under a full parallel run
 
   it("events posted while browsing Toronto stay in Toronto", async () => {

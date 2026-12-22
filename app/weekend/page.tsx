@@ -27,7 +27,7 @@ export default async function Page() {
         <div className="narrow panel" style={{ marginBottom: 20 }}>
           <h2>On in {city.name} this weekend</h2>
           {events.map((e) => (
-            <Link key={e.id} href={`/events/${e.id}`} className="list-row" style={{ borderBottom: "1px solid var(--line)" }}>
+            <Link prefetch={false} key={e.id} href={`/events/${e.id}`} className="list-row" style={{ borderBottom: "1px solid var(--line)" }}>
               <span className="plan-date" style={{ width: 90, flexShrink: 0 }}>{niceDate(e.startsOn < saturday ? saturday : e.startsOn)}</span>
               <span style={{ minWidth: 0 }}><b className="ellipsis">{e.title}</b><span className="muted small ellipsis">{e.venue}</span></span>
             </Link>

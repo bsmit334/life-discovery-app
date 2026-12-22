@@ -1187,7 +1187,7 @@ export default function Board({
               </div>
               <div className="row" style={{ flexWrap: "nowrap" }}>
                 {editing.cover && <Link href={editing.cover.href} className="btn dark" style={{ flex: 1 }}>{editing.cover.kind === "video" ? "Watch the video" : "View the post"}</Link>}
-                {editing.activityId && <Link href={`/activity/${editing.activityId}`} className={`btn ${editing.cover ? "" : "dark"}`} style={{ flex: 1 }}>Open the idea</Link>}
+                {editing.activityId && <Link prefetch={false} href={`/activity/${editing.activityId}`} className={`btn ${editing.cover ? "" : "dark"}`} style={{ flex: 1 }}>Open the idea</Link>}
               </div>
               <div className="row isheet-tools">
                 <button className="btn" onClick={() => setPicking({ kind: "item", item: editing })}><Icon name="image" size={16} /> Change photo here</button>
@@ -1232,7 +1232,7 @@ export default function Board({
               )}
               <div className="row" style={{ flexWrap: "nowrap" }}>
                 {editing.cover && <Link href={editing.cover.href} className="btn dark" style={{ flex: 1 }}>{editing.cover.kind === "video" ? "Watch the video" : "View the post"}</Link>}
-                {editing.activityId && <Link href={`/activity/${editing.activityId}`} className={`btn ${editing.cover ? "" : "dark"}`} style={{ flex: 1 }}>Open the idea</Link>}
+                {editing.activityId && <Link prefetch={false} href={`/activity/${editing.activityId}`} className={`btn ${editing.cover ? "" : "dark"}`} style={{ flex: 1 }}>Open the idea</Link>}
                 {!openHref(editing) && !done(editing.state) && <button className="btn primary" style={{ flex: 1 }} onClick={() => { setReflecting(editing); setEditing(null); }}>I tried it</button>}
               </div>
               {!done(editing.state) && (

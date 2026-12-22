@@ -8,7 +8,7 @@ export default function CareerCard({ c, reason, progress }: { c: Career; reason?
   const route = ROUTES.find((r) => r.id === c.route)!;
   const photo = careerPhoto(c.id, 480, 0.5);
   return (
-    <Link href={`/careers/${c.id}`} className="ccard">
+    <Link prefetch={false} href={`/careers/${c.id}`} className="ccard">
       <div className="ccard-top" style={{ background: field.gradient }}>
         {photo && <img src={photo} alt="" loading="lazy" />}
         <span className="ccard-route">{route.short}</span>

@@ -54,7 +54,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
   after(() => warmSitePhotos());
   const places: EatCard[] = list.filter((e) => !isMainstreamEatery(e)).map((e) => ({
     id: e.id, name: e.name, kind: e.kind, cuisine: e.cuisine, area: e.area, address: e.address, lat: e.lat, lng: e.lng,
-    website: e.website, hours: e.hours, chain: e.chain, diet: e.diet, patio: e.patio, photo: cuisinePhoto(e.cuisine),
+    website: e.website, hours: e.hours, chain: e.chain, diet: e.diet, patio: e.patio,
     ...(e.website && photos.has(e.id) ? { sitePhoto: photos.get(e.id), siteLabel: siteLabel(e.website) } : {}),
   }));
   // Chains are left out (Brenden: show new places, not ones people already know). Unusual
@@ -71,7 +71,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
       <Nav admin={u?.role === "admin"} name={u?.name} guest={!u} />
       <StoryRow current="/food" />
       {tabs}
-      <FoodGuide city={city} places={places} saved={saved} tried={tried} cuisines={cuisines} />
+      <FoodGuide photos={Object.fromEntries([...counts.keys()].map((c) => [c, cuisinePhoto(c)]))} city={city} places={places} saved={saved} tried={tried} cuisines={cuisines} />
     </main>
   );
 }

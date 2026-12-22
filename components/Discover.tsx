@@ -73,7 +73,7 @@ export default function Discover({ recs, q, cat, events = [], accounts = [], cit
           <h2 className="section-title" style={{ margin: "6px 4px 10px" }}>Events</h2>
           <div className="shelf">
             {events.map((e) => (
-              <Link key={e.id} href={`/events/${e.id}`} className="shelf-card">
+              <Link prefetch={false} key={e.id} href={`/events/${e.id}`} className="shelf-card">
                 <img src={e.photo} alt="" loading="lazy" referrerPolicy="no-referrer" />
                 <div className="pin-title">{e.title}</div>
                 <div className="pin-why">{[e.when, e.venue].filter(Boolean).join(" · ")}</div>
@@ -87,7 +87,7 @@ export default function Discover({ recs, q, cat, events = [], accounts = [], cit
           <h2 className="section-title" style={{ margin: "6px 4px 10px" }}>Accounts</h2>
           <div className="accounts-shelf">
             {accounts.map((a) => (
-              <Link key={a.id} href={`/u/${a.username}`} className="account-card">
+              <Link prefetch={false} key={a.id} href={`/u/${a.username}`} className="account-card">
                 <Avatar p={a} size={64} />
                 <b className="ellipsis">{a.username}</b>
                 <span className="muted small ellipsis">{a.accountType === "business" ? "Business" : a.name}</span>
@@ -114,7 +114,7 @@ export default function Discover({ recs, q, cat, events = [], accounts = [], cit
           {top.length > 0 ? (
             <div className="place-row">
               {top.map((t) => (
-                <Link key={t.id} href={`/activity/${t.id}#ratings`} className="place-chip">
+                <Link prefetch={false} key={t.id} href={`/activity/${t.id}#ratings`} className="place-chip">
                   {t.photo ? <img src={t.photo} alt="" loading="lazy" /> : <span className="chip-fallback" />}
                   <span>
                     <b className="ellipsis">{t.title}</b>
@@ -132,7 +132,7 @@ export default function Discover({ recs, q, cat, events = [], accounts = [], cit
           <h2 className="section-title" style={{ margin: "6px 4px 10px" }}>Places</h2>
           <div className="place-row">
             {(allRows ? rows : rows.slice(0, 8)).map(({ activity: a, reasons }) => (
-              <Link key={a.id} href={`/activity/${a.id}`} className="place-chip">
+              <Link prefetch={false} key={a.id} href={`/activity/${a.id}`} className="place-chip">
                 {a.media.url ? <img src={a.media.url} alt="" loading="lazy" /> : <span className="chip-fallback" />}
                 <span>
                   <b className="ellipsis">{a.title}</b>

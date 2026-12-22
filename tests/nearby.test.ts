@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { freshDB } from "./helpers";
 import { allPublished } from "@/lib/services";
-import { mapData } from "@/lib/social";
+import { mapPlaces } from "@/lib/services";
 import { GUEST_ID } from "@/lib/session";
 import { placesFor } from "@/lib/related";
 import { hasKinds, matchPlaces } from "@/lib/nearby";
@@ -65,7 +65,7 @@ describe("places for an idea, on our own map", () => {
   });
 
   it("everything suggested can be shown on our map", async () => {
-    const pins = new Set((await mapData(GUEST_ID, "london")).places.map((p) => p.id));
+    const pins = new Set((await mapPlaces("london")).map((p) => p.id));
     for (const key of ["chess", "knitting", "guitar", "curling", "pottery-wheel-throwing", "vinyl-records"]) {
       for (const p of find("london", key)!.places) expect(pins.has(p.id), `${key} ${p.id}`).toBe(true);
     }
