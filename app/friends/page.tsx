@@ -4,6 +4,7 @@ import Avatar from "@/components/Avatar";
 import { NewBoard, NewPlan } from "@/components/FriendsActions";
 import { requirePageUser } from "@/lib/session";
 import { listFriends, listMyPlans, listSharedBoards } from "@/lib/friends";
+import { cityToday } from "@/lib/dates";
 import type { Media } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +16,7 @@ const fmt = (d?: string) => (d ? new Date(d + "T12:00:00").toLocaleDateString(un
 export default async function Page() {
   const u = await requirePageUser();
   const [plans, boards, friends] = await Promise.all([listMyPlans(u.id), listSharedBoards(u.id), listFriends(u.id)]);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = cityToday();
   const upcoming = plans.plans.filter((p) => !p.planDate || p.planDate >= today);
   const past = plans.plans.filter((p) => p.planDate && p.planDate < today);
   return (

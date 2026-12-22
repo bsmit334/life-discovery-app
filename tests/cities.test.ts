@@ -37,7 +37,7 @@ describe("cities: London and Toronto", () => {
   });
 
   it("each city's listings, feed and map only show that city (plus shared guides)", async () => {
-    const u = await signup({ email: "c@test.dev", name: "C", password: "password1" });
+    const u = await signup({ email: "c@test.dev", name: "C", password: "test-pass-1" });
     const tor = await allPublished("toronto");
     const ldn = await allPublished("london");
     // Chain eateries are seeded but kept out of discovery.
@@ -54,7 +54,7 @@ describe("cities: London and Toronto", () => {
   }, 30_000); // loads ~10,000 listings for two cities; slow under a full parallel run
 
   it("events posted while browsing Toronto stay in Toronto", async () => {
-    const u = await signup({ email: "e@test.dev", name: "E", password: "password1" });
+    const u = await signup({ email: "e@test.dev", name: "E", password: "test-pass-1" });
     const day = new Date(Date.now() + 5 * 86400e3).toISOString().slice(0, 10);
     const e = await createEvent(u.id, { title: "Queen West gallery crawl", venue: "Queen St W", startsOn: day }, "toronto");
     expect(e.id.startsWith("tor_")).toBe(true);

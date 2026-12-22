@@ -46,7 +46,7 @@ export default function SitePhotosPanel({ initial }: { initial: Data | null }) {
     <div className="panel stack">
       <h2>Website photos</h2>
       <p className="muted small" style={{ margin: 0 }}>
-        Real places with a website show that site&apos;s own link-preview photo, credited and linked back. Hide one when a business asks, or when it&apos;s a poor fit; the place goes back to its usual photo.
+        Real places with a website show that site&apos;s own link-preview photo, credited and linked back. Hide one when a business asks, or when it&apos;s a poor fit; the place goes back to its usual photo. To hide all of them at once, use the switch in the Revenue section above.
       </p>
       <div className="row" style={{ alignItems: "center" }}>
         <button className="btn primary sm" onClick={refreshAll} disabled={busy}>{busy ? "Checking websites…" : data.left ? `Check ${data.left} more websites` : "Check websites again"}</button>

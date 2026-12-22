@@ -1,7 +1,8 @@
-// Interacting with friends: word reactions (no counts shown, no emoji), comments on posts, and tagging
+// Interacting with friends: word reactions (no counts shown, no emoji), and tagging
 // friends in posts. Every action checks the viewer may see the thing, and blocked pairs can't interact.
 import { db, newId, now } from "./db";
 import { AppError, missingTable, notSwitchedOn } from "./errors";
+import { reportUser } from "./blocks";
 import { planOwnerFor } from "./going";
 import { notify } from "./notifications";
 import { toProfile } from "./repo";
@@ -86,58 +87,11 @@ export async function myReactions(userId: string, kind: ReactionTarget, ids: str
   }
 }
 
-// ---------- comments on posts ----------
-
-export interface Comment { id: string; text: string; createdAt: string; author: Profile; canDelete: boolean }
-
-export async function listComments(postId: string, viewerId: string): Promise<{ available: boolean; comments: Comment[] }> {
-  const post = await getPost(postId, viewerId);
-  if (!post) throw new AppError(404, "Post not found.");
-  try {
-    const rows = await (await db()).query(
-      `select c.id as c_id, c.text as c_text, c.created_at as c_at, c.user_id as c_user, u.*
-         from post_comments c join users u on u.id = c.user_id
-        where c.post_id = $1 and c.status = 'published'
-          and not exists (select 1 from user_blocks bk where (bk.blocker_id = $2 and bk.blocked_id = c.user_id) or (bk.blocker_id = c.user_id and bk.blocked_id = $2))
-        order by c.created_at limit 300`,
-      [postId, viewerId],
-    );
-    return {
-      available: true,
-      comments: rows.map((r) => ({ id: r.c_id, text: r.c_text, createdAt: new Date(r.c_at).toISOString(), author: toProfile(r), canDelete: r.c_user === viewerId || post.userId === viewerId })),
-    };
-  } catch (e) {
-    if (missingTable(e)) return { available: false, comments: [] };
-    throw e;
-  }
-}
-
-export async function addComment(userId: string, postId: string, text: unknown) {
-  const body = typeof text === "string" ? text.trim().slice(0, 500) : "";
-  if (!body) throw new AppError(400, "Write something first.");
-  const post = await getPost(postId, userId);
-  if (!post || post.status !== "published") throw new AppError(404, "Post not found.");
-  await guard(async () => {
-    const d = await db();
-    const [{ n }] = await d.query("select count(*)::int as n from post_comments where user_id = $1 and created_at > now() - interval '1 hour'", [userId]);
-    if (n >= 60) throw new AppError(429, "That's a lot of comments. Take a break and try again soon.");
-    await d.query("insert into post_comments (id, post_id, user_id, text, created_at) values ($1,$2,$3,$4,$5)", [newId("cmt"), postId, userId, body, now()]);
-  });
-  if (post.userId !== userId) {
-    const who = await nameOf(userId);
-    await notify(post.userId, { kind: "comment", title: `${who} commented on your post`, body: `${who}: ${body.slice(0, 140)}`, url: `/p/${postId}` });
-  }
-  return listComments(postId, userId);
-}
-
-export async function deleteComment(userId: string, commentId: string) {
-  await guard(async () => {
-    const rows = await (await db()).query(
-      `delete from post_comments c using posts p where c.id = $1 and p.id = c.post_id and (c.user_id = $2 or p.user_id = $2) returning c.id`,
-      [commentId, userId],
-    );
-    if (!rows.length) throw new AppError(404, "Not found.");
-  });
+/** Report a story you can see. Curators get its address, so it can be checked after it expires. */
+export async function reportStory(userId: string, storyId: string) {
+  if (!(await storyOwnerFor(userId, storyId))) throw new AppError(404, "Not found.");
+  const [s] = await (await db()).query("select s.media_url, s.caption, u.username from stories s join users u on u.id = s.user_id where s.id = $1", [storyId]);
+  return reportUser(userId, s.username, { kind: "unsafe", reason: `Story: ${s.media_url}${s.caption ? ` "${s.caption}"` : ""}` });
 }
 
 // ---------- tagging friends in posts ----------
@@ -214,10 +168,11 @@ export async function exportInteractions(userId: string) {
     const d = await db();
     const [reactions, comments, stories] = await Promise.all([
       d.query("select target_kind, target_id, reaction, created_at from reactions where user_id = $1", [userId]),
-      d.query("select post_id, text, created_at from post_comments where user_id = $1", [userId]),
+      d.query("select post_id, text, status, created_at from post_comments where user_id = $1", [userId]),
       d.query("select id, media_url, caption, audience, created_at, expires_at from stories where user_id = $1", [userId]),
     ]);
-    return { reactions, comments, stories };
+    const refusedByWordCheck = await d.query("select place, text, created_at from moderation_strikes where user_id = $1", [userId]).catch(() => []);
+    return { reactions, comments, stories, refusedByWordCheck };
   } catch (e) {
     if (missingTable(e)) return { reactions: [], comments: [], stories: [] };
     throw e;

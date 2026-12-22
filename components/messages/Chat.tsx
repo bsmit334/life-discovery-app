@@ -113,7 +113,7 @@ export default function Chat({ initial }: { initial: Thread }) {
         <Link href="/messages" className="icon-btn" aria-label="Back to messages"><Icon name="back" size={22} /></Link>
         <Link href={`/u/${name}`} className="row" style={{ flex: 1, minWidth: 0, flexWrap: "nowrap", gap: 10 }}>
           <Avatar p={t.other} size={36} />
-          <span style={{ minWidth: 0 }}><b className="ellipsis">{t.other.name || name}</b><span className="muted small ellipsis">{name}</span></span>
+          <span style={{ minWidth: 0 }}><h1 className="ellipsis">{t.other.name || name}</h1><span className="muted small ellipsis">{name}</span></span>
         </Link>
         <button className="icon-btn" onClick={() => setMenu(true)} aria-label="Chat options"><Icon name="dots" size={22} /></button>
       </header>
@@ -230,7 +230,7 @@ export default function Chat({ initial }: { initial: Thread }) {
           </div>
         </div>
       )}
-      {toast && <div className="toast">{toast}</div>}
+      {toast && <div className="toast" role="status">{toast}</div>}
     </div>
   );
 }

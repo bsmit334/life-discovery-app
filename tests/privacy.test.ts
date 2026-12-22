@@ -9,8 +9,8 @@ import {
 describe("board privacy and authorization", () => {
   beforeEach(freshDB);
   const two = async () => [
-    await signup({ email: "alice@test.dev", name: "Alice", password: "password1" }),
-    await signup({ email: "bob@test.dev", name: "Bob", password: "password1" }),
+    await signup({ email: "alice@test.dev", name: "Alice", password: "test-pass-1" }),
+    await signup({ email: "bob@test.dev", name: "Bob", password: "test-pass-1" }),
   ];
 
   it("users only ever see their own board", async () => {
@@ -64,7 +64,7 @@ describe("board privacy and authorization", () => {
   it("sessions: wrong password fails, valid token resolves, garbage token doesn't", async () => {
     await two();
     await expect(login("alice@test.dev", "wrong-pass")).rejects.toThrow(/incorrect/);
-    const { token } = await login("alice@test.dev", "password1");
+    const { token } = await login("alice@test.dev", "test-pass-1");
     expect((await userFromSession(token))?.email).toBe("alice@test.dev");
     expect(await userFromSession("nope")).toBeNull();
   });

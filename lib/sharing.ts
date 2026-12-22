@@ -2,6 +2,7 @@
 // are up to. Life Boards are private unless you choose otherwise. A shared board shows titles and
 // photos only: never notes, goals, your Journey or anything you wrote.
 import { db } from "./db";
+import { previewPhotosOn } from "./cityEvents";
 import { AppError, missingTable, notSwitchedOn } from "./errors";
 import { cityToday, mutualSql, notBlockedSql, nightLabel } from "./going";
 import { toActivity, toProfile } from "./repo";
@@ -84,7 +85,7 @@ export async function boardItemOwnerFor(viewerId: string, itemId: string): Promi
 
 export type FeedItem =
   | { kind: "post"; at: string; user: Profile; post: PostView }
-  | { kind: "going"; at: string; user: Profile; title: string; href: string; night: string; nightText: string; activity?: Activity; image?: string; planId?: string }
+  | { kind: "going"; at: string; user: Profile; title: string; href: string; night: string; nightText: string; activity?: Activity; image?: string; planId?: string; event?: { cost: string; time: string; where: string } }
   | { kind: "board"; at: string; user: Profile; title: string; href: string; state: BoardState; activity: Activity; itemId: string };
 
 const personFrom = (r: Record<string, any>) =>
@@ -93,18 +94,27 @@ const USER_COLS = "u.id as u_id, u.username as u_username, u.name as u_name, u.a
 const iso = (v: unknown) => new Date(v as string).toISOString();
 const dateStr = (v: unknown) => (v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10));
 
-/** What people you follow are up to: new posts, nights out they've shared with you, and board saves (if their board is shared with you). */
-export async function followingFeed(viewerId: string, limit = 60): Promise<{ available: boolean; following: number; items: FeedItem[] }> {
+/** An extra SQL condition whose own parameters start at $`from`. */
+export type FeedWhere = (from: number) => { sql: string; params: unknown[] };
+const ANY: FeedWhere = () => ({ sql: "true", params: [] });
+
+/** What people you follow (or only friends: you follow each other) are up to: new posts, nights out they've shared with you, and board saves (if their board is shared with you). */
+export async function followingFeed(
+  viewerId: string, limit = 60, opts: { friendsOnly?: boolean; post?: FeedWhere; activity?: FeedWhere; event?: FeedWhere } = {},
+): Promise<{ available: boolean; following: number; items: FeedItem[] }> {
   const d = await db();
-  const [{ n: following }] = await d.query("select count(*)::int as n from follows where follower_id = $1", [viewerId]);
+  const who = (owner: string) => (opts.friendsOnly ? mutualSql("$1", owner) : "true");
+  const [post, activity, event] = [opts.post ?? ANY, opts.activity ?? ANY, opts.event ?? ANY].map((w) => w(3));
+  const [{ n: following }] = await d.query(`select count(*)::int as n from follows f where f.follower_id = $1 and ${who("f.followee_id")}`, [viewerId]);
   const since = new Date(Date.now() - 30 * 86400000).toISOString();
   const today = cityToday();
   const posts = (await d.query(
     `${POST_VIEW_SQL}
       join follows f on f.follower_id = $1 and f.followee_id = p.user_id
      where p.status = 'published' and not p.archived and p.created_at >= $2 and ${notBlockedSql("$1", "p.user_id")}
+       and ${who("p.user_id")} and ${post.sql}
      order by p.created_at desc limit 40`,
-    [viewerId, since],
+    [viewerId, since, ...post.params],
   )).map(toView);
   const items: FeedItem[] = posts.map((p) => ({ kind: "post", at: p.createdAt, user: p.author, post: p }));
   try {
@@ -114,33 +124,37 @@ export async function followingFeed(viewerId: string, limit = 60): Promise<{ ava
          join users u on u.id = np.user_id join activities a on a.id = np.activity_id and a.status = 'published'
         where np.night >= $2 and np.visibility <> 'private' and ${notBlockedSql("$1", "np.user_id")}
           and (np.visibility = 'public' or ${mutualSql("$1", "np.user_id")})
+          and ${who("np.user_id")} and ${activity.sql}
         order by np.created_at desc limit 40`,
-      [viewerId, today],
+      [viewerId, today, ...activity.params],
     );
     for (const r of plans) {
       const a = toActivity(r);
       items.push({ kind: "going", at: iso(r.np_at), user: personFrom(r), title: a.title, href: `/activity/${a.id}`, night: dateStr(r.np_night), nightText: nightLabel(dateStr(r.np_night), today), activity: a, planId: r.np_id });
     }
+    const previews = await previewPhotosOn();
     const evs = await d.query(
-      `select e.id as e_id, e.title as e_title, e.starts_on, e.image_url, r.created_at as r_at, ${USER_COLS}
+      `select e.id as e_id, e.title as e_title, e.starts_on, e.time_text, e.venue, e.price_text, e.image_url, e.image_credit, r.created_at as r_at, ${USER_COLS}
          from city_event_rsvps r join follows f on f.follower_id = $1 and f.followee_id = r.user_id
          join users u on u.id = r.user_id join city_events e on e.id = r.event_id and e.status = 'published'
         where r.state = 'going' and coalesce(e.ends_on, e.starts_on) >= $2 and r.visibility <> 'private' and ${notBlockedSql("$1", "r.user_id")}
           and (r.visibility = 'public' or ${mutualSql("$1", "r.user_id")})
+          and ${who("r.user_id")} and ${event.sql}
         order by r.created_at desc limit 40`,
-      [viewerId, today],
+      [viewerId, today, ...event.params],
     );
     for (const r of evs) {
       const night = dateStr(r.starts_on) < today ? today : dateStr(r.starts_on);
-      items.push({ kind: "going", at: iso(r.r_at), user: personFrom(r), title: r.e_title, href: `/events/${r.e_id}`, night, nightText: nightLabel(night, today), image: r.image_url ?? undefined });
+      items.push({ kind: "going", at: iso(r.r_at), user: personFrom(r), title: r.e_title, href: `/events/${r.e_id}`, night, nightText: nightLabel(night, today), image: r.image_credit && !previews ? undefined : r.image_url ?? undefined, event: { cost: r.price_text, time: r.time_text, where: r.venue } });
     }
     const saves = await d.query(
       `select a.*, b.id as b_id, b.state as b_state, b.updated_at as b_at, ${USER_COLS}
          from board_items b join follows f on f.follower_id = $1 and f.followee_id = b.user_id
          join users u on u.id = b.user_id join activities a on a.id = b.activity_id and a.status = 'published'
         where b.updated_at >= $2 and ${boardVisibleSql("u.id", "u.board_visibility")}
+          and ${who("b.user_id")} and ${activity.sql}
         order by b.updated_at desc limit 40`,
-      [viewerId, since],
+      [viewerId, since, ...activity.params],
     );
     for (const r of saves) {
       const a = toActivity(r);

@@ -24,7 +24,7 @@ export default async function Page() {
   const bigTrips: BigTripCard[] = BIG_TRIPS.filter((t) => byId.has(t.id)).map((t) => ({
     id: t.id, title: t.title, place: t.place, summary: t.summary, photo: byId.get(t.id)!.media.url ?? "", days: t.days, budget: t.budget, bestTime: t.bestTime, flight: t.flight,
   }));
-  const plans = board.filter((b) => b.planDate).map((b) => ({ ...b, photo: b.activityId ? byId.get(b.activityId)?.media.url : undefined }));
+  const plans = board.filter((b) => b.planDate && b.activityId && (tripMeta(b.activityId) || byId.get(b.activityId)?.category === "travel")).map((b) => ({ ...b, photo: b.activityId ? byId.get(b.activityId)?.media.url : undefined }));
   return (
     <main className="page">
       <Nav admin={u?.role === "admin"} name={u?.name} guest={!u} />

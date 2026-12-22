@@ -373,12 +373,17 @@ export async function setBlock(me: string, username: string, block: boolean) {
 export async function reportMessage(me: string, messageId: string, reason: unknown) {
   await guard(async () => {
     const d = await db();
-    const [m] = await d.query("select m.sender_id, c.user_a, c.user_b from messages m join conversations c on c.id = m.conversation_id where m.id = $1", [messageId]);
+    const [m] = await d.query("select m.sender_id, m.body, m.share, c.user_a, c.user_b from messages m join conversations c on c.id = m.conversation_id where m.id = $1", [messageId]);
     if (!m || (m.user_a !== me && m.user_b !== me) || m.sender_id === me) throw new AppError(404, "Message not found.");
     await d.query(
       "insert into message_reports (id, message_id, reporter_id, reason, created_at) values ($1,$2,$3,$4,$5) on conflict (message_id, reporter_id) do nothing",
       [newId("mrp"), messageId, me, clean(reason).slice(0, 500), now()],
     );
+    // Keep what it said, so unsending it afterwards doesn't erase the evidence.
+    const share = typeof m.share === "string" ? JSON.parse(m.share) : m.share;
+    await d.query("update message_reports set snapshot = coalesce(snapshot, $3) where message_id = $1 and reporter_id = $2", [
+      messageId, me, m.body || (share ? `Shared: ${share.title}` : ""),
+    ]).catch(() => {});
   });
 }
 
@@ -414,12 +419,12 @@ export async function adminMessageReports(adminId: string): Promise<MessageRepor
   await requireAdmin(d, adminId);
   try {
     const rows = await d.query(
-      `select r.id, r.reason, r.created_at, m.id as message_id, m.body, m.share, s.username as sender, p.username as reporter
+      `select r.*, m.id as message_id, m.body, m.share, s.username as sender, p.username as reporter
          from message_reports r join messages m on m.id = r.message_id join users s on s.id = m.sender_id join users p on p.id = r.reporter_id
         where r.status = 'open' order by r.created_at limit 200`,
     );
     return rows.map((r) => ({
-      id: r.id, messageId: r.message_id, reason: r.reason, body: r.body, share: r.share ? (typeof r.share === "string" ? JSON.parse(r.share) : r.share) : undefined,
+      id: r.id, messageId: r.message_id, reason: r.reason, body: r.body || r.snapshot || "", share: r.share ? (typeof r.share === "string" ? JSON.parse(r.share) : r.share) : undefined,
       sender: r.sender, reporter: r.reporter, createdAt: iso(r.created_at)!,
     }));
   } catch (e) {

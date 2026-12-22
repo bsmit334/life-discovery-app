@@ -44,7 +44,7 @@ export default async function Page() {
         <div className="creator-grid">
           {FEATURES.map((f) => (
             <div key={f.t} className="panel">
-              <h3>{f.t}</h3>
+              <h2>{f.t}</h2>
               <p className="muted small">{f.d}</p>
             </div>
           ))}

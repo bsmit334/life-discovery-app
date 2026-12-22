@@ -11,11 +11,12 @@ import CardComposer from "./board/CardComposer";
 import { CardFace, CoverLayout, ScrapbookLayout, VisionLayout, type Piece } from "./board/Looks";
 import { CollageLayout } from "./board/Collage";
 import PlanIt, { niceDay } from "./board/PlanIt";
+import { boardVars, themeVars } from "./board/vars";
 import { TileMedia, photoOf, themeLabel, openHref, fmtDate, countdown, daysUntil, tilt, type Item } from "./board/media";
 import type { JourneyPhoto } from "@/lib/journey";
 import { BOARD_STATES, BOARD_STATE_LABELS, CATEGORY_LABELS, type BoardItem, type BoardState, type Reflection } from "@/lib/types";
 import {
-  BOARD_FONTS, BOARD_LAYOUTS, MAX_SECTION_DEPTH, BOARD_SHAPES, OVERLAP_LEVELS, isCollageLayout, type ShapeId, type OverlapLevel, BOARD_LOOKS, BOARD_THEMES, REELS_KEY, SECTION_PRESETS, TILE_SIZES, sectionKey, TILE_SIZE_LABELS, arrange, weave, autoSize, cleanStyle, isDark,
+  BOARD_FONTS, BOARD_LAYOUTS, MAX_SECTION_DEPTH, BOARD_SHAPES, OVERLAP_LEVELS, isCollageLayout, type ShapeId, type OverlapLevel, BOARD_LOOKS, BOARD_THEMES, REELS_KEY, SECTION_PRESETS, TILE_SIZES, sectionKey, TILE_SIZE_LABELS, arrange, weave, autoSize, cleanStyle,
   type BoardCard, type BoardFontId, type BoardLayoutId, type BoardLookId, type BoardSection, type BoardStyle, type BoardThemeId, type TileSize,
 } from "@/lib/boardTheme";
 
@@ -33,32 +34,6 @@ export interface OtherBoard {
 const SECTION_BG = ["#fbf5e5", "#ffffff", "#f3ede2", "#e7eedf", "#eef4dc", "#fde8e1", "#e3eefa", "#f1ecfa", "#164a3a", "#2b2724", "#121212", "#3b2f5a"];
 const VIS_LABEL: Record<OtherBoard["visibility"], string> = { private: "Only you", friends: "Friends can see this", public: "Anyone on Lively can see this" };
 type Picking = { kind: "item"; item: Item } | { kind: "cover" } | { kind: "draft" } | { kind: "bg" } | { kind: "section" } | null;
-
-function themeVars(id: BoardThemeId): CSSProperties {
-  const t = BOARD_THEMES[id];
-  return { "--b-bg": t.bg, "--b-ink": t.ink, "--b-sub": t.sub, "--b-accent": t.accent, "--b-card": t.card } as CSSProperties;
-}
-
-/** The theme, then your own colour, photo and font on top. */
-export function boardVars(s: BoardStyle): { vars: CSSProperties; dark: boolean } {
-  const vars = { ...themeVars(s.theme), "--b-font": BOARD_FONTS[s.font].family } as Record<string, string>;
-  let dark: boolean = BOARD_THEMES[s.theme].dark;
-  if (s.bgColor) {
-    dark = isDark(s.bgColor);
-    vars["--b-bg"] = s.bgColor;
-    vars["--b-ink"] = dark ? "#ffffff" : "#14211b";
-    vars["--b-sub"] = dark ? "rgba(255,255,255,.72)" : "rgba(20,33,27,.66)";
-    vars["--b-card"] = dark ? "rgba(255,255,255,.1)" : "#ffffff";
-    vars["--b-accent"] = dark ? "#c5dc58" : "#164a3a";
-  }
-  if (s.bgPhoto) {
-    vars.backgroundImage = `linear-gradient(color-mix(in srgb, var(--b-bg) 72%, transparent), color-mix(in srgb, var(--b-bg) 82%, transparent)), url("${s.bgPhoto.replace(/["\\\n]/g, "")}")`;
-    vars.backgroundSize = "cover";
-    vars.backgroundPosition = "center";
-    vars.backgroundAttachment = "fixed";
-  }
-  return { vars: vars as CSSProperties, dark };
-}
 
 function Stamp({ date, small }: { date: string; small?: boolean }) {
   return (
@@ -543,7 +518,7 @@ export default function Board({
           {scoped.length > 0 && (
             <div className="bhero-progress" aria-label={`${pct}% tried`}>
               <div><i style={{ width: `${Math.max(pct, 3)}%` }} /></div>
-              <span>{triedCount ? `You've tried ${triedCount} of ${scoped.length}` : "Your first one is waiting"}</span>
+              <span>{triedCount ? `${triedCount} of ${scoped.length} tried` : "Your first one is waiting"}</span>
             </div>
           )}
           <div className="bhero-actions">
@@ -560,7 +535,7 @@ export default function Board({
                 <button className="btn glass" onClick={() => setCustomizing(true)}><Icon name="brush" size={16} /> Customize</button>
               </>
             ) : null}
-            {collection !== REELS_KEY && <button className="btn glass" onClick={() => setComposing("new")}><Icon name="spark" size={16} /> Words, photos, shapes</button>}
+            {collection !== REELS_KEY && <button className="btn glass" onClick={() => setComposing("new")}><Icon name="image" size={16} /> Words and photos</button>}
             {tab === "board" && scoped.length > 1 && view.layout !== "reels" && (
               <button className={`btn glass ${arranging ? "on" : ""}`} onClick={() => setArranging(!arranging)}><Icon name="move" size={16} /> {arranging ? "Done" : "Arrange"}</button>
             )}
@@ -599,7 +574,6 @@ export default function Board({
       {/* ---------- board ---------- */}
       {tab === "board" && (
         <>
-          {share && !board && items.length > 0 && !arranging && !collection && share}
           {didYouGo.length > 0 && !arranging && (
             <section className="didyougo">
               <h2 className="bh2">How did it go?</h2>
@@ -805,6 +779,8 @@ export default function Board({
               {(() => { let n = 0; return pieces.map((p) => (p.kind === "item" ? tile(p.item, n++) : cardTile(p.card))); })()}
             </div>
           )}
+          {/* Sharing comes after the board itself, so your photos are the first thing you see. */}
+          {share && !board && items.length > 0 && !arranging && !collection && share}
         </>
       )}
 
@@ -1008,7 +984,7 @@ export default function Board({
                 })}
               </div>
               {done(editing.state) && (
-                <label className="row small" style={{ gap: 8 }}>
+                <label className="tick">
                   <input type="checkbox" checked={editing.state === "ongoing"} onChange={(e) => patch(editing.id, { state: e.target.checked ? "ongoing" : "tried" })} />
                   I'm still doing this (ongoing)
                 </label>

@@ -7,8 +7,8 @@ import { cleanStyle, weave } from "@/lib/boardTheme";
 import { addEditor, boardsForViewer, createBoard, deleteBoard, inviteOptions, listBoards, othersOnBoard, removeEditor, updateBoard } from "@/lib/boards";
 
 const two = async () => {
-  const a = await signup({ email: "lb1@test.dev", name: "Ann", password: "password1" });
-  const b = await signup({ email: "lb2@test.dev", name: "Bo", password: "password1" });
+  const a = await signup({ email: "lb1@test.dev", name: "Ann", password: "test-pass-1" });
+  const b = await signup({ email: "lb2@test.dev", name: "Bo", password: "test-pass-1" });
   return { a, b } as Record<"a" | "b", { id: string; username: string }>;
 };
 const someIdeas = async (n: number) => (await (await db()).query("select id from activities where status = 'published' order by id limit $1", [n])).map((r) => r.id as string);
@@ -108,7 +108,7 @@ describe("boards you make together", () => {
 
   it("lets invited friends add their own saves and change the look, but not rename, share or delete", async () => {
     const { a, b } = await two();
-    const c = await signup({ email: "lb3@test.dev", name: "Cy", password: "password1" }) as unknown as { id: string; username: string };
+    const c = await signup({ email: "lb3@test.dev", name: "Cy", password: "test-pass-1" }) as unknown as { id: string; username: string };
     const ideas = await someIdeas(3);
     const aItem = await saveToBoard(a.id, ideas[0]);
     const bItem = await saveToBoard(b.id, ideas[1]);

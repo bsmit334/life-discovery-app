@@ -47,13 +47,15 @@ async function cardFor(kind: string, id: string): Promise<Card | null> {
   if (kind === "event") {
     const e = await getEvent(id, "guest");
     if (!e) return null;
-    const photo = eventPhoto(e, await allPublished(id.startsWith("tor_") ? "toronto" : "london"));
+    // The card can't show a photo credit, so photos that need one are left out.
+    const places = (await allPublished(id.startsWith("tor_") ? "toronto" : "london")).map((a) => ({ ...a, media: { ...a.media, url: photoOf(a), site: undefined } }));
+    const photo = eventPhoto({ ...e, imageUrl: e.imageCredit ? undefined : e.imageUrl }, places);
     return { kicker: e.partner ? "LIVELY PARTNER" : e.hosted ? "HOSTED BY LIVELY" : "WHAT'S ON", title: e.title, sub: [dateLabel(e.startsOn, e.endsOn), e.venue].filter(Boolean).join(" · "), photos: [photo.src], cta: "Who's going? See on Lively" };
   }
   if (kind === "activity") {
     const a = await getActivity(id);
     if (!a) return null;
-    const img = a.media.mapTile ? undefined : photoOf(a.media);
+    const img = photoOf(a);
     return { kicker: "TRY THIS", title: a.title, sub: [a.costText, a.address].filter(Boolean).join(" · ") || a.summary.slice(0, 90), photos: img ? [img] : [], cta: "Find your next first" };
   }
   if (kind === "g") {

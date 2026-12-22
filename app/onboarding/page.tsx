@@ -1,15 +1,17 @@
-import PreferencesForm from "@/components/PreferencesForm";
+import { redirect } from "next/navigation";
+import QuickStart from "@/components/QuickStart";
 import { requirePageUser } from "@/lib/session";
 import { getPreferences } from "@/lib/services";
+import { currentCityId } from "@/lib/city";
 
-export default async function Page() {
+export const dynamic = "force-dynamic";
+
+export default async function Page({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
   const u = await requirePageUser({ allowUnonboarded: true });
-  return (
-    <main style={{ padding: "28px 16px 40px" }}>
-      <div className="narrow">
-        <p className="muted small center" style={{ marginBottom: 6 }}>Welcome, {u.name}. Three quick questions, all optional.</p>
-        <PreferencesForm initial={await getPreferences(u.id)} mode="onboarding" />
-      </div>
-    </main>
-  );
+  const { next } = await searchParams;
+  // Where they were headed when they signed up (only pages on this site).
+  const back = typeof next === "string" && /^\/(?![/\\])/.test(next) ? next : null;
+  const prefs = await getPreferences(u.id);
+  if (prefs.onboarded) redirect(back ?? "/board");
+  return <QuickStart name={u.name} initial={{ interests: prefs.interests, budget: prefs.budget }} city={await currentCityId()} next={back} />;
 }

@@ -22,7 +22,7 @@ function Cards({ items }: { items: Card[] }) {
           <span className="trip-photo" style={{ backgroundImage: `url(${c.photo})` }} />
           <span className="trip-body">
             <span className="muted small">{c.skill ? "New skill · " : ""}Startup {c.startup}</span>
-            <h3>{c.title}</h3>
+            <h2>{c.title}</h2>
             <p className="small clamp2">{c.summary}</p>
             <span className="small hs-earn">{c.earn}</span>
           </span>
@@ -103,7 +103,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ g
             <div key={k} className="hs-rule">
               <b>{RULES[k].title}</b>
               <p className="small">{RULES[k].text}</p>
-              <a className="link small" href={outHref(RULES[k].link.url, { src: "hustle" })} target="_blank" rel={outRel(RULES[k].link.url)}>{RULES[k].link.label} ↗</a>
+              <a className="link small" href={outHref(RULES[k].link.url, { src: "hustle" })} target="_blank" rel={outRel(RULES[k].link.url)}>{RULES[k].link.label} ↗︎</a>
             </div>
           ))}
         </div>
@@ -121,7 +121,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ g
           ))}
         </div>
         <div className="row" style={{ gap: 14, flexWrap: "wrap" }}>
-          {SCAM_LINKS.map((l) => <a key={l.url} className="link small" href={outHref(l.url, { src: "hustle" })} target="_blank" rel={outRel(l.url)}>{l.label} ↗</a>)}
+          {SCAM_LINKS.map((l) => <a key={l.url} className="link small" href={outHref(l.url, { src: "hustle" })} target="_blank" rel={outRel(l.url)}>{l.label} ↗︎</a>)}
         </div>
       </section>
 
@@ -131,7 +131,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ g
           <ul className="hs-spots">
             {x.spots.map((s) => (
               <li key={s.name}>
-                <a href={outHref(s.url, { src: "hustle" })} target="_blank" rel={outRel(s.url)}><b>{s.name}</b> ↗</a>
+                <a href={outHref(s.url, { src: "hustle" })} target="_blank" rel={outRel(s.url)}><b>{s.name}</b> ↗︎</a>
                 {s.address && <span className="muted small">{s.address}</span>}
                 <span className="small">{s.note}</span>
               </li>

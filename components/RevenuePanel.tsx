@@ -18,6 +18,8 @@ const money = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 const FLAG_TEXT: Record<FlagKey, string> = {
   featured_placements: "Featured placements (Home, Explore, Reels)",
   business_pro: "Business Pro plan",
+  hide_website_photos: "Hide photos from businesses' own websites",
+  open_reels: "Let new accounts into Reels without a first check",
 };
 
 /** Admin > Revenue: referral link taps and income, featured placements, and the Pro plan. */
@@ -95,7 +97,7 @@ export default function RevenuePanel({ initial }: { initial: Data }) {
       </details>
 
       <h3 style={{ margin: "12px 0 0" }}>Switches</h3>
-      <p className="muted small" style={{ margin: 0 }}>Built but off. While off, nobody sees Featured cards and businesses see "coming soon".</p>
+      <p className="muted small" style={{ margin: 0 }}>Built but off. While the first two are off, nobody sees Featured cards and businesses see "coming soon". The photo switch covers places and events; free Wikimedia and stock photos stay.</p>
       {(Object.keys(FLAG_TEXT) as FlagKey[]).map((k) => (
         <label key={k} className="row" style={{ justifyContent: "space-between" }}>
           <span>{FLAG_TEXT[k]}</span>

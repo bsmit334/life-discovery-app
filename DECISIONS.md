@@ -21,7 +21,7 @@ Format: date · decision · why · reversible? Items marked **OPEN** need the fo
 ## OPEN: founder decisions needed
 - **Custom domain** (optional, ~CAD 15–25/yr) instead of the free vercel.app link.
 - **Video strategy**: native uploads (Mux/Cloudflare Stream cost) vs. official embeds (verify current Meta/TikTok terms) vs. photos only for pilot 1.
-- **Onboarding length**: currently 3 skippable steps. Test whether more questions improve relevance.
+- **Onboarding length**: interests, a ready-made board, one plan (see #26). Test whether more questions improve relevance.
 - **Ranking mix**: relevance vs. novelty ratio; whether price fit should be a hard filter.
 - **Age policy**: app assumes 18+. Minors need separate privacy/safety design.
 - **Crisis resources copy**: confirm wording and local London/Western resources.
@@ -199,3 +199,89 @@ Replaces "no push notifications" in #17 and "web push was left out" in #22. The 
   supabase/022_push.sql). Deleting that row disconnects every device until its owner turns alerts on again.
 - **Daily run:** `/api/cron/reminders` still needs CRON_SECRET, so nobody outside can call it. As a backup, the first
   signed-in member to open the app after 9 a.m. starts the day's run for everyone, at most once a day.
+
+## 26. Quick start (Dec 22, 2026, Brenden's request)
+New people should pick a few interests, have a good-looking board and make one plan within two minutes.
+- **One question instead of three screens.** Interests, plus city and budget. Energy, solo/social, timing and the
+  free-text questions stay in Settings. On sign-up, the optional school field opens on a tap (campus links still open it).
+- **We suggest, they keep.** The six picks are only saved when they tap "Keep this board", and any can be swapped first.
+  Suggested saves don't teach the recommender or count as save events, because we chose them. Making a plan does.
+- **What gets picked** (lib/quickstart.ts): something from each interest and one surprise, real photos and no map tiles,
+  within budget, in season, and at least three things you could do this week. Certificates, side hustles and week-long
+  trips can be on the board but are never offered as the first plan.
+
+## 27. Security and legal audit (Dec 22, 2026, Brenden's request)
+Brenden asked for a full audit so the site is hard to sue over, with the fixes made rather than listed.
+- **No site is lawsuit-proof.** The aim is fewer reasons for a claim, quick ways to put things right, and terms that hold up in Ontario.
+- **Terms keep people's rights.** No forced arbitration, class action waiver or limits on reviews: Ontario's consumer law doesn't
+  allow them, and clauses like that can weaken the rest. Members agree again when the terms change (`TERMS_VERSION`).
+- **Photos.** Showing a photo from someone else's site can infringe copyright even when it isn't copied (Trader v. CarGurus,
+  Ontario, 2017). One switch hides every business and venue website photo. Brenden chose to keep
+  them on (Dec 22), with a credit and a "Request removal" link on each photo. Admins can remove an event photo for good. Share cards never use photos that need a credit.
+- **Takedowns.** Anyone can use /contact without an account. Hide first, then decide. Repeat offenders are suspended.
+- **Sessions are stored as hashes**, and older ones keep working until they expire within 30 days.
+- **Rate limits live in Postgres**, keyed by an HMAC of the address or email, so no paid service and no stored IP addresses.
+- **Photo location data is removed on the phone** before upload, by redrawing the photo. Videos keep theirs, and the Privacy Policy says so.
+- **Not done, on purpose:** identity checks, automatic image scanning (both need paid services), and pinning the database's TLS
+  certificate (the connection is encrypted, but the pooler's certificate isn't checked against a known one).
+
+## 28. Profiles people design themselves (Dec 22, 2026, Brenden's request)
+- **Banner.** A wide picture behind the profile photo, like LinkedIn: your own photo (moved and zoomed in the frame) or a
+  ready-made one. One shape (7:2) on phones and computers, so the crop is what people see. No banner means the old layout.
+- **Your grid.** Up to three pinned posts and your own order. New posts still show first, after the pins.
+- **Highlights** keep posts and stories in named circles. A friends-only story stays friends only. Posts are looked up live,
+  so an archived, deleted or taken down post disappears from highlights too. Deleting a story removes it everywhere.
+- **Pronouns** for anyone, and a "what you're about" line for creators and businesses, from a fixed list.
+- **Curators** can take down a banner, profile photo or highlight, and the person is told about a banner or photo.
+- Stored in `users.profile_style` and `highlights` (supabase/028). The app works as before until that runs.
+
+## 29. Moderated comments and real accounts (Dec 22, 2026, Brenden's request)
+Brenden wants Instagram-style comments that are monitored, and only real people and real businesses: no brainrot, clippers or meme pages.
+- **Checked before posting, for free.** `checkText` (lib/moderation.ts) runs on our server. Threats, slurs, sexual harassment and
+  wishing or joking about sexual violence are refused. Doubtful comments, links and phone numbers wait for a curator. It undoes
+  common tricks (r4pe, r.a.p.e). A word list misses things, so reports sit behind it: two members reporting a comment hides it.
+- **Survivors aren't abusers.** "I was raped" goes up and the writer is offered support lines. Someone who may be in crisis sees 9-8-8,
+  and their comment waits at the top of the curator queue. That is not an emergency service, and nobody watches it round the clock.
+- **No comment-like counts**, in keeping with the earlier decision. A heart tells the writer, and "Liked by the poster" shows.
+- **New accounts get one look.** They can post at once and followers see it. Reels, the map and suggestions wait until a curator
+  says they're real (users.review_status). The `open_reels` switch in Admin turns this off. Accounts from before 027 count as checked.
+- **Hints, not penalties.** Words like "clips daily" only flag an account or post for a person to judge.
+- **Limits:** 10 posts a day, 3 refused attempts in a week pauses commenting for a day, refused text is deleted after 90 days.
+- **Not covered:** photos and videos aren't scanned (that needs a paid service), and direct messages rely on reports and blocking.
+
+**Words on profiles** (added after the comments filter, #28 follow-up): names, usernames, bios, pronouns and highlight names use
+the same word check. There's no waiting state on a profile, so doubtful words are refused with a chance to reword. Contact details
+and links are allowed because businesses need them. Only changed fields are checked. Sign-up names are checked too.
+
+## 30. Official accounts on locations (Dec 22, 2026, Brenden's request)
+A business can claim its location. Once approved, its account and posts show there, and its profile links back.
+- **Proof uses details Lively already had, never ones the claimant typed.** A code on the listing's own website, a code sent to an
+  email at that website's domain (needs an email provider), or a call to the business's public number. All free.
+- **An admin still approves every claim.** Approving without a passed check needs a note on how it was confirmed.
+- **Nothing counts when the claimant wrote the listing**, since its website and phone are theirs to choose. The admin sees a warning
+  when another member added it, and when several locations share one website.
+- **No ID or licence uploads.** They're easy to fake, and storing them is a privacy risk.
+- **It can be undone.** An admin can remove an official account, and a business can step down. Its deals come down with it.
+- Adding a place as a member no longer lets you post deals on it as the business.
+
+## 31. Instagram-style bars on phones (Dec 22, 2026, Brenden's request)
+- **The bottom bar floats.** A glass capsule with icons only: Home, Reels, Life Board, Explore, and your profile photo. Life Board takes
+  the middle spot where Instagram has messages, because it is the centre of the app. Signed-out visitors keep names under the icons.
+- **The top bar follows your thumb.** It slides away going down and floats back over the page going up, as round buttons: create on the
+  left, the Lively name in the middle, messages and notifications on the right. The rules are in lib/scrollBar.ts.
+- **The Lively name is a menu.** Map, Following, Friends and plans, Admin and the city picker live there, since they have no tab on phones.
+  Explore also has a Map button.
+- **A chat hides the bottom bar**, so the message box sits at the bottom of the screen. Computers keep the bar they had.
+- In CSS, write `-webkit-backdrop-filter` before `backdrop-filter`: the minifier keeps only the last one when they are the other way round.
+
+## 32. Friends tab and filters in Reels (Dec 22, 2026, Brenden's request)
+Instagram's layout (Reels and Friends tabs, choose what your feed shows), but the cards are about doing things, not watching.
+- **Friends shows more than videos:** posts, nights out and Life Board picks from people you follow who follow you back. Only what
+  they already chose to share: the same rules as Following (private boards and "Only me" plans never appear). Two friends with the
+  same pick make one card with both names.
+- **A pick looks like a pick.** It's a photo pinned to a board or a night with its date, not a fake reel.
+- **Every reel about a real place or idea says what it costs, how long and where**, with "Plan it" (a day, friends, and onto your board).
+- **Filters:** topics, like my Life Board, things I can do, in my city, free, people I follow; among friends, which kind of update.
+  They stay on until cleared, are always shown under the tabs, and live in a cookie on the device, not on the account.
+- **Paid posts don't run in a filtered feed,** because they'd ignore what the person asked for.
+- **The feed ends** with a nudge to the Life Board. No endless scroll.

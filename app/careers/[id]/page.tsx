@@ -54,14 +54,14 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           <span className="fact">{route.short}</span>
           <span className="fact">{c.timeToStart}</span>
           {c.remoteFriendly && <span className="fact">Remote-friendly</span>}
-          {c.regulated && <a className="fact" href={outHref(c.regulated.url, { src: "career" })} target="_blank" rel={outRel(c.regulated.url)}>Regulated by {c.regulated.label} ↗</a>}
-          <a className="fact" href={outHref(jobBankUrl(c.jobBank), { src: "career" })} target="_blank" rel={outRel(jobBankUrl(c.jobBank))}>Ontario wages and outlook (Job Bank) ↗</a>
+          {c.regulated && <a className="fact" href={outHref(c.regulated.url, { src: "career" })} target="_blank" rel={outRel(c.regulated.url)}>Regulated by {c.regulated.label} ↗︎</a>}
+          <a className="fact" href={outHref(jobBankUrl(c.jobBank), { src: "career" })} target="_blank" rel={outRel(jobBankUrl(c.jobBank))}>Ontario wages and outlook (Job Bank) ↗︎</a>
         </div>
 
         <nav className="csearch" aria-label="Search now">
           <span className="muted small">Search now in {city.name}:</span>
           {searches.map((s) => (
-            <a key={s.label} className="chip" href={outHref(s.url, { src: "career" })} target="_blank" rel={outRel(s.url)} title={s.note}>{s.label} ↗</a>
+            <a key={s.label} className="chip" href={outHref(s.url, { src: "career" })} target="_blank" rel={outRel(s.url)} title={s.note}>{s.label} ↗︎</a>
           ))}
         </nav>
 
@@ -86,7 +86,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
               <div className="cact-col">
                 <h3>Places to work</h3>
                 <ul className="cact-list">
-                  {employers.map((e) => <li key={e.name}><a className="link" href={outHref(e.url, { src: "career" })} target="_blank" rel={outRel(e.url)}>{e.name} ↗</a></li>)}
+                  {employers.map((e) => <li key={e.name}><a className="link" href={outHref(e.url, { src: "career" })} target="_blank" rel={outRel(e.url)}>{e.name} ↗︎</a></li>)}
                 </ul>
                 <p className="muted small">Plus every opening on <a className="link" href={outHref(searches.find((s) => s.label === "Job Bank")!.url, { src: "career" })} target="_blank" rel={outRel(searches.find((s) => s.label === "Job Bank")!.url)}>Job Bank</a> and <a className="link" href={outHref(searches[0].url, { src: "career" })} target="_blank" rel={outRel(searches[0].url)}>LinkedIn</a>.</p>
               </div>
@@ -94,15 +94,15 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
             <div className="cact-col">
               <h3>Network</h3>
               <ul className="cact-list">
-                {network.map((n) => <li key={n.url}><a className="link" href={outHref(n.url, { src: "career" })} target="_blank" rel={outRel(n.url)}>{n.label} ↗</a></li>)}
-                <li><a className="link" href={outHref(searches[1].url, { src: "career" })} target="_blank" rel={outRel(searches[1].url)}>People doing this job in {city.name} ↗</a></li>
+                {network.map((n) => <li key={n.url}><a className="link" href={outHref(n.url, { src: "career" })} target="_blank" rel={outRel(n.url)}>{n.label} ↗︎</a></li>)}
+                <li><a className="link" href={outHref(searches[1].url, { src: "career" })} target="_blank" rel={outRel(searches[1].url)}>People doing this job in {city.name} ↗︎</a></li>
               </ul>
             </div>
             {deadlines.length > 0 && (
               <div className="cact-col">
                 <h3>Application deadlines</h3>
                 <ul className="cact-list">
-                  {deadlines.map((d) => <li key={d.what}><b className="small">{d.what}</b><br /><span className="small">{d.when}</span><br /><a className="link small" href={outHref(d.link.url, { src: "career" })} target="_blank" rel={outRel(d.link.url)}>{d.link.label} ↗</a></li>)}
+                  {deadlines.map((d) => <li key={d.what}><b className="small">{d.what}</b><br /><span className="small">{d.when}</span><br /><a className="link small" href={outHref(d.link.url, { src: "career" })} target="_blank" rel={outRel(d.link.url)}>{d.link.label} ↗︎</a></li>)}
                 </ul>
               </div>
             )}
@@ -125,7 +125,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
                   </div>
                   <span className="muted small">{kind.name}</span>
                   {cr.what && <p className="small" style={{ margin: "6px 0 0" }}>{cr.what}</p>}
-                  {cr.link && <a className="link small" href={outHref(cr.link.url, { src: "career" })} target="_blank" rel={outRel(cr.link.url)}>{cr.link.label} ↗</a>}
+                  {cr.link && <a className="link small" href={outHref(cr.link.url, { src: "career" })} target="_blank" rel={outRel(cr.link.url)}>{cr.link.label} ↗︎</a>}
                 </div>
               );
             })}
@@ -171,17 +171,17 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
                   <a key={s.name + s.programs} className="cschool" href={outHref(s.url, { src: "career" })} target="_blank" rel={outRel(s.url)}>
                     <b>{s.name}</b>
                     <span className="small">{s.programs}</span>
-                    <span className="muted small">{s.where} ↗</span>
+                    <span className="muted small">{s.where} ↗︎</span>
                   </a>
                 ))}
               </div>
             )}
             {c.study && <p className="small">In program lists, search for: <b>{c.study}</b></p>}
             <div className="clinks">
-              <a className="link" href="https://www.fanshawec.ca/programs-and-courses" target="_blank" rel="noopener noreferrer">Fanshawe College (London) ↗</a>
-              <a className="link" href="https://www.ontariocolleges.ca/en/programs" target="_blank" rel="noopener noreferrer">All Ontario colleges ↗</a>
-              <a className="link" href="https://ouinfo.ca/programs/" target="_blank" rel="noopener noreferrer">Ontario universities ↗</a>
-              <a className="link" href="https://www.ontario.ca/page/osap-ontario-student-assistance-program" target="_blank" rel="noopener noreferrer">OSAP funding ↗</a>
+              <a className="link" href="https://www.fanshawec.ca/programs-and-courses" target="_blank" rel="noopener noreferrer">Fanshawe College (London) ↗︎</a>
+              <a className="link" href="https://www.ontariocolleges.ca/en/programs" target="_blank" rel="noopener noreferrer">All Ontario colleges ↗︎</a>
+              <a className="link" href="https://ouinfo.ca/programs/" target="_blank" rel="noopener noreferrer">Ontario universities ↗︎</a>
+              <a className="link" href="https://www.ontario.ca/page/osap-ontario-student-assistance-program" target="_blank" rel="noopener noreferrer">OSAP funding ↗︎</a>
             </div>
           </section>
         )}

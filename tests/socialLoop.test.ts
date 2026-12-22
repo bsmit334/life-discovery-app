@@ -5,7 +5,8 @@ import { saveToBoard, signup } from "@/lib/services";
 import { setFollow } from "@/lib/social";
 import { createUpload, writeLocal } from "@/lib/storage";
 import { createStory, deleteStory, markStoryViewed, storyRings, storyViewers } from "@/lib/stories";
-import { addComment, deleteComment, listComments, myReactions, postTags, react, setPostTags, taggedPosts, untagMe } from "@/lib/interact";
+import { addComment, deleteComment, listComments } from "@/lib/comments";
+import { myReactions, postTags, react, setPostTags, taggedPosts, untagMe } from "@/lib/interact";
 import { friendMatches, notifyNewMatches } from "@/lib/matches";
 import { setBoardVisibility } from "@/lib/sharing";
 import { setBlock } from "@/lib/blocks";
@@ -15,9 +16,9 @@ import { recapFor, recapNotice, shiftMonth } from "@/lib/recap";
 
 type U = { id: string; username: string };
 async function people() {
-  const a = await signup({ email: "ann@test.dev", name: "Ann", password: "password1" });
-  const b = await signup({ email: "bo@test.dev", name: "Bo", password: "password1" });
-  const c = await signup({ email: "cy@test.dev", name: "Cy", password: "password1" });
+  const a = await signup({ email: "ann@test.dev", name: "Ann", password: "test-pass-1" });
+  const b = await signup({ email: "bo@test.dev", name: "Bo", password: "test-pass-1" });
+  const c = await signup({ email: "cy@test.dev", name: "Cy", password: "test-pass-1" });
   return { a, b, c } as Record<"a" | "b" | "c", U>;
 }
 const befriend = async (x: U, y: U) => { await setFollow(x.id, y.username, true); await setFollow(y.id, x.username, true); };
@@ -41,7 +42,7 @@ describe("Out now stories", () => {
     expect((await storyRings(c.id)).rings.find((r) => r.user.id === a.id)!.stories.map((s) => s.id)).toEqual([s1.id]);
     expect((await storyRings(b.id)).rings.find((r) => r.user.id === a.id)!.stories.map((s) => s.id)).toEqual([s1.id, s2.id]);
     // Someone who doesn't follow sees nothing.
-    const outsider = await signup({ email: "dee@test.dev", name: "Dee", password: "password1" });
+    const outsider = await signup({ email: "dee@test.dev", name: "Dee", password: "test-pass-1" });
     expect((await storyRings(outsider.id)).rings).toEqual([]);
     // Views and seen state.
     expect((await storyRings(b.id)).rings[0].seen).toBe(false);

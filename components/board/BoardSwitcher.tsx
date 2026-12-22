@@ -1,22 +1,28 @@
 "use client";
 // Your boards: the personal one (every save) and any others you've made, each private, for friends or public.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Icon from "../Icon";
 import { call } from "@/lib/client";
 
 type Vis = "private" | "friends" | "public";
+const NEW_BOARD = "lively:new-board";
 const IDEAS = ["2027 vision board", "Summer plans", "Date ideas", "With friends", "Glow up"];
 
 export default function BoardSwitcher({ boards, current }: { boards: { id: string; name: string; visibility: Vis; ownerName?: string | null; editors?: number }[]; current: string | null }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const start = (v: Vis) => { setVis(v); setOpen(true); };
   const [name, setName] = useState("");
   const [vis, setVis] = useState<Vis>("private");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // The "make a board to share" card at the end of the board opens this same form.
+  useEffect(() => {
+    const start = (e: Event) => { setVis((e as CustomEvent<Vis>).detail); setOpen(true); };
+    window.addEventListener(NEW_BOARD, start);
+    return () => window.removeEventListener(NEW_BOARD, start);
+  }, []);
   async function create() {
     setBusy(true);
     setError("");
@@ -33,18 +39,6 @@ export default function BoardSwitcher({ boards, current }: { boards: { id: strin
   }
   return (
     <>
-      {boards.length === 0 && !current && (
-        <div className="bshare-promo">
-          <div>
-            <b>Make a board to share</b>
-            <span>Your personal board stays private. Make another board, like "Summer plans" or "Date ideas", invite friends to add to it with you, and choose who can see it.</span>
-          </div>
-          <div className="row" style={{ flexWrap: "nowrap" }}>
-            <button className="btn primary" onClick={() => start("friends")}><Icon name="people" size={16} /> Shared board</button>
-            <button className="btn" onClick={() => start("private")}>Private board</button>
-          </div>
-        </div>
-      )}
       <nav className="bswitch" aria-label="Your boards">
         <Link href="/board" className={`bswitch-chip ${!current ? "on" : ""}`} aria-current={!current ? "page" : undefined}><Icon name="lock" size={12} /> Personal</Link>
         {boards.map((b) => (
@@ -53,7 +47,7 @@ export default function BoardSwitcher({ boards, current }: { boards: { id: strin
             {(b.ownerName || (b.editors ?? 0) > 0) && <span className="bswitch-together">Together</span>}
           </Link>
         ))}
-        <button className="bswitch-chip add" onClick={() => setOpen(true)}><Icon name="plus" size={12} /> New board (private or shared)</button>
+        <button className="bswitch-chip add" onClick={() => setOpen(true)}><Icon name="plus" size={12} /> New board</button>
       </nav>
       {open && (
         <div className="modal-back" onClick={() => setOpen(false)}>
@@ -85,5 +79,19 @@ export default function BoardSwitcher({ boards, current }: { boards: { id: strin
         </div>
       )}
     </>
+  );
+}
+
+/** Shown under your board until you have a second one. */
+export function ShareBoardPromo() {
+  const start = (v: Vis) => window.dispatchEvent(new CustomEvent<Vis>(NEW_BOARD, { detail: v }));
+  return (
+    <div className="bshare-promo">
+      <div>
+        <b>Make a board with friends</b>
+        <span>This one stays yours. Start another, like "Summer plans" or "Date ideas", and invite people to add to it.</span>
+      </div>
+      <button className="btn primary" onClick={() => start("friends")}><Icon name="people" size={16} /> New shared board</button>
+    </div>
   );
 }

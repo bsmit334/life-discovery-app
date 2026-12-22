@@ -1,11 +1,16 @@
 "use client";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { call } from "@/lib/client";
 import { shareLink, shareMessage } from "@/lib/share";
 import type { PostView, Profile, ProfileLink } from "@/lib/types";
 import Avatar from "./Avatar";
 import CreatorGuideCards, { type GuideCard } from "./CreatorGuideCards";
+import ArrangeGrid from "./ArrangeGrid";
+import Highlights from "./Highlights";
+import { BannerArt, BannerEditor } from "./ProfileBanner";
+import type { Highlight } from "@/lib/highlights";
 import Icon from "./Icon";
 import { filterCss, objectPosition, slidesOf } from "@/lib/postMedia";
 import type { SharedTile } from "@/lib/sharing";
@@ -19,13 +24,16 @@ const STATE = { curious: "Curious", want_to_try: "Want to try", planning: "Plann
 type Stats = { posts: number; followers: number; following: number };
 
 /** Instagram-style profile: header with counts, bio and buttons, then a 3-column grid. */
-export default function ProfileView({ profile, stats, isMe, isFollowing, posts, tab, board = null, boardVisibility, otherBoards = [], openBoard, plans = [], blockedByMe = false, links = [], disclosure = [], guest, guides = [] }: {
+export default function ProfileView({ profile, stats, isMe, isFollowing, posts, tab, board = null, boardVisibility, otherBoards = [], openBoard, plans = [], blockedByMe = false, links = [], disclosure = [], guest, officialFor = [], highlights = [], uploads = false, admin = false, guides = [] }: {
   profile: Profile; stats: Stats; isMe: boolean; isFollowing: boolean; posts: PostView[]; tab: Tab;
   board?: SharedTile[] | null; boardVisibility?: "private" | "friends" | "public"; otherBoards?: SharedBoard[]; openBoard?: string; plans?: { title: string; href: string; when: string }[]; blockedByMe?: boolean;
   /** Link in bio (creator and business pages). */ links?: ProfileLink[]; disclosure?: string[];
+  /** Locations this is the verified account for. */ officialFor?: { id: string; title: string }[];
   /** Not signed in: follow and message ask them to sign up, and follower lists stay closed. */ guest?: boolean;
   /** A creator's guides, shown above the grid. */ guides?: GuideCard[];
+  highlights?: Highlight[]; /** Photo uploads are switched on. */ uploads?: boolean; admin?: boolean;
 }) {
+  const router = useRouter();
   const [menu, setMenu] = useState<null | "menu" | "report">(null);
   const [blocked, setBlocked] = useState(blockedByMe);
   const [reportKind, setReportKind] = useState("other");
@@ -61,6 +69,21 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, posts, 
   const [followers, setFollowers] = useState(stats.followers);
   const [list, setList] = useState<null | { title: string; people: Profile[] | null }>(null);
   const [toast, setToast] = useState("");
+  const [banner, setBanner] = useState(profile.banner);
+  const [editBanner, setEditBanner] = useState(false);
+  const [arranging, setArranging] = useState(false);
+  const flash = (m: string) => { setToast(m); setTimeout(() => setToast(""), 2400); };
+  async function takeDown(what: "banner" | "avatar") {
+    try {
+      await call("/api/admin/profile-picture", { username: profile.username, what });
+      if (what === "banner") setBanner(undefined);
+      setMenu(null);
+      flash("Taken down. They've been told.");
+      router.refresh();
+    } catch (e) {
+      flash((e as Error).message);
+    }
+  }
 
   async function toggleFollow() {
     const next = !following;
@@ -100,7 +123,15 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, posts, 
 
   return (
     <div className="profile">
-      <header className="profile-head">
+      {(banner || isMe) && (
+        <div className={`pbanner ${banner ? "" : "empty"}`}>
+          {banner
+            ? <BannerArt banner={banner} />
+            : <button className="pbanner-add" onClick={() => setEditBanner(true)}><Icon name="image" size={20} /><span><b>Add a banner</b><small>Only you see this space until you do</small></span></button>}
+          {isMe && banner && <button className="pbanner-edit" onClick={() => setEditBanner(true)} aria-label="Change banner"><Icon name="camera" size={18} /></button>}
+        </div>
+      )}
+      <header className={`profile-head ${banner || isMe ? "on-banner" : ""}`}>
         <Avatar p={profile} size={88} />
         <div className="profile-main">
           <div className="profile-userrow">
@@ -111,14 +142,17 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, posts, 
           </div>
           <div className="profile-stats">
             <span><b>{stats.posts}</b> posts</span>
-            <button onClick={() => openList("followers")}><b>{followers}</b> followers</button>
+            <button onClick={() => openList("followers")}><b>{followers}</b> {followers === 1 ? "follower" : "followers"}</button>
             <button onClick={() => openList("following")}><b>{stats.following}</b> following</button>
           </div>
         </div>
       </header>
       <div className="profile-bio">
-        <b>{profile.name}</b>
-        {profile.accountType !== "person" && <div className="muted small">{profile.accountType === "business" ? "Business" : "Creator"}</div>}
+        <b>{profile.name}</b>{profile.pronouns && <span className="muted small"> {profile.pronouns}</span>}
+        {profile.accountType !== "person" && <div className="muted small">{profile.category ? `${profile.category} · ` : ""}{profile.accountType === "business" ? "Business" : "Creator"}</div>}
+        {officialFor.length > 0 && (
+          <div className="official-for small"><Icon name="check" size={14} /> Official account for {officialFor.slice(0, 3).map((o, i) => <span key={o.id}>{i > 0 && ", "}<Link href={`/activity/${o.id}`}>{o.title}</Link></span>)}{officialFor.length > 3 && ` and ${officialFor.length - 3} more`}</div>
+        )}
         {profile.isDemo && <div className="muted small">Demo account (fictional)</div>}
         {profile.bio && <p>{profile.bio}</p>}
         {profile.website && <a href={profile.website} target="_blank" rel="noopener noreferrer nofollow" className="link">{profile.website.replace(/^https:\/\//, "")}</a>}
@@ -170,6 +204,7 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, posts, 
         )}
       </div>
 
+      <Highlights initial={highlights} isMe={isMe} admin={admin} uploads={uploads} onMessage={flash} />
       {guides.length > 0 && tab === "posts" && <CreatorGuideCards guides={guides} />}
 
       <nav className="profile-tabs">
@@ -179,6 +214,9 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, posts, 
           </Link>
         ))}
       </nav>
+      {isMe && tab === "posts" && posts.length > 1 && !arranging && (
+        <div className="grid-tools"><button className="linkish" onClick={() => setArranging(true)}>Arrange posts</button></div>
+      )}
       {tab === "archive" && <p className="muted small center" style={{ margin: "10px 0" }}>Only you can see archived posts.</p>}
 
       {tab === "board" && (otherBoards.length > 0 && (!board || otherBoards.some((b) => b.id === openBoard))) ? (
@@ -215,17 +253,14 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, posts, 
           <h2>{tab === "archive" ? "Nothing archived" : tab === "tagged" ? "No tagged posts yet" : isMe ? "Share your first post" : "No posts yet"}</h2>
           {isMe && tab !== "archive" && tab !== "tagged" && <Link href="/new" className="btn primary">New post</Link>}
         </div>
+      ) : arranging && tab === "posts" ? (
+        <ArrangeGrid posts={posts} onClose={() => setArranging(false)} onSaved={(m) => { setArranging(false); flash(m); router.refresh(); }} />
       ) : (
         <div className="grid3">
           {posts.map((p) => (
             <Link key={p.id} href={`/p/${p.id}`} className="tile" aria-label={p.caption.slice(0, 60) || "Post"}>
-              {(() => {
-                const s = slidesOf(p)[0];
-                const look = { filter: filterCss(s.filter), objectPosition: objectPosition(s) };
-                return p.mediaKind === "video"
-                  ? <video src={`${p.mediaUrl}#t=${s.start ?? 0.1}`} muted playsInline preload="metadata" style={look} />
-                  : <img src={p.mediaUrl.replace(/w=\d+/, "w=500").replace(/(\?|&)h=\d+/, "$1h=500")} alt="" loading="lazy" style={look} />;
-              })()}
+              <PostThumb p={p} />
+              {p.pinned && <span className="tile-pin" title="Pinned"><Icon name="tack" size={18} /></span>}
               {p.mediaKind === "video" && <span className="tile-badge"><Icon name="reels" size={18} /></span>}
               {(p.slides?.length ?? 0) > 1 && <span className="tile-badge"><Icon name="stack" size={18} /></span>}
               {p.status === "hidden" && <span className="tile-hidden">Hidden</span>}
@@ -258,6 +293,8 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, posts, 
                   <button className="bad" onClick={toggleBlock}>{blocked ? "Unblock" : "Block"}</button>
                 )}
                 <button className="bad" onClick={() => setMenu("report")}>Report</button>
+                {admin && banner && <button className="bad" onClick={() => takeDown("banner")}>Take down banner</button>}
+                {admin && profile.avatarUrl && <button className="bad" onClick={() => takeDown("avatar")}>Take down profile photo</button>}
                 <button onClick={share}>Share profile</button>
                 <button onClick={() => { setMenu(null); setConfirmBlock(false); }}>Cancel</button>
               </div>
@@ -282,9 +319,19 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, posts, 
           </div>
         </div>
       )}
-      {toast && <div className="toast">{toast}</div>}
+      {editBanner && <BannerEditor banner={banner} uploads={uploads} onClose={() => setEditBanner(false)} onSaved={(p) => { setBanner(p.banner); setEditBanner(false); flash(p.banner ? "Banner saved" : "Banner removed"); router.refresh(); }} />}
+      {toast && <div className="toast" role="status">{toast}</div>}
     </div>
   );
+}
+
+/** A post's first photo or video, sized for the grid. */
+export function PostThumb({ p }: { p: PostView }) {
+  const s = slidesOf(p)[0];
+  const look = { filter: filterCss(s.filter), objectPosition: objectPosition(s) };
+  return p.mediaKind === "video"
+    ? <video src={`${p.mediaUrl}#t=${s.start ?? 0.1}`} muted playsInline preload="metadata" style={look} />
+    : <img src={p.mediaUrl.replace(/w=\d+/, "w=500").replace(/(\?|&)h=\d+/, "$1h=500")} alt="" loading="lazy" draggable={false} style={look} />;
 }
 
 export function AccountRow({ p, extra }: { p: Profile; extra?: React.ReactNode }) {

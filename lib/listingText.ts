@@ -4,6 +4,7 @@
 // master-list places with note fragments ("Vinyl and CDs"). This rewrites them at read time,
 // so the live database doesn't need re-seeding. Only facts we already hold are used: the
 // kind of place, its area and city, and the notes from the research list.
+import { prettyHours } from "./hours";
 import type { Activity } from "./types";
 
 const cityOf = (a: Activity) => (a.id.startsWith("tor_") ? "Toronto" : "London");
@@ -148,7 +149,8 @@ function eaterySummary(rest: string, city: string): string {
   return `An independent ${phrase} in ${area}.${tail}`.replace(/\s+/g, " ").trim();
 }
 
-export function refineListing(a: Activity): Activity {
+export function refineListing(listing: Activity): Activity {
+  const a = listing.timeText?.startsWith("Hours:") ? { ...listing, timeText: prettyHours(listing.timeText) } : listing;
   const id = a.id;
   if (MST_TEXT[id]) return { ...a, summary: MST_TEXT[id] };
   if (id.startsWith("fest_") || id.startsWith("tor_fest_")) {

@@ -48,7 +48,7 @@ Locally, the admin password is `change-me-admin` unless you set `ADMIN_PASSWORD`
 
 | Screen | What it does |
 |---|---|
-| **Onboarding** | 3 short, skippable steps: interests, an optional "what do you want more of", and practical fit (budget, energy, solo/social, when you're free). |
+| **Onboarding** | Quick start: tap a few interests, get a filled Life Board (tap to swap, pick a look), make one plan. Skippable. Energy, solo/social and the free-text questions are in Settings. |
 | **Home** | Ideas for tonight, this weekend, a "try something new" pick, and upcoming plans. |
 | **Explore** | Pinterest-style masonry photo grid with search and topic pills. Hover (desktop) or the row under each card (phone) for Not for me / Interested / Want to try / Save. Tap a card for the full page: why you're seeing it, cost / time / energy / location, how to begin, booking link, report, and "More like this". |
 | **Life Board** | Private boards with photo-collage covers, grouped by theme with Curious → Want to try → Planning → Tried → Ongoing states, plan dates, notes, links, and your own custom ideas/trips/goals. |

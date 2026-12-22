@@ -11,9 +11,11 @@ import RefCapture from "@/components/RefCapture";
 import { recordRefView } from "@/lib/growth";
 import { ensureWikiPhoto, ensureSitePhoto } from "@/lib/sitephoto";
 import Nav from "@/components/Nav";
+import PhotoCredit from "@/components/PhotoCredit";
+import SafetyNote from "@/components/SafetyNote";
 import Img from "@/components/Img";
 import Icon from "@/components/Icon";
-import ActionBar from "@/components/ActionBar";
+import ActionBar, { MinorActions } from "@/components/ActionBar";
 import OutLink from "@/components/OutLink";
 import ReferralLinks from "@/components/ReferralLinks";
 import StarterKit from "@/components/StarterKit";
@@ -28,10 +30,12 @@ import CreatorGuideCards from "@/components/CreatorGuideCards";
 import { guidesWithPlace } from "@/lib/creatorGuides";
 import { RatingBadge } from "@/components/Stars";
 import { addedBy, isMemberItem, ratingsFor } from "@/lib/community";
-import { liveDeals, listingManaged } from "@/lib/business";
+import { liveDeals, officialAccount } from "@/lib/business";
+import { hasPublicPage } from "@/lib/creators";
+import OfficialAccount from "@/components/OfficialAccount";
 import { pageViewer } from "@/lib/session";
 import { allPublished, getActivity, getFeed, listBoard, recordView } from "@/lib/services";
-import { postsForActivity, relatedPosts } from "@/lib/social";
+import { postsForActivity, profilePosts, relatedPosts } from "@/lib/social";
 import { guideFor } from "@/lib/guides";
 import { placesFor } from "@/lib/related";
 import { mapsSearch } from "@/lib/eateries";
@@ -41,6 +45,7 @@ import { GENERIC_TAGS } from "@/lib/tags";
 import { demoExtras, ideaExtras } from "@/lib/ideas";
 import { localizeActivity, localizeGuide, localLinks } from "@/lib/localize";
 import { tripMeta } from "@/lib/trips";
+import { photosFirst } from "@/lib/recommend";
 import { fmtKm } from "@/lib/geo";
 import { unsplash } from "@/lib/photos";
 import { CATEGORY_LABELS, type PostView } from "@/lib/types";
@@ -54,7 +59,7 @@ function PostTile({ p }: { p: PostView }) {
   return (
     <Link href={`/p/${p.id}`} className="tile" aria-label={`Post by ${p.author.username}`}>
       {p.mediaKind === "video" ? <video src={`${p.mediaUrl}#t=0.1`} muted playsInline preload="metadata" /> : <img src={p.mediaUrl.replace(/w=\d+/, "w=300")} alt="" loading="lazy" />}
-      {p.mediaKind === "video" && <span className="tile-play">▶</span>}
+      {p.mediaKind === "video" && <span className="tile-play">▶︎</span>}
     </Link>
   );
 }
@@ -101,11 +106,16 @@ export default async function Page({ params, searchParams }: Props) {
   else if (a.website && !a.media.site && !isMemberItem(a.id)) after(() => ensureSitePhoto(a).catch(() => {}));
   // "I'm going" fits somewhere you can turn up on a night: real places, bars and nights out.
   const goable = a.status === "published" && (!!a.address || !!a.placeKind || a.category === "nightlife");
-  const [feed, board, posts, related, all, deals, managed, ratings, adder, going] = await Promise.all([
+  const [feed, board, posts, related, all, deals, claimedBy, ratings, adder, going] = await Promise.all([
     getFeed(viewer, city), u ? listBoard(u.id) : Promise.resolve([]), postsForActivity(a.id, viewer), relatedPosts(a, viewer, 12, city), allPublished(city),
-    liveDeals(a.id), a.address ? listingManaged(a.id) : true, ratingsFor(a.id, u?.id), addedBy(a), goable ? goingFor(a.id, viewer) : Promise.resolve(null),
+    liveDeals(a.id), officialAccount(a.id, viewer), ratingsFor(a.id, u?.id), addedBy(a), goable ? goingFor(a.id, viewer) : Promise.resolve(null),
   ]);
   const guides = a.status === "published" ? await guidesWithPlace(a.id) : [];
+  // The business's own account, once its claim is approved: everything it posts shows here, posts about this place first.
+  const official = claimedBy && (u || hasPublicPage(claimedBy)) ? claimedBy : null;
+  const theirs = official ? (await profilePosts(official.username, viewer)).filter((p) => p.status === "published") : [];
+  const officialPosts = [...theirs.filter((p) => p.activityId === a.id), ...theirs.filter((p) => p.activityId !== a.id)].slice(0, 18);
+  const memberPosts = posts.filter((p) => p.userId !== official?.id);
   const rec = feed.find((r) => r.activity.id === a.id);
   const item = board.find((b) => b.activityId === a.id);
   const guide = guideFor(a.id);
@@ -119,12 +129,12 @@ export default async function Page({ params, searchParams }: Props) {
   const close = sameCat.filter((r) => r.activity.tags.some((t) => specific.includes(t)));
   const more = [...close, ...sameCat.filter((r) => !close.includes(r))].slice(0, 15);
   const idea = ideaExtras(a.id) ?? demoExtras(a.id, CITIES[city].name as "London" | "Toronto");
-  const shownRelated = related.filter((p) => !posts.some((q) => q.id === p.id));
+  const shownRelated = related.filter((p) => p.userId !== official?.id && !posts.some((q) => q.id === p.id));
   // Everything related, up top, so nobody has to scroll to find it.
   // Only accounts that posted about it or about the same kind of thing (not every "movement" post).
   const byId = new Map(all.map((x) => [x.id, x]));
   const relevant = shownRelated.filter((p) => { const o = p.activityId ? byId.get(p.activityId) : undefined; return !!o && o.category === a.category && o.tags.some((t) => specific.includes(t)); });
-  const accounts = [...new Map([...posts, ...relevant].map((p) => [p.author.username, p.author])).values()].slice(0, 10);
+  const accounts = [...new Map([...memberPosts, ...relevant].map((p) => [p.author.username, p.author])).values()].slice(0, 10);
   const links = localLinks(a.id, [
     ...(g?.links ?? []).map((l) => ({ label: l.label, url: l.url })),
     ...(!g && a.bookingUrl && !a.address ? [{ label: "Booking & details", url: a.bookingUrl }] : []),
@@ -132,7 +142,7 @@ export default async function Page({ params, searchParams }: Props) {
   ], city).slice(0, 6);
   const jumps = [
     a.status === "published" && { id: "ratings", label: ratings.count ? `Ratings (${ratings.count})` : "Rate it" },
-    (posts.length > 0 || relevant.length > 0) && { id: "videos", label: "Videos & posts" },
+    (officialPosts.length > 0 || memberPosts.length > 0 || relevant.length > 0) && { id: "videos", label: "Videos & posts" },
     places && { id: "places", label: places.heading.startsWith("Can't") ? "Day trips" : "Places" },
     g && { id: "guide", label: g.kind === "recipe" ? "Recipe" : "Guide" },
     !g && a.howToBegin.length > 0 && { id: "begin", label: "How to begin" },
@@ -147,7 +157,7 @@ export default async function Page({ params, searchParams }: Props) {
         <article className="closeup">
           <div className="closeup-media">
             <Img media={a.media} large alt={a.title} />
-            {a.media.site && <a className="photo-credit" href={a.media.site.url} target="_blank" rel="noopener noreferrer">Photo: {a.media.site.label}</a>}
+            {a.media.site && <PhotoCredit {...a.media.site} page={`/activity/${a.id}`} />}
           </div>
           <div className="closeup-body">
             <span className="muted small">
@@ -162,18 +172,15 @@ export default async function Page({ params, searchParams }: Props) {
                 {adder && <span className="muted small">Added by <Link href={`/u/${adder.username}`} className="linkish">{adder.username}</Link></span>}
               </div>
             )}
+            {official && <OfficialAccount p={official} posts={theirs.length} />}
             <p className="closeup-summary">{a.summary}</p>
-            {a.status === "published" && (
-              <div className="row" style={{ marginBottom: 8 }}>
-                <ShareButton kind="activity" id={a.id} title={a.title} text={`${a.title}. Want to try it with me?`} guest={!u} small label="Share" />
-              </div>
-            )}
+            {a.status === "published" && <ActionBar activityId={a.id} onBoard={!!item} guest={!u} title={a.title} />}
             <RefCapture source={`activity:${a.id}`} />
             {idea && (
               <div className="cta-box">
                 {idea.cta.url.startsWith("/")
                   ? <Link className="btn primary sm" href={idea.cta.url}>{idea.cta.label}</Link>
-                  : <OutLink activityId={a.id} className="btn primary sm" href={idea.cta.url}>{idea.cta.label} ↗</OutLink>}
+                  : <OutLink activityId={a.id} className="btn primary sm" href={idea.cta.url}>{idea.cta.label} ↗︎</OutLink>}
                 <span className="muted small">{idea.cta.url.includes("/maps/") ? `Opens a map of real places in ${CITIES[city].name}. Check reviews and book a beginner session.` : "A good place to start."}</span>
               </div>
             )}
@@ -183,7 +190,7 @@ export default async function Page({ params, searchParams }: Props) {
                 {d.detail && <span className="small" style={{ display: "block", marginTop: 2 }}>{d.detail}</span>}
                 <span className="muted small">
                   Deal from the business{d.endsOn ? ` · until ${new Date(d.endsOn + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" })}` : ""}
-                  {d.url && <> · <OutLink activityId={a.id} href={d.url} className="linkish">Details ↗</OutLink></>}
+                  {d.url && <> · <OutLink activityId={a.id} href={d.url} className="linkish">Details ↗︎</OutLink></>}
                 </span>
               </div>
             ))}
@@ -214,7 +221,7 @@ export default async function Page({ params, searchParams }: Props) {
                   <div className="quick-row">
                     <span className="quick-label">Links</span>
                     <div className="quick-scroll">
-                      {links.map((l) => l.url.startsWith("/") ? <Link key={l.url} className="quick-chip" href={l.url}>{l.label}</Link> : <OutLink key={l.url} activityId={a.id} className="quick-chip" href={l.url}>{l.label} ↗</OutLink>)}
+                      {links.map((l) => l.url.startsWith("/") ? <Link key={l.url} className="quick-chip" href={l.url}>{l.label}</Link> : <OutLink key={l.url} activityId={a.id} className="quick-chip" href={l.url}>{l.label} ↗︎</OutLink>)}
                     </div>
                   </div>
                 )}
@@ -243,11 +250,11 @@ export default async function Page({ params, searchParams }: Props) {
                 <div><b>{a.address}</b></div>
                 <div className="row">
                   {a.website
-                    ? <OutLink activityId={a.id} className="btn dark sm" href={a.website}>Website ↗</OutLink>
-                    : !isEatery && <OutLink activityId={a.id} className="btn dark sm" href={webSearchUrl(a, CITIES[city].name)}>Search the web ↗</OutLink>}
+                    ? <OutLink activityId={a.id} className="btn dark sm" href={a.website}>Website ↗︎</OutLink>
+                    : !isEatery && <OutLink activityId={a.id} className="btn dark sm" href={webSearchUrl(a, CITIES[city].name)}>Search the web ↗︎</OutLink>}
                   {a.phone && <a className="btn sm" href={`tel:${a.phone.replace(/[^0-9+]/g, "")}`}>Call {a.phone}</a>}
-                  {isEatery && <OutLink activityId={a.id} className="btn sm" href={mapsSearch({ name: a.title, address: a.address })}>Menu & reviews ↗</OutLink>}
-                  {a.lat != null && <OutLink activityId={a.id} className="btn sm" href={`https://www.google.com/maps/dir/?api=1&destination=${a.lat},${a.lng}`}>Directions ↗</OutLink>}
+                  {isEatery && <OutLink activityId={a.id} className="btn sm" href={mapsSearch({ name: a.title, address: a.address })}>Menu & reviews ↗︎</OutLink>}
+                  {a.lat != null && <OutLink activityId={a.id} className="btn sm" href={`https://www.google.com/maps/dir/?api=1&destination=${a.lat},${a.lng}`}>Directions ↗︎</OutLink>}
                   {a.lat != null && <Link className="btn sm" href={`/map?place=${a.id}`}>See on map</Link>}
                 </div>
                 <p className="muted small" style={{ margin: 0 }}>{a.website ? "Check the website for current hours and prices." : "We don't have their website yet, so check hours before you go."}</p>
@@ -257,14 +264,15 @@ export default async function Page({ params, searchParams }: Props) {
               <ReferralLinks src="trip" title="Plan the trip" queries={{ stays: trip ? `${trip.region}, Ontario` : a.location ?? placeName(a.title), tours: a.location ?? placeName(a.title) }} />
             )}
             {(g?.kind === "skill" || g?.kind === "cert" || g?.kind === "business") && <ReferralLinks src="guide" title="Learn it online" queries={{ courses: a.title, books: a.title }} />}
+            <SafetyNote title={a.title} category={a.category} tags={a.tags} />
             <StarterKit src="kit" item={a} />
             <div style={{ flex: 1 }} />
-            <ActionBar activityId={a.id} onBoard={!!item} />
             {going && <GoingButton activityId={a.id} initial={going} nights={nightOptions()} signedIn={!!u} />}
             {(a.category === "travel" || g?.kind === "team" || g?.kind === "recipe" || a.placeKind) && <PlanButton activityId={a.id} planDate={item?.planDate} label={g?.kind === "recipe" ? "Pick a night to cook it" : "Plan a date"} />}
-            {u && a.status === "published" && <Together activityId={a.id} title={a.title} />}
+            {u && a.status === "published" && <Together activityId={a.id} title={a.title} extra={<ShareButton kind="activity" id={a.id} title={a.title} text={`${a.title}. Want to try it with me?`} label="Share link" />} />}
+            {a.status === "published" && <MinorActions activityId={a.id} />}
             {a.isDemo && <p className="muted small" style={{ margin: 0 }}>An idea to try anywhere: prices and times are typical, not for one place. Photo via Unsplash.</p>}
-            {a.address && !managed && <Link href={`/business?claim=${a.id}`} className="claim-link">Is this your business? Claim this listing</Link>}
+            {a.address && !claimedBy && <Link href={`/business?claim=${a.id}`} className="claim-link">Is this your business? Claim this location</Link>}
             {a.permission === "listing" && <p className="muted small" style={{ margin: 0 }}>{a.media.site ? (a.media.site.url.includes("wikimedia.org") ? `Photo: ${a.media.site.label} (free licence).` : `Photo from ${a.media.site.label}, shown with credit. Businesses can ask us to remove it.`) : a.media.mapTile ? "Map of the spot until we have a real photo." : "Illustrative photo via Unsplash."} Location © OpenStreetMap contributors.</p>}
             {g && <p className="muted small" style={{ margin: 0 }}>{g.photoNote ?? "Photo via Unsplash."} Check official sites for current prices and rules.</p>}
           </div>
@@ -284,12 +292,19 @@ export default async function Page({ params, searchParams }: Props) {
           </section>
         )}
 
-        {(posts.length > 0 || relevant.length > 0) && (
+        {(officialPosts.length > 0 || memberPosts.length > 0 || relevant.length > 0) && (
           <section className="detail-section" id="videos">
-            {posts.length > 0 && (
+            {official && officialPosts.length > 0 && (
               <>
-                <h2 className="section-title">Posts from here</h2>
-                <div className="post-strip">{posts.map((p) => <PostTile key={p.id} p={p} />)}</div>
+                <h2 className="section-title">From @{official.username}</h2>
+                <div className="post-strip">{officialPosts.map((p) => <PostTile key={p.id} p={p} />)}</div>
+                {theirs.length > officialPosts.length && <p><Link href={`/u/${official.username}`} className="linkish small">See all {theirs.length} posts</Link></p>}
+              </>
+            )}
+            {memberPosts.length > 0 && (
+              <>
+                <h2 className="section-title">{official ? "Posts from visitors" : "Posts from here"}</h2>
+                <div className="post-strip">{memberPosts.map((p) => <PostTile key={p.id} p={p} />)}</div>
               </>
             )}
             {relevant.length > 0 && (
@@ -337,7 +352,7 @@ export default async function Page({ params, searchParams }: Props) {
               <div className="guide-section">
                 <h2>Official links</h2>
                 <div className="link-list">
-                  {g.links.map((l) => <a key={l.url} href={l.url} target="_blank" rel="noopener noreferrer">{l.label} ↗</a>)}
+                  {g.links.map((l) => <a key={l.url} href={l.url} target="_blank" rel="noopener noreferrer">{l.label} ↗︎</a>)}
                 </div>
               </div>
             )}
@@ -349,14 +364,14 @@ export default async function Page({ params, searchParams }: Props) {
             <h2 className="section-title">How to begin</h2>
             <ol className="steps">{a.howToBegin.map((s) => <li key={s}>{s}</li>)}</ol>
             {a.accessibility && <p className="small"><b>Accessibility:</b> {a.accessibility}</p>}
-            {a.bookingUrl && !a.address && <OutLink activityId={a.id} className="btn" href={a.bookingUrl}>Booking & details ↗</OutLink>}
+            {a.bookingUrl && !a.address && <OutLink activityId={a.id} className="btn" href={a.bookingUrl}>Booking & details ↗︎</OutLink>}
           </section>
         )}
       </div>
       {more.length > 0 && (
         <>
           <h2 className="section-title center" id="similar">{item?.state === "tried" || item?.state === "ongoing" ? "What to try next" : "Similar ideas"}</h2>
-          <PinGrid recs={more} />
+          <PinGrid recs={photosFirst(more, 5)} />
         </>
       )}
     </main>

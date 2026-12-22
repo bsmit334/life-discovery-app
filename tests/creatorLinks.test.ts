@@ -38,7 +38,7 @@ describe("creator pages", () => {
   beforeEach(freshDB);
 
   it("only creators and businesses get a link list, and only creators get earning IDs", async () => {
-    const p = await signup({ email: "p@test.dev", name: "Pat", password: "password1" });
+    const p = await signup({ email: "p@test.dev", name: "Pat", password: "test-pass-1" });
     await expect(saveCreatorLinks(p.id, { links: [{ label: "Me", url: "https://me.ca" }] })).rejects.toThrow(/Creator or Business/);
     await updateProfile(p.id, { accountType: "business" });
     await expect(saveCreatorLinks(p.id, { earningIds: { amazon: "tag=x-20" } })).rejects.toThrow(/Creator accounts/);
@@ -57,8 +57,8 @@ describe("creator pages", () => {
   });
 
   it("counts visits and taps as totals, and keeps creator taps out of Lively's referral numbers", async () => {
-    const c = await signup({ email: "c@test.dev", name: "Cee", password: "password1" });
-    const v = await signup({ email: "v@test.dev", name: "Vee", password: "password1" });
+    const c = await signup({ email: "c@test.dev", name: "Cee", password: "test-pass-1" });
+    const v = await signup({ email: "v@test.dev", name: "Vee", password: "test-pass-1" });
     await updateProfile(c.id, { accountType: "creator", username: "cee" });
     await saveCreatorLinks(c.id, { links: [{ label: "Stay", url: "https://www.booking.com/hotel/x" }], earningIds: { booking: "aid=777" } });
     await recordPageVisit("profile", c.id, c.id, null);

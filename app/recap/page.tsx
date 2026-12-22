@@ -34,14 +34,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
         <div className="recap-card">
           <span className="recap-kicker">{inProgress ? "Your month so far" : "Your month"}</span>
           <h1>{r.label}</h1>
-          <div className="recap-stats">
+          {r.empty ? <p className="recap-start">{inProgress ? "A clean slate. Your first new thing this month goes right here." : "Nothing logged that month."}</p> : <div className="recap-stats">
             {stats.map((s) => <div key={s.label}><b>{s.n}</b><span>{s.label}</span></div>)}
-          </div>
+          </div>}
           {r.topArea && <p className="recap-top">Most into: <b>{r.topArea}</b></p>}
         </div>
         {r.empty ? (
           <div className="center stack" style={{ padding: "12px" }}>
-            <p className="muted" style={{ margin: 0 }}>{inProgress ? "Nothing logged yet this month. Try one new thing and it starts filling up." : "Nothing logged that month."}</p>
             <Link href="/home" className="btn primary">Find something to try</Link>
           </div>
         ) : (
@@ -53,7 +52,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
             <div className="shared-collage">
               {r.highlights.map((a) => (
                 <Link key={a.id} href={`/activity/${a.id}`} className="shared-tile">
-                  <Img media={a.media} alt={a.title} />
+                  <Img media={a.media} alt={a.media.url || a.media.site ? "" : a.title} />
                   <span className="shared-cap"><b className="ellipsis">{a.title}</b></span>
                 </Link>
               ))}

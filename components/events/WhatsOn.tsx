@@ -32,8 +32,8 @@ export default function WhatsOn({ events, photos = {}, today, cityName = "London
     <div className="stack">
       <div className="row" style={{ justifyContent: "space-between" }}>
         <div>
-          <h1 style={{ fontSize: 32, margin: 0 }}>What's on in {cityName}</h1>
-          <p className="muted" style={{ margin: "4px 0 0" }}>Concerts, comedy, games, markets, classes and deals. Updated every 12 hours, plus anything members post.</p>
+          <h1 className="page-title">What's on in {cityName}</h1>
+          <p className="muted" style={{ margin: "4px 0 0" }}>Concerts, comedy, games, markets, classes and deals. Tap one to say you're going or bring a friend.</p>
         </div>
         <Link href="/events/new" className="btn primary">Post an event</Link>
       </div>
@@ -60,7 +60,12 @@ export default function WhatsOn({ events, photos = {}, today, cityName = "London
             <li key={e.id}>
               {head && <h2 className="section-title" style={{ margin: "18px 4px 8px" }}>{head}</h2>}
               <Link href={`/events/${e.id}`} className="ev-row">
-                <div className="ev-date"><b>{new Date(`${e.startsOn}T12:00:00`).getDate()}</b><span>{new Date(`${e.startsOn}T12:00:00`).toLocaleDateString("en-CA", { month: "short" })}</span></div>
+                {/* Already running: "13 Nov" looked like it was over, so say when it ends instead. */}
+                <div className={`ev-date ${e.startsOn < today ? "now" : ""}`}>
+                  {e.startsOn < today && <i>Until</i>}
+                  <b>{new Date(`${e.startsOn < today ? e.endsOn ?? e.startsOn : e.startsOn}T12:00:00`).getDate()}</b>
+                  <span>{new Date(`${e.startsOn < today ? e.endsOn ?? e.startsOn : e.startsOn}T12:00:00`).toLocaleDateString("en-CA", { month: "short" })}</span>
+                </div>
                 <div className="ev-main">
                   <b className="ellipsis">{e.title}</b>
                   <span className="muted small ellipsis">{[dateLabel(e.startsOn, e.endsOn), e.timeText, e.venue].filter(Boolean).join(" · ")}</span>

@@ -16,8 +16,8 @@ describe("creator guides", () => {
   beforeEach(freshDB);
 
   it("only creators make guides; drafts are private, published guides are public", async () => {
-    const c = await signup({ email: "c@test.dev", name: "Cee", password: "password1" });
-    const v = await signup({ email: "v@test.dev", name: "Vee", password: "password1" });
+    const c = await signup({ email: "c@test.dev", name: "Cee", password: "test-pass-1" });
+    const v = await signup({ email: "v@test.dev", name: "Vee", password: "test-pass-1" });
     const ids = await places(3);
     await expect(createGuide(c.id, { title: "Mine", stops: [] })).rejects.toThrow(/Creator accounts/);
     await updateProfile(c.id, { accountType: "creator", username: "cee" });
@@ -50,8 +50,8 @@ describe("creator guides", () => {
   });
 
   it("saving a guide puts every stop on the Life Board and counts a save, never who", async () => {
-    const c = await signup({ email: "c@test.dev", name: "Cee", password: "password1" });
-    const v = await signup({ email: "v@test.dev", name: "Vee", password: "password1" });
+    const c = await signup({ email: "c@test.dev", name: "Cee", password: "test-pass-1" });
+    const v = await signup({ email: "v@test.dev", name: "Vee", password: "test-pass-1" });
     await updateProfile(c.id, { accountType: "creator", username: "cee" });
     const ids = await places(4);
     const g = await createGuide(c.id, { title: "Four spots", stops: ids.map((activityId) => ({ activityId })) });

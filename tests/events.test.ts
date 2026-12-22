@@ -49,8 +49,8 @@ describe("What's on", () => {
   });
 
   it("members post events that go live, RSVP, add notes, and report", async () => {
-    const alice = await signup({ email: "alice@test.dev", name: "Alice", password: "password1" });
-    const bob = await signup({ email: "bob@test.dev", name: "Bob", password: "password1" });
+    const alice = await signup({ email: "alice@test.dev", name: "Alice", password: "test-pass-1" });
+    const bob = await signup({ email: "bob@test.dev", name: "Bob", password: "test-pass-1" });
     const e = await createEvent(alice.id, { title: "Pokémon league night", venue: "Mana Lounge", startsOn: soon(3), url: "manalounge.ca" });
     expect(e.status).toBe("published");
     expect(e.category).toBe("collecting");
@@ -73,7 +73,7 @@ describe("What's on", () => {
   });
 
   it("admins resolve reports by hiding the note or event", async () => {
-    const alice = await signup({ email: "alice@test.dev", name: "Alice", password: "password1" });
+    const alice = await signup({ email: "alice@test.dev", name: "Alice", password: "test-pass-1" });
     const [admin] = await (await db()).query("select id from users where role = 'admin'");
     const e = await createEvent(alice.id, { title: "Sketchy party", venue: "Somewhere", startsOn: soon(2) });
     await reportEvent(alice.id, e.id, "unsafe");

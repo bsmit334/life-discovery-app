@@ -1,4 +1,6 @@
 "use client";
+import PhotoCredit from "../PhotoCredit";
+import SafetyNote from "../SafetyNote";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -70,6 +72,12 @@ export default function EventDetail({ initial, photo, related, sameVenue, notes:
     await call("/api/admin/city-events", { action: "status", eventId: e.id, status: e.status === "hidden" ? "published" : "hidden" });
     setE({ ...e, status: e.status === "hidden" ? "published" : "hidden" });
   }
+  async function removePhoto() {
+    if (!window.confirm("Remove this photo for good? The event keeps a free one instead.")) return;
+    await call("/api/admin/city-events", { action: "photo", eventId: e.id });
+    setE({ ...e, imageUrl: undefined, imageCredit: undefined });
+    router.refresh();
+  }
   function addToCalendar() {
     const blob = new Blob([icsFor(e, cityFull)], { type: "text/calendar" });
     const a = document.createElement("a");
@@ -85,10 +93,10 @@ export default function EventDetail({ initial, photo, related, sameVenue, notes:
     <article className="panel stack ev-detail">
       <div className="ev-hero">
         <img src={photo.src} alt={e.title} />
-        {photo.credit && <a className="photo-credit" href={photo.credit.url} target="_blank" rel="noopener noreferrer">Photo: {photo.credit.label}</a>}
+        {photo.credit && <PhotoCredit {...photo.credit} page={`/events/${e.id}`} />}
       </div>
       <span className="muted small">
-        {CATEGORY_LABELS[e.category]} · {KIND_LABEL[e.kind]} · {SOURCE_LABEL[e.source]}
+        {CATEGORY_LABELS[e.category]} · {KIND_LABEL[e.kind]}{e.source === "member" && ` · ${SOURCE_LABEL.member}`}
         {e.author && <> by <Link href={`/u/${e.author.username}`}>@{e.author.username}</Link></>}
         {e.status === "hidden" && " · Hidden"}
       </span>
@@ -98,23 +106,11 @@ export default function EventDetail({ initial, photo, related, sameVenue, notes:
           {e.hosted && <span className="promo-tag hosted">Hosted by Lively</span>}
         </div>
       )}
-      <h1 style={{ fontSize: 28, margin: 0, lineHeight: 1.2 }}>{e.title}</h1>
-      <p className="ev-about">{about}</p>
-
-      <dl className="ev-facts">
-        <div><dt>When</dt><dd>{longDateLabel(e.startsOn, e.endsOn)}{e.timeText && <><br />{e.timeText}</>}</dd></div>
-        {e.venue && <div><dt>Where</dt><dd>{e.venue}{e.address && <><br /><span className="muted">{e.address}, {cityFull}</span></>}</dd></div>}
-        <div><dt>Price</dt><dd>{e.priceText || <span className="muted">See the official page</span>}</dd></div>
-        <div><dt>Listing</dt><dd>{e.source === "member" ? "Posted by a member" : e.verification}</dd></div>
-      </dl>
-
-      <div className="row">
-        <button className={`btn ${e.myRsvp === "going" ? "dark" : "primary"}`} onClick={() => rsvp("going")}>{e.myRsvp === "going" ? "You're going" : "I'm going"}</button>
-        <button className={`btn ${e.myRsvp === "interested" ? "dark" : ""}`} onClick={() => rsvp("interested")}>{e.myRsvp === "interested" ? "Interested" : "Maybe"}</button>
+      <h1 className="ev-title">{e.title}</h1>
+      <div className="ev-cta">
+        <button className={`btn ${e.myRsvp === "going" ? "dark" : "primary"}`} aria-pressed={e.myRsvp === "going"} onClick={() => rsvp("going")}>{e.myRsvp === "going" ? "You're going" : "I'm going"}</button>
+        <button className={`btn ${e.myRsvp === "interested" ? "dark" : ""}`} aria-pressed={e.myRsvp === "interested"} onClick={() => rsvp("interested")}>{e.myRsvp === "interested" ? "Interested" : "Maybe"}</button>
         {e.url && <a className="btn" href={outHref(e.url, { src: "event" })} target="_blank" rel={outRel(e.url)}>Tickets & info</a>}
-        {mapUrl && <a className="btn" href={outHref(mapUrl, { src: "event" })} target="_blank" rel={outRel(mapUrl)}>Directions</a>}
-        <button className="btn" onClick={addToCalendar}>Add to calendar</button>
-        {e.activityId && <Link className="btn" href={`/activity/${e.activityId}`}>About the place</Link>}
       </div>
       {e.myRsvp === "going" && going.myVisibility && (
         <div className="going-mine">
@@ -134,12 +130,25 @@ export default function EventDetail({ initial, photo, related, sameVenue, notes:
           {going.people.length > 8 && <span className="muted small">and {going.people.length - 8} more you know</span>}
         </div>
       )}
+      <dl className="ev-facts">
+        <div><dt>When</dt><dd>{longDateLabel(e.startsOn, e.endsOn)}{e.timeText && <><br />{e.timeText}</>}</dd></div>
+        {e.venue && <div><dt>Where</dt><dd>{e.venue}{e.address && <><br /><span className="muted">{e.address}, {cityFull}</span></>}</dd></div>}
+        <div><dt>Price</dt><dd>{e.priceText || <span className="muted">See the official page</span>}</dd></div>
+      </dl>
+      <p className="ev-about">{about}</p>
+
+      <div className="row">
+        {mapUrl && <a className="btn sm" href={outHref(mapUrl, { src: "event" })} target="_blank" rel={outRel(mapUrl)}>Directions</a>}
+        <button className="btn sm" onClick={addToCalendar}>Add to calendar</button>
+        {e.activityId && <Link className="btn sm" href={`/activity/${e.activityId}`}>About the place</Link>}
+      </div>
       {extra}
       {referral && <p className="muted small" style={{ margin: 0 }}>{DISCLOSURE}</p>}
       <p className="muted small" style={{ margin: 0 }}>
-        {e.going} going{e.hosted && e.capacity ? ` of ${e.capacity} spots` : ""} · {e.interested} interested.{" "}
-        {e.source !== "member" ? "Dates and lineups can change, so check the official page before you go." : "Check the details with the organizer."}
+        {(e.going > 0 || e.interested > 0 || (e.hosted && e.capacity)) && <>{e.going} going{e.hosted && e.capacity ? ` of ${e.capacity} spots` : ""} · {e.interested} interested. </>}
+        {e.source !== "member" ? `Dates and lineups can change, so check the official page before you go.${e.verification ? ` ${e.verification}.` : ""}` : "Check the details with the organizer."}
       </p>
+      <SafetyNote title={e.title} category={e.category === "movement" ? "other" : e.category} tags={e.tags} />
       {err && <p className="error">{err}</p>}
 
       {related.length > 0 && <>
@@ -178,6 +187,7 @@ export default function EventDetail({ initial, photo, related, sameVenue, notes:
       <div className="row" style={{ marginTop: 12 }}>
         {isMine && <button className="btn sm danger" onClick={remove}>Delete my event</button>}
         {isAdmin && <button className="btn sm" onClick={hide}>{e.status === "hidden" ? "Unhide" : "Hide (admin)"}</button>}
+        {isAdmin && e.imageCredit && <button className="btn sm" onClick={removePhoto}>Remove photo (admin)</button>}
         {!isMine && <button className="btn sm" onClick={() => report()} disabled={reported}>{reported ? "Reported. Thanks" : "Report this listing"}</button>}
       </div>
     </article>

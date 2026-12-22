@@ -850,4 +850,115 @@ alter table page_visits drop constraint if exists page_visits_kind_check;
 alter table page_visits add constraint page_visits_kind_check check (kind in ('profile','post','guide'));
 alter table creator_guides enable row level security;
 alter table guide_saves enable row level security;
+
+-- security and legal safeguards (supabase/025)
+create table if not exists rate_limits (
+  key text primary key,
+  count int not null default 0,
+  resets_at timestamptz not null
+);
+alter table users add column if not exists suspended_at timestamptz;
+alter table message_reports add column if not exists snapshot text;
+create table if not exists contact_requests (
+  id text primary key,
+  user_id text references users(id) on delete set null,
+  kind text not null,
+  name text not null default '',
+  email text not null,
+  link text not null default '',
+  message text not null,
+  good_faith boolean not null default false,
+  status text not null default 'open' check (status in ('open','done')),
+  resolution text not null default '',
+  created_at timestamptz not null default now(),
+  resolved_at timestamptz
+);
+alter table rate_limits enable row level security;
+alter table contact_requests enable row level security;
+
+-- proof for business claims, and official accounts (supabase/029)
+alter table listing_claims
+  add column if not exists site_code text,
+  add column if not exists phone_code text,
+  add column if not exists site_verified_at timestamptz,
+  add column if not exists site_method text,
+  add column if not exists email_verified_at timestamptz,
+  add column if not exists email_code_hash text,
+  add column if not exists email_code_expires_at timestamptz,
+  add column if not exists email_code_tries int not null default 0,
+  add column if not exists phone_verified_at timestamptz,
+  add column if not exists review_note text not null default '';
+update listing_claims set
+    site_code = 'lively-verify-' || substr(md5(gen_random_uuid()::text), 1, 12),
+    phone_code = lpad(floor(random() * 1000000)::int::text, 6, '0')
+  where status = 'pending' and site_code is null;
+alter table listing_claims drop constraint if exists listing_claims_status_check;
+alter table listing_claims add constraint listing_claims_status_check check (status in ('pending','approved','rejected','revoked'));
+create index if not exists listing_claims_activity_idx on listing_claims(activity_id) where status = 'approved';
+create index if not exists listing_claims_user_idx on listing_claims(user_id);
+
+-- profile banner, pinned posts, grid order and highlights (supabase/028)
+alter table users add column if not exists profile_style jsonb not null default '{}'::jsonb;
+create table if not exists highlights (
+  id text primary key,
+  user_id text not null references users(id) on delete cascade,
+  title text not null,
+  cover jsonb,
+  items jsonb not null default '[]'::jsonb,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists highlights_user_idx on highlights(user_id, created_at);
+alter table highlights enable row level security;
+
+-- moderated comments and real accounts (supabase/027)
+alter table post_comments drop constraint if exists post_comments_status_check;
+alter table post_comments add constraint post_comments_status_check check (status in ('published','hidden','held'));
+alter table post_comments add column if not exists parent_id text references post_comments(id) on delete cascade;
+alter table post_comments add column if not exists hold_reason text not null default '';
+alter table post_comments add column if not exists pinned_at timestamptz;
+create index if not exists post_comments_held_idx on post_comments(created_at) where status = 'held';
+create index if not exists post_comments_parent_idx on post_comments(parent_id);
+create table if not exists comment_likes (
+  comment_id text not null references post_comments(id) on delete cascade,
+  user_id text not null references users(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (comment_id, user_id)
+);
+create table if not exists comment_reports (
+  id text primary key,
+  comment_id text not null,
+  post_id text not null,
+  reporter_id text not null references users(id) on delete cascade,
+  author_id text not null references users(id) on delete cascade,
+  kind text not null default 'other',
+  snapshot text not null,
+  status text not null default 'open',
+  created_at timestamptz not null default now(),
+  unique (comment_id, reporter_id)
+);
+create table if not exists moderation_strikes (
+  id text primary key,
+  user_id text not null references users(id) on delete cascade,
+  place text not null,
+  reason text not null,
+  text text not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists moderation_strikes_user_idx on moderation_strikes(user_id, created_at);
+create table if not exists comment_settings (
+  user_id text primary key references users(id) on delete cascade,
+  hidden_words jsonb not null default '[]',
+  updated_at timestamptz not null default now()
+);
+alter table users add column if not exists comments_paused_until timestamptz;
+alter table posts add column if not exists comments_from text not null default 'everyone';
+alter table posts add column if not exists topic text;
+alter table users add column if not exists review_status text not null default 'ok';
+alter table users alter column review_status set default 'new';
+create index if not exists users_review_idx on users(created_at) where review_status = 'new';
+alter table comment_likes enable row level security;
+alter table comment_reports enable row level security;
+alter table moderation_strikes enable row level security;
+alter table comment_settings enable row level security;
 `;

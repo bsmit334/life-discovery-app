@@ -5,6 +5,7 @@ import { call, uploadFile } from "@/lib/client";
 import type { Story, StoryRing } from "@/lib/stories";
 import type { Profile } from "@/lib/types";
 import Avatar from "./Avatar";
+import AddToHighlight from "./AddToHighlight";
 import Icon from "./Icon";
 
 const REACTIONS: [string, string][] = [["love", "Love this"], ["in", "I'm in"], ["jealous", "So jealous"], ["fun", "Have fun"]];
@@ -16,7 +17,7 @@ function ago(iso: string) {
 }
 
 /** "Out now": 24-hour stories from people you follow, as rings at the top of Home. */
-export default function StoriesBar({ initial, me, uploads }: { initial: StoryRing[]; me: Profile; uploads: boolean }) {
+export default function StoriesBar({ initial, me, uploads, children }: { initial: StoryRing[]; me: Profile; uploads: boolean; /** More circles for the same row, after the stories. */ children?: React.ReactNode }) {
   const [rings, setRings] = useState(initial);
   const [open, setOpen] = useState<{ ring: number; story: number } | null>(null);
   const [compose, setCompose] = useState(false);
@@ -31,7 +32,7 @@ export default function StoriesBar({ initial, me, uploads }: { initial: StoryRin
 
   return (
     <>
-      <nav className="out-now" aria-label="Out now">
+      <nav className={`out-now ${children ? "with-sections" : ""}`} aria-label={children ? "Stories and sections" : "Out now"}>
         <div className="story">
           <button className="story-ring-btn" onClick={() => (mine ? setOpen({ ring: 0, story: 0 }) : setCompose(true))} aria-label={mine ? "Your story" : "Add to your story"}>
             <span className={`story-ring ${mine ? "live seen" : "add"}`}><Avatar p={me} size={60} /></span>
@@ -45,11 +46,12 @@ export default function StoriesBar({ initial, me, uploads }: { initial: StoryRin
             <span className="story-label">{r.user.username}</span>
           </button>
         ))}
-        {others.length === 0 && (
+        {others.length === 0 && !children && (
           <div className="out-now-hint muted small">
             Out somewhere or trying something new? Share it for 24 hours. <Link href="/feed" className="linkish">Find friends</Link>
           </div>
         )}
+        {children}
       </nav>
       {open && (
         <Viewer
@@ -73,6 +75,7 @@ function Viewer({ rings, at, onMove, onClose, onDeleted }: {
   const [paused, setPaused] = useState(false);
   const [reaction, setReaction] = useState<string | undefined>(story?.myReaction);
   const [viewers, setViewers] = useState<{ profile: Profile; reaction?: string }[] | null>(null);
+  const [keeping, setKeeping] = useState(false);
   const [msg, setMsg] = useState("");
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -91,11 +94,12 @@ function Viewer({ rings, at, onMove, onClose, onDeleted }: {
     if (!story) return;
     setReaction(story.myReaction);
     setViewers(null);
+    setKeeping(false);
     setMsg("");
     if (!ring.isMe) call(`/api/stories/${story.id}/view`).catch(() => {});
   }, [story?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (!story || paused || story.mediaKind === "video" || viewers) return;
+    if (!story || paused || story.mediaKind === "video" || viewers || keeping) return;
     timer.current = setTimeout(next, IMAGE_MS);
     return () => { if (timer.current) clearTimeout(timer.current); };
   }); // eslint-disable-line react-hooks/exhaustive-deps
@@ -116,7 +120,7 @@ function Viewer({ rings, at, onMove, onClose, onDeleted }: {
       <div className="story-frame">
         <div className="story-bars">
           {ring.stories.map((s, i) => (
-            <span key={s.id} className="story-bar"><i className={i < at.story ? "full" : i === at.story && !paused && story.mediaKind === "image" && !viewers ? "run" : ""} key={`${s.id}-${at.story}`} /></span>
+            <span key={s.id} className="story-bar"><i className={i < at.story ? "full" : i === at.story && !paused && story.mediaKind === "image" && !viewers && !keeping ? "run" : ""} key={`${s.id}-${at.story}`} /></span>
           ))}
         </div>
         <div className="story-top">
@@ -137,15 +141,18 @@ function Viewer({ rings, at, onMove, onClose, onDeleted }: {
           {ring.isMe ? (
             <div className="row" style={{ gap: 8 }}>
               <button className="btn sm white" onClick={async () => setViewers(await fetch(`/api/stories/${story.id}/viewers`).then((r) => r.json()).catch(() => []))}>Seen by</button>
+              <button className="btn sm white" onClick={() => setKeeping(true)}>Highlight</button>
               <button className="btn sm white" onClick={async () => { await call(`/api/stories/${story.id}`, undefined, "DELETE").catch(() => {}); onDeleted(); }}>Delete</button>
             </div>
           ) : (
             <div className="story-reacts">
               {REACTIONS.map(([k, label]) => <button key={k} className={reaction === k ? "on" : ""} onClick={() => pick(k)}>{label}</button>)}
+              <button onClick={async () => { try { await call(`/api/stories/${story.id}`); setMsg("Reported. A curator will review it."); } catch (e) { setMsg((e as Error).message); } }}>Report</button>
             </div>
           )}
           {msg && <p className="small" style={{ margin: 0 }}>{msg}</p>}
         </div>
+        {keeping && <AddToHighlight itemKey={`story:${story.id}`} friendsOnly={story.audience === "friends"} onClose={() => setKeeping(false)} onDone={(m) => { setKeeping(false); setMsg(m); }} />}
         {viewers && (
           <div className="story-viewers" onClick={(e) => e.stopPropagation()}>
             <div className="row between"><b>Seen by {viewers.length}</b><button className="linkish" onClick={() => setViewers(null)}>Close</button></div>

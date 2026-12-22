@@ -104,9 +104,9 @@ describe("featured placements", () => {
 
   it("is off by default; when on, shows a labelled card only to matching people", async () => {
     const admin = await adminId();
-    const fan = await signup({ email: "fan@test.dev", name: "Fan", password: "password1" });
+    const fan = await signup({ email: "fan@test.dev", name: "Fan", password: "test-pass-1" });
     await savePreferences(fan.id, { onboarded: true, interests: ["food"] });
-    const other = await signup({ email: "other@test.dev", name: "Other", password: "password1" });
+    const other = await signup({ email: "other@test.dev", name: "Other", password: "test-pass-1" });
     await savePreferences(other.id, { onboarded: true, interests: ["movement"] });
     const [food] = await (await db()).query("select id from activities where category = 'food' and status = 'published' order by id limit 1");
     const today = new Date().toISOString().slice(0, 10);
@@ -136,7 +136,7 @@ describe("featured placements", () => {
   });
 
   it("businesses can't request a spot while it's switched off; only admins flip switches", async () => {
-    const u = await signup({ email: "biz@test.dev", name: "Biz", password: "password1" });
+    const u = await signup({ email: "biz@test.dev", name: "Biz", password: "test-pass-1" });
     await expect(requestPlacement(u.id, { activityId: "act_001" })).rejects.toThrow(/coming soon/i);
     await expect(setFlag(u.id, "featured_placements", true)).rejects.toThrow(/Admins only/);
     await expect(createPlacement(u.id, { activityId: "act_001", surfaces: ["home"], startsOn: "2027-01-01", endsOn: "2027-01-31" })).rejects.toThrow(/Admins only/);
@@ -148,7 +148,7 @@ describe("business Pro plan", () => {
 
   it("everyone is Free while Pro is off, even with a plan granted", async () => {
     const admin = await adminId();
-    const u = await signup({ email: "pro@test.dev", name: "Pro", password: "password1" });
+    const u = await signup({ email: "pro@test.dev", name: "Pro", password: "test-pass-1" });
     await adminSetPlan(admin, { email: "pro@test.dev", plan: "pro", months: 1 });
     expect(await entitlements(u.id)).toMatchObject({ launched: false, plan: "free", deeperStats: false });
     await expect(proStats(u.id, "act_001")).rejects.toThrow(/coming soon/);

@@ -4,6 +4,8 @@
 // opt-in (off until the person turns it on).
 // Reminders are created two ways so they work with or without a scheduler: a daily Vercel Cron
 // (/api/cron/reminders) and, as a fallback, whenever someone opens the app.
+import { mailingAddress } from "./email";
+import { unsubscribeApi, unsubscribePage } from "./unsubscribe";
 import { db, newId, now } from "./db";
 import { AppError, missingTable, notSwitchedOn } from "./errors";
 import { appUrl, sendEmail } from "./email";
@@ -70,6 +72,7 @@ export type NotifyKind =
   | "plan_reminder" | "weekly_picks" // reminders
   | "claim" // business
   | "post_hidden" // creators
+  | "comment_removed" | "account_review" // curators
   | "reaction" | "comment" | "tag" | "match" | "story" // social
   | "recap" // monthly recap
   | "invite_joined"; // growth: someone joined from your invite
@@ -79,6 +82,8 @@ const SETTING_FOR: Partial<Record<NotifyKind, keyof ReminderSettings>> = {
   friend_going: "friendActivity", plan_reminder: "planReminders", weekly_picks: "weeklyPicks",
   reaction: "friendActivity", comment: "friendActivity", tag: "friendActivity", match: "friendActivity", story: "friendActivity", recap: "weeklyPicks",
 };
+
+const PROMOTIONAL = new Set<NotifyKind>(["weekly_picks", "recap"]);
 
 /** The few kinds that also go to phones with alerts turned on (lib/push.ts). The rest wait in the app. */
 const PUSH_FOR: Partial<Record<NotifyKind, PushTopic>> = {
@@ -128,13 +133,15 @@ export async function notify(
       const body = n.body && n.body !== n.title ? n.body : "";
       await afterResponse(() => sendPush(userId, topic, { title: n.title, body, url: n.url, tag: n.dedupe }));
     }
-    if (settings.email) {
+    // Weekend picks and recaps are the closest thing we send to marketing. They wait until a mailing
+    // address is set, because Canada's anti-spam law wants one in every such email.
+    if (settings.email && (!PROMOTIONAL.has(n.kind) || mailingAddress())) {
       const [u] = await d.query("select email from users where id = $1", [userId]);
       if (u?.email) {
-        const text = [n.body || n.title, n.url ? appUrl(n.url) : "", `You're getting this because you turned on email reminders in Lively. Turn them off any time: ${appUrl("/settings#reminders")}`]
+        const text = [n.body || n.title, n.url ? appUrl(n.url) : "", `You're getting this because you turned on email reminders in Lively. Stop these emails: ${unsubscribePage(userId)}`]
           .filter(Boolean)
           .join("\n\n");
-        if (await sendEmail({ to: u.email, subject: n.title, text })) await d.query("update notifications set emailed = true where id = $1", [id]);
+        if (await sendEmail({ to: u.email, subject: n.title, text, unsubscribeUrl: unsubscribeApi(userId) })) await d.query("update notifications set emailed = true where id = $1", [id]);
       }
     }
     return true;

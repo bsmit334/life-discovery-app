@@ -2,12 +2,14 @@
 // Three sources: the curated list researched by hand (lib/data/city-events.json), official
 // feeds and APIs fetched once a day (lib/feeds.ts), and members' own posts, which go live
 // right away and can be reported and hidden.
+import { screenText } from "./moderationServer";
 import { DEFAULT_CITY, eventCitySql, TORONTO_PREFIX, type CityId } from "./cities";
 import curated from "./data/city-events.json";
 import torontoCurated from "./data/toronto/city-events.json";
 import descriptions from "./data/event-descriptions.json";
 import { db, newId, now, type Row, type Tx } from "./db";
 import { AppError } from "./errors";
+import { flagOn } from "./flags";
 import { CATEGORIES, type Category } from "./types";
 
 export type EventKind = "event" | "promotion" | "class";
@@ -171,11 +173,15 @@ export async function listEvents(viewerId: string, o: ListOpts = {}): Promise<Ci
      where ${where} order by e.starts_on, e.title limit $${params.length}`,
     params,
   );
-  return rows.map(toView);
+  const show = await previewPhotosOn();
+  return rows.map((r) => toView(r, show));
 }
 
-function toView(r: Row): CityEventView {
-  return { ...toCityEvent(r), going: r.going ?? 0, interested: r.interested ?? 0, myRsvp: opt(r.my_rsvp), author: r.a_username ? { username: r.a_username, name: r.a_name } : undefined };
+/** Photos found on an event's own web page carry a credit; an admin can switch those off (lib/flags.ts). Ticket feeds' images stay. */
+export const previewPhotosOn = async () => !(await flagOn("hide_website_photos"));
+
+function toView(r: Row, showPreviews: boolean): CityEventView {
+  return { ...toCityEvent(r.image_credit && !showPreviews ? { ...r, image_url: null, image_credit: null } : r), going: r.going ?? 0, interested: r.interested ?? 0, myRsvp: opt(r.my_rsvp), author: r.a_username ? { username: r.a_username, name: r.a_name } : undefined };
 }
 
 export async function getEvent(id: string, viewerId: string): Promise<CityEventView | null> {
@@ -189,7 +195,7 @@ export async function getEvent(id: string, viewerId: string): Promise<CityEventV
     [id, viewerId],
   );
   if (!r) return null;
-  const v = toView(r);
+  const v = toView(r, await previewPhotosOn());
   if (v.status !== "published" && v.submittedBy !== viewerId) {
     const [me] = await d.query("select role from users where id = $1", [viewerId]);
     if (me?.role !== "admin") return null;
@@ -288,6 +294,7 @@ export async function addNote(userId: string, eventId: string, input: { kind: st
   if (!(NOTE_KINDS as string[]).includes(input.kind)) throw new AppError(400, "Pick what you're adding.");
   const text = String(input.text ?? "").trim().slice(0, 500);
   if (text.length < 2) throw new AppError(400, "Write a few words.");
+  await screenText(userId, "event note", text);
   const [{ n }] = await d.query<{ n: number }>("select count(*)::int as n from city_event_notes where user_id = $1 and created_at > now() - interval '1 hour'", [userId]);
   if (n >= 20) throw new AppError(429, "Slow down a little and try again soon.");
   const id = newId("cen");
@@ -322,7 +329,7 @@ export async function adminEvents(adminId: string) {
     `select r.id, r.reason, r.event_id, r.note_id, e.title, e.status, n.text as note_text from city_event_reports r
        join city_events e on e.id = r.event_id left join city_event_notes n on n.id = r.note_id where r.status = 'open' order by r.created_at desc limit 100`,
   );
-  const recentMember = (await d.query("select e.*, u.username as a_username, u.name as a_name, 0 as going, 0 as interested from city_events e left join users u on u.id = e.submitted_by where e.source = 'member' order by e.created_at desc limit 30")).map(toView);
+  const recentMember = (await d.query("select e.*, u.username as a_username, u.name as a_name, 0 as going, 0 as interested from city_events e left join users u on u.id = e.submitted_by where e.source = 'member' order by e.created_at desc limit 30")).map((r) => toView(r, true));
   const sources = await d.query("select * from event_sources order by created_at");
   const [counts] = await d.query(
     "select count(*) filter (where status='published' and coalesce(ends_on,starts_on) >= current_date)::int as upcoming, count(*) filter (where source='feed')::int as from_feeds, count(*) filter (where source='member')::int as from_members from city_events",
@@ -339,6 +346,12 @@ export type AdminEvents = Awaited<ReturnType<typeof adminEvents>>;
 export async function adminSetEventStatus(adminId: string, eventId: string, status: "published" | "hidden") {
   await requireAdmin(adminId);
   await (await db()).query("update city_events set status = $2, updated_at = now() where id = $1", [eventId, status]);
+}
+
+/** Take down an event's photo when its owner asks. The far-off date stops us from finding it again. */
+export async function adminRemoveEventPhoto(adminId: string, eventId: string) {
+  await requireAdmin(adminId);
+  await (await db()).query("update city_events set image_url = null, image_credit = null, image_checked_at = '9999-01-01', updated_at = now() where id = $1", [eventId]);
 }
 
 export async function adminResolveEventReport(adminId: string, reportId: string, hide: boolean) {

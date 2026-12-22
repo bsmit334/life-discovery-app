@@ -2,8 +2,10 @@
 // For a place with its own website, we show the "link preview" image the site picked for
 // sharing (its og:image), credited and linked back to the site. Admins can hide any of them
 // (for example when a business asks), and the place falls back to its usual photo.
+import { lookup } from "node:dns/promises";
 import { db, type Tx } from "./db";
 import { AppError } from "./errors";
+import { flagOn } from "./flags";
 import type { Activity, Media } from "./types";
 import { fetchWikiPhotos, WIKI_TITLES } from "./wikiphotos";
 import { WRONG_STOCK_PHOTO } from "./stockFixes";
@@ -22,8 +24,11 @@ export const siteLabel = (url: string) => {
 
 // City, government and social sites share one generic preview across many places, so skip them.
 const GENERIC_HOSTS = /(^|\.)(london\.ca|ontario\.ca|canada\.ca|gc\.ca|facebook\.com|instagram\.com|linktr\.ee|google\.com)$/i;
-// Only one place per website: chains and city pages would show the same photo everywhere.
-const UNIQUE_SITE = "(select count(*) from activities b where b.website = a.website) = 1";
+// Listings with a website nobody else uses: chains and city pages would show the same photo everywhere.
+// A window count is one pass over the table. Counting per row took 25 seconds and froze the app on every restart.
+const UNIQUE_SITES = `(select id, title, website from (
+    select id, title, website, status, count(*) over (partition by website) as same_site from activities where website is not null and website <> ''
+  ) w where same_site = 1 and status = 'published')`;
 
 /** Only fetch ordinary public https/http sites, never local or raw-IP addresses. */
 export function safeUrl(raw: string): URL | null {
@@ -32,7 +37,7 @@ export function safeUrl(raw: string): URL | null {
     if (u.protocol !== "https:" && u.protocol !== "http:") return null;
     const h = u.hostname.toLowerCase();
     if (GENERIC_HOSTS.test(h)) return null;
-    if (h === "localhost" || h.endsWith(".local") || h.endsWith(".internal") || /^[\d.]+$/.test(h) || h.includes(":")) return null;
+    if (u.port || u.username || h === "localhost" || h.endsWith(".local") || h.endsWith(".internal") || /^[\d.]+$/.test(h) || h.includes(":")) return null;
     return u;
   } catch {
     return null;
@@ -61,14 +66,37 @@ export function extractPreviewImage(html: string, pageUrl: string): string | nul
   }
 }
 
+/** Addresses inside a private network or on this machine, which a public web address should never point to. */
+export function isPrivateIp(ip: string): boolean {
+  const v = ip.toLowerCase().replace(/^::ffff:/, "");
+  if (v.includes(":")) return v === "::" || v === "::1" || /^(fc|fd|fe[89ab]|ff)/.test(v);
+  const [a, b] = v.split(".").map(Number);
+  return a === 0 || a === 10 || a === 127 || a >= 224 || (a === 100 && b >= 64 && b < 128) || (a === 169 && b === 254) || (a === 172 && b >= 16 && b < 32) || (a === 192 && b === 168);
+}
+
+/** Fetch a page a member or business linked to. Every hop is checked, so a redirect can't lead inside our own network. */
+export async function fetchPublic(start: URL, init: RequestInit, hops = 4): Promise<Response | null> {
+  let u: URL | null = start;
+  for (let i = 0; i <= hops && u; i++) {
+    const ips = await lookup(u.hostname, { all: true });
+    if (!ips.length || ips.some((x) => isPrivateIp(x.address))) return null;
+    const res: Response = await fetch(u, { ...init, redirect: "manual" });
+    if (res.status < 300 || res.status >= 400) return res;
+    const to = res.headers.get("location");
+    await res.body?.cancel().catch(() => {});
+    u = to ? safeUrl(new URL(to, u).toString()) : null;
+  }
+  return null;
+}
+
 export async function fetchPreviewImage(website: string): Promise<string | null> {
   const u = safeUrl(website);
   if (!u) return null;
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), FETCH_TIMEOUT_MS);
   try {
-    const res = await fetch(u, { signal: ctl.signal, redirect: "follow", headers: { "user-agent": "Mozilla/5.0 (compatible; LivelyLinkPreview/1.0)", accept: "text/html" } });
-    if (!res.ok || !(res.headers.get("content-type") ?? "").includes("html") || !res.body) return null;
+    const res = await fetchPublic(u, { signal: ctl.signal, headers: { "user-agent": "Mozilla/5.0 (compatible; LivelyLinkPreview/1.0)", accept: "text/html" } });
+    if (!res?.ok || !(res.headers.get("content-type") ?? "").includes("html") || !res.body) return null;
     // Read only the start of the page; the preview tags live in <head>.
     const reader = res.body.getReader();
     const chunks: Uint8Array[] = [];
@@ -98,6 +126,12 @@ async function save(tx: Tx, activityId: string, image: string | null) {
   );
 }
 
+/** Admin switch: may we show the preview photos businesses and venues put on their own websites? */
+export async function websitePhotosOn(): Promise<boolean> {
+  return !(await flagOn("hide_website_photos"));
+}
+export const forgetPhotoCache = () => { cache = null; };
+
 // ---------- reading ----------
 let cache: { at: number; map: Map<string, string>; credits: Map<string, { label: string; url: string }> } | null = null;
 
@@ -111,7 +145,9 @@ export async function sitePhotoMap(): Promise<Map<string, string>> {
     .catch(() => []);
   const credits = new Map<string, { label: string; url: string }>();
   for (const r of rows) if (r.credit) credits.set(r.activity_id as string, { label: r.credit as string, url: (r.credit_url as string) || "https://commons.wikimedia.org" });
-  cache = { at: Date.now(), map: new Map(rows.map((r) => [r.activity_id as string, r.image as string])), credits };
+  // Businesses' own photos can be switched off everywhere in Admin; free Wikimedia photos stay.
+  const show = await websitePhotosOn();
+  cache = { at: Date.now(), map: new Map(rows.filter((r) => show || r.credit).map((r) => [r.activity_id as string, r.image as string])), credits };
   return cache.map;
 }
 
@@ -130,6 +166,7 @@ export function withSitePhoto(a: Activity, map: Map<string, string>): Activity {
 /** Fetch one place's preview image if we never have, or it's over a month old. */
 export async function ensureSitePhoto(a: Pick<Activity, "id" | "website">) {
   if (!a.website || WIKI_TITLES[a.id]) return; // public places use their Wikimedia photo
+  if (!(await websitePhotosOn())) return;
   const d = await db();
   const [row] = await d.query("select fetched_at from site_photos where activity_id = $1", [a.id]);
   const [{ n }] = await d.query("select count(*)::int as n from activities where website = $1", [a.website]);
@@ -162,9 +199,9 @@ export async function warmSitePhotos(batch = 15) {
 
 async function refreshBatch(batch: number) {
   const d = await db();
-  const todo = await d.query(
-    `select a.id, a.website from activities a left join site_photos s on s.activity_id = a.id
-     where a.status = 'published' and a.website is not null and a.website <> '' and ${UNIQUE_SITE} and (s.activity_id is null or s.fetched_at < now() - interval '${STALE_DAYS} days')
+  const todo = !(await websitePhotosOn()) ? [] : await d.query(
+    `select a.id, a.website from ${UNIQUE_SITES} a left join site_photos s on s.activity_id = a.id
+     where (s.activity_id is null or s.fetched_at < now() - interval '${STALE_DAYS} days')
        and not (a.id = any($2::text[]))
      order by a.id limit $1`,
     [batch, Object.keys(WIKI_TITLES)],
@@ -223,8 +260,8 @@ export async function adminSitePhotos(adminId: string) {
      where s.status = 'ok' order by s.hidden desc, a.title`,
   );
   const [{ left }] = await d.query(
-    `select count(*)::int as left from activities a left join site_photos s on s.activity_id = a.id
-     where a.status = 'published' and a.website is not null and a.website <> '' and ${UNIQUE_SITE} and s.activity_id is null`,
+    `select count(*)::int as left from ${UNIQUE_SITES} a left join site_photos s on s.activity_id = a.id
+     where s.activity_id is null`,
   );
   const [{ none }] = await d.query("select count(*)::int as none from site_photos where status = 'none'");
   return {

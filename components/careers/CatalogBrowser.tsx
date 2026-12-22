@@ -83,10 +83,10 @@ export default function CatalogBrowser({ occupations, categories, teer, city }: 
                   {o.also.length > 0 && <p className="small" style={{ margin: 0 }}><b>Also called:</b> {o.also.join(", ")}</p>}
                   <div className="row" style={{ gap: 6 }}>
                     {o.careerId && <Link className="btn sm primary" href={`/careers/${o.careerId}`}>Open the full guide</Link>}
-                    <a className="chip" href={`https://www.linkedin.com/jobs/search/?keywords=${q(term)}&location=${q(place)}`} target="_blank" rel="noopener noreferrer">LinkedIn jobs in {city.name} ↗</a>
-                    <a className="chip" href={`https://www.linkedin.com/search/results/people/?keywords=${q(`${term} ${city.name}`)}`} target="_blank" rel="noopener noreferrer">People doing it ↗</a>
-                    <a className="chip" href={`https://www.jobbank.gc.ca/jobsearch/jobsearch?searchstring=${q(term)}&locationstring=${q(short)}`} target="_blank" rel="noopener noreferrer">Job Bank openings ↗</a>
-                    <a className="chip" href={`https://www.jobbank.gc.ca/trend-analysis/search-occupations?searchKeyword=${q(o.title)}`} target="_blank" rel="noopener noreferrer">Wages and outlook ↗</a>
+                    <a className="chip" href={`https://www.linkedin.com/jobs/search/?keywords=${q(term)}&location=${q(place)}`} target="_blank" rel="noopener noreferrer">LinkedIn jobs in {city.name} ↗︎</a>
+                    <a className="chip" href={`https://www.linkedin.com/search/results/people/?keywords=${q(`${term} ${city.name}`)}`} target="_blank" rel="noopener noreferrer">People doing it ↗︎</a>
+                    <a className="chip" href={`https://www.jobbank.gc.ca/jobsearch/jobsearch?searchstring=${q(term)}&locationstring=${q(short)}`} target="_blank" rel="noopener noreferrer">Job Bank openings ↗︎</a>
+                    <a className="chip" href={`https://www.jobbank.gc.ca/trend-analysis/search-occupations?searchKeyword=${q(o.title)}`} target="_blank" rel="noopener noreferrer">Wages and outlook ↗︎</a>
                     <button type="button" className="chip" disabled={saved[o.code]} onClick={() => save(o)}>{saved[o.code] ? "On your Life Board" : "Save to Life Board"}</button>
                   </div>
                   <span className="muted small">NOC {o.code}</span>

@@ -35,11 +35,12 @@ export default function AuthForm({ mode, notice }: { mode: "login" | "signup"; n
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [qs, setQs] = useState("");
+  const [showCommunity, setShowCommunity] = useState(false);
   useEffect(() => {
     setQs(window.location.search);
     // Arriving from a campus page or poster (/signup?community=western) picks the school for them.
     const c = new URLSearchParams(window.location.search).get("community");
-    if (c && COMMUNITIES.some((x) => x.slug === c)) setForm((f) => ({ ...f, community: c }));
+    if (c && COMMUNITIES.some((x) => x.slug === c)) { setForm((f) => ({ ...f, community: c })); setShowCommunity(true); }
   }, []);
 
   async function submit(e: React.FormEvent) {
@@ -92,26 +93,30 @@ export default function AuthForm({ mode, notice }: { mode: "login" | "signup"; n
         {mode === "signup" && (
           <>
             <div className="field">
-              <label htmlFor="community">School or community <span className="muted">(optional)</span></label>
-              <select id="community" value={form.community} onChange={(e) => setForm({ ...form, community: e.target.value })}>
-                <option value="">None or prefer not to say</option>
-                <optgroup label="London">
-                  {COMMUNITIES.filter((c) => c.city === "london").map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
-                </optgroup>
-                <optgroup label="Toronto">
-                  {COMMUNITIES.filter((c) => c.city === "toronto").map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
-                </optgroup>
-              </select>
-              {form.community && (
-                <input aria-label="Club, team or program (optional)" placeholder="Club, team or program (optional)" maxLength={60} value={form.communityNote} onChange={(e) => setForm({ ...form, communityNote: e.target.value })} style={{ marginTop: 8 }} />
-              )}
-              <p className="muted small" style={{ marginTop: 6 }}>Helps us show what's popular with people like you. Nobody else sees it.</p>
-            </div>
-            <div className="field">
               <label htmlFor="birthDate">Date of birth</label>
               <input id="birthDate" type="date" max={adultMax()} min="1900-01-01" value={form.birthDate} onChange={(e) => setForm({ ...form, birthDate: e.target.value })} autoComplete="bday" />
               <p className="muted small" style={{ marginTop: 6 }}>Lively is for adults 18 and over. We only use this to check your age and don't store it.</p>
             </div>
+            {!showCommunity ? (
+              <button type="button" className="linkish small" style={{ marginTop: 14 }} onClick={() => setShowCommunity(true)}>Add your school or community (optional)</button>
+            ) : (
+              <div className="field">
+                <label htmlFor="community">School or community <span className="muted">(optional)</span></label>
+                <select id="community" value={form.community} onChange={(e) => setForm({ ...form, community: e.target.value })}>
+                  <option value="">None or prefer not to say</option>
+                  <optgroup label="London">
+                    {COMMUNITIES.filter((c) => c.city === "london").map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
+                  </optgroup>
+                  <optgroup label="Toronto">
+                    {COMMUNITIES.filter((c) => c.city === "toronto").map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
+                  </optgroup>
+                </select>
+                {form.community && (
+                  <input aria-label="Club, team or program (optional)" placeholder="Club, team or program (optional)" maxLength={60} value={form.communityNote} onChange={(e) => setForm({ ...form, communityNote: e.target.value })} style={{ marginTop: 8 }} />
+                )}
+                <p className="muted small" style={{ marginTop: 6 }}>Helps us show what's popular with people like you. Nobody else sees it.</p>
+              </div>
+            )}
             <label className="cremote" style={{ alignItems: "flex-start", fontWeight: 400, marginTop: 16 }}>
               <input type="checkbox" checked={form.acceptTerms} onChange={(e) => setForm({ ...form, acceptTerms: e.target.checked })} style={{ marginTop: 2, flexShrink: 0 }} />
               <span className="small" style={{ fontSize: 13 }}>

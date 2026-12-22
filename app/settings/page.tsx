@@ -45,7 +45,7 @@ export default async function Page() {
         <CommunitySettings initial={await getCommunity(u.id)} />
         <h2 className="section-title center">Discover yourself</h2>
         <p className="muted center">Your feed uses these answers plus your Interested / Want to try / Not for me taps. It never locks you into a type: about 1 in 4 ideas is deliberately something different.</p>
-        <PreferencesForm initial={await getPreferences(u.id)} mode="edit" />
+        <PreferencesForm initial={await getPreferences(u.id)} />
         <SharingSettings initial={boardVis.visibility} available={boardVis.available} blocked={blocked} username={own.username} />
         <PhoneAlerts />
         <RemindersForm initial={reminders} available={available} emailReady={emailConfigured()} />
@@ -68,9 +68,11 @@ export default async function Page() {
         </div>
         <AccountActions />
         <p className="muted small center">Signed in as {u.email}</p>
-        <p className="small center" style={{ display: "flex", gap: 16, justifyContent: "center", fontWeight: 600 }}>
+        <p className="small center" style={{ display: "flex", flexWrap: "wrap", gap: "8px 16px", justifyContent: "center", fontWeight: 600 }}>
           <Link href="/privacy">Privacy Policy</Link>
           <Link href="/terms">Terms of Use</Link>
+          <Link href="/guidelines">Community guidelines</Link>
+          <Link href="/contact">Contact and complaints</Link>
         </p>
       </div>
     </main>

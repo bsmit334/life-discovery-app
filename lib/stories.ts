@@ -1,9 +1,11 @@
 // "Out now" stories: a photo or short video of where you are or what you tried, gone after 24 hours.
 // Followers see it by default; "Friends" keeps it to people you follow who follow you back.
 // Blocked accounts never see each other's stories. Only the author sees who viewed.
+import { screenText } from "./moderationServer";
 import { db, newId, now } from "./db";
 import { AppError, missingTable, notSwitchedOn } from "./errors";
 import { mutualSql, notBlockedSql } from "./going";
+import { dropStoryFromHighlights, inHighlight } from "./highlights";
 import { toProfile } from "./repo";
 import { kindOfPath, objectExists, ownsPath, publicUrl, removeObject } from "./storage";
 import type { Profile } from "./types";
@@ -41,8 +43,9 @@ async function guard<T>(fn: () => Promise<T>, fallback?: T): Promise<T> {
 /** Remove stories (and their files) once they're over a day past expiry. */
 async function purgeExpired() {
   const d = await db();
-  const old = await d.query("delete from stories where expires_at < now() - interval '1 day' returning storage_path");
-  for (const r of old) if (r.storage_path) await removeObject(r.storage_path).catch(() => {});
+  const old = await d.query("delete from stories where expires_at < now() - interval '1 day' returning user_id, storage_path");
+  // A story kept in a highlight keeps its photo or video.
+  for (const r of old) if (r.storage_path && !(await inHighlight(r.user_id, r.storage_path))) await removeObject(r.storage_path).catch(() => {});
 }
 
 export async function createStory(userId: string, input: { path?: unknown; caption?: unknown; activityId?: unknown; audience?: unknown }): Promise<Story> {
@@ -51,6 +54,7 @@ export async function createStory(userId: string, input: { path?: unknown; capti
   if (!(await objectExists(path))) throw new AppError(400, "That file didn't finish uploading. Try again.");
   const audience: Audience = input.audience === "friends" ? "friends" : "followers";
   const caption = typeof input.caption === "string" ? input.caption.trim().slice(0, 200) : "";
+  if (caption && (await screenText(userId, "story", caption)).action === "hold") throw new AppError(400, "Please reword that caption. Stories go up right away, so we can't check it first.");
   return guard(async () => {
     const d = await db();
     await purgeExpired();
@@ -135,6 +139,7 @@ export async function deleteStory(userId: string, storyId: string) {
   await guard(async () => {
     const rows = await (await db()).query("delete from stories where id = $1 and user_id = $2 returning storage_path", [storyId, userId]);
     if (!rows.length) throw new AppError(404, "Not found.");
+    await dropStoryFromHighlights(userId, storyId); // deleting it means everywhere
     if (rows[0].storage_path) await removeObject(rows[0].storage_path).catch(() => {});
   });
 }

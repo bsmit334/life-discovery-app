@@ -5,7 +5,7 @@ import { citySql, DEFAULT_CITY, type CityId } from "./cities";
 import { recordPlacementEvents } from "./placements";
 import crypto from "node:crypto";
 import { db, newId, now, type Tx } from "./db";
-import { hashPassword, verifyPassword } from "./password";
+import { checkPassword, hashPassword, hashSession, MAX_PASSWORD, NO_ACCOUNT_HASH, sessionKeys, verifyPassword } from "./password";
 import { buildFeed, defaultPreferences, learnFromFeedback, learnFromReflection, learnFromSignal, type Signal } from "./recommend";
 import { sitePhotoMap, withSitePhoto } from "./sitephoto";
 import { refinePlace } from "./placeInfo";
@@ -23,8 +23,9 @@ import type { Activity, BoardItem, BoardState, Category, FeedbackAction, Prefere
 import { BOARD_STATES, CATEGORIES } from "./types";
 
 import { AppError } from "./errors";
+import { screenProfileText } from "./moderationServer";
 import { assignUsername } from "./social";
-import { removeObject } from "./storage";
+import { removeObject, removeUserFiles } from "./storage";
 import { exportPlansAndGoals } from "./plans";
 import { exportTrust } from "./trust";
 import { exportTogether } from "./friends";
@@ -33,7 +34,7 @@ export { AppError };
 
 const SESSION_DAYS = 30;
 
-export type PublicUser = Pick<User, "id" | "email" | "name" | "role"> & { username: string };
+export type PublicUser = Pick<User, "id" | "email" | "name" | "role"> & { username: string; avatarUrl?: string };
 const toPublic = (u: User): PublicUser => ({ id: u.id, email: u.email, name: u.name, role: u.role, username: u.username ?? "" });
 
 // ---------- auth ----------
@@ -43,7 +44,8 @@ export async function signup(input: { email: string; name: string; password: str
   const name = input.name.trim().slice(0, 60);
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new AppError(400, "Please enter a valid email.");
   if (!name) throw new AppError(400, "Please enter a first name.");
-  if (input.password.length < 8) throw new AppError(400, "Password must be at least 8 characters.");
+  checkPassword(input.password);
+  await screenProfileText(null, "name", name);
   const d = await db();
   return d.transaction(async (tx) => {
     if ((await tx.query("select 1 from users where email = $1", [email])).length) throw new AppError(409, "An account with that email already exists.");
@@ -60,21 +62,30 @@ export async function login(emailRaw: string, password: string): Promise<{ token
   const d = await db();
   const [row] = await d.query("select * from users where email = $1", [email]);
   const user = row && toUser(row);
-  if (!user || !verifyPassword(password, user.passwordHash)) throw new AppError(401, "Email or password is incorrect.");
+  // Check a password either way, so the time taken doesn't reveal who has an account.
+  const right = verifyPassword(password.slice(0, MAX_PASSWORD), user?.passwordHash ?? NO_ACCOUNT_HASH);
+  if (!user || !right) throw new AppError(401, "Email or password is incorrect.");
+  if (row.suspended_at) throw new AppError(403, "This account is suspended for breaking the community guidelines. You can appeal from the Contact page.");
   const token = crypto.randomBytes(32).toString("hex");
   await d.query("delete from sessions where expires_at < now()");
-  await d.query("insert into sessions (token,user_id,expires_at) values ($1,$2,$3)", [token, user.id, new Date(Date.now() + SESSION_DAYS * 864e5).toISOString()]);
+  await d.query("insert into sessions (token,user_id,expires_at) values ($1,$2,$3)", [hashSession(token), user.id, new Date(Date.now() + SESSION_DAYS * 864e5).toISOString()]);
   return { token, user: toPublic(user) };
 }
 
 export async function logout(token: string) {
-  await (await db()).query("delete from sessions where token = $1", [token]);
+  await (await db()).query("delete from sessions where token = any($1::text[])", [sessionKeys(token)]);
 }
 
 export async function userFromSession(token: string | undefined): Promise<PublicUser | null> {
   if (!token) return null;
-  const [row] = await (await db()).query("select u.* from sessions s join users u on u.id = s.user_id where s.token = $1 and s.expires_at > now()", [token]);
-  return row ? toPublic(toUser(row)) : null;
+  const [row] = await (await db()).query("select u.* from sessions s join users u on u.id = s.user_id where s.token = any($1::text[]) and s.expires_at > now()", [sessionKeys(token)]);
+  return row && !row.suspended_at ? { ...toPublic(toUser(row)), avatarUrl: (row.avatar_url as string | null) ?? undefined } : null;
+}
+
+/** The key this login is stored under, for things tied to a device (phone alerts). */
+export async function storedSession(token: string): Promise<string> {
+  const [r] = await (await db()).query("select token from sessions where token = any($1::text[]) limit 1", [sessionKeys(token)]);
+  return r?.token ?? "";
 }
 
 async function requireAdmin(tx: Tx, userId: string) {
@@ -242,6 +253,14 @@ export async function searchActivities(q: string, limit = 12): Promise<Activity[
   );
   const photos = await sitePhotoMap();
   return rows.map((r) => withSitePhoto(refineGuide(refineIdea(refineListing(refinePlace(toActivity(r))))), photos));
+}
+
+/** Published listings by id, with the same read-time fixes as their own pages. */
+export async function activitiesByIds(ids: string[]): Promise<Map<string, Activity>> {
+  if (!ids.length) return new Map();
+  const rows = await (await db()).query("select * from activities where id = any($1::text[]) and status = 'published'", [ids]);
+  const photos = await sitePhotoMap();
+  return new Map(rows.map((r) => [r.id as string, withSitePhoto(refineGuide(refineIdea(refineListing(refinePlace(toActivity(r))))), photos)]));
 }
 
 async function publishedActivity(tx: Tx, activityId: string): Promise<Activity> {
@@ -433,7 +452,8 @@ export async function exportMyData(userId: string) {
     board: (await q("board_items")).map(toBoard),
     reflections: (await q("reflections")).map(toReflection),
     reports: (await q("reports")).map(toReport),
-    profile: { username: u.username, bio: u.bio, website: u.website, accountType: u.account_type, avatarUrl: u.avatar_url },
+    profile: { username: u.username, bio: u.bio, website: u.website, accountType: u.account_type, avatarUrl: u.avatar_url, style: u.profile_style ?? {} },
+    highlights: await (await import("./highlights")).exportHighlights(userId),
     community: { school: u.community ?? null, club: u.community_note ?? "", inviteCode: u.invite_code ?? null, invitedBy: u.invited_by ?? null },
     posts: await q("posts"),
     following: (await d.query("select u.username from follows f join users u on u.id = f.followee_id where f.follower_id = $1", [userId])).map((r) => r.username),
@@ -467,10 +487,15 @@ export async function deleteMyAccount(userId: string) {
       if (n === 1) throw new AppError(400, "Can't delete the only admin account.");
     }
     paths = (await tx.query("select storage_path from posts where user_id = $1 and storage_path is not null", [userId])).map((r) => r.storage_path);
+    // Places, skills and events they added go too (business listings stay, without their name).
+    await tx.query("delete from activities where submitted_by = $1 and business_id is null", [userId]);
+    await tx.query("delete from city_events where submitted_by = $1 and source = 'member'", [userId]);
     // Everything the user owns (posts, follows, likes, board, reflections) cascades from the users row.
     await tx.query("delete from users where id = $1", [userId]);
   });
   for (const p of [...paths, ...extra]) await removeObject(p);
+  // Then whatever else is in their folder: carousel photos, old profile pictures, unfinished uploads.
+  await removeUserFiles(userId);
 }
 
 // ---------- business submissions ----------
@@ -541,14 +566,27 @@ export async function mySubmissions(userId: string): Promise<Activity[]> {
 
 // ---------- admin curation ----------
 
+const ADMIN_PAGE = 60;
+
+/** One screenful of listings for the admin table. Sending all 11,000 made the page 26 MB. */
+export async function adminFindActivities(adminId: string, q = "") {
+  const d = await db();
+  await requireAdmin(d, adminId);
+  const like = `%${q.trim().toLowerCase().replace(/[\\%_]/g, (c) => "\\" + c)}%`;
+  const where = "lower(title || ' ' || category || ' ' || tags::text) like $1";
+  const [{ n }] = await d.query(`select count(*)::int n from activities where ${where}`, [like]);
+  const rows = await d.query(`select * from activities where ${where} order by created_at desc, id limit ${ADMIN_PAGE}`, [like]);
+  return { total: Number(n), activities: rows.map(toActivity) };
+}
+
 export async function adminOverview(adminId: string) {
   const d = await db();
   await requireAdmin(d, adminId);
-  const activities = (await d.query("select * from activities order by created_at desc")).map(toActivity);
+  const reports = await d.query("select r.*, a.title as activity_title from reports r left join activities a on a.id = r.activity_id where r.status = 'open' order by r.created_at desc");
   return {
-    pending: activities.filter((a) => a.status === "pending"),
-    activities,
-    reports: (await d.query("select * from reports where status = 'open' order by created_at desc")).map(toReport),
+    pending: (await d.query("select * from activities where status = 'pending' order by created_at desc")).map(toActivity),
+    ...(await adminFindActivities(adminId)),
+    reports: reports.map((r) => ({ ...toReport(r), title: String(r.activity_title ?? r.activity_id) })),
     stats: await metrics(d),
   };
 }

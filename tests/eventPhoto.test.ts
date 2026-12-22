@@ -17,7 +17,7 @@ describe("event photos", () => {
     expect(eventPhoto({ imageUrl: "https://x.test/a.jpg", title: "", venue: "", category: "food" }, places)).toEqual({ src: "https://x.test/a.jpg", generic: false });
     expect(eventPhoto({ activityId: place.id, title: "", venue: "", category: "food" }, places).src).toBe(placePhoto);
     expect(eventPhoto({ title: "Something", venue: place.title, category: "food" }, [withSite]).src).toBe("https://venue.test/og.jpg");
-    expect(eventPhoto({ title: "Holiday lights", venue: "Somewhere Unknown Hall", category: "community" }, places).src).toContain("1482517967863");
+    expect(eventPhoto({ title: "Holiday lights", venue: "Somewhere Unknown Hall", category: "community" }, places).src).toContain("1512474932049");
     expect(eventPhoto({ title: "Something", venue: "Somewhere Unknown Hall", category: "nightlife" }, places)).toEqual({ src: CATEGORY_PHOTOS.nightlife, generic: true });
   });
 

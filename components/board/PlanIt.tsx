@@ -10,7 +10,7 @@ import type { Item } from "./media";
 
 interface Friend { id: string; name: string; username: string }
 
-const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+export const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 function nextDay(dow: number, after = 0) {
   const d = new Date();
   d.setHours(12, 0, 0, 0);
@@ -19,7 +19,7 @@ function nextDay(dow: number, after = 0) {
   d.setDate(d.getDate() + add);
   return d;
 }
-function quickNights(): { label: string; date: string }[] {
+export function quickNights(): { label: string; date: string }[] {
   const today = new Date();
   const tomorrow = new Date(today.getTime() + 86400000);
   const out = [
@@ -35,14 +35,14 @@ function quickNights(): { label: string; date: string }[] {
 export const niceDay = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
 
 /** A calendar file for the plan, made in the browser. */
-function calendarHref(title: string, date: string) {
+export function calendarHref(title: string, date: string) {
   const d = date.replace(/-/g, "");
   const end = iso(new Date(new Date(`${date}T12:00:00`).getTime() + 86400000)).replace(/-/g, "");
   const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Lively//EN", "BEGIN:VEVENT", `UID:${d}-${Math.random().toString(36).slice(2)}@lively`, `DTSTART;VALUE=DATE:${d}`, `DTEND;VALUE=DATE:${end}`, `SUMMARY:${title.replace(/[,;\n]/g, " ")}`, "END:VEVENT", "END:VCALENDAR"].join("\r\n");
   return `data:text/calendar;charset=utf-8,${encodeURIComponent(ics)}`;
 }
 
-export default function PlanIt({ item, onPlanned, onClose }: { item: Item; onPlanned: (date: string) => Promise<void>; onClose: () => void }) {
+export default function PlanIt({ item, onPlanned, onClose, backLabel = "Back to my board" }: { item: Pick<Item, "title" | "activityId" | "planDate">; backLabel?: string; onPlanned: (date: string) => Promise<void>; onClose: () => void }) {
   const nights = quickNights();
   const [date, setDate] = useState(item.planDate ?? "");
   const [friends, setFriends] = useState<Friend[] | null>(null);
@@ -97,7 +97,7 @@ export default function PlanIt({ item, onPlanned, onClose }: { item: Item; onPla
               <a className="btn" href={calendarHref(item.title, done.date)} download={`${item.title.slice(0, 40)}.ics`}><Icon name="calendar" size={16} /> Add to calendar</a>
               {item.activityId && <Link href={`/activity/${item.activityId}`} className="btn">Details and booking</Link>}
             </div>
-            <button className="btn block" onClick={onClose}>Back to my board</button>
+            <button className="btn block" onClick={onClose}>{backLabel}</button>
           </>
         ) : (
           <>
