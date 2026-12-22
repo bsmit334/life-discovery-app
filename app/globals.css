@@ -2154,6 +2154,34 @@ button.bhero-lock { border: 0; font: inherit; font-size: 12px; font-weight: 600;
 .dyg-body { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
 .dyg-body small { color: var(--b-sub); font-size: 11px; }
 .btn.sm.ghost { background: transparent; }
+
+/* creator guides */
+.guide-cover { border-radius: 16px; min-height: 220px; padding: 22px; display: flex; flex-direction: column; justify-content: flex-end; background: #164a3a center/cover no-repeat; color: #fff; }
+.guide-cover h1 { color: #fff; margin: 6px 0 0; font-size: 28px; line-height: 1.15; }
+.guide-cover .guide-kicker { color: rgba(255,255,255,.9); font-size: 13px; font-weight: 600; }
+.guide-stops { list-style: none; padding: 0; margin: 8px 0; display: flex; flex-direction: column; gap: 22px; }
+.guide-stop { display: grid; grid-template-columns: 32px 1fr; gap: 10px; }
+.guide-stop-num { width: 32px; height: 32px; border-radius: 50%; background: #164a3a; color: #c5dc58; display: flex; align-items: center; justify-content: center; font-weight: 700; }
+.guide-stop-body { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.guide-stop-photo img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 12px; display: block; background: #eee; }
+.guide-cards { display: flex; gap: 10px; overflow-x: auto; padding: 0 4px 12px; }
+.guide-card { flex: 0 0 180px; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); background: #fff; }
+.guide-card .gc-img { height: 110px; background: #164a3a center/cover no-repeat; }
+.guide-card .gc-text { padding: 8px 10px; font-size: 13px; }
+.guide-card .gc-text b { display: block; line-height: 1.25; }
+.kit-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.kit-grid figure { margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.kit-grid img { width: 100%; border-radius: 10px; border: 1px solid var(--line); background: #f3f3f1; display: block; }
+.stop-editor { border: 1px solid var(--line); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.stop-editor .stop-head { display: flex; gap: 10px; align-items: center; }
+.stop-editor .stop-head img { width: 56px; height: 56px; object-fit: cover; border-radius: 8px; background: #eee; }
+.place-results { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.place-results button { display: flex; gap: 10px; align-items: center; width: 100%; text-align: left; padding: 8px 10px; border: 0; border-bottom: 1px solid var(--line); background: #fff; cursor: pointer; font: inherit; }
+.place-results button img { width: 40px; height: 40px; object-fit: cover; border-radius: 6px; background: #eee; }
+.stop-editor .icon-btn { width: 30px; height: 30px; flex: none; }
+.stop-editor .stop-head { gap: 8px; }
+.check-row { display: flex !important; align-items: flex-start; gap: 8px; font-weight: 500; cursor: pointer; }
+.check-row input { width: auto !important; margin: 2px 0 0; flex: none; }
 /* Quick start: interests, a filled board, one plan */
 .qs { max-width: 640px; margin: 0 auto; padding: calc(14px + var(--safe-top)) 16px calc(96px + var(--safe-bottom)); }
 .qs h1 { font-size: 24px; margin: 0 0 4px; outline: none; }

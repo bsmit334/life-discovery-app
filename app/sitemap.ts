@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { db } from "@/lib/db";
 import { siteUrl } from "@/lib/siteUrl";
+import { publishedGuideIds } from "@/lib/creatorGuides";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +21,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     pages.push(...acts.map((r) => ({ url: `${base}/activity/${r.id}`, changeFrequency: "monthly" as const, priority: 0.6 })));
     pages.push(...people.map((r) => ({ url: `${base}/u/${r.username}`, changeFrequency: "weekly" as const, priority: 0.6 })));
     pages.push(...posts.map((r) => ({ url: `${base}/p/${r.id}`, lastModified: new Date(r.created_at), priority: 0.4 })));
+    pages.push(...(await publishedGuideIds()).map((g) => ({ url: `${base}/g/${g.id}`, lastModified: new Date(g.updatedAt), priority: 0.6 })));
   } catch (e) {
     console.error("sitemap: database not reachable", (e as Error).message);
   }

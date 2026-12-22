@@ -289,6 +289,31 @@ export async function getActivity(activityId: string, viewerId?: string): Promis
   return v?.role === "admin" ? a : null;
 }
 
+/** Several published activities at once, refined like getActivity (photos, place fixes). */
+export async function getPublishedActivities(ids: string[]): Promise<Map<string, Activity>> {
+  const want = [...new Set(ids)].filter(Boolean);
+  if (!want.length) return new Map();
+  const rows = await (await db()).query("select * from activities where id = any($1::text[]) and status = 'published'", [want]);
+  const photos = await sitePhotoMap();
+  return new Map(rows.map((r) => {
+    const a = withSitePhoto(refineGuide(refineIdea(refineListing(refinePlace(toActivity(r))))), photos);
+    return [a.id, a] as const;
+  }));
+}
+
+/** Search published places and ideas by name, for pickers (creator guides). */
+export async function searchActivities(q: string, limit = 12): Promise<Activity[]> {
+  const term = q.trim().slice(0, 60);
+  if (term.length < 2) return [];
+  const rows = await (await db()).query(
+    `select * from activities where status = 'published' and title ilike $1
+      order by (address is not null) desc, (lower(title) like lower($2)) desc, length(title) limit $3`,
+    [`%${term.replace(/[%_\\]/g, "")}%`, `${term.replace(/[%_\\]/g, "")}%`, limit],
+  );
+  const photos = await sitePhotoMap();
+  return rows.map((r) => withSitePhoto(refineGuide(refineIdea(refineListing(refinePlace(toActivity(r))))), photos));
+}
+
 /** Published listings by id, with the same read-time fixes as their own pages. */
 export async function activitiesByIds(ids: string[]): Promise<Map<string, Activity>> {
   if (!ids.length) return new Map();
