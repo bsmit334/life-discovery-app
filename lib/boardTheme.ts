@@ -16,6 +16,7 @@ export const BOARD_LAYOUTS = {
   pinned: { label: "Pinned", hint: "Printed photos pinned to a wall" },
   grid: { label: "Grid", hint: "Even squares, tidy and calm" },
   free: { label: "Freeform", hint: "Place, size and tilt anything, anywhere" },
+  reels: { label: "Reels", hint: "Just your saved reels and posts, tall and full screen" },
 } as const;
 export type BoardLayoutId = keyof typeof BOARD_LAYOUTS;
 
@@ -35,6 +36,35 @@ export type BoardFontId = keyof typeof BOARD_FONTS;
 /** Where a tile sits on the freeform board. x, y and w are percentages of the board's width; r is degrees. */
 export interface FreePos { x: number; y: number; w: number; r: number; z: number }
 
+/** A section of your board (Career, Food, Travel, Gym...). Items belong to it by their theme key. */
+export interface BoardSection {
+  key: string;
+  name: string;
+  /** Its own look. Null follows the whole board. */
+  theme: BoardThemeId | null;
+  layout: BoardLayoutId | null;
+  cover: string | null;
+}
+
+/** Ready-made sections. The key matches what Lively already files saves under, so they fill themselves. */
+export const SECTION_PRESETS: { key: string; name: string; hub: string }[] = [
+  { key: "career", name: "Career", hub: "/careers" },
+  { key: "food", name: "Food", hub: "/food" },
+  { key: "travel", name: "Travel", hub: "/travel" },
+  { key: "movement", name: "Gym and fitness", hub: "/gym" },
+  { key: "style", name: "Style", hub: "/style" },
+  { key: "nightlife", name: "Nights out", hub: "/events" },
+  { key: "creative", name: "Creative", hub: "/discover" },
+  { key: "learning", name: "Learning", hub: "/discover" },
+];
+/** The built-in section of everything you saved from Reels and posts. */
+export const REELS_KEY = "__reels";
+
+/** A section key from a name: lower case, letters, numbers and spaces, up to 40 characters (what a board item's theme holds). */
+export function sectionKey(name: string): string {
+  return name.toLowerCase().replace(/[^a-z0-9 &-]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 40);
+}
+
 export interface BoardStyle {
   title: string;
   tagline: string;
@@ -49,11 +79,14 @@ export interface BoardStyle {
   bgColor: string | null;
   bgPhoto: string | null;
   free: Record<string, FreePos>;
+  sections: BoardSection[];
 }
 
-export const DEFAULT_STYLE: BoardStyle = { title: "", tagline: "", theme: "lively", layout: "collage", coverId: null, order: [], sizes: {}, photos: {}, font: "clean", bgColor: null, bgPhoto: null, free: {} };
+export const DEFAULT_STYLE: BoardStyle = { title: "", tagline: "", theme: "lively", layout: "collage", coverId: null, order: [], sizes: {}, photos: {}, font: "clean", bgColor: null, bgPhoto: null, free: {}, sections: [] };
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
+/** Freeform positions are per view: an item id, or "section.itemId" for a section's own arrangement. */
+const FREE_KEY = /^([A-Za-z0-9_-]{1,64}\.)?[A-Za-z0-9_-]{1,64}$/;
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
 
 /** A cover photo can be a web photo (https) or your own upload served by this app. */
@@ -73,7 +106,7 @@ export function cleanPhotoUrl(v: unknown): string | null {
 export function cleanStyle(input: unknown, base: BoardStyle = DEFAULT_STYLE): BoardStyle {
   const i = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
   const has = (k: string) => Object.prototype.hasOwnProperty.call(i, k);
-  const out: BoardStyle = { ...DEFAULT_STYLE, ...base, order: [...base.order], sizes: { ...base.sizes }, photos: { ...base.photos }, free: { ...(base.free ?? {}) } };
+  const out: BoardStyle = { ...DEFAULT_STYLE, ...base, order: [...base.order], sizes: { ...base.sizes }, photos: { ...base.photos }, free: { ...(base.free ?? {}) }, sections: [...(base.sections ?? [])] };
   if (has("title")) out.title = str(i.title, 60);
   if (has("tagline")) out.tagline = str(i.tagline, 140);
   if (has("theme") && typeof i.theme === "string" && i.theme in BOARD_THEMES) out.theme = i.theme as BoardThemeId;
@@ -100,7 +133,24 @@ export function cleanStyle(input: unknown, base: BoardStyle = DEFAULT_STYLE): Bo
     for (const [k, v] of Object.entries(i.free as Record<string, unknown>).slice(0, 2000)) {
       const p = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
       const x = num(p.x, -20, 100), y = num(p.y, 0, 5000), w = num(p.w, 6, 100), r = num(p.r, -45, 45), z = num(p.z, 0, 100000);
-      if (ID.test(k) && x !== null && y !== null && w !== null) out.free[k] = { x, y, w, r: r ?? 0, z: z ?? 0 };
+      if (FREE_KEY.test(k) && x !== null && y !== null && w !== null) out.free[k] = { x, y, w, r: r ?? 0, z: z ?? 0 };
+    }
+  }
+  if (has("sections") && Array.isArray(i.sections)) {
+    const seen = new Set<string>();
+    out.sections = [];
+    for (const raw of i.sections.slice(0, 40)) {
+      const x = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+      const key = typeof x.key === "string" ? sectionKey(x.key) : "";
+      if (!key || seen.has(key) || key === REELS_KEY) continue;
+      seen.add(key);
+      out.sections.push({
+        key,
+        name: str(x.name, 40) || key,
+        theme: typeof x.theme === "string" && x.theme in BOARD_THEMES ? (x.theme as BoardThemeId) : null,
+        layout: typeof x.layout === "string" && x.layout in BOARD_LAYOUTS ? (x.layout as BoardLayoutId) : null,
+        cover: cleanPhotoUrl(x.cover),
+      });
     }
   }
   return out;
