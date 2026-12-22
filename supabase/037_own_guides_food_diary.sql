@@ -49,4 +49,4 @@ create policy app_server_all on food_entries for all to app_server using (true) 
 drop policy if exists app_server_all on food_settings;
 create policy app_server_all on food_settings for all to app_server using (true) with check (true);
 alter table board_blocks drop constraint if exists board_blocks_kind_check;
-alter table board_blocks add constraint board_blocks_kind_check check (kind in ('flow','booking','link','list','budget','tracker','note','board','recipe','program'));
+alter table board_blocks add constraint board_blocks_kind_check check (kind in ('flow','booking','link','list','budget','tracker','note','board','recipe','program','records'));

@@ -41,7 +41,7 @@ export default function FoodPicker({ onPick, action, numbers = true }: { onPick:
     <div className="food-pick">
       {!food ? (
         <>
-          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} placeholder="Search a food, like banana or chicken breast" aria-label="Search foods" autoComplete="off" />
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} placeholder="Search a food, like banana" aria-label="Search foods" autoComplete="off" />
           {foods && (
             <ul className="food-hits">
               {foods.map((f) => <li key={f.name}><button type="button" onClick={() => choose(f)}><b>{f.name}</b>{numbers && <span className="muted small">{f.portions[0] ? `${portionOf(f, f.portions[0].grams).kcal} cal in ${f.portions[0].label}` : `${f.kcal} cal in 100 g`}</span>}</button></li>)}

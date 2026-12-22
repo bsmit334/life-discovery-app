@@ -1191,7 +1191,7 @@ alter table own_guides enable row level security;
 alter table food_entries enable row level security;
 alter table food_settings enable row level security;
 alter table board_blocks drop constraint if exists board_blocks_kind_check;
-alter table board_blocks add constraint board_blocks_kind_check check (kind in ('flow','booking','link','list','budget','tracker','note','board','recipe','program'));
+alter table board_blocks add constraint board_blocks_kind_check check (kind in ('flow','booking','link','list','budget','tracker','note','board','recipe','program','records'));
 -- businesses paying to promote (supabase/026)
 alter table business_deals add column if not exists first_timer boolean not null default false;
 create table if not exists offer_claims (

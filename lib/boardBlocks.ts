@@ -61,6 +61,11 @@ export async function addPiece(userId: string, input: Record<string, unknown>): 
   const json = await checked(userId, input.kind, input.data, boardId);
   const d = await db();
   try {
+    // The same recipe or plan sits on a board once, however often the button is pressed.
+    if (input.kind === "recipe" || input.kind === "program") {
+      const [there] = await d.query("select * from board_blocks where user_id = $1 and kind = $2 and data->>'guideId' = $3 and board_id is not distinct from $4", [userId, input.kind, JSON.parse(json).guideId, boardId]);
+      if (there) return toPiece(there, userId);
+    }
     const [{ n, last }] = await d.query("select count(*)::int as n, coalesce(max(position), 0) as last from board_blocks where user_id = $1", [userId]);
     if (n >= MAX_PIECES) throw new AppError(400, `You can have up to ${MAX_PIECES} plan pieces. Remove one you're done with first.`);
     const [row] = await d.query(

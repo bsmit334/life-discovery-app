@@ -169,6 +169,7 @@ describe("on the Life Board", () => {
     const g = await addOwnGuide(a.id, { kind: "recipe", ...soup });
     const p = await addPiece(a.id, { kind: "recipe", section: "food", data: { guideId: g.id, title: "Made up", facts: "Made up" } });
     expect(p.data).toEqual({ guideId: g.id, title: "Soup", photo: null, facts: "20 min · Serves 2" });
+    expect((await addPiece(a.id, { kind: "recipe", section: "food", data: { guideId: g.id } })).id).toBe(p.id);
     await updateOwnGuide(a.id, g.id, { ...soup, title: "Better soup" });
     expect((await listPieces(a.id, null)).pieces[0].data).toMatchObject({ title: "Better soup" });
     await expect(addPiece(b.id, { kind: "recipe", data: { guideId: g.id } })).rejects.toThrow("isn't one of yours");
