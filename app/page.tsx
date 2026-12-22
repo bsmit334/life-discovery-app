@@ -25,6 +25,13 @@ async function upcomingEvents(): Promise<number> {
 
 const roundDown = (n: number) => (n >= 100 ? `${Math.floor(n / 50) * 50}+` : n >= 20 ? `${Math.floor(n / 10) * 10}+` : String(n));
 
+/** Hand-picked so the first thing a visitor sees is people doing things. Each column drifts slowly. */
+const WALL: { photo: string; tall: number }[][] = [
+  [["1504609813442-a8924e83f76e", 1.35], ["1465310477141-6fb93167a273", 1], ["1595351298020-038700609878", 1.3], ["1541167760496-1628856ab772", 1.1], ["1501761095094-94d36f57edbb", 1.35]],
+  [["1501281668745-f7f57925c3b4", 1.1], ["1564769662533-4f00a87b4056", 1.4], ["1771360873707-f435ef9732ea", 1.1], ["1505691730847-e62da813ed0e", 1], ["1517438322307-e67111335449", 1.35]],
+  [["1665618980645-ca9cd5e68508", 1.35], ["1514933651103-005eec06c04b", 1.1], ["1554080353-a576cf803bda", 1.3], ["1415201364774-f6f0bb35f28f", 1.1], ["1520006403909-838d6b92c22e", 1.2]],
+].map((col) => col.map(([photo, tall]) => ({ photo: photo as string, tall: tall as number })));
+
 const STEPS = [
   { t: "Tell us what you're into", d: "Tap a few interests. No personality test." },
   { t: "Get a board made for you", d: "A Life Board of local things to try, mostly matched to you, with a surprise so you don't get stuck in a rut. Swap anything you don't like." },
@@ -50,13 +57,6 @@ export default async function Landing() {
   const u = await currentUser();
   if (u) redirect(u.role === "admin" ? "/admin" : "/home");
   const published = await allPublished();
-  // Real London places and guides first (their own photos where we have them), demo cards only to fill gaps.
-  // Real photos only: map tiles of a street made the first thing visitors see look broken.
-  const all = published.filter((a) => (a.media.url || a.media.site) && !a.media.mapTile);
-  const seen = new Set<string>();
-  const photos = [...all.filter((a) => !a.isDemo && a.placeKind !== "eatery"), ...all.filter((a) => a.isDemo)]
-    .filter((a) => { const src = a.media.site?.image ?? a.media.url ?? ""; if (seen.has(src)) return false; seen.add(src); return true; })
-    .slice(0, 18);
   const events = await upcomingEvents();
   const numbers = [
     { v: roundDown(published.length), l: "things to try" },
@@ -67,12 +67,18 @@ export default async function Landing() {
 
   return (
     <>
-      <main className="landing">
+      <main>
+      <div className="landing">
         <nav className="landing-nav" aria-label="Account">
           <Link href="/login" className="btn sm white">Log in</Link>
         </nav>
-        <div className="collage" aria-hidden>
-          {photos.map((a) => <img key={a.id} src={a.media.site?.image ?? a.media.url} alt="" />)}
+        <div className="collage wall" aria-hidden>
+          {WALL.map((col, c) => (
+            <div key={c} className="wall-col">
+              {/* Twice, so the drift can loop without a jump. */}
+              {[...col, ...col].map((p, i) => <img key={i} src={unsplash(p.photo, 420, p.tall)} alt="" style={{ aspectRatio: `1 / ${p.tall}` }} />)}
+            </div>
+          ))}
         </div>
         <div className="landing-copy">
           <img src="/brand/lively-logo.png" alt="Lively" className="landing-logo" />
@@ -82,12 +88,11 @@ export default async function Landing() {
           </p>
           <div className="row" style={{ marginTop: 16 }}>
             <Link href="/signup" className="btn primary">Get started, it's free</Link>
-            <Link href="/login" className="btn">Log in</Link>
+            <Link href="/discover" className="btn">Look around first</Link>
           </div>
-          <p style={{ marginTop: 12 }}><Link href="/discover" className="linkish">Look around first: ideas, places and what's on in London →</Link></p>
-          <p className="muted small" style={{ marginTop: 28 }}>Pilot in London, Ontario, and now Toronto too · for adults 18 and over</p>
+          <p className="muted small" style={{ marginTop: 20 }}>Pilot in London, Ontario, and now Toronto too · for adults 18 and over</p>
         </div>
-      </main>
+      </div>
 
       <section className="lp-section soft">
         <div className="lp-inner">
@@ -154,6 +159,7 @@ export default async function Landing() {
           </div>
         </div>
       </section>
+      </main>
       <SiteFooter />
     </>
   );

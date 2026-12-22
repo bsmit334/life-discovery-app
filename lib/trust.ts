@@ -4,11 +4,11 @@
 import crypto from "node:crypto";
 import { db } from "./db";
 import { AppError } from "./errors";
-import { hashPassword } from "./password";
+import { checkPassword, hashPassword } from "./password";
 import { appUrl, emailConfigured, sendEmail } from "./email";
 
 /** Bump when the privacy policy or terms change in a way people should re-accept. */
-export const TERMS_VERSION = "2026-12-20";
+export const TERMS_VERSION = "2026-12-22";
 export const MIN_AGE = 18;
 
 const RESET_MINUTES = 60;
@@ -53,6 +53,21 @@ export async function recordSignupConsent(userId: string) {
     if (missingTable(e)) return false;
     throw e;
   }
+}
+
+/** True when a member signed up under an older version of the terms and should be shown the new one. */
+export async function termsNoticeDue(userId: string): Promise<boolean> {
+  const t = await trustStatus(userId);
+  return t.available && t.termsVersion !== TERMS_VERSION;
+}
+
+/** "I agree" on the notice about updated terms. */
+export async function acceptTerms(userId: string) {
+  await (await db()).query(
+    `insert into user_trust (user_id, terms_version, terms_accepted_at) values ($1, $2, now())
+     on conflict (user_id) do update set terms_version = $2, terms_accepted_at = now(), updated_at = now()`,
+    [userId, TERMS_VERSION],
+  );
 }
 
 export interface TrustStatus {
@@ -155,7 +170,7 @@ export async function requestPasswordReset(emailRaw: string): Promise<{ ok: true
 
 /** Set a new password from a reset link. Signs the person out everywhere else. */
 export async function resetPassword(token: string, password: string): Promise<{ userId: string }> {
-  if (String(password || "").length < 8) throw new AppError(400, "Password must be at least 8 characters.");
+  checkPassword(password);
   let userId: string | null = null;
   try {
     userId = await redeemToken(String(token || ""), "reset");

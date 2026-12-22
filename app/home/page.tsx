@@ -8,7 +8,7 @@ import Img from "@/components/Img";
 import PinGrid from "@/components/PinGrid";
 import PlanButton from "@/components/PlanButton";
 import HeroCarousel from "@/components/HeroCarousel";
-import StoryRow from "@/components/StoryRow";
+import StoryRow, { SectionCircles } from "@/components/StoryRow";
 import { requirePageUser } from "@/lib/session";
 import { trustStatus } from "@/lib/trust";
 import { surveyStatus } from "@/lib/survey";
@@ -16,7 +16,8 @@ import VerifyEmailBanner from "@/components/VerifyEmailBanner";
 import PilotSurveyPrompt from "@/components/PilotSurvey";
 import { allPublished, getActivity, getFeed, listBoard, listReflections } from "@/lib/services";
 import { BOARD_STATE_LABELS } from "@/lib/types";
-import { toCard, type Recommendation } from "@/lib/recommend";
+import { hasRealPhoto, photosFirst, toCard, type Recommendation } from "@/lib/recommend";
+import { cityToday, daysUntil } from "@/lib/dates";
 import { listEvents, todayInLondon, type CityEventView } from "@/lib/cityEvents";
 import { dateLabel, weekendRange } from "@/components/events/format";
 import { eventPhoto } from "@/lib/eventPhoto";
@@ -41,14 +42,16 @@ export default async function Home() {
   const board = await listBoard(u.id);
   // Rotating banner: a few "something different" picks mixed with top matches.
   // The banner is big, so only real photos go in it: never a map tile or a plain colour tile.
-  const bannerPhoto = (r: Recommendation) => r.activity.media.kind !== "placeholder" && !r.activity.media.mapTile && !!(r.activity.media.url || r.activity.media.site);
+  // Certificates and side businesses are better found in Careers than as the first thing you see.
+  const paperwork = (r: Recommendation) => /^gd_(cert|biz|skill|hustle)-/.test(r.activity.id);
+  const bannerPhoto = (r: Recommendation) => hasRealPhoto(r.activity.media) && !paperwork(r);
   const surprises = feed.filter((r) => r.slot === "surprise" && bannerPhoto(r)).slice(0, 3);
   const top = feed.filter((r) => r.slot !== "surprise" && bannerPhoto(r)).slice(0, 3);
   const heroes = surprises.flatMap((s, k) => (top[k] ? [s, top[k]] : [s])).concat(top.slice(surprises.length)).slice(0, 6);
   const surprise = heroes[0];
   const notHero = feed.filter((r) => !heroes.includes(r));
-  const tonight = notHero.filter((r) => /evening|night|hour|min/i.test(r.activity.timeText) && !/full day|weekend|saturday|several|week\b/i.test(r.activity.timeText)).slice(0, 8);
-  const weekend = notHero.filter((r) => !tonight.includes(r) && /full day|half day|weekend|saturday|sunday|afternoon|morning/i.test(r.activity.timeText)).slice(0, 8);
+  const tonight = notHero.filter((r) => /evening|night|hour|min/i.test(r.activity.timeText) && !/full day|weekend|saturday|several|week\b/i.test(r.activity.timeText) && bannerPhoto(r)).slice(0, 8);
+  const weekend = notHero.filter((r) => !tonight.includes(r) && /full day|half day|weekend|saturday|sunday|afternoon|morning/i.test(r.activity.timeText) && hasRealPhoto(r.activity.media)).slice(0, 8);
   // "Your first of the week": one pick that stays the same all week, so there's time to plan it.
   const onBoard = new Set(board.map((b) => b.activityId));
   const week = weekKey();
@@ -62,7 +65,7 @@ export default async function Home() {
     : [];
   const used = new Set([...heroes, ...tonight, ...weekend, ...next, weekly].map((r) => r?.activity.id));
   // Free "Lively Pick" cards, then paid "Sponsored" cards (about 1 in 10, interest-matched), each only when switched on.
-  const rest = await withFeatured(await withPicks(feed.filter((r) => !used.has(r.activity.id)), u.id, city), u.id, "home", city);
+  const rest = await withFeatured(await withPicks(photosFirst(feed.filter((r) => !used.has(r.activity.id))).slice(0, 180), u.id, city), u.id, "home", city);
   const plans = await Promise.all(board.filter((b) => b.state === "planning" || b.state === "want_to_try").slice(0, 8).map(async (b) => ({ ...b, activity: b.activityId ? await getActivity(b.activityId, u.id) : null })));
   const tried = (await listReflections(u.id)).length;
   // Real dated events for this weekend, from What's on.
@@ -85,9 +88,10 @@ export default async function Home() {
   return (
     <main className="page">
       <Nav admin={u.role === "admin"} name={u.name} />
-      {stories.available && <StoriesBar initial={stories.rings} me={me} uploads={storageMode() !== "off"} />}
-      <StoryRow />
-      <div style={{ margin: "4px 4px 16px" }}>
+      {stories.available
+        ? <StoriesBar initial={stories.rings} me={me} uploads={storageMode() !== "off"}><SectionCircles /></StoriesBar>
+        : <StoryRow />}
+      <div className="home-hello">
         <h1>{hello}, {u.name}</h1>
         <p className="muted" style={{ margin: 0 }}>
           {tried ? `${tried} first${tried > 1 ? "s" : ""} logged so far. ` : ""}What will you try for the first time this week?{" "}
@@ -97,8 +101,6 @@ export default async function Home() {
       {matches.length > 0 && <div style={{ margin: "0 4px 18px" }}><FriendMatches matches={matches} /></div>}
 
       {trust.available && trust.emailConfigured && !trust.emailVerified && u.role !== "admin" && <VerifyEmailBanner email={u.email} />}
-      {survey.due && <PilotSurveyPrompt />}
-
       {surprise && (
         <HeroCarousel
           slides={heroes.map((r) => ({
@@ -146,6 +148,8 @@ export default async function Home() {
           </div>
         </section>
       )}
+
+      {survey.due && <PilotSurveyPrompt />}
 
       <section className="invite-nudge">
         <div><b>Lively is better with your people</b><span className="muted small">See who&apos;s going and make plans together. Invite a friend or your group chat.</span></div>
@@ -206,12 +210,12 @@ function hash(s: string) {
 
 /** The Monday of this week (YYYY-MM-DD), so the weekly pick changes every Monday. */
 function weekKey() {
-  const d = new Date();
-  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  const d = new Date(`${cityToday()}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
   return d.toISOString().slice(0, 10);
 }
 
 function countdown(date: string) {
-  const n = Math.ceil((new Date(date + "T12:00:00").getTime() - Date.now()) / 86400000);
+  const n = daysUntil(date);
   return n > 1 ? `in ${n} days` : n === 1 ? "tomorrow" : n === 0 ? "today!" : date;
 }

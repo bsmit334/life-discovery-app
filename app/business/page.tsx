@@ -50,7 +50,7 @@ export default async function Page({ searchParams }: Props) {
 
         {pending.length > 0 && (
           <div className="panel">
-            <h3>Waiting for review</h3>
+            <h2>Waiting for review</h2>
             {pending.map((c) => <div key={c.id} className="list-row" style={{ justifyContent: "space-between" }}><b>{c.activityTitle}</b><span className="pill static">checking</span></div>)}
             <p className="muted small" style={{ margin: 0 }}>We check every claim so nobody can take over a place that isn't theirs. Usually within a couple of days. We may email the contact address you gave.</p>
           </div>
@@ -71,7 +71,7 @@ export default async function Page({ searchParams }: Props) {
 
         {subs.length > 0 && (
           <div className="panel">
-            <h3>Activities you submitted</h3>
+            <h2>Activities you submitted</h2>
             {subs.map((s) => <div key={s.id} className="list-row" style={{ justifyContent: "space-between" }}><Link href={`/activity/${s.id}`} style={{ fontWeight: 600 }}>{s.title}</Link><span className="pill static">{s.status}</span></div>)}
           </div>
         )}

@@ -13,7 +13,7 @@ export const FIELDS: Field[] = [
   { id: "trades", name: "Skilled trades", emoji: "🔧", blurb: "Earn while you learn, then work anywhere with a Red Seal.", gradient: "linear-gradient(150deg,#f7971e,#d35400)" },
   { id: "health", name: "Healthcare", emoji: "🩺", blurb: "Hands-on care, real responsibility, jobs in every town.", gradient: "linear-gradient(150deg,#43e97b,#0a8a5f)" },
   { id: "business", name: "Business, money & law", emoji: "📈", blurb: "Numbers, deals, people and rules: the engine room of every company.", gradient: "linear-gradient(150deg,#667eea,#4b2c83)" },
-  { id: "public", name: "Public safety", emoji: "🚒", blurb: "Run toward the problem. Physical, team-based, high-trust work.", gradient: "linear-gradient(150deg,#ff6a6a,#b31217)" },
+  { id: "public", name: "Public safety", emoji: "🚒", blurb: "Run toward the problem. Physical, team-based, high-trust work.", gradient: "linear-gradient(150deg,#a33a3a,#4d1214)" },
   { id: "education", name: "Education & community", emoji: "🧑‍🏫", blurb: "Help kids, families and neighbours grow and get through hard times.", gradient: "linear-gradient(150deg,#f6d365,#e08e0b)" },
   { id: "creative", name: "Creative & media", emoji: "🎨", blurb: "Make things people see, watch and share, and get paid for taste.", gradient: "linear-gradient(150deg,#f093fb,#c2185b)" },
   { id: "hospitality", name: "Food, beauty & hospitality", emoji: "🍳", blurb: "Craft trades with regulars, a team and room to open your own place.", gradient: "linear-gradient(150deg,#ff9a76,#c0392b)" },

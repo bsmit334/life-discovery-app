@@ -209,3 +209,17 @@ New people should pick a few interests, have a good-looking board and make one p
 - **What gets picked** (lib/quickstart.ts): something from each interest and one surprise, real photos and no map tiles,
   within budget, in season, and at least three things you could do this week. Certificates, side hustles and week-long
   trips can be on the board but are never offered as the first plan.
+
+## 27. Security and legal audit (Dec 22, 2026, Brenden's request)
+Brenden asked for a full audit so the site is hard to sue over, with the fixes made rather than listed.
+- **No site is lawsuit-proof.** The aim is fewer reasons for a claim, quick ways to put things right, and terms that hold up in Ontario.
+- **Terms keep people's rights.** No forced arbitration, class action waiver or limits on reviews: Ontario's consumer law doesn't
+  allow them, and clauses like that can weaken the rest. Members agree again when the terms change (`TERMS_VERSION`).
+- **Photos.** Showing a photo from someone else's site can infringe copyright even when it isn't copied (Trader v. CarGurus,
+  Ontario, 2017). One switch hides every business and venue website photo. Share cards never use photos that need a credit.
+- **Takedowns.** Anyone can use /contact without an account. Hide first, then decide. Repeat offenders are suspended.
+- **Sessions are stored as hashes**, and older ones keep working until they expire within 30 days.
+- **Rate limits live in Postgres**, keyed by an HMAC of the address or email, so no paid service and no stored IP addresses.
+- **Photo location data is removed on the phone** before upload, by redrawing the photo. Videos keep theirs, and the Privacy Policy says so.
+- **Not done, on purpose:** identity checks, automatic image scanning (both need paid services), and pinning the database's TLS
+  certificate (the connection is encrypted, but the pooler's certificate isn't checked against a known one).

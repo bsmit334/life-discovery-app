@@ -26,7 +26,7 @@ export default function BusinessGrowth({ featuredOn, plan, pro, placements: init
   return (
     <>
       <div className="panel stack">
-        <div className="row between"><h3 style={{ margin: 0 }}>Featured placements</h3>{!featuredOn && <span className="soon-tag">Coming soon</span>}</div>
+        <div className="row between"><h2 style={{ margin: 0, fontSize: 16 }}>Featured placements</h2>{!featuredOn && <span className="soon-tag">Coming soon</span>}</div>
         <p className="muted small" style={{ margin: 0 }}>
           A clearly labelled Sponsored spot for your listing in Home, Explore or Reels, shown only to people whose interests match what you do, for a flat monthly fee. You&apos;ll see how many people saw it and tapped it, never who.
         </p>
@@ -46,7 +46,7 @@ export default function BusinessGrowth({ featuredOn, plan, pro, placements: init
         )}
       </div>
       <div className="panel stack">
-        <div className="row between"><h3 style={{ margin: 0 }}>Lively Pro</h3>{!plan.launched ? <span className="soon-tag">Coming soon</span> : <span className="pill static">Your plan: {plan.plan === "pro" ? "Pro" : "Free"}</span>}</div>
+        <div className="row between"><h2 style={{ margin: 0, fontSize: 16 }}>Lively Pro</h2>{!plan.launched ? <span className="soon-tag">Coming soon</span> : <span className="pill static">Your plan: {plan.plan === "pro" ? "Pro" : "Free"}</span>}</div>
         <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>{pro.features.map((f) => <li key={f}>{f}</li>)}</ul>
         <p className="muted small" style={{ margin: 0 }}>{plan.launched ? (plan.plan === "pro" ? "Thanks for being on Pro." : "Contact us to join Pro.") : "The free dashboard stays free. Pro isn't available yet."}</p>
       </div>

@@ -140,8 +140,8 @@ export default function MapView({ city, places, posts, initialPlace, initialFilt
       const icon = lib.divIcon({
         className: "",
         html: `<div class="map-pin ${selected?.id === p.id ? "sel" : ""}"><span style="background:${pinColor(p)}"></span></div>`,
-        iconSize: [22, 22],
-        iconAnchor: [11, 11],
+        iconSize: [28, 28],
+        iconAnchor: [14, 14],
       });
       lib.marker([p.lat!, p.lng!], { icon, title: p.title, zIndexOffset: selected?.id === p.id ? 1000 : 0 })
         .on("click", (e) => {
@@ -158,7 +158,7 @@ export default function MapView({ city, places, posts, initialPlace, initialFilt
       list.slice(0, 6).forEach((post, i) => {
         const pt = postPoint(post, place, i, Math.min(list.length, 6));
         const thumb = post.mediaKind === "video"
-          ? `<video src="${post.mediaUrl}#t=0.1" muted playsinline preload="metadata"></video><b>▶</b>`
+          ? `<video src="${post.mediaUrl}#t=0.1" muted playsinline preload="metadata"></video><b>▶︎</b>`
           : `<img src="${post.mediaUrl.replace(/w=\d+/, "w=120")}" alt="" />`;
         const icon = lib.divIcon({ className: "", html: `<div class="map-post">${thumb}</div>`, iconSize: [44, 44], iconAnchor: [22, 22] });
         lib.marker([pt.lat, pt.lng], { icon, title: `Post by @${post.author.username}`, zIndexOffset: 500 })
@@ -208,6 +208,7 @@ export default function MapView({ city, places, posts, initialPlace, initialFilt
 
   return (
     <div className="map-page">
+      <h1 className="sr-only">Map</h1>
       <div className="map-filters">
         <div className="pills">
           {FILTERS.map((f) => <button key={f.id} className={`pill ${filter === f.id ? "on" : ""}`} onClick={() => { setFilter(f.id); setSelected(null); }}>{f.label}</button>)}
@@ -269,13 +270,13 @@ export default function MapView({ city, places, posts, initialPlace, initialFilt
           )}
           <div className="row">
             <button className="btn primary sm" onClick={() => save(sel)}>Want to try</button>
-            {sel.website && <a className="btn dark sm" href={outHref(sel.website, { src: "map" })} target="_blank" rel={outRel(sel.website)}>Website ↗</a>}
-            <a className="btn sm" href={`https://www.google.com/maps/dir/?api=1&destination=${sel.lat},${sel.lng}`} target="_blank" rel="noopener noreferrer">Directions ↗</a>
+            {sel.website && <a className="btn dark sm" href={outHref(sel.website, { src: "map" })} target="_blank" rel={outRel(sel.website)}>Website ↗︎</a>}
+            <a className="btn sm" href={`https://www.google.com/maps/dir/?api=1&destination=${sel.lat},${sel.lng}`} target="_blank" rel="noopener noreferrer">Directions ↗︎</a>
             <Link className="btn sm" href={`/activity/${sel.id}`}>Details</Link>
           </div>
         </div>
       )}
-      {toast && <div className="toast">{toast}</div>}
+      {toast && <div className="toast" role="status">{toast}</div>}
     </div>
   );
 }

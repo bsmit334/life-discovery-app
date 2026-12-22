@@ -16,7 +16,7 @@ function ago(iso: string) {
 }
 
 /** "Out now": 24-hour stories from people you follow, as rings at the top of Home. */
-export default function StoriesBar({ initial, me, uploads }: { initial: StoryRing[]; me: Profile; uploads: boolean }) {
+export default function StoriesBar({ initial, me, uploads, children }: { initial: StoryRing[]; me: Profile; uploads: boolean; /** More circles for the same row, after the stories. */ children?: React.ReactNode }) {
   const [rings, setRings] = useState(initial);
   const [open, setOpen] = useState<{ ring: number; story: number } | null>(null);
   const [compose, setCompose] = useState(false);
@@ -31,7 +31,7 @@ export default function StoriesBar({ initial, me, uploads }: { initial: StoryRin
 
   return (
     <>
-      <nav className="out-now" aria-label="Out now">
+      <nav className={`out-now ${children ? "with-sections" : ""}`} aria-label={children ? "Stories and sections" : "Out now"}>
         <div className="story">
           <button className="story-ring-btn" onClick={() => (mine ? setOpen({ ring: 0, story: 0 }) : setCompose(true))} aria-label={mine ? "Your story" : "Add to your story"}>
             <span className={`story-ring ${mine ? "live seen" : "add"}`}><Avatar p={me} size={60} /></span>
@@ -45,11 +45,12 @@ export default function StoriesBar({ initial, me, uploads }: { initial: StoryRin
             <span className="story-label">{r.user.username}</span>
           </button>
         ))}
-        {others.length === 0 && (
+        {others.length === 0 && !children && (
           <div className="out-now-hint muted small">
             Out somewhere or trying something new? Share it for 24 hours. <Link href="/feed" className="linkish">Find friends</Link>
           </div>
         )}
+        {children}
       </nav>
       {open && (
         <Viewer
@@ -142,6 +143,7 @@ function Viewer({ rings, at, onMove, onClose, onDeleted }: {
           ) : (
             <div className="story-reacts">
               {REACTIONS.map(([k, label]) => <button key={k} className={reaction === k ? "on" : ""} onClick={() => pick(k)}>{label}</button>)}
+              <button onClick={async () => { try { await call(`/api/stories/${story.id}`); setMsg("Reported. A curator will review it."); } catch (e) { setMsg((e as Error).message); } }}>Report</button>
             </div>
           )}
           {msg && <p className="small" style={{ margin: 0 }}>{msg}</p>}

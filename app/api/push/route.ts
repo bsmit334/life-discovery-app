@@ -1,9 +1,10 @@
 import { cookies } from "next/headers";
 import { api, body, SESSION_COOKIE } from "@/lib/session";
 import { AppError } from "@/lib/errors";
+import { storedSession } from "@/lib/services";
 import { getPushState, savePushSettings, sendPush, subscribe, unsubscribe } from "@/lib/push";
 
-const session = async () => (await cookies()).get(SESSION_COOKIE)?.value ?? "";
+const session = async () => storedSession((await cookies()).get(SESSION_COOKIE)?.value ?? "");
 
 /** Whether phone alerts are on for this device, and what they're for. */
 export const GET = api(async (u) => getPushState(u.id, await session()));

@@ -5,7 +5,7 @@ import { getBoardStyle } from "@/lib/boardStyle";
 import { inSeason, pickStarter, readiness, startBoard, starterFor } from "@/lib/quickstart";
 import { CATEGORIES } from "@/lib/types";
 
-const newUser = (n = "new") => signup({ email: `${n}@test.dev`, name: "Nia", password: "password1" });
+const newUser = (n = "new") => signup({ email: `${n}@test.dev`, name: "Nia", password: "test-pass-1" });
 
 describe("quick start", () => {
   beforeEach(freshDB);

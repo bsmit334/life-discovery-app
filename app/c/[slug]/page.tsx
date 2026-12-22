@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { headers } from "next/headers";
+import { eventPhoto } from "@/lib/eventPhoto";
+import { allPublished } from "@/lib/services";
 import Nav from "@/components/Nav";
 import { currentUser } from "@/lib/session";
 import { campusPage, getCommunity } from "@/lib/growth";
@@ -42,6 +44,8 @@ export default async function Page({ params }: Props) {
     u ? getCommunity(u.id) : Promise.resolve(null),
   ]);
   const upcoming = [...partners, ...soon.filter((e) => e.kind !== "promotion" && !partners.some((p) => p.id === e.id))].slice(0, 6);
+  const places = upcoming.length ? await allPublished(c.city) : [];
+  const shown = new Set<string>();
   return (
     <main className="page">
       <Nav admin={u?.role === "admin"} name={u?.name} guest={!u} />
@@ -66,15 +70,18 @@ export default async function Page({ params }: Props) {
         {upcoming.length > 0 && (
           <section className="stack">
             <h2 className="section-title">Coming up in {city.name}</h2>
-            <ul className="plain-list">
+            <div className="out-list">
               {upcoming.map((e) => (
-                <li key={e.id}>
-                  <Link href={`/events/${e.id}`} className="linkish">{e.title}</Link>{" "}
-                  <span className="muted small">· {dateLabel(e.startsOn, e.endsOn)}{e.venue ? ` · ${e.venue}` : ""}</span>
-                  {e.partner && <span className="promo-tag sm">{e.partnerPaid ? "Sponsored" : "Lively partner"}</span>}
-                </li>
+                <Link key={e.id} href={`/events/${e.id}`} className="out-card">
+                  <div className="out-photo"><img src={eventPhoto(e, places, shown).src} alt="" loading="lazy" referrerPolicy="no-referrer" /></div>
+                  <div className="out-body">
+                    <b className="ellipsis">{e.title}</b>
+                    <span className="muted small ellipsis">{dateLabel(e.startsOn, e.endsOn)}{e.venue ? ` · ${e.venue}` : ""}</span>
+                    {e.partner && <span className="promo-tag sm">{e.partnerPaid ? "Sponsored" : "Lively partner"}</span>}
+                  </div>
+                </Link>
               ))}
-            </ul>
+            </div>
             <Link href="/events" className="btn">See everything on</Link>
           </section>
         )}

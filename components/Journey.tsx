@@ -56,7 +56,7 @@ export default function Journey({ reflections, photos: initialPhotos, photosOn, 
     <div className="journey">
       <header className={`journey-head ${embedded ? "embedded" : ""}`}>
         {embedded ? <h2>My Journey</h2> : <h1>My Journey</h1>}
-        <p>{reflections.length ? `${reflections.length} firsts logged · ${loved} you loved · ${total} photos` : "Things you've tried, what you thought, and the photos to prove it."}</p>
+        <p>{reflections.length ? `${reflections.length} first${reflections.length === 1 ? "" : "s"} logged · ${loved} you loved · ${total} photos` : "Things you've tried, what you thought, and the photos to prove it."}</p>
         <button className="btn primary" onClick={() => setLogging(true)}><Icon name="plus" size={18} /> Log something you did</button>
       </header>
 

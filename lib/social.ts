@@ -18,6 +18,11 @@ import { blockState, isBlockedEitherWay } from "./blocks";
 // Posts from accounts you blocked, or that blocked you, never show up ($1 is the viewer).
 const HIDE_BLOCKED = `not exists (select 1 from user_blocks bk where (bk.blocker_id = $1 and bk.blocked_id = p.user_id) or (bk.blocker_id = p.user_id and bk.blocked_id = $1))`;
 
+// What this viewer may see on shared pages: nothing from blocked accounts, and signed-out visitors
+// only see posts from public accounts (creators, businesses and our own demo accounts).
+// (Suspended accounts are read through to_jsonb so these queries also work before supabase/025 adds the column.)
+const VISIBLE_AUTHOR = `${HIDE_BLOCKED} and ($1 <> 'guest' or u.is_demo or u.account_type in ('creator','business'))`;
+
 // ---------- usernames ----------
 
 const USERNAME_RE = /^[a-z0-9._]{3,24}$/;
@@ -59,7 +64,7 @@ async function profileRow(tx: Tx, username: string) {
 export async function getProfile(username: string, viewerId: string) {
   const d = await db();
   const row = await profileRow(d, username);
-  if (!row) return null;
+  if (!row || row.suspended_at) return null;
   const profile = toProfile(row);
   const isMe = profile.id === viewerId;
   const block = isMe ? { byMe: false, byThem: false } : await blockState(viewerId, profile.id);
@@ -119,13 +124,29 @@ export async function searchAccounts(q: string, viewerId: string, limit = 20): P
     `select u.*, (select count(*)::int from follows where followee_id = u.id) as followers,
             exists(select 1 from follows where follower_id = $2 and followee_id = u.id) as is_following
        from users u
-      where u.username is not null and u.role = 'user'
+      where u.username is not null and u.role = 'user' and to_jsonb(u)->>'suspended_at' is null
+        and not exists (select 1 from user_blocks bk where bk.blocker_id = u.id and bk.blocked_id = $2)
         and (u.username ilike $1 or u.name ilike $1 or u.bio ilike $1)
       order by (u.username ilike $3) desc, followers desc, u.username
       limit $4`,
     [like, viewerId, `${term}%`, limit],
   );
   return rows.map((r) => ({ ...toProfile(r), followers: r.followers, isFollowing: !!r.is_following }));
+}
+
+/** Accounts to follow when your Following page is still empty: people and places that have posted something. */
+export async function suggestedAccounts(viewerId: string, limit = 8): Promise<Profile[]> {
+  const rows = await (await db()).query(
+    `select u.* from users u
+      where u.username is not null and u.role = 'user' and u.id <> $1
+        and exists (select 1 from posts p where p.user_id = u.id and p.status = 'published' and not p.archived)
+        and not exists (select 1 from follows f where f.follower_id = $1 and f.followee_id = u.id)
+        and not exists (select 1 from user_blocks b where (b.blocker_id = $1 and b.blocked_id = u.id) or (b.blocker_id = u.id and b.blocked_id = $1))
+      order by (select count(*) from follows f where f.followee_id = u.id) desc, u.username
+      limit $2`,
+    [viewerId, limit],
+  );
+  return rows.map(toProfile);
 }
 
 // ---------- follows ----------
@@ -142,14 +163,16 @@ export async function setFollow(userId: string, username: string, follow: boolea
   return { following: follow, followers: n };
 }
 
-export async function listFollows(username: string, type: "followers" | "following"): Promise<Profile[]> {
+export async function listFollows(username: string, type: "followers" | "following", viewerId: string): Promise<Profile[]> {
   const d = await db();
   const row = await profileRow(d, username);
-  if (!row) throw new AppError(404, "Account not found.");
-  const sql = type === "followers"
-    ? "select u.* from follows f join users u on u.id = f.follower_id where f.followee_id = $1 order by f.created_at desc limit 200"
-    : "select u.* from follows f join users u on u.id = f.followee_id where f.follower_id = $1 order by f.created_at desc limit 200";
-  return (await d.query(sql, [row.id])).map(toProfile);
+  if (!row || row.suspended_at || (row.id !== viewerId && (await blockState(viewerId, row.id)).byThem)) throw new AppError(404, "Account not found.");
+  const [them, me] = type === "followers" ? ["follower_id", "followee_id"] : ["followee_id", "follower_id"];
+  return (await d.query(
+    `select u.* from follows f join users u on u.id = f.${them} where f.${me} = $1 and to_jsonb(u)->>'suspended_at' is null
+        and not exists (select 1 from user_blocks bk where bk.blocker_id = u.id and bk.blocked_id = $2) order by f.created_at desc limit 200`,
+    [row.id, viewerId],
+  )).map(toProfile);
 }
 
 // ---------- posts ----------
@@ -407,7 +430,7 @@ export async function getOwnProfile(userId: string): Promise<Profile> {
 /** Posts tagged with an idea or place (for its detail page and the map). */
 export async function postsForActivity(activityId: string, viewerId: string, limit = 12): Promise<PostView[]> {
   const rows = await (await db()).query(
-    `${POST_VIEW_SQL} where p.activity_id = $2 and p.status = 'published' and not p.archived order by p.created_at desc limit $3`,
+    `${POST_VIEW_SQL} where p.activity_id = $2 and p.status = 'published' and not p.archived and ${VISIBLE_AUTHOR} order by p.created_at desc limit $3`,
     [viewerId, activityId, limit],
   );
   return rows.map(toView);
@@ -426,7 +449,7 @@ export async function mapData(viewerId: string, city: CityId = DEFAULT_CITY): Pr
   const places = (await d.query(`select * from activities where status = 'published' and lat is not null and lng is not null and ${citySql(city)}`)).map(toActivity).filter((a) => !(a.placeKind === "eatery" && isMainstreamEatery(a)));
   const posts = (
     await d.query(
-      `${POST_VIEW_SQL} where p.status = 'published' and not p.archived and a.lat is not null and ${citySql(city, "a.id")} order by p.created_at desc limit 300`,
+      `${POST_VIEW_SQL} where p.status = 'published' and not p.archived and ${VISIBLE_AUTHOR} and a.lat is not null and ${citySql(city, "a.id")} order by p.created_at desc limit 300`,
       [viewerId],
     )
   ).map(toView);
@@ -440,7 +463,7 @@ export async function relatedPosts(activity: { id: string; category: string; tag
   const tags = specificTags(activity.tags);
   if (!tags.length) return [];
   const rows = await (await db()).query(
-    `${POST_VIEW_SQL} where p.status = 'published' and not p.archived and (p.activity_id is null or p.activity_id <> $2)
+    `${POST_VIEW_SQL} where p.status = 'published' and not p.archived and ${VISIBLE_AUTHOR} and (p.activity_id is null or p.activity_id <> $2)
        and a.id is not null and a.category = $3 and a.tags ?| $4::text[]${city ? ` and ${citySql(city, "a.id")}` : ""}
      order by (p.media_kind = 'video') desc, p.created_at desc limit $5`,
     [viewerId, activity.id, activity.category, tags, limit],

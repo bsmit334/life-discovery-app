@@ -17,7 +17,7 @@ async function adminId() {
 }
 /** A business account that owns one published listing. */
 async function business() {
-  const u = await signup({ email: `biz${Math.random().toString(36).slice(2, 7)}@test.dev`, name: "Corner Studio", password: "password1" });
+  const u = await signup({ email: `biz${Math.random().toString(36).slice(2, 7)}@test.dev`, name: "Corner Studio", password: "test-pass-1" });
   const d = await db();
   const [a] = await d.query("select id from activities where status = 'published' and category = 'food' order by id limit 1");
   await d.query("insert into businesses (id, name, owner_user_id) values ($1, 'Corner Studio', $2)", [`biz_${u.id}`, u.id]);
@@ -59,7 +59,7 @@ describe("promote orders", () => {
     await expect(startOrder(u.id, { product: "sponsored", activityId, agree: true }, { base: "http://x" })).rejects.toThrow(/coming soon/i);
     await setFlag(await adminId(), "business_promote", true);
     await expect(startOrder(u.id, { product: "sponsored", activityId }, { base: "http://x" })).rejects.toThrow(/agreement/);
-    const stranger = await signup({ email: "s@test.dev", name: "S", password: "password1" });
+    const stranger = await signup({ email: "s@test.dev", name: "S", password: "test-pass-1" });
     await expect(startOrder(stranger.id, { product: "sponsored", activityId, agree: true }, { base: "http://x" })).rejects.toThrow(/your listings/);
   });
 
@@ -128,7 +128,7 @@ describe("Lively Picks", () => {
     await setFlag(admin, "lively_picks", true);
     const shown = await withPicks(feed, "guest", "london");
     expect(shown[6]).toMatchObject({ activity: { id: target }, pick: { note: "New this month" } });
-    const fan = await signup({ email: "f@test.dev", name: "F", password: "password1" });
+    const fan = await signup({ email: "f@test.dev", name: "F", password: "test-pass-1" });
     await expect(addPick(fan.id, { activityId: target })).rejects.toThrow(/Admins only/);
   });
 });
@@ -139,7 +139,7 @@ describe("first-timer offers", () => {
     const { u, activityId } = await business();
     const deal = await addDeal(u.id, activityId, { title: "First class free", firstTimer: true });
     expect(deal.firstTimer).toBe(true);
-    const member = await signup({ email: "m@test.dev", name: "M", password: "password1" });
+    const member = await signup({ email: "m@test.dev", name: "M", password: "test-pass-1" });
     await expect(claimOffer(member.id, deal.id)).rejects.toThrow(/coming soon/i);
     await setFlag(admin, "first_timer_offers", true);
     await expect(claimOffer(u.id, deal.id)).rejects.toThrow(/own offer/);
@@ -149,7 +149,7 @@ describe("first-timer offers", () => {
     const plain = await addDeal(u.id, activityId, { title: "2-for-1 Tuesdays" });
     await expect(claimOffer(member.id, plain.id)).rejects.toThrow(/ended/);
 
-    const stranger = await signup({ email: "x@test.dev", name: "X", password: "password1" });
+    const stranger = await signup({ email: "x@test.dev", name: "X", password: "test-pass-1" });
     await expect(redeemOffer(stranger.id, activityId, c.code)).rejects.toThrow(/not found/);
     expect(await redeemOffer(u.id, activityId, c.code.toLowerCase())).toMatchObject({ alreadyUsed: false });
     expect(await redeemOffer(u.id, activityId, c.code)).toMatchObject({ alreadyUsed: true });

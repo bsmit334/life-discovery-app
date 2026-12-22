@@ -15,8 +15,32 @@ export async function call<T = any>(url: string, data?: unknown, method = "POST"
   return json as T;
 }
 
-/** Upload a photo or video: ask the server for a one-time URL, then send the file straight there. */
-export async function uploadFile(file: File, onProgress?: (pct: number) => void): Promise<{ path: string; kind: "image" | "video" }> {
+const MAX_SIDE = 2560;
+
+/**
+ * Phones hide the exact spot a photo was taken inside the file. Redrawing the photo leaves that out
+ * (along with the camera details) before it ever leaves the device, and trims very large photos.
+ */
+async function withoutHiddenDetails(file: File): Promise<File> {
+  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) return file;
+  const failed = () => new Error("We couldn't read that photo. Try a different one, or a screenshot of it.");
+  const bmp = await createImageBitmap(file, { imageOrientation: "from-image" }).catch(() => { throw failed(); });
+  const scale = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height));
+  const c = document.createElement("canvas");
+  c.width = Math.max(1, Math.round(bmp.width * scale));
+  c.height = Math.max(1, Math.round(bmp.height * scale));
+  c.getContext("2d")!.drawImage(bmp, 0, 0, c.width, c.height);
+  bmp.close();
+  // See-through images stay PNG; Safari can't write WebP, so those become PNG too.
+  const type = file.type === "image/jpeg" ? "image/jpeg" : "image/png";
+  const blob = await new Promise<Blob | null>((r) => c.toBlob(r, type, 0.9));
+  if (!blob) throw failed();
+  return new File([blob], "photo", { type });
+}
+
+/** Upload a photo or video: remove hidden details from photos, ask the server for a one-time URL, then send the file straight there. */
+export async function uploadFile(original: File, onProgress?: (pct: number) => void): Promise<{ path: string; kind: "image" | "video" }> {
+  const file = await withoutHiddenDetails(original);
   const t = await call<{ path: string; kind: "image" | "video"; uploadUrl: string; method: string }>("/api/uploads", { contentType: file.type, size: file.size });
   await new Promise<void>((resolve, reject) => {
     const x = new XMLHttpRequest();

@@ -4,7 +4,7 @@ const send = vi.hoisted(() => vi.fn());
 vi.mock("web-push", async (orig) => ({ ...(await orig<typeof import("web-push")>()), sendNotification: send }));
 import { freshDB } from "./helpers";
 import { db } from "@/lib/db";
-import { deleteMyAccount, exportMyData, login, logout, signup } from "@/lib/services";
+import { deleteMyAccount, exportMyData, login, logout, signup, storedSession } from "@/lib/services";
 import { setFollow } from "@/lib/social";
 import { setBlock } from "@/lib/blocks";
 import { getThread, sendMessage } from "@/lib/messages";
@@ -12,7 +12,8 @@ import { listNotifications, notify, runDailyOnce } from "@/lib/notifications";
 import { addDays, cityToday, setGoing, tellFriendsGoing, updateGoing } from "@/lib/going";
 import { getPushState, isPushEndpoint, isQuiet, savePushSettings, sendPush, subscribe } from "@/lib/push";
 
-type P = { id: string; username: string; token: string };
+/** `session` is how the login is stored, which is what the push route passes on. */
+type P = { id: string; username: string; token: string; session: string };
 let n = 0;
 const subscription = () => {
   const e = crypto.createECDH("prime256v1");
@@ -20,10 +21,11 @@ const subscription = () => {
 };
 async function person(name: string, alerts = true): Promise<P> {
   const email = `${name.toLowerCase()}@test.dev`;
-  const u = await signup({ email, name, password: "password1" });
-  const { token } = await login(email, "password1");
-  if (alerts) await subscribe(u.id, token, subscription());
-  return { id: u.id, username: (u as unknown as P).username, token };
+  const u = await signup({ email, name, password: "test-pass-1" });
+  const { token } = await login(email, "test-pass-1");
+  const session = await storedSession(token);
+  if (alerts) await subscribe(u.id, session, subscription());
+  return { id: u.id, username: (u as unknown as P).username, token, session };
 }
 const befriend = async (a: P, b: P) => { await setFollow(a.id, b.username, true); await setFollow(b.id, a.username, true); };
 const sent = () => send.mock.calls.map((c) => JSON.parse(c[1] as string) as { title: string; body: string; url: string });
@@ -42,17 +44,17 @@ describe("devices", () => {
     expect(isPushEndpoint("https://updates.push.services.mozilla.com/wpush/v2/x")).toBe(true);
     for (const bad of ["http://fcm.googleapis.com/x", "https://fcm.googleapis.com.evil.com/x", "https://evilpush.apple.com/x", "https://169.254.169.254/x", "https://fcm.googleapis.com:8443/x", 5]) expect(isPushEndpoint(bad)).toBe(false);
     const a = await person("Ann", false);
-    await expect(subscribe(a.id, a.token, { ...subscription(), endpoint: "https://localhost/x" })).rejects.toThrow();
-    await expect(subscribe(a.id, a.token, { ...subscription(), keys: { p256dh: "x", auth: "y" } })).rejects.toThrow();
+    await expect(subscribe(a.id, a.session, { ...subscription(), endpoint: "https://localhost/x" })).rejects.toThrow();
+    await expect(subscribe(a.id, a.session, { ...subscription(), keys: { p256dh: "x", auth: "y" } })).rejects.toThrow();
   });
 
   it("is off by default, on per device, and stops at logout", async () => {
     const a = await person("Ann", false);
-    expect(await getPushState(a.id, a.token)).toMatchObject({ available: true, on: false });
-    await subscribe(a.id, a.token, subscription());
-    const s = await getPushState(a.id, a.token);
+    expect(await getPushState(a.id, a.session)).toMatchObject({ available: true, on: false });
+    await subscribe(a.id, a.session, subscription());
+    const s = await getPushState(a.id, a.session);
     expect(s.on).toBe(true);
-    expect((await getPushState(a.id, a.token)).publicKey).toBe(s.publicKey);
+    expect((await getPushState(a.id, a.session)).publicKey).toBe(s.publicKey);
     expect(await sendPush(a.id, "test", { title: "hi" })).toBe(1);
     await logout(a.token);
     expect(await sendPush(a.id, "test", { title: "hi" })).toBe(0);
@@ -62,8 +64,8 @@ describe("devices", () => {
     const a = await person("Ann", false);
     const b = await person("Bo", false);
     const s = subscription();
-    await subscribe(a.id, a.token, s);
-    await subscribe(b.id, b.token, s);
+    await subscribe(a.id, a.session, s);
+    await subscribe(b.id, b.session, s);
     expect(await sendPush(a.id, "test", { title: "for Ann" })).toBe(0);
     expect(await sendPush(b.id, "test", { title: "for Bo" })).toBe(1);
   });
@@ -72,10 +74,10 @@ describe("devices", () => {
     const a = await person("Ann");
     send.mockRejectedValueOnce(Object.assign(new Error("busy"), { statusCode: 500 }));
     await sendPush(a.id, "test", { title: "1" });
-    expect((await getPushState(a.id, a.token)).on).toBe(true);
+    expect((await getPushState(a.id, a.session)).on).toBe(true);
     send.mockRejectedValueOnce(Object.assign(new Error("gone"), { statusCode: 410 }));
     await sendPush(a.id, "test", { title: "2" });
-    expect((await getPushState(a.id, a.token)).on).toBe(false);
+    expect((await getPushState(a.id, a.session)).on).toBe(false);
   });
 
   it("is in the data download without the address, and goes with the account", async () => {
@@ -90,7 +92,7 @@ describe("devices", () => {
   it("does nothing, quietly, before the tables exist", async () => {
     const a = await person("Ann", false);
     for (const t of ["push_subscriptions", "push_settings", "app_state"]) await (await db()).query(`drop table ${t}`);
-    expect(await getPushState(a.id, a.token)).toMatchObject({ available: false, on: false });
+    expect(await getPushState(a.id, a.session)).toMatchObject({ available: false, on: false });
     expect(await notify(a.id, { kind: "plan_invite", title: "Bo invited you" })).toBe(true);
     await exportMyData(a.id);
   });

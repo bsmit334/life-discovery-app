@@ -16,8 +16,8 @@ describe("creators", () => {
   beforeEach(freshDB);
 
   it("needs a rights confirmation, labels paid partnerships, and counts views, saves and plans as totals", async () => {
-    const c = await signup({ email: "cr@test.dev", name: "Cree", password: "password1" });
-    const v = await signup({ email: "vi@test.dev", name: "Vi", password: "password1" });
+    const c = await signup({ email: "cr@test.dev", name: "Cree", password: "test-pass-1" });
+    const v = await signup({ email: "vi@test.dev", name: "Vi", password: "test-pass-1" });
     expect((await updateProfile(c.id, { accountType: "creator" })).accountType).toBe("creator");
     await expect(createPost(c.id, { path: await upload(c.id) })).rejects.toThrow(/music or audio/);
     const post = await createPost(c.id, { path: await upload(c.id), caption: "First pottery night", activityId: "act_015", rightsConfirmed: true, sponsored: true });
@@ -37,8 +37,8 @@ describe("creators", () => {
   });
 
   it("copyright reports come first, and a takedown tells the creator why", async () => {
-    const c = await signup({ email: "cr@test.dev", name: "Cree", password: "password1" });
-    const v = await signup({ email: "vi@test.dev", name: "Vi", password: "password1" });
+    const c = await signup({ email: "cr@test.dev", name: "Cree", password: "test-pass-1" });
+    const v = await signup({ email: "vi@test.dev", name: "Vi", password: "test-pass-1" });
     const { user: admin } = await login("admin@demo.local", "admin-test-pass");
     const a = await createPost(c.id, { path: await upload(c.id), rightsConfirmed: true });
     const b = await createPost(c.id, { path: await upload(c.id), rightsConfirmed: true });

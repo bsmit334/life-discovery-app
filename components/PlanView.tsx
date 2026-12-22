@@ -85,6 +85,7 @@ export default function PlanView({ initial, me, code, activity }: { initial: Gro
               </div>
             ))}
             {<button className="btn sm" style={{ marginTop: 8 }} onClick={() => setSending(true)}>Send this plan in a message</button>}
+            <p className="muted small" style={{ margin: "10px 0 0" }}>Meeting someone for the first time? Pick a public place and tell a friend. <Link href="/guidelines" className="linkish">Safety tips</Link></p>
           </div>
         </div>
       )}
@@ -132,7 +133,7 @@ export default function PlanView({ initial, me, code, activity }: { initial: Gro
         </div>
       )}
       {sending && <SendTo share={{ kind: "plan", id: p.id }} onClose={() => setSending(false)} onDone={(m) => { setToast(m); setTimeout(() => setToast(""), 2000); }} />}
-      {toast && <div className="toast">{toast}</div>}
+      {toast && <div className="toast" role="status">{toast}</div>}
     </div>
   );
 }

@@ -1,4 +1,5 @@
 "use client";
+import { cityToday } from "@/lib/dates";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { call } from "@/lib/client";
@@ -7,7 +8,7 @@ import FriendPicker from "./FriendPicker";
 type BoardSummary = { id: string; title: string; members: number; items: number };
 
 /** "Do it with friends" on an activity: start a plan and see who's in, or add it to a shared board. */
-export default function Together({ activityId, title }: { activityId: string; title: string }) {
+export default function Together({ activityId, title, extra }: { activityId: string; title: string; extra?: React.ReactNode }) {
   const router = useRouter();
   const [mode, setMode] = useState<"plan" | "board" | null>(null);
   const [plan, setPlan] = useState({ planDate: "", timeText: "", note: "" });
@@ -39,6 +40,7 @@ export default function Together({ activityId, title }: { activityId: string; ti
       <div className="together">
         <button className="btn" onClick={() => setMode("plan")}>Invite friends</button>
         <button className="btn" onClick={() => setMode("board")}>Add to a shared board</button>
+        {extra}
       </div>
       {done && <p className="small" style={{ color: "var(--good)", margin: 0 }}>{done}</p>}
       {mode && (
@@ -49,7 +51,7 @@ export default function Together({ activityId, title }: { activityId: string; ti
                 <h2>Do it together</h2>
                 <p className="muted small" style={{ margin: 0 }}>{title}. Pick a day if you have one, invite friends, and see who's in.</p>
                 <div className="row" style={{ flexWrap: "nowrap" }}>
-                  <div style={{ flex: 1 }}><label htmlFor="pd">Day (optional)</label><input id="pd" type="date" min={new Date().toISOString().slice(0, 10)} value={plan.planDate} onChange={(e) => setPlan({ ...plan, planDate: e.target.value })} /></div>
+                  <div style={{ flex: 1 }}><label htmlFor="pd">Day (optional)</label><input id="pd" type="date" min={cityToday()} value={plan.planDate} onChange={(e) => setPlan({ ...plan, planDate: e.target.value })} /></div>
                   <div style={{ flex: 1 }}><label htmlFor="pt">Time (optional)</label><input id="pt" placeholder="e.g. 7 pm" value={plan.timeText} onChange={(e) => setPlan({ ...plan, timeText: e.target.value })} /></div>
                 </div>
                 <div><label htmlFor="pn">Note (optional)</label><input id="pn" placeholder="e.g. Meet at the front door" value={plan.note} onChange={(e) => setPlan({ ...plan, note: e.target.value })} /></div>

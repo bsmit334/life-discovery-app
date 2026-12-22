@@ -89,7 +89,7 @@ export default function PostCard({ initial, meId, isFollowing, guest, extra, chi
           else if (removed) router.push(`/u/${p.author.username}`);
         }} />
       )}
-      {toast && <div className="toast">{toast}</div>}
+      {toast && <div className="toast" role="status">{toast}</div>}
     </div>
   );
 }

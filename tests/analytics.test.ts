@@ -15,7 +15,7 @@ describe("analytics events", () => {
   beforeEach(freshDB);
 
   it("records views, taps, saves, plans, tries and reflections, and admins see the funnel", async () => {
-    const u = await signup({ email: "a1@test.dev", name: "A", password: "password1" });
+    const u = await signup({ email: "a1@test.dev", name: "A", password: "test-pass-1" });
     await recordClientEvents(u.id, [{ type: "impression", activityId: "act_001", slot: "surprise" }]);
     await recordView(u.id, "act_001");
     const item = await saveToBoard(u.id, "act_001");
@@ -37,12 +37,12 @@ describe("analytics events", () => {
   });
 
   it("only admins can see analytics", async () => {
-    const u = await signup({ email: "a2@test.dev", name: "A", password: "password1" });
+    const u = await signup({ email: "a2@test.dev", name: "A", password: "test-pass-1" });
     await expect(adminAnalytics(u.id)).rejects.toThrow(/Admins only/);
   });
 
   it("the browser can only send impressions and link taps, for real activities, without duplicates", async () => {
-    const u = await signup({ email: "a3@test.dev", name: "A", password: "password1" });
+    const u = await signup({ email: "a3@test.dev", name: "A", password: "test-pass-1" });
     const r = await recordClientEvents(u.id, [
       { type: "impression", activityId: "act_003" },
       { type: "impression", activityId: "act_003" },
@@ -56,7 +56,7 @@ describe("analytics events", () => {
   });
 
   it("events are in the data export and are deleted with the account or a reset", async () => {
-    const u = await signup({ email: "a4@test.dev", name: "A", password: "password1" });
+    const u = await signup({ email: "a4@test.dev", name: "A", password: "test-pass-1" });
     await recordView(u.id, "act_001");
     expect((await exportMyData(u.id)).activityLog).toHaveLength(1);
     await resetLearning(u.id);
@@ -71,7 +71,7 @@ describe("recommendations learn from behaviour", () => {
   beforeEach(freshDB);
 
   it("opening, saving and planning nudge that area up (only the first view counts)", async () => {
-    const u = await signup({ email: "b1@test.dev", name: "B", password: "password1" });
+    const u = await signup({ email: "b1@test.dev", name: "B", password: "test-pass-1" });
     await recordView(u.id, "act_037");
     const once = (await getPreferences(u.id)).learned["cat:career"];
     await recordView(u.id, "act_037");
@@ -82,7 +82,7 @@ describe("recommendations learn from behaviour", () => {
   });
 
   it("cards shown many times without a reaction ease back", async () => {
-    const u = await signup({ email: "b2@test.dev", name: "B", password: "password1" });
+    const u = await signup({ email: "b2@test.dev", name: "B", password: "test-pass-1" });
     const score = async () => (await getFeed(u.id)).find((r) => r.activity.id === "act_010")!.score;
     const before = await score();
     // Simulate the card being shown on six different visits.
@@ -91,7 +91,7 @@ describe("recommendations learn from behaviour", () => {
   });
 
   it("suggests adjacent ideas from things you've tried, and says why", async () => {
-    const u = await signup({ email: "b3@test.dev", name: "B", password: "password1" });
+    const u = await signup({ email: "b3@test.dev", name: "B", password: "test-pass-1" });
     await savePreferences(u.id, { interests: ["movement"], onboarded: true });
     const item = await saveToBoard(u.id, "act_001", "planning"); // pasta class (food)
     await addReflection(u.id, { boardItemId: item.id, enjoyment: 5, wouldDoAgain: true, text: "" });
@@ -103,7 +103,7 @@ describe("recommendations learn from behaviour", () => {
   });
 
   it("avoids three of the same area in a row near the top", async () => {
-    const u = await signup({ email: "b4@test.dev", name: "B", password: "password1" });
+    const u = await signup({ email: "b4@test.dev", name: "B", password: "test-pass-1" });
     await savePreferences(u.id, { interests: ["food"], onboarded: true });
     const cats = (await getFeed(u.id)).slice(0, 12).map((r) => r.activity.category);
     for (let i = 2; i < cats.length; i++) expect(cats[i] === cats[i - 1] && cats[i] === cats[i - 2]).toBe(false);

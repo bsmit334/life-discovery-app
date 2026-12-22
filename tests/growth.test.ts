@@ -22,7 +22,7 @@ describe("invites", () => {
   beforeEach(freshDB);
 
   it("gives each member one stable invite code and tracks who invited whom", async () => {
-    const ann = await signup({ email: "ann@test.dev", name: "Ann", password: "password1" });
+    const ann = await signup({ email: "ann@test.dev", name: "Ann", password: "test-pass-1" });
     const code = await ensureInviteCode(ann.id);
     expect(code).toMatch(INVITE_CODE_RE);
     expect(await ensureInviteCode(ann.id)).toBe(code);
@@ -31,7 +31,7 @@ describe("invites", () => {
 
     await recordInviteOpen(ann.id, null, UA);
     await recordInviteOpen(ann.id, null, "facebookexternalhit/1.1"); // link preview: not counted
-    const bo = await signup({ email: "bo@test.dev", name: "Bo", password: "password1" });
+    const bo = await signup({ email: "bo@test.dev", name: "Bo", password: "test-pass-1" });
     await applySignupGrowth(bo.id, { ref: code, community: "western" });
     const [row] = await (await db()).query("select invited_by, community from users where id = $1", [bo.id]);
     expect(row).toEqual({ invited_by: ann.id, community: "western" });
@@ -44,7 +44,7 @@ describe("invites", () => {
   });
 
   it("ignores bad codes, self-invites and unknown communities", async () => {
-    const ann = await signup({ email: "ann@test.dev", name: "Ann", password: "password1" });
+    const ann = await signup({ email: "ann@test.dev", name: "Ann", password: "test-pass-1" });
     const code = await ensureInviteCode(ann.id);
     await applySignupGrowth(ann.id, { ref: code, community: "hogwarts" });
     const [row] = await (await db()).query("select invited_by, community from users where id = $1", [ann.id]);
@@ -65,7 +65,7 @@ describe("public share links", () => {
   beforeEach(freshDB);
 
   it("shows a Life Board without notes to anyone with the link, and stops when turned off", async () => {
-    const ann = await signup({ email: "ann@test.dev", name: "Ann", password: "password1" });
+    const ann = await signup({ email: "ann@test.dev", name: "Ann", password: "test-pass-1" });
     const [a1, a2] = await anActivity();
     const item = await saveToBoard(ann.id, a1.id);
     await updateBoardItem(ann.id, item.id, { notes: "secret note", state: "tried" });
@@ -91,10 +91,10 @@ describe("public share links", () => {
   });
 
   it("shares a plan only for its members, with a count but no names", async () => {
-    const ann = await signup({ email: "ann@test.dev", name: "Ann", password: "password1" });
-    const bo = await signup({ email: "bo@test.dev", name: "Bo", password: "password1" });
+    const ann = await signup({ email: "ann@test.dev", name: "Ann", password: "test-pass-1" });
+    const bo = await signup({ email: "bo@test.dev", name: "Bo", password: "test-pass-1" });
     const [a1] = await anActivity();
-    const cy = await signup({ email: "cy@test.dev", name: "Cyrus", password: "password1" });
+    const cy = await signup({ email: "cy@test.dev", name: "Cyrus", password: "test-pass-1" });
     const plan = await createPlan(ann.id, { activityId: a1.id, planDate: "2030-01-05", timeText: "7 pm" });
     await respondToPlan(cy.id, plan.id, "in", plan.inviteCode);
     await expect(createShareLink(bo.id, "plan", plan.id)).rejects.toThrow(/not found/i);
@@ -108,7 +108,7 @@ describe("public share links", () => {
   });
 
   it("counts shares and opens of event and idea links that carry ?ref=", async () => {
-    const ann = await signup({ email: "ann@test.dev", name: "Ann", password: "password1" });
+    const ann = await signup({ email: "ann@test.dev", name: "Ann", password: "test-pass-1" });
     const { inviteCode } = await recordShare(ann.id, "event", "cev_123");
     await recordRefView(inviteCode, "event:cev_123", null, UA);
     await recordRefView(inviteCode, "event:cev_123", null, "Slackbot-LinkExpanding 1.0");
@@ -126,12 +126,12 @@ describe("campus pages", () => {
     expect(await campusPage("hogwarts", null, UA)).toBeNull();
     const [a1] = await anActivity();
     for (let i = 0; i < 4; i++) {
-      const u = await signup({ email: `w${i}@test.dev`, name: `W${i}`, password: "password1" });
+      const u = await signup({ email: `w${i}@test.dev`, name: `W${i}`, password: "test-pass-1" });
       await applySignupGrowth(u.id, { community: "western" });
       await saveToBoard(u.id, a1.id);
     }
     expect((await campusPage("western", null, UA))?.members).toBeNull();
-    const u = await signup({ email: "w5@test.dev", name: "W5", password: "password1" });
+    const u = await signup({ email: "w5@test.dev", name: "W5", password: "test-pass-1" });
     await applySignupGrowth(u.id, { community: "western" });
     const page = await campusPage("western", null, UA);
     expect(page?.members).toBe(5);
@@ -144,7 +144,7 @@ describe("partner and hosted events", () => {
 
   it("labels partner events, lists them for the city, and shows them on Home only to people who'd like them", async () => {
     const ad = await admin();
-    const ann = await signup({ email: "ann@test.dev", name: "Ann", password: "password1" });
+    const ann = await signup({ email: "ann@test.dev", name: "Ann", password: "test-pass-1" });
     const [ev] = await (await db()).query("select id, category from city_events where id not like 'tor_%' and starts_on >= $1 order by starts_on limit 1", [todayInLondon()]);
     await expect(setPartner(ann.id, ev.id, { partner: "x" })).rejects.toThrow(/Admins only/);
     await expect(setPartner(ad.id, "nope", { partner: "Forest City Cards" })).rejects.toThrow(/No event/);
@@ -179,9 +179,9 @@ describe("partner and hosted events", () => {
 
   it("hosted events can cap spots; RSVPs stop when it's full", async () => {
     const ad = await admin();
-    const ann = await signup({ email: "ann@test.dev", name: "Ann", password: "password1" });
-    const bo = await signup({ email: "bo@test.dev", name: "Bo", password: "password1" });
-    const cy = await signup({ email: "cy@test.dev", name: "Cy", password: "password1" });
+    const ann = await signup({ email: "ann@test.dev", name: "Ann", password: "test-pass-1" });
+    const bo = await signup({ email: "bo@test.dev", name: "Bo", password: "test-pass-1" });
+    const cy = await signup({ email: "cy@test.dev", name: "Cy", password: "test-pass-1" });
     await expect(createHosted(ann.id, { title: "Nope", startsOn: inDays(3), venue: "x" })).rejects.toThrow(/Admins only/);
     const ev = await createHosted(ad.id, { title: "First time bouldering", startsOn: inDays(3), timeText: "7 pm", venue: "Junction Climbing", capacity: 2 });
     expect(ev.hosted).toBe(true);
@@ -206,10 +206,10 @@ describe("growth dashboard", () => {
 
   it("counts weekly savers, goers, invites and shares for admins only", async () => {
     const ad = await admin();
-    const ann = await signup({ email: "ann@test.dev", name: "Ann", password: "password1" });
+    const ann = await signup({ email: "ann@test.dev", name: "Ann", password: "test-pass-1" });
     await expect(growthDashboard(ann.id)).rejects.toThrow(/Admins only/);
     const code = await ensureInviteCode(ann.id);
-    const bo = await signup({ email: "bo@test.dev", name: "Bo", password: "password1" });
+    const bo = await signup({ email: "bo@test.dev", name: "Bo", password: "test-pass-1" });
     await applySignupGrowth(bo.id, { ref: code, community: "fanshawe", communityNote: "Climbing club" });
     const [a1] = await anActivity();
     await saveToBoard(ann.id, a1.id);
@@ -231,9 +231,9 @@ describe("growth dashboard", () => {
   });
 
   it("forgets who invited a deleted member's friends without breaking", async () => {
-    const ann = await signup({ email: "ann@test.dev", name: "Ann", password: "password1" });
+    const ann = await signup({ email: "ann@test.dev", name: "Ann", password: "test-pass-1" });
     const code = await ensureInviteCode(ann.id);
-    const bo = await signup({ email: "bo@test.dev", name: "Bo", password: "password1" });
+    const bo = await signup({ email: "bo@test.dev", name: "Bo", password: "test-pass-1" });
     await applySignupGrowth(bo.id, { ref: code });
     await createShareLink(ann.id, "board");
     await deleteMyAccount(ann.id);

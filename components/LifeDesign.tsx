@@ -205,7 +205,7 @@ export default function LifeDesign({ initial, available, areas }: { initial: Goa
                   <blockquote>{g.title}</blockquote>
                   {g.detail && <figcaption className="small">{g.detail}</figcaption>}
                   <div className="row between">
-                    {g.url ? <a className="link small" href={g.url} target="_blank" rel="noopener noreferrer nofollow">Open link ↗</a> : <span />}
+                    {g.url ? <a className="link small" href={g.url} target="_blank" rel="noopener noreferrer nofollow">Open link ↗︎</a> : <span />}
                     <button type="button" className="goal-x" onClick={() => remove(g)} aria-label={`Delete "${g.title}"`}>Remove</button>
                   </div>
                 </figure>

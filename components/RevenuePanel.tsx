@@ -28,6 +28,7 @@ const FLAG_TEXT: Record<FlagKey, string> = {
   lively_picks: "Lively Picks (free editorial cards)",
   first_timer_offers: "First-timer offers with claim codes",
   business_promote: "Promote page with checkout for businesses",
+  hide_website_photos: "Hide photos from businesses' own websites",
 };
 
 /** Admin > Revenue: referral link taps and income, featured placements, and the Pro plan. */
@@ -107,7 +108,7 @@ export default function RevenuePanel({ initial }: { initial: Data }) {
       </details>
 
       <h3 style={{ margin: "12px 0 0" }}>Switches</h3>
-      <p className="muted small" style={{ margin: 0 }}>Built but off. While off, nobody sees Sponsored cards and businesses see "coming soon".</p>
+      <p className="muted small" style={{ margin: 0 }}>Built but off. While the business switches are off, nobody sees Sponsored cards or Lively Picks and businesses see "coming soon". The photo switch covers places and events; free Wikimedia and stock photos stay.</p>
       {(Object.keys(FLAG_TEXT) as FlagKey[]).map((k) => (
         <label key={k} className="row" style={{ justifyContent: "space-between" }}>
           <span>{FLAG_TEXT[k]}</span>

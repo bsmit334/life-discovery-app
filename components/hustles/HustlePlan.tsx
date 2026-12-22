@@ -1,4 +1,5 @@
 "use client";
+import { cityToday } from "@/lib/dates";
 import { useState } from "react";
 import Link from "next/link";
 import { call } from "@/lib/client";
@@ -46,7 +47,7 @@ export default function HustlePlan({ planId, activityId, phases }: { planId: str
               <div className="cprog big"><span style={{ width: `${pct}%` }} /></div>
               <div className="muted small">{plan.targetDate ? when(plan.targetDate) : "No target date"}{next ? ` · Next: ${next.title}` : ""}</div>
             </div>
-            <input type="date" aria-label="Target date" value={plan.targetDate ?? ""} min={new Date().toISOString().slice(0, 10)} onChange={(e) => update(planId, { targetDate: e.target.value || null })} style={{ width: "auto" }} />
+            <input type="date" aria-label="Target date" value={plan.targetDate ?? ""} min={cityToday()} onChange={(e) => update(planId, { targetDate: e.target.value || null })} style={{ width: "auto" }} />
             <Link href="/board#roadmaps" className="btn sm">Life Board</Link>
             <button type="button" className="btn sm" onClick={() => { stop(planId); flash("Roadmap removed"); }}>Stop</button>
           </>
@@ -56,7 +57,7 @@ export default function HustlePlan({ planId, activityId, phases }: { planId: str
               <b>Make this your roadmap</b>
               <div className="muted small">Save it to your Life Board, pick a date to aim for, and tick off each step as you go.</div>
             </div>
-            <input type="date" aria-label="Target date (optional)" value={date} min={new Date().toISOString().slice(0, 10)} onChange={(e) => setDate(e.target.value)} style={{ width: "auto" }} />
+            <input type="date" aria-label="Target date (optional)" value={date} min={cityToday()} onChange={(e) => setDate(e.target.value)} style={{ width: "auto" }} />
             <button type="button" className="btn primary" disabled={!ready} onClick={begin}>Start my roadmap</button>
           </>
         )}
@@ -88,7 +89,7 @@ export default function HustlePlan({ planId, activityId, phases }: { planId: str
                       <div>
                         <b>{s.title}</b>
                         {s.detail && <p className="small" style={{ margin: "2px 0 0" }}>{s.detail}</p>}
-                        {s.link && <a className="link small" href={outHref(s.link.url, { src: "hustle" })} target="_blank" rel={outRel(s.link.url)}>{s.link.label} ↗</a>}
+                        {s.link && <a className="link small" href={outHref(s.link.url, { src: "hustle" })} target="_blank" rel={outRel(s.link.url)}>{s.link.label} ↗︎</a>}
                       </div>
                     </li>
                   );

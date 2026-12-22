@@ -22,6 +22,7 @@ export default function PostSocial({ postId, mine, meId, tags: initialTags, comm
   const [text, setText] = useState("");
   const [tagging, setTagging] = useState<string[] | null>(null);
   const [err, setErr] = useState("");
+  const [reported, setReported] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const taggedMe = tags.some((t) => t.id === meId);
 
@@ -58,6 +59,9 @@ export default function PostSocial({ postId, mine, meId, tags: initialTags, comm
               <div className="muted small">
                 {ago(c.createdAt)}
                 {c.canDelete && <button className="linkish small" style={{ marginLeft: 10 }} onClick={async () => { await call(`/api/comments/${c.id}`, undefined, "DELETE").catch(() => {}); setComments(comments.filter((x) => x.id !== c.id)); }}>Delete</button>}
+                {c.author.id !== meId && (reported.includes(c.id)
+                  ? <span style={{ marginLeft: 10 }}>Reported</span>
+                  : <button className="linkish small" style={{ marginLeft: 10 }} onClick={async () => { try { await call(`/api/comments/${c.id}`); setReported([...reported, c.id]); } catch (x) { setErr((x as Error).message); } }}>Report</button>)}
               </div>
             </div>
           </div>

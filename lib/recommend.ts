@@ -24,7 +24,7 @@ export interface Recommendation {
 }
 
 /** What a photo card needs: enough to draw it and to search or sort it in the browser. */
-export type CardActivity = Pick<Activity, "id" | "title" | "summary" | "category" | "tags" | "costText" | "timeText" | "location" | "media" | "address" | "lat" | "lng">;
+export type CardActivity = Pick<Activity, "id" | "title" | "summary" | "category" | "tags" | "costText" | "timeText" | "location" | "media" | "address" | "lat" | "lng" | "placeKind">;
 export interface CardRec { activity: CardActivity; slot: Slot; reasons: string[]; featured?: Recommendation["featured"]; pick?: Recommendation["pick"] }
 
 /**
@@ -34,12 +34,31 @@ export interface CardRec { activity: CardActivity; slot: Slot; reasons: string[]
 export function toCard(r: Recommendation): CardRec {
   const a = r.activity;
   return {
-    activity: { id: a.id, title: a.title, summary: a.summary.length > 220 ? a.summary.slice(0, 220) : a.summary, category: a.category, tags: a.tags, costText: a.costText, timeText: a.timeText, location: a.location, media: a.media, address: a.address, lat: a.lat, lng: a.lng },
+    activity: { id: a.id, title: a.title, summary: a.summary.length > 220 ? a.summary.slice(0, 220) : a.summary, category: a.category, tags: a.tags, costText: a.costText, timeText: a.timeText, location: a.location, media: a.media, address: a.address, lat: a.lat, lng: a.lng, placeKind: a.placeKind },
     slot: r.slot,
     reasons: r.reasons.slice(0, 1),
     ...(r.featured ? { featured: r.featured } : {}),
     ...(r.pick ? { pick: r.pick } : {}),
   };
+}
+
+/** A real photo, not a map of the spot or a plain colour tile. */
+export const hasRealPhoto = (m: Activity["media"]) => m.kind !== "placeholder" && !m.mapTile && !!(m.url || m.site);
+
+/**
+ * Photo grids look unfinished when maps and plain tiles bunch up near the top. Keep the order, but let
+ * only one card without a photo through after every `every` photo cards. The others follow at the end.
+ */
+export function photosFirst<T extends { activity: { media: Activity["media"] } }>(recs: T[], every = 11): T[] {
+  const plain = recs.filter((r) => !hasRealPhoto(r.activity.media));
+  const out: T[] = [];
+  let n = 0;
+  for (const r of recs) {
+    if (!hasRealPhoto(r.activity.media)) continue;
+    out.push(r);
+    if (++n % every === 0 && plain.length) out.push(plain.shift()!);
+  }
+  return [...out, ...plain];
 }
 
 /** Default: every Nth card is an exploration pick. A hypothesis to test, not a fixed decision. */
@@ -254,6 +273,20 @@ export function buildFeed({ activities, prefs, feedback, board, impressions = {}
   const every = explorationEvery(slotStats);
   const out: Recommendation[] = [];
   const used = new Set<string>();
+  // Surprises take turns between the areas someone hasn't explored. Without this one well-written
+  // area (career guides) filled nearly every surprise slot.
+  const surprised = new Map<Category, number>();
+  const nextSurprise = () => {
+    let best: Scored | undefined;
+    const looked = new Set<Category>();
+    for (const s of surprisePool) {
+      if (used.has(s.a.id) || looked.has(s.a.category)) continue;
+      looked.add(s.a.category);
+      if (!best || (surprised.get(s.a.category) ?? 0) < (surprised.get(best.a.category) ?? 0)) best = s;
+    }
+    if (best) surprised.set(best.a.category, (surprised.get(best.a.category) ?? 0) + 1);
+    return best;
+  };
   const next = (pool: Scored[]) => pool.find((s) => !used.has(s.a.id));
   /** Best remaining overall, but avoid three of the same category in a row when there's a close alternative. */
   const nextMain = () => {
@@ -274,7 +307,7 @@ export function buildFeed({ activities, prefs, feedback, board, impressions = {}
     const pos = out.length + 1;
     const wantSurprise = pos % every === 0;
     const wantAdjacent = !wantSurprise && pos % ADJACENT_EVERY === 0;
-    let pick = wantSurprise ? next(surprisePool) : wantAdjacent ? next(adjacentAll) : undefined;
+    let pick = wantSurprise ? nextSurprise() : wantAdjacent ? next(adjacentAll) : undefined;
     pick ??= nextMain();
     if (!pick) break;
     used.add(pick.a.id);

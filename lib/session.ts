@@ -39,10 +39,24 @@ export async function pageViewer(): Promise<{ user: PublicUser | null; id: strin
   return { user: u, id: u?.id ?? GUEST_ID };
 }
 
+export function sameOrigin(req: Request): boolean {
+  const site = req.headers.get("sec-fetch-site");
+  if (site) return site === "same-origin" || site === "none";
+  const origin = req.headers.get("origin");
+  if (!origin) return true; // not a browser: there are no cookies to abuse
+  try {
+    return new URL(origin).host === (req.headers.get("x-forwarded-host") ?? req.headers.get("host"));
+  } catch {
+    return false;
+  }
+}
+
 /** Wrap an API handler: resolves the user (401 if missing) and maps AppErrors to JSON. */
 export function api<C = unknown>(fn: (user: PublicUser, req: Request, ctx: C) => Promise<unknown> | unknown, opts: { public?: boolean } = {}) {
   return async (req: Request, ctx: C) => {
     try {
+      // Browsers say where a request came from: refuse changes sent by any other website.
+      if (!["GET", "HEAD"].includes(req.method) && !sameOrigin(req)) return NextResponse.json({ error: "That request came from another site." }, { status: 403 });
       const user = await currentUser();
       if (!user && !opts.public) return NextResponse.json({ error: "Please log in." }, { status: 401 });
       const out = await fn(user as PublicUser, req, ctx);

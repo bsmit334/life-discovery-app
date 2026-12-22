@@ -1,4 +1,5 @@
 "use client";
+import { cityToday, daysUntil } from "@/lib/dates";
 import { CITIES, type CityId } from "@/lib/cities";
 import Link from "next/link";
 import { useMemo, useState } from "react";
@@ -35,10 +36,6 @@ export interface BigTripCard {
 
 const seasonNow = () => ["winter", "winter", "spring", "spring", "spring", "summer", "summer", "summer", "fall", "fall", "fall", "winter"][new Date().getMonth()];
 const fmtDrive = (m: number) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60}` : ""}`);
-export function daysUntil(date: string) {
-  const d = new Date(date + "T12:00:00");
-  return Math.ceil((d.getTime() - Date.now()) / 86400000);
-}
 
 export default function TravelGuide({ trips, bigTrips, plans: initialPlans, city = "london" }: { trips: TripCard[]; bigTrips: BigTripCard[]; plans: (BoardItem & { photo?: string })[]; city?: CityId }) {
   const [tab, setTab] = useState<"near" | "far">(bigTrips.length ? "far" : "near");
@@ -68,7 +65,7 @@ export default function TravelGuide({ trips, bigTrips, plans: initialPlans, city
       setPlans((ps) => [...ps.filter((p) => p.id !== updated.id), { ...updated, title, photo }]);
       setPlanning(null);
       setDate("");
-      say(`Planned! ${daysUntil(date)} days to go`);
+      say(daysUntil(date) > 1 ? `Planned! ${daysUntil(date)} days to go` : "Planned!");
     } catch (e) {
       say((e as Error).message);
     }
@@ -84,7 +81,7 @@ export default function TravelGuide({ trips, bigTrips, plans: initialPlans, city
   const planBox = (id: string, title: string, photo: string) =>
     planning === id ? (
       <div className="plan-box">
-        <input type="date" value={date} min={new Date().toISOString().slice(0, 10)} onChange={(e) => setDate(e.target.value)} aria-label="Trip date" />
+        <input type="date" value={date} min={cityToday()} onChange={(e) => setDate(e.target.value)} aria-label="Trip date" />
         <button className="btn primary sm" onClick={() => plan(id, title, photo)}>Set date</button>
         <button className="btn sm" onClick={() => setPlanning(null)}>Cancel</button>
       </div>
@@ -156,7 +153,7 @@ export default function TravelGuide({ trips, bigTrips, plans: initialPlans, city
                 </Link>
                 <div className="trip-body">
                   <span className="muted small">{t.region} · {t.seasons.map((s) => s[0].toUpperCase() + s.slice(1)).join(", ")}</span>
-                  <h3>{t.title}</h3>
+                  <h2>{t.title}</h2>
                   <p className="small">{t.summary}</p>
                   <span className="muted small">{t.costText}</span>
                   {planBox(t.id, t.title, t.photo)}
@@ -178,7 +175,7 @@ export default function TravelGuide({ trips, bigTrips, plans: initialPlans, city
               </Link>
               <div className="trip-body">
                 <span className="muted small">{t.place} · Best: {t.bestTime}</span>
-                <h3>{t.title}</h3>
+                <h2>{t.title}</h2>
                 <p className="small">{t.summary}</p>
                 <span className="muted small">Rough budget: {t.budget}</span>
                 {planBox(t.id, t.title, t.photo)}
@@ -188,7 +185,7 @@ export default function TravelGuide({ trips, bigTrips, plans: initialPlans, city
         </div>
       )}
       <p className="muted small center" style={{ margin: "24px 8px" }}>Drive times are rough, from {CITIES[city].centerLabel}. Prices, hours and entry rules change, so check each official site before you go.</p>
-      {toast && <div className="toast">{toast}</div>}
+      {toast && <div className="toast" role="status">{toast}</div>}
     </>
   );
 }

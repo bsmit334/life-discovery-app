@@ -4,6 +4,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import Icon from "./Icon";
 import CitySwitcher from "./CitySwitcher";
+import TermsNotice from "./TermsNotice";
 
 const LINKS = [
   { href: "/home", label: "Home", icon: "home" },
@@ -12,6 +13,8 @@ const LINKS = [
   { href: "/map", label: "Map", icon: "map" },
   { href: "/board", label: "Life Board", icon: "board" },
 ];
+/** Names that need to be shorter to fit under a bottom-bar icon. */
+const SHORT: Record<string, string> = { "Life Board": "Board" };
 // Signed-out visitors: the pages anyone can browse.
 const GUEST_LINKS = [
   { href: "/discover", label: "Explore", icon: "search" },
@@ -54,20 +57,24 @@ function MessagesButton({ active }: { active: string }) {
   );
 }
 
-function Search() {
+export function SearchBox({ className = "search" }: { className?: string }) {
   const router = useRouter();
   const params = useSearchParams();
-  const [q, setQ] = useState(params.get("q") ?? "");
+  const inUrl = params.get("q") ?? "";
+  const [q, setQ] = useState(inUrl);
+  // "Clear" and the back button change the address: keep the box in step with it.
+  useEffect(() => setQ(inUrl), [inUrl]);
   return (
     <form
-      className="search"
+      className={className}
+      role="search"
       onSubmit={(e) => {
         e.preventDefault();
         router.push(q.trim() ? `/discover?q=${encodeURIComponent(q.trim())}` : "/discover");
       }}
     >
       <Icon name="search" size={18} />
-      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search ideas or accounts" aria-label="Search" />
+      <input type="search" enterKeyHint="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search places, ideas, events" aria-label="Search places, ideas, events and accounts" />
     </form>
   );
 }
@@ -75,21 +82,22 @@ function Search() {
 export default function Nav({ admin, name = "", immersive, guest }: { admin?: boolean; name?: string; immersive?: boolean; guest?: boolean }) {
   const path = usePathname();
   const inSection = SECTION_PATHS.some((p) => path.startsWith(p));
-  const active = (h: string) => (path.startsWith(h) || (h === "/discover" && inSection && !guest) ? "active" : "");
+  const active = (h: string) => (path === h || path.startsWith(`${h}/`) || (h === "/discover" && inSection && !guest) ? "active" : "");
   const onProfile = /^\/(u\/|profile|settings)/.test(path) ? "active" : "";
   return (
     <>
+      <a href="#content" className="skip-link">Skip to content</a>
       <header className={`topbar ${immersive ? "hide-mobile" : ""}`}>
         <Link href="/home" className="logo" aria-label="Lively home">
           <img src="/brand/lively-mark.png" alt="" className="mark" />
           <img src="/brand/lively-logo.png" alt="" className="full" />
         </Link>
         <CitySwitcher />
-        <nav className="top-links">
-          {(guest ? GUEST_LINKS : LINKS).map((l) => <Link key={l.href} href={l.href} className={active(l.href)}>{l.label}</Link>)}
+        <nav className="top-links" aria-label="Main">
+          {(guest ? GUEST_LINKS : LINKS).map((l) => <Link key={l.href} href={l.href} className={active(l.href)} aria-current={active(l.href) ? "page" : undefined}>{l.label}</Link>)}
           {admin && <Link href="/admin" className={active("/admin")}>Admin</Link>}
         </nav>
-        <Suspense fallback={<div className="search" />}><Search /></Suspense>
+        <Suspense fallback={<div className="search" />}><SearchBox /></Suspense>
         {!guest && <Link href="/new" className={`icon-btn ${active("/new")}`} aria-label="Create a post or reel" title="Create"><Icon name="create" size={24} /></Link>}
         {!guest && <Link href="/feed" className={`icon-btn ${active("/feed") || active("/friends")}`} aria-label="Following, going out and friends" title="Following"><Icon name="people" size={24} /></Link>}
         {!guest && <MessagesButton active={active("/messages")} />}
@@ -98,14 +106,16 @@ export default function Nav({ admin, name = "", immersive, guest }: { admin?: bo
           ? <div className="row" style={{ gap: 6, flexWrap: "nowrap" }}><Link href={`/login?next=${encodeURIComponent(path)}`} className="btn sm">Log in</Link><Link href={`/signup?next=${encodeURIComponent(path)}`} className="btn primary sm">Sign up</Link></div>
           : <Link href="/profile" className="icon-btn top-me" aria-label="Your profile"><span className="avatar">{name.slice(0, 1).toUpperCase() || "?"}</span></Link>}
       </header>
-      <nav className={`bottomnav ${immersive ? "dark" : ""}`}>
-        {(guest ? GUEST_LINKS : LINKS).map((l) => <Link key={l.href} href={l.href} className={active(l.href)} aria-label={l.label}><Icon name={l.icon} size={26} /></Link>)}
+      <nav className={`bottomnav ${immersive ? "dark" : ""}`} aria-label="Main, bottom bar">
+        {(guest ? GUEST_LINKS : LINKS).map((l) => <Link key={l.href} href={l.href} className={active(l.href)} aria-current={active(l.href) ? "page" : undefined}><Icon name={l.icon} size={24} /><span>{SHORT[l.label] ?? l.label}</span></Link>)}
         {guest
-          ? <Link href={`/signup?next=${encodeURIComponent(path)}`} aria-label="Sign up"><Icon name="user" size={26} /></Link>
+          ? <Link href={`/signup?next=${encodeURIComponent(path)}`} ><Icon name="user" size={24} /><span>Sign up</span></Link>
           : admin
-          ? <Link href="/admin" className={active("/admin")} aria-label="Admin"><Icon name="tools" size={24} /></Link>
-          : <Link href="/profile" className={onProfile} aria-label="Profile"><Icon name="user" size={26} /></Link>}
+          ? <Link href="/admin" className={active("/admin")}><Icon name="tools" size={24} /><span>Admin</span></Link>
+          : <Link href="/profile" className={onProfile}><Icon name="user" size={24} /><span>You</span></Link>}
       </nav>
+      {!guest && !admin && <TermsNotice />}
+      <span id="content" tabIndex={-1} />
     </>
   );
 }

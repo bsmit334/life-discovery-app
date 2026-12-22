@@ -68,9 +68,11 @@ export default async function Page() {
         </div>
         <AccountActions />
         <p className="muted small center">Signed in as {u.email}</p>
-        <p className="small center" style={{ display: "flex", gap: 16, justifyContent: "center", fontWeight: 600 }}>
+        <p className="small center" style={{ display: "flex", flexWrap: "wrap", gap: "8px 16px", justifyContent: "center", fontWeight: 600 }}>
           <Link href="/privacy">Privacy Policy</Link>
           <Link href="/terms">Terms of Use</Link>
+          <Link href="/guidelines">Community guidelines</Link>
+          <Link href="/contact">Contact and complaints</Link>
         </p>
       </div>
     </main>
