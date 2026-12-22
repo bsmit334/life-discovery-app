@@ -378,6 +378,17 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 - **You can share your own posts, and creators' and businesses', to a story.** Not someone's personal photos.
 - **Left out:** music (needs a licence), face filters, GIFs (needs an outside service) and live video.
 
+## 37. Filters inside each map section (Dec 22, 2026, Brenden's request)
+- **The map looks the same until you open a section.** Then a second row shows the kinds of places in it, and "Search and filter" opens
+  a panel with search, cuisine or activity style, area, distance, free, hide chains and has a website.
+- **A filter is only offered when places have it**, with the number it would leave. Lists are in lib/mapFilters.ts; tests fail if a section has
+  more than one place in ten with no type. New kinds of places need adding there.
+- **Two picks in one group mean either; picks in different groups must all fit.**
+- **Areas**: places whose data names no neighbourhood take the nearest one's, within 1.5 km (lib/mapKinds.ts).
+- **Left out on purpose:** price (we only guess it from the type of place), ratings, and "open now" (about one in five London food places
+  has hours, and none in Toronto). Dietary options say "where listed" because most places don't record them.
+- Filters stay in the page's address, so Back and shared links keep them. Location never leaves the browser.
+
 ## 36. Plan pieces sit on the board (Dec 22, 2026, Brenden's request)
 - **Flow charts, bookings, links, lists, budgets, goals and notes are tiles on the board**, in every layout, and each has its own button
   under Customize, Add. Tapping one opens the full version. "Show this on the board" takes one off without deleting it (`style.off`, ids only).
@@ -385,7 +396,7 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 - **On overlapping collages they are pieces of the collage** (Brenden, Dec 22: not "completely separate"). A flow chart takes a place among the photos in each spread, on top of their edges so its words are never covered, and everything is drawn on the collage's paper in the board's own colours and lettering. At most one chart and two notes per spread, so there are photos around them.
 - **The small chart is a drawing** (`drawFlow`): the first 14 steps, and plans with no branches snake down in two columns.
 
-## 37. Photo albums on the Life Board (Dec 22, 2026)
+## 38. Photo albums on the Life Board (Dec 22, 2026)
 
 - **Albums are sections**, so they zoom open, take any layout and can sit inside another section. Ready-made ones: Memories, next year's trip, Progress photos, Bucket list, this year, Places I've been, Friends and family, Pets, Before and after.
 - **Album photos are private.** They live in a private storage bucket and are served only through our own address, which checks who is asking. A public or shared board never shows them unless the owner ticks sharing with the friends editing it.
@@ -393,3 +404,13 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 - **Limits protect the free storage plan:** 300 photos a person and 600 MB in total.
 - **Progress and before-and-after albums** put the first and latest photo side by side.
 - Needs supabase/038_board_photos.sql. Until it's applied, albums stay hidden.
+
+## 37. Watch parties (Dec 22, 2026, Brenden's request)
+- **A watch party is an ordinary plan with friends**, so posters, answers without an account, group chats and alerts all work. `/watch` lists
+  games on TV, new movies and games to go to; `/watch/new` makes the plan at your place, a sports bar or the cinema.
+- **Games and movies are a researched list** (`lib/data/watch.json`) with the day it was checked shown on the page. No scraping and no paid
+  data. It needs refreshing: playoffs, late channel changes and moved release dates won't appear by themselves.
+- **A home address is never part of the plan.** It has its own table (037) and one reader (`lib/planHome.ts`). The host and the friends the host
+  invited see it. Anyone who came from the link, or was invited by a guest, waits for the host's yes. Deleted 7 days after the day.
+- **We don't know what a bar is showing or when a cinema has shows**, so those plans say to call ahead or check showtimes.
+- **Posters are drawn.** Movie posters and team logos belong to their owners.

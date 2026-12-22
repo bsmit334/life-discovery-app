@@ -59,9 +59,11 @@ const LOCAL_KM = 100;
 /** Enough for a full map without "See all 1,117 parks". */
 const MOST = 120;
 
+/** The extra kinds that make sense for this place. */
+export const extraKinds = (a: Pick<Activity, "id" | "placeKind">) => (EXTRA[a.id] ?? []).filter((k) => a.placeKind !== "eatery" || EATERY_KIND.test(k));
+
 function placeSlugs(a: Activity): Set<string> {
-  const extra = (EXTRA[a.id] ?? []).filter((k) => a.placeKind !== "eatery" || EATERY_KIND.test(k));
-  const s = new Set([a.costText, ...a.tags, ...extra].map(slugOf));
+  const s = new Set([a.costText, ...a.tags, ...extraKinds(a)].map(slugOf));
   if (s.has("library") && !PUBLIC_LIBRARY.test(a.title)) s.delete("library");
   return s;
 }

@@ -1168,6 +1168,15 @@ create table if not exists plan_guests (
 );
 alter table plan_guests enable row level security;
 alter table share_links add column if not exists look text not null default 'photo';
+-- a plan at someone's home: the address, kept apart from the plan (supabase/037)
+create table if not exists plan_homes (
+  plan_id text primary key references group_plans(id) on delete cascade,
+  address text not null,
+  detail text not null default '',
+  shown jsonb not null default '[]',
+  updated_at timestamptz not null default now()
+);
+alter table plan_homes enable row level security;
 -- businesses paying to promote (supabase/026)
 alter table business_deals add column if not exists first_timer boolean not null default false;
 create table if not exists offer_claims (

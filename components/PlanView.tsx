@@ -8,17 +8,19 @@ import Icon from "./Icon";
 import SendTo from "./messages/SendTo";
 import Img from "./Img";
 import FriendPicker from "./FriendPicker";
+import HomePanel from "./HomePanel";
 import InvitePanel from "./invite/InvitePanel";
 import NightStops from "./night/NightStops";
 import type { GroupPlan, RsvpStatus } from "@/lib/friends";
 import type { Media } from "@/lib/types";
 import type { PlanGuest } from "@/lib/planGuests";
-import type { Motif, PosterLook } from "@/lib/poster";
+import type { PlanHome } from "@/lib/planHome";
+import { startTime, type Motif, type PosterLook } from "@/lib/poster";
 
 const LABEL: Record<RsvpStatus, string> = { in: "In", maybe: "Maybe", out: "Can't make it", invited: "Invited" };
 const fmt = (d: string) => new Date(d + "T12:00:00").toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
 
-export default function PlanView({ initial, me, code, activity, invite }: { initial: GroupPlan; invite: { token?: string; look?: PosterLook; guests: PlanGuest[]; photo?: string; motif: Motif }; me: string; code?: string; activity: { id: string; title: string; media: Media; costText: string; address?: string } | null }) {
+export default function PlanView({ initial, me, code, activity, invite, home = null, onBoard = false }: { home?: PlanHome | null; onBoard?: boolean; initial: GroupPlan; invite: { token?: string; look?: PosterLook; guests: PlanGuest[]; photo?: string; motif: Motif }; me: string; code?: string; activity: { id: string; title: string; media: Media; costText: string; address?: string } | null }) {
   const router = useRouter();
   const [p, setP] = useState(initial);
   const [guests, setGuests] = useState(invite.guests);
@@ -42,6 +44,20 @@ export default function PlanView({ initial, me, code, activity, invite }: { init
       setErr((e as Error).message);
     }
   }
+  // A watch party with no spots to vote on is at the host's own place.
+  const watching = invite.motif === "screen" || invite.motif === "film";
+  const atHome = invite.motif === "screen" && !night && !activity && !p.pageItem;
+  const host = p.members.find((m) => m.isOwner);
+  const [boarded, setBoarded] = useState(onBoard);
+  const say = (m: string) => { setToast(m); setTimeout(() => setToast(""), 2500); };
+  const toBoard = () => run(async () => {
+    const spot = p.night.stops.map((s) => s.options.find((o) => o.id === s.leadId && s.picked)?.title).find(Boolean);
+    await call("/api/board/blocks", { section: watching ? "watch parties" : "nightlife", kind: "booking", data: {
+      type: "event", title: p.title, start: p.planDate, time: startTime(p.timeText) ?? "", place: spot ?? (atHome ? `${isOwner ? "My" : `${host?.name}'s`} place` : p.pageItem?.venue ?? activity?.title ?? ""), link: `${window.location.origin}/plan/${p.id}`, note: p.note,
+    } });
+    setBoarded(true);
+    say("Added to your Life Board");
+  });
   const respond = (status: RsvpStatus) => run(() => call<GroupPlan>(`/api/plans/${p.id}`, { action: "respond", status, code }));
 
   return (
@@ -78,8 +94,15 @@ export default function PlanView({ initial, me, code, activity, invite }: { init
             </div>
           </div>
         )}
+        {p.myStatus && p.planDate && (boarded
+          ? <Link href={`/board?s=${encodeURIComponent(watching ? "watch parties" : "nightlife")}`} className="btn sm"><Icon name="check" size={16} /> On your Life Board</Link>
+          : <button className="btn sm" onClick={toBoard}><Icon name="board" size={16} /> Put it on my Life Board</button>)}
         {err && <p className="error">{err}</p>}
       </div>
+
+      {home && p.myStatus && (atHome || home.added || (isOwner && !night && !activity && !p.pageItem)) && (
+        <HomePanel planId={p.id} initial={home} hosting={atHome} hostName={host?.name ?? "the host"} status={p.myStatus} people={p.members.length} />
+      )}
 
       <NightStops p={p} setP={setP} isOwner={isOwner} />
 
@@ -154,7 +177,7 @@ export default function PlanView({ initial, me, code, activity, invite }: { init
           )}
         </div>
       )}
-      {sending && <SendTo share={{ kind: "plan", id: p.id }} onClose={() => setSending(false)} onDone={(m) => { setToast(m); setTimeout(() => setToast(""), 2000); }} />}
+      {sending && <SendTo share={{ kind: "plan", id: p.id }} onClose={() => setSending(false)} onDone={say} />}
       {toast && <div className="toast" role="status">{toast}</div>}
     </div>
   );
