@@ -8,10 +8,10 @@ import type { WeekView } from "@/lib/programs";
 
 export interface MoveView { name: string; works: string; how: string; swap: string; watch: string; sets: string[]; rest?: string; note?: string }
 export interface SessionView { id: string; name: string; time: string; about?: string; warmup: string[]; moves: MoveView[] }
-interface Props { planId: string; activityId: string; weeks: WeekView[]; sessions: SessionView[]; tests: string[]; title: string; href: string; canChart: boolean }
+interface Props { planId: string; /** The listing to pin to the Life Board, for a built-in program. */ activityId?: string; /** Someone else's plan: shown in place of the start button. */ notYours?: React.ReactNode; weeks: WeekView[]; sessions: SessionView[]; tests: string[]; title: string; href: string; canChart: boolean }
 
 /** The plan itself: pick a week, tick off sessions, open each workout. Progress is saved to the account and shown on the Life Board. */
-export default function ProgramPlan({ planId, activityId, weeks, sessions, tests, title, href, canChart }: Props) {
+export default function ProgramPlan({ planId, activityId, notYours, weeks, sessions, tests, title, href, canChart }: Props) {
   const { plans, ready, error, start, update, stop, toggle } = usePlans();
   const plan = plans[planId];
   const tracking = ready && !!plan;
@@ -42,8 +42,8 @@ export default function ProgramPlan({ planId, activityId, weeks, sessions, tests
   async function begin() {
     await start(planId);
     // Also pin it to the Life Board so it shows with everything else you're planning.
-    await call("/api/board", { activityId, state: "planning" }).catch(() => {});
-    flash("Program saved to your Life Board");
+    if (activityId) await call("/api/board", { activityId, state: "planning" }).catch(() => {});
+    flash(activityId ? "Program saved to your Life Board" : "Tracking on. It's on your Life Board under Training");
   }
   const [charted, setCharted] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -78,7 +78,7 @@ export default function ProgramPlan({ planId, activityId, weeks, sessions, tests
         {tracking ? (
           <>
             <div style={{ flex: 1, minWidth: 180 }}>
-              <b>{next ? `Week ${next.week} of ${weeks.length}` : "Program finished. Well done."}</b>
+              <b>{next ? `Week ${next.week} of ${weeks.length}` : `${activityId ? "Program" : "Plan"} finished. Well done.`}</b>
               <div className="cprog big"><span style={{ width: `${pct}%` }} /></div>
               <div className="muted small">{done} of {all.length} sessions done{next ? ` · Next: ${next.title}` : ""}</div>
             </div>
@@ -87,10 +87,10 @@ export default function ProgramPlan({ planId, activityId, weeks, sessions, tests
         ) : (
           <>
             <div style={{ flex: 1, minWidth: 180 }}>
-              <b>Follow this program</b>
+              <b>{activityId ? "Follow this program" : "Follow this plan"}</b>
               <div className="muted small">Tick off each session, keep your numbers in one place, and see it on your Life Board. Miss a day? Just carry on where you left off.</div>
             </div>
-            <button type="button" className="btn primary" disabled={!ready} onClick={begin}>Start program</button>
+            {notYours ?? <button type="button" className="btn primary" disabled={!ready} onClick={begin}>{activityId ? "Start program" : "Start plan"}</button>}
           </>
         )}
       </div>
@@ -105,8 +105,9 @@ export default function ProgramPlan({ planId, activityId, weeks, sessions, tests
           })}
         </div>
         <div className="week-card">
-          <h3>Week {week.n} <span className="chip static mini">{week.phaseName}</span></h3>
-          <p className="small">{week.focus}</p>
+          <h3>Week {week.n} {week.phaseName && <span className="chip static mini">{week.phaseName}</span>}</h3>
+          {week.focus && <p className="small">{week.focus}</p>}
+          {!week.days.length && <p className="small muted">Nothing planned this week.</p>}
           <ol className="csteps">
             {week.days.map((d, i) => {
               const on = !!plan?.done.includes(d.key);
@@ -133,7 +134,7 @@ export default function ProgramPlan({ planId, activityId, weeks, sessions, tests
           <div className="pills">
             {ids.map((id) => { const s = sessions.find((x) => x.id === id)!; return <button key={id} type="button" aria-pressed={id === shown} className={`pill ${id === shown ? "on" : ""}`} onClick={() => setOpen(id)}>{s.name}</button>; })}
           </div>
-          <p className="small muted" style={{ marginTop: 0 }}>{session.time} · Week {week.n} numbers. Tap a move to see how to do it.</p>
+          <p className="small muted" style={{ marginTop: 0 }}>{session.time && `${session.time} · `}{activityId ? `Week ${week.n} numbers. ` : ""}Tap a move to see how to do it.</p>
           {session.about && <p>{session.about}</p>}
           {session.warmup.length > 0 && <div className="warm"><b>Warm up</b><ul className="hs-list">{session.warmup.map((w) => <li key={w}>{w}</li>)}</ul></div>}
           <ol className="moves">
@@ -141,13 +142,13 @@ export default function ProgramPlan({ planId, activityId, weeks, sessions, tests
               <li key={`${session.id}-${i}`}>
                 <details>
                   <summary>
-                    <span className="move-name"><b>{m.name}</b><span className="small muted">{m.works}</span></span>
+                    <span className="move-name"><b>{m.name}</b>{m.works && <span className="small muted">{m.works}</span>}</span>
                     <span className="move-dose"><b>{m.sets[Math.min(week.phase, m.sets.length - 1)]}</b>{m.rest && <span className="small muted">Rest {m.rest}</span>}</span>
                   </summary>
                   <div className="move-more">
-                    <p>{m.how}</p>
+                    {m.how && <p>{m.how}</p>}
                     {m.note && <p><b>Note:</b> {m.note}</p>}
-                    <p>{m.swap}</p>
+                    {m.swap && <p>{m.swap}</p>}
                     <a className="linkish small" href={m.watch} target="_blank" rel="noopener noreferrer">Find a video on YouTube ↗︎</a>
                   </div>
                 </details>
@@ -157,10 +158,12 @@ export default function ProgramPlan({ planId, activityId, weeks, sessions, tests
         </section>
       )}
 
-      <section className="cblock" id="numbers">
-        <h2>Test yourself</h2>
-        <p className="small">Write these down in week 1 and again at the end. Progress is easier to feel when you can see it.</p>
-        <ul className="hs-list">{tests.map((t) => <li key={t}>{t}</li>)}</ul>
+      {(tests.length > 0 || tracking) && <section className="cblock" id="numbers">
+        <h2>{tests.length ? "Test yourself" : "Your numbers"}</h2>
+        {tests.length > 0 && <>
+          <p className="small">Write these down in week 1 and again at the end. Progress is easier to feel when you can see it.</p>
+          <ul className="hs-list">{tests.map((t) => <li key={t}>{t}</li>)}</ul>
+        </>}
         {tracking && (
           <div className="field" style={{ marginTop: 12 }}>
             <label htmlFor="prog-notes">My numbers and notes (only you see this)</label>
@@ -170,10 +173,10 @@ export default function ProgramPlan({ planId, activityId, weeks, sessions, tests
                 {charted ? <Link href="/board?s=movement&tab=plan" className="btn sm">See it on my board</Link> : <button type="button" className="btn sm" disabled={busy} onClick={chart}>Put it on my board as a flow chart</button>}
               </div>
             )}
-            <div style={{ marginTop: 8 }}><button type="button" className="linkish small muted" onClick={() => { if (done === 0 || confirm("Stop this program? Your ticks and notes for it will be cleared.")) { stop(planId); flash("Program removed"); } }}>Stop this program</button></div>
+            <div style={{ marginTop: 8 }}><button type="button" className="linkish small muted" onClick={() => { if (done === 0 || confirm(`${activityId ? "Stop this program" : "Stop tracking this plan"}? Your ticks and notes for it will be cleared.`)) { stop(planId); flash(activityId ? "Program removed" : "Tracking stopped"); } }}>{activityId ? "Stop this program" : "Stop tracking"}</button></div>
           </div>
         )}
-      </section>
+      </section>}
       {toast && <div className="toast" role="status">{toast}</div>}
     </>
   );

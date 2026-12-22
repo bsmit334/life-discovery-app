@@ -12,6 +12,8 @@ import PieceSheet from "./PieceSheet";
 import { calendarHref } from "./PlanIt";
 import { TileMedia, countdown, daysUntil, fmtDate, photoOf, type Item } from "./media";
 import type { PieceApi } from "./usePieces";
+import { smallPhoto } from "@/lib/photoSize";
+import { ownHref } from "@/lib/ownKinds";
 import { BOOKING_TYPES, PACKING, PIECE_KINDS, TRIP_BUDGET, budgetSum, linkInfo, youtubeId, newPieceRow, trackerNow, type Booking, type Budget, type ListPiece, type Piece, type PieceKind, type Tracker } from "@/lib/boardPieces";
 import { FLOW_TEMPLATES, flowProgress, templateFor, type Flow } from "@/lib/flow";
 
@@ -117,6 +119,17 @@ export default function Pieces({ api, section, label, items, sectionItems, photo
               case "budget": return <div key={p.id} className="pc">{head(p.data.title)}<BudgetCard b={p.data} onChange={(d) => api.change(p.id, { data: d })} onEdit={() => edit(p)} /></div>;
               case "tracker": return <div key={p.id} className="pc">{head(p.data.title)}<TrackerCard t={p.data} onChange={(d) => api.change(p.id, { data: d })} /></div>;
               case "note": return <div key={p.id} className="pc">{head(p.data.title || "Note")}{p.data.text && <button className="pc-note" onClick={() => edit(p)}>{p.data.text}</button>}</div>;
+              case "recipe":
+              case "program": return (
+                <div key={p.id} className="pc pc-board">
+                  <Link href={ownHref({ id: p.data.guideId, kind: p.kind })}>
+                    <span className="coll-cover n1">{p.data.photo ? <img className="tm" src={smallPhoto(p.data.photo)} alt="" referrerPolicy="no-referrer" /> : <span className="coll-empty"><Icon name={PIECE_KINDS[p.kind].icon} size={20} /></span>}</span>
+                    <b>{p.data.title}</b><small>{[p.kind === "recipe" ? "Open the recipe" : "Open the plan", p.data.facts].filter(Boolean).join(" · ")}</small>
+                  </Link>
+                  {who(p)}
+                  {p.mine && <button className="pc-edit" onClick={() => edit(p)} aria-label={`Edit ${p.data.title}`}><Icon name="dots" size={16} /></button>}
+                </div>
+              );
               case "board": {
                 const to = boards.find((b) => b.id === p.data.boardId);
                 const pics = to ? items.filter((i) => to.itemIds.includes(i.id) && photoOf(i, photos)).slice(0, 3) : [];

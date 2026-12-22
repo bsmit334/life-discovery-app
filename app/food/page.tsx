@@ -3,7 +3,10 @@ import { currentCityId } from "@/lib/city";
 import { TORONTO_EATERIES } from "@/lib/toronto";
 import Link from "next/link";
 import FoodGuide, { type EatCard } from "@/components/FoodGuide";
+import FoodTabs from "@/components/food/FoodTabs";
 import GuideCards from "@/components/GuideCards";
+import OwnCards from "@/components/own/OwnCards";
+import { myGuides, sharedGuides } from "@/lib/ownGuides";
 import { allPublished } from "@/lib/services";
 import { unsplash } from "@/lib/photos";
 import Nav from "@/components/Nav";
@@ -18,16 +21,12 @@ export const dynamic = "force-dynamic";
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   // Anyone can browse; saving or planning asks a signed-out visitor to sign up.
-  const { user: u } = await pageViewer();
+  const { user: u, id: viewer } = await pageViewer();
   const cook = (await searchParams).tab === "cook";
-  const tabs = (
-    <div className="tabs">
-      <Link href="/food" className={cook ? "" : "on"}>Eat out</Link>
-      <Link href="/food?tab=cook" className={cook ? "on" : ""}>Cook at home</Link>
-    </div>
-  );
+  const tabs = <FoodTabs on={cook ? "cook" : "out"} />;
   if (cook) {
-    const recipes = (await allPublished()).filter((a) => a.id.startsWith("gd_recipe-"));
+    const [all, mine, theirs] = await Promise.all([allPublished(), u ? myGuides(u.id, "recipe") : null, sharedGuides(viewer, "recipe")]);
+    const recipes = all.filter((a) => a.id.startsWith("gd_recipe-"));
     return (
       <main className="page">
         <Nav admin={u?.role === "admin"} name={u?.name} guest={!u} />
@@ -40,6 +39,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
           </div>
         </section>
         {tabs}
+        <div className="own-bar"><h2>My recipes</h2><Link href="/food/recipes/new" className="btn primary sm">Add a recipe</Link></div>
+        {mine?.guides.length ? <OwnCards items={mine.guides} /> : <div className="own-empty"><p>Keep the recipes you love in one place: family ones, ones you made up, ones you found online. Only you can see them unless you share one.</p><Link href="/food/diary" className="linkish small">Want to write down what you eat too? Try the food diary</Link></div>}
+        {theirs.length > 0 && <><h2 className="section-title">From members</h2><OwnCards items={theirs} by /></>}
+        <h2 className="section-title">From Lively</h2>
         <GuideCards items={recipes} meta={(a) => `${a.timeText} · ${a.costText}`} />
       </main>
     );

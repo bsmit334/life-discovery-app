@@ -414,3 +414,20 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
   invited see it. Anyone who came from the link, or was invited by a guest, waits for the host's yes. Deleted 7 days after the day.
 - **We don't know what a bar is showing or when a cinema has shows**, so those plans say to call ahead or check showtimes.
 - **Posters are drawn.** Movie posters and team logos belong to their owners.
+
+## 39. Your own recipes and fitness plans, and a food diary (Dec 22, 2026, Brenden's request)
+- **Recipes and plans you write are private until you share one** (own_guides). Shared ones are word-checked, reportable, can be hidden by a
+  curator, and follow blocks and the real-account rule. Starting from one of Lively's makes a copy that's yours.
+- **They sit on the Life Board as pieces** (`recipe`, `program`). The piece only points at the recipe, and the server fills in its name and photo.
+- **The food diary is off until someone starts it, and only they ever see it.** It never feeds recommendations, boards or profiles.
+- **Built with eating disorders in mind.** No suggested calorie number, no goal under 1,200, no red or green, streaks, reminders or weight
+  predictions, a "Just the food" mode without numbers, and NEDIC's support line on the page. If under-18s join, keep numbers off for them.
+- **Food numbers are the USDA's Standard Reference** (public domain, free), kept in `lib/data/foods.json` and built by `scripts/build-foods.mjs`.
+- Needs `supabase/039_own_guides_food_diary.sql`. Until it runs, these pages say they aren't switched on yet.
+
+## 40. Kinds of boards, and videos on boards (Dec 22, 2026, Brenden's request)
+
+- **New board asks what it's for:** Couple, Friends, Gym, Trip, Home, Big goal or Blank (`lib/boardTypes.ts`). Each comes with sections, a look and a few pieces, all of which can be renamed, moved or deleted. The kind isn't stored: it only decides how the board starts.
+- **Couple, Friends and Home boards are for editing together.** They open on inviting people, their pieces are shared with the people invited, and they start private to that group.
+- **The gym board asks for lifts** and never makes up numbers. Empty rows are skipped.
+- **Videos are links, not uploads.** Uploaded video would fill the free storage plan quickly. YouTube videos play on the board through YouTube's no-cookie player, which loads only after you press play. It's the only outside address pages may embed. TikTok and Instagram links open in their own app.

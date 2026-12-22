@@ -3,6 +3,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import Icon from "../Icon";
 import { daysUntil } from "@/lib/dates";
+import { smallPhoto } from "@/lib/photoSize";
 import { BOOKING_TYPES, PIECE_KINDS, budgetSum, isVideo, linkInfo, trackerNow, youtubeId, type Piece } from "@/lib/boardPieces";
 import { FLOW_BOX, drawFlow, flowProgress, type Flow } from "@/lib/flow";
 
@@ -69,6 +70,12 @@ export default function PlanFace({ piece: p, photo }: { piece: Piece; photo?: st
     }
     case "note":
       return card("Note", <>{p.data.title && <b className="pf-title">{p.data.title}</b>}<span className="pf-text">{p.data.text}</span></>, "sticky");
+    case "recipe":
+    case "program": {
+      const g = p.data;
+      const words = <><b className="pf-title">{g.title}</b>{g.facts && <span className="pf-foot"><span>{g.facts}</span></span>}</>;
+      return g.photo ? <span className="tm pf pf-photo"><img src={smallPhoto(g.photo)} alt="" loading="lazy" referrerPolicy="no-referrer" /><span className="pf-in">{words}</span></span> : card(PIECE_KINDS[p.kind].label, words);
+    }
     default:
       return null;
   }

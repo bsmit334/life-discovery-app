@@ -1,6 +1,7 @@
 "use client";
 // Add or edit one piece of a plan. Opens on a chooser when you haven't picked what to add yet.
-import { useState } from "react";
+import Link from "next/link";
+import { useEffect, useState } from "react";
 import Icon from "../Icon";
 import { TileMedia, photoOf, type Item } from "./media";
 import type { LinkedBoard } from "./Pieces";
@@ -8,6 +9,9 @@ import { usePlans } from "../careers/usePlans";
 import { CAREERS } from "@/lib/careers/data";
 import { roadmap } from "@/lib/careers/roadmap";
 import { hustleByPlanId, hustleRoadmap } from "@/lib/hustles";
+import { call } from "@/lib/client";
+import { smallPhoto } from "@/lib/photoSize";
+import { ownFacts, type OwnGuide, type OwnKind } from "@/lib/ownKinds";
 import { BOOKING_TYPES, PIECE_KINDS, cleanPiece, newPieceRow, type BookingType, type Piece, type PieceKind } from "@/lib/boardPieces";
 import { FLOW_TEMPLATES, flowFromPhases, templateFor, type Flow, type FlowTemplateId } from "@/lib/flow";
 
@@ -19,6 +23,8 @@ const BLANK: Record<PieceKind, any> = {
   budget: { title: "", target: "", items: [] },
   tracker: { title: "", unit: "", start: "", goal: "", log: [] },
   note: { title: "", text: "" },
+  recipe: { guideId: "" },
+  program: { guideId: "" },
   board: { boardId: "" },
 };
 const NAMES: Partial<Record<BookingType, string>> = { hotel: "e.g. Hotel in Lisbon", flight: "e.g. YYZ to LIS, AC 812", table: "e.g. Dinner for four", event: "e.g. Knights game" };
@@ -170,6 +176,8 @@ export default function PieceSheet({ kind: startKind, video, piece, section, tog
           </>
         )}
 
+        {(kind === "recipe" || kind === "program") && <OwnPick kind={kind} value={d.guideId} onPick={(g) => set({ guideId: g })} />}
+
         {kind === "note" && (
           <>
             {field("title", "Title (optional)", { maxLength: 80 })}
@@ -229,6 +237,39 @@ function FlowStart({ first, onPick }: { first: FlowTemplateId; onPick: (f: Flow)
           <button onClick={() => onPick({ goal: "", why: "", targetDate: null, saves: [], href: null, nodes: [] })}><span><Icon name="plus" size={18} /></span><b>Blank</b><small>Just your goal, add steps yourself</small></button>
         </div>
       </div>
+    </>
+  );
+}
+
+/** Your own recipes or fitness plans, to put one on the board. */
+function OwnPick({ kind, value, onPick }: { kind: OwnKind; value: string; onPick: (id: string) => void }) {
+  const [mine, setMine] = useState<OwnGuide[] | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let gone = false;
+    setMine(null);
+    call<{ available: boolean; guides: OwnGuide[] }>(`/api/own-guides?kind=${kind}`, undefined, "GET")
+      .then((r) => { if (gone) return; setMine(r.guides); if (!r.available) setError("This isn't switched on yet. Try again soon."); })
+      .catch((e) => { if (!gone) { setMine([]); setError((e as Error).message); } });
+    return () => { gone = true; };
+  }, [kind]);
+  const word = kind === "recipe" ? "recipe" : "plan";
+  if (!mine) return <p className="muted small" role="status">Finding your {word}s...</p>;
+  return (
+    <>
+      {error && <p className="pc-error" role="alert">{error}</p>}
+      {!mine.length && !error && <p className="muted">You haven't written a {word} yet. Once you save one, it shows up here.</p>}
+      {mine.length > 0 && (
+        <div className="ps-own" role="group" aria-label={`Your ${word}s`}>
+          {mine.map((g) => (
+            <button key={g.id} type="button" className={value === g.id ? "on" : ""} aria-pressed={value === g.id} onClick={() => onPick(g.id)}>
+              {g.data.photo ? <img src={smallPhoto(g.data.photo)} alt="" loading="lazy" referrerPolicy="no-referrer" /> : <span><Icon name={PIECE_KINDS[kind].icon} size={18} /></span>}
+              <span><b>{g.title}</b><small>{ownFacts(g.data).join(" · ")}</small></span>
+            </button>
+          ))}
+        </div>
+      )}
+      <Link className="btn sm" href={kind === "recipe" ? "/food/recipes/new" : "/gym/plans/new"}><Icon name="plus" size={14} /> Write a new {word}</Link>
     </>
   );
 }
