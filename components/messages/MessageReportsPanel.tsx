@@ -18,7 +18,7 @@ export default function MessageReportsPanel({ initial }: { initial: MessageRepor
       {list.map((r) => (
         <div key={r.id} className="row between" style={{ padding: "8px 0", borderBottom: "1px solid var(--line)", flexWrap: "nowrap" }}>
           <div style={{ minWidth: 0 }}>
-            <div className="small"><Link href={`/u/${r.sender}`}><b>@{r.sender}</b></Link> to <Link href={`/u/${r.reporter}`}>@{r.reporter}</Link> · {new Date(r.createdAt).toLocaleDateString()}</div>
+            <div className="small"><Link href={`/u/${r.sender}`}><b>@{r.sender}</b></Link> {r.inGroup ? "in a group chat, reported by" : "to"} <Link href={`/u/${r.reporter}`}>@{r.reporter}</Link> · {new Date(r.createdAt).toLocaleDateString()}</div>
             <div style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{r.body || (r.share ? `Shared: ${r.share.title}` : "(empty)")}</div>
             <div className="muted small">Reason: {r.reason || "(none given)"}</div>
           </div>

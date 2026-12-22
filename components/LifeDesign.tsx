@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { call } from "@/lib/client";
 import { CAREERS } from "@/lib/careers/data";
@@ -23,7 +23,7 @@ export interface Goal {
   createdAt: string;
 }
 type Area = { id: string; label: string };
-type Tab = "vision" | "goals" | "inspiration" | "careers" | "hustles";
+type Tab = "vision" | "goals" | "inspiration" | "careers" | "hustles" | "training";
 
 const PROMPTS: Record<string, string> = {
   career: "What work do you want to be doing, and what does a good workday feel like?",
@@ -73,6 +73,11 @@ export default function LifeDesign({ initial, available, areas }: { initial: Goa
   const { plans, ready } = usePlans();
   const roadmaps = Object.entries(plans).map(([id, p]) => ({ c: CAREERS.find((x) => x.id === id), p })).filter((x) => x.c);
   const hustles = Object.entries(plans).map(([id, p]) => ({ h: hustleByPlanId(id), p })).filter((x) => x.h);
+  // The training programs are a big file, so they load only for someone who has started one.
+  const [prog, setProg] = useState<typeof import("@/lib/programs") | null>(null);
+  const trainingIds = Object.keys(plans).filter((id) => id.startsWith("program-"));
+  const hasTraining = trainingIds.length > 0;
+  useEffect(() => { if (hasTraining) import("@/lib/programs").then(setProg).catch(() => {}); }, [hasTraining]);
 
   async function run<T>(fn: () => Promise<T>) {
     setError("");
@@ -118,6 +123,7 @@ export default function LifeDesign({ initial, available, areas }: { initial: Goa
     { id: "inspiration", label: "Inspiration", n: inspo.length },
     { id: "careers", label: "Career roadmaps", n: roadmaps.length },
     { id: "hustles", label: "Side hustles", n: hustles.length },
+    { id: "training", label: "Training", n: trainingIds.length },
   ];
 
   return (
@@ -255,6 +261,31 @@ export default function LifeDesign({ initial, available, areas }: { initial: Goa
                   <b>{h!.title}</b>
                   <span className="cprog big"><span style={{ width: `${pr.pct}%` }} /></span>
                   <span className="small">{pr.done} of {pr.total} steps{p.targetDate ? ` · aiming for ${due(p.targetDate)}` : ""}</span>
+                  {pr.next && <span className="small muted">Next: {pr.next.title}</span>}
+                </Link>
+              );
+            })}
+          </div>
+        )
+      )}
+      {tab === "training" && (
+        !ready || (hasTraining && !prog) ? <p className="muted small">Loading…</p> : !hasTraining ? (
+          <div className="ld-empty">
+            <p className="small">No training program yet. Tell us your goal and how many days you have, and we'll suggest one.</p>
+            <Link href="/gym" className="btn primary">Find my program</Link>
+          </div>
+        ) : (
+          <div className="ld-roadmaps">
+            {trainingIds.map((id) => {
+              const p = prog!.programByPlanId(id);
+              if (!p) return null;
+              const pr = prog!.programProgress(p, plans[id].done);
+              return (
+                <Link key={id} href={`${prog!.programHref(p)}#plan`} className="ld-roadmap">
+                  <span className="muted small">{pr.next ? `Week ${pr.week} of ${p.weeks.length}` : "Finished"}</span>
+                  <b>{p.title}</b>
+                  <span className="cprog big"><span style={{ width: `${pr.pct}%` }} /></span>
+                  <span className="small">{pr.done} of {pr.total} sessions done</span>
                   {pr.next && <span className="small muted">Next: {pr.next.title}</span>}
                 </Link>
               );
