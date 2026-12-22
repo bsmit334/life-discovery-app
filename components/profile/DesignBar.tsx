@@ -47,34 +47,34 @@ export default function DesignBar({ draft, setDraft, posts, onClose, onSaved }: 
   const tab = (id: Exclude<Panel, null>, label: string) => <button className={`pill ${panel === id ? "on" : ""}`} aria-expanded={panel === id} onClick={() => setPanel(panel === id ? null : id)}>{label}</button>;
   return (
     <>
-      <div className="arrange-bar pf-bar">
-        <div className="pf-bar-row">
+      <div className="arrange-bar pd-bar">
+        <div className="pd-bar-row">
           <button className="btn sm" disabled={busy} onClick={onClose}>Cancel</button>
           <b>Design your profile</b>
           <button className="btn sm primary" disabled={busy} onClick={save}>{busy ? "Saving…" : "Save"}</button>
         </div>
-        <div className="pf-bar-row start">
+        <div className="pd-bar-row start">
           {tab("looks", "Looks")}
           {tab("colours", "Colours")}
           <button className="pill" disabled={full} onClick={() => setSheet(newSection("picked"))}><Icon name="plus" size={14} /> Section</button>
         </div>
         {panel === "looks" && (
-          <div className="pf-picks">
+          <div className="pd-picks">
             {(Object.keys(PROFILE_LOOKS) as ProfileLookId[]).map((id) => (
-              <button key={id} className="pf-look" title={PROFILE_LOOKS[id].hint} onClick={() => { setErr(""); setDraft(applyLook(id, draft, posts)); }}><LookArt id={id} /><span>{PROFILE_LOOKS[id].label}</span></button>
+              <button key={id} className="pd-look" title={PROFILE_LOOKS[id].hint} onClick={() => { setErr(""); setDraft(applyLook(id, draft, posts)); }}><LookArt id={id} /><span>{PROFILE_LOOKS[id].label}</span></button>
             ))}
           </div>
         )}
         {panel === "colours" && (
           <>
-            <div className="pf-picks">
+            <div className="pd-picks">
               {(Object.keys(BOARD_THEMES) as BoardThemeId[]).map((id) => {
                 const t = BOARD_THEMES[id], on = !draft.bg && (draft.theme ?? "paper") === id;
-                return <button key={id} className={`pf-swatch ${on ? "on" : ""}`} aria-pressed={on} onClick={() => setDraft({ ...draft, theme: id === "paper" ? undefined : id, bg: undefined })}><i style={{ background: t.bg, color: t.ink }}>Aa</i><span>{t.label}</span></button>;
+                return <button key={id} className={`pd-swatch ${on ? "on" : ""}`} aria-pressed={on} onClick={() => setDraft({ ...draft, theme: id === "paper" ? undefined : id, bg: undefined })}><i style={{ background: t.bg, color: t.ink }}>Aa</i><span>{t.label}</span></button>;
               })}
-              <label className={`pf-swatch ${draft.bg ? "on" : ""}`}><i className="own" style={draft.bg ? { background: draft.bg } : undefined}><input type="color" aria-label="Your own colour" value={draft.bg ?? "#f1b5a0"} onChange={(e) => setDraft({ ...draft, bg: e.target.value, theme: undefined })} /></i><span>Your own</span></label>
+              <label className={`pd-swatch ${draft.bg ? "on" : ""}`}><i className="own" style={draft.bg ? { background: draft.bg } : undefined}><input type="color" aria-label="Your own colour" value={draft.bg ?? "#f1b5a0"} onChange={(e) => setDraft({ ...draft, bg: e.target.value, theme: undefined })} /></i><span>Your own</span></label>
             </div>
-            <div className="pf-picks">
+            <div className="pd-picks">
               {(Object.keys(BOARD_FONTS) as BoardFontId[]).map((id) => (
                 <button key={id} className={`pill ${(draft.font ?? "clean") === id ? "on" : ""}`} style={{ fontFamily: BOARD_FONTS[id].family }} aria-pressed={(draft.font ?? "clean") === id} onClick={() => setDraft({ ...draft, font: id === "clean" ? undefined : id })}>{BOARD_FONTS[id].label}</button>
               ))}
@@ -85,7 +85,7 @@ export default function DesignBar({ draft, setDraft, posts, onClose, onSaved }: 
       </div>
 
       <DesignedPosts design={draft} posts={posts} tools={(s, i, count) => (
-        <div className="pf-tools">
+        <div className="pd-tools">
           <span className="small"><b>{s.kind === "picked" ? "Your section" : s.kind === "videos" ? "All videos" : "All posts"}</b>{count === 0 && <span className="muted"> {s.kind === "picked" ? "Empty. Nobody sees it until you add posts." : "Nothing to show here right now."}</span>}</span>
           <span className="row" style={{ gap: 4, flexWrap: "nowrap" }}>
             <button className="icon-btn up" aria-label="Move up" disabled={i === 0} onClick={() => move(i, -1)}><Icon name="left" size={18} /></button>
@@ -110,27 +110,27 @@ function SectionSheet({ section, isNew, posts, onClose, onDone, onRemove }: { se
   const own = s.kind === "picked";
   return (
     <div className="modal-back" onClick={onClose} onKeyDown={(e) => { if (e.key === "Escape") onClose(); }}>
-      <div className="modal stack pf-sheet" role="dialog" aria-modal="true" aria-label={isNew ? "New section" : "Edit section"} onClick={(e) => e.stopPropagation()}>
+      <div className="modal stack pd-sheet" role="dialog" aria-modal="true" aria-label={isNew ? "New section" : "Edit section"} onClick={(e) => e.stopPropagation()}>
         <div className="row between"><h2 style={{ margin: 0 }}>{isNew ? "New section" : own ? "Edit section" : s.kind === "videos" ? "All videos" : "All posts"}</h2><button className="icon-btn" onClick={onClose} aria-label="Close"><Icon name="x" size={18} /></button></div>
         <div>
-          <label htmlFor="pf-name">{own ? "Name" : "Heading (optional)"}</label>
-          <input id="pf-name" autoFocus={isNew} value={s.title} maxLength={MAX_SECTION_TITLE} placeholder={own ? "e.g. Trip 2027" : "No heading"} onChange={(e) => setS({ ...s, title: e.target.value })} />
+          <label htmlFor="pd-name">{own ? "Name" : "Heading (optional)"}</label>
+          <input id="pd-name" autoFocus={isNew} value={s.title} maxLength={MAX_SECTION_TITLE} placeholder={own ? "e.g. Trip 2027" : "No heading"} onChange={(e) => setS({ ...s, title: e.target.value })} />
           {isNew && !s.title && <div className="row" style={{ gap: 6, marginTop: 8 }}>{SECTION_IDEAS.map((t) => <button key={t} className="chip" onClick={() => setS({ ...s, title: t })}>{t}</button>)}</div>}
         </div>
         <div>
-          <div className="pf-label">Layout</div>
-          <div className="pf-picks">
+          <div className="pd-label">Layout</div>
+          <div className="pd-picks">
             {(Object.keys(PROFILE_LAYOUTS) as ProfileLayoutId[]).map((id) => (
-              <button key={id} className={`pf-look ${s.layout === id ? "on" : ""}`} aria-pressed={s.layout === id} title={PROFILE_LAYOUTS[id].hint} onClick={() => setS({ ...s, layout: id, ...(id === "cutouts" && s.shape === "rect" && { shape: "mix" as const }) })}><LayoutArt id={id} /><span>{PROFILE_LAYOUTS[id].label}</span></button>
+              <button key={id} className={`pd-look ${s.layout === id ? "on" : ""}`} aria-pressed={s.layout === id} title={PROFILE_LAYOUTS[id].hint} onClick={() => setS({ ...s, layout: id, ...(id === "cutouts" && s.shape === "rect" && { shape: "mix" as const }) })}><LayoutArt id={id} /><span>{PROFILE_LAYOUTS[id].label}</span></button>
             ))}
           </div>
           <p className="muted small" style={{ margin: "6px 0 0" }}>{PROFILE_LAYOUTS[s.layout].hint}.</p>
         </div>
         <div>
-          <div className="pf-label">Photo shape</div>
-          <div className="pf-picks">
+          <div className="pd-label">Photo shape</div>
+          <div className="pd-picks">
             {(Object.keys(PROFILE_SHAPES) as ProfileShapeId[]).map((id) => (
-              <button key={id} className={`pf-shape ${s.shape === id ? "on" : ""}`} aria-pressed={s.shape === id} onClick={() => setS({ ...s, shape: id })}>
+              <button key={id} className={`pd-shape ${s.shape === id ? "on" : ""}`} aria-pressed={s.shape === id} onClick={() => setS({ ...s, shape: id })}>
                 {id === "mix" ? <i className="mix"><b className="sh-circle" /><b className="sh-arch" /><b /></i> : <i className={`sh-${id}`} style={SHAPE_CLIP[id]} />}<span>{PROFILE_SHAPES[id]}</span>
               </button>
             ))}
@@ -141,7 +141,7 @@ function SectionSheet({ section, isNew, posts, onClose, onDone, onRemove }: { se
         )}
         {own && (
           <div>
-            <div className="pf-label">Posts <span className="muted" style={{ fontWeight: 400 }}>{picked.length ? `${picked.length} of up to ${MAX_SECTION_POSTS}, in the order you tap them` : "Tap the ones you want, in order"}</span></div>
+            <div className="pd-label">Posts <span className="muted" style={{ fontWeight: 400 }}>{picked.length ? `${picked.length} of up to ${MAX_SECTION_POSTS}, in the order you tap them` : "Tap the ones you want, in order"}</span></div>
             {posts.length === 0 ? <p className="muted small">Share a post first, then add it here.</p> : (
               <div className="hl-choices">
                 {posts.map((p, i) => {
@@ -152,7 +152,7 @@ function SectionSheet({ section, isNew, posts, onClose, onDone, onRemove }: { se
             )}
           </div>
         )}
-        <div className="row pf-sheet-end">
+        <div className="row pd-sheet-end">
           <button className="btn primary" disabled={own && (!s.title.trim() || !picked.length)} onClick={() => onDone({ ...s, title: s.title.trim() })}>{isNew ? "Add section" : "Done"}</button>
           {!isNew && onRemove && <button className="btn" onClick={onRemove}>Remove section</button>}
         </div>

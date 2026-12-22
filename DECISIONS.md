@@ -448,3 +448,13 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
   Whether that works depends on which page a fresh server opens first: `/food` first broke that server until the next deploy.
 - `lib/db.ts` now loads the starter content only when it's needed, and `lib/services.ts` loads friends, messages, social and placements where it uses them.
 - **`tests/importCircles.test.ts` fails if a circle comes back** and names it. Run it before every publish: it takes two seconds.
+
+## 43. Designing your own profile (Dec 22, 2026, Brenden's request)
+- **The standard grid stays the default.** Nobody has to design anything, and "Standard" goes back to it in one tap.
+- **A profile is a stack of sections**: named ones people fill with their own posts ("Trip 2027"), all videos, and all posts. Each has a layout
+  (grid, collage, scrapbook, row, large) and a photo shape. Free placing of single pieces stays on the Life Board.
+- **All posts can be moved but not removed**, so a new post can never go missing from someone's profile.
+- **Words stay readable.** Any background colour is allowed; the text colour is worked out from it (`coloursOf`, tested at 4.5 to 1).
+- **The page itself is the preview.** Nobody else sees a change until Save.
+- Sections only point at posts, so hidden, archived and deleted posts disappear from them by themselves. Section names get the same word check
+  as bios, and a curator can reset a layout. Saved in `users.profile_style.design`, so there is no database update.

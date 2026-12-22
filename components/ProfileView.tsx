@@ -88,7 +88,7 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, posts, 
   const [design, setDesign] = useState(savedDesign);
   const shown = draft ?? design;
   const colours = shown && coloursOf(shown), font = shown && fontOf(shown);
-  const panel = colours ? "pf-panel" : undefined;
+  const panel = colours ? "pd-panel" : undefined;
   const [adding, setAdding] = useState(false);
   const section = sections.find((s) => s.id === openSection);
   const flash = (m: string) => { setToast(m); setTimeout(() => setToast(""), 2400); };
@@ -142,9 +142,9 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, posts, 
   ];
 
   return (
-    <div className={`profile ${colours ? "pf-themed" : ""} ${font ? "pf-font" : ""}`}
-      style={{ ...(colours && { "--pf-bg": colours.bg, "--pf-ink": colours.ink, "--pf-sub": colours.sub, "--pf-accent": colours.accent, "--pf-on-accent": colours.onAccent }), ...(font && { "--pf-font": font }) } as React.CSSProperties}>
-      {colours && <div className="pf-back" aria-hidden />}
+    <div className={`profile ${colours ? "pd-themed" : ""} ${font ? "pd-font" : ""}`}
+      style={{ ...(colours && { "--pd-bg": colours.bg, "--pd-ink": colours.ink, "--pd-sub": colours.sub, "--pd-accent": colours.accent, "--pd-on-accent": colours.onAccent }), ...(font && { "--pd-font": font }) } as React.CSSProperties}>
+      {colours && <div className="pd-back" aria-hidden />}
       {watching && storyRing && <StoryViewer rings={[storyRing]} start={{ ring: 0, story: firstUnseen(storyRing) }} onClose={() => { setWatching(false); router.refresh(); }} />}
       {(banner || isMe) && (
         <div className={`pbanner ${banner ? "" : "empty"}`}>
