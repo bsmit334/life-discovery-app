@@ -440,6 +440,7 @@ export async function exportMyData(userId: string) {
     journeyPhotos: Object.values((await listJourneyPhotos(userId)).photos).flat(),
     ...(await exportTogether(userId)),
     ...(await exportMessages(userId)),
+    ...(await (await import("./groupChats")).exportGroups(userId)),
     phoneAlerts: await (await import("./push")).exportPush(userId),
     goingOut: await (await import("./going")).exportGoing(userId),
     social: await (await import("./interact")).exportInteractions(userId),
@@ -468,6 +469,8 @@ export async function deleteMyAccount(userId: string) {
     // Everything the user owns (posts, follows, likes, board, reflections) cascades from the users row.
     await tx.query("delete from users where id = $1", [userId]);
   });
+  // Group chats nobody is left in.
+  await (await db()).query("delete from group_chats g where not exists (select 1 from group_chat_members m where m.chat_id = g.id and m.status = 'active')").catch(() => {});
   for (const p of [...paths, ...extra]) await removeObject(p);
   // Then whatever else is in their folder: carousel photos, old profile pictures, unfinished uploads.
   await removeUserFiles(userId);

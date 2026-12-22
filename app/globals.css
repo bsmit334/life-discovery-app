@@ -1570,6 +1570,23 @@ h3 { font-size: 15px; }
 .dm-compose textarea { flex: 1; border: 0; resize: none; outline: none; font: inherit; font-size: 15px; padding: 6px 0; max-height: 120px; background: transparent; min-height: 0; }
 .dm-send { border: 0; background: none; color: var(--accent); font-weight: 600; font-size: 15px; cursor: pointer; padding: 6px 8px; }
 .dm-request { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-top: 1px solid var(--line); flex-shrink: 0; }
+/* group chats */
+.gc-faces { position: relative; flex-shrink: 0; display: block; }
+.gc-faces .avatar { position: absolute; top: 0; right: 0; }
+.gc-faces .avatar + .avatar { top: auto; right: auto; bottom: 0; left: 0; box-shadow: 0 0 0 2px var(--bg, #fff); }
+.gc-event { text-align: center; font-size: 12px; color: var(--muted); margin: 10px 24px; overflow-wrap: anywhere; }
+.gc-from { font-size: 12px; color: var(--muted); margin: 8px 0 2px 48px; }
+.gc-face { width: 28px; flex-shrink: 0; align-self: flex-end; margin-right: 4px; display: flex; }
+.gc-plan { display: flex; align-items: center; gap: 8px; padding: 10px 12px; font-size: 14px; font-weight: 600; background: var(--soft); flex-shrink: 0; }
+.gc-title { border: 0; background: none; padding: 0; color: var(--ink); font: inherit; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; }
+.gc-strip { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; flex-shrink: 0; }
+.gc-strip button { border: 0; background: none; padding: 0; width: 72px; flex-shrink: 0; color: var(--ink); cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.gc-strip button .ellipsis { width: 100%; text-align: center; }
+.gc-pick { position: relative; display: block; }
+.gc-pick .dm-check { position: absolute; right: -4px; bottom: -2px; }
+.gc-members { display: flex; flex-direction: column; gap: 2px; max-height: 40dvh; overflow-y: auto; margin: 0 -8px; }
+.gc-members .dm-person { cursor: default; text-align: left; }
+.gc-seen { text-align: right; }
 /* Home Screen app: no rubber-band bounce past the page edges, no grey flash when tapping links. */
 @media (display-mode: standalone) {
   html, body { overscroll-behavior-y: none; }
