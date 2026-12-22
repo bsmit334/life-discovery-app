@@ -105,7 +105,7 @@ export async function creatorStudio(userId: string): Promise<Studio> {
 
 /** Count a visit to a creator's page or post: totals per day, split into signed-in members and
  * guests (people arriving from a link on Instagram or TikTok). Never who. Own visits don't count. */
-export async function recordPageVisit(kind: "profile" | "post", targetId: string, ownerId: string, viewerId: string | null): Promise<void> {
+export async function recordPageVisit(kind: "profile" | "post" | "guide", targetId: string, ownerId: string, viewerId: string | null): Promise<void> {
   if (viewerId && viewerId === ownerId) return;
   const col = viewerId ? "members" : "guests";
   try {

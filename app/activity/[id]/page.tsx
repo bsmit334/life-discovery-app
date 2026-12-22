@@ -24,6 +24,8 @@ import Together from "@/components/Together";
 import GoingButton from "@/components/GoingButton";
 import { goingFor, nightOptions } from "@/lib/going";
 import RatingSection from "@/components/RatingSection";
+import CreatorGuideCards from "@/components/CreatorGuideCards";
+import { guidesWithPlace } from "@/lib/creatorGuides";
 import { RatingBadge } from "@/components/Stars";
 import { addedBy, isMemberItem, ratingsFor } from "@/lib/community";
 import { liveDeals, listingManaged } from "@/lib/business";
@@ -103,6 +105,7 @@ export default async function Page({ params, searchParams }: Props) {
     getFeed(viewer, city), u ? listBoard(u.id) : Promise.resolve([]), postsForActivity(a.id, viewer), relatedPosts(a, viewer, 12, city), allPublished(city),
     liveDeals(a.id), a.address ? listingManaged(a.id) : true, ratingsFor(a.id, u?.id), addedBy(a), goable ? goingFor(a.id, viewer) : Promise.resolve(null),
   ]);
+  const guides = a.status === "published" ? await guidesWithPlace(a.id) : [];
   const rec = feed.find((r) => r.activity.id === a.id);
   const item = board.find((b) => b.activityId === a.id);
   const guide = guideFor(a.id);
@@ -274,6 +277,12 @@ export default async function Page({ params, searchParams }: Props) {
         )}
 
         {a.status === "published" && <RatingSection activityId={a.id} initial={ratings} signedIn={!!u} isPlace={!!a.address} />}
+
+        {guides.length > 0 && (
+          <section className="detail-section">
+            <CreatorGuideCards title="In creators' guides" guides={guides.map((g) => ({ id: g.id, title: g.title, photo: g.stops.find((s) => s.photo)?.photo, stops: g.stops.length, kind: g.kind, by: g.author.username }))} />
+          </section>
+        )}
 
         {(posts.length > 0 || relevant.length > 0) && (
           <section className="detail-section" id="videos">

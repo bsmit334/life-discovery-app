@@ -5,6 +5,7 @@ import { call } from "@/lib/client";
 import { shareLink, shareMessage } from "@/lib/share";
 import type { PostView, Profile, ProfileLink } from "@/lib/types";
 import Avatar from "./Avatar";
+import CreatorGuideCards, { type GuideCard } from "./CreatorGuideCards";
 import Icon from "./Icon";
 import { filterCss, objectPosition, slidesOf } from "@/lib/postMedia";
 import type { SharedTile } from "@/lib/sharing";
@@ -18,11 +19,12 @@ const STATE = { curious: "Curious", want_to_try: "Want to try", planning: "Plann
 type Stats = { posts: number; followers: number; following: number };
 
 /** Instagram-style profile: header with counts, bio and buttons, then a 3-column grid. */
-export default function ProfileView({ profile, stats, isMe, isFollowing, posts, tab, board = null, boardVisibility, otherBoards = [], openBoard, plans = [], blockedByMe = false, links = [], disclosure = [], guest }: {
+export default function ProfileView({ profile, stats, isMe, isFollowing, posts, tab, board = null, boardVisibility, otherBoards = [], openBoard, plans = [], blockedByMe = false, links = [], disclosure = [], guest, guides = [] }: {
   profile: Profile; stats: Stats; isMe: boolean; isFollowing: boolean; posts: PostView[]; tab: Tab;
   board?: SharedTile[] | null; boardVisibility?: "private" | "friends" | "public"; otherBoards?: SharedBoard[]; openBoard?: string; plans?: { title: string; href: string; when: string }[]; blockedByMe?: boolean;
   /** Link in bio (creator and business pages). */ links?: ProfileLink[]; disclosure?: string[];
   /** Not signed in: follow and message ask them to sign up, and follower lists stay closed. */ guest?: boolean;
+  /** A creator's guides, shown above the grid. */ guides?: GuideCard[];
 }) {
   const [menu, setMenu] = useState<null | "menu" | "report">(null);
   const [blocked, setBlocked] = useState(blockedByMe);
@@ -167,6 +169,8 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, posts, 
           )
         )}
       </div>
+
+      {guides.length > 0 && tab === "posts" && <CreatorGuideCards guides={guides} />}
 
       <nav className="profile-tabs">
         {tabs.map((t) => (

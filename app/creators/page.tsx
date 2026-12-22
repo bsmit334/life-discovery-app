@@ -16,7 +16,8 @@ export const metadata: Metadata = {
 
 const FEATURES = [
   { t: "One link for your bio", d: "Your Lively page opens for everyone, signed in or not: your links as buttons, the spots you've posted, and your posts and reels." },
-  { t: "Every spot, already filled in", d: "Tag a place when you post and your followers get the address, hours, map and website from Lively's real local listings. You only add your take." },
+  { t: "Guides in your words", d: "Make a list or a day plan from Lively's real places: \"5 date nights under $40\". Lively fills in the address, hours, map and website; you add your take. Followers save the whole guide in one tap." },
+  { t: "Posts made for you", d: "Turn any guide into a set of Stories, a carousel and a caption with hashtags in one tap, with your own photos where you added them and a QR code back to the guide." },
   { t: "Booking links that pay you", d: "Paste the Viator, GetYourGuide, Booking.com or Amazon.ca ID you already have. Your page and posts carry it, and the program pays you directly." },
   { t: "Numbers that matter", d: "Visits from your bio, taps on each link, views, and how many people saved your post to their Life Board, then planned or tried it." },
   { t: "Paid partnership labels", d: "Tick one box on a sponsored or gifted post and it's labelled, the way Canada's advertising rules expect." },
