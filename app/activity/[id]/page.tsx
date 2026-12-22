@@ -11,6 +11,7 @@ import RefCapture from "@/components/RefCapture";
 import { recordRefView } from "@/lib/growth";
 import { ensureWikiPhoto, ensureSitePhoto } from "@/lib/sitephoto";
 import Nav from "@/components/Nav";
+import PhotoCredit from "@/components/PhotoCredit";
 import SafetyNote from "@/components/SafetyNote";
 import Img from "@/components/Img";
 import Icon from "@/components/Icon";
@@ -146,7 +147,7 @@ export default async function Page({ params, searchParams }: Props) {
         <article className="closeup">
           <div className="closeup-media">
             <Img media={a.media} large alt={a.title} />
-            {a.media.site && <a className="photo-credit" href={a.media.site.url} target="_blank" rel="noopener noreferrer">Photo: {a.media.site.label}</a>}
+            {a.media.site && <PhotoCredit {...a.media.site} page={`/activity/${a.id}`} />}
           </div>
           <div className="closeup-body">
             <span className="muted small">

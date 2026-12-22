@@ -3,8 +3,8 @@ import { useState } from "react";
 import { call } from "@/lib/client";
 import { CONTACT_KINDS, type ContactKind } from "@/lib/contactKinds";
 
-export default function ContactForm({ kind, email }: { kind: ContactKind; email: string }) {
-  const [f, setF] = useState({ kind, name: "", email, link: "", message: "", goodFaith: false, company: "" });
+export default function ContactForm({ kind, email, link }: { kind: ContactKind; email: string; link: string }) {
+  const [f, setF] = useState({ kind, name: "", email, link, message: "", goodFaith: false, company: "" });
   const [state, setState] = useState<"idle" | "busy">("idle");
   const [ref, setRef] = useState("");
   const [err, setErr] = useState("");
