@@ -11,10 +11,12 @@ function Stat({ n, label }: { n: number; label: string }) {
 }
 
 /** One listing the business manages: numbers, deals and clips. */
-export function ListingPanel({ activity, stats, deals: initialDeals, clips: initialClips, uploads }: { activity: { id: string; title: string; address?: string }; stats: ListingStats; deals: Deal[]; clips: Clip[]; uploads: boolean }) {
+export function ListingPanel({ activity, stats, deals: initialDeals, clips: initialClips, uploads, offers = false }: { activity: { id: string; title: string; address?: string }; stats: ListingStats; deals: Deal[]; clips: Clip[]; uploads: boolean; offers?: boolean }) {
   const [deals, setDeals] = useState(initialDeals);
   const [clips, setClips] = useState(initialClips);
-  const [deal, setDeal] = useState({ title: "", detail: "", url: "", endsOn: "" });
+  const [deal, setDeal] = useState({ title: "", detail: "", url: "", endsOn: "", firstTimer: false });
+  const [code, setCode] = useState("");
+  const [redeemMsg, setRedeemMsg] = useState("");
   const [adding, setAdding] = useState(false);
   const [err, setErr] = useState("");
   const [progress, setProgress] = useState<number | null>(null);
@@ -27,7 +29,7 @@ export function ListingPanel({ activity, stats, deals: initialDeals, clips: init
     try {
       const d = await call<Deal>("/api/business/deals", { activityId: activity.id, ...deal });
       setDeals([d, ...deals]);
-      setDeal({ title: "", detail: "", url: "", endsOn: "" });
+      setDeal({ title: "", detail: "", url: "", endsOn: "", firstTimer: false });
       setAdding(false);
     } catch (e) {
       setErr((e as Error).message);
@@ -74,7 +76,7 @@ export function ListingPanel({ activity, stats, deals: initialDeals, clips: init
           const ended = !!d.endsOn && d.endsOn < today;
           return (
             <div key={d.id} className="deal-box row between" style={{ marginBottom: 8, opacity: ended ? 0.6 : 1 }}>
-              <span style={{ minWidth: 0 }}><b>{d.title}</b>{d.detail && <span className="small" style={{ display: "block" }}>{d.detail}</span>}<span className="muted small">{ended ? "Ended" : d.endsOn ? `Until ${d.endsOn}` : "No end date"}</span></span>
+              <span style={{ minWidth: 0 }}><b>{d.title}</b>{d.detail && <span className="small" style={{ display: "block" }}>{d.detail}</span>}<span className="muted small">{ended ? "Ended" : d.endsOn ? `Until ${d.endsOn}` : "No end date"}{d.firstTimer && ` · First-timer offer: ${d.claims ?? 0} claimed, ${d.redeemed ?? 0} used`}</span></span>
               <button className="btn sm" onClick={async () => { await call(`/api/business/deals/${d.id}`, undefined, "DELETE"); setDeals(deals.filter((x) => x.id !== d.id)); }}>{ended ? "Remove" : "End deal"}</button>
             </div>
           );
@@ -85,10 +87,30 @@ export function ListingPanel({ activity, stats, deals: initialDeals, clips: init
             <input placeholder="Details (optional), e.g. Mention Lively at the front desk" value={deal.detail} maxLength={400} onChange={(e) => setDeal({ ...deal, detail: e.target.value })} />
             <input placeholder="Link (optional), https://" value={deal.url} onChange={(e) => setDeal({ ...deal, url: e.target.value })} />
             <div><label htmlFor={`end-${activity.id}`}>Ends (optional)</label><input id={`end-${activity.id}`} type="date" min={today} value={deal.endsOn} onChange={(e) => setDeal({ ...deal, endsOn: e.target.value })} /></div>
+            {offers && (
+              <label className="row small" style={{ alignItems: "flex-start" }}>
+                <input type="checkbox" checked={deal.firstTimer} onChange={(e) => setDeal({ ...deal, firstTimer: e.target.checked })} />
+                <span>First-timer offer: members tap Claim and get a code to show you. Lively charges $3 per claim, billed monthly.</span>
+              </label>
+            )}
             <div className="row"><button className="btn primary" disabled={!deal.title.trim()} onClick={addDeal}>Post deal</button><button className="btn" onClick={() => setAdding(false)}>Cancel</button></div>
           </div>
         ) : (
           <button className="btn" onClick={() => setAdding(true)}>Add a deal</button>
+        )}
+        {offers && deals.some((d) => d.firstTimer) && (
+          <div className="row" style={{ marginTop: 10 }}>
+            <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} maxLength={8} placeholder="Customer's code" aria-label="Customer's offer code" style={{ width: 150, letterSpacing: 2 }} />
+            <button className="btn sm" disabled={code.trim().length < 6} onClick={async () => {
+              setRedeemMsg("");
+              try {
+                const r = await call<{ title: string; alreadyUsed: boolean }>("/api/business/offers", { activityId: activity.id, code });
+                setRedeemMsg(r.alreadyUsed ? `Already used: ${r.title}` : `Good to go: ${r.title}`);
+                setCode("");
+              } catch (e) { setRedeemMsg((e as Error).message); }
+            }}>Check code</button>
+            {redeemMsg && <span className="small">{redeemMsg}</span>}
+          </div>
         )}
       </div>
 

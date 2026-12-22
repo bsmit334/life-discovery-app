@@ -10,16 +10,19 @@ import { storageMode } from "@/lib/storage";
 import BusinessGrowth from "@/components/BusinessGrowth";
 import { entitlements, PLANS } from "@/lib/bizPlans";
 import { myPlacements } from "@/lib/placements";
-import { flagOn } from "@/lib/flags";
+import { allFlags } from "@/lib/flags";
+import PromotePanel from "@/components/PromotePanel";
+import { myOrders } from "@/lib/promote";
+import { stripeConfigured } from "@/lib/stripe";
 
 export const dynamic = "force-dynamic";
 
-type Props = { searchParams: Promise<{ claim?: string }> };
+type Props = { searchParams: Promise<{ claim?: string; paid?: string; cancelled?: string }> };
 
 /** Business dashboard: claim your listing, post deals and clips, and see how it's doing. */
 export default async function Page({ searchParams }: Props) {
   const u = await requirePageUser();
-  const { claim } = await searchParams;
+  const { claim, paid, cancelled } = await searchParams;
   const [listings, claims, subs] = await Promise.all([myListings(u.id), myClaims(u.id), mySubmissions(u.id)]);
   const live = listings.filter((a) => a.status === "published");
   const panels = await Promise.all(
@@ -30,7 +33,9 @@ export default async function Page({ searchParams }: Props) {
       clips: (await postsForActivity(a.id, u.id, 30)).filter((p) => p.userId === u.id).map((p) => ({ id: p.id, kind: p.mediaKind, url: p.mediaUrl })),
     })),
   );
-  const [plan, placements, featuredOn] = await Promise.all([entitlements(u.id), myPlacements(u.id), flagOn("featured_placements")]);
+  const [plan, placements, flags] = await Promise.all([entitlements(u.id), myPlacements(u.id), allFlags()]);
+  const featuredOn = flags.featured_placements;
+  const orders = flags.business_promote ? await myOrders(u.id) : [];
   const pending = claims.filter((c) => c.status === "pending");
   const prefill = claim ? await getActivity(claim, u.id) : null;
   return (
@@ -41,7 +46,7 @@ export default async function Page({ searchParams }: Props) {
         <h1>Business dashboard</h1>
         <p className="muted">Free during the London pilot. Claim your listing, post deals and short clips, and see how many people view, save and plan it. We show you totals only, never who.</p>
 
-        {panels.map((p) => <ListingPanel key={p.activity.id} {...p} uploads={storageMode() !== "off"} />)}
+        {panels.map((p) => <ListingPanel key={p.activity.id} {...p} uploads={storageMode() !== "off"} offers={flags.first_timer_offers} />)}
 
         {pending.length > 0 && (
           <div className="panel">
@@ -49,6 +54,15 @@ export default async function Page({ searchParams }: Props) {
             {pending.map((c) => <div key={c.id} className="list-row" style={{ justifyContent: "space-between" }}><b>{c.activityTitle}</b><span className="pill static">checking</span></div>)}
             <p className="muted small" style={{ margin: 0 }}>We check every claim so nobody can take over a place that isn't theirs. Usually within a couple of days. We may email the contact address you gave.</p>
           </div>
+        )}
+
+        {flags.business_promote && (
+          <PromotePanel
+            listings={live.map((a) => ({ id: a.id, title: a.title }))}
+            orders={orders}
+            payments={stripeConfigured()}
+            notice={paid ? "Payment received. We check every ad before it goes live, usually within a day." : cancelled ? "Payment cancelled. Nothing was charged." : undefined}
+          />
         )}
 
         <BusinessGrowth featuredOn={featuredOn} plan={plan} pro={PLANS.pro} placements={placements} listings={live.map((a) => ({ id: a.id, title: a.title }))} />

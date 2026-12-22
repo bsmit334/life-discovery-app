@@ -27,6 +27,9 @@ import RatingSection from "@/components/RatingSection";
 import { RatingBadge } from "@/components/Stars";
 import { addedBy, isMemberItem, ratingsFor } from "@/lib/community";
 import { liveDeals, listingManaged } from "@/lib/business";
+import ClaimOffer from "@/components/ClaimOffer";
+import { myClaims } from "@/lib/offers";
+import { flagOn } from "@/lib/flags";
 import { pageViewer } from "@/lib/session";
 import { allPublished, getActivity, getFeed, listBoard, recordView } from "@/lib/services";
 import { postsForActivity, relatedPosts } from "@/lib/social";
@@ -103,6 +106,9 @@ export default async function Page({ params, searchParams }: Props) {
     getFeed(viewer, city), u ? listBoard(u.id) : Promise.resolve([]), postsForActivity(a.id, viewer), relatedPosts(a, viewer, 12, city), allPublished(city),
     liveDeals(a.id), a.address ? listingManaged(a.id) : true, ratingsFor(a.id, u?.id), addedBy(a), goable ? goingFor(a.id, viewer) : Promise.resolve(null),
   ]);
+  // First-timer offers (claim a code) only when switched on; otherwise they read as normal deals.
+  const offersOn = deals.some((d) => d.firstTimer) && (await flagOn("first_timer_offers"));
+  const claims = offersOn && u ? await myClaims(u.id, deals.filter((d) => d.firstTimer).map((d) => d.id)) : {};
   const rec = feed.find((r) => r.activity.id === a.id);
   const item = board.find((b) => b.activityId === a.id);
   const guide = guideFor(a.id);
@@ -182,6 +188,7 @@ export default async function Page({ params, searchParams }: Props) {
                   Deal from the business{d.endsOn ? ` · until ${new Date(d.endsOn + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" })}` : ""}
                   {d.url && <> · <OutLink activityId={a.id} href={d.url} className="linkish">Details ↗</OutLink></>}
                 </span>
+                {offersOn && d.firstTimer && <ClaimOffer dealId={d.id} initialCode={claims[d.id]?.code} />}
               </div>
             ))}
             {(accounts.length > 0 || places || links.length > 0) && (

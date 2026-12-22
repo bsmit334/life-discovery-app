@@ -45,7 +45,7 @@ export default function PinGrid({ recs, empty, onSaved }: { recs: CardRec[]; emp
             <div className={`pin${r.featured ? " featured" : ""}`} key={a.id} ref={seen} data-activity={a.id} data-slot={r.slot} data-placement={r.featured?.placementId} data-surface={r.featured?.surface}>
               <div className="pin-media">
                 <Link href={`/activity/${a.id}`} aria-label={a.title} onClick={() => r.featured && sendEvent({ type: "featured_click", placementId: r.featured.placementId, surface: r.featured.surface })}><Img media={a.media} alt={a.title} /></Link>
-                {r.featured ? <span className="badge featured-badge">{r.featured.label}</span> : r.slot === "surprise" && <span className="badge">Something different</span>}
+                {r.featured ? <span className="badge featured-badge">{r.featured.label}</span> : r.pick ? <span className="badge pick-badge">Lively Pick</span> : r.slot === "surprise" && <span className="badge">Something different</span>}
                 <button
                   className={`pin-save ${saved ? "on" : ""}`}
                   aria-label={saved ? "Saved to your Life Board" : "Save to your Life Board"}
@@ -61,7 +61,7 @@ export default function PinGrid({ recs, empty, onSaved }: { recs: CardRec[]; emp
                   <Link href={`/activity/${a.id}`} className="pin-title" onClick={() => r.featured && sendEvent({ type: "featured_click", placementId: r.featured.placementId, surface: r.featured.surface })}>{a.title}</Link>
                   <button className="pin-more" aria-label="More options" aria-expanded={menu === a.id} onClick={() => setMenu(menu === a.id ? null : a.id)}><Icon name="dots" size={18} /></button>
                 </div>
-                {facts && <div className="pin-why">{facts}</div>}
+                {r.pick?.note ? <div className="pin-why">{r.pick.note}</div> : facts && <div className="pin-why">{facts}</div>}
                 {menu === a.id && (
                   <div className="pin-menu" role="menu">
                     <button role="menuitem" onClick={() => { setMenu(null); act(a.id, "not_for_me"); }}>Not for me</button>

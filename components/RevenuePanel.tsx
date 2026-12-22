@@ -6,18 +6,28 @@ import type { ReferralStats } from "@/lib/affiliateServer";
 import type { Placement } from "@/lib/placements";
 import type { FlagKey } from "@/lib/flags";
 import { PROGRAMS } from "@/lib/affiliate";
+import type { LivelyPick } from "@/lib/picks";
+import type { AdOrder } from "@/lib/promote";
+import { AD_PRODUCTS } from "@/lib/adProducts";
 
 type Data = {
   flags: Record<FlagKey, boolean>;
   referrals: ReferralStats;
   placements: { available: boolean; placements: Placement[] };
   subs: { available: boolean; subs: { userId: string; email: string; plan: string; status: string; endsAt: string | null }[] };
+  picks: { available: boolean; picks: LivelyPick[] };
+  orders: { available: boolean; orders: AdOrder[] };
+  claims: { available: boolean; rows: { month: string; business: string; activityId: string; claims: number; redeemed: number; owedCents: number }[] };
+  stripe: boolean;
 };
 
 const money = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 const FLAG_TEXT: Record<FlagKey, string> = {
-  featured_placements: "Featured placements (Home, Explore, Reels)",
+  featured_placements: "Sponsored placements (Home, Explore, Reels)",
   business_pro: "Business Pro plan",
+  lively_picks: "Lively Picks (free editorial cards)",
+  first_timer_offers: "First-timer offers with claim codes",
+  business_promote: "Promote page with checkout for businesses",
 };
 
 /** Admin > Revenue: referral link taps and income, featured placements, and the Pro plan. */
@@ -30,6 +40,8 @@ export default function RevenuePanel({ initial }: { initial: Data }) {
   const [pl, setPl] = useState({ activityId: "", postId: "", advertiser: "", surfaces: ["home", "explore"] as string[], interests: "", city: "", startsOn: today, endsOn: inMonth, fee: "", notes: "" });
   const [pay, setPay] = useState({ program: "ticketmaster", month: today.slice(0, 7), amount: "", note: "" });
   const [plan, setPlan] = useState({ email: "", plan: "pro", months: 3 });
+  const [pk, setPk] = useState({ activityId: "", city: "", note: "", startsOn: "", endsOn: "" });
+  const [review, setReview] = useState<Record<string, string>>({});
 
   async function act(payload: Record<string, unknown>, done?: string) {
     setErr(""); setMsg("");
@@ -95,7 +107,7 @@ export default function RevenuePanel({ initial }: { initial: Data }) {
       </details>
 
       <h3 style={{ margin: "12px 0 0" }}>Switches</h3>
-      <p className="muted small" style={{ margin: 0 }}>Built but off. While off, nobody sees Featured cards and businesses see "coming soon".</p>
+      <p className="muted small" style={{ margin: 0 }}>Built but off. While off, nobody sees Sponsored cards and businesses see "coming soon".</p>
       {(Object.keys(FLAG_TEXT) as FlagKey[]).map((k) => (
         <label key={k} className="row" style={{ justifyContent: "space-between" }}>
           <span>{FLAG_TEXT[k]}</span>
@@ -103,8 +115,58 @@ export default function RevenuePanel({ initial }: { initial: Data }) {
         </label>
       ))}
 
-      <h3 style={{ margin: "12px 0 0" }}>Featured placements</h3>
-      <p className="muted small" style={{ margin: 0 }}>Labelled "Featured", at most about 1 card in 10, only shown to people whose interests match. Leave interests empty to match the listing's own category. Reels need a post id.</p>
+      <h3 style={{ margin: "12px 0 0" }}>Ad orders</h3>
+      <p className="muted small" style={{ margin: 0 }}>
+        {data.stripe ? "Card payments are connected. Paid orders wait here for a quick check before going live." : "Card payments aren't connected (no STRIPE_SECRET_KEY), so businesses can only send requests. Approve one after they pay you another way."}
+        {" "}Rejecting a paid order does not refund it: refund it in Stripe.
+      </p>
+      {!data.orders.available && <p className="muted small">Needs database update 026.</p>}
+      {data.orders.available && data.orders.orders.length === 0 && <p className="muted small">No orders yet.</p>}
+      {data.orders.orders.map((o) => (
+        <div key={o.id} className="dash-listing small">
+          <div className="row between">
+            <span><b>{AD_PRODUCTS[o.product]?.name}</b> · {money(o.amountCents)}{o.billing === "month" ? "/mo" : ""} · {o.email} <span className="pill static">{o.status}</span></span>
+            {(o.status === "in_review" || o.status === "requested") && (
+              <span className="row">
+                <button className="btn sm dark" onClick={() => act({ action: "order-review", id: o.id, approve: true, note: review[o.id] ?? "" }, "Order is live.")}>Approve</button>
+                <button className="btn sm" onClick={() => act({ action: "order-review", id: o.id, approve: false, note: review[o.id] ?? "" }, "Order rejected.")}>Reject</button>
+              </span>
+            )}
+            {o.status === "active" && <button className="btn sm" onClick={() => act({ action: "order-end", id: o.id }, "Order ended.")}>End</button>}
+          </div>
+          <div className="muted">
+            {o.activityId && <Link className="linkish" href={`/activity/${o.activityId}`}>{o.activityTitle ?? o.activityId}</Link>}
+            {o.eventId && <Link className="linkish" href={`/events/${o.eventId}`}>{o.eventTitle ?? o.eventId}</Link>}
+            {o.interests.length ? ` · for ${o.interests.join(", ")}` : ""}{o.startsOn ? ` · from ${o.startsOn}` : ""} · {o.createdAt.slice(0, 10)}
+          </div>
+          {o.note && <div className="muted">"{o.note}"</div>}
+          {(o.status === "in_review" || o.status === "requested") && <input value={review[o.id] ?? ""} onChange={(e) => setReview({ ...review, [o.id]: e.target.value })} placeholder="Note to keep with the order (optional)" aria-label="Review note" />}
+        </div>
+      ))}
+
+      <h3 style={{ margin: "12px 0 0" }}>Lively Picks</h3>
+      <p className="muted small" style={{ margin: 0 }}>Free cards you choose, labelled "Lively Pick", about 2 in 10 cards in Home and Explore. Never sell these: paid spots must be Sponsored.</p>
+      {data.picks.picks.map((x) => (
+        <div key={x.id} className="row between small">
+          <span><Link className="linkish" href={`/activity/${x.activityId}`}>{x.activityTitle ?? x.activityId}</Link>{x.note ? ` · "${x.note}"` : ""}{x.city ? ` · ${x.city}` : ""}{x.endsOn ? ` · until ${x.endsOn}` : ""}</span>
+          <button className="btn sm" onClick={() => act({ action: "pick-remove", id: x.id })}>Remove</button>
+        </div>
+      ))}
+      <div className="row">
+        <input value={pk.activityId} onChange={(e) => setPk({ ...pk, activityId: e.target.value })} placeholder="Listing id or /activity/ link" aria-label="Listing" />
+        <input value={pk.note} onChange={(e) => setPk({ ...pk, note: e.target.value })} maxLength={120} placeholder="Why (e.g. New this month)" aria-label="Note" />
+        <select value={pk.city} onChange={(e) => setPk({ ...pk, city: e.target.value })} aria-label="City"><option value="">Any city</option><option value="london">London</option><option value="toronto">Toronto</option></select>
+        <input type="date" value={pk.endsOn} onChange={(e) => setPk({ ...pk, endsOn: e.target.value })} aria-label="Ends" />
+        <button className="btn sm" onClick={async () => { await act({ action: "pick", pick: pk }, "Pick added."); setPk({ activityId: "", city: "", note: "", startsOn: "", endsOn: "" }); }}>Add pick</button>
+      </div>
+
+      <h3 style={{ margin: "12px 0 0" }}>First-timer offer claims</h3>
+      <p className="muted small" style={{ margin: 0 }}>What to bill each business per month ($3 a claim). Send these as invoices until card billing is set up.</p>
+      {data.claims.rows.length === 0 && <p className="muted small">No claims yet.</p>}
+      {data.claims.rows.map((c) => <div key={c.month + c.activityId} className="small">{c.month} · <Link className="linkish" href={`/activity/${c.activityId}`}>{c.business}</Link> · {c.claims} claimed, {c.redeemed} used · {money(c.owedCents)}</div>)}
+
+      <h3 style={{ margin: "12px 0 0" }}>Sponsored placements</h3>
+      <p className="muted small" style={{ margin: 0 }}>Labelled "Sponsored", at most about 1 card in 10, only shown to people whose interests match. Leave interests empty to match the listing's own category. Reels need a post id.</p>
       {data.placements.placements.length === 0 && <p className="muted small">No placements yet.</p>}
       {data.placements.placements.map((p) => (
         <div key={p.id} className="dash-listing small">

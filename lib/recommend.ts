@@ -19,11 +19,13 @@ export interface Recommendation {
   reasons: string[];
   /** Set on a paid, labelled Featured card (lib/placements.ts). */
   featured?: { placementId: string; label: string; surface: "home" | "explore" | "reels" };
+  /** Set on a free card that Lively chose by hand (lib/picks.ts). Nobody paid for it. */
+  pick?: { note: string };
 }
 
 /** What a photo card needs: enough to draw it and to search or sort it in the browser. */
 export type CardActivity = Pick<Activity, "id" | "title" | "summary" | "category" | "tags" | "costText" | "timeText" | "location" | "media" | "address" | "lat" | "lng">;
-export interface CardRec { activity: CardActivity; slot: Slot; reasons: string[]; featured?: Recommendation["featured"] }
+export interface CardRec { activity: CardActivity; slot: Slot; reasons: string[]; featured?: Recommendation["featured"]; pick?: Recommendation["pick"] }
 
 /**
  * Strip a recommendation down to its card. Home and Explore hand the browser the whole feed
@@ -36,6 +38,7 @@ export function toCard(r: Recommendation): CardRec {
     slot: r.slot,
     reasons: r.reasons.slice(0, 1),
     ...(r.featured ? { featured: r.featured } : {}),
+    ...(r.pick ? { pick: r.pick } : {}),
   };
 }
 

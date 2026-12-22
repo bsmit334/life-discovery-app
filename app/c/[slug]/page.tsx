@@ -71,7 +71,7 @@ export default async function Page({ params }: Props) {
                 <li key={e.id}>
                   <Link href={`/events/${e.id}`} className="linkish">{e.title}</Link>{" "}
                   <span className="muted small">· {dateLabel(e.startsOn, e.endsOn)}{e.venue ? ` · ${e.venue}` : ""}</span>
-                  {e.partner && <span className="promo-tag sm">Lively partner</span>}
+                  {e.partner && <span className="promo-tag sm">{e.partnerPaid ? "Sponsored" : "Lively partner"}</span>}
                 </li>
               ))}
             </ul>

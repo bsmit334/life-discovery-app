@@ -45,6 +45,8 @@ export interface CityEvent {
   capacity?: number;
   /** A Lively partner's event (card show, hockey game, market): labelled and shown in the partner row. */
   partner?: string;
+  /** The partner paid for the boost (lib/promote.ts): labelled "Sponsored" instead of "Lively partner". */
+  partnerPaid?: boolean;
 }
 
 export interface CityEventView extends CityEvent {
@@ -66,6 +68,7 @@ export const toCityEvent = (r: Row): CityEvent => ({
   verification: r.verification, activityId: opt(r.activity_id), submittedBy: opt(r.submitted_by), status: r.status,
   hosted: r.hosted ? true : undefined, capacity: r.capacity == null ? undefined : Number(r.capacity),
   partner: r.partner && (!r.partner_until || String(day(r.partner_until)) >= todayInLondon()) ? String(r.partner) : undefined,
+  ...(r.partner && r.partner_paid ? { partnerPaid: true } : {}),
   createdAt: r.created_at instanceof Date ? r.created_at.toISOString() : String(r.created_at),
 });
 

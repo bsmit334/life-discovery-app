@@ -4,6 +4,7 @@ import Nav from "@/components/Nav";
 import { pageViewer } from "@/lib/session";
 import { getFeed } from "@/lib/services";
 import { withFeatured } from "@/lib/placements";
+import { withPicks } from "@/lib/picks";
 import { toCard } from "@/lib/recommend";
 import { searchAccounts } from "@/lib/social";
 import { ratingSummaries, topRated } from "@/lib/community";
@@ -25,8 +26,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
     const a = byId.get(b.activity.id) ?? b.activity;
     return { id: a.id, title: a.title, photo: a.media.site?.image ?? a.media.url, sub: a.address ?? CATEGORY_LABELS[a.category], avg: b.avg, count: b.count };
   });
-  // Paid "Featured" cards only on the main "For you" view (never in a search or topic), when switched on.
-  const recs = cat === "all" && !sp.q ? await withFeatured(feed, viewer, "explore", city) : feed;
+  // Lively Picks and paid "Sponsored" cards only on the main "For you" view (never in a search or topic), when switched on.
+  const recs = cat === "all" && !sp.q ? await withFeatured(await withPicks(feed, viewer, city), viewer, "explore", city) : feed;
   return (
     <main className="page">
       <Nav admin={u?.role === "admin"} name={u?.name} guest={!u} />

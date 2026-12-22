@@ -68,6 +68,7 @@ const toClaim = (r: Record<string, any>): Claim => ({
   id: r.id, activityId: r.activity_id, activityTitle: r.activity_title ?? undefined, activityWebsite: r.activity_website ?? undefined, userId: r.user_id,
   username: r.username ?? undefined, email: r.email ?? undefined, businessName: r.business_name, roleTitle: r.role_title, contactEmail: r.contact_email,
   phone: r.phone, note: r.note, status: r.status, createdAt: new Date(r.created_at).toISOString(),
+  ...(r.first_timer ? { firstTimer: true } : {}), ...(r.claims != null ? { claims: Number(r.claims), redeemed: Number(r.redeemed ?? 0) } : {}),
 });
 
 /** Places anyone can claim: real listings that nobody manages yet. */
@@ -179,12 +180,13 @@ export async function adminReviewClaim(adminId: string, claimId: string, approve
 
 // ---------- deals ----------
 
-export interface Deal { id: string; activityId: string; title: string; detail: string; url?: string; endsOn?: string; status: "published" | "hidden"; createdAt: string }
+export interface Deal { id: string; activityId: string; title: string; detail: string; url?: string; endsOn?: string; status: "published" | "hidden"; createdAt: string; firstTimer?: boolean; claims?: number; redeemed?: number }
 const toDeal = (r: Record<string, any>): Deal => ({
   id: r.id, activityId: r.activity_id, title: r.title, detail: r.detail, url: r.url ?? undefined, endsOn: dateOnly(r.ends_on), status: r.status, createdAt: new Date(r.created_at).toISOString(),
+  ...(r.first_timer ? { firstTimer: true } : {}), ...(r.claims != null ? { claims: Number(r.claims), redeemed: Number(r.redeemed ?? 0) } : {}),
 });
 
-export async function addDeal(userId: string, activityId: string, input: { title?: string; detail?: string; url?: string; endsOn?: string }): Promise<Deal> {
+export async function addDeal(userId: string, activityId: string, input: { title?: string; detail?: string; url?: string; endsOn?: string; firstTimer?: boolean }): Promise<Deal> {
   const title = text(input.title, 80);
   if (!title) throw new AppError(400, "Name the deal, e.g. 2-for-1 beginner class on Tuesdays.");
   const endsOn = typeof input.endsOn === "string" && DATE.test(input.endsOn) ? input.endsOn : null;
@@ -193,10 +195,20 @@ export async function addDeal(userId: string, activityId: string, input: { title
     if (!(await ownsListing(d, userId, activityId))) throw new AppError(403, "You can only post deals for listings you manage.");
     const [{ n }] = await d.query("select count(*)::int as n from business_deals where activity_id = $1 and status = 'published' and (ends_on is null or ends_on >= current_date)", [activityId]);
     if (n >= 5) throw new AppError(400, "You can have up to 5 live deals per listing. End one first.");
+    const id = newId("deal");
     const [r] = await d.query(
       "insert into business_deals (id, activity_id, user_id, title, detail, url, ends_on, status, created_at) values ($1,$2,$3,$4,$5,$6,$7,'published',$8) returning *",
-      [newId("deal"), activityId, userId, title, text(input.detail, 400), https(input.url), endsOn, now()],
+      [id, activityId, userId, title, text(input.detail, 400), https(input.url), endsOn, now()],
     );
+    // First-timer offers (claim codes) need migration 026; before it, the deal is simply a normal deal.
+    if (input.firstTimer) {
+      try {
+        const [f] = await d.query("update business_deals set first_timer = true where id = $1 returning *", [id]);
+        if (f) return toDeal(f);
+      } catch (e) {
+        if (!missingTable(e) && !/column/i.test(String((e as Error).message))) throw e;
+      }
+    }
     return toDeal(r);
   });
 }
@@ -228,6 +240,15 @@ export async function listingDeals(userId: string, activityId: string): Promise<
   const d = await db();
   if (!(await ownsListing(d, userId, activityId))) throw new AppError(404, "Listing not found.");
   try {
+    try {
+      return (await d.query(
+        `select b.*, (select count(*) from offer_claims c where c.deal_id = b.id) claims, (select count(*) from offer_claims c where c.deal_id = b.id and c.redeemed_at is not null) redeemed
+           from business_deals b where b.activity_id = $1 order by b.created_at desc limit 30`,
+        [activityId],
+      )).map(toDeal);
+    } catch (e) {
+      if (!missingTable(e)) throw e;
+    }
     return (await d.query("select * from business_deals where activity_id = $1 order by created_at desc limit 30", [activityId])).map(toDeal);
   } catch (e) {
     if (missingTable(e)) return [];

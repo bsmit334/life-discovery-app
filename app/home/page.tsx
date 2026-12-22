@@ -21,6 +21,7 @@ import { listEvents, todayInLondon, type CityEventView } from "@/lib/cityEvents"
 import { dateLabel, weekendRange } from "@/components/events/format";
 import { eventPhoto } from "@/lib/eventPhoto";
 import { withFeatured } from "@/lib/placements";
+import { withPicks } from "@/lib/picks";
 import StoriesBar from "@/components/StoriesBar";
 import FriendMatches from "@/components/FriendMatches";
 import { storyRings } from "@/lib/stories";
@@ -60,8 +61,8 @@ export default async function Home() {
     ? feed.filter((r) => r.activity.id !== triedActivity.id && !onBoard.has(r.activity.id) && r !== weekly && (r.activity.category === triedActivity.category || r.activity.tags.some((t) => triedActivity.tags.includes(t)))).slice(0, 8)
     : [];
   const used = new Set([...heroes, ...tonight, ...weekend, ...next, weekly].map((r) => r?.activity.id));
-  // Paid "Featured" cards (about 1 in 10, interest-matched) join the main grid only when switched on.
-  const rest = await withFeatured(feed.filter((r) => !used.has(r.activity.id)), u.id, "home", city);
+  // Free "Lively Pick" cards, then paid "Sponsored" cards (about 1 in 10, interest-matched), each only when switched on.
+  const rest = await withFeatured(await withPicks(feed.filter((r) => !used.has(r.activity.id)), u.id, city), u.id, "home", city);
   const plans = await Promise.all(board.filter((b) => b.state === "planning" || b.state === "want_to_try").slice(0, 8).map(async (b) => ({ ...b, activity: b.activityId ? await getActivity(b.activityId, u.id) : null })));
   const tried = (await listReflections(u.id)).length;
   // Real dated events for this weekend, from What's on.

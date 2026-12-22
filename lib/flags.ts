@@ -4,8 +4,11 @@ import { db, now } from "./db";
 import { AppError, missingTable } from "./errors";
 
 export const FLAGS = {
-  featured_placements: "Featured placements (labelled Featured cards in Home, Explore and Reels)",
+  featured_placements: "Featured placements (cards labelled Sponsored in Home, Explore and Reels)",
   business_pro: "Business Pro plan (paid tier on the business dashboard)",
+  lively_picks: "Lively Picks (free cards Lively chooses, mixed into Home and Explore)",
+  first_timer_offers: "First-timer offers (claim codes, billed per claim)",
+  business_promote: "Promote page (businesses buy Sponsored spots, Pro and event boosts)",
 } as const;
 export type FlagKey = keyof typeof FLAGS;
 
