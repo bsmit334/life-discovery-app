@@ -3,7 +3,7 @@
 // with cut-out words. Pieces flow through hand-made "spreads", so it always looks designed.
 import type { CSSProperties, ReactNode } from "react";
 import type { BoardCard, OverlapLevel, ShapeId } from "@/lib/boardTheme";
-import { CardFace, type Piece } from "./Looks";
+import { CardFace, SHAPE_CLIP, type Piece } from "./Looks";
 import { TileMedia, daysUntil, photoOf, type Item } from "./media";
 
 type Label = "cut" | "ransom" | "strip";
@@ -65,7 +65,7 @@ const RECUT: Record<"layered" | "shapes" | "torn", Partial<Record<ShapeId, Shape
   shapes: { rect: "arch", round: "blob", torn: "circle", polaroid: "pill", stamp: "burst" },
   torn: { rect: "torn", round: "torn", circle: "torn", arch: "torn", pill: "torn", blob: "torn", burst: "stamp" },
 };
-const SQUARE: ShapeId[] = ["circle", "burst", "blob"];
+const SQUARE: ShapeId[] = ["circle", "burst", "blob", "star", "heart"];
 const BACKS = ["var(--b-accent)", "#f1b5a0", "#9ec5e8", "var(--b-ink)", "#f4d35e"];
 
 const HAND = '"Segoe Print", "Bradley Hand", "Chalkboard SE", "Marker Felt", "Comic Sans MS", cursive';
@@ -109,7 +109,7 @@ function Ransom({ text, style }: { text: string; style: CSSProperties }) {
 }
 
 function Shape({ shape, id, children, back }: { shape: ShapeId; id: string; children: ReactNode; back?: string }) {
-  const clip: CSSProperties = shape === "torn" ? { clipPath: tornPath(id) } : shape === "burst" ? { clipPath: BURST } : {};
+  const clip: CSSProperties = shape === "torn" ? { clipPath: tornPath(id) } : shape === "burst" ? { clipPath: BURST } : SHAPE_CLIP[shape] ?? {};
   return (
     <>
       {back && <span className={`cl-back sh-${shape}`} style={{ ...clip, background: back }} />}
@@ -141,7 +141,7 @@ function inCorner(r: Rect, c: Corner, w: number, h: number, inset: [number, numb
 }
 /** How far in from a corner text sits, so it stays on the photo in round shapes. */
 function insetFor(shape: ShapeId, c: Corner, r: Rect): [number, number] {
-  const round = shape === "circle" || shape === "burst" || shape === "blob" || (shape === "arch" && c[0] === "t");
+  const round = shape === "circle" || shape === "burst" || shape === "blob" || shape === "star" || shape === "heart" || (shape === "arch" && c[0] === "t");
   if (round) return [r.w * 0.17, r.h * 0.17];
   if (shape === "pill") return r.w > r.h ? [r.h * 0.35, 2.4] : [2.4, r.w * 0.35];
   if (shape === "polaroid" || shape === "torn" || shape === "stamp") return [4, 4];
@@ -193,7 +193,7 @@ export function CollageLayout({ layout, pieces, photos, shapes, overlap, onOpen,
   // Room left for tilts, so text is clear of a neighbour even when both are rotated.
   const pad = overlap === 0 ? 1.2 : overlap === 2 ? 3.2 : 2;
   const noPhotoOf = (p: Piece) => p.kind === "item" && !photoOf(p.item, photos) && p.item.cover?.kind !== "video";
-  const isWords = (p: Piece) => (p.kind === "card" && p.card.kind !== "photo") || noPhotoOf(p);
+  const isWords = (p: Piece) => (p.kind === "card" && p.card.kind !== "photo" && !(p.card.kind === "shape" && !p.card.text)) || noPhotoOf(p);
   return (
     <div className={`cl-board cl-${layout} ov-${overlap}`}>
       {spreads.map((group, si) => {
@@ -223,7 +223,8 @@ export function CollageLayout({ layout, pieces, photos, shapes, overlap, onOpen,
           const card = p.kind === "card" ? p.card : null;
           const noPhoto = noPhotoOf(p);
           let shape: ShapeId = (item && shapes[item.id]) || (RECUT[layout][s.shape] ?? s.shape);
-          if (card && card.kind !== "photo") shape = "rect";
+          if (card && card.kind === "shape") shape = card.shape ?? "circle";
+          else if (card && card.kind !== "photo") shape = "rect";
           if (noPhoto && shape !== "circle" && shape !== "burst" && shape !== "blob") shape = layout === "torn" ? "torn" : "round";
           let { x, y, w, h } = s;
           const dw = w * grow, dh = h * grow;
@@ -296,7 +297,7 @@ export function CollageLayout({ layout, pieces, photos, shapes, overlap, onOpen,
                 return (
                   <button key={p.id} className={`cl-slot cl-card ${card.kind === "photo" ? "" : "cl-words"}`} style={style} onClick={() => onCard(card)} aria-label={card.text || "Your photo"}>
                     {card.kind === "photo" ? <Shape shape={e.shape} id={p.id}><CardFace card={card} /></Shape> : <CardFace card={card} />}
-                    {tape}
+                    {card.kind !== "shape" && tape}
                   </button>
                 );
               }

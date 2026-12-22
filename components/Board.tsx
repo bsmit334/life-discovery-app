@@ -14,7 +14,7 @@ import { TileMedia, photoOf, themeLabel, openHref, fmtDate, countdown, daysUntil
 import type { JourneyPhoto } from "@/lib/journey";
 import { BOARD_STATES, BOARD_STATE_LABELS, CATEGORY_LABELS, type BoardItem, type BoardState, type Reflection } from "@/lib/types";
 import {
-  BOARD_FONTS, BOARD_LAYOUTS, BOARD_SHAPES, OVERLAP_LEVELS, isCollageLayout, type ShapeId, type OverlapLevel, BOARD_LOOKS, BOARD_THEMES, REELS_KEY, SECTION_PRESETS, TILE_SIZES, sectionKey, TILE_SIZE_LABELS, arrange, weave, autoSize, cleanStyle, isDark,
+  BOARD_FONTS, BOARD_LAYOUTS, MAX_SECTION_DEPTH, BOARD_SHAPES, OVERLAP_LEVELS, isCollageLayout, type ShapeId, type OverlapLevel, BOARD_LOOKS, BOARD_THEMES, REELS_KEY, SECTION_PRESETS, TILE_SIZES, sectionKey, TILE_SIZE_LABELS, arrange, weave, autoSize, cleanStyle, isDark,
   type BoardCard, type BoardFontId, type BoardLayoutId, type BoardLookId, type BoardSection, type BoardStyle, type BoardThemeId, type TileSize,
 } from "@/lib/boardTheme";
 
@@ -29,6 +29,7 @@ export interface OtherBoard {
   /** "editor" when a friend invited you to edit their board. */
   role?: "owner" | "editor"; owner?: BoardPerson; editors?: BoardPerson[];
 }
+const SECTION_BG = ["#fbf5e5", "#ffffff", "#f3ede2", "#e7eedf", "#eef4dc", "#fde8e1", "#e3eefa", "#f1ecfa", "#164a3a", "#2b2724", "#121212", "#3b2f5a"];
 const VIS_LABEL: Record<OtherBoard["visibility"], string> = { private: "Only you", friends: "Friends can see this", public: "Anyone on Lively can see this" };
 type Picking = { kind: "item"; item: Item } | { kind: "cover" } | { kind: "draft" } | { kind: "bg" } | { kind: "section" } | null;
 
@@ -111,7 +112,7 @@ export default function Board({
   const [state, setState] = useState<BoardState | "all">("all");
   const [collection, setCollection] = useState<string | null>(null);
   const [sectionModal, setSectionModal] = useState<"new" | "edit" | null>(null);
-  const [newSec, setNewSec] = useState<{ name: string; key: string; theme: BoardThemeId | null; layout: BoardLayoutId | null; moveId?: string }>({ name: "", key: "", theme: null, layout: null });
+  const [newSec, setNewSec] = useState<{ name: string; key: string; theme: BoardThemeId | null; layout: BoardLayoutId | null; moveId?: string; parent: string | null }>({ name: "", key: "", theme: null, layout: null, parent: null });
   const [filling, setFilling] = useState(false);
   const topRef = useRef<HTMLDivElement>(null);
   // Opening a section swaps the cover at the top, so bring it into view.
@@ -158,14 +159,30 @@ export default function Board({
   const tagline = style.tagline || "Everything I want to try, plan and remember.";
   const triedAt = (i: Item) => reflections.find((r) => r.boardItemId === i.id)?.createdAt ?? i.updatedAt;
 
-  const scoped = collection ? items.filter((i) => (collection === REELS_KEY ? !!i.cover : i.theme === collection)) : items;
+  // ---------- sections ----------
+  const secConf = (k: string | null): BoardSection | undefined => (k ? style.sections.find((x) => x.key === k) : undefined);
+  const secLabel = (k: string) => (k === REELS_KEY ? "Saved reels" : secConf(k)?.name ?? themeLabel(k));
+  /** Subsections sit inside sections, like folders. */
+  const childrenOf = (k: string) => style.sections.filter((x) => x.parent === k).map((x) => x.key);
+  const familyOf = (k: string): Set<string> => {
+    const out = new Set([k]);
+    const walk = (x: string) => { for (const c of childrenOf(x)) if (!out.has(c)) { out.add(c); walk(c); } };
+    walk(k);
+    return out;
+  };
+  const pathOf = (k: string): string[] => {
+    const out: string[] = [];
+    let p: string | null | undefined = k;
+    while (p && out.length < 4) { out.unshift(p); p = secConf(p)?.parent; }
+    return out;
+  };
+  const pathLabel = (k: string) => pathOf(k).map(secLabel).join(" / ");
+  const scopeKeys = collection && collection !== REELS_KEY ? familyOf(collection) : null;
+  const scoped = collection ? items.filter((i) => (collection === REELS_KEY ? !!i.cover : scopeKeys!.has(i.theme))) : items;
   const counts = Object.fromEntries(BOARD_STATES.map((s) => [s, scoped.filter((i) => i.state === s).length])) as Record<BoardState, number>;
   const triedCount = counts.tried + counts.ongoing;
   const pct = scoped.length ? Math.round((triedCount / scoped.length) * 100) : 0;
 
-  // ---------- sections ----------
-  const secConf = (k: string | null): BoardSection | undefined => (k ? style.sections.find((x) => x.key === k) : undefined);
-  const secLabel = (k: string) => (k === REELS_KEY ? "Saved reels" : secConf(k)?.name ?? themeLabel(k));
   const keyFor = (label: string) => {
     const v = label.trim();
     if (!v) return "my ideas";
@@ -183,13 +200,29 @@ export default function Board({
     const rest = [...m.keys()].filter((k) => !mine.includes(k)).sort((a, b) => m.get(b)!.length - m.get(a)!.length);
     return [...mine, ...rest].map((k) => [k, m.get(k)!] as [string, Item[]]);
   }, [ordered, style.sections]);
-  const inSection = (i: Item) => !collection || (collection === REELS_KEY ? !!i.cover : i.theme === collection);
+  const inSection = (i: Item) => !collection || (collection === REELS_KEY ? !!i.cover : scopeKeys!.has(i.theme));
+  const countIn = (k: string) => { const f = familyOf(k); return ordered.filter((i) => f.has(i.theme)); };
+  const topSections = sections.filter(([k]) => !secConf(k)?.parent);
   const sec = secConf(collection);
   const scopeItems = ordered.filter(inSection);
   // A section can have its own look; otherwise it follows the board.
   const view: BoardStyle = collection === REELS_KEY
     ? { ...style, layout: "reels" }
-    : sec ? { ...style, theme: sec.theme ?? style.theme, layout: sec.layout ?? style.layout, ...(sec.theme ? { bgColor: null, bgPhoto: null } : {}) } : style;
+    : sec ? (() => {
+      // The nearest section (this one, then the ones it sits in) that set each part of the look.
+      const chain = pathOf(sec.key).reverse().map((k) => secConf(k)).filter((x): x is BoardSection => !!x);
+      const pick = <K extends keyof BoardSection>(key: K) => chain.find((x) => x[key] != null)?.[key];
+      const theme = pick("theme") as BoardThemeId | undefined;
+      const bg = pick("bgColor") as string | undefined;
+      return {
+        ...style,
+        theme: theme ?? style.theme,
+        layout: (pick("layout") as BoardLayoutId | undefined) ?? style.layout,
+        font: (pick("font") as BoardStyle["font"] | undefined) ?? style.font,
+        overlap: (pick("overlap") as BoardStyle["overlap"] | undefined) ?? style.overlap,
+        ...(theme || bg ? { bgColor: bg ?? null, bgPhoto: null } : {}),
+      };
+    })() : style;
   // Freeform spots are kept per section, so each section can be arranged on its own.
   const scope = collection ? collection.replace(/[^A-Za-z0-9_-]/g, "-").slice(0, 64) : null;
   const scopedFree = Object.fromEntries(Object.entries(style.free)
@@ -199,8 +232,8 @@ export default function Board({
     const others = Object.fromEntries(Object.entries(style.free).filter(([k]) => (scope ? !k.startsWith(`${scope}.`) : k.includes("."))));
     saveStyle({ free: { ...others, ...Object.fromEntries(Object.entries(next).map(([k, v]) => [scope ? `${scope}.${k}` : k, v])) } });
   }
-  function openNewSection(moveId?: string) {
-    setNewSec({ name: "", key: "", theme: null, layout: null, moveId });
+  function openNewSection(moveId?: string, asChild = false) {
+    setNewSec({ name: "", key: "", theme: null, layout: null, moveId, parent: asChild && collection && collection !== REELS_KEY ? collection : null });
     setSectionModal("new");
   }
   async function createSection() {
@@ -208,7 +241,7 @@ export default function Board({
     if (!name) return;
     const key = newSec.key || keyFor(name);
     const rest = style.sections.filter((x) => x.key !== key);
-    saveStyle({ sections: [...rest, { key, name, theme: newSec.theme, layout: newSec.layout, cover: null }] });
+    saveStyle({ sections: [...rest, { key, name, theme: newSec.theme, layout: newSec.layout, cover: null, parent: newSec.parent }] });
     if (newSec.moveId) await patch(newSec.moveId, { theme: key });
     setSectionModal(null);
     setEditing(null);
@@ -225,15 +258,17 @@ export default function Board({
   async function removeSection() {
     if (!collection || collection === REELS_KEY) return;
     const key = collection;
-    saveStyle({ sections: style.sections.filter((x) => x.key !== key) });
-    for (const i of items.filter((x) => x.theme === key)) await patch(i.id, { theme: "my ideas" });
+    // Its subsections and saves move up to the section it sat in.
+    const up = secConf(key)?.parent ?? null;
+    saveStyle({ sections: style.sections.filter((x) => x.key !== key).map((x) => (x.parent === key ? { ...x, parent: up } : x)) });
+    for (const i of items.filter((x) => x.theme === key)) await patch(i.id, { theme: up ?? "my ideas" });
     setSectionModal(null);
-    setCollection(null);
+    setCollection(up);
   }
 
   const shown = ordered.filter((i) => (state === "all" || i.state === state) && inSection(i));
   // Your own words and photos sit among your saves. In a section, only the ones you put there.
-  const scopedCards = state === "all" && collection !== REELS_KEY ? style.cards.filter((c) => !collection || c.section === collection) : [];
+  const scopedCards = state === "all" && collection !== REELS_KEY ? style.cards.filter((c) => !collection || (!!c.section && scopeKeys!.has(c.section))) : [];
   const pieces: Piece[] = weave<Piece>(
     shown.map((i): Piece => ({ kind: "item", id: i.id, item: i })),
     scopedCards.map((c): Piece => ({ kind: "card", id: c.id, card: c })),
@@ -293,7 +328,7 @@ export default function Board({
                     {(Object.keys(BOARD_SHAPES) as ShapeId[]).map((k) => (
                       <button key={k} className={style.shapes?.[editing.id] === k ? "on" : ""} aria-pressed={style.shapes?.[editing.id] === k}
                         onClick={() => saveStyle({ shapes: { ...(style.shapes ?? {}), [editing.id]: k } })}>
-                        <span className={`sp-ico sh-${k}`} style={k === "torn" ? { clipPath: "polygon(0 8%,25% 0,50% 6%,75% 0,100% 6%,94% 50%,100% 94%,75% 100%,50% 94%,25% 100%,0 94%,6% 50%)" } : k === "burst" ? { clipPath: "polygon(50% 0,61% 18%,80% 10%,79% 31%,100% 35%,86% 50%,100% 65%,79% 69%,80% 90%,61% 82%,50% 100%,39% 82%,20% 90%,21% 69%,0 65%,14% 50%,0 35%,21% 31%,20% 10%,39% 18%)" } : undefined} />
+                        <span className={`sp-ico sh-${k}`} />
                         {BOARD_SHAPES[k]}
                       </button>
                     ))}
@@ -439,7 +474,7 @@ export default function Board({
   const { vars, dark } = boardVars(view);
 
   return (
-    <div className={`lboard theme-${view.theme} font-${style.font} ${dark ? "dark" : ""} ${view.bgColor || view.bgPhoto ? "custom-bg" : ""}`} style={vars} ref={topRef}>
+    <div className={`lboard theme-${view.theme} font-${view.font} ${dark ? "dark" : ""} ${view.bgColor || view.bgPhoto ? "custom-bg" : ""}`} style={vars} ref={topRef}>
       {/* ---------- hero ---------- */}
       <section className={`bhero ${items.length === 0 ? "compact" : ""} ${collection ? "section-hero" : ""}`}>
         <div className="bhero-art">
@@ -474,7 +509,10 @@ export default function Board({
               {personalVisibility === "private" ? "Private to you" : personalVisibility === "friends" ? "Friends can see this" : "Anyone on Lively can see this"}
             </span>
           )}
-          {collection && <button className="bhero-back" onClick={() => { setCollection(null); setArranging(false); }}><Icon name="back" size={14} /> {title}</button>}
+          {collection && (() => {
+            const up = collection !== REELS_KEY ? secConf(collection)?.parent ?? null : null;
+            return <button className="bhero-back" onClick={() => { setCollection(up); setArranging(false); }}><Icon name="back" size={14} /> {up ? pathLabel(up) : title}</button>;
+          })()}
           <h1>{collection ? secLabel(collection) : title}</h1>
           <p>{collection ? (collection === REELS_KEY ? "Everything you saved from Reels and posts." : "One part of your life, on its own board.") : tagline}</p>
           <div className="bhero-stats">
@@ -502,7 +540,7 @@ export default function Board({
                 <button className="btn glass" onClick={() => setCustomizing(true)}><Icon name="brush" size={16} /> Customize</button>
               </>
             ) : null}
-            {collection !== REELS_KEY && <button className="btn glass" onClick={() => setComposing("new")}><Icon name="spark" size={16} /> Words and photos</button>}
+            {collection !== REELS_KEY && <button className="btn glass" onClick={() => setComposing("new")}><Icon name="spark" size={16} /> Words, photos, shapes</button>}
             {tab === "board" && scoped.length > 1 && view.layout !== "reels" && (
               <button className={`btn glass ${arranging ? "on" : ""}`} onClick={() => setArranging(!arranging)}><Icon name="move" size={16} /> {arranging ? "Done" : "Arrange"}</button>
             )}
@@ -568,14 +606,16 @@ export default function Board({
                   <div className={`coll-cover n${Math.min(3, ordered.length) || 1}`}>{ordered.slice(0, 3).map((i) => <TileMedia key={i.id} i={i} photos={style.photos} />)}</div>
                   <b>Everything</b><span>{items.length} saved</span>
                 </button>
-                {sections.map(([t, xs]) => {
+                {topSections.map(([t]) => {
+                  const xs = countIn(t);
                   const conf = secConf(t);
+                  const subs = childrenOf(t).length;
                   return (
-                    <button key={t} className={`coll ${collection === t ? "on" : ""}`} onClick={() => { setCollection(collection === t ? null : t); setState("all"); }}>
+                    <button key={t} className={`coll ${collection && pathOf(collection)[0] === t ? "on" : ""}`} onClick={() => { setCollection(collection === t ? null : t); setState("all"); }}>
                       <div className={`coll-cover n${conf?.cover ? 1 : Math.min(3, xs.length) || 1} ${xs.length || conf?.cover ? "" : "empty"}`}>
                         {conf?.cover ? <img className="tm" src={conf.cover} alt="" referrerPolicy="no-referrer" /> : xs.length ? xs.slice(0, 3).map((i) => <TileMedia key={i.id} i={i} photos={style.photos} />) : <span className="coll-empty"><Icon name="plus" size={18} /></span>}
                       </div>
-                      <b>{secLabel(t)}</b><span>{xs.length} saved{xs.some((x) => done(x.state)) ? ` · ${xs.filter((x) => done(x.state)).length} tried` : ""}</span>
+                      <b>{secLabel(t)}</b><span>{subs ? `${subs} ${subs === 1 ? "folder" : "folders"} · ` : ""}{xs.length} saved</span>
                     </button>
                   );
                 })}
@@ -589,6 +629,37 @@ export default function Board({
                   <div className="coll-cover empty"><span className="coll-empty"><Icon name="plus" size={22} /></span></div>
                   <b>New section</b><span>Career, Food, Travel, Gym...</span>
                 </button>
+              </div>
+            </section>
+          )}
+
+          {collection && collection !== REELS_KEY && !arranging && (pathOf(collection).length < MAX_SECTION_DEPTH || childrenOf(collection).length > 0) && (
+            <section className="sub-folders">
+              <div className="row between" style={{ flexWrap: "nowrap" }}>
+                <h2 className="bh2">{pathOf(collection).length > 1 ? <span className="crumb">{pathLabel(collection)}</span> : <>Inside {secLabel(collection)}</>}</h2>
+                {pathOf(collection).length < MAX_SECTION_DEPTH && <button className="chip" onClick={() => openNewSection(undefined, true)}><Icon name="plus" size={12} /> New folder</button>}
+              </div>
+              <div className="folders">
+                {childrenOf(collection).map((k) => {
+                  const xs = countIn(k);
+                  const conf = secConf(k);
+                  const look = conf?.theme ? themeVars(conf.theme) : undefined;
+                  return (
+                    <button key={k} className="folder" style={look} onClick={() => { setCollection(k); setState("all"); }}>
+                      <span className="folder-tab" />
+                      <span className="folder-body">
+                        <span className="folder-peek">{conf?.cover ? <img src={conf.cover} alt="" referrerPolicy="no-referrer" /> : xs.slice(0, 3).map((i) => <TileMedia key={i.id} i={i} photos={style.photos} />)}</span>
+                        <b>{secLabel(k)}</b><span>{xs.length} saved{childrenOf(k).length ? ` · ${childrenOf(k).length} inside` : ""}</span>
+                      </span>
+                    </button>
+                  );
+                })}
+                {pathOf(collection).length < MAX_SECTION_DEPTH && (
+                  <button className="folder add" onClick={() => openNewSection(undefined, true)}>
+                    <span className="folder-tab" />
+                    <span className="folder-body"><span className="coll-empty"><Icon name="plus" size={20} /></span><b>New folder</b><span>e.g. {secLabel(collection) === "Travel" ? "Europe, Road trips" : "Ideas, This month"}</span></span>
+                  </button>
+                )}
               </div>
             </section>
           )}
@@ -918,7 +989,7 @@ export default function Board({
               {collageLayout && shapePicker(editing)}
               <div className="field"><label>Section</label>
                 <select value={editing.theme} onChange={(e) => (e.target.value === "__new" ? openNewSection(editing.id) : patch(editing.id, { theme: e.target.value }))}>
-                  {[...new Set([...sections.map(([k]) => k), editing.theme])].map((k) => <option key={k} value={k}>{secLabel(k)}</option>)}
+                  {[...new Set([...sections.map(([k]) => k), editing.theme])].sort((a, b) => pathLabel(a).localeCompare(pathLabel(b))).map((k) => <option key={k} value={k}>{pathLabel(k)}</option>)}
                   <option value="__new">+ New section…</option>
                 </select>
               </div>
@@ -973,11 +1044,11 @@ export default function Board({
         <div className="modal-back" onClick={() => setSectionModal(null)}>
           <div className="modal stack customize" onClick={(e) => e.stopPropagation()}>
             <div className="row between" style={{ flexWrap: "nowrap" }}>
-              <h2 style={{ margin: 0 }}>New section</h2>
+              <h2 style={{ margin: 0 }}>{newSec.parent ? `New folder in ${secLabel(newSec.parent)}` : "New section"}</h2>
               <button className="icon-btn" aria-label="Close" onClick={() => setSectionModal(null)}><Icon name="x" size={18} /></button>
             </div>
-            <p className="muted small" style={{ margin: 0 }}>Give a part of your life its own board. Ready-made sections fill up with what you've already saved there.</p>
-            <div className="sec-presets">
+            <p className="muted small" style={{ margin: 0 }}>{newSec.parent ? "A folder inside this section, with its own look. Its saves also show in the section it sits in." : "Give a part of your life its own board. Ready-made sections fill up with what you've already saved there."}</p>
+            <div className="sec-presets" hidden={!!newSec.parent}>
               {SECTION_PRESETS.filter((x) => !style.sections.some((y) => y.key === x.key)).map((x) => {
                 const n = items.filter((i) => i.theme === x.key).length;
                 return (
@@ -987,7 +1058,7 @@ export default function Board({
                 );
               })}
             </div>
-            <div className="field"><label>Or name your own</label>
+            <div className="field"><label>{newSec.parent ? "Name" : "Or name your own"}</label>
               <input value={newSec.name} maxLength={40} placeholder="e.g. Summer 2027, Date ideas, Get strong" onChange={(e) => setNewSec({ ...newSec, name: e.target.value, key: SECTION_PRESETS.find((x) => x.name === e.target.value)?.key ?? "" })} />
             </div>
             <div className="field">
@@ -1006,7 +1077,7 @@ export default function Board({
                 {(Object.keys(BOARD_LAYOUTS) as BoardLayoutId[]).map((l) => <button key={l} className={`pill ${newSec.layout === l ? "on" : ""}`} onClick={() => setNewSec({ ...newSec, layout: l })}>{BOARD_LAYOUTS[l].label}</button>)}
               </div>
             </div>
-            <button className="btn primary block" disabled={!newSec.name.trim()} onClick={createSection}>Create section</button>
+            <button className="btn primary block" disabled={!newSec.name.trim()} onClick={createSection}>{newSec.parent ? "Create folder" : "Create section"}</button>
           </div>
         </div>
       )}
@@ -1016,7 +1087,7 @@ export default function Board({
         <div className="modal-back" onClick={() => setSectionModal(null)}>
           <div className="modal stack customize" onClick={(e) => e.stopPropagation()}>
             <div className="row between" style={{ flexWrap: "nowrap" }}>
-              <h2 style={{ margin: 0 }}>Design {secLabel(collection)}</h2>
+              <h2 style={{ margin: 0 }}>Design {pathLabel(collection)}</h2>
               <button className="icon-btn" aria-label="Close" onClick={() => setSectionModal(null)}><Icon name="x" size={18} /></button>
             </div>
             <div className="field"><label>Name</label><input defaultValue={secLabel(collection)} maxLength={40} onBlur={(e) => e.target.value.trim() && updateSection({ name: e.target.value.trim() })} /></div>
@@ -1047,10 +1118,50 @@ export default function Board({
                 ))}
               </div>
             </div>
+            {isCollageLayout(view.layout) && (
+              <div className="field">
+                <label>How much it piles up</label>
+                <div className="pills">
+                  <button className={`pill ${sec?.overlap == null ? "on" : ""}`} onClick={() => updateSection({ overlap: null })}>Same as board</button>
+                  {([0, 1, 2] as OverlapLevel[]).map((v) => (
+                    <button key={v} className={`pill ${sec?.overlap === v ? "on" : ""}`} onClick={() => updateSection({ overlap: v })}>{OVERLAP_LEVELS[v]}</button>
+                  ))}
+                </div>
+              </div>
+            )}
+            <div className="field">
+              <label>Title font</label>
+              <div className="pills">
+                <button className={`pill ${!sec?.font ? "on" : ""}`} onClick={() => updateSection({ font: null })}>Same as board</button>
+                {(Object.keys(BOARD_FONTS) as BoardFontId[]).map((f) => (
+                  <button key={f} className={`pill ${sec?.font === f ? "on" : ""}`} style={{ fontFamily: BOARD_FONTS[f].family }} onClick={() => updateSection({ font: f })}>{BOARD_FONTS[f].label}</button>
+                ))}
+              </div>
+            </div>
+            <div className="field">
+              <label>Background colour</label>
+              <div className="row" style={{ gap: 10, flexWrap: "wrap" }}>
+                <button className={`ccomp-color none ${!sec?.bgColor ? "on" : ""}`} onClick={() => updateSection({ bgColor: null })} aria-label="Same as the theme">
+                  <Icon name="x" size={12} />
+                </button>
+                {SECTION_BG.map((c) => (
+                  <button key={c} className={`ccomp-color ${sec?.bgColor === c ? "on" : ""}`} style={{ background: c }} onClick={() => updateSection({ bgColor: c })} aria-label={`Background ${c}`} aria-pressed={sec?.bgColor === c} />
+                ))}
+              </div>
+            </div>
+            <div className="field">
+              <label>Sits inside</label>
+              <select value={sec?.parent ?? ""} onChange={(e) => updateSection({ parent: e.target.value || null })}>
+                <option value="">The top of the board (its own section)</option>
+                {style.sections.filter((x) => !familyOf(collection).has(x.key) && pathOf(x.key).length < MAX_SECTION_DEPTH).map((x) => (
+                  <option key={x.key} value={x.key}>{pathLabel(x.key)}</option>
+                ))}
+              </select>
+            </div>
             <div className="row">
               <button className="btn primary" onClick={() => setSectionModal(null)}>Done</button>
               <button className="btn" style={{ marginLeft: "auto", color: "var(--bad)", background: "transparent" }} onClick={removeSection}>
-                Remove section{scopeItems.length ? ` (its ${scopeItems.length} saves move to My ideas)` : ""}
+                Remove {sec?.parent ? "folder" : "section"}{scopeItems.length ? ` (its saves move ${sec?.parent ? `to ${secLabel(sec.parent)}` : "to My ideas"})` : ""}
               </button>
             </div>
           </div>

@@ -172,6 +172,35 @@ describe("boards you make together", () => {
   });
 });
 
+describe("your own shapes and folders", () => {
+  it("keeps shapes you add, with an optional short word", () => {
+    const s = cleanStyle({ cards: [
+      { id: "c_shape001", kind: "shape", shape: "star", text: "2027", color: "#f4d35e" },
+      { id: "c_shape002", kind: "shape", shape: "hexagon", text: "", color: "#e86a4a" },
+      { id: "c_shape003", kind: "shape", text: "x".repeat(60) },
+    ] });
+    expect(s.cards.map((c) => [c.shape, c.text, c.color])).toEqual([["star", "2027", "#f4d35e"], ["circle", "", "#e86a4a"], ["circle", "x".repeat(24), "#efe9e1"]]);
+  });
+
+  it("nests sections as folders, without loops or going too deep", () => {
+    const s = cleanStyle({ sections: [
+      { key: "travel", name: "Travel" },
+      { key: "europe", name: "Europe", parent: "travel", font: "serif", bgColor: "#E3EEFA", overlap: 2 },
+      { key: "italy", name: "Italy", parent: "europe" },
+      { key: "rome", name: "Rome", parent: "italy" },
+      { key: "a", name: "A", parent: "b" },
+      { key: "b", name: "B", parent: "a" },
+      { key: "lost", name: "Lost", parent: "nowhere" },
+    ] });
+    const by = Object.fromEntries(s.sections.map((x) => [x.key, x]));
+    expect(by.europe).toMatchObject({ parent: "travel", font: "serif", bgColor: "#e3eefa", overlap: 2 });
+    expect(by.italy.parent).toBe("europe");
+    expect(by.rome.parent).toBeNull();
+    expect([by.a.parent, by.b.parent].filter(Boolean).length).toBeLessThan(2);
+    expect(by.lost.parent).toBeNull();
+  });
+});
+
 describe("collage layouts", () => {
   it("keeps known shapes and overlap, drops the rest", async () => {
     const { cleanStyle } = await import("@/lib/boardTheme");
