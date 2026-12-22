@@ -7,6 +7,7 @@ import type { Piece as PlanPiece } from "@/lib/boardPieces";
 import { photoSrc, type AlbumPhoto } from "@/lib/albums";
 import PlanFace from "./PlanFace";
 import { PairFace } from "./Album";
+import { fmtDate } from "@/lib/dates";
 
 export type Item = BoardItem & { activity: Activity | null; cover?: { kind: "image" | "video"; url: string; href: string } | null;
   /** On a board you share with friends: the friend who added it (their save, not yours). */
@@ -71,10 +72,7 @@ export function TileMedia({ i, photos, large, controls }: { i: Item; photos: Rec
   );
 }
 
-export function fmtDate(iso: string, opts: Intl.DateTimeFormatOptions = { month: "short", year: "numeric" }) {
-  const d = /^\d{4}-\d{2}-\d{2}$/.test(iso) ? new Date(`${iso}T12:00:00`) : new Date(iso);
-  return d.toLocaleDateString(undefined, opts);
-}
+export { fmtDate };
 
 export { daysUntil };
 

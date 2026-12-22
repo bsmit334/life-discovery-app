@@ -453,3 +453,9 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 - **24 colour combinations, plus your own** background, text, accent and paper. Every built-in one keeps text at 4.5 to 1 or better (tested). A mix that's hard to read gets a warning and a one-tap fix, not a block.
 - **Visitors see a hand-made board as arranged.** They're sent places only for what they can see, never the ids of plans or private photos. A section with nothing visible inside isn't shown.
 - No database change: it all lives in the saved look.
+
+## 42. Files never import each other in a circle (Dec 22, 2026, after an outage)
+- For about six minutes most pages returned an error. 26 files in `lib/` imported each other in a circle through `lib/db.ts` and `lib/seed.ts`.
+  Whether that works depends on which page a fresh server opens first: `/food` first broke that server until the next deploy.
+- `lib/db.ts` now loads the starter content only when it's needed, and `lib/services.ts` loads friends, messages, social and placements where it uses them.
+- **`tests/importCircles.test.ts` fails if a circle comes back** and names it. Run it before every publish: it takes two seconds.

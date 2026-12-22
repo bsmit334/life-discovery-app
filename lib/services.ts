@@ -2,7 +2,6 @@ import { everydayRank, isMainstreamEatery } from "./chains";
 // Domain operations. Every function that touches user data takes the acting
 // userId and enforces ownership here, so API routes and pages can't forget to.
 import { citySql, DEFAULT_CITY, type CityId } from "./cities";
-import { recordPlacementEvents } from "./placements";
 import crypto from "node:crypto";
 import { db, listingsVersion, newId, now, type Tx } from "./db";
 import { checkPassword, hashPassword, hashSession, MAX_PASSWORD, NO_ACCOUNT_HASH, sessionKeys, verifyPassword } from "./password";
@@ -24,12 +23,9 @@ import { BOARD_STATES, CATEGORIES } from "./types";
 
 import { AppError } from "./errors";
 import { screenProfileText } from "./moderationServer";
-import { assignUsername } from "./social";
 import { removeObject, removePrivate, removeUserFiles } from "./storage";
 import { exportPlansAndGoals } from "./plans";
 import { exportTrust } from "./trust";
-import { exportTogether } from "./friends";
-import { exportMessages } from "./messages";
 export { AppError };
 
 const SESSION_DAYS = 30;
@@ -51,7 +47,7 @@ export async function signup(input: { email: string; name: string; password: str
     if ((await tx.query("select 1 from users where email = $1", [email])).length) throw new AppError(409, "An account with that email already exists.");
     const user: User = { id: newId("usr"), email, name, passwordHash: hashPassword(input.password), role: "user", createdAt: now() };
     await insertUser(tx, user);
-    user.username = await assignUsername(tx, user.id, name);
+    user.username = await (await import("./social")).assignUsername(tx, user.id, name);
     await savePrefsRow(tx, defaultPreferences(user.id));
     return toPublic(user);
   });
@@ -225,7 +221,7 @@ export async function recordView(userId: string, activityId: string) {
 
 /** Events sent from the browser: cards shown in the feed, and taps on website/booking links. */
 export async function recordClientEvents(userId: string, events: unknown) {
-  await recordPlacementEvents(events);
+  await (await import("./placements")).recordPlacementEvents(events);
   const res = await trackFromClient(userId, events);
   const outbound = new Set(
     (Array.isArray(events) ? events : []).filter((e) => e?.type === "outbound" && typeof e.activityId === "string").map((e) => e.activityId as string),
@@ -527,8 +523,9 @@ export async function exportMyData(userId: string) {
     foodDiary: await (await import("./foodDiary")).exportDiary(userId),
     journeyPhotos: Object.values((await listJourneyPhotos(userId)).photos).flat(),
     boardPhotos: await (await import("./boardPhotos")).exportPhotos(userId),
-    ...(await exportTogether(userId)),
-    ...(await exportMessages(userId)),
+    // Loaded here because these files use this one: two files importing each other can break a server (tests/importCircles).
+    ...(await (await import("./friends")).exportTogether(userId)),
+    ...(await (await import("./messages")).exportMessages(userId)),
     ...(await (await import("./pages")).exportPages(userId)),
     ...(await (await import("./groupChats")).exportGroups(userId)),
     phoneAlerts: await (await import("./push")).exportPush(userId),
