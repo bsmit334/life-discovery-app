@@ -259,3 +259,13 @@ A business can claim its location. Once approved, its account and posts show the
 - **No ID or licence uploads.** They're easy to fake, and storing them is a privacy risk.
 - **It can be undone.** An admin can remove an official account, and a business can step down. Its deals come down with it.
 - Adding a place as a member no longer lets you post deals on it as the business.
+
+## 31. Instagram-style bars on phones (Dec 22, 2026, Brenden's request)
+- **The bottom bar floats.** A glass capsule with icons only: Home, Reels, Life Board, Explore, and your profile photo. Life Board takes
+  the middle spot where Instagram has messages, because it is the centre of the app. Signed-out visitors keep names under the icons.
+- **The top bar follows your thumb.** It slides away going down and floats back over the page going up, as round buttons: create on the
+  left, the Lively name in the middle, messages and notifications on the right. The rules are in lib/scrollBar.ts.
+- **The Lively name is a menu.** Map, Following, Friends and plans, Admin and the city picker live there, since they have no tab on phones.
+  Explore also has a Map button.
+- **A chat hides the bottom bar**, so the message box sits at the bottom of the screen. Computers keep the bar they had.
+- In CSS, write `-webkit-backdrop-filter` before `backdrop-filter`: the minifier keeps only the last one when they are the other way round.

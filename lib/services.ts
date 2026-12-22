@@ -33,7 +33,7 @@ export { AppError };
 
 const SESSION_DAYS = 30;
 
-export type PublicUser = Pick<User, "id" | "email" | "name" | "role"> & { username: string };
+export type PublicUser = Pick<User, "id" | "email" | "name" | "role"> & { username: string; avatarUrl?: string };
 const toPublic = (u: User): PublicUser => ({ id: u.id, email: u.email, name: u.name, role: u.role, username: u.username ?? "" });
 
 // ---------- auth ----------
@@ -77,7 +77,7 @@ export async function logout(token: string) {
 export async function userFromSession(token: string | undefined): Promise<PublicUser | null> {
   if (!token) return null;
   const [row] = await (await db()).query("select u.* from sessions s join users u on u.id = s.user_id where s.token = any($1::text[]) and s.expires_at > now()", [sessionKeys(token)]);
-  return row && !row.suspended_at ? toPublic(toUser(row)) : null;
+  return row && !row.suspended_at ? { ...toPublic(toUser(row)), avatarUrl: (row.avatar_url as string | null) ?? undefined } : null;
 }
 
 /** The key this login is stored under, for things tied to a device (phone alerts). */
