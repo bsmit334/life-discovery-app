@@ -451,3 +451,8 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 - **Words stay text**, so the word check still reads them. Photos, shapes and filters are painted into one picture on the phone, so there's no new table and stories look the same to everyone.
 - **Life Board albums can fill a template.** Only photos you added yourself are offered, never a friend's from a shared board, and an album photo stays private unless you share the story. "Then and now" puts them in date order and works out the time between.
 - **Photos only.** A video in a template would have to be re-made on the phone, which is slow and often fails.
+## 42. Files never import each other in a circle (Dec 22, 2026, after an outage)
+- For about six minutes most pages returned an error. 26 files in `lib/` imported each other in a circle through `lib/db.ts` and `lib/seed.ts`.
+  Whether that works depends on which page a fresh server opens first: `/food` first broke that server until the next deploy.
+- `lib/db.ts` now loads the starter content only when it's needed, and `lib/services.ts` loads friends, messages, social and placements where it uses them.
+- **`tests/importCircles.test.ts` fails if a circle comes back** and names it. Run it before every publish: it takes two seconds.

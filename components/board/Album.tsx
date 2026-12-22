@@ -7,8 +7,7 @@ import Link from "next/link";
 import Icon from "../Icon";
 import { call } from "@/lib/client";
 import { apart, photoDay, photoSrc, takenDay, type AlbumPhoto } from "@/lib/albums";
-import { cityToday } from "@/lib/dates";
-import { fmtDate } from "./media";
+import { cityToday, fmtDate } from "@/lib/dates";
 
 const full = { month: "short", day: "numeric", year: "numeric" } as const;
 export const photoDate = (p: AlbumPhoto) => fmtDate(photoDay(p), full);
