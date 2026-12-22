@@ -138,6 +138,11 @@ let cache: { at: number; map: Map<string, string>; credits: Map<string, { label:
 /** Visible website (and Wikimedia) photos by activity id (cached for a minute). */
 export async function sitePhotoMap(): Promise<Map<string, string>> {
   if (cache && Date.now() - cache.at < 60_000) return cache.map;
+  return (reading ??= readPhotoMap().finally(() => { reading = null; }));
+}
+let reading: Promise<Map<string, string>> | null = null;
+
+async function readPhotoMap(): Promise<Map<string, string>> {
   const d = await db();
   // credit columns arrive with supabase/012; before that, only website photos exist.
   const rows = await d.query("select activity_id, image, credit, credit_url from site_photos where status = 'ok' and not hidden")

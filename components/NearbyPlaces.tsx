@@ -91,7 +91,7 @@ export default function NearbyPlaces({ heading, places, gear, self, center, city
   const picked = [...main, ...supplies].find((p) => p.id === active);
   const row = (p: Shown) => (
     <li key={p.id}>
-      <Link href={`/activity/${p.id}`} className={`near-row${active === p.id ? " on" : ""}`} onMouseEnter={() => setActive(p.id)} onFocus={() => setActive(p.id)}>
+      <Link prefetch={false} href={`/activity/${p.id}`} className={`near-row${active === p.id ? " on" : ""}`} onMouseEnter={() => setActive(p.id)} onFocus={() => setActive(p.id)}>
         <span className={`near-num${p.gear ? " gear" : ""}`} aria-hidden>{p.n}</span>
         <span className="near-text">
           <b className="ellipsis">{p.title}</b>
@@ -113,7 +113,7 @@ export default function NearbyPlaces({ heading, places, gear, self, center, city
         <div className="near-map-wrap">
           <div className="near-map" ref={el} role="region" aria-label={`Map: ${heading}`} />
           {picked && (
-            <Link href={`/activity/${picked.id}`} className="near-card">
+            <Link prefetch={false} href={`/activity/${picked.id}`} className="near-card">
               <b className="ellipsis">{picked.n}. {picked.title}</b>
               <span className="muted small ellipsis">{picked.sub}</span>
             </Link>

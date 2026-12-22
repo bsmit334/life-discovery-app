@@ -218,7 +218,7 @@ export default function Reels({ items: first, tab, filters, city, friends, board
                 {it.kind === "post" ? (
                   <>
                     <div className="row" style={{ flexWrap: "nowrap" }}>
-                      <Link href={`/u/${it.post.author.username}`} className="row" style={{ flexWrap: "nowrap", gap: 10 }} onClick={() => featuredClick(it.post)}>
+                      <Link prefetch={false} href={`/u/${it.post.author.username}`} className="row" style={{ flexWrap: "nowrap", gap: 10 }} onClick={() => featuredClick(it.post)}>
                         <Avatar p={it.post.author} size={34} ring />
                         <b>{it.post.author.username}</b>
                       </Link>
@@ -229,9 +229,9 @@ export default function Reels({ items: first, tab, filters, city, friends, board
                   </>
                 ) : (
                   <div className="row" style={{ flexWrap: "nowrap", gap: 10 }}>
-                    <Link href={`/u/${it.user.username}`} aria-label={`${it.user.username}'s profile`}><Avatar p={it.user} size={34} ring /></Link>
+                    <Link prefetch={false} href={`/u/${it.user.username}`} aria-label={`${it.user.username}'s profile`}><Avatar p={it.user} size={34} ring /></Link>
                     <span className="pick-who">
-                      <Link href={`/u/${it.user.username}`}><b>{it.user.username}</b></Link>
+                      <Link prefetch={false} href={`/u/${it.user.username}`}><b>{it.user.username}</b></Link>
                       {it.also.length === 0 ? ` ${it.line}` : ` and ${it.also.length === 1 ? it.also[0] : `${it.also.length} other friends`} ${it.kind === "going" ? "are going" : "picked this too"}`}
                     </span>
                   </div>

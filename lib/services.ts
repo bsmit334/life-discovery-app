@@ -4,7 +4,7 @@ import { everydayRank, isMainstreamEatery } from "./chains";
 import { citySql, DEFAULT_CITY, type CityId } from "./cities";
 import { recordPlacementEvents } from "./placements";
 import crypto from "node:crypto";
-import { db, newId, now, type Tx } from "./db";
+import { db, listingsVersion, newId, now, type Tx } from "./db";
 import { checkPassword, hashPassword, hashSession, MAX_PASSWORD, NO_ACCOUNT_HASH, sessionKeys, verifyPassword } from "./password";
 import { buildFeed, defaultPreferences, learnFromFeedback, learnFromReflection, learnFromSignal, type Signal } from "./recommend";
 import { sitePhotoMap, withSitePhoto } from "./sitephoto";
@@ -140,11 +140,54 @@ export async function resetLearning(userId: string) {
 
 // ---------- feed & feedback ----------
 
-/** Every published listing for one city (plus the ones that suit any city). */
+/** A listing as pages show it: the row plus every read-time fix. */
+const present = (r: Record<string, unknown>, photos: Map<string, string>) => withSitePhoto(refineGuide(refineIdea(refineListing(refinePlace(toActivity(r))))), photos);
+
+const LISTINGS_FRESH_MS = 2 * 60_000;
+const LISTINGS_MAX_MS = 15 * 60_000;
+const keptListings = new Map<CityId, { at: number; v: number; list: Activity[]; loading?: Promise<Activity[]> }>();
+
+/**
+ * Every published listing for one city (plus the ones that suit any city). There are thousands and nearly
+ * every page needs them, so each server keeps them in memory: changes made on this server show at once,
+ * changes made on another one within about two minutes. Shared between visitors: never edit an item in place.
+ */
 export async function allPublished(city: CityId = DEFAULT_CITY): Promise<Activity[]> {
+  await db(); // a first start adds listings: count those before looking at what we kept
+  const kept = keptListings.get(city);
+  const v = listingsVersion();
+  if (kept && kept.v === v) {
+    const age = Date.now() - kept.at;
+    if (age < LISTINGS_FRESH_MS) return [...kept.list];
+    // A little old: answer now, and fetch a newer copy for the next page.
+    if (age < LISTINGS_MAX_MS) {
+      kept.loading ??= loadPublished(city, v).catch(() => kept.list).finally(() => { kept.loading = undefined; });
+      return [...kept.list];
+    }
+  }
+  return [...await loadOnce(city, v)];
+}
+
+const loadingListings = new Map<string, Promise<Activity[]>>();
+/** Two pages asking at the same moment share one read. */
+function loadOnce(city: CityId, v: number): Promise<Activity[]> {
+  const key = `${city}:${v}`;
+  let p = loadingListings.get(key);
+  if (!p) loadingListings.set(key, p = loadPublished(city, v).finally(() => loadingListings.delete(key)));
+  return p;
+}
+
+async function loadPublished(city: CityId, v: number): Promise<Activity[]> {
   const [rows, photos] = await Promise.all([(await db()).query(`select * from activities where status = 'published' and ${citySql(city)}`), sitePhotoMap()]);
   // Chains and fast-food brands stay out of discovery (feed, Guide, search, related places).
-  return rows.map((r) => withSitePhoto(refineGuide(refineIdea(refineListing(refinePlace(toActivity(r))))), photos)).filter((a) => !(a.placeKind === "eatery" && isMainstreamEatery(a)));
+  const list = rows.map((r) => present(r, photos)).filter((a) => !(a.placeKind === "eatery" && isMainstreamEatery(a)));
+  keptListings.set(city, { at: Date.now(), v, list });
+  return list;
+}
+
+/** Every place in a city that has a spot on the map. */
+export async function mapPlaces(city: CityId = DEFAULT_CITY): Promise<Activity[]> {
+  return (await allPublished(city)).filter((a) => a.lat != null && a.lng != null);
 }
 
 export async function getFeed(userId: string, city: CityId = DEFAULT_CITY) {
@@ -217,11 +260,27 @@ function feedPool(all: Activity[], seed: string, eateries = 10) {
   return [...all.filter((a) => a.placeKind !== "eatery" && a.placeKind !== "gym" && !isOsmOnly(a.id)), ...eat, ...gyms, ...osm];
 }
 
+let batch: { ids: Set<string>; rows: Promise<Map<string, Record<string, unknown>>> } | null = null;
+/** One listing row. A page that asks for many at once (a Life Board) gets them in a single trip to the database. */
+async function listingRow(id: string): Promise<Record<string, unknown> | undefined> {
+  const d = await db();
+  if (!batch) {
+    const ids = new Set<string>();
+    const rows = new Promise<void>((r) => { setImmediate(r); }).then(async () => {
+      batch = null; // anyone asking from here on starts a new trip
+      return new Map((await d.query("select * from activities where id = any($1::text[])", [[...ids]])).map((r) => [r.id as string, r]));
+    });
+    batch = { ids, rows };
+  }
+  batch.ids.add(id);
+  return (await batch.rows).get(id);
+}
+
 export async function getActivity(activityId: string, viewerId?: string): Promise<Activity | null> {
   const d = await db();
-  const [row] = await d.query("select * from activities where id = $1", [activityId]);
+  const [row, photos] = await Promise.all([listingRow(activityId), sitePhotoMap()]);
   if (!row) return null;
-  const a = withSitePhoto(refineGuide(refineIdea(refineListing(refinePlace(toActivity(row))))), await sitePhotoMap());
+  const a = present(row, photos);
   if (a.status === "published") return a;
   // Unpublished content is only visible to admins and the submitter.
   if (!viewerId) return null;
@@ -230,12 +289,37 @@ export async function getActivity(activityId: string, viewerId?: string): Promis
   return v?.role === "admin" ? a : null;
 }
 
+/** Several published activities at once, refined like getActivity (photos, place fixes). */
+export async function getPublishedActivities(ids: string[]): Promise<Map<string, Activity>> {
+  const want = [...new Set(ids)].filter(Boolean);
+  if (!want.length) return new Map();
+  const rows = await (await db()).query("select * from activities where id = any($1::text[]) and status = 'published'", [want]);
+  const photos = await sitePhotoMap();
+  return new Map(rows.map((r) => {
+    const a = withSitePhoto(refineGuide(refineIdea(refineListing(refinePlace(toActivity(r))))), photos);
+    return [a.id, a] as const;
+  }));
+}
+
+/** Search published places and ideas by name, for pickers (creator guides). */
+export async function searchActivities(q: string, limit = 12): Promise<Activity[]> {
+  const term = q.trim().slice(0, 60);
+  if (term.length < 2) return [];
+  const rows = await (await db()).query(
+    `select * from activities where status = 'published' and title ilike $1
+      order by (address is not null) desc, (lower(title) like lower($2)) desc, length(title) limit $3`,
+    [`%${term.replace(/[%_\\]/g, "")}%`, `${term.replace(/[%_\\]/g, "")}%`, limit],
+  );
+  const photos = await sitePhotoMap();
+  return rows.map((r) => withSitePhoto(refineGuide(refineIdea(refineListing(refinePlace(toActivity(r))))), photos));
+}
+
 /** Published listings by id, with the same read-time fixes as their own pages. */
 export async function activitiesByIds(ids: string[]): Promise<Map<string, Activity>> {
   if (!ids.length) return new Map();
   const rows = await (await db()).query("select * from activities where id = any($1::text[]) and status = 'published'", [ids]);
   const photos = await sitePhotoMap();
-  return new Map(rows.map((r) => [r.id as string, withSitePhoto(refineGuide(refineIdea(refineListing(refinePlace(toActivity(r))))), photos)]));
+  return new Map(rows.map((r) => [r.id as string, present(r, photos)]));
 }
 
 async function publishedActivity(tx: Tx, activityId: string): Promise<Activity> {

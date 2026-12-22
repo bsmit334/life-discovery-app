@@ -1,0 +1,23 @@
+/* Grey shapes while a page loads (components/PageLoading.tsx). They fade in late, so quick pages never flash them. */
+.skel, .skel-reel { opacity: 0; animation: skel-in .25s .12s forwards; }
+.skel i, .skel-reel i { display: block; background: var(--soft); border-radius: 16px; }
+.skel-grid { columns: 2; column-gap: 12px; padding-top: 12px; }
+.skel-grid i { break-inside: avoid; aspect-ratio: 4 / 5; margin-bottom: 48px; }
+.skel-grid i:nth-child(3n) { aspect-ratio: 1; }
+.skel-detail { max-width: 720px; margin: 52px auto 0; }
+.skel-detail i { height: 18px; margin: 14px 0; border-radius: 9px; }
+.skel-detail i:first-child { height: auto; aspect-ratio: 4 / 5; max-height: 60vh; width: 100%; border-radius: 24px; }
+.skel-detail i:nth-child(2) { height: 28px; width: 70%; }
+.skel-detail i:last-child { width: 55%; }
+.skel-list { max-width: 640px; margin: 12px auto 0; }
+.skel-list > div { display: flex; align-items: center; gap: 12px; padding: 12px 4px; }
+.skel-list > div > i { width: 48px; height: 48px; border-radius: 50%; flex: none; }
+.skel-list span { flex: 1; }
+.skel-list span i { height: 12px; margin: 7px 0; border-radius: 6px; width: 45%; }
+.skel-list span i:last-child { width: 75%; }
+.skel-reel { position: fixed; left: 16px; right: 90px; bottom: calc(var(--nav-h) + 24px); }
+.skel-reel i { background: rgba(255,255,255,.14); height: 16px; margin: 10px 0; border-radius: 8px; }
+.skel-reel i:first-child { width: 45%; }
+@media (min-width: 640px) { .skel-grid { columns: 3; } }
+@media (min-width: 960px) { .skel-grid { columns: 4; column-gap: 16px; } }
+@keyframes skel-in { to { opacity: 1; } }

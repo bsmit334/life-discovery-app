@@ -15,7 +15,7 @@ function Words({ text }: { text: string }) {
       {text.split(/((?<![\w@.])@[a-z0-9._]{3,24})/gi).map((part, i) => {
         if (i % 2 === 0) return <Fragment key={i}>{part}</Fragment>;
         const name = part.slice(1).replace(/\.+$/, "");
-        return <Fragment key={i}><Link href={`/u/${name.toLowerCase()}`} className="mention">@{name}</Link>{part.slice(name.length + 1)}</Fragment>;
+        return <Fragment key={i}><Link prefetch={false} href={`/u/${name.toLowerCase()}`} className="mention">@{name}</Link>{part.slice(name.length + 1)}</Fragment>;
       })}
     </>
   );
@@ -93,10 +93,10 @@ export default function Comments({ postId, meId, initial, sheet }: { postId: str
 
   const row = (c: Comment) => (
     <div key={c.id} className={`comment ${c.waiting ? "waiting" : ""}`}>
-      <Link href={`/u/${c.author.username}`} aria-label={`@${c.author.username}`}><Avatar p={c.author} size={28} /></Link>
+      <Link prefetch={false} href={`/u/${c.author.username}`} aria-label={`@${c.author.username}`}><Avatar p={c.author} size={28} /></Link>
       <div style={{ minWidth: 0 }}>
         {c.pinned && <div className="muted small">Pinned</div>}
-        <span className="comment-text"><Link href={`/u/${c.author.username}`}><b>{c.author.username}</b></Link> <Words text={c.text} /></span>
+        <span className="comment-text"><Link prefetch={false} href={`/u/${c.author.username}`}><b>{c.author.username}</b></Link> <Words text={c.text} /></span>
         {c.waiting === "curator" && <div className="muted small">Waiting for a quick check. Only you can see it for now.</div>}
         {c.waiting === "yours" && <div className="muted small">Uses a word you hide. Only you and the person who wrote it can see it.</div>}
         <div className="comment-acts muted small">

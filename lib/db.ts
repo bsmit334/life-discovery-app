@@ -16,19 +16,32 @@ export interface Database extends Tx {
   close(): Promise<void>;
 }
 
+// Listings are read on nearly every page and rarely change, so pages keep them in memory (lib/services.ts).
+// Any write to the listings, a hidden photo or a switch bumps this number, which throws the kept copy away.
+let listings = 0;
+export const listingsVersion = () => listings;
+const CHANGES_LISTINGS = /\b(?:insert\s+into|update|delete\s+from)\s+(?:activities|app_flags)\b|\bupdate\s+site_photos\b/i;
+const noteWrite = (sql: string) => { if (CHANGES_LISTINGS.test(sql)) listings++; };
+
 async function connectPg(url: string): Promise<Database> {
   const { Pool } = (await import("pg")).default;
-  const pool = new Pool({ connectionString: url, max: 3, ssl: /localhost|127\.0\.0\.1/.test(url) ? undefined : { rejectUnauthorized: false } });
+  const pool = new Pool({ connectionString: url, max: 6, ssl: /localhost|127\.0\.0\.1/.test(url) ? undefined : { rejectUnauthorized: false } });
+  // The database closes idle connections now and then. Without this listener that would crash the server mid-visit.
+  pool.on("error", (e) => console.warn("idle database connection closed:", e.message));
   return {
     async query(sql, params = []) {
-      return (await pool.query(sql, params as any[])).rows;
+      const { rows } = await pool.query(sql, params as any[]);
+      noteWrite(sql);
+      return rows;
     },
     async transaction(fn) {
       const client = await pool.connect();
       try {
         await client.query("begin");
-        const out = await fn({ query: async (s, p = []) => (await client.query(s, p as any[])).rows });
+        const ran: string[] = [];
+        const out = await fn({ query: async (s, p = []) => { ran.push(s); return (await client.query(s, p as any[])).rows; } });
         await client.query("commit");
+        ran.forEach(noteWrite); // only once the change is really in
         return out;
       } catch (e) {
         await client.query("rollback");
@@ -44,12 +57,35 @@ async function connectPg(url: string): Promise<Database> {
 async function connectPglite(dir: string): Promise<Database> {
   const { PGlite } = await import("@electric-sql/pglite");
   const pg = dir === "memory" ? new PGlite() : new PGlite(dir);
-  const wrap = (q: { query: (s: string, p?: any[]) => Promise<{ rows: unknown[] }> }) => async (s: string, p: unknown[] = []) => (await q.query(s, p as any[])).rows as any[];
+  const wrap = (q: { query: (s: string, p?: any[]) => Promise<{ rows: unknown[] }> }) => async (s: string, p: unknown[] = []) => {
+    const { rows } = await q.query(s, p as any[]);
+    noteWrite(s);
+    return rows as any[];
+  };
   return {
     query: wrap(pg),
-    transaction: (fn) => pg.transaction((tx) => fn({ query: wrap(tx) })),
+    transaction: async (fn) => {
+      const out = await pg.transaction((tx) => fn({ query: wrap(tx) }));
+      listings++; // the writes above were noted before the commit; a page may have read in between
+      return out;
+    },
     close: () => pg.close(),
   };
+}
+
+/**
+ * Online, a server starts fresh many times a day, and checking every seed list each time made that visitor
+ * wait. Built-in listings only change when a new version goes live, so each version checks once and leaves a mark.
+ */
+async function seedOncePerVersion(db: Database) {
+  const version = process.env.VERCEL_DEPLOYMENT_ID || process.env.VERCEL_GIT_COMMIT_SHA;
+  if (!version) { await seedDatabase(db); return; }
+  const key = `seeded:${version}`;
+  if ((await db.query("select 1 from app_flags where key = $1", [key]).catch(() => [])).length) return;
+  if (!(await seedDatabase(db))) return; // something didn't load: the next start tries again
+  await db.query("insert into app_flags (key, enabled) values ($1, true) on conflict (key) do nothing", [key])
+    .then(() => db.query("delete from app_flags where key like 'seeded:%' and key <> $1 and updated_at < now() - interval '1 day'", [key]))
+    .catch((e) => console.warn("seed mark not saved:", (e as Error).message));
 }
 
 const g = globalThis as unknown as { __ldpDb?: Promise<Database> };
@@ -61,7 +97,8 @@ async function open(): Promise<Database> {
   // Locally the app creates its own tables. Online, the schema is applied once by the
   // database owner (supabase/setup.sql) and the app connects as a limited role.
   if (!url) for (const stmt of SCHEMA_SQL.split(";").map((s) => s.trim()).filter(Boolean)) await db.query(stmt);
-  await seedDatabase(db);
+  if (url) await seedOncePerVersion(db);
+  else await seedDatabase(db);
   return db;
 }
 
@@ -77,6 +114,7 @@ export function db(): Promise<Database> {
 export async function resetConnection() {
   const cur = g.__ldpDb;
   g.__ldpDb = undefined;
+  listings++;
   if (cur) await (await cur).close().catch(() => {});
 }
 

@@ -3,6 +3,7 @@ import Nav from "@/components/Nav";
 import MakeCreator from "@/components/MakeCreator";
 import { requirePageUser } from "@/lib/session";
 import CreatorLinks from "@/components/CreatorLinks";
+import { guideStats } from "@/lib/creatorGuides";
 import { creatorReach, creatorStudio, getEarningIds, hasPublicPage } from "@/lib/creators";
 import { programById } from "@/lib/affiliate";
 
@@ -19,6 +20,7 @@ export default async function Page() {
   const t = s.totals;
   const publicPage = hasPublicPage(s.profile);
   const links = s.profile.links ?? [];
+  const guides = s.profile.accountType === "creator" ? await guideStats(u.id) : [];
   const [reach, ids] = publicPage ? await Promise.all([creatorReach(u.id, links), getEarningIds(u.id)]) : [null, {}];
   return (
     <main className="page">
@@ -31,6 +33,27 @@ export default async function Page() {
         </div>
         <p className="muted">For anyone who films or photographs trying new things around London: local creators and everyday people. See how your posts are doing. We show you totals only, never who.</p>
         {s.profile.accountType === "person" && <MakeCreator />}
+
+        {s.profile.accountType === "creator" && (
+          <div className="panel stack">
+            <div className="row between">
+              <h2 style={{ margin: 0 }}>Your guides</h2>
+              <Link href="/studio/guides/new" className="btn sm dark">New guide</Link>
+            </div>
+            <p className="muted small" style={{ margin: 0 }}>Lists and day plans of real places in your words, like &quot;5 date nights under $40&quot;. Followers save a whole guide to their Life Board in one tap, and Make posts turns it into Stories and a carousel.</p>
+            {guides.length === 0 && <p className="muted" style={{ margin: 0 }}>No guides yet.</p>}
+            {guides.map((g) => (
+              <div key={g.id} className="list-row" style={{ borderBottom: "1px solid var(--line)", alignItems: "center" }}>
+                <Link href={`/studio/guides/${g.id}`} style={{ flex: 1, minWidth: 0 }}>
+                  <b className="ellipsis" style={{ display: "block" }}>{g.title}</b>
+                  <span className="muted small">{g.status === "published" ? "Live" : g.status === "hidden" ? "Taken down" : "Draft"} · {g.stops} stops · {g.visits30} visits (30 days) · {g.saves} saves</span>
+                </Link>
+                <Link href={`/studio/guides/${g.id}/kit`} className="btn sm">Make posts</Link>
+              </div>
+            ))}
+          </div>
+        )}
+
 
         <div className="stats">
           <Stat n={s.followers} label="followers" />

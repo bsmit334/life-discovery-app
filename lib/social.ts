@@ -1,5 +1,3 @@
-import { isMainstreamEatery } from "./chains";
-import { refinePlace } from "./placeInfo";
 import { specificTags } from "./tags";
 // Social layer: public profiles (Instagram-style), photo/video posts, Reels feed,
 // follows, likes, account search and post reports. Life Boards stay private: saving
@@ -583,24 +581,14 @@ export async function postsForActivity(activityId: string, viewerId: string, lim
 }
 
 /** Everything the map shows: places with a location, and posts tagged at those places. */
-/** What the map needs about a place. Sending whole activities made the map page over 1 MB. */
-export type MapPlace = Pick<Activity, "id" | "title" | "summary" | "category" | "tags" | "costText" | "timeText" | "media" | "address" | "lat" | "lng" | "website" | "placeKind">;
-const toMapPlace = (a: Activity): MapPlace => ({
-  id: a.id, title: a.title, summary: a.summary, category: a.category, tags: a.tags, costText: a.costText, timeText: a.timeText,
-  media: a.media, address: a.address, lat: a.lat, lng: a.lng, website: a.website, placeKind: a.placeKind,
-});
-
-export async function mapData(viewerId: string, city: CityId = DEFAULT_CITY): Promise<{ places: MapPlace[]; posts: PostView[] }> {
+export async function mapPosts(viewerId: string, city: CityId = DEFAULT_CITY): Promise<PostView[]> {
   const d = await db();
-  const places = (await d.query(`select * from activities where status = 'published' and ((lat is not null and lng is not null) or id like 'mst\\_%') and ${citySql(city)}`)).map((r) => refinePlace(toActivity(r)))
-    .filter((a) => a.lat != null && a.lng != null && !(a.placeKind === "eatery" && isMainstreamEatery(a)));
-  const posts = (
+  return (
     await d.query(
       `${POST_VIEW_SQL} where p.status = 'published' and not p.archived and ${VISIBLE_AUTHOR} and a.lat is not null and ${citySql(city, "a.id")} order by p.created_at desc limit 300`,
       [viewerId],
     )
   ).map(toView);
-  return { places: places.map(toMapPlace), posts };
 }
 
 /** Posts about similar things (same category or shared tags), for "Videos like this" on an idea page. */

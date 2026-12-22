@@ -33,15 +33,28 @@ const GUEST_LINKS = [
 // Home and Explore, so phone and desktop share the same five links. Inside a section, Explore stays lit.
 const SECTION_PATHS = ["/events", "/going", "/food", "/travel", "/gym", "/style", "/careers", "/hustles", "/guide"];
 
-/** A number that lives on the server, like unread messages. Asked for once per page. */
-function useCount(url: string, on: boolean) {
-  const [n, setN] = useState(0);
+export interface NavBarProps { admin?: boolean; name?: string; username?: string; avatarUrl?: string; immersive?: boolean; guest?: boolean; /** Standing in while the next page loads: shows what we know, asks for nothing. */ waiting?: boolean }
+
+// Every page draws its own bars. What they showed last is remembered here, so the bars (and the unread
+// numbers) stay put between pages instead of blinking off and on. Only ever set in the browser.
+let last: NavBarProps | null = null;
+export const lastNav = () => last;
+const counts = new Map<string, { n: number; at: number }>();
+const COUNT_FRESH_MS = 20_000;
+
+/** A number that lives on the server, like unread messages. Reading them changes it, so those pages always ask again. */
+function useCount(url: string, on: boolean, always: boolean) {
+  const [n, setN] = useState(() => counts.get(url)?.n ?? 0);
   useEffect(() => {
-    if (!on) return;
+    const known = counts.get(url);
+    if (!on || (known && !always && Date.now() - known.at < COUNT_FRESH_MS)) return;
     let live = true;
-    fetch(url).then((r) => (r.ok ? r.json() : { count: 0 })).then((j) => live && setN(j.count || 0)).catch(() => {});
+    fetch(url).then((r) => (r.ok ? r.json() : { count: 0 })).then((j) => {
+      counts.set(url, { n: j.count || 0, at: always ? 0 : Date.now() });
+      if (live) setN(j.count || 0);
+    }).catch(() => {});
     return () => { live = false; };
-  }, [url, on]);
+  }, [url, on, always]);
   return n;
 }
 
@@ -123,12 +136,18 @@ export function SearchBox({ className = "search" }: { className?: string }) {
   );
 }
 
-export default function NavBar({ admin, name = "", username = "", avatarUrl, immersive, guest }: { admin?: boolean; name?: string; username?: string; avatarUrl?: string; immersive?: boolean; guest?: boolean }) {
+export default function NavBar({ admin, name = "", username = "", avatarUrl, immersive, guest, waiting }: NavBarProps) {
   const path = usePathname();
   const look = useScrollBar();
   const [menuOpen, setMenuOpen] = useState(false);
-  const messages = useCount("/api/messages/count", !guest);
-  const alerts = useCount("/api/notifications/count", !guest);
+  const reading = /^\/(messages|notifications)/.test(path);
+  const messages = useCount("/api/messages/count", !guest && !waiting, reading);
+  const alerts = useCount("/api/notifications/count", !guest && !waiting, reading);
+  useEffect(() => {
+    if (waiting) return;
+    if (guest) counts.clear();
+    last = { admin, name, username, avatarUrl, guest };
+  }, [admin, name, username, avatarUrl, guest, waiting]);
   const at = (h: string) => path === h || path.startsWith(`${h}/`);
   const inSection = SECTION_PATHS.some((p) => path.startsWith(p));
   const active = (h: string) => (at(h) || (h === "/discover" && inSection && !guest) ? "active" : "");
@@ -182,7 +201,7 @@ export default function NavBar({ admin, name = "", username = "", avatarUrl, imm
               </>}
         </nav>
       )}
-      {!guest && !admin && <TermsNotice />}
+      {!guest && !admin && !waiting && <TermsNotice />}
       <span id="content" tabIndex={-1} />
     </>
   );

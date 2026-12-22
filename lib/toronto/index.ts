@@ -130,7 +130,7 @@ export async function torontoActivities(): Promise<Activity[]> {
 export const TORONTO_COUNT = TORONTO_PLACES.length + TORONTO_TRIPS.length + TORONTO_EATERIES.length + TORONTO_GYMS.length + TORONTO_STYLE.length + HOOD_GUIDES.length + TORONTO_VENUES.length + TORONTO_IDEAS.length + TORONTO_FESTIVALS.length;
 
 /** Adds any Toronto listings not in the database yet. Cheap when nothing is missing. */
-export async function seedToronto(db: Database) {
+export async function seedToronto(db: Database): Promise<boolean> {
   try {
     const [{ n }] = await db.query<{ n: number }>("select count(*)::int as n from activities where id like 'tor\\_%' and id not like 'tor\\_spot\\_%'");
     const list = await torontoActivities();
@@ -138,11 +138,13 @@ export async function seedToronto(db: Database) {
       // Count can match while new ids are missing (a later batch swapped some listings), so probe a few.
       const probe = list.filter((_, i) => i % 500 === 0 || i === list.length - 1).map((a) => a.id);
       const [{ m }] = await db.query<{ m: number }>("select count(*)::int as m from activities where id = any($1)", [probe]);
-      if (m === probe.length) return;
+      if (m === probe.length) return true;
     }
     // Big list: insert in a few transactions so one slow chunk doesn't hold everything.
     for (let i = 0; i < list.length; i += 1000) await db.transaction((tx) => insertActivities(tx, list.slice(i, i + 1000)));
+    return true;
   } catch (e) {
     console.error("seedToronto", (e as Error).message);
+    return false;
   }
 }

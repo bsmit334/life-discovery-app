@@ -6,7 +6,7 @@ export default function GuideCards({ items, meta }: { items: Activity[]; meta?: 
   return (
     <div className="trip-grid">
       {items.map((a) => (
-        <Link key={a.id} href={`/activity/${a.id}`} className="trip-card">
+        <Link prefetch={false} key={a.id} href={`/activity/${a.id}`} className="trip-card">
           <span className="trip-photo" style={{ backgroundImage: `url(${a.media.url})` }} />
           <span className="trip-body">
             <span className="muted small">{meta ? meta(a) : a.timeText}</span>

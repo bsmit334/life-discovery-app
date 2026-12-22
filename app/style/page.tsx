@@ -25,7 +25,7 @@ function ShopGrid({ items }: { items: Activity[] }) {
   return (
     <div className="eat-grid">
       {items.map((a) => (
-        <Link key={a.id} href={`/activity/${a.id}`} className="eat-card">
+        <Link prefetch={false} key={a.id} href={`/activity/${a.id}`} className="eat-card">
           <span className="eat-photo"><span className="bg-photo" style={{ backgroundImage: a.media.site ? `url("${a.media.site.image}"), url("${a.media.url}")` : `url("${a.media.url}")` }} />{a.media.site && <span className="eat-credit">Photo: {a.media.site.label}</span>}<span className="eat-tag">{a.costText}</span></span>
           <span className="eat-body">
             <b className="ellipsis">{a.title}</b>
@@ -116,7 +116,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
             ))}
           </div>
           <p className="muted small center" style={{ margin: 20 }}>
-            Links go to each brand&apos;s own site. Want to save one? <Link href={`/activity/${brandsGuide}`}>Open the brands guide</Link> and add it to your board.
+            Links go to each brand&apos;s own site. Want to save one? <Link prefetch={false} href={`/activity/${brandsGuide}`}>Open the brands guide</Link> and add it to your board.
           </p>
         </>
       )}

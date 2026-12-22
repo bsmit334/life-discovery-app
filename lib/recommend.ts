@@ -24,8 +24,11 @@ export interface Recommendation {
 }
 
 /** What a photo card needs: enough to draw it and to search or sort it in the browser. */
-export type CardActivity = Pick<Activity, "id" | "title" | "summary" | "category" | "tags" | "costText" | "timeText" | "location" | "media" | "address" | "lat" | "lng" | "placeKind">;
+export type CardActivity = Pick<Activity, "id" | "title" | "category" | "costText" | "timeText" | "media" | "address" | "lat" | "lng" | "placeKind">;
 export interface CardRec { activity: CardActivity; slot: Slot; reasons: string[]; featured?: Recommendation["featured"]; pick?: Recommendation["pick"] }
+
+/** Cards never show the large copy, and only need the colour when there's no photo to fall back on. */
+const cardMedia = (m: Activity["media"]): Activity["media"] => ({ kind: m.kind, emoji: "", gradient: m.gradient, url: m.url, ...(m.site ? { site: m.site } : {}), ...(m.mapTile ? { mapTile: true } : {}) });
 
 /**
  * Strip a recommendation down to its card. Home and Explore hand the browser the whole feed
@@ -34,7 +37,7 @@ export interface CardRec { activity: CardActivity; slot: Slot; reasons: string[]
 export function toCard(r: Recommendation): CardRec {
   const a = r.activity;
   return {
-    activity: { id: a.id, title: a.title, summary: a.summary.length > 220 ? a.summary.slice(0, 220) : a.summary, category: a.category, tags: a.tags, costText: a.costText, timeText: a.timeText, location: a.location, media: a.media, address: a.address, lat: a.lat, lng: a.lng, placeKind: a.placeKind },
+    activity: { id: a.id, title: a.title, category: a.category, costText: a.costText, timeText: a.timeText, media: cardMedia(a.media), address: a.address, lat: a.lat, lng: a.lng, placeKind: a.placeKind },
     slot: r.slot,
     reasons: r.reasons.slice(0, 1),
     ...(r.featured ? { featured: r.featured } : {}),
