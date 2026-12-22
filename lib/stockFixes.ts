@@ -15,6 +15,7 @@ export const WRONG_STOCK_PHOTO = new Set<string>([
   "ldn_anderson",
   "ldn_archaeology",
   "ldn_banting",
+  "ldn_batl",
   "ldn_blue-mountain",
   "ldn_bruce-grotto",
   "ldn_canada-games-pool",

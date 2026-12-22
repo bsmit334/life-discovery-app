@@ -45,7 +45,7 @@ export default async function Page() {
         <CommunitySettings initial={await getCommunity(u.id)} />
         <h2 className="section-title center">Discover yourself</h2>
         <p className="muted center">Your feed uses these answers plus your Interested / Want to try / Not for me taps. It never locks you into a type: about 1 in 4 ideas is deliberately something different.</p>
-        <PreferencesForm initial={await getPreferences(u.id)} mode="edit" />
+        <PreferencesForm initial={await getPreferences(u.id)} />
         <SharingSettings initial={boardVis.visibility} available={boardVis.available} blocked={blocked} username={own.username} />
         <PhoneAlerts />
         <RemindersForm initial={reminders} available={available} emailReady={emailConfigured()} />

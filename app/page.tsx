@@ -26,9 +26,9 @@ async function upcomingEvents(): Promise<number> {
 const roundDown = (n: number) => (n >= 100 ? `${Math.floor(n / 50) * 50}+` : n >= 20 ? `${Math.floor(n / 10) * 10}+` : String(n));
 
 const STEPS = [
-  { t: "Tell us what you're into", d: "Pick a few interests, your budget and how much energy you have. Two minutes, no personality test." },
-  { t: "Get ideas picked for you", d: "A feed of local things to try, mostly matched to you, with a few deliberate surprises so you don't get stuck in a rut." },
-  { t: "Take the first step", d: "Every idea comes with where to go, what it costs, what to bring and how to begin. Save it, plan it, then go." },
+  { t: "Tell us what you're into", d: "Tap a few interests. No personality test." },
+  { t: "Get a board made for you", d: "A Life Board of local things to try, mostly matched to you, with a surprise so you don't get stuck in a rut. Swap anything you don't like." },
+  { t: "Make your first plan", d: "Pick one thing and a day, and bring a friend if you like. Every idea comes with what it costs and how to begin." },
   { t: "Log your firsts", d: "Mark what you tried and how it went. Your Life Board turns into a record of everything you've done for the first time." },
 ];
 

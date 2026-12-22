@@ -21,7 +21,7 @@ Format: date · decision · why · reversible? Items marked **OPEN** need the fo
 ## OPEN: founder decisions needed
 - **Custom domain** (optional, ~CAD 15–25/yr) instead of the free vercel.app link.
 - **Video strategy**: native uploads (Mux/Cloudflare Stream cost) vs. official embeds (verify current Meta/TikTok terms) vs. photos only for pilot 1.
-- **Onboarding length**: currently 3 skippable steps. Test whether more questions improve relevance.
+- **Onboarding length**: interests, a ready-made board, one plan (see #26). Test whether more questions improve relevance.
 - **Ranking mix**: relevance vs. novelty ratio; whether price fit should be a hard filter.
 - **Age policy**: app assumes 18+. Minors need separate privacy/safety design.
 - **Crisis resources copy**: confirm wording and local London/Western resources.
@@ -199,3 +199,13 @@ Replaces "no push notifications" in #17 and "web push was left out" in #22. The 
   supabase/022_push.sql). Deleting that row disconnects every device until its owner turns alerts on again.
 - **Daily run:** `/api/cron/reminders` still needs CRON_SECRET, so nobody outside can call it. As a backup, the first
   signed-in member to open the app after 9 a.m. starts the day's run for everyone, at most once a day.
+
+## 26. Quick start (Dec 22, 2026, Brenden's request)
+New people should pick a few interests, have a good-looking board and make one plan within two minutes.
+- **One question instead of three screens.** Interests, plus city and budget. Energy, solo/social, timing and the
+  free-text questions stay in Settings. On sign-up, the optional school field opens on a tap (campus links still open it).
+- **We suggest, they keep.** The six picks are only saved when they tap "Keep this board", and any can be swapped first.
+  Suggested saves don't teach the recommender or count as save events, because we chose them. Making a plan does.
+- **What gets picked** (lib/quickstart.ts): something from each interest and one surprise, real photos and no map tiles,
+  within budget, in season, and at least three things you could do this week. Certificates, side hustles and week-long
+  trips can be on the board but are never offered as the first plan.

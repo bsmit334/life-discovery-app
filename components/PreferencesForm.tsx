@@ -21,9 +21,9 @@ function Choice<T extends string>({ label, opts, value, onChange }: { label: str
   );
 }
 
-export default function PreferencesForm({ initial, mode }: { initial: Preferences; mode: "onboarding" | "edit" }) {
+/** Everything about what someone likes, on Settings. New members see the shorter QuickStart instead. */
+export default function PreferencesForm({ initial }: { initial: Preferences }) {
   const [p, setP] = useState(initial);
-  const [step, setStep] = useState(0);
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
   const set = <K extends keyof Preferences>(k: K, v: Preferences[K]) => { setSaved(false); setP({ ...p, [k]: v }); };
@@ -32,11 +32,8 @@ export default function PreferencesForm({ initial, mode }: { initial: Preference
   async function finish() {
     setBusy(true);
     await call("/api/preferences", { ...p, onboarded: true });
-    if (mode === "onboarding") {
-      const next = new URLSearchParams(window.location.search).get("next") ?? "";
-      window.location.href = next.startsWith("/") && !next.startsWith("//") ? next : "/board?welcome=1";
-    }
-    else { setSaved(true); setBusy(false); }
+    setSaved(true);
+    setBusy(false);
   }
 
   const steps = [
@@ -75,25 +72,10 @@ export default function PreferencesForm({ initial, mode }: { initial: Preference
     </div>,
   ];
 
-  if (mode === "edit") {
-    return (
-      <div className="stack">
-        {steps.map((s, i) => <div key={i} className="panel">{s}</div>)}
-        <button className="btn primary block" disabled={busy} onClick={finish}>{saved ? "Saved ✓" : "Save preferences"}</button>
-      </div>
-    );
-  }
-
   return (
     <div className="stack">
-      <div className="progress"><div style={{ width: `${((step + 1) / steps.length) * 100}%` }} /></div>
-      <div>{steps[step]}</div>
-      <div className="row between" style={{ marginTop: 20 }}>
-        {step === 0 ? <button className="btn" onClick={finish} disabled={busy}>Skip for now</button> : <button className="btn" onClick={() => setStep(step - 1)}>Back</button>}
-        {step < steps.length - 1
-          ? <button className="btn dark" onClick={() => setStep(step + 1)}>Next</button>
-          : <button className="btn primary" disabled={busy} onClick={finish}>Start my Life Board</button>}
-      </div>
+      {steps.map((s, i) => <div key={i} className="panel">{s}</div>)}
+      <button className="btn primary block" disabled={busy} onClick={finish}>{saved ? "Saved ✓" : "Save preferences"}</button>
     </div>
   );
 }
