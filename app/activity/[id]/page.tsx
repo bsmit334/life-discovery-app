@@ -38,6 +38,7 @@ import { pageViewer } from "@/lib/session";
 import { allPublished, getActivity, getFeed, listBoard, recordView } from "@/lib/services";
 import { postsForActivity, profilePosts, relatedPosts } from "@/lib/social";
 import { guideFor } from "@/lib/guides";
+import { programById } from "@/lib/programs";
 import { placesFor } from "@/lib/related";
 import { mapsSearch } from "@/lib/eateries";
 import { webSearchUrl } from "@/lib/placeInfo";
@@ -91,6 +92,8 @@ export default async function Page({ params, searchParams }: Props) {
   const { ref } = await searchParams;
   // Side hustle guides have their own page with a trackable roadmap.
   if (id.startsWith("gd_hustle-")) redirect(`/hustles/${id.slice("gd_hustle-".length)}`);
+  // Training programs too: week by week plan, exercises and tracking.
+  if (id.startsWith("gd_workout-") && programById(id.slice("gd_workout-".length))) redirect(`/gym/programs/${id.slice("gd_workout-".length)}`);
   const found = await getActivity(id, viewer);
   if (!found) notFound();
   // A listing that belongs to a city shows that city's places; anything else uses the city being browsed.

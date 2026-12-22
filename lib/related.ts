@@ -4,6 +4,7 @@ import { km } from "./geo";
 import { matchPlaces, spread } from "./nearby";
 import { specificTags } from "./tags";
 import { PHOTO_SPOTS } from "./guides/hobbies";
+import { sportOf, type Program } from "./programs";
 import type { Activity } from "./types";
 
 // Recipe tag -> eatery cuisine, so a recipe can say "or try it at one of these".
@@ -32,6 +33,31 @@ const TRAIN_KINDS = new Set(["Gym", "YMCA", "CrossFit gym", "Campus rec centre"]
 // Map data files arts centres and gymnastics clubs as "Rec centre": only fitness names count.
 const trainsHere = (x: Activity) => !/gymnastic|creative|\barts?\b|figure skating|curling|swim club|dance|ballet|soccer|basketball|hockey|volleyball/i.test(x.title)
   && (TRAIN_KINDS.has(x.costText) || (/centre/i.test(x.costText) && /fitness|\bgym\b|athletic|wellness centre/i.test(x.title)));
+
+/**
+ * Where to do a training program: the sport's own courts, rinks, studios or trails in this city,
+ * or a gym when the plan needs one. Teams to watch, shops and trips never count as a place to train.
+ */
+export function programPlaces(p: Program, all: Activity[], cityName: string, max = 24): Places | null {
+  const real = all.filter((x) => x.lat != null && x.lng != null && !x.tags.includes("chain") && !/^gd_|^(tor_)?(idea|fest)_/.test(x.id));
+  const venue = (x: Activity) => x.placeKind === "gym" || x.placeKind === "court" || x.category === "movement";
+  const sport = sportOf(p.sport);
+  const link = (x: Activity): PlaceLink => ({ id: x.id, title: x.title, sub: [x.costText, x.address].filter(Boolean).join(" · "), photo: x.media.site?.image ?? (x.media.mapTile ? undefined : x.media.url), lat: x.lat!, lng: x.lng! });
+  // Strength work for a sport you do elsewhere happens in a gym.
+  if (sport && p.id !== "strength-for-runners") {
+    const hits = real.filter((x) => venue(x) && !NOT_TRAINING.test(`${x.title} ${x.costText}`) && !sport.not?.test(x.title) && !x.tags.includes("spectator")
+      && (sport.kinds?.includes(x.costText) || sport.places.test(x.title) || x.tags.some((t) => sport.places.test(t))));
+    // A place of exactly this kind first, then whatever only mentions the sport.
+    const sure = (x: Activity) => Number(!!sport.kinds?.includes(x.costText)) * 2 + Number(sport.places.test(x.title)) - Number(/outdoor/i.test(x.title)) * 4;
+    const seen = new Set<string>();
+    const places = hits.sort((a, b) => sure(b) - sure(a)).filter((x) => !seen.has(x.title) && seen.add(x.title)).slice(0, max).map(link);
+    if (places.length) return { heading: `${sport.label} spots in ${cityName}`, places };
+  }
+  if (p.kit[0] !== "gym") return null;
+  const gyms = real.filter((x) => x.placeKind === "gym" && trainsHere(x)).slice(0, max).map(link);
+  return gyms.length ? { heading: `Places to train in ${cityName}`, places: gyms } : null;
+}
+const NOT_TRAINING = /knights|majors|raptors|maple leafs|blue jays|\btfc\b|coliseum|stadium|\bshop\b|store|repair|supply|museum|hall of fame|axe|archery/i;
 
 export function placesFor(a: Activity, all: Activity[], max = 8, cityName = "London"): Places | null {
   const real = all.filter((x) => x.id !== a.id && x.lat != null && x.lng != null);
