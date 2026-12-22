@@ -304,7 +304,7 @@ export default function SectionView({ section, owner, isMe, guest, uploads, firs
       </Link>
       {isMe ? ownerRow(i, 0, 0) : !over && i.status === "published" && (
         <span className="sched-act">
-          <button className="btn sm" onClick={() => ask(() => setInvite(i))}>Invite<span className="wide-only"> friends</span></button>
+          <button className="btn sm" onClick={() => ask(() => setInvite(i))}><span>Invite<span className="wide-only"> friends</span></span></button>
           <button className="icon-btn" aria-label={`Send ${i.title} to a chat`} onClick={() => ask(() => setSend(i))}><Icon name="share" size={18} /></button>
         </span>
       )}
@@ -342,7 +342,7 @@ export default function SectionView({ section, owner, isMe, guest, uploads, firs
           <button className={`btn sm ${follow.on ? "" : "primary"}`} disabled={busy} aria-pressed={follow.on} onClick={() => ask(() => run(async () => {
             const r = await call<{ following: boolean; followers: number }>(`/api/page-sections/${section.id}/follow`, { follow: !follow.on });
             setFollow({ on: r.following, n: r.followers });
-            onMessage(r.following ? "Following. We'll remind you and tell you if a date changes." : "Unfollowed");
+            onMessage(r.following ? "Following. We'll remind you." : "Unfollowed");
           }))}>{follow.on ? "Following" : section.kind === "schedule" ? "Follow schedule" : "Follow events"}</button>
         )}
         {isMe && <button className="btn sm primary" onClick={() => setSheet("add")}>{info.add}</button>}

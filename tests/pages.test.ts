@@ -103,7 +103,7 @@ describe("business page sections", () => {
     const { team, fan, pal, stranger, soon, game, s } = await setup();
     await expect(createPlan(fan.id, { pageItemId: game.id, invite: ["stranger_a"] })).rejects.toThrow(/only invite friends/);
     const plan = await createPlan(fan.id, { pageItemId: game.id, note: "Meet at 7", invite: ["pal_a"] });
-    expect(plan).toMatchObject({ title: "London Flyers: vs Rangers", planDate: soon, timeText: "7:30 pm", note: "Meet at 7 At Thompson Arena.", pageItem: { id: game.id, moved: false, cancelled: false } });
+    expect(plan).toMatchObject({ title: "London Flyers: vs Rangers", planDate: soon, timeText: "7:30 pm", note: "Meet at 7. At Thompson Arena.", pageItem: { id: game.id, moved: false, cancelled: false } });
     expect(await notes(pal.id, "plan_invite")).toHaveLength(1);
     await followSection(stranger.id, s.id, true);
 

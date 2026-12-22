@@ -140,7 +140,8 @@ export async function createPlan(
       if (!title) throw new AppError(400, "Give the plan a name.");
       const planDate = typeof input.planDate === "string" && DATE.test(input.planDate) ? input.planDate : from?.item.date ?? null;
       const timeText = text(input.timeText, 60) || (from ? timeRange(from.item) : "");
-      const note = [text(input.note, 600), from?.item.venue ? `At ${from.item.venue}.` : ""].filter(Boolean).join(" ").slice(0, 600);
+      const own = text(input.note, 600);
+      const note = [own && from?.item.venue && !/[.!?]$/.test(own) ? `${own}.` : own, from?.item.venue ? `At ${from.item.venue}.` : ""].filter(Boolean).join(" ").slice(0, 600);
       let boardMembers = new Set<string>();
       if (input.fromBoardId) {
         const ms = await tx.query("select user_id from shared_board_members where board_id = $1", [input.fromBoardId]);

@@ -131,7 +131,7 @@ async function buildShare(tx: Tx, me: string, share: unknown): Promise<SharedCar
     const s = await pageSection(id, me, tx);
     if (!s) throw new AppError(404, "That schedule isn't available.");
     const image = s.items.find((i) => i.imageUrl)?.imageUrl ?? s.owner.avatarUrl;
-    return { kind, id, title: `${s.owner.name}: ${s.section.title}`, image, url: sectionPath(s.owner, id), subtitle: `@${s.owner.username} · ${KIND_INFO[s.section.kind].dated ? "always up to date" : KIND_INFO[s.section.kind].label}` };
+    return { kind, id, title: `${s.owner.name}: ${s.section.title}`, image, url: sectionPath(s.owner, id), subtitle: `@${s.owner.username} · ${KIND_INFO[s.section.kind].dated ? "tap to see what's next" : KIND_INFO[s.section.kind].label}` };
   }
   if (kind === "event") {
     const i = await pageItem(id, me, tx);
