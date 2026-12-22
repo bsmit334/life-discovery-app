@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import ActionBar from "@/components/ActionBar";
 import Icon from "@/components/Icon";
 import Nav from "@/components/Nav";
+import NearbyPlaces from "@/components/NearbyPlaces";
 import ShareButton from "@/components/ShareButton";
 import StarterKit from "@/components/StarterKit";
 import Together from "@/components/Together";
@@ -103,6 +104,7 @@ export default async function Page({ params }: Props) {
           {p.inSeason && <section className="cblock"><h2>During the season</h2><ul className="hs-list">{p.inSeason.map((x) => <li key={x}>{x}</li>)}</ul></section>}
         </div>
         <MuscleSets p={p} />
+        {places && <NearbyPlaces heading={places.heading} places={places.places} cityName={city.name} center={city.center} mapHref={`/map?filter=active`} />}
 
         {u && <section className="cblock"><h2>Do it with someone</h2><p className="small">Pick the days together and it&apos;s harder to skip one.</p><Together activityId={activityId} title={p.title} extra={<ShareButton kind="activity" id={activityId} title={p.title} text={`${p.title}. Want to do this with me?`} label="Share link" />} /></section>}
 

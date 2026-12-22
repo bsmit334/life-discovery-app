@@ -30,22 +30,22 @@ export const GOALS: { id: GoalId; label: string; blurb: string }[] = [
   { id: "sport", label: "Get better at my sport", blurb: "Off-ice, off-court, off-season" },
   { id: "loosen", label: "Feel less stiff", blurb: "Hips, back and shoulders" },
 ];
-export const SPORTS: { id: SportId; label: string; places: RegExp; kinds?: string[] }[] = [
+export const SPORTS: { id: SportId; label: string; places: RegExp; not?: RegExp; kinds?: string[] }[] = [
   { id: "hockey", label: "Hockey", places: /\b(arena|ice|rink|skate)\b/i, kinds: ["Arena & rink"] },
   { id: "soccer", label: "Soccer", places: /soccer/i },
-  { id: "basketball", label: "Basketball", places: /basketball|hoop/i },
+  { id: "basketball", label: "Basketball", places: /basketball|hoop/i, not: /canada basketball|pickleball at/i },
   { id: "volleyball", label: "Volleyball", places: /volleyball/i },
-  { id: "racquet", label: "Tennis & pickleball", places: /tennis|pickleball|squash/i, kinds: ["Tennis & pickleball", "Tennis courts"] },
+  { id: "racquet", label: "Tennis & pickleball", places: /tennis|pickleball|squash/i, not: /table tennis|banquet/i, kinds: ["Tennis & pickleball", "Tennis courts"] },
   { id: "golf", label: "Golf", places: /golf/i, kinds: ["Golf course", "Driving range", "Indoor golf"] },
   { id: "striking", label: "Boxing & Muay Thai", places: /boxing|muay/i, kinds: ["Boxing & Muay Thai"] },
   { id: "grappling", label: "BJJ & wrestling", places: /bjj|jiu|grappl|wrestl/i, kinds: ["BJJ & MMA"] },
   { id: "climbing", label: "Climbing", places: /climb|boulder/i, kinds: ["Climbing gym"] },
-  { id: "snow", label: "Ski & snowboard", places: /\bski\b|snowboard/i },
+  { id: "snow", label: "Ski & snowboard", places: /\bski\b|snowboard/i, not: /ranch/i },
   { id: "field", label: "Football & rugby", places: /rugby|football/i },
   { id: "baseball", label: "Baseball & softball", places: /baseball|softball|batting/i },
-  { id: "running", label: "Running", places: /parkrun|\brun(ning)?\b|\btrails?\b/i },
+  { id: "running", label: "Running", places: /parkrun|\brun(ning)?\b|\btrails?\b/i, not: /skate|\bice\b|soccer/i },
   { id: "swimming", label: "Swimming", places: /swim|\bpool\b/i, kinds: ["Pool"] },
-  { id: "cycling", label: "Cycling", places: /cycling|velodrome|\bbike\b|\bspin\b/i, kinds: ["Velodrome"] },
+  { id: "cycling", label: "Cycling", places: /cycling|velodrome|\bbike\b|\bspin\b/i, not: /pilates|yoga|ferry|spin toronto/i, kinds: ["Velodrome"] },
   { id: "hyrox", label: "HYROX", places: /crossfit|hyrox/i, kinds: ["CrossFit gym"] },
 ];
 export const sportOf = (id?: SportId) => SPORTS.find((s) => s.id === id);

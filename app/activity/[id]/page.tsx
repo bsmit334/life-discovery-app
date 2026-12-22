@@ -12,6 +12,7 @@ import { recordRefView } from "@/lib/growth";
 import { ensureWikiPhoto, ensureSitePhoto } from "@/lib/sitephoto";
 import Nav from "@/components/Nav";
 import PhotoCredit from "@/components/PhotoCredit";
+import NearbyPlaces from "@/components/NearbyPlaces";
 import SafetyNote from "@/components/SafetyNote";
 import Img from "@/components/Img";
 import Icon from "@/components/Icon";
@@ -45,7 +46,6 @@ import { demoExtras, ideaExtras } from "@/lib/ideas";
 import { localizeActivity, localizeGuide, localLinks } from "@/lib/localize";
 import { tripMeta } from "@/lib/trips";
 import { photosFirst } from "@/lib/recommend";
-import { fmtKm } from "@/lib/geo";
 import { unsplash } from "@/lib/photos";
 import { CATEGORY_LABELS, type PostView } from "@/lib/types";
 
@@ -178,10 +178,12 @@ export default async function Page({ params, searchParams }: Props) {
             <RefCapture source={`activity:${a.id}`} />
             {idea && (
               <div className="cta-box">
-                {idea.cta.url.startsWith("/")
+                {idea.local && places
+                  ? <a className="btn primary sm" href="#places">{places.heading.startsWith("Where to get") ? "See where to get supplies" : places.heading.startsWith("Good places") ? "See who to ask nearby" : "See places near you"}</a>
+                  : idea.cta.url.startsWith("/")
                   ? <Link className="btn primary sm" href={idea.cta.url}>{idea.cta.label}</Link>
                   : <OutLink activityId={a.id} className="btn primary sm" href={idea.cta.url}>{idea.cta.label} ↗︎</OutLink>}
-                <span className="muted small">{idea.cta.url.includes("/maps/") ? `Opens a map of real places in ${CITIES[city].name}. Check reviews and book a beginner session.` : "A good place to start."}</span>
+                <span className="muted small">{!idea.local ? "A good place to start." : places ? `${places.total ?? places.places.length} on our ${CITIES[city].name} map, listed below.` : <>We don't have a place for this in {CITIES[city].name} yet. Know one? <Link href="/add" className="linkish">Add it</Link></>}</span>
               </div>
             )}
             {deals.map((d) => (
@@ -312,20 +314,9 @@ export default async function Page({ params, searchParams }: Props) {
         )}
 
         {places && (
-          <section className="detail-section" id="places">
-            <h2 className="section-title">{places.heading}</h2>
-            <div className="place-row">
-              {places.places.map((p) => (
-                <Link key={p.id} href={`/activity/${p.id}`} className="place-chip">
-                  {p.photo && <img src={p.photo} alt="" loading="lazy" />}
-                  <span>
-                    <b className="ellipsis">{p.title}</b>
-                    <span className="muted small ellipsis">{p.distance != null ? `${fmtKm(p.distance)} · ` : ""}{p.sub}</span>
-                  </span>
-                </Link>
-              ))}
-            </div>
-          </section>
+          <NearbyPlaces heading={places.heading} places={places.places} gear={places.gear} total={places.total} cityName={CITIES[city].name} center={CITIES[city].center}
+            self={a.lat != null && a.lng != null ? { lat: a.lat, lng: a.lng, title: a.title } : undefined}
+            mapHref={places.total ? `/map?for=${encodeURIComponent(a.id)}` : a.lat != null ? `/map?place=${encodeURIComponent(a.id)}` : undefined} />
         )}
 
         {g && (
