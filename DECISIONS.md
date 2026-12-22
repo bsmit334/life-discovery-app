@@ -296,3 +296,12 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
   They stay on until cleared, are always shown under the tabs, and live in a cookie on the device, not on the account.
 - **Paid posts don't run in a filtered feed,** because they'd ignore what the person asked for.
 - **The feed ends** with a nudge to the Life Board. No endless scroll.
+
+## 33. Training programs by goal and sport (Dec 22, 2026, Brenden's request)
+- **34 multi-week programs in `lib/programs`:** 13 by goal, 9 for running, swimming, cycling and racing, 12 by sport. Six old one-page
+  workouts became programs and kept their ids, so saved ones still open.
+- **Suggestions are rules, not AI:** goal, sport, level, days and equipment. Each match says why it fits, or what it asks for that you don't have.
+- **Every program cites what it's based on,** read in December 2026, limits included. The exact sessions are our own.
+- **Tracking reuses the roadmap table** (`program-<id>` in `career_plans`), so no database change. No streaks: miss a day and carry on.
+- **Long runs stay within about 10% of the past month's longest,** checked by a test, because that's what the injury research points to.
+- **"Where to train" never lists teams to watch or shops.**

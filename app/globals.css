@@ -2412,6 +2412,78 @@ label.btn.off { opacity: .55; }
 /* When the phone top bar slides away, bars that stick under it move up to the edge. */
 @media (max-width: 799px) { .bar-away .cplan-bar { top: calc(var(--safe-top) + 6px); } .bar-away .arrange-bar { top: var(--safe-top); } }
 
+/* ---------- Training programs (/gym) ---------- */
+.gym-programs section { scroll-margin-top: calc(var(--top-h) + 60px); }
+.finder { background: #fbf5e5; border-radius: var(--radius-lg); padding: 18px; margin: 6px 0 22px; }
+.finder h2 { font-size: 20px; margin: 0 0 4px; }
+.finder > p { margin: 0 0 14px; }
+.finder-goals { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.finder-goal { display: flex; flex-direction: column; gap: 2px; background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; color: var(--ink); }
+.finder-goal span { color: var(--muted); }
+.finder-goal:hover { border-color: var(--accent); }
+.finder-goal.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.finder-goal.on span { color: rgba(255,255,255,.85); }
+.finder-q { margin-top: 14px; }
+.finder-q > b { display: block; margin-bottom: 7px; }
+.finder-rows { display: grid; grid-template-columns: repeat(3, auto); justify-content: start; gap: 0 32px; }
+.finder-out { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 18px; }
+.finder-match { display: flex; flex-direction: column; background: #fff; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; color: var(--ink); }
+.finder-match.best { border: 2px solid var(--accent); }
+.finder-photo { height: 120px; background-size: cover; background-position: center; }
+.finder-body { display: flex; flex-direction: column; gap: 3px; padding: 12px 14px 14px; min-width: 0; }
+.finder-tag { font-weight: 600; color: var(--accent); }
+.finder-note { background: #fbf5e5; border-radius: 8px; padding: 6px 8px; margin-top: 4px; }
+@media (max-width: 799px) {
+  .finder { padding: 14px; border-radius: var(--radius); }
+  .finder-goals { grid-template-columns: 1fr 1fr; }
+  .finder-rows, .finder-out { grid-template-columns: 1fr; }
+  .finder-match { flex-direction: row; }
+  .finder-photo { width: 96px; height: auto; flex: none; }
+}
+.sport-jump { margin: 12px 4px; }
+.sport-rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 0 18px; align-items: start; }
+.sport-rows section:has(.trip-card + .trip-card) { grid-column: 1 / -1; }
+.gym-basics { background: #eef5d6; border-radius: var(--radius-lg); padding: 18px; margin: 22px 0; }
+.gym-basics h2 { font-size: 18px; margin: 0 0 10px; }
+.gym-moves { max-width: 760px; margin: 12px auto 0; }
+.gym-moves .cchips { margin-top: 12px; }
+.week-strip { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 10px; scrollbar-width: none; }
+.week-strip::-webkit-scrollbar { display: none; }
+.week-btn { flex: none; min-width: 42px; height: 42px; border-radius: 12px; border: 1px solid var(--soft-2); background: #fff; color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
+.week-btn.full { background: #eef5d6; border-color: #c5dc58; color: var(--accent); }
+.week-btn.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.week-card { border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; background: #fbfaf6; }
+.week-card h3 { margin: 0; font-size: 16px; }
+.week-card > p { margin: 6px 0 12px; }
+.workout { scroll-margin-top: calc(var(--top-h) + 100px); }
+.workout .pills { margin: 8px 0 10px; }
+.warm { background: #fbf5e5; border-radius: var(--radius); padding: 12px 14px; margin: 10px 0; }
+.warm b { display: block; margin-bottom: 6px; }
+.moves { list-style: none; margin: 10px 0 0; padding: 0; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: #fff; }
+.moves li + li { border-top: 1px solid var(--line); }
+.moves summary { display: flex; align-items: center; gap: 12px; padding: 12px 14px; cursor: pointer; list-style: none; }
+.moves summary::-webkit-details-marker { display: none; }
+.moves summary::after { content: "+"; font-weight: 600; color: var(--muted); width: 12px; text-align: center; flex: none; }
+.moves details[open] summary::after { content: "–"; }
+.move-name { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.move-dose { display: flex; flex-direction: column; text-align: right; max-width: 46%; }
+.move-more { padding: 0 14px 14px; }
+.move-more p { margin: 0 0 8px; }
+.set-bars { margin: 12px 0 0; display: flex; flex-direction: column; gap: 6px; max-width: 560px; }
+.set-bars div { display: grid; grid-template-columns: 170px 1fr; align-items: center; gap: 10px; }
+.set-bars dd { margin: 0; display: flex; align-items: center; gap: 8px; padding-right: 26px; }
+.set-bar { height: 12px; border-radius: 0 4px 4px 0; background: var(--accent); }
+@media (max-width: 520px) { .set-bars div { grid-template-columns: 130px 1fr; } }
+/* Programs are a long list, so phones get compact rows. */
+@media (max-width: 599px) {
+  .prog-grid { gap: 10px; }
+  .prog-grid .trip-card { flex-direction: row; }
+  .prog-grid .trip-photo { width: 104px; height: auto; aspect-ratio: auto; flex: none; }
+  .prog-grid .trip-body { min-width: 0; }
+  .prog-grid h3 { font-size: 15px; }
+}
+.src { margin-top: 12px; }
+.src summary { cursor: pointer; font-weight: 600; margin-bottom: 8px; }
 /* ---------- the plan on a board: flow charts, bookings, links, lists ---------- */
 .plan, .plan-over { margin: 14px 0 18px; }
 .plan .bh2, .plan-over .bh2 { margin-bottom: 10px; }
