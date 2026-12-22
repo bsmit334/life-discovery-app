@@ -6,6 +6,7 @@ import { GUEST_ID, loginUrl, pageViewer } from "@/lib/session";
 import { getProfile, profilePosts } from "@/lib/social";
 import { getEarningIds, hasPublicPage, recordPageVisit } from "@/lib/creators";
 import { creatorDisclosure } from "@/lib/creatorEarn";
+import { guidesBy } from "@/lib/creatorGuides";
 import { boardForViewer, getBoardVisibility } from "@/lib/sharing";
 import { cityToday, nightLabel, visiblePlansOf } from "@/lib/going";
 import { taggedPosts } from "@/lib/interact";
@@ -70,6 +71,7 @@ export default async function Page({ params, searchParams }: Props) {
         posts={tab === "board" || openSection ? [] : tab === "tagged" ? await taggedPosts(data.profile.id, viewerId) : await profilePosts(data.profile.username, viewerId, tab)}
         board={board} boardVisibility={vis?.visibility} otherBoards={shownBoards} openBoard={sp.board} plans={plans.map((p) => ({ ...p, when: nightLabel(p.night, today) }))}
         links={links} disclosure={disclosure} guest={!u}
+        guides={data.profile.accountType === "creator" ? (await guidesBy(data.profile.id, u?.id ?? null)).map((g) => ({ id: g.id, title: g.title, photo: g.stops.find((s) => s.photo)?.photo, stops: g.stops.length, kind: g.kind, draft: g.status !== "published" })) : []}
         highlights={await highlightsFor(data.profile.id, viewerId)} storyRing={u ? await storyRingOf(u.id, data.profile.username) : null} uploads={storageMode() !== "off"} admin={u?.role === "admin"} />
     </main>
   );

@@ -5,6 +5,7 @@ import { eventPhoto } from "@/lib/eventPhoto";
 import { getSharedPage, inviterByCode, photoOf } from "@/lib/growth";
 import { allPublished, getActivity } from "@/lib/services";
 import { CITIES } from "@/lib/cities";
+import { getGuide } from "@/lib/creatorGuides";
 import { drawnLook, paletteOf, posterArt, stickerLines } from "@/lib/poster";
 import { dateLabel } from "@/components/events/format";
 
@@ -89,6 +90,11 @@ async function cardFor(kind: string, id: string): Promise<Card | null> {
     if (!a) return null;
     const img = photoOf(a);
     return { kicker: "TRY THIS", title: a.title, sub: [a.costText, a.address].filter(Boolean).join(" · ") || a.summary.slice(0, 90), photos: img ? [img] : [], cta: "Find your next first" };
+  }
+  if (kind === "g") {
+    const g = await getGuide(id, null);
+    if (!g) return null;
+    return { kicker: g.kind === "day" ? "DAY PLAN" : "GUIDE", title: g.title, sub: `${g.stops.length} spot${g.stops.length === 1 ? "" : "s"} by @${g.author.username}${g.city !== "any" ? ` · ${CITIES[g.city].name}` : ""}`, photos: g.stops.map((x) => x.photo).filter(Boolean).slice(0, 4) as string[], cta: "Save the guide" };
   }
   if (kind === "join") {
     const who = await inviterByCode(id);

@@ -721,7 +721,7 @@ alter table outbound_clicks add column if not exists post_id text;
 alter table outbound_clicks add column if not exists link_index int;
 create index if not exists outbound_clicks_creator_idx on outbound_clicks(creator_id, day);
 create table if not exists page_visits (
-  kind text not null check (kind in ('profile','post')),
+  kind text not null check (kind in ('profile','post','guide')),
   target_id text not null,
   day date not null,
   guests int not null default 0,
@@ -842,6 +842,30 @@ create table if not exists app_state (
 alter table push_subscriptions enable row level security;
 alter table push_settings enable row level security;
 alter table app_state enable row level security;
+create table if not exists creator_guides (
+  id text primary key,
+  user_id text not null references users(id) on delete cascade,
+  title text not null,
+  intro text not null default '',
+  kind text not null default 'list' check (kind in ('list','day')),
+  city text not null default 'any',
+  stops jsonb not null default '[]',
+  sponsored boolean not null default false,
+  status text not null default 'draft' check (status in ('draft','published','hidden')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists creator_guides_user_idx on creator_guides(user_id, updated_at);
+create table if not exists guide_saves (
+  guide_id text not null references creator_guides(id) on delete cascade,
+  user_id text not null references users(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (guide_id, user_id)
+);
+alter table page_visits drop constraint if exists page_visits_kind_check;
+alter table page_visits add constraint page_visits_kind_check check (kind in ('profile','post','guide'));
+alter table creator_guides enable row level security;
+alter table guide_saves enable row level security;
 
 -- security and legal safeguards (supabase/025)
 create table if not exists rate_limits (

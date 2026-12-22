@@ -6,6 +6,7 @@ import { call } from "@/lib/client";
 import { shareLink, shareMessage } from "@/lib/share";
 import type { PostView, Profile, ProfileLink } from "@/lib/types";
 import Avatar from "./Avatar";
+import CreatorGuideCards, { type GuideCard } from "./CreatorGuideCards";
 import ArrangeGrid from "./ArrangeGrid";
 import Highlights from "./Highlights";
 import StoryViewer, { firstUnseen } from "./stories/StoryViewer";
@@ -27,12 +28,13 @@ const STATE = { curious: "Curious", want_to_try: "Want to try", planning: "Plann
 type Stats = { posts: number; followers: number; following: number };
 
 /** Instagram-style profile: header with counts, bio and buttons, then a 3-column grid. */
-export default function ProfileView({ profile, stats, isMe, isFollowing, posts, tab, board = null, boardVisibility, otherBoards = [], openBoard, plans = [], blockedByMe = false, links = [], disclosure = [], guest, officialFor = [], highlights = [], uploads = false, admin = false, sections = [], openSection, nextUp, storyRing = null }: {
+export default function ProfileView({ profile, stats, isMe, isFollowing, posts, tab, board = null, boardVisibility, otherBoards = [], openBoard, plans = [], blockedByMe = false, links = [], disclosure = [], guest, officialFor = [], highlights = [], uploads = false, admin = false, sections = [], openSection, nextUp, storyRing = null, guides = [] }: {
   profile: Profile; stats: Stats; isMe: boolean; isFollowing: boolean; posts: PostView[]; tab: Tab;
   board?: SharedTile[] | null; boardVisibility?: "private" | "friends" | "public"; otherBoards?: SharedBoard[]; openBoard?: string; plans?: { title: string; href: string; when: string }[]; blockedByMe?: boolean;
   /** Link in bio (creator and business pages). */ links?: ProfileLink[]; disclosure?: string[];
   /** Locations this is the verified account for. */ officialFor?: { id: string; title: string }[];
   /** Not signed in: follow and message ask them to sign up, and follower lists stay closed. */ guest?: boolean;
+  /** A creator's guides, shown above the grid. */ guides?: GuideCard[];
   /** Their stories right now, if you may see them. */ storyRing?: StoryRing | null;
   /** A business page's own sections: schedule, events, products, featured. */ sections?: PageSection[]; openSection?: string; nextUp?: PageItem;
   highlights?: Highlight[]; /** Photo uploads are switched on. */ uploads?: boolean; admin?: boolean;
@@ -215,6 +217,7 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, posts, 
       </div>
 
       <Highlights initial={highlights} isMe={isMe} admin={admin} uploads={uploads} onMessage={flash} />
+      {guides.length > 0 && tab === "posts" && <CreatorGuideCards guides={guides} />}
 
       {nextUp && !section && tab === "posts" && <NextUp item={nextUp} owner={profile} />}
 
