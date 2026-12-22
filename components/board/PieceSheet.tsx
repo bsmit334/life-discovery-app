@@ -29,8 +29,8 @@ const BLANK: Record<PieceKind, any> = {
 };
 const NAMES: Partial<Record<BookingType, string>> = { hotel: "e.g. Hotel in Lisbon", flight: "e.g. YYZ to LIS, AC 812", table: "e.g. Dinner for four", event: "e.g. Knights game" };
 
-export default function PieceSheet({ kind: startKind, piece, section, together, items, sectionItems, photos, boards, inspo, onSave, onRemove, onClose, makeBoard }: {
-  kind: PieceKind | null; piece?: Piece; section: string; together: boolean;
+export default function PieceSheet({ kind: startKind, video, piece, section, together, items, sectionItems, photos, boards, inspo, onSave, onRemove, onClose, makeBoard }: {
+  kind: PieceKind | null; /** The link form, worded for a video. */ video?: boolean; piece?: Piece; section: string; together: boolean;
   items: Item[]; sectionItems: Item[]; photos: Record<string, string>; boards: LinkedBoard[]; inspo: string[];
   onSave: (kind: PieceKind, data: unknown, shared: boolean) => Promise<void>;
   onRemove: () => Promise<void>; onClose: () => void; makeBoard: (name: string) => Promise<string>;
@@ -73,7 +73,7 @@ export default function PieceSheet({ kind: startKind, piece, section, together, 
   const field = (key: string, label: string, props: Record<string, unknown> = {}) => (
     <div className="field"><label htmlFor={`ps-${key}`}>{label}</label><input id={`ps-${key}`} value={d[key] ?? ""} onChange={(e) => set({ [key]: e.target.value })} {...props} /></div>
   );
-  const title = !kind ? "Add to your plan" : piece ? (kind === "flow" ? "Edit goal" : `Edit ${PIECE_KINDS[kind].label.toLowerCase()}`) : PIECE_KINDS[kind].label;
+  const title = !kind ? "Add to your plan" : video ? "Add a video" : piece ? (kind === "flow" ? "Edit goal" : `Edit ${PIECE_KINDS[kind].label.toLowerCase()}`) : PIECE_KINDS[kind].label;
 
   return (
     <div className="modal-back" onClick={onClose}>
@@ -133,9 +133,9 @@ export default function PieceSheet({ kind: startKind, piece, section, together, 
 
         {kind === "link" && (
           <>
-            {field("url", "Paste the link", { inputMode: "url", placeholder: "https://…", autoFocus: !piece })}
-            <p className="muted small">For an Excel or Google Sheet, open it online, press Share, and paste the link here. It opens with your own account, so nobody gets access they didn't have.</p>
-            {field("title", "Name", { maxLength: 120, placeholder: "e.g. My savings spreadsheet" })}
+            {field("url", "Paste the link", { inputMode: "url", placeholder: video ? "YouTube, TikTok or Instagram link" : "https://…", autoFocus: !piece })}
+            <p className="muted small">{video ? "In YouTube, TikTok or Instagram, press Share, then Copy link, and paste it here. YouTube videos play right on your board. The others open in their own app." : "For an Excel or Google Sheet, open it online, press Share, and paste the link here. It opens with your own account, so nobody gets access they didn't have."}</p>
+            {field("title", "Name", { maxLength: 120, placeholder: video ? "e.g. Deadlift form" : "e.g. My savings spreadsheet" })}
             {field("note", "Note (optional)", { maxLength: 500 })}
           </>
         )}
