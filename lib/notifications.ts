@@ -76,10 +76,11 @@ export type NotifyKind =
   | "comment_removed" | "account_review" // curators
   | "reaction" | "comment" | "tag" | "match" | "story" // social
   | "recap" // monthly recap
+  | "new_follower" // someone followed you, or followed you back
   | "invite_joined"; // growth: someone joined from your invite
 
 const SETTING_FOR: Partial<Record<NotifyKind, keyof ReminderSettings>> = {
-  plan_invite: "friendActivity", plan_rsvp: "friendActivity", plan_change: "friendActivity", board_invite: "friendActivity", board_item: "friendActivity", invite_joined: "friendActivity",
+  plan_invite: "friendActivity", plan_rsvp: "friendActivity", plan_change: "friendActivity", board_invite: "friendActivity", board_item: "friendActivity", invite_joined: "friendActivity", new_follower: "friendActivity",
   friend_going: "friendActivity", plan_reminder: "planReminders", schedule_change: "planReminders", weekly_picks: "weeklyPicks",
   reaction: "friendActivity", comment: "friendActivity", tag: "friendActivity", match: "friendActivity", story: "friendActivity", recap: "weeklyPicks",
 };
