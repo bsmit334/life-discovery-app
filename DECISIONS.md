@@ -274,6 +274,17 @@ A business can claim its location. Once approved, its account and posts show the
 - **A chat hides the bottom bar**, so the message box sits at the bottom of the screen. Computers keep the bar they had.
 - In CSS, write `-webkit-backdrop-filter` before `backdrop-filter`: the minifier keeps only the last one when they are the other way round.
 
+## Plans on the Life Board (Dec 22, 2026)
+
+- **A section opens as its own board** with its own address (`/board?s=travel`), so the back button works and pages can link to it.
+- **Plan pieces** sit in a section: flow chart, booking, link, checklist, budget, progress goal, note, or another of your boards.
+  Shapes and cleaning are in lib/boardPieces.ts and lib/flow.ts; saving and access in lib/boardBlocks.ts.
+- **They have their own table** (`supabase/030_board_blocks.sql`), never the board's style, because the style is sent to visitors.
+  A piece is private to its maker. On a board edited with friends, the maker can share one with the editors. Viewers never get any.
+- Deleting or leaving a board moves your pieces to your personal board, private again.
+- **Files are links, not uploads.** Uploads sit at public addresses, which is wrong for tickets and spreadsheets.
+- `flowFromPhases` turns any step-by-step roadmap into a flow chart. It is a copy: ticking it doesn't tick the original.
+
 ## 32. Friends tab and filters in Reels (Dec 22, 2026, Brenden's request)
 Instagram's layout (Reels and Friends tabs, choose what your feed shows), but the cards are about doing things, not watching.
 - **Friends shows more than videos:** posts, nights out and Life Board picks from people you follow who follow you back. Only what

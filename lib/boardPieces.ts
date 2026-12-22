@@ -1,0 +1,139 @@
+// Plan pieces on a Life Board section: flow charts, bookings, links, checklists, budgets, progress
+// goals, notes, and boards inside boards. Pure code, shared by the server and the browser.
+// They are kept apart from the board's look (style) because the look is what visitors get to see.
+import { cleanFlow, day, line, text, webLink, type Flow } from "./flow";
+
+export const PIECE_KINDS = {
+  flow: { label: "Flow chart", hint: "Your goal at the top and every step to get there", icon: "flow" },
+  booking: { label: "Booking", hint: "Hotel, flight, table or ticket, with the dates and code", icon: "ticket" },
+  link: { label: "Link or file", hint: "A spreadsheet, doc, video or any page", icon: "link" },
+  list: { label: "Checklist", hint: "Packing, groceries, things to do", icon: "check" },
+  budget: { label: "Budget", hint: "What it costs and what you've paid", icon: "money" },
+  tracker: { label: "Progress goal", hint: "A number to reach: savings, weight on the bar, books", icon: "trend" },
+  note: { label: "Note", hint: "Longer writing, all in one place", icon: "note" },
+  board: { label: "Another board", hint: "Open one of your other boards from here", icon: "board" },
+} as const;
+export type PieceKind = keyof typeof PIECE_KINDS;
+
+export const BOOKING_TYPES = { hotel: "Hotel or stay", flight: "Flight", train: "Train or bus", car: "Car", table: "Restaurant", event: "Event or show", class: "Class or session", other: "Other" } as const;
+export type BookingType = keyof typeof BOOKING_TYPES;
+
+export interface Booking { type: BookingType; title: string; start: string | null; end: string | null; time: string; place: string; code: string; cost: string; link: string | null; note: string }
+export interface LinkPiece { title: string; url: string; note: string }
+export interface ListPiece { title: string; items: { id: string; text: string; done: boolean }[] }
+export interface Budget { title: string; target: number | null; items: { id: string; text: string; amount: number; paid: boolean }[] }
+export interface Tracker { title: string; unit: string; start: number; goal: number; log: { at: string; value: number }[] }
+export interface NotePiece { title: string; text: string }
+export interface BoardLink { boardId: string }
+export interface PieceData { flow: Flow; booking: Booking; link: LinkPiece; list: ListPiece; budget: Budget; tracker: Tracker; note: NotePiece; board: BoardLink }
+
+export type Piece = { [K in PieceKind]: {
+  id: string; kind: K; data: PieceData[K];
+  /** null for your personal board. */
+  boardId: string | null;
+  /** The section it sits in. "" is the board itself. */
+  section: string;
+  position: number;
+  /** On a board you edit with friends: whether they can see and change it. Never shown to visitors. */
+  shared: boolean;
+  mine: boolean;
+  /** Who made it, when that isn't you. */
+  by?: string;
+  updatedAt: string;
+} }[PieceKind];
+
+const obj = (v: unknown) => (v && typeof v === "object" && !Array.isArray(v) ? v : {}) as Record<string, unknown>;
+const num = (v: unknown): number | null => {
+  const n = typeof v === "number" ? v : typeof v === "string" && v.trim() ? Number(v.replace(/[$,\s]/g, "")) : NaN;
+  return Number.isFinite(n) && Math.abs(n) <= 1e9 ? Math.round(n * 100) / 100 : null;
+};
+function rows<T>(v: unknown, max: number, make: (x: Record<string, unknown>, id: string) => T | null): T[] {
+  const seen = new Set<string>();
+  const out: T[] = [];
+  for (const raw of Array.isArray(v) ? v : []) {
+    const x = obj(raw);
+    const id = typeof x.id === "string" && /^[A-Za-z0-9_-]{1,40}$/.test(x.id) ? x.id : "";
+    if (!id || seen.has(id) || out.length >= max) continue;
+    const y = make(x, id);
+    if (y) { seen.add(id); out.push(y); }
+  }
+  return out;
+}
+
+/** Turns what a browser sends into a safe piece, or says in plain words what's missing. */
+export function cleanPiece<K extends PieceKind>(kind: K, input: unknown): PieceData[K] | { error: string } {
+  const i = obj(input);
+  const out = ((): PieceData[PieceKind] | { error: string } => {
+    switch (kind as PieceKind) {
+      case "flow": return cleanFlow(i);
+      case "booking": {
+        const title = line(i.title, 120);
+        if (!title) return { error: "Give the booking a name." };
+        const start = day(i.start), end = day(i.end);
+        const time = typeof i.time === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(i.time) ? i.time : "";
+        return { type: typeof i.type === "string" && i.type in BOOKING_TYPES ? (i.type as BookingType) : "other", title, start, end: end && start && end > start ? end : null, time, place: line(i.place, 200), code: line(i.code, 60), cost: line(i.cost, 40), link: webLink(i.link), note: text(i.note, 1000) };
+      }
+      case "link": {
+        const url = webLink(i.url);
+        if (!url) return { error: "That doesn't look like a web link. It should start with https://" };
+        return { url, title: line(i.title, 120) || linkInfo(url).label, note: text(i.note, 500) };
+      }
+      case "list": return { title: line(i.title, 80) || "Checklist", items: rows(i.items, 200, (x, id) => { const t = line(x.text, 160); return t ? { id, text: t, done: x.done === true } : null; }) };
+      case "budget": {
+        const target = num(i.target);
+        return { title: line(i.title, 80) || "Budget", target: target && target > 0 ? target : null, items: rows(i.items, 200, (x, id) => { const t = line(x.text, 120); return t ? { id, text: t, amount: num(x.amount) ?? 0, paid: x.paid === true } : null; }) };
+      }
+      case "tracker": {
+        const start = num(i.start) ?? 0, goal = num(i.goal);
+        if (goal === null || goal === start) return { error: "Set a goal number that's different from where you start." };
+        const log = (Array.isArray(i.log) ? i.log : []).map(obj).flatMap((x) => { const at = day(x.at), value = num(x.value); return at && value !== null ? [{ at, value }] : []; });
+        return { title: line(i.title, 80) || "Progress", unit: line(i.unit, 16), start, goal, log: log.sort((a, b) => a.at.localeCompare(b.at)).slice(-400) };
+      }
+      case "note": {
+        const t = text(i.text, 6000);
+        return t || line(i.title, 80) ? { title: line(i.title, 80), text: t } : { error: "Write something first." };
+      }
+      case "board": return typeof i.boardId === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(i.boardId) ? { boardId: i.boardId } : { error: "Pick a board." };
+    }
+  })();
+  return out as PieceData[K] | { error: string };
+}
+
+/** What a link opens, from its address: shown on the card so a spreadsheet reads as a spreadsheet. */
+export function linkInfo(url: string): { label: string; tone: string; short: string } {
+  let u: URL;
+  try { u = new URL(url); } catch { return { label: "Link", tone: "#5b6b60", short: "WWW" }; }
+  const h = u.hostname.replace(/^www\./, ""), p = u.pathname.toLowerCase();
+  const is = (...d: string[]) => d.some((x) => h === x || h.endsWith(`.${x}`));
+  if (h === "docs.google.com" && p.startsWith("/spreadsheets")) return { label: "Google Sheet", tone: "#188038", short: "XLS" };
+  if (h === "docs.google.com" && p.startsWith("/document")) return { label: "Google Doc", tone: "#1a73e8", short: "DOC" };
+  if (h === "docs.google.com" && p.startsWith("/presentation")) return { label: "Google Slides", tone: "#e37400", short: "PPT" };
+  if (/\.(xlsx?|csv)$/.test(p) || /\/:x:\//.test(p)) return { label: "Spreadsheet", tone: "#188038", short: "XLS" };
+  if (/\.docx?$/.test(p) || /\/:w:\//.test(p)) return { label: "Word document", tone: "#1a5fb4", short: "DOC" };
+  if (/\.pptx?$/.test(p) || /\/:p:\//.test(p)) return { label: "Presentation", tone: "#c4441c", short: "PPT" };
+  if (/\.pdf$/.test(p)) return { label: "PDF", tone: "#b3261e", short: "PDF" };
+  if (is("drive.google.com")) return { label: "Google Drive", tone: "#188038", short: "FILE" };
+  if (is("onedrive.live.com", "1drv.ms", "sharepoint.com")) return { label: "OneDrive file", tone: "#1a5fb4", short: "FILE" };
+  if (is("dropbox.com")) return { label: "Dropbox file", tone: "#0061fe", short: "FILE" };
+  if (is("icloud.com")) return { label: "iCloud file", tone: "#3478f6", short: "FILE" };
+  if (is("notion.so", "notion.site")) return { label: "Notion page", tone: "#37352f", short: "DOC" };
+  if (is("youtube.com", "youtu.be", "tiktok.com", "vimeo.com")) return { label: "Video", tone: "#b3261e", short: "PLAY" };
+  if (is("google.com") && p.startsWith("/maps") || is("maps.app.goo.gl", "maps.apple.com")) return { label: "Map", tone: "#188038", short: "MAP" };
+  return { label: h, tone: "#5b6b60", short: "WWW" };
+}
+
+export function trackerNow(t: Tracker) {
+  const now = t.log.length ? t.log[t.log.length - 1].value : t.start;
+  const pct = Math.round(Math.min(1, Math.max(0, (now - t.start) / (t.goal - t.start))) * 100);
+  return { now, pct };
+}
+export function budgetSum(b: Budget) {
+  const total = Math.round(b.items.reduce((a, x) => a + x.amount, 0) * 100) / 100;
+  const paid = Math.round(b.items.reduce((a, x) => a + (x.paid ? x.amount : 0), 0) * 100) / 100;
+  return { total, paid, left: b.target === null ? null : Math.round((b.target - total) * 100) / 100 };
+}
+export const newPieceRow = () => `r${Math.random().toString(36).slice(2, 10)}`;
+
+/** Lists that come with a ready-made plan. */
+export const PACKING = ["Passport or ID", "Phone charger", "Tickets and bookings saved offline", "Medication", "Outfit for each day", "Toothbrush", "Something warm"];
+export const TRIP_BUDGET = ["Getting there", "Place to stay", "Food", "Things to do"];
