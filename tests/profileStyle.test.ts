@@ -61,6 +61,34 @@ describe("banner, pronouns and category", () => {
   });
 });
 
+describe("words on profiles", () => {
+  beforeEach(freshDB);
+
+  it("refuses abuse in names, usernames, bios, pronouns and highlight names, and keeps the old words", async () => {
+    const [a] = await two();
+    const [p0] = await posts(a.id, 1);
+    await updateProfile(a.id, { bio: "Climber" });
+    await expect(updateProfile(a.id, { bio: "i will r4pe you" })).rejects.toThrow(/can't post that/);
+    expect((await (await db()).query("select place from moderation_strikes")).map((r) => r.place)).toEqual(["profile"]);
+    await expect(updateProfile(a.id, { username: "ugly_bitch" })).rejects.toThrow(/reword your username/);
+    await expect(updateProfile(a.id, { name: "Hitler Fan" })).rejects.toThrow(/reword your name/);
+    await expect(updateProfile(a.id, { pronouns: "whore" })).rejects.toThrow(/reword your pronouns/);
+    await expect(saveHighlight(a.id, null, { title: "rape jokes", items: [`post:${p0}`] })).rejects.toThrow(/reword your highlight name/);
+    expect((await getProfile("alice", a.id))!.profile).toMatchObject({ bio: "Climber", name: "Alice" });
+    await expect(signup({ email: "c@test.dev", name: "Kill yourself", password: "test-pass-1" })).rejects.toThrow(/can't post that/);
+  });
+
+  it("lets ordinary profiles through: contact details, survivors, real surnames, and unchanged older words", async () => {
+    const [a] = await two();
+    for (const bio of ["Bookings: 519-555-0123, hello@cafe.ca, www.cafe.ca", "Assault survivor. Climber.", "Coffee, tattoos and killer playlists"]) {
+      expect((await updateProfile(a.id, { bio })).bio).toBe(bio);
+    }
+    expect((await updateProfile(a.id, { name: "Dick Van Dyke" })).name).toBe("Dick Van Dyke");
+    await (await db()).query("update users set bio = 'fuck you' where id = $1", [a.id]);
+    expect((await updateProfile(a.id, { bio: "fuck you", pronouns: "they/them" })).pronouns).toBe("they/them");
+  });
+});
+
 describe("pinned posts and your own order", () => {
   beforeEach(freshDB);
 
