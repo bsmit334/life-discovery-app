@@ -12,6 +12,9 @@ import { outHref, outRel } from "@/lib/affiliate";
 import ReferralLinks from "@/components/ReferralLinks";
 import { HUSTLE_LIFE } from "@/lib/hustles/life";
 import StarterKit from "@/components/StarterKit";
+import NearbyPlaces from "@/components/NearbyPlaces";
+import { placesFor } from "@/lib/related";
+import { allPublished } from "@/lib/services";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +31,9 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const related = (h.related ?? []).map((r) => guideFor(r)).filter((g) => !!g);
   const more = HUSTLES.filter((x) => x.id !== h.id && x.group === h.group).slice(0, 4);
   const photo = unsplash(h.photo, 1400, 0.36);
+  const all = await allPublished(city.id);
+  const listing = all.find((a) => a.id === activityId(h));
+  const places = listing ? placesFor(listing, all, 8, city.name) : null;
 
   return (
     <main className="page">
@@ -112,6 +118,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
             <p className="muted small">Checked Dec 2026. Hours and prices change, so check the link before you go.</p>
           </section>
         )}
+
+        {places && <NearbyPlaces heading={places.heading} places={places.places} gear={places.gear} total={places.total} cityName={city.name} center={city.center} mapHref={`/map?for=${encodeURIComponent(activityId(h))}`} max={6} />}
 
         <section className="cblock">
           <h2>Rules in Ontario</h2>

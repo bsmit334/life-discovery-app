@@ -5,6 +5,7 @@ import { allPublished, getFeed, signup } from "@/lib/services";
 import { mapData } from "@/lib/social";
 import { cityOfId, inCity } from "@/lib/cities";
 import { festivalActivities, TORONTO_COUNT, TORONTO_EATERIES, TORONTO_GYMS, TORONTO_IDEAS, TORONTO_PLACES, TORONTO_STYLE, TORONTO_VENUES } from "@/lib/toronto";
+import { SPOTS } from "@/lib/spots";
 import { TORONTO_TRIPS } from "@/lib/toronto/trips";
 import { HOOD_GUIDES } from "@/lib/guides";
 import { tripMeta } from "@/lib/trips";
@@ -41,7 +42,7 @@ describe("cities: London and Toronto", () => {
     const tor = await allPublished("toronto");
     const ldn = await allPublished("london");
     // Chain eateries are seeded but kept out of discovery.
-    expect(tor.filter((a) => a.id.startsWith("tor_")).length).toBe(TORONTO_COUNT - TORONTO_EATERIES.filter((e) => isMainstreamEatery(e)).length);
+    expect(tor.filter((a) => a.id.startsWith("tor_")).length).toBe(TORONTO_COUNT + SPOTS.filter((s) => s.id.startsWith("tor_")).length - TORONTO_EATERIES.filter((e) => isMainstreamEatery(e)).length);
     expect(tor.some((a) => cityOfId(a.id) === "london")).toBe(false);
     expect(ldn.some((a) => a.id.startsWith("tor_"))).toBe(false);
     expect(tor.some((a) => a.id.startsWith("gd_recipe-"))).toBe(true);
