@@ -230,6 +230,14 @@ export async function getActivity(activityId: string, viewerId?: string): Promis
   return v?.role === "admin" ? a : null;
 }
 
+/** Published listings by id, with the same read-time fixes as their own pages. */
+export async function activitiesByIds(ids: string[]): Promise<Map<string, Activity>> {
+  if (!ids.length) return new Map();
+  const rows = await (await db()).query("select * from activities where id = any($1::text[]) and status = 'published'", [ids]);
+  const photos = await sitePhotoMap();
+  return new Map(rows.map((r) => [r.id as string, withSitePhoto(refineGuide(refineIdea(refineListing(refinePlace(toActivity(r))))), photos)]));
+}
+
 async function publishedActivity(tx: Tx, activityId: string): Promise<Activity> {
   const [row] = await tx.query("select * from activities where id = $1 and status = 'published'", [activityId]);
   if (!row) throw new AppError(404, "Activity not found.");

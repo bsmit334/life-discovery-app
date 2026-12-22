@@ -42,7 +42,7 @@ export function calendarHref(title: string, date: string) {
   return `data:text/calendar;charset=utf-8,${encodeURIComponent(ics)}`;
 }
 
-export default function PlanIt({ item, onPlanned, onClose }: { item: Item; onPlanned: (date: string) => Promise<void>; onClose: () => void }) {
+export default function PlanIt({ item, onPlanned, onClose, backLabel = "Back to my board" }: { item: Pick<Item, "title" | "activityId" | "planDate">; backLabel?: string; onPlanned: (date: string) => Promise<void>; onClose: () => void }) {
   const nights = quickNights();
   const [date, setDate] = useState(item.planDate ?? "");
   const [friends, setFriends] = useState<Friend[] | null>(null);
@@ -97,7 +97,7 @@ export default function PlanIt({ item, onPlanned, onClose }: { item: Item; onPla
               <a className="btn" href={calendarHref(item.title, done.date)} download={`${item.title.slice(0, 40)}.ics`}><Icon name="calendar" size={16} /> Add to calendar</a>
               {item.activityId && <Link href={`/activity/${item.activityId}`} className="btn">Details and booking</Link>}
             </div>
-            <button className="btn block" onClick={onClose}>Back to my board</button>
+            <button className="btn block" onClick={onClose}>{backLabel}</button>
           </>
         ) : (
           <>

@@ -318,16 +318,17 @@ export async function profilePosts(username: string, viewerId: string, tab: "pos
 }
 
 /** Reels: everything public, newest first, with accounts you follow pulled forward. */
-export async function reelsFeed(viewerId: string, opts: { startId?: string; limit?: number } = {}): Promise<PostView[]> {
+export async function reelsFeed(viewerId: string, opts: { startId?: string; limit?: number; where?: (from: number) => { sql: string; params: unknown[] } } = {}): Promise<PostView[]> {
   const d = await db();
+  const only = opts.where?.(3) ?? { sql: "true", params: [] };
   const rows = await d.query(
     `${POST_VIEW_SQL}
       left join follows f on f.follower_id = $1 and f.followee_id = p.user_id
-     where p.status = 'published' and not p.archived and ${HIDE_BLOCKED} and ${REAL_ACCOUNT}
+     where p.status = 'published' and not p.archived and ${HIDE_BLOCKED} and ${REAL_ACCOUNT} and ${only.sql}
      order by (p.media_kind = 'video' and not p.is_demo) desc,
               (extract(epoch from p.created_at) + case when f.follower_id is not null then 3*86400 else 0 end) desc
      limit $2`,
-    [viewerId, opts.limit ?? 60],
+    [viewerId, opts.limit ?? 60, ...only.params],
   );
   const posts = rows.map(toView);
   if (opts.startId) {

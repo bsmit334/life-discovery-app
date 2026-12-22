@@ -1,30 +1,46 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { call } from "@/lib/client";
-import type { PostView } from "@/lib/types";
+import type { BoardItem, PostView } from "@/lib/types";
+import type { ReelItem } from "@/lib/reels";
+import { filterLabels, filtersToString, forTab, NO_FILTERS, REELS_COOKIE, type ReelFilters, type ReelsTab } from "@/lib/reelFilters";
 import Avatar from "./Avatar";
 import Comments from "./Comments";
+import PlanIt from "./board/PlanIt";
 import Icon from "./Icon";
+import Img from "./Img";
 import PostMedia, { SlideMedia, TrimmedVideo } from "./PostMedia";
 import PostMenu from "./PostMenu";
+import ReelFilterSheet from "./ReelFilterSheet";
 import { sendEvent } from "./track";
 import { slidesOf } from "@/lib/postMedia";
 import { shareLink, shareMessage } from "@/lib/share";
 
-/** Full-screen vertical feed: swipe/scroll one post at a time; videos autoplay muted. */
-export default function Reels({ posts, meId }: { posts: PostView[]; meId: string }) {
-  const [items, setItems] = useState(posts);
+type FriendItem = Exclude<ReelItem, { kind: "post" }>;
+const TAB_HREF: Record<ReelsTab, string> = { reels: "/reels", friends: "/reels?tab=friends" };
+
+/** Full-screen vertical feed: swipe/scroll one card at a time; videos autoplay muted. It ends: no endless scroll. */
+export default function Reels({ items: first, tab, filters, city, friends, boardCount, meId }: {
+  items: ReelItem[]; tab: ReelsTab; filters: ReelFilters; city: string; friends: number; boardCount: number; meId: string;
+}) {
+  const router = useRouter();
+  const [items, setItems] = useState(first);
   const [active, setActive] = useState(0);
   const [muted, setMuted] = useState(true);
   const [toast, setToast] = useState("");
   const [menu, setMenu] = useState<PostView | null>(null);
   const [talk, setTalk] = useState<PostView | null>(null);
+  const [planning, setPlanning] = useState<ReelItem | null>(null);
+  const [choosing, setChoosing] = useState(false);
+  const [loading, startLoading] = useTransition();
+  const on = filterLabels(filters, tab, city);
   const root = useRef<HTMLDivElement>(null);
   const seenFeatured = useRef(new Set<string>());
   // Featured (paid) reels: count one impression per visit, for the business's totals.
   useEffect(() => {
-    const f = items[active]?.featured;
+    const f = postOf(items[active])?.featured;
     if (f && !seenFeatured.current.has(f.placementId)) {
       seenFeatured.current.add(f.placementId);
       sendEvent({ type: "featured_impression", placementId: f.placementId, surface: "reels" });
@@ -54,7 +70,7 @@ export default function Reels({ posts, meId }: { posts: PostView[]; meId: string
   // Count a view once a post has been on screen for 2 seconds (totals only, for the creator).
   const viewed = useRef(new Set<string>());
   useEffect(() => {
-    const p = items[active];
+    const p = postOf(items[active]);
     if (!p || p.author.id === meId || viewed.current.has(p.id)) return;
     const t = setTimeout(() => {
       viewed.current.add(p.id);
@@ -69,7 +85,7 @@ export default function Reels({ posts, meId }: { posts: PostView[]; meId: string
       if ((e.target as HTMLElement).closest?.("input, textarea, .modal")) return;
       if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
       e.preventDefault();
-      const next = Math.max(0, Math.min(items.length - 1, active + (e.key === "ArrowDown" ? 1 : -1)));
+      const next = Math.max(0, Math.min(items.length, active + (e.key === "ArrowDown" ? 1 : -1)));
       root.current?.querySelector(`[data-i="${next}"]`)?.scrollIntoView({ behavior: "smooth" });
     };
     window.addEventListener("keydown", onKey);
@@ -80,25 +96,63 @@ export default function Reels({ posts, meId }: { posts: PostView[]; meId: string
     setToast(m);
     setTimeout(() => setToast(""), m.startsWith("Copy this link") ? 8000 : 1800);
   };
-  const patch = (id: string, p: Partial<PostView>) => setItems((xs) => xs.map((x) => (x.id === id ? { ...x, ...p } : x)));
+  const patchPost = (id: string, p: Partial<PostView>) => setItems((xs) => xs.map((x) => (x.kind === "post" && x.key === id ? { ...x, post: { ...x.post, ...p } } : x)));
+  const change = (key: string, p: Partial<ReelItem>) => setItems((xs) => xs.map((x) => (x.key === key ? ({ ...x, ...p } as ReelItem) : x)));
 
   async function like(p: PostView, value = !p.liked) {
-    patch(p.id, { liked: value, likes: p.likes + (value === p.liked ? 0 : value ? 1 : -1) });
+    patchPost(p.id, { liked: value, likes: p.likes + (value === p.liked ? 0 : value ? 1 : -1) });
     try {
       const r = await call<{ liked: boolean; likes: number }>(`/api/posts/${p.id}/like`, { like: value });
-      patch(p.id, r);
+      patchPost(p.id, r);
     } catch (e) {
       flash((e as Error).message);
     }
   }
-  async function save(p: PostView) {
+  const putOnBoard = (it: ReelItem) =>
+    it.kind === "post" ? call<BoardItem>(`/api/posts/${it.key}/save`) : call<BoardItem>("/api/board", { activityId: it.idea.id, state: "curious" });
+  async function save(it: ReelItem) {
+    if (it.saved) return flash("Already on your Life Board");
+    change(it.key, { saved: true });
     try {
-      await call(`/api/posts/${p.id}/save`);
+      await putOnBoard(it);
       flash("Saved to your Life Board");
     } catch (e) {
+      change(it.key, { saved: false });
       flash((e as Error).message);
     }
   }
+  /** Picking a day puts it on your board as a plan, with a countdown. */
+  async function plan(it: ReelItem, date: string) {
+    const item = await putOnBoard(it);
+    await call(`/api/board/${item.id}`, { planDate: date, state: "planning" }, "PATCH");
+    change(it.key, { saved: true });
+  }
+  async function imIn(it: FriendItem) {
+    if (!it.react) return;
+    const { id, mine } = it.react;
+    const next = mine === "in" ? undefined : "in";
+    change(it.key, { react: { id, mine: next } });
+    try {
+      await call("/api/reactions", { kind: it.kind, id, reaction: next ?? null });
+      if (next) flash(`${it.user.username} will see you're in`);
+    } catch (e) {
+      change(it.key, { react: { id, mine } });
+      flash((e as Error).message);
+    }
+  }
+  function apply(f: ReelFilters) {
+    if (filtersToString(f) === filtersToString(filters)) return setChoosing(false);
+    document.cookie = `${REELS_COOKIE}=${encodeURIComponent(filtersToString(f))}; path=/; max-age=31536000; samesite=lax`;
+    startLoading(() => {
+      router.replace(TAB_HREF[tab]);
+      router.refresh();
+    });
+  }
+  // Clearing here leaves the choices that only matter on the other tab.
+  const clear = () => {
+    const here = forTab(filters, tab);
+    apply({ ...NO_FILTERS, kinds: here.kinds.length ? [] : filters.kinds, following: here.following ? false : filters.following });
+  };
   async function share(p: PostView) {
     const url = `${location.origin}/p/${p.id}`;
     const msg = shareMessage(await shareLink(url, `@${p.author.username}`), url);
@@ -107,51 +161,109 @@ export default function Reels({ posts, meId }: { posts: PostView[]; meId: string
 
   return (
     <>
-      <h1 className="sr-only">Reels</h1>
-      <div className="reels" ref={root}>
-        {items.length === 0 && (
-          <div className="reel" style={{ alignItems: "center", color: "#fff", textAlign: "center", padding: 24 }}>
-            <div><h2>No reels yet</h2><p>Be the first to post something.</p><Link className="btn white" href="/new">New post</Link></div>
+      <h1 className="sr-only">{tab === "friends" ? "Friends" : "Reels"}</h1>
+      <div className="reels-bar">
+        <div className="reels-bar-row">
+          <Link href="/new" className="reel-icon" aria-label="New post"><Icon name="camera" size={26} /></Link>
+          <nav className="reels-tabs" aria-label="Feed">
+            {(["reels", "friends"] as const).map((t) => (
+              <Link key={t} href={TAB_HREF[t]} replace className={tab === t ? "on" : ""} aria-current={tab === t ? "page" : undefined}>{t === "reels" ? "Reels" : "Friends"}</Link>
+            ))}
+          </nav>
+          <button className="reel-icon" onClick={() => setChoosing(true)} aria-label={on.length ? `Filter your feed, ${on.length} on` : "Filter your feed"}>
+            <Icon name="filter" size={26} />{on.length > 0 && <span className="reels-count">{on.length}</span>}
+          </button>
+        </div>
+        {on.length > 0 && (
+          <div className="reels-on">
+            <button className="ellipsis" onClick={() => setChoosing(true)}>{on.join(" · ")}</button>
+            <button onClick={clear} disabled={loading} aria-label="Clear filters"><Icon name="x" size={14} /></button>
           </div>
         )}
-        {items.map((p, i) => (
-          <section className="reel" data-i={i} key={p.id}>
+      </div>
+      <div className="reels" ref={root}>
+        {items.map((it, i) => (
+          <section className="reel" data-i={i} key={it.key} aria-label={it.kind === "post" ? `Post by ${it.post.author.username}` : `${it.user.username} ${it.line}: ${it.idea.title}`}>
             <div className="reel-frame">
-              <Media p={p} active={i === active} near={Math.abs(i - active) <= 2} muted={muted} onTap={() => setMuted((m) => !m)} onDoubleTap={() => !p.liked && like(p, true)} />
-              <div className="reel-top">
-                <b>Reels</b>
-                <Link href="/new" className="reel-icon" aria-label="New post"><Icon name="camera" size={26} /></Link>
-              </div>
-              {p.mediaKind === "video" && (
+              {it.kind === "post" ? (
+                <Media p={it.post} active={i === active} near={Math.abs(i - active) <= 2} muted={muted} onTap={() => setMuted((m) => !m)} onDoubleTap={() => !it.post.liked && like(it.post, true)} />
+              ) : <PickMedia it={it} near={Math.abs(i - active) <= 2} />}
+              {it.kind === "post" && it.post.mediaKind === "video" && (
                 <button className="reel-mute" onClick={() => setMuted((m) => !m)} aria-label={muted ? "Unmute" : "Mute"}><Icon name={muted ? "muted" : "sound"} size={18} /></button>
               )}
               <div className="reel-rail">
-                <button onClick={() => like(p)} aria-label={p.liked ? "Unlike" : "Like"} className={p.liked ? "liked" : ""}>
-                  <Icon name={p.liked ? "heart" : "heartline"} size={30} /><span>{p.likes || ""}</span>
-                </button>
-                <button onClick={() => setTalk(p)} aria-label="Comments"><Icon name="chat" size={28} /><span>Comment</span></button>
-                <button onClick={() => save(p)} aria-label="Save to Life Board"><Icon name="bookmark" size={28} /><span>Save</span></button>
-                <button onClick={() => share(p)} aria-label="Share"><Icon name="share" size={28} /><span>Share</span></button>
-                <button onClick={() => setMenu(p)} aria-label="More"><Icon name="dots" size={26} /></button>
+                {it.kind === "post" ? (
+                  <>
+                    <button onClick={() => like(it.post)} aria-label={it.post.liked ? "Unlike" : "Like"} className={it.post.liked ? "liked" : ""}>
+                      <Icon name={it.post.liked ? "heart" : "heartline"} size={30} /><span>{it.post.likes || ""}</span>
+                    </button>
+                    <button onClick={() => setTalk(it.post)} aria-label="Comments"><Icon name="chat" size={28} /><span>Comment</span></button>
+                  </>
+                ) : it.react && (
+                  <button onClick={() => imIn(it)} aria-pressed={it.react.mine === "in"} className={it.react.mine === "in" ? "kept" : ""}><Icon name="people" size={30} /><span>I&apos;m in</span></button>
+                )}
+                {(it.kind === "post" || it.idea.plan) && (
+                  <button onClick={() => save(it)} aria-label={it.saved ? "On your Life Board" : "Save to Life Board"} className={it.saved ? "kept" : ""}>
+                    <Icon name={it.saved ? "bookmarked" : "bookmark"} size={28} /><span>{it.saved ? "Saved" : "Save"}</span>
+                  </button>
+                )}
+                {it.kind === "post" && (
+                  <>
+                    <button onClick={() => share(it.post)} aria-label="Share"><Icon name="share" size={28} /><span>Share</span></button>
+                    <button onClick={() => setMenu(it.post)} aria-label="More"><Icon name="dots" size={26} /></button>
+                  </>
+                )}
               </div>
               <div className="reel-info">
-                <div className="row" style={{ flexWrap: "nowrap" }}>
-                  <Link href={`/u/${p.author.username}`} className="row" style={{ flexWrap: "nowrap", gap: 10 }} onClick={() => featuredClick(p)}>
-                    <Avatar p={p.author} size={34} ring />
-                    <b>{p.author.username}</b>
-                  </Link>
-                  {p.author.id !== meId && <FollowChip username={p.author.username} />}
-                </div>
-                {p.featured ? <span className="paid-tag">{p.featured.label}</span> : p.sponsored && <span className="paid-tag">Paid partnership</span>}
-                <Caption text={p.caption} />
-                {p.activityId && p.activityTitle && (
-                  <Link href={`/activity/${p.activityId}`} className="reel-idea" onClick={() => featuredClick(p)}>Try it: {p.activityTitle} ›</Link>
+                {it.kind === "post" ? (
+                  <>
+                    <div className="row" style={{ flexWrap: "nowrap" }}>
+                      <Link href={`/u/${it.post.author.username}`} className="row" style={{ flexWrap: "nowrap", gap: 10 }} onClick={() => featuredClick(it.post)}>
+                        <Avatar p={it.post.author} size={34} ring />
+                        <b>{it.post.author.username}</b>
+                      </Link>
+                      {tab === "reels" && it.post.author.id !== meId && <FollowChip username={it.post.author.username} />}
+                    </div>
+                    {it.post.featured ? <span className="paid-tag">{it.post.featured.label}</span> : it.post.sponsored && <span className="paid-tag">Paid partnership</span>}
+                    <Caption text={it.post.caption} />
+                  </>
+                ) : (
+                  <div className="row" style={{ flexWrap: "nowrap", gap: 10 }}>
+                    <Link href={`/u/${it.user.username}`} aria-label={`${it.user.username}'s profile`}><Avatar p={it.user} size={34} ring /></Link>
+                    <span className="pick-who">
+                      <Link href={`/u/${it.user.username}`}><b>{it.user.username}</b></Link>
+                      {it.also.length === 0 ? ` ${it.line}` : ` and ${it.also.length === 1 ? it.also[0] : `${it.also.length} other friends`} ${it.kind === "going" ? "are going" : "picked this too"}`}
+                    </span>
+                  </div>
+                )}
+                {it.idea && (
+                  <div className="reel-do">
+                    <Link href={it.idea.href} onClick={() => it.kind === "post" && featuredClick(it.post)}>
+                      <b className="ellipsis">{it.idea.title}</b>
+                      <span className="ellipsis">{[it.idea.cost, it.idea.time, it.idea.where].filter(Boolean).join(" · ") || "See details"}</span>
+                    </Link>
+                    {it.idea.plan
+                      ? <button onClick={() => setPlanning(it)} aria-label={`Plan it: ${it.idea.title}`}>Plan it</button>
+                      : <Link href={it.idea.href} className="go">See event</Link>}
+                  </div>
                 )}
               </div>
             </div>
           </section>
         ))}
+        <section className="reel" data-i={items.length} aria-label="End of the feed">
+          <div className="reel-frame reel-end"><EndCard tab={tab} empty={items.length === 0} filtered={on.length > 0} friends={friends} onClear={clear} onFilter={() => setChoosing(true)} /></div>
+        </section>
       </div>
+      {choosing && <ReelFilterSheet value={filters} tab={tab} city={city} boardCount={boardCount} busy={loading} onApply={apply} onClose={() => setChoosing(false)} />}
+      {planning?.idea && (
+        <PlanIt
+          item={{ title: planning.idea.title, activityId: planning.idea.id }}
+          backLabel={tab === "friends" ? "Back to Friends" : "Back to Reels"}
+          onPlanned={(date) => plan(planning, date)}
+          onClose={() => setPlanning(null)}
+        />
+      )}
       {talk && (
         <div className="modal-back" onClick={() => setTalk(null)}>
           <div className="modal comments-sheet" role="dialog" aria-label="Comments" onClick={(e) => e.stopPropagation()}>
@@ -167,13 +279,74 @@ export default function Reels({ posts, meId }: { posts: PostView[]; meId: string
           onClose={() => setMenu(null)}
           onDone={(m, removed, patch) => {
             flash(m);
-            if (patch?.pinned !== undefined) setItems((xs) => xs.map((x) => (x.id === menu.id ? { ...x, pinned: patch.pinned } : x)));
-            if (removed) setItems((xs) => xs.filter((x) => x.id !== menu.id));
+            if (patch?.pinned !== undefined) patchPost(menu.id, { pinned: patch.pinned });
+            if (removed) setItems((xs) => xs.filter((x) => x.key !== menu.id));
           }}
         />
       )}
       {toast && <div className="toast" role="status">{toast}</div>}
     </>
+  );
+}
+
+const postOf = (it: ReelItem | undefined) => (it?.kind === "post" ? it.post : undefined);
+
+/** A friend's pick isn't a video, so it looks like what it is: a photo pinned to a board, or a night with a date on it. */
+function PickMedia({ it, near }: { it: FriendItem; near: boolean }) {
+  if (!near) return <div className="pick" />;
+  const photo = it.media ? <Img media={it.media} large /> : it.image ? <img src={it.image} alt="" referrerPolicy="no-referrer" /> : <div className="fallback" />;
+  return (
+    <div className="pick">
+      <Link href={it.idea.href} className={`pick-card ${it.kind}`} aria-label={it.idea.title}>
+        {it.kind === "board" && <span className="pick-pin" aria-hidden />}
+        {it.when && <span className="pick-when">{it.when}</span>}
+        <span className="pick-photo">{photo}</span>
+        <span className="pick-title">{it.idea.title}</span>
+        <span className="pick-from">{it.kind === "going" ? "Night out" : `From ${it.user.username}'s Life Board`}</span>
+      </Link>
+    </div>
+  );
+}
+
+function EndCard({ tab, empty, filtered, friends, onClear, onFilter }: { tab: ReelsTab; empty: boolean; filtered: boolean; friends: number; onClear: () => void; onFilter: () => void }) {
+  if (filtered && (tab === "reels" || friends > 0)) return (
+    <div>
+      <h2>{empty ? "Nothing matches yet" : "That's everything that matches"}</h2>
+      <p>{empty ? "Try fewer filters. New posts come in as people get out and do things." : "Pick one and put a day on it, or change what you see."}</p>
+      <button className="btn end-go" onClick={onClear}>Clear filters</button>
+      <button className="btn end-alt" onClick={onFilter}>Change filters</button>
+    </div>
+  );
+  if (tab === "friends" && friends === 0) return (
+    <div>
+      <h2>See what your friends are up to</h2>
+      <p>Their posts, nights out and Life Board picks show up here. Friends are people you follow who follow you back.</p>
+      <Link className="btn end-go" href="/invite">Invite friends</Link>
+      <Link className="btn end-alt" href="/feed">Find people to follow</Link>
+    </div>
+  );
+  if (tab === "friends" && empty) return (
+    <div>
+      <h2>Quiet week</h2>
+      <p>Nothing new from your friends. Start something: say where you&apos;re going, or share your Life Board so they see what you want to try.</p>
+      <Link className="btn end-go" href="/friends">Make a plan</Link>
+      <Link className="btn end-alt" href="/settings#sharing">Share my Life Board</Link>
+    </div>
+  );
+  if (empty) return (
+    <div>
+      <h2>No reels yet</h2>
+      <p>Be the first to post something you did.</p>
+      <Link className="btn end-go" href="/new">New post</Link>
+    </div>
+  );
+  return (
+    <div>
+      <h2>You&apos;re all caught up</h2>
+      <p>Now the fun part. Pick one thing you saved and put a day on it.</p>
+      <Link className="btn end-go" href="/board">Open my Life Board</Link>
+      {tab === "reels" ? <Link className="btn end-alt" href={TAB_HREF.friends} replace>See what friends are doing</Link> : <Link className="btn end-alt" href={TAB_HREF.reels} replace>Back to Reels</Link>}
+    </div>
   );
 }
 
