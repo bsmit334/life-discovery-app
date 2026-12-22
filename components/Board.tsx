@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
-import { call } from "@/lib/client";
+import { call, uploadFile } from "@/lib/client";
 import Icon from "./Icon";
 import ReflectionForm from "./ReflectionForm";
 import PhotoPicker from "./board/PhotoPicker";
@@ -10,6 +10,7 @@ import ReelsBoard from "./board/ReelsBoard";
 import CardComposer from "./board/CardComposer";
 import { CardFace, CoverLayout, ScrapbookLayout, VisionLayout, type Piece } from "./board/Looks";
 import { CollageLayout } from "./board/Collage";
+import PlanIt, { niceDay } from "./board/PlanIt";
 import { TileMedia, photoOf, themeLabel, openHref, fmtDate, countdown, daysUntil, tilt, type Item } from "./board/media";
 import type { JourneyPhoto } from "@/lib/journey";
 import { BOARD_STATES, BOARD_STATE_LABELS, CATEGORY_LABELS, type BoardItem, type BoardState, type Reflection } from "@/lib/types";
@@ -124,6 +125,9 @@ export default function Board({
   const [customizing, setCustomizing] = useState(false);
   const [editing, setEditing] = useState<Item | null>(null);
   const [reflecting, setReflecting] = useState<Item | null>(null);
+  const [planning, setPlanning] = useState<Item | null>(null);
+  const [lastReflection, setLastReflection] = useState<string | null>(null);
+  const [photoBusy, setPhotoBusy] = useState(false);
   const [celebrate, setCelebrate] = useState<Item | null>(null);
   const [adding, setAdding] = useState(false);
   const [picking, setPicking] = useState<Picking>(null);
@@ -338,6 +342,7 @@ export default function Board({
   const lookYear = String(new Date().getMonth() >= 10 ? new Date().getFullYear() + 1 : new Date().getFullYear());
   const badge = (i: Item) => (done(i.state) ? <Stamp date={triedAt(i)} small /> : i.planDate && daysUntil(i.planDate) >= 0 ? <span className="bt-date"><Icon name="calendar" size={12} /> {countdown(i.planDate)}</span> : null);
   const lookOf = (s: BoardStyle): BoardLookId | null => (Object.keys(BOARD_LOOKS) as BoardLookId[]).find((k) => BOARD_LOOKS[k].theme === s.theme && BOARD_LOOKS[k].layout === s.layout) ?? null;
+  const didYouGo = scoped.filter((i) => i.planDate && !done(i.state) && !i.addedBy && daysUntil(i.planDate) < 0 && daysUntil(i.planDate) > -30).slice(0, 6);
   const upNext = scoped.filter((i) => i.planDate && !done(i.state) && daysUntil(i.planDate) >= 0).sort((a, b) => a.planDate!.localeCompare(b.planDate!)).slice(0, 8);
   const moments = ordered.filter((i) => done(i.state)).sort((a, b) => triedAt(b).localeCompare(triedAt(a)));
 
@@ -383,6 +388,21 @@ export default function Board({
   function cycleSize(i: Item, n: number) {
     const cur = sizeOf(i, n);
     saveStyle({ sizes: { ...style.sizes, [i.id]: TILE_SIZES[(TILE_SIZES.indexOf(cur) + 1) % TILE_SIZES.length] } });
+  }
+  /** After you've done it: your own photo goes on your Journey and replaces the stock photo on the board. */
+  async function addOwnPhoto(it: Item, files: FileList | null) {
+    const f = files?.[0];
+    if (!f || !lastReflection) return;
+    setPhotoBusy(true);
+    try {
+      const up = await uploadFile(f);
+      const p = await call<{ url: string }>("/api/journey/photos", { reflectionId: lastReflection, path: up.path });
+      setPhoto(it.id, p.url);
+    } catch (e) {
+      window.alert((e as Error).message);
+    } finally {
+      setPhotoBusy(false);
+    }
   }
   function setPhoto(key: string, url: string | null) {
     const photos = { ...style.photos };
@@ -580,6 +600,27 @@ export default function Board({
       {tab === "board" && (
         <>
           {share && !board && items.length > 0 && !arranging && !collection && share}
+          {didYouGo.length > 0 && !arranging && (
+            <section className="didyougo">
+              <h2 className="bh2">How did it go?</h2>
+              <div className="dyg-row">
+                {didYouGo.map((i) => (
+                  <div key={i.id} className="dyg-card">
+                    <span className="dyg-photo"><TileMedia i={i} photos={style.photos} /></span>
+                    <span className="dyg-body">
+                      <small>{niceDay(i.planDate!)}</small>
+                      <b className="ellipsis">{i.title}</b>
+                      <span className="row" style={{ gap: 6, flexWrap: "nowrap" }}>
+                        <button className="btn primary sm" onClick={() => setReflecting(i)}>I went</button>
+                        <button className="btn sm" onClick={() => setPlanning(i)}>New night</button>
+                        <button className="btn sm ghost" onClick={() => patch(i.id, { planDate: "" })} aria-label={`Didn't happen: ${i.title}`}>Skip</button>
+                      </span>
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
           {upNext.length > 0 && !arranging && (
             <section className="upnext">
               <h2 className="bh2">Up next</h2>
@@ -977,6 +1018,11 @@ export default function Board({
                 {editing.activityId && <Link href={`/activity/${editing.activityId}`} className={`btn ${editing.cover ? "" : "dark"}`} style={{ flex: 1 }}>Open the idea</Link>}
                 {!openHref(editing) && !done(editing.state) && <button className="btn primary" style={{ flex: 1 }} onClick={() => { setReflecting(editing); setEditing(null); }}>I tried it</button>}
               </div>
+              {!done(editing.state) && (
+                <button className="btn lime block planit-cta" onClick={() => { setPlanning(editing); setEditing(null); }}>
+                  <Icon name="calendar" size={16} /> {editing.planDate && daysUntil(editing.planDate) >= 0 ? `Planned for ${niceDay(editing.planDate)} · Change` : "Make it happen: pick a night, invite a friend"}
+                </button>
+              )}
               {editing.activity?.howToBegin && editing.activity.howToBegin.length > 0 && !done(editing.state) && (
                 <div className="why-box"><b>Next steps:</b> {editing.activity.howToBegin.join(" → ")}</div>
               )}
@@ -1252,6 +1298,15 @@ export default function Board({
         />
       )}
 
+      {/* ---------- make it happen ---------- */}
+      {planning && (
+        <PlanIt
+          item={planning}
+          onClose={() => setPlanning(null)}
+          onPlanned={async (date) => { await patch(planning.id, { planDate: date, state: "planning" }); }}
+        />
+      )}
+
       {/* ---------- tried it ---------- */}
       {reflecting && (
         <div className="modal-back" onClick={() => setReflecting(null)}>
@@ -1260,7 +1315,8 @@ export default function Board({
             <p className="muted small">Only you can see this. It goes on your Journey and helps us suggest better things next time.</p>
             <ReflectionForm
               boardItemId={reflecting.id}
-              onDone={() => {
+              onDone={(rid) => {
+                setLastReflection(rid ?? null);
                 const it = reflecting;
                 const at = new Date().toISOString();
                 setItems((xs) => xs.map((x) => (x.id === it.id ? { ...x, state: x.state === "ongoing" ? "ongoing" : "tried", updatedAt: at } : x)));
@@ -1284,6 +1340,12 @@ export default function Board({
               <span className="muted small">A new first</span>
               <h2>{celebrate.title}</h2>
               <p className="muted">Added to your Journey. {triedCount > 1 ? `That's ${triedCount} things you've tried.` : "Your first of many."}</p>
+              {uploads && lastReflection && (
+                <label className={`btn lime block ${photoBusy ? "disabled" : ""}`} style={{ cursor: "pointer" }}>
+                  <Icon name="image" size={16} /> {photoBusy ? "Adding your photo..." : "Add your own photo from it"}
+                  <input type="file" accept="image/*" hidden onChange={(e) => addOwnPhoto(celebrate, e.target.files)} />
+                </label>
+              )}
               <div className="row" style={{ flexWrap: "nowrap" }}>
                 <button className="btn primary" style={{ flex: 1 }} onClick={() => { window.location.href = "/board?tab=journey"; }}>See my Journey</button>
                 <button className="btn" style={{ flex: 1 }} onClick={() => setCelebrate(null)}>Back to board</button>
