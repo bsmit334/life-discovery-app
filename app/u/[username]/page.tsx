@@ -13,6 +13,7 @@ import { boardsForViewer } from "@/lib/boards";
 import { officialPlacesOf } from "@/lib/business";
 import { highlightsFor } from "@/lib/highlights";
 import { storageMode } from "@/lib/storage";
+import { storyRingOf } from "@/lib/stories";
 
 export const dynamic = "force-dynamic";
 
@@ -65,7 +66,7 @@ export default async function Page({ params, searchParams }: Props) {
       <ProfileView {...data} officialFor={await officialPlacesOf(data.profile.id)} tab={tab} posts={tab === "board" ? [] : tab === "tagged" ? await taggedPosts(data.profile.id, viewerId) : await profilePosts(data.profile.username, viewerId, tab)}
         board={board} boardVisibility={vis?.visibility} otherBoards={shownBoards} openBoard={sp.board} plans={plans.map((p) => ({ ...p, when: nightLabel(p.night, today) }))}
         links={links} disclosure={disclosure} guest={!u}
-        highlights={await highlightsFor(data.profile.id, viewerId)} uploads={storageMode() !== "off"} admin={u?.role === "admin"} />
+        highlights={await highlightsFor(data.profile.id, viewerId)} storyRing={u ? await storyRingOf(u.id, data.profile.username) : null} uploads={storageMode() !== "off"} admin={u?.role === "admin"} />
     </main>
   );
 }

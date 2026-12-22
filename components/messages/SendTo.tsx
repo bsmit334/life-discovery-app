@@ -5,7 +5,7 @@ import Icon from "../Icon";
 import PeoplePicker, { type Person } from "./PeoplePicker";
 
 /** "Send to": share an idea, post or plan to people in a message, with an optional note. */
-export default function SendTo({ share, link, onClose, onDone }: { share: { kind: "activity" | "post" | "plan"; id: string }; link?: string; onClose: () => void; onDone: (msg: string) => void }) {
+export default function SendTo({ share, link, story, onClose, onDone }: { share: { kind: "activity" | "post" | "plan" | "story"; id: string }; link?: string; /** Offer "Add to your story" for this post. */ story?: string; onClose: () => void; onDone: (msg: string) => void }) {
   const [picked, setPicked] = useState<Person[]>([]);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -33,6 +33,7 @@ export default function SendTo({ share, link, onClose, onDone }: { share: { kind
         <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Write a message..." maxLength={500} aria-label="Message" />
         {err && <p className="error" style={{ margin: 0 }}>{err}</p>}
         <button className="btn primary block" disabled={!picked.length || busy} onClick={send}>{busy ? "Sending..." : picked.length > 1 ? "Send separately" : "Send"}</button>
+        {story && <a className="btn block" href={`/stories/new?post=${story}`}>Add to your story</a>}
         {link && (
           <button className="btn block" onClick={async () => {
             await navigator.clipboard?.writeText(new URL(link, location.href).href).catch(() => {});

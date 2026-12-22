@@ -5,7 +5,9 @@ import { useEffect, useState } from "react";
 import { call, uploadFile } from "@/lib/client";
 import { MAX_HIGHLIGHT_ITEMS, MAX_HIGHLIGHT_TITLE } from "@/lib/profileStyle";
 import type { Highlight, HighlightItem } from "@/lib/highlights";
+import { filterCss } from "@/lib/postMedia";
 import Icon from "./Icon";
+import StickerLayer from "./stories/StickerLayer";
 import PhotoCrop, { pickPhoto } from "./PhotoCrop";
 
 const IMAGE_MS = 5000;
@@ -71,14 +73,21 @@ function Viewer({ h, onClose, onEdit, onTakeDown }: { h: Highlight; onClose: () 
         <div className="story-top">
           <b>{h.title}</b>
           <span className="story-time">{new Date(it.at).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}</span>
-          {it.friendsOnly && <span className="story-time">Friends</span>}
+          {(it.friendsOnly || it.closeOnly) && <span className="story-time">{it.closeOnly ? "Close friends" : "Friends"}</span>}
           <button className="story-close" onClick={onClose} aria-label="Close" autoFocus><Icon name="x" size={22} /></button>
         </div>
-        {it.kind === "video"
+        {!it.postId ? (
+          <div className="hl-stage" key={it.key}>
+            {it.kind === "video"
+              ? <video src={it.url} autoPlay playsInline onEnded={next} className={`st-media ${it.look?.fit === "cover" ? "cover" : ""}`} style={{ filter: filterCss(it.look?.filter) }} onLoadedMetadata={(e) => { if (it.look?.start) e.currentTarget.currentTime = it.look.start; }} onTimeUpdate={(e) => { if (it.look?.end && e.currentTarget.currentTime >= it.look.end) next(); }} />
+              : <img src={it.url} alt="" className="st-media" />}
+          </div>
+        ) : it.kind === "video"
           ? <video key={it.key} src={it.url} autoPlay playsInline onEnded={next} className="story-media" />
           : <img key={it.key} src={it.url} alt="" className="story-media" />}
         <button className="story-tap left" aria-label="Previous" onClick={prev} {...hold} />
         <button className="story-tap right" aria-label="Next" onClick={next} {...hold} />
+        {!!it.stickers?.length && <div className="hl-stage over"><StickerLayer stickers={it.stickers} /></div>}
         <div className="story-bottom">
           {it.caption && <p className="story-caption">{it.caption}</p>}
           <div className="row" style={{ gap: 8 }}>
@@ -152,7 +161,7 @@ function Editor({ h, uploads, onClose, onDone }: { h: Highlight | null; uploads:
                 return (
                   <button key={c.key} className={`tile ${n >= 0 ? "picked" : ""}`} aria-pressed={n >= 0} aria-label={`${c.postId ? "Post" : "Story"}: ${c.caption.slice(0, 60) || "no caption"}`} onClick={() => toggle(c.key)}>
                     <Media url={c.url} kind={c.kind} />
-                    {!c.postId && <span className="tile-hidden">{c.friendsOnly ? "Friends story" : "Story"}</span>}
+                    {!c.postId && <span className="tile-hidden">{c.closeOnly ? "Close friends story" : c.friendsOnly ? "Friends story" : "Story"}</span>}
                     {n >= 0 && <span className="hl-n">{n + 1}</span>}
                   </button>
                 );
@@ -170,7 +179,7 @@ function Editor({ h, uploads, onClose, onDone }: { h: Highlight | null; uploads:
             </div>
           </div>
         )}
-        <p className="muted small" style={{ margin: 0 }}>Anyone who can see your profile can see your highlights. Friends-only stories stay friends only.</p>
+        <p className="muted small" style={{ margin: 0 }}>Anyone who can see your profile can see your highlights. Stories for friends or close friends stay that way.</p>
         {err && <p className="error">{err}</p>}
         <div className="row">
           <button className="btn primary" disabled={busy || !title.trim() || !keys.length} onClick={save}>{busy ? "Saving…" : "Save"}</button>

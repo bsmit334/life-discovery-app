@@ -81,7 +81,7 @@ export default function PostCard({ initial, meId, isFollowing, guest, extra, chi
         </div>
         {children}
       </div>
-      {sending && <SendTo share={{ kind: "post", id: p.id }} link={`/p/${p.id}`} onClose={() => setSending(false)} onDone={flash} />}
+      {sending && <SendTo share={{ kind: "post", id: p.id }} link={`/p/${p.id}`} story={(mine || p.author.accountType !== "person") && !p.archived ? p.id : undefined} onClose={() => setSending(false)} onDone={flash} />}
       {menu && (
         <PostMenu post={p} mine={mine} onClose={() => setMenu(false)} onDone={(m, removed, patch) => {
           flash(m);

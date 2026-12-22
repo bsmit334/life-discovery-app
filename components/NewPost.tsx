@@ -263,6 +263,7 @@ export default function NewPost({ ideas, username, name, enabled }: { ideas: { i
               {f === "post" ? "Post" : "Reel"}
             </button>
           ))}
+          <button role="tab" aria-selected={false} onClick={() => router.push("/stories/new")}>Story</button>
         </div>
       </div>
     );
