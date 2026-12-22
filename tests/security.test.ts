@@ -10,7 +10,7 @@ import { freshDB } from "./helpers";
 import { db } from "@/lib/db";
 import { adminSuspend, adminSuspended, setBlock } from "@/lib/blocks";
 import { adminCloseContact, adminContacts, sendContact } from "@/lib/contact";
-import { getEvent, listEvents } from "@/lib/cityEvents";
+import { adminRemoveEventPhoto, getEvent, listEvents } from "@/lib/cityEvents";
 import { setFlag } from "@/lib/flags";
 import { photoOf } from "@/lib/growth";
 import { adminMessageReports, reportMessage, sendMessage, getThread, unsendMessage } from "@/lib/messages";
@@ -212,6 +212,18 @@ describe("photos and safety notes", () => {
     await setFlag(await adminId(), "hide_website_photos", true);
     expect((await getEvent(x.id, "guest"))?.imageUrl).toBeUndefined();
     expect((await getEvent(y.id, "guest"))?.imageUrl).toBe("https://tickets.test/b.jpg");
+  });
+
+  it("lets an admin take an event photo down for good", async () => {
+    const [x] = await listEvents("guest", { from: "2026-12-20" });
+    const d = await db();
+    await d.query("update city_events set image_url = 'https://venue.test/a.jpg', image_credit = 'venue.test' where id = $1", [x.id]);
+    const a = await person("Amy");
+    await expect(adminRemoveEventPhoto(a.id, x.id)).rejects.toMatchObject({ status: 403 });
+    await adminRemoveEventPhoto(await adminId(), x.id);
+    expect((await getEvent(x.id, "guest"))?.imageUrl).toBeUndefined();
+    const [r] = await d.query("select image_checked_at < now() - interval '30 days' as due from city_events where id = $1", [x.id]);
+    expect(r.due).toBe(false);
   });
 
   it("never puts a business's own photo on a share card", () => {

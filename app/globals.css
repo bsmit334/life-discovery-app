@@ -674,7 +674,11 @@ h3 { font-size: 15px; }
 @media (max-width: 799px) { .closeup-media img { max-height: 36vh; } }
 .closeup-media { position: relative; }
 .photo-credit { position: absolute; left: 10px; bottom: 10px; background: rgba(0,0,0,.55); color: #fff; font-size: 11px; font-weight: 600; padding: 4px 8px; border-radius: 6px; }
-.photo-credit:hover { background: rgba(0,0,0,.75); }
+.photo-credit { display: flex; gap: 10px; max-width: calc(100% - 20px); }
+.photo-credit a { color: #fff; }
+.photo-credit a:hover { text-decoration: underline; }
+.photo-credit a:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.photo-credit a + a { flex-shrink: 0; text-decoration: underline; }
 .eat-credit { position: absolute; right: 6px; top: 6px; background: rgba(0,0,0,.55); color: #fff; font-size: 10px; padding: 2px 6px; border-radius: 6px; }
 .bg-photo { position: absolute; inset: 0; background-size: cover; background-position: center; }
 .site-photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }

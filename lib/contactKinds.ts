@@ -2,7 +2,7 @@
 export const CONTACT_KINDS = {
   copyright: "Copyright: something of mine is on Lively without permission",
   privacy: "Privacy: my information, or a photo of me",
-  listing: "Listing: correct or remove my business, place or event",
+  listing: "Listing: correct or remove my business, event or photo",
   safety: "Safety: someone or something on Lively worries me",
   appeal: "Appeal: my post was removed or my account was suspended",
   other: "Something else",

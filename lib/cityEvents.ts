@@ -348,6 +348,12 @@ export async function adminSetEventStatus(adminId: string, eventId: string, stat
   await (await db()).query("update city_events set status = $2, updated_at = now() where id = $1", [eventId, status]);
 }
 
+/** Take down an event's photo when its owner asks. The far-off date stops us from finding it again. */
+export async function adminRemoveEventPhoto(adminId: string, eventId: string) {
+  await requireAdmin(adminId);
+  await (await db()).query("update city_events set image_url = null, image_credit = null, image_checked_at = '9999-01-01', updated_at = now() where id = $1", [eventId]);
+}
+
 export async function adminResolveEventReport(adminId: string, reportId: string, hide: boolean) {
   await requireAdmin(adminId);
   const d = await db();

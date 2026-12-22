@@ -1,4 +1,5 @@
 "use client";
+import PhotoCredit from "../PhotoCredit";
 import SafetyNote from "../SafetyNote";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -71,6 +72,12 @@ export default function EventDetail({ initial, photo, related, sameVenue, notes:
     await call("/api/admin/city-events", { action: "status", eventId: e.id, status: e.status === "hidden" ? "published" : "hidden" });
     setE({ ...e, status: e.status === "hidden" ? "published" : "hidden" });
   }
+  async function removePhoto() {
+    if (!window.confirm("Remove this photo for good? The event keeps a free one instead.")) return;
+    await call("/api/admin/city-events", { action: "photo", eventId: e.id });
+    setE({ ...e, imageUrl: undefined, imageCredit: undefined });
+    router.refresh();
+  }
   function addToCalendar() {
     const blob = new Blob([icsFor(e, cityFull)], { type: "text/calendar" });
     const a = document.createElement("a");
@@ -86,7 +93,7 @@ export default function EventDetail({ initial, photo, related, sameVenue, notes:
     <article className="panel stack ev-detail">
       <div className="ev-hero">
         <img src={photo.src} alt={e.title} />
-        {photo.credit && <a className="photo-credit" href={photo.credit.url} target="_blank" rel="noopener noreferrer">Photo: {photo.credit.label}</a>}
+        {photo.credit && <PhotoCredit {...photo.credit} page={`/events/${e.id}`} />}
       </div>
       <span className="muted small">
         {CATEGORY_LABELS[e.category]} · {KIND_LABEL[e.kind]}{e.source === "member" && ` · ${SOURCE_LABEL.member}`}
@@ -180,6 +187,7 @@ export default function EventDetail({ initial, photo, related, sameVenue, notes:
       <div className="row" style={{ marginTop: 12 }}>
         {isMine && <button className="btn sm danger" onClick={remove}>Delete my event</button>}
         {isAdmin && <button className="btn sm" onClick={hide}>{e.status === "hidden" ? "Unhide" : "Hide (admin)"}</button>}
+        {isAdmin && e.imageCredit && <button className="btn sm" onClick={removePhoto}>Remove photo (admin)</button>}
         {!isMine && <button className="btn sm" onClick={() => report()} disabled={reported}>{reported ? "Reported. Thanks" : "Report this listing"}</button>}
       </div>
     </article>

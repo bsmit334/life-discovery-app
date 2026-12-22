@@ -216,7 +216,8 @@ Brenden asked for a full audit so the site is hard to sue over, with the fixes m
 - **Terms keep people's rights.** No forced arbitration, class action waiver or limits on reviews: Ontario's consumer law doesn't
   allow them, and clauses like that can weaken the rest. Members agree again when the terms change (`TERMS_VERSION`).
 - **Photos.** Showing a photo from someone else's site can infringe copyright even when it isn't copied (Trader v. CarGurus,
-  Ontario, 2017). One switch hides every business and venue website photo. Share cards never use photos that need a credit.
+  Ontario, 2017). One switch hides every business and venue website photo. Brenden chose to keep
+  them on (Dec 22), with a credit and a "Request removal" link on each photo. Admins can remove an event photo for good. Share cards never use photos that need a credit.
 - **Takedowns.** Anyone can use /contact without an account. Hide first, then decide. Repeat offenders are suspended.
 - **Sessions are stored as hashes**, and older ones keep working until they expire within 30 days.
 - **Rate limits live in Postgres**, keyed by an HMAC of the address or email, so no paid service and no stored IP addresses.
