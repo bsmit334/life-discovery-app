@@ -4,6 +4,8 @@
 import { db, newId, now, type Tx } from "./db";
 import { AppError, missingTable, notSwitchedOn } from "./errors";
 import { mutualSql } from "./going";
+import { onListSql } from "./storyAccess";
+import type { Look, Sticker } from "./storyStickers";
 import { screenProfileText } from "./moderationServer";
 import { slidesOf } from "./postMedia";
 import { MAX_HIGHLIGHTS, MAX_HIGHLIGHT_ITEMS, MAX_HIGHLIGHT_TITLE } from "./profileStyle";
@@ -18,10 +20,13 @@ export interface HighlightItem {
   at: string;
   postId?: string;
   friendsOnly?: boolean;
+  closeOnly?: boolean;
+  /** Stories: what was placed on it, and how its video plays. */ stickers?: Sticker[];
+  look?: Look;
 }
 export interface Highlight { id: string; title: string; cover: { url: string; kind: "image" | "video" } | null; /** The chosen cover's key, or "photo" for an uploaded one. */ coverKey?: string; items: HighlightItem[] }
 
-type StoredItem = { t: "post"; id: string } | { t: "story"; id: string; path: string; url: string; kind: "image" | "video"; caption: string; audience: string; at: string };
+type StoredItem = { t: "post"; id: string } | { t: "story"; id: string; path: string; url: string; kind: "image" | "video"; caption: string; audience: string; at: string; stickers?: Sticker[]; look?: Look };
 type StoredCover = { key: string } | { path: string; url: string } | null;
 const keyOf = (i: StoredItem) => `${i.t}:${i.id}`;
 const list = (v: unknown): StoredItem[] => (Array.isArray(v) ? v : []);
@@ -49,12 +54,16 @@ export async function highlightsFor(ownerId: string, viewerId: string): Promise<
     const isMe = ownerId === viewerId;
     const ids = [...new Set(rows.flatMap((r) => list(r.items).filter((i) => i.t === "post").map((i) => i.id)))];
     const posts = new Map((ids.length ? await d.query("select * from posts where user_id = $1 and id = any($2::text[]) and not archived and status = 'published'", [ownerId, ids]) : []).map((r) => [r.id as string, toPost(r)]));
-    const [{ friend }] = isMe ? [{ friend: true }] : await d.query(`select ${mutualSql("$1", "$2")} as friend`, [viewerId, ownerId]);
+    const [{ friend, close, hidden }] = isMe ? [{ friend: true, close: true, hidden: false }]
+      : await d.query(`select ${mutualSql("$1", "$2")} as friend, ${onListSql("$2", "$1", "close")} as close, ${onListSql("$2", "$1", "hidden")} as hidden`, [viewerId, ownerId]).catch((e) => {
+        if (missingTable(e)) return [{ friend: false, close: false, hidden: false }];
+        throw e;
+      });
     return rows.map((r): Highlight => {
       const items = list(r.items).flatMap((i): HighlightItem[] => {
         if (i.t === "story") {
-          if (i.audience === "friends" && !friend) return [];
-          return [{ key: keyOf(i), kind: i.kind, url: i.url, caption: i.caption, at: i.at, friendsOnly: i.audience === "friends" || undefined }];
+          if (hidden || (i.audience === "friends" && !friend) || (i.audience === "close" && !close)) return [];
+          return [{ key: keyOf(i), kind: i.kind, url: i.url, caption: i.caption, at: i.at, friendsOnly: i.audience === "friends" || undefined, closeOnly: i.audience === "close" || undefined, stickers: i.stickers, look: i.look }];
         }
         const p = posts.get(i.id);
         if (!p) return [];
@@ -88,7 +97,7 @@ async function resolve(tx: Tx, userId: string, input: unknown, before: StoredIte
   // Locked, so a story can't be cleaned up between picking it and saving it.
   const stories = await tx.query("select * from stories where user_id = $1 and id = any($2::text[]) and storage_path is not null for update", [userId, idsOf("story")]);
   for (const s of stories) {
-    kept.set(`story:${s.id}`, { t: "story", id: s.id, path: s.storage_path, url: s.media_url, kind: s.media_kind, caption: s.caption, audience: s.audience, at: new Date(s.created_at).toISOString() });
+    kept.set(`story:${s.id}`, { t: "story", id: s.id, path: s.storage_path, url: s.media_url, kind: s.media_kind, caption: s.caption, audience: s.audience, at: new Date(s.created_at).toISOString(), stickers: s.stickers ?? [], look: s.look ?? {} });
   }
   return keys.flatMap((k) => kept.get(k) ?? []);
 }
@@ -148,16 +157,16 @@ export async function deleteHighlight(userId: string, id: string) {
   await removeUnused(row.user_id, pathsOf(row));
 }
 
-/** What you can put in a highlight: your stories from the last day, then your posts. */
+/** What you can put in a highlight: your stories (the last day and your archive), then your posts. */
 export async function highlightChoices(userId: string): Promise<HighlightItem[]> {
   const d = await db();
-  const stories = await d.query("select * from stories where user_id = $1 and expires_at > now() and storage_path is not null order by created_at desc", [userId]).catch((e) => {
+  const stories = await d.query("select * from stories where user_id = $1 and storage_path is not null order by created_at desc limit 200", [userId]).catch((e) => {
     if (missingTable(e)) return [];
     throw e;
   });
   const posts = await d.query("select * from posts where user_id = $1 and not archived and status = 'published' order by created_at desc limit 200", [userId]);
   return [
-    ...stories.map((s): HighlightItem => ({ key: `story:${s.id}`, kind: s.media_kind, url: s.media_url, caption: s.caption, at: new Date(s.created_at).toISOString(), friendsOnly: s.audience === "friends" || undefined })),
+    ...stories.map((s): HighlightItem => ({ key: `story:${s.id}`, kind: s.media_kind, url: s.media_url, caption: s.caption, at: new Date(s.created_at).toISOString(), friendsOnly: s.audience === "friends" || undefined, closeOnly: s.audience === "close" || undefined })),
     ...posts.map(toPost).map((p): HighlightItem => {
       const s = slidesOf(p)[0];
       return { key: `post:${p.id}`, kind: s.kind, url: s.url, caption: p.caption.slice(0, 80), at: p.createdAt, postId: p.id };

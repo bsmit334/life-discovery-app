@@ -15,6 +15,7 @@ import { officialPlacesOf } from "@/lib/business";
 import { nextDates, pageSections } from "@/lib/pages";
 import { highlightsFor } from "@/lib/highlights";
 import { storageMode } from "@/lib/storage";
+import { storyRingOf } from "@/lib/stories";
 
 export const dynamic = "force-dynamic";
 
@@ -71,7 +72,7 @@ export default async function Page({ params, searchParams }: Props) {
         board={board} boardVisibility={vis?.visibility} otherBoards={shownBoards} openBoard={sp.board} plans={plans.map((p) => ({ ...p, when: nightLabel(p.night, today) }))}
         links={links} disclosure={disclosure} guest={!u}
         guides={data.profile.accountType === "creator" ? (await guidesBy(data.profile.id, u?.id ?? null)).map((g) => ({ id: g.id, title: g.title, photo: g.stops.find((s) => s.photo)?.photo, stops: g.stops.length, kind: g.kind, draft: g.status !== "published" })) : []}
-        highlights={await highlightsFor(data.profile.id, viewerId)} uploads={storageMode() !== "off"} admin={u?.role === "admin"} />
+        highlights={await highlightsFor(data.profile.id, viewerId)} storyRing={u ? await storyRingOf(u.id, data.profile.username) : null} uploads={storageMode() !== "off"} admin={u?.role === "admin"} />
     </main>
   );
 }

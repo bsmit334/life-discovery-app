@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { exportMyData, signup } from "@/lib/services";
 import { adminClearProfilePicture, arrangeGrid, createPost, deletePost, getPost, getProfile, pinPost, profilePosts, setFollow, updatePost, updateProfile } from "@/lib/social";
 import { createUpload, objectExists, writeLocal } from "@/lib/storage";
-import { createStory, deleteStory, storyRings } from "@/lib/stories";
+import { createStory, deleteStory, saveStorySettings, storyRings } from "@/lib/stories";
 import { deleteHighlight, highlightChoices, highlightsFor, saveHighlight } from "@/lib/highlights";
 
 async function upload(userId: string, type = "image/jpeg") {
@@ -131,6 +131,7 @@ describe("highlights", () => {
   it("holds posts and stories, and keeps a story's file after it expires", async () => {
     const [a, b] = await two();
     const [p0] = await posts(a.id, 1);
+    await saveStorySettings(a.id, { archive: false }); // otherwise the archive would keep it too
     const path = await upload(a.id);
     const s = await createStory(a.id, { path, caption: "market" });
     const { id } = await saveHighlight(a.id, null, { title: "  Coffee   spots ", items: [`post:${p0}`, `story:${s.id}`], cover: `story:${s.id}` });

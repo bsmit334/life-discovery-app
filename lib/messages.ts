@@ -13,6 +13,7 @@ import { toProfile } from "./repo";
 import type { Profile } from "./types";
 import { setBlock as setAccountBlock } from "./blocks";
 import { afterResponse, sendPush } from "./push";
+import { canSeeStorySql } from "./storyAccess";
 import { itemPath, pageItem, pageSection, sectionPath } from "./pages";
 import { KIND_INFO, whenLabel } from "./pageKinds";
 
@@ -21,8 +22,8 @@ export const REQUEST_LIMIT = 3; // messages someone can send before you accept t
 const PER_MINUTE = 30; // messages one person can send in a minute
 export const NEW_REQUESTS_PER_DAY = 20; // new people someone can message who don't follow them
 
-export type ShareKind = "activity" | "post" | "plan" | "schedule" | "event";
-export interface SharedCard { kind: ShareKind; id: string; title: string; image?: string; url: string; subtitle?: string }
+export type ShareKind = "activity" | "post" | "plan" | "story" | "schedule" | "event";
+export interface SharedCard { kind: ShareKind; id: string; title: string; image?: string; url: string; subtitle?: string; /** Stories: the picture goes once the 24 hours are up. */ expires?: string }
 export interface Message { id: string; senderId: string; mine: boolean; body: string; share?: SharedCard; deleted: boolean; createdAt: string }
 export interface InboxRow {
   id: string;
@@ -90,16 +91,21 @@ async function conversationBetween(tx: Tx, x: string, y: string) {
   return c ?? null;
 }
 
+/** A story's picture leaves the chat when the story does. */
+function currentShare(s: SharedCard): SharedCard {
+  return s.expires && Date.parse(s.expires) < Date.now() ? { ...s, image: undefined, subtitle: "No longer available" } : s;
+}
+
 export function toMessage(r: Row, me: string): Message {
   const deleted = !!r.deleted_at;
   const share = !deleted && r.share ? (typeof r.share === "string" ? JSON.parse(r.share) : r.share) : undefined;
-  return { id: r.id, senderId: r.sender_id, mine: r.sender_id === me, body: deleted ? "" : r.body, share, deleted, createdAt: iso(r.created_at)! };
+  return { id: r.id, senderId: r.sender_id, mine: r.sender_id === me, body: deleted ? "" : r.body, share: share && currentShare(share), deleted, createdAt: iso(r.created_at)! };
 }
 
 // ---------- shared cards ----------
 
 /** Snapshot of the thing being shared, checked against what the sender can actually see. */
-export async function buildShare(tx: Tx, me: string, share: unknown): Promise<SharedCard | null> {
+export async function buildShare(tx: Tx, me: string, share: unknown, to?: string): Promise<SharedCard | null> {
   if (!share || typeof share !== "object") return null;
   const { kind, id } = share as { kind?: string; id?: string };
   if (typeof id !== "string" || !id) return null;
@@ -127,6 +133,15 @@ export async function buildShare(tx: Tx, me: string, share: unknown): Promise<Sh
     const date = g.plan_date ? new Date(g.plan_date).toISOString().slice(0, 10) : "";
     const when = [date && new Date(date + "T12:00:00Z").toLocaleDateString("en-CA", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }), g.time_text].filter(Boolean).join(", ");
     return { kind, id, title: g.title, url: `/plan/${g.id}?code=${g.invite_code}`, subtitle: when ? `Plan · ${when}` : "Plan · date to be decided" };
+  }
+  if (kind === "story") {
+    const live = `from stories s join users u on u.id = s.user_id where s.id = $2 and s.expires_at > now() and ${canSeeStorySql("$1")}`;
+    const [s] = await tx.query(`select s.id, s.user_id, s.media_kind, s.media_url, s.expires_at, u.username ${live}`, [me, id]);
+    if (!s) throw new AppError(404, "This story isn't available any more.");
+    // Sending never widens who sees a story: the other person has to be able to see it already.
+    if (to && !(await tx.query(`select 1 ${live}`, [to, id])).length) throw new AppError(403, "They can't see this story, so it can't be sent to them.");
+    const reply = to === s.user_id;
+    return { kind, id, title: reply ? "Replied to a story" : `Story by @${s.username}`, image: to && s.media_kind === "image" ? s.media_url : undefined, url: `/stories/${s.username}?s=${s.id}`, subtitle: reply ? undefined : "Up for 24 hours", expires: new Date(s.expires_at).toISOString() };
   }
   if (kind === "schedule") {
     const s = await pageSection(id, me, tx);
@@ -161,7 +176,7 @@ export async function sendMessage(me: string, username: string, input: { text?: 
       const other = await userByName(tx, username);
       if (other.id === me) throw new AppError(400, "You can't message yourself.");
       const body = clean(input.text);
-      const share = await buildShare(tx, me, input.share);
+      const share = await buildShare(tx, me, input.share, other.id);
       if (!body && !share) throw new AppError(400, "Write a message first.");
 
       const b = await blockState(tx, me, other.id);
@@ -257,7 +272,7 @@ export async function shareToPeople(me: string, usernames: unknown, share: unkno
 export function previewOf(m: { deleted: boolean; body: string; share?: SharedCard | null }): string {
   if (m.deleted) return "Message removed";
   if (m.body) return m.body.split("\n")[0].slice(0, 90);
-  return m.share ? `Sent ${m.share.kind === "post" ? "a post" : m.share.kind === "plan" ? "a plan" : m.share.kind === "schedule" ? "a page section" : m.share.kind === "event" ? "something from a page" : "an idea"}: ${m.share.title}` : "";
+  return m.share ? `Sent ${m.share.kind === "post" ? "a post" : m.share.kind === "plan" ? "a plan" : m.share.kind === "story" ? "a story" : m.share.kind === "schedule" ? "a page section" : m.share.kind === "event" ? "something from a page" : "an idea"}: ${m.share.title}` : "";
 }
 
 /** Your chats and your message requests, newest first. */

@@ -9,6 +9,8 @@ import Avatar from "./Avatar";
 import CreatorGuideCards, { type GuideCard } from "./CreatorGuideCards";
 import ArrangeGrid from "./ArrangeGrid";
 import Highlights from "./Highlights";
+import StoryViewer, { firstUnseen } from "./stories/StoryViewer";
+import type { StoryRing } from "@/lib/stories";
 import { BannerArt, BannerEditor } from "./ProfileBanner";
 import type { Highlight } from "@/lib/highlights";
 import type { PageItem, PageSection } from "@/lib/pageKinds";
@@ -26,13 +28,14 @@ const STATE = { curious: "Curious", want_to_try: "Want to try", planning: "Plann
 type Stats = { posts: number; followers: number; following: number };
 
 /** Instagram-style profile: header with counts, bio and buttons, then a 3-column grid. */
-export default function ProfileView({ profile, stats, isMe, isFollowing, posts, tab, board = null, boardVisibility, otherBoards = [], openBoard, plans = [], blockedByMe = false, links = [], disclosure = [], guest, officialFor = [], highlights = [], uploads = false, admin = false, sections = [], openSection, nextUp, guides = [] }: {
+export default function ProfileView({ profile, stats, isMe, isFollowing, posts, tab, board = null, boardVisibility, otherBoards = [], openBoard, plans = [], blockedByMe = false, links = [], disclosure = [], guest, officialFor = [], highlights = [], uploads = false, admin = false, sections = [], openSection, nextUp, storyRing = null, guides = [] }: {
   profile: Profile; stats: Stats; isMe: boolean; isFollowing: boolean; posts: PostView[]; tab: Tab;
   board?: SharedTile[] | null; boardVisibility?: "private" | "friends" | "public"; otherBoards?: SharedBoard[]; openBoard?: string; plans?: { title: string; href: string; when: string }[]; blockedByMe?: boolean;
   /** Link in bio (creator and business pages). */ links?: ProfileLink[]; disclosure?: string[];
   /** Locations this is the verified account for. */ officialFor?: { id: string; title: string }[];
   /** Not signed in: follow and message ask them to sign up, and follower lists stay closed. */ guest?: boolean;
   /** A creator's guides, shown above the grid. */ guides?: GuideCard[];
+  /** Their stories right now, if you may see them. */ storyRing?: StoryRing | null;
   /** A business page's own sections: schedule, events, products, featured. */ sections?: PageSection[]; openSection?: string; nextUp?: PageItem;
   highlights?: Highlight[]; /** Photo uploads are switched on. */ uploads?: boolean; admin?: boolean;
 }) {
@@ -74,6 +77,7 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, posts, 
   const [toast, setToast] = useState("");
   const [banner, setBanner] = useState(profile.banner);
   const [editBanner, setEditBanner] = useState(false);
+  const [watching, setWatching] = useState(false);
   const [arranging, setArranging] = useState(false);
   const [adding, setAdding] = useState(false);
   const section = sections.find((s) => s.id === openSection);
@@ -128,6 +132,7 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, posts, 
 
   return (
     <div className="profile">
+      {watching && storyRing && <StoryViewer rings={[storyRing]} start={{ ring: 0, story: firstUnseen(storyRing) }} onClose={() => { setWatching(false); router.refresh(); }} />}
       {(banner || isMe) && (
         <div className={`pbanner ${banner ? "" : "empty"}`}>
           {banner
@@ -137,11 +142,13 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, posts, 
         </div>
       )}
       <header className={`profile-head ${banner || isMe ? "on-banner" : ""}`}>
-        <Avatar p={profile} size={88} />
+        {storyRing
+          ? <button className={`avatar-story ${storyRing.seen && !isMe ? "seen" : ""}`} aria-label={isMe ? "Watch your story" : `Watch ${profile.username}'s story`} onClick={() => setWatching(true)}><Avatar p={profile} size={88} /></button>
+          : <Avatar p={profile} size={88} />}
         <div className="profile-main">
           <div className="profile-userrow">
             <h1>{profile.username}</h1>
-            {isMe && <Link href="/new" className="icon-btn" aria-label="New post"><Icon name="plus" size={24} /></Link>}
+            {isMe && <Link href="/new" className="icon-btn" aria-label="New post, reel or story"><Icon name="plus" size={24} /></Link>}
             {isMe && <Link href="/settings" className="icon-btn" aria-label="Settings"><Icon name="gear" size={22} /></Link>}
             {!isMe && !guest && <button className="icon-btn" aria-label="More" onClick={() => setMenu("menu")}><Icon name="dots" size={22} /></button>}
           </div>
@@ -236,7 +243,7 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, posts, 
       {isMe && !section && tab === "posts" && posts.length > 1 && !arranging && (
         <div className="grid-tools"><button className="linkish" onClick={() => setArranging(true)}>Arrange posts</button></div>
       )}
-      {tab === "archive" && <p className="muted small center" style={{ margin: "10px 0" }}>Only you can see archived posts.</p>}
+      {tab === "archive" && <p className="muted small center" style={{ margin: "10px 0" }}>Only you can see archived posts. <Link href="/stories/archive" className="linkish">See your past stories</Link></p>}
 
       {section ? (
         <SectionView key={section.id} section={section} owner={profile} isMe={isMe} guest={!!guest} uploads={uploads} first={sections[0].id === section.id} last={sections[sections.length - 1].id === section.id} onMessage={flash} />
