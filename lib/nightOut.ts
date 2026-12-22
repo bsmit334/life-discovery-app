@@ -303,7 +303,11 @@ export async function spotPicker(userId: string, planId: string, stopId: string,
     const evs = ctx.events.filter((e) => !skip.has(e.id) && `${e.title} ${e.venue}`.toLowerCase().includes(words)).slice(0, 4)
       .map((e): SpotIdea => ({ kind: "event", id: e.id, title: e.title, sub: ["That night", e.venue, e.timeText].filter(Boolean).join(" · "), media: eventMedia(e, ctx.places, ctx.previews) }));
     const real = ctx.places.filter((a) => a.lat != null && a.placeKind !== "trip" && !skip.has(a.id));
-    return { saved: [], ideas: [], results: [...evs, ...searchActivities(real, text, 14).sort((a, b) => km(near, { lat: a.lat!, lng: a.lng! }) - km(near, { lat: b.lat!, lng: b.lng! })).map((a) => placeIdea(a, near))] };
+    // "Thai" for dinner means a Thai kitchen, not the Muay Thai gym: places that suit the stop come first, nearest first.
+    const fits = (a: Activity) => Number(stopKindsOf(a).includes(stop.kind) || (stop.kind === "food" && a.placeKind === "eatery"));
+    const away = (a: Activity) => km(near, { lat: a.lat!, lng: a.lng! });
+    const found = searchActivities(real, text, 60).sort((a, b) => fits(b) - fits(a) || away(a) - away(b)).slice(0, 14).map((a) => placeIdea(a, near));
+    return { saved: [], ideas: [], results: [...evs, ...found] };
   }
   const saved = ctx.places.filter((a) => ctx.saved.has(a.id) && a.lat != null && a.placeKind !== "trip" && !skip.has(a.id))
     .sort((a, b) => Number(stopKindsOf(b).includes(stop.kind)) - Number(stopKindsOf(a).includes(stop.kind)))

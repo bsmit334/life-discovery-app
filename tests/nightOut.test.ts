@@ -196,6 +196,8 @@ describe("planning a night out", () => {
     expect(pick.saved.map((s) => s.id)).toContain("ldn_palasad");
     expect(pick.ideas.length).toBeGreaterThan(3);
     expect((await spotPicker(ann.id, plan.id, now.night.stops[1].id, "axe throwing", "london")).results.map((r) => r.id)).toContain("ldn_batl");
+    const thai = (await spotPicker(ann.id, plan.id, now.night.stops[1].id, "thai", "london")).results;
+    expect(thai[0].id.startsWith("eat_")).toBe(true); // not the Muay Thai gym
   });
 
   it("is in the data download and goes with the account", async () => {
