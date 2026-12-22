@@ -382,5 +382,14 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 - **Flow charts, bookings, links, lists, budgets, goals and notes are tiles on the board**, in every layout, and each has its own button
   under Customize, Add. Tapping one opens the full version. "Show this on the board" takes one off without deleting it (`style.off`, ids only).
 - **Still private.** They come from board_blocks, never from the look that visitors get. A booking's confirmation number isn't on its tile.
-- **On overlapping collages they get their own sheets** beside the photo spreads, so nothing covers them.
+- **On overlapping collages they are pieces of the collage** (Brenden, Dec 22: not "completely separate"). A flow chart takes a place among the photos in each spread, on top of their edges so its words are never covered, and everything is drawn on the collage's paper in the board's own colours and lettering. At most one chart and two notes per spread, so there are photos around them.
 - **The small chart is a drawing** (`drawFlow`): the first 14 steps, and plans with no branches snake down in two columns.
+
+## 37. Photo albums on the Life Board (Dec 22, 2026)
+
+- **Albums are sections**, so they zoom open, take any layout and can sit inside another section. Ready-made ones: Memories, next year's trip, Progress photos, Bucket list, this year, Places I've been, Friends and family, Pets, Before and after.
+- **Album photos are private.** They live in a private storage bucket and are served only through our own address, which checks who is asking. A public or shared board never shows them unless the owner ticks sharing with the friends editing it.
+- **Photos are redrawn smaller in the browser before upload**, which also drops the location and camera details. The date taken is read first and kept.
+- **Limits protect the free storage plan:** 300 photos a person and 600 MB in total.
+- **Progress and before-and-after albums** put the first and latest photo side by side.
+- Needs supabase/038_board_photos.sql. Until it's applied, albums stay hidden.

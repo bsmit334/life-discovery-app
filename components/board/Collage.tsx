@@ -4,7 +4,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import type { BoardCard, OverlapLevel, ShapeId } from "@/lib/boardTheme";
 import { CardFace, SHAPE_CLIP, type Piece } from "./Looks";
-import { TileMedia, daysUntil, photoOf, type Item } from "./media";
+import { TileMedia, daysUntil, photoOf, type Item, sheetSize, spokenTitle } from "./media";
 
 type Label = "cut" | "ransom" | "strip";
 type Tape = "top" | "tl" | "tr";
@@ -58,6 +58,82 @@ const SPREADS: Spread[] = [
     sticker: { x: 84, y: 92 },
   },
 ];
+
+/**
+ * Spreads with something to read on them (a flow chart, a then-and-now): the first place is for that,
+ * among the photos and on top of their edges, so it's one more piece of the collage and never covered.
+ */
+const SHEET_SPREADS: Spread[] = [
+  {
+    slots: [
+      { x: 45, y: 49, w: 53, h: 62, r: 2, z: 6, shape: "rect", tape: "top" },
+      { x: 3, y: 3, w: 54, h: 54, r: -2.5, z: 2, shape: "rect", tape: "top" },
+      { x: 52, y: 5, w: 45, h: 49, r: 3.5, z: 3, shape: "polaroid" },
+      { x: 2, y: 71, w: 49, h: 36, r: 2, z: 3, shape: "torn", label: "ransom" },
+      { x: 10, y: 98, w: 35, h: 35, r: 0, z: 4, shape: "circle" },
+      { x: 41, y: 102, w: 56, h: 33, r: -3, z: 2, shape: "round", tape: "tr" },
+    ],
+    title: { x: 1, y: 46, w: 43, r: -3 },
+    sticker: { x: 1, y: 1 },
+  },
+  {
+    slots: [
+      { x: 2, y: 8, w: 56, h: 64, r: -2, z: 6, shape: "rect", tape: "top" },
+      { x: 52, y: 2, w: 46, h: 52, r: 3, z: 2, shape: "arch" },
+      { x: 55, y: 48, w: 42, h: 45, r: -3, z: 4, shape: "polaroid" },
+      { x: 5, y: 66, w: 48, h: 42, r: 2.5, z: 3, shape: "rect", label: "cut" },
+      { x: 42, y: 88, w: 55, h: 36, r: -2, z: 3, shape: "torn", label: "ransom" },
+      { x: 7, y: 101, w: 32, h: 23, r: 5, z: 5, shape: "stamp" },
+    ],
+    sticker: { x: 83, y: 1 },
+  },
+  {
+    slots: [
+      { x: 41, y: 31, w: 57, h: 63, r: 1.5, z: 6, shape: "rect", tape: "tl" },
+      { x: 2, y: 2, w: 62, h: 42, r: -2, z: 2, shape: "torn", label: "ransom" },
+      { x: 60, y: 1, w: 37, h: 37, r: 0, z: 3, shape: "circle" },
+      { x: 3, y: 41, w: 43, h: 47, r: -4, z: 4, shape: "polaroid" },
+      { x: 2, y: 84, w: 50, h: 38, r: 2, z: 3, shape: "round", tape: "tr", label: "cut" },
+      { x: 47, y: 87, w: 49, h: 35, r: -2, z: 2, shape: "rect", label: "cut" },
+    ],
+  },
+];
+/** Only small notes left (bookings, lists): pinned up close together, none covering another. */
+const NOTES: Spread = {
+  slots: [
+    { x: 3, y: 4, w: 46, h: 36, r: -2, z: 2, shape: "rect", tape: "top" },
+    { x: 51, y: 8, w: 45, h: 36, r: 2.5, z: 2, shape: "rect", tape: "top" },
+    { x: 4, y: 43, w: 45, h: 36, r: 1.5, z: 2, shape: "rect", tape: "tr" },
+    { x: 51, y: 47, w: 46, h: 36, r: -2, z: 2, shape: "rect", tape: "top" },
+    { x: 3, y: 82, w: 46, h: 36, r: -1.5, z: 2, shape: "rect", tape: "top" },
+    { x: 51, y: 86, w: 45, h: 36, r: 2, z: 2, shape: "rect", tape: "tl" },
+  ],
+};
+const PER_SPREAD = 6;
+const sheetOf = (p: Piece) => (p.kind === "item" ? sheetSize(p.item) : null);
+/**
+ * Shares the pieces out over the spreads, in their order: at most one big thing to read on each, and
+ * two small notes, so there are always photos around them for as long as there are photos.
+ */
+export function intoSpreads(pieces: Piece[]): Piece[][] {
+  const out: Piece[][] = [];
+  let left = pieces;
+  while (left.length) {
+    const only = left.every((p) => sheetOf(p) === "small");
+    const group: Piece[] = [], rest: Piece[] = [];
+    let big = 0, small = 0;
+    for (const p of left) {
+      const k = sheetOf(p);
+      if (group.length >= PER_SPREAD || (k === "big" && big > 0) || (k === "small" && !only && small > 1)) { rest.push(p); continue; }
+      if (k === "big") big++;
+      if (k === "small") small++;
+      group.push(p);
+    }
+    out.push(group);
+    left = rest;
+  }
+  return out.length ? out : [[]];
+}
 
 /** How each layout re-cuts the shapes drawn in the spreads. */
 const RECUT: Record<"layered" | "shapes" | "torn", Partial<Record<ShapeId, ShapeId>>> = {
@@ -184,17 +260,8 @@ interface Placed {
   caption: boolean;
 }
 
-export function CollageLayout({ layout, pieces: all, photos, shapes, overlap, onOpen, onCard, badge, title, tagline, year }: Props) {
-  // Plan pieces are there to be read, so they never go in the pile: each flow chart gets its own sheet
-  // beside the spreads, and small ones are pinned up two by two.
-  const pieces = all.filter((p) => !(p.kind === "item" && p.item.piece));
-  const plans = all.flatMap((p) => (p.kind === "item" && p.item.piece ? [p.item] : []));
-  const flows = plans.filter((i) => i.piece!.of.kind === "flow"), notes = plans.filter((i) => i.piece!.of.kind !== "flow");
-  const sheets: Item[][] = [...flows.map((i) => [i]), ...Array.from({ length: Math.ceil(notes.length / 4) }, (_, k) => notes.slice(k * 4, k * 4 + 4))];
-  const per = SPREADS[0].slots.length;
-  const spreads: Piece[][] = [];
-  for (let k = 0; k < pieces.length; k += per) spreads.push(pieces.slice(k, k + per));
-  if (!spreads.length) spreads.push([]);
+export function CollageLayout({ layout, pieces, photos, shapes, overlap, onOpen, onCard, badge, title, tagline, year }: Props) {
+  const spreads = intoSpreads(pieces);
   const spin = overlap === 0 ? 0.35 : overlap === 2 ? 1.7 : 1;
   const grow = overlap === 0 ? -0.09 : overlap === 2 ? 0.08 : 0;
   // Room left for tilts, so text is clear of a neighbour even when both are rotated.
@@ -204,7 +271,9 @@ export function CollageLayout({ layout, pieces: all, photos, shapes, overlap, on
   return (
     <div className={`cl-board cl-${layout} ov-${overlap}`}>
       {spreads.map((group, si) => {
-        const sp = SPREADS[si % SPREADS.length];
+        const big = group.find((p) => sheetOf(p) === "big");
+        const allNotes = si > 0 && group.every((p) => sheetOf(p) === "small");
+        const sp = big ? SHEET_SPREADS[si % SHEET_SPREADS.length] : allNotes ? NOTES : SPREADS[si % SPREADS.length];
         const slots = sp.slots.slice(0, group.length);
         const titleLines = sp.title ? Math.min(3, Math.max(1, Math.ceil((title.length * 3.6) / (sp.title.w - 8)))) : 0;
         const titleRect: Rect | null = si === 0 && sp.title ? { x: sp.title.x, y: sp.title.y, w: sp.title.w, h: 14 + titleLines * 7.5 } : null;
@@ -213,7 +282,8 @@ export function CollageLayout({ layout, pieces: all, photos, shapes, overlap, on
         const assigned = new Array<Piece | null>(slots.length).fill(null);
         const wordSlots: Slot[] = [];
         const free = (k: number) => !assigned[k];
-        for (const p of group.filter(isWords)) {
+        if (big) { assigned[0] = big; wordSlots.push(slots[0]); }
+        for (const p of group.filter((x) => x !== big && isWords(x))) {
           const clear = (k: number) => free(k) && !(titleRect && hit(slots[k], titleRect)) && !wordSlots.some((w) => hit(w, slots[k]));
           let k = slots.findIndex((_, n) => clear(n));
           if (k < 0) k = slots.findIndex((_, n) => free(n) && !(titleRect && hit(slots[n], titleRect)));
@@ -232,10 +302,15 @@ export function CollageLayout({ layout, pieces: all, photos, shapes, overlap, on
           let shape: ShapeId = (item && shapes[item.id]) || (RECUT[layout][s.shape] ?? s.shape);
           if (card && card.kind === "shape") shape = card.shape ?? "circle";
           else if (card && card.kind !== "photo") shape = "rect";
-          if (noPhoto && shape !== "circle" && shape !== "burst" && shape !== "blob") shape = layout === "torn" ? "torn" : "round";
+          if (noPhoto && shape !== "circle" && shape !== "burst" && shape !== "blob") shape = layout === "torn" ? "torn" : sheetOf(p) && layout === "layered" ? "rect" : "round";
           let { x, y, w, h } = s;
           const dw = w * grow, dh = h * grow;
           x -= dw / 2; y -= dh / 2; w += dw; h += dh;
+          // A booking or a list is a note, not a poster.
+          if (sheetOf(p) === "small") {
+            const sw = Math.min(w, big ? 38 : 44), sh = Math.min(h, 36);
+            x += (w - sw) / 2; y += (h - sh) / 2; w = sw; h = sh;
+          }
           if (SQUARE.includes(shape)) {
             const side = Math.min(w, h);
             x += (w - side) / 2; y += (h - side) / 2; w = h = side;
@@ -243,10 +318,27 @@ export function CollageLayout({ layout, pieces: all, photos, shapes, overlap, on
           let label: Label | undefined = layout === "shapes" ? (s.label ? "strip" : undefined) : layout === "torn" && s.label ? "ransom" : s.label;
           if (label === "ransom" && (item?.title.length ?? 0) > 30) label = "cut";
           if (item?.section) label = "cut";
-          if (!item || noPhoto || shape === "polaroid") label = undefined;
+          if (!item || !item.title || noPhoto || shape === "polaroid") label = undefined;
           const rank = isWords(p) ? 20 + s.z : shape === "polaroid" ? 10 + s.z : s.z;
-          return { piece: p, slot: s, rect: { x, y, w, h }, shape, rank, label, caption: !!item && !noPhoto && shape === "polaroid" };
+          return { piece: p, slot: s, rect: { x, y, w, h }, shape, rank, label, caption: !!item?.title && !noPhoto && shape === "polaroid" };
         });
+
+        // Something to read that still lands on other words slides to the nearest clear spot; photos can sit under it.
+        for (const e of placed) {
+          if (!isWords(e.piece) || e.piece === big) continue;
+          const others = [...placed.filter((o) => o !== e && isWords(o.piece)).map((o) => o.rect), ...(titleRect ? [titleRect] : [])];
+          const clear = (r: Rect) => !others.some((o) => hit(r, o, 0.5));
+          if (clear(e.rect)) continue;
+          const seen = placed.filter((o) => !isWords(o.piece)).map((o) => o.rect);
+          // How much of the worst-hit photo would be hidden.
+          const hides = (r: Rect) => Math.max(0, ...seen.map((o) => (Math.max(0, Math.min(r.x + r.w, o.x + o.w) - Math.max(r.x, o.x)) * Math.max(0, Math.min(r.y + r.h, o.y + o.h) - Math.max(r.y, o.y))) / (o.w * o.h)));
+          let best: Rect | null = null, far = Infinity;
+          for (let y = 3; y <= 135; y += 2) for (let x = 2; x <= 98 - e.rect.w; x += 2) {
+            const d = Math.hypot(x - e.rect.x, y - e.rect.y) + 90 * Math.max(0, hides({ ...e.rect, x, y }) - 0.3);
+            if (d < far && clear({ ...e.rect, x, y })) { best = { ...e.rect, x, y }; far = d; }
+          }
+          if (best) e.rect = best;
+        }
 
         // 3. Keep every piece of text clear: nothing on top of it, and no text on other text.
         const texts: Rect[] = [];
@@ -322,11 +414,11 @@ export function CollageLayout({ layout, pieces: all, photos, shapes, overlap, on
                 );
               }
               const i = p.item;
-              const noPhoto = noPhotoOf(p);
+              const sheet = sheetOf(p), noPhoto = noPhotoOf(p) && !sheet;
               const back = layout === "shapes" ? BACKS[(si * 2 + k) % BACKS.length] : undefined;
               const b = e.badgeAt ? badge(i) : null;
               return (
-                <button key={p.id} className={`cl-slot s-${e.shape} ${noPhoto ? "cl-nophoto" : ""}`} style={style} onClick={() => onOpen(i)} aria-label={i.title}>
+                <button key={p.id} className={`cl-slot s-${e.shape} ${noPhoto ? "cl-nophoto" : ""} ${sheet ? `cl-sheet ${sheet}` : ""}`} data-piece={sheet || i.own ? i.id : undefined} style={style} onClick={() => onOpen(i)} aria-label={spokenTitle(i)}>
                   <Shape shape={e.shape} id={p.id} back={back}>
                     {noPhoto ? <span className="cl-wordtile"><b>{i.title}</b></span> : <TileMedia i={i} photos={photos} large={e.rect.w * e.rect.h > 2000} />}
                     {e.shape === "polaroid" && <span className="cl-polcap" style={{ fontFamily: HAND }}>{e.caption ? i.title : ""}</span>}
@@ -354,16 +446,6 @@ export function CollageLayout({ layout, pieces: all, photos, shapes, overlap, on
           </div>
         );
       })}
-      {sheets.map((xs, k) => (
-        <div key={xs[0].id} className={`cl-plans ${xs[0].piece!.of.kind === "flow" ? "flow" : ""}`}>
-          {xs.map((i, n) => (
-            <button key={i.id} className="cl-plan" data-piece={i.id} style={{ "--r": `${((k + n) % 2 ? 0.8 : -0.7) * Math.min(spin, 1)}deg` } as CSSProperties} onClick={() => onOpen(i)} aria-label={`Open ${i.title}`}>
-              <TileMedia i={i} photos={photos} />
-              {layout !== "shapes" && <span className="cl-tape t-top" />}
-            </button>
-          ))}
-        </div>
-      ))}
     </div>
   );
 }

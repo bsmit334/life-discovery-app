@@ -4,23 +4,34 @@ import type { Activity, BoardItem } from "@/lib/types";
 import { CATEGORY_LABELS, type Category } from "@/lib/types";
 import { daysUntil } from "@/lib/dates";
 import type { Piece as PlanPiece } from "@/lib/boardPieces";
+import { photoSrc, type AlbumPhoto } from "@/lib/albums";
 import PlanFace from "./PlanFace";
+import { PairFace } from "./Album";
 
 export type Item = BoardItem & { activity: Activity | null; cover?: { kind: "image" | "video"; url: string; href: string } | null;
   /** On a board you share with friends: the friend who added it (their save, not yours). */
   addedBy?: string;
   /** Not a save: a section of the board, shown as a photo that opens its own board. */
-  section?: { key: string; href?: string; count: number; plan: boolean };
+  section?: { key: string; href?: string; count: number; plan: boolean; photos?: number };
   /** Not a save either: a plan piece (flow chart, booking, list...) sitting on the board. */
-  piece?: { of: PlanPiece; photo: string | null } };
+  piece?: { of: PlanPiece; photo: string | null };
+  /** One of your own photos, in an album section. */
+  own?: AlbumPhoto;
+  /** Your first and latest photo, side by side. */
+  pair?: [AlbumPhoto, AlbumPhoto] };
+
+/** Things on the board that are there to be read, so they're never cropped, covered or captioned. */
+export const sheetSize = (i: Item): "big" | "small" | null => (i.pair || i.piece?.of.kind === "flow" ? "big" : i.piece ? "small" : null);
+export const spokenTitle = (i: Item) => i.title || (i.own ? "Your photo" : "");
 
 export const themeLabel = (t: string) => CATEGORY_LABELS[t as Category] ?? (t ? t.replace(/^./, (c) => c.toUpperCase()) : "My ideas");
 export const openHref = (i: Item) => (i.cover ? i.cover.href : i.activityId ? `/activity/${i.activityId}` : null);
 
-const sectionLine = (i: Item) => [i.section!.count ? `${i.section!.count} saved` : i.section!.plan ? "" : "Start this board", i.section!.plan ? "Plan" : ""].filter(Boolean).join(" · ");
+const sectionLine = (i: Item) => [i.section!.photos ? `${i.section!.photos} ${i.section!.photos === 1 ? "photo" : "photos"}` : "", i.section!.count ? `${i.section!.count} saved` : i.section!.plan || i.section!.photos ? "" : "Start this board", i.section!.plan ? "Plan" : ""].filter(Boolean).join(" · ");
 
 /** The best photo for a tile: the one you picked, then the saved post, then the idea's own photo. */
 export function photoOf(i: Item, photos: Record<string, string>, large = false): string | null {
+  if (i.own) return photoSrc(i.own.id, large ? "full" : "small");
   if (photos[i.id]) return photos[i.id];
   if (i.cover?.kind === "image") return i.cover.url;
   const m = i.activity?.media;
@@ -41,6 +52,7 @@ export function TileMedia({ i, photos, large, controls }: { i: Item; photos: Rec
     io.observe(v);
     return () => io.disconnect();
   }, [controls]);
+  if (i.pair) return <PairFace a={i.pair[0]} b={i.pair[1]} />;
   if (i.piece) return <PlanFace piece={i.piece.of} photo={i.piece.photo} />;
   if (!picked && i.cover?.kind === "video") {
     return <video ref={ref} className="tm" src={i.cover.url} muted loop playsInline preload="metadata" autoPlay={controls} controls={controls} />;
