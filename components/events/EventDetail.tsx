@@ -97,12 +97,14 @@ export default function EventDetail({ initial, photo, related, sameVenue, notes:
       </div>
       <span className="muted small">
         {CATEGORY_LABELS[e.category]} · {KIND_LABEL[e.kind]}{e.source === "member" && ` · ${SOURCE_LABEL.member}`}
-        {e.author && <> by <Link href={`/u/${e.author.username}`}>@{e.author.username}</Link></>}
+        {e.author && <> by <Link prefetch={false} href={`/u/${e.author.username}`}>@{e.author.username}</Link></>}
         {e.status === "hidden" && " · Hidden"}
       </span>
       {(e.partner || e.hosted) && (
         <div className="row" style={{ gap: 6 }}>
-          {e.partner && <span className="promo-tag" title="Lively promotes this partner's event">Lively partner · {e.partner}</span>}
+          {e.partner && (e.partnerPaid
+            ? <span className="promo-tag" title="The organizer paid Lively to promote this event">Sponsored · {e.partner}</span>
+            : <span className="promo-tag" title="Lively promotes this partner's event">Lively partner · {e.partner}</span>)}
           {e.hosted && <span className="promo-tag hosted">Hosted by Lively</span>}
         </div>
       )}
@@ -125,7 +127,7 @@ export default function EventDetail({ initial, photo, related, sameVenue, notes:
       {going.people.length > 0 && (
         <div className="going-people">
           {going.people.slice(0, 8).map((p) => (
-            <Link key={p.id} href={`/u/${p.username}`} className="going-person"><Avatar p={p} size={28} /><span className="small"><b>{p.username}</b></span></Link>
+            <Link prefetch={false} key={p.id} href={`/u/${p.username}`} className="going-person"><Avatar p={p} size={28} /><span className="small"><b>{p.username}</b></span></Link>
           ))}
           {going.people.length > 8 && <span className="muted small">and {going.people.length - 8} more you know</span>}
         </div>
@@ -140,7 +142,7 @@ export default function EventDetail({ initial, photo, related, sameVenue, notes:
       <div className="row">
         {mapUrl && <a className="btn sm" href={outHref(mapUrl, { src: "event" })} target="_blank" rel={outRel(mapUrl)}>Directions</a>}
         <button className="btn sm" onClick={addToCalendar}>Add to calendar</button>
-        {e.activityId && <Link className="btn sm" href={`/activity/${e.activityId}`}>About the place</Link>}
+        {e.activityId && <Link prefetch={false} className="btn sm" href={`/activity/${e.activityId}`}>About the place</Link>}
       </div>
       {extra}
       {referral && <p className="muted small" style={{ margin: 0 }}>{DISCLOSURE}</p>}
@@ -155,7 +157,7 @@ export default function EventDetail({ initial, photo, related, sameVenue, notes:
         <h2 className="section-title" style={{ margin: "18px 0 4px" }}>{sameVenue ? `More at ${e.venue.split(/[(,]/)[0].trim()}` : "More like this"}</h2>
         <div className="ev-related">
           {related.map(({ e: r, photo: p }) => (
-            <Link key={r.id} href={`/events/${r.id}`} className="ev-rel">
+            <Link prefetch={false} key={r.id} href={`/events/${r.id}`} className="ev-rel">
               <img src={p.src} alt="" loading="lazy" />
               <b>{r.title}</b>
               <span className="muted small">{dateLabel(r.startsOn, r.endsOn)}{r.venue && ` · ${r.venue}`}</span>
@@ -168,7 +170,7 @@ export default function EventDetail({ initial, photo, related, sameVenue, notes:
       {notes.length === 0 && <p className="muted small">No tips yet. Add a tip, a deal, or find people to go with.</p>}
       {notes.map((n) => (
         <div key={n.id} className="ev-note">
-          <div className="ev-note-kind">{NOTE_KINDS.find((k) => k.id === n.kind)?.label} · <Link href={`/u/${n.author.username}`}>@{n.author.username}</Link></div>
+          <div className="ev-note-kind">{NOTE_KINDS.find((k) => k.id === n.kind)?.label} · <Link prefetch={false} href={`/u/${n.author.username}`}>@{n.author.username}</Link></div>
           <p style={{ margin: "4px 0 0", whiteSpace: "pre-wrap" }}>{n.text}</p>
           {n.url && <a className="small" href={n.url} target="_blank" rel="noopener noreferrer nofollow">{n.url}</a>}
           <div className="row" style={{ marginTop: 6 }}>

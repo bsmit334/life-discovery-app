@@ -22,7 +22,6 @@ export interface EatCard {
   chain: boolean;
   diet: string[];
   patio: boolean;
-  photo: string;
   /** The place's own website preview photo, when it has one (credited). */
   sitePhoto?: string;
   siteLabel?: string;
@@ -39,7 +38,7 @@ const KINDS = [
 const PAGE = 48;
 const mapsSearch = (e: EatCard) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${e.name} ${e.address}`)}`;
 
-export default function FoodGuide({ places, saved: savedIds, tried: triedIds, cuisines, city = "london" }: { places: EatCard[]; saved: string[]; tried: string[]; cuisines: { name: string; count: number; photo: string }[]; city?: CityId }) {
+export default function FoodGuide({ places, saved: savedIds, tried: triedIds, cuisines, photos, city = "london" }: { /** The stock photo for each cuisine. */ photos: Record<string, string>; places: EatCard[]; saved: string[]; tried: string[]; cuisines: { name: string; count: number; photo: string }[]; city?: CityId }) {
   const [q, setQ] = useState("");
   const [kind, setKind] = useState("all");
   const [cuisine, setCuisine] = useState("");
@@ -145,19 +144,19 @@ export default function FoodGuide({ places, saved: savedIds, tried: triedIds, cu
       <div className="eat-grid">
         {shown.slice(0, limit).map(({ p, d }) => (
           <article key={p.id} className="eat-card">
-            <Link href={`/activity/${p.id}`} className="eat-photo">
+            <Link prefetch={false} href={`/activity/${p.id}`} className="eat-photo">
               <img
-                src={p.sitePhoto ?? unsplash(p.photo, 400, 0.7)}
+                src={p.sitePhoto ?? unsplash(photos[p.cuisine], 400, 0.7)}
                 alt=""
                 loading="lazy"
                 referrerPolicy="no-referrer"
-                onError={(e) => { const t = e.currentTarget; if (p.sitePhoto && t.dataset.fallback !== "1") { t.dataset.fallback = "1"; t.src = unsplash(p.photo, 400, 0.7); } }}
+                onError={(e) => { const t = e.currentTarget; if (p.sitePhoto && t.dataset.fallback !== "1") { t.dataset.fallback = "1"; t.src = unsplash(photos[p.cuisine], 400, 0.7); } }}
               />
               {p.sitePhoto && <span className="eat-credit">Photo: {p.siteLabel}</span>}
               <span className="eat-tag">{p.cuisine}</span>
             </Link>
             <div className="eat-body">
-              <Link href={`/activity/${p.id}`}><b className="ellipsis">{p.name}</b></Link>
+              <Link prefetch={false} href={`/activity/${p.id}`}><b className="ellipsis">{p.name}</b></Link>
               <span className="muted small ellipsis">{p.kind} · {p.area}{d != null ? ` · ${fmtKm(d)}` : ""}</span>
               <span className="small ellipsis">{p.address}</span>
               {p.hours && <span className="muted small ellipsis" title={prettyHours(p.hours)}>{prettyHours(p.hours)}</span>}

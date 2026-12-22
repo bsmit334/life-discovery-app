@@ -154,7 +154,9 @@ hr.sep { border: 0; border-top: 1px solid var(--line); margin: 20px 0; }
 @media (min-width: 1600px) { .masonry { column-count: 6; } }
 .pin { break-inside: avoid; margin-bottom: 18px; display: block; }
 .pin-media { position: relative; border-radius: var(--radius); overflow: hidden; background: var(--soft); cursor: zoom-in; display: block; }
-.pin-media img { width: 100%; height: auto; }
+/* The space is set before the photo arrives, so cards below never shift as photos load. */
+.pin-media img { width: 100%; height: auto; aspect-ratio: 10 / 13; object-fit: cover; }
+.pin-media img.site-photo { aspect-ratio: 1; }
 .fallback { aspect-ratio: 4 / 5; display: flex; align-items: center; justify-content: center; font-size: 64px; width: 100%; }
 .badge { position: absolute; left: 10px; bottom: 10px; background: rgba(255,255,255,.92); color: var(--ink); font-size: 11px; font-weight: 600; padding: 5px 9px; border-radius: 999px; }
 .pin-meta { padding: 8px 4px 0; }
@@ -547,6 +549,7 @@ th, td { text-align: left; padding: 10px 6px; border-bottom: 1px solid var(--lin
 .map-post { width: 44px; height: 44px; border-radius: 50%; overflow: hidden; border: 3px solid var(--accent); box-shadow: 0 2px 8px rgba(0,0,0,.35); position: relative; background: #000; }
 .map-post img, .map-post video { width: 100%; height: 100%; object-fit: cover; }
 .map-post b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 13px; text-shadow: 0 1px 3px #000; }
+.map-wait { position: absolute; z-index: 5; top: 64px; left: 50%; transform: translateX(-50%); background: #fff; border-radius: 999px; padding: 9px 16px; font-weight: 600; font-size: 13px; box-shadow: 0 2px 10px rgba(0,0,0,.18); white-space: nowrap; }
 .map-me { width: 18px; height: 18px; border-radius: 50%; background: #1a73e8; border: 3px solid #fff; box-shadow: 0 0 0 6px rgba(26,115,232,.25); }
 .map-fabs { position: absolute; z-index: 5; left: 12px; bottom: 16px; display: flex; gap: 8px; }
 @media (min-width: 900px) { .map-fabs { left: 392px; } }
@@ -1450,6 +1453,7 @@ h3 { font-size: 15px; }
 .referral-links { display: grid; gap: 8px; margin: 4px 0; }
 .referral-links .row { gap: 8px; }
 .pin.featured .featured-badge { background: var(--ink); color: #fff; }
+.pick-badge { background: #C5DC58; color: #164A3A; }
 .soon-tag { display: inline-block; font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: #eef3d6; color: #164A3A; }
 .hs-fit { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 12px; }
 .hs-fit h3 { font-size: 14px; font-weight: 600; margin: 0 0 6px; }

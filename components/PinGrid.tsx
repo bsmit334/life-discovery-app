@@ -21,9 +21,11 @@ export default function PinGrid({ recs, empty, onSaved }: { recs: CardRec[]; emp
   // all at once is slow on phones. More appear as you scroll near the end.
   const [limit, setLimit] = useState(PAGE);
   const more = useRef<HTMLDivElement>(null);
-  const all = recs.filter((r) => !hidden.has(r.activity.id));
-  const shown = all.slice(0, limit);
-  const hasMore = all.length > limit;
+  // Each batch of cards is its own block. In one big block, the browser re-balanced the columns every time more
+  // loaded, and half the cards already on screen jumped to a new spot.
+  const batches: CardRec[][] = [];
+  for (let i = 0; i < Math.min(limit, recs.length); i += PAGE) batches.push(recs.slice(i, i + PAGE).filter((r) => !hidden.has(r.activity.id)));
+  const hasMore = recs.length > limit;
   useEffect(() => setLimit(PAGE), [recs]);
   useEffect(() => {
     const el = more.current;
@@ -32,11 +34,11 @@ export default function PinGrid({ recs, empty, onSaved }: { recs: CardRec[]; emp
     io.observe(el);
     return () => io.disconnect();
   }, [hasMore, limit]);
-  if (!shown.length) return <>{empty}</>;
+  if (!hasMore && !batches.some((b) => b.length)) return <>{empty}</>;
   return (
     <>
-      <div className="masonry">
-        {shown.map((r) => {
+      {batches.map((batch, n) => <div className="masonry" key={n}>
+        {batch.map((r) => {
           const a = r.activity;
           const saved = done[a.id] === "want_to_try";
           // Skip placeholder text like "Check hours before you go": only real facts earn the line.
@@ -44,8 +46,8 @@ export default function PinGrid({ recs, empty, onSaved }: { recs: CardRec[]; emp
           return (
             <div className={`pin${r.featured ? " featured" : ""}`} key={a.id} ref={seen} data-activity={a.id} data-slot={r.slot} data-placement={r.featured?.placementId} data-surface={r.featured?.surface}>
               <div className="pin-media">
-                <Link href={`/activity/${a.id}`} aria-label={a.title} onClick={() => r.featured && sendEvent({ type: "featured_click", placementId: r.featured.placementId, surface: r.featured.surface })}><Img media={a.media} alt={a.title} /></Link>
-                {r.featured ? <span className="badge featured-badge">{r.featured.label}</span> : r.slot === "surprise" && <span className="badge">Something different</span>}
+                <Link prefetch={false} href={`/activity/${a.id}`} aria-label={a.title} onClick={() => r.featured && sendEvent({ type: "featured_click", placementId: r.featured.placementId, surface: r.featured.surface })}><Img media={a.media} alt={a.title} /></Link>
+                {r.featured ? <span className="badge featured-badge">{r.featured.label}</span> : r.pick ? <span className="badge pick-badge">Lively Pick</span> : r.slot === "surprise" && <span className="badge">Something different</span>}
                 <button
                   className={`pin-save ${saved ? "on" : ""}`}
                   aria-label={saved ? "Saved to your Life Board" : "Save to your Life Board"}
@@ -58,10 +60,10 @@ export default function PinGrid({ recs, empty, onSaved }: { recs: CardRec[]; emp
               </div>
               <div className="pin-meta">
                 <div className="pin-head">
-                  <Link href={`/activity/${a.id}`} className="pin-title" onClick={() => r.featured && sendEvent({ type: "featured_click", placementId: r.featured.placementId, surface: r.featured.surface })}>{a.title}</Link>
+                  <Link prefetch={false} href={`/activity/${a.id}`} className="pin-title" onClick={() => r.featured && sendEvent({ type: "featured_click", placementId: r.featured.placementId, surface: r.featured.surface })}>{a.title}</Link>
                   <button className="pin-more" aria-label="More options" aria-expanded={menu === a.id} onClick={() => setMenu(menu === a.id ? null : a.id)}><Icon name="dots" size={18} /></button>
                 </div>
-                {facts && <div className="pin-why">{facts}</div>}
+                {r.pick?.note ? <div className="pin-why">{r.pick.note}</div> : facts && <div className="pin-why">{facts}</div>}
                 {menu === a.id && (
                   <div className="pin-menu" role="menu">
                     <button role="menuitem" onClick={() => { setMenu(null); act(a.id, "not_for_me"); }}>Not for me</button>
@@ -72,7 +74,7 @@ export default function PinGrid({ recs, empty, onSaved }: { recs: CardRec[]; emp
             </div>
           );
         })}
-      </div>
+      </div>)}
       {hasMore && (
         <div ref={more} className="center" style={{ padding: "18px 0 28px" }}>
           <button className="btn" onClick={() => setLimit((l) => l + PAGE)}>Show more ideas</button>

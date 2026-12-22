@@ -59,7 +59,7 @@ export default function WhatsOn({ events, photos = {}, today, cityName = "London
           return (
             <li key={e.id}>
               {head && <h2 className="section-title" style={{ margin: "18px 4px 8px" }}>{head}</h2>}
-              <Link href={`/events/${e.id}`} className="ev-row">
+              <Link prefetch={false} href={`/events/${e.id}`} className="ev-row">
                 {/* Already running: "13 Nov" looked like it was over, so say when it ends instead. */}
                 <div className={`ev-date ${e.startsOn < today ? "now" : ""}`}>
                   {e.startsOn < today && <i>Until</i>}

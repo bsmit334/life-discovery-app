@@ -28,23 +28,23 @@ function timeAgo(iso: string): string {
 const STATE_TEXT = { curious: "saved", want_to_try: "wants to try", planning: "is planning", tried: "tried", ongoing: "is into" } as const;
 
 function Row({ it, mine }: { it: FeedItem; mine: Mine }) {
-  const who = <Link href={`/u/${it.user.username}`}><b>{it.user.username}</b></Link>;
+  const who = <Link prefetch={false} href={`/u/${it.user.username}`}><b>{it.user.username}</b></Link>;
   if (it.kind === "post") {
     const p = it.post;
     const s = slidesOf(p)[0];
     return (
       <div className="feed-row">
-        <Link href={`/u/${it.user.username}`} aria-label={`${it.user.username}'s profile`}><Avatar p={it.user} size={40} /></Link>
+        <Link prefetch={false} href={`/u/${it.user.username}`} aria-label={`${it.user.username}'s profile`}><Avatar p={it.user} size={40} /></Link>
         <div className="feed-text">
-          {who} shared a {p.mediaKind === "video" ? "reel" : "post"}{p.activityTitle ? <> about <Link href={`/activity/${p.activityId}`}>{p.activityTitle}</Link></> : ""}
+          {who} shared a {p.mediaKind === "video" ? "reel" : "post"}{p.activityTitle ? <> about <Link prefetch={false} href={`/activity/${p.activityId}`}>{p.activityTitle}</Link></> : ""}
           {p.caption && <span className="muted ellipsis" style={{ display: "block" }}>{p.caption}</span>}
           <span className="feed-meta">
             <span className="muted small">{timeAgo(it.at)}</span>
             <ReactButton kind="post" id={p.id} initial={mine.post[p.id]} compact />
-            <Link href={`/p/${p.id}#comments`} className="react-btn compact">Comment</Link>
+            <Link prefetch={false} href={`/p/${p.id}#comments`} className="react-btn compact">Comment</Link>
           </span>
         </div>
-        <Link href={`/p/${p.id}`} className="feed-thumb" aria-label="Open post">
+        <Link prefetch={false} href={`/p/${p.id}`} className="feed-thumb" aria-label="Open post">
           {p.mediaKind === "video" ? <video src={`${p.mediaUrl}#t=${s.start ?? 0.1}`} muted playsInline preload="metadata" /> : <img src={p.mediaUrl.replace(/w=\d+/, "w=200")} alt="" loading="lazy" />}
         </Link>
       </div>
@@ -53,7 +53,7 @@ function Row({ it, mine }: { it: FeedItem; mine: Mine }) {
   const verb = it.kind === "going" ? <>is going to <Link href={it.href}>{it.title}</Link> {it.nightText === "Tonight" || it.nightText === "Tomorrow" ? it.nightText.toLowerCase() : `on ${it.nightText}`}</> : <>{STATE_TEXT[it.state]} <Link href={it.href}>{it.title}</Link></>;
   return (
     <div className="feed-row">
-      <Link href={`/u/${it.user.username}`} aria-label={`${it.user.username}'s profile`}><Avatar p={it.user} size={40} /></Link>
+      <Link prefetch={false} href={`/u/${it.user.username}`} aria-label={`${it.user.username}'s profile`}><Avatar p={it.user} size={40} /></Link>
       <div className="feed-text">
         {who} {verb}
         <span className="feed-meta">
@@ -100,7 +100,7 @@ export default async function Page() {
             {suggested.length > 0 && (
               <div className="accounts-shelf" style={{ textAlign: "left" }}>
                 {suggested.map((a) => (
-                  <Link key={a.id} href={`/u/${a.username}`} className="account-card">
+                  <Link prefetch={false} key={a.id} href={`/u/${a.username}`} className="account-card">
                     <Avatar p={a} size={64} />
                     <b className="ellipsis">{a.username}</b>
                     <span className="muted small ellipsis">{a.accountType === "business" ? "Business" : a.name}</span>

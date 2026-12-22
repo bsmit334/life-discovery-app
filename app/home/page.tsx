@@ -22,6 +22,7 @@ import { listEvents, todayInLondon, type CityEventView } from "@/lib/cityEvents"
 import { dateLabel, weekendRange } from "@/components/events/format";
 import { eventPhoto } from "@/lib/eventPhoto";
 import { withFeatured } from "@/lib/placements";
+import { withPicks } from "@/lib/picks";
 import StoriesBar from "@/components/StoriesBar";
 import FriendMatches from "@/components/FriendMatches";
 import { storyRings } from "@/lib/stories";
@@ -37,8 +38,15 @@ export default async function Home() {
   const u = await requirePageUser();
   after(() => warmSitePhotos());
   const city = await currentCityId();
-  const feed = await getFeed(u.id, city);
-  const board = await listBoard(u.id);
+  // Real dated events for this weekend, from What's on.
+  const [wkFrom, wkTo] = weekendRange(todayInLondon());
+  // Everything that doesn't depend on something else is asked for together, so nobody waits for one after another.
+  const [feed, board, reflections, weekendEvents, partners, trust, survey, stories, matches, me] = await Promise.all([
+    getFeed(u.id, city), listBoard(u.id), listReflections(u.id),
+    listEvents(u.id, { city, from: wkFrom, to: wkTo, limit: 60 }).catch(() => [] as CityEventView[]),
+    partnerEventsFor(u.id, city), // Lively partners' events (labelled), only for people whose interests match them.
+    trustStatus(u.id), surveyStatus(u.id), storyRings(u.id), friendMatches(u.id, 8), getOwnProfile(u.id),
+  ]);
   // Rotating banner: a few "something different" picks mixed with top matches.
   // The banner is big, so only real photos go in it: never a map tile or a plain colour tile.
   // Certificates and side businesses are better found in Careers than as the first thing you see.
@@ -63,17 +71,13 @@ export default async function Home() {
     ? feed.filter((r) => r.activity.id !== triedActivity.id && !onBoard.has(r.activity.id) && r !== weekly && (r.activity.category === triedActivity.category || r.activity.tags.some((t) => triedActivity.tags.includes(t)))).slice(0, 8)
     : [];
   const used = new Set([...heroes, ...tonight, ...weekend, ...next, weekly].map((r) => r?.activity.id));
-  // Paid "Featured" cards (about 1 in 10, interest-matched) join the main grid only when switched on.
-  const rest = await withFeatured(photosFirst(feed.filter((r) => !used.has(r.activity.id))).slice(0, 180), u.id, "home", city);
+  // Free "Lively Pick" cards, then paid "Sponsored" cards (about 1 in 10, interest-matched), each only when switched on.
+  const rest = await withFeatured(await withPicks(photosFirst(feed.filter((r) => !used.has(r.activity.id))).slice(0, 180), u.id, city), u.id, "home", city);
   const plans = await Promise.all(board.filter((b) => b.state === "planning" || b.state === "want_to_try").slice(0, 8).map(async (b) => ({ ...b, activity: b.activityId ? await getActivity(b.activityId, u.id) : null })));
-  const tried = (await listReflections(u.id)).length;
-  // Real dated events for this weekend, from What's on.
-  const [wkFrom, wkTo] = weekendRange(todayInLondon());
-  const thisWeekend = (await listEvents(u.id, { city, from: wkFrom, to: wkTo, limit: 60 }).catch(() => [] as CityEventView[]))
+  const tried = reflections.length;
+  const thisWeekend = weekendEvents
     .filter((e) => e.kind !== "promotion")
     .slice(0, 8);
-  // Lively partners' events (labelled), only for people whose interests match them.
-  const partners = await partnerEventsFor(u.id, city);
   const places = thisWeekend.length || partners.length ? await allPublished() : [];
   // Events with their own or their venue's photo first; general category photos last.
   const shown = new Set<string>();
@@ -81,7 +85,6 @@ export default async function Home() {
   const weekendCards = thisWeekend.filter((e) => !partners.some((p) => p.id === e.id)).map((e) => ({ e, photo: eventPhoto(e, places, shown) })).sort((x, y) => Number(x.photo.generic) - Number(y.photo.generic));
   // The server runs on UTC; greet in London time.
   const hour = Number(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto", hour: "numeric", hourCycle: "h23" }).format(new Date()));
-  const [trust, survey, stories, matches, me] = await Promise.all([trustStatus(u.id), surveyStatus(u.id), storyRings(u.id), friendMatches(u.id, 8), getOwnProfile(u.id)]);
   const hello = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
 
   return (
@@ -117,7 +120,7 @@ export default async function Home() {
           <div className="row between"><h2 className="section-title">This weekend in {CITIES[city].name}</h2><Link href="/events?when=weekend" className="btn sm">See all</Link></div>
           <div className="shelf" style={{ marginBottom: 18 }}>
             {weekendCards.map(({ e, photo }) => (
-              <Link key={e.id} href={`/events/${e.id}`} className="shelf-card wk-card">
+              <Link prefetch={false} key={e.id} href={`/events/${e.id}`} className="shelf-card wk-card">
                 <div className="wk-photo">
                   <img src={photo.src} alt="" loading="lazy" referrerPolicy="no-referrer" />
                   {e.startsOn < wkFrom
@@ -136,10 +139,10 @@ export default async function Home() {
 
       {weekly && (
         <section className="weekly-first">
-          <Link href={`/activity/${weekly.activity.id}`} className="weekly-photo"><Img media={weekly.activity.media} alt={weekly.activity.title} /></Link>
+          <Link prefetch={false} href={`/activity/${weekly.activity.id}`} className="weekly-photo"><Img media={weekly.activity.media} alt={weekly.activity.title} /></Link>
           <div className="weekly-body">
             <span className="guide-kicker" style={{ color: "var(--accent)" }}>Your first of the week</span>
-            <Link href={`/activity/${weekly.activity.id}`}><h2 style={{ margin: 0 }}>{weekly.activity.title}</h2></Link>
+            <Link prefetch={false} href={`/activity/${weekly.activity.id}`}><h2 style={{ margin: 0 }}>{weekly.activity.title}</h2></Link>
             <p className="muted small" style={{ margin: 0 }}>{[weekly.activity.costText, weekly.activity.timeText].filter(Boolean).join(" · ")}</p>
             {weekly.reasons[0] && <p className="small" style={{ margin: 0 }}>{weekly.reasons[0]}</p>}
             <PlanButton activityId={weekly.activity.id} label="Plan it for this week" />
@@ -190,7 +193,7 @@ function Shelf({ title, recs }: { title: string; recs: Recommendation[] }) {
       <h2 className="section-title">{title}</h2>
       <div className="shelf">
         {recs.map((r) => (
-          <Link key={r.activity.id} href={`/activity/${r.activity.id}`} className="shelf-card">
+          <Link prefetch={false} key={r.activity.id} href={`/activity/${r.activity.id}`} className="shelf-card">
             <Img media={r.activity.media} alt={r.activity.title} />
             <div className="pin-title">{r.activity.title}</div>
             <div className="pin-why">{r.activity.costText}</div>
