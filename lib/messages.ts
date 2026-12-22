@@ -5,6 +5,7 @@
 // - Blocking (lib/blocks.ts, shared with profiles) stops messages both ways.
 // - A message can carry a shared idea, post or plan (a small snapshot card that links back).
 // - Curators see a message only when someone reports it, never whole chats.
+// Group chats are in lib/groupChats.ts and share the messages table.
 // Messages are delivered by the open page checking every few seconds; no paid realtime service.
 import { db, newId, now, type Row, type Tx } from "./db";
 import { AppError, missingTable, notSwitchedOn } from "./errors";
@@ -16,7 +17,7 @@ import { afterResponse, sendPush } from "./push";
 export const MAX_LENGTH = 2000;
 export const REQUEST_LIMIT = 3; // messages someone can send before you accept their request
 const PER_MINUTE = 30; // messages one person can send in a minute
-const NEW_REQUESTS_PER_DAY = 20; // new people someone can message who don't follow them
+export const NEW_REQUESTS_PER_DAY = 20; // new people someone can message who don't follow them
 
 export type ShareKind = "activity" | "post" | "plan";
 export interface SharedCard { kind: ShareKind; id: string; title: string; image?: string; url: string; subtitle?: string }
@@ -47,12 +48,12 @@ export interface Thread {
   messages: Message[];
 }
 
-const iso = (v: unknown) => (v ? new Date(v as string).toISOString() : undefined);
-const clean = (v: unknown) => (typeof v === "string" ? v.replace(/\r\n/g, "\n").replace(/\n{4,}/g, "\n\n\n").trim().slice(0, MAX_LENGTH) : "");
+export const iso = (v: unknown) => (v ? new Date(v as string).toISOString() : undefined);
+export const clean = (v: unknown) => (typeof v === "string" ? v.replace(/\r\n/g, "\n").replace(/\n{4,}/g, "\n\n\n").trim().slice(0, MAX_LENGTH) : "");
 const pair = (x: string, y: string) => (x < y ? [x, y] : [y, x]) as [string, string];
 const side = (c: Row, me: string) => (c.user_a === me ? "a" : "b");
 
-async function guard<T>(fn: () => Promise<T>): Promise<T> {
+export async function guard<T>(fn: () => Promise<T>): Promise<T> {
   try {
     return await fn();
   } catch (e) {
@@ -61,7 +62,7 @@ async function guard<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 
-async function userByName(tx: Tx, username: string): Promise<Row> {
+export async function userByName(tx: Tx, username: string): Promise<Row> {
   const [u] = await tx.query("select * from users where username = $1", [String(username || "").toLowerCase().replace(/^@/, "")]);
   if (!u) throw new AppError(404, "Account not found.");
   return u;
@@ -73,10 +74,10 @@ async function blockState(tx: Tx, me: string, other: string) {
   return { byMe: rows.some((r) => r.blocker_id === me), byThem: rows.some((r) => r.blocker_id === other) };
 }
 
-const follows = async (tx: Tx, follower: string, followee: string) =>
+export const follows = async (tx: Tx, follower: string, followee: string) =>
   (await tx.query("select 1 from follows where follower_id = $1 and followee_id = $2", [follower, followee])).length > 0;
 
-async function allowsRequests(tx: Tx, userId: string) {
+export async function allowsRequests(tx: Tx, userId: string) {
   const [s] = await tx.query("select allow_requests from message_settings where user_id = $1", [userId]);
   return s ? !!s.allow_requests : true;
 }
@@ -87,7 +88,7 @@ async function conversationBetween(tx: Tx, x: string, y: string) {
   return c ?? null;
 }
 
-function toMessage(r: Row, me: string): Message {
+export function toMessage(r: Row, me: string): Message {
   const deleted = !!r.deleted_at;
   const share = !deleted && r.share ? (typeof r.share === "string" ? JSON.parse(r.share) : r.share) : undefined;
   return { id: r.id, senderId: r.sender_id, mine: r.sender_id === me, body: deleted ? "" : r.body, share, deleted, createdAt: iso(r.created_at)! };
@@ -96,7 +97,7 @@ function toMessage(r: Row, me: string): Message {
 // ---------- shared cards ----------
 
 /** Snapshot of the thing being shared, checked against what the sender can actually see. */
-async function buildShare(tx: Tx, me: string, share: unknown): Promise<SharedCard | null> {
+export async function buildShare(tx: Tx, me: string, share: unknown): Promise<SharedCard | null> {
   if (!share || typeof share !== "object") return null;
   const { kind, id } = share as { kind?: string; id?: string };
   if (typeof id !== "string" || !id) return null;
@@ -130,6 +131,12 @@ async function buildShare(tx: Tx, me: string, share: unknown): Promise<SharedCar
 
 // ---------- sending ----------
 
+/** One limit across every chat, one-to-one and group. */
+export async function notTooFast(tx: Tx, me: string) {
+  const [{ n }] = await tx.query("select count(*)::int as n from messages where sender_id = $1 and created_at > now() - interval '1 minute'", [me]);
+  if (n >= PER_MINUTE) throw new AppError(429, "You're sending messages very fast. Wait a minute and try again.");
+}
+
 /** Send a message (text, a shared card, or both) to someone by username. */
 export async function sendMessage(me: string, username: string, input: { text?: unknown; share?: unknown }): Promise<Message> {
   const sent = await guard(async () => {
@@ -145,8 +152,7 @@ export async function sendMessage(me: string, username: string, input: { text?: 
       if (b.byMe) throw new AppError(403, "You blocked this account. Unblock them to send a message.");
       if (b.byThem) throw new AppError(403, "You can't message this account.");
 
-      const [{ n: lastMinute }] = await tx.query("select count(*)::int as n from messages where sender_id = $1 and created_at > now() - interval '1 minute'", [me]);
-      if (lastMinute >= PER_MINUTE) throw new AppError(429, "You're sending messages very fast. Wait a minute and try again.");
+      await notTooFast(tx, me);
 
       const t = now();
       let c = await conversationBetween(tx, me, other.id);
@@ -231,6 +237,13 @@ export async function shareToPeople(me: string, usernames: unknown, share: unkno
 
 // ---------- reading ----------
 
+/** The one-line version of a message, for the list of chats. */
+export function previewOf(m: { deleted: boolean; body: string; share?: SharedCard | null }): string {
+  if (m.deleted) return "Message removed";
+  if (m.body) return m.body.split("\n")[0].slice(0, 90);
+  return m.share ? `Sent ${m.share.kind === "post" ? "a post" : m.share.kind === "plan" ? "a plan" : "an idea"}: ${m.share.title}` : "";
+}
+
 /** Your chats and your message requests, newest first. */
 export async function inbox(me: string): Promise<{ available: boolean; chats: InboxRow[]; requests: InboxRow[] }> {
   try {
@@ -255,7 +268,7 @@ export async function inbox(me: string): Promise<{ available: boolean; chats: In
       if (r.my_cleared && new Date(r.m_at) <= new Date(r.my_cleared)) continue;
       const share = r.m_share ? (typeof r.m_share === "string" ? JSON.parse(r.m_share) : r.m_share) : null;
       const fromMe = r.m_sender === me;
-      const preview = r.m_deleted ? "Message removed" : r.m_body ? r.m_body.split("\n")[0].slice(0, 90) : share ? `Sent ${share.kind === "post" ? "a post" : share.kind === "plan" ? "a plan" : "an idea"}: ${share.title}` : "";
+      const preview = previewOf({ deleted: !!r.m_deleted, body: r.m_body, share });
       const row: InboxRow = {
         id: r.id, status: r.status,
         other: toProfile({ id: r.o_id, username: r.o_username, name: r.o_name, bio: r.o_bio, avatar_url: r.o_avatar_url, account_type: r.o_account_type, is_demo: r.o_is_demo }),
@@ -354,12 +367,12 @@ export async function deleteConversation(me: string, username: string) {
   });
 }
 
-/** Unsend one of your own messages. It shows as "Message removed" for both of you. */
+/** Unsend one of your own messages. It shows as "Message removed" for everyone in the chat. */
 export async function unsendMessage(me: string, messageId: string) {
   await guard(async () => {
     const d = await db();
-    const [m] = await d.query("select sender_id from messages where id = $1", [messageId]);
-    if (!m || m.sender_id !== me) throw new AppError(404, "Message not found.");
+    const [m] = await d.query("select * from messages where id = $1", [messageId]);
+    if (!m || m.sender_id !== me || m.event) throw new AppError(404, "Message not found.");
     await d.query("update messages set deleted_at = now(), body = '', share = null where id = $1", [messageId]);
   });
 }
@@ -373,8 +386,11 @@ export async function setBlock(me: string, username: string, block: boolean) {
 export async function reportMessage(me: string, messageId: string, reason: unknown) {
   await guard(async () => {
     const d = await db();
-    const [m] = await d.query("select m.sender_id, m.body, m.share, c.user_a, c.user_b from messages m join conversations c on c.id = m.conversation_id where m.id = $1", [messageId]);
-    if (!m || (m.user_a !== me && m.user_b !== me) || m.sender_id === me) throw new AppError(404, "Message not found.");
+    const [m] = await d.query("select m.*, c.user_a, c.user_b from messages m left join conversations c on c.id = m.conversation_id where m.id = $1", [messageId]);
+    const inChat = m?.group_id
+      ? (await d.query("select 1 from group_chat_members where chat_id = $1 and user_id = $2 and status = 'active' and visible_from <= $3", [m.group_id, me, m.created_at])).length > 0
+      : m?.user_a === me || m?.user_b === me;
+    if (!m || !inChat || m.event || m.sender_id === me) throw new AppError(404, "Message not found.");
     await d.query(
       "insert into message_reports (id, message_id, reporter_id, reason, created_at) values ($1,$2,$3,$4,$5) on conflict (message_id, reporter_id) do nothing",
       [newId("mrp"), messageId, me, clean(reason).slice(0, 500), now()],
@@ -412,20 +428,20 @@ async function requireAdmin(tx: Tx, userId: string) {
   if (u?.role !== "admin") throw new AppError(403, "Admins only.");
 }
 
-export interface MessageReport { id: string; messageId: string; reason: string; body: string; share?: SharedCard; sender: string; reporter: string; createdAt: string }
+export interface MessageReport { id: string; messageId: string; reason: string; body: string; share?: SharedCard; sender: string; reporter: string; inGroup: boolean; createdAt: string }
 
 export async function adminMessageReports(adminId: string): Promise<MessageReport[]> {
   const d = await db();
   await requireAdmin(d, adminId);
   try {
     const rows = await d.query(
-      `select r.*, m.id as message_id, m.body, m.share, s.username as sender, p.username as reporter
+      `select r.*, m.id as message_id, m.body, m.share, m.conversation_id is null as in_group, s.username as sender, p.username as reporter
          from message_reports r join messages m on m.id = r.message_id join users s on s.id = m.sender_id join users p on p.id = r.reporter_id
         where r.status = 'open' order by r.created_at limit 200`,
     );
     return rows.map((r) => ({
       id: r.id, messageId: r.message_id, reason: r.reason, body: r.body || r.snapshot || "", share: r.share ? (typeof r.share === "string" ? JSON.parse(r.share) : r.share) : undefined,
-      sender: r.sender, reporter: r.reporter, createdAt: iso(r.created_at)!,
+      sender: r.sender, reporter: r.reporter, inGroup: !!r.in_group, createdAt: iso(r.created_at)!,
     }));
   } catch (e) {
     if (missingTable(e)) return [];
@@ -433,7 +449,7 @@ export async function adminMessageReports(adminId: string): Promise<MessageRepor
   }
 }
 
-/** Remove the reported message (it shows as removed to both people) or dismiss the report. */
+/** Remove the reported message (it shows as removed to everyone in the chat) or dismiss the report. */
 export async function adminResolveMessageReport(adminId: string, reportId: string, remove: boolean) {
   await guard(async () => {
     const d = await db();
