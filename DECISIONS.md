@@ -443,7 +443,13 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 - **The gym board asks for lifts** and never makes up numbers. Empty rows are skipped.
 - **Videos are links, not uploads.** Uploaded video would fill the free storage plan quickly. YouTube videos play on the board through YouTube's no-cookie player, which loads only after you press play. It's the only outside address pages may embed. TikTok and Instagram links open in their own app.
 
-## 42. Story templates (Dec 22, 2026, Brenden's request)
+## 42. Files never import each other in a circle (Dec 22, 2026, after an outage)
+- For about six minutes most pages returned an error. 26 files in `lib/` imported each other in a circle through `lib/db.ts` and `lib/seed.ts`.
+  Whether that works depends on which page a fresh server opens first: `/food` first broke that server until the next deploy.
+- `lib/db.ts` now loads the starter content only when it's needed, and `lib/services.ts` loads friends, messages, social and placements where it uses them.
+- **`tests/importCircles.test.ts` fails if a circle comes back** and names it. Run it before every publish: it takes two seconds.
+
+## 43. Story templates (Dec 22, 2026, Brenden's request)
 
 - **Optional.** Picking photos, the camera and "Just write something" work as before. Templates are one more choice, and any photo already open can be put in one.
 - **21 to start:** plain collages for 2 to 9 photos, taped and polaroid collages, three each for progress, birthdays and trips, plus a night out and a week. They're data in `lib/storyTemplates.ts`; a new one is a list of spaces and words.
@@ -451,8 +457,3 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 - **Words stay text**, so the word check still reads them. Photos, shapes and filters are painted into one picture on the phone, so there's no new table and stories look the same to everyone.
 - **Life Board albums can fill a template.** Only photos you added yourself are offered, never a friend's from a shared board, and an album photo stays private unless you share the story. "Then and now" puts them in date order and works out the time between.
 - **Photos only.** A video in a template would have to be re-made on the phone, which is slow and often fails.
-## 42. Files never import each other in a circle (Dec 22, 2026, after an outage)
-- For about six minutes most pages returned an error. 26 files in `lib/` imported each other in a circle through `lib/db.ts` and `lib/seed.ts`.
-  Whether that works depends on which page a fresh server opens first: `/food` first broke that server until the next deploy.
-- `lib/db.ts` now loads the starter content only when it's needed, and `lib/services.ts` loads friends, messages, social and placements where it uses them.
-- **`tests/importCircles.test.ts` fails if a circle comes back** and names it. Run it before every publish: it takes two seconds.
