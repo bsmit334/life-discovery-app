@@ -17,6 +17,8 @@ import { unsplash } from "@/lib/photos";
 import { EXERCISES, SOURCES, levelText, programActivityId, programById, programHref, programPlanId, programWeeks, sportOf, watchUrl, weeklySets, type Program } from "@/lib/programs";
 import { programPlaces } from "@/lib/related";
 import { allPublished, listBoard } from "@/lib/services";
+import { gymSkill } from "@/lib/skills";
+import { videosForSkills } from "@/lib/skillVideos";
 import { pageViewer } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -48,11 +50,11 @@ function MuscleSets({ p }: { p: Program }) {
 
 export default async function Page({ params }: Props) {
   // Anyone can browse; saving or tracking asks a signed-out visitor to sign up.
-  const { user: u } = await pageViewer();
+  const { user: u, id: viewer } = await pageViewer();
   const p = programById((await params).id);
   if (!p) notFound();
   const city = await currentCity();
-  const [all, board, plan] = await Promise.all([allPublished(city.id), u ? listBoard(u.id) : Promise.resolve([]), u ? listPieces(u.id, null) : { available: false }]);
+  const [all, board, plan, videos] = await Promise.all([allPublished(city.id), u ? listBoard(u.id) : Promise.resolve([]), u ? listPieces(u.id, null) : { available: false }, videosForSkills([...new Set(p.sessions.flatMap((s) => s.moves.map((m) => gymSkill(m.ex))))], viewer)]);
   const activityId = programActivityId(p);
   const places = programPlaces(p, all, city.name);
   const related = (p.related ?? []).map((id) => guideFor(id)).filter((g) => !!g).filter((g) => city.id === "london" || !/^gd_(team|outdoor)-/.test(g.id));
@@ -60,7 +62,7 @@ export default async function Page({ params }: Props) {
   const sport = sportOf(p.sport);
   const sessions = p.sessions.map((s) => ({
     id: s.id, name: s.name, time: s.time, about: s.about, warmup: s.warmup ?? [],
-    moves: s.moves.map((m) => { const e = EXERCISES[m.ex]; return { name: e.name, works: e.works, how: e.how, swap: e.swap, watch: watchUrl(e.name), sets: typeof m.sets === "string" ? [m.sets] : m.sets, rest: m.rest, note: m.note }; }),
+    moves: s.moves.map((m) => { const e = EXERCISES[m.ex]; return { skill: gymSkill(m.ex), name: e.name, works: e.works, how: e.how, swap: e.swap, watch: watchUrl(e.name), sets: typeof m.sets === "string" ? [m.sets] : m.sets, rest: m.rest, note: m.note }; }),
   }));
   return (
     <main className="page">
@@ -98,7 +100,7 @@ export default async function Page({ params }: Props) {
           </div>
         </section>
 
-        <ProgramPlan planId={programPlanId(p)} activityId={activityId} weeks={programWeeks(p)} sessions={sessions} tests={p.test} title={p.title} href={programHref(p)} canChart={plan.available} />
+        <ProgramPlan planId={programPlanId(p)} activityId={activityId} weeks={programWeeks(p)} sessions={sessions} tests={p.test} title={p.title} href={programHref(p)} canChart={plan.available} videos={videos} guest={!u} />
 
         <div className="ctwo">
           <section className="cblock"><h2>How to move up</h2><ul className="hs-list">{p.progress.map((x) => <li key={x}>{x}</li>)}</ul></section>

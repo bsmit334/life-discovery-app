@@ -5,6 +5,8 @@ import { warmSitePhotos } from "@/lib/sitephoto";
 import Link from "next/link";
 import Nav from "@/components/Nav";
 import GuideCards from "@/components/GuideCards";
+import { SKILLS } from "@/lib/skills";
+import { videosForSkills } from "@/lib/skillVideos";
 import OwnCards from "@/components/own/OwnCards";
 import { myGuides, sharedGuides } from "@/lib/ownGuides";
 import { pageViewer } from "@/lib/session";
@@ -119,7 +121,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           </div>
         </div>
       )}
-      {tab === "moves" && <ExerciseGuide />}
+      {tab === "moves" && <ExerciseGuide videos={await videosForSkills(SKILLS.filter((s) => s.area === "gym").map((s) => s.id), viewer)} guest={!u} />}
       {tab === "classes" && (
         <>
           <h2 className="section-title">Try a class: beginner guides</h2>

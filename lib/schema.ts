@@ -1269,4 +1269,14 @@ alter table business_subscriptions add column if not exists stripe_subscription_
 alter table offer_claims enable row level security;
 alter table lively_picks enable row level security;
 alter table ad_orders enable row level security;
+-- skills on videos (supabase/040)
+create table if not exists post_skills (
+  post_id text not null references posts(id) on delete cascade,
+  skill text not null,
+  kind text not null default 'doing' check (kind in ('lesson','song','doing')),
+  created_at timestamptz not null default now(),
+  primary key (post_id, skill)
+);
+create index if not exists post_skills_skill_idx on post_skills(skill, created_at desc);
+alter table post_skills enable row level security;
 `;

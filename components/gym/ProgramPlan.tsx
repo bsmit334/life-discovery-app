@@ -4,20 +4,23 @@ import Link from "next/link";
 import { call } from "@/lib/client";
 import { usePlans } from "@/components/careers/usePlans";
 import { flowFromPhases } from "@/lib/flow";
+import type { SkillVideo } from "@/lib/skillVideos";
+import MoveVideos from "@/components/skills/MoveVideos";
 import type { WeekView } from "@/lib/programs";
 
-export interface MoveView { name: string; works: string; how: string; swap: string; watch: string; sets: string[]; rest?: string; note?: string }
+export interface MoveView { /** Its skill (lib/skills.ts), when it's a move from our guide. */ skill?: string; name: string; works: string; how: string; swap: string; watch: string; sets: string[]; rest?: string; note?: string }
 export interface SessionView { id: string; name: string; time: string; about?: string; warmup: string[]; moves: MoveView[] }
-interface Props { planId: string; /** The listing to pin to the Life Board, for a built-in program. */ activityId?: string; /** Someone else's plan: shown in place of the start button. */ notYours?: React.ReactNode; weeks: WeekView[]; sessions: SessionView[]; tests: string[]; title: string; href: string; canChart: boolean }
+interface Props { planId: string; /** The listing to pin to the Life Board, for a built-in program. */ activityId?: string; /** Someone else's plan: shown in place of the start button. */ notYours?: React.ReactNode; weeks: WeekView[]; sessions: SessionView[]; tests: string[]; title: string; href: string; canChart: boolean; /** Members' videos by skill. */ videos?: Record<string, SkillVideo[]>; guest?: boolean }
 
 /** The plan itself: pick a week, tick off sessions, open each workout. Progress is saved to the account and shown on the Life Board. */
-export default function ProgramPlan({ planId, activityId, notYours, weeks, sessions, tests, title, href, canChart }: Props) {
+export default function ProgramPlan({ planId, activityId, notYours, weeks, sessions, tests, title, href, canChart, videos = {}, guest = true }: Props) {
   const { plans, ready, error, start, update, stop, toggle } = usePlans();
   const plan = plans[planId];
   const tracking = ready && !!plan;
   const all = weeks.flatMap((w) => w.days.map((d) => ({ ...d, week: w.n })));
   const done = plan ? all.filter((d) => plan.done.includes(d.key)).length : 0;
   const next = plan ? all.find((d) => !plan.done.includes(d.key)) : undefined;
+  const [openMoves, setOpenMoves] = useState<string[]>([]);
   const [picked, setPicked] = useState<number | null>(null);
   const [toast, setToast] = useState("");
   const strip = useRef<HTMLDivElement>(null);
@@ -140,7 +143,7 @@ export default function ProgramPlan({ planId, activityId, notYours, weeks, sessi
           <ol className="moves">
             {session.moves.map((m, i) => (
               <li key={`${session.id}-${i}`}>
-                <details>
+                <details onToggle={(e) => { const k = `${session.id}-${i}`, on = e.currentTarget.open; setOpenMoves((xs) => (on ? [...xs.filter((x) => x !== k), k] : xs.filter((x) => x !== k))); }}>
                   <summary>
                     <span className="move-name"><b>{m.name}</b>{m.works && <span className="small muted">{m.works}</span>}</span>
                     <span className="move-dose"><b>{m.sets[Math.min(week.phase, m.sets.length - 1)]}</b>{m.rest && <span className="small muted">Rest {m.rest}</span>}</span>
@@ -149,6 +152,7 @@ export default function ProgramPlan({ planId, activityId, notYours, weeks, sessi
                     {m.how && <p>{m.how}</p>}
                     {m.note && <p><b>Note:</b> {m.note}</p>}
                     {m.swap && <p>{m.swap}</p>}
+                    {m.skill && openMoves.includes(`${session.id}-${i}`) && <MoveVideos skillId={m.skill} name={m.name} videos={videos[m.skill]} guest={guest} />}
                     <a className="linkish small" href={m.watch} target="_blank" rel="noopener noreferrer">Find a video on YouTube ↗︎</a>
                   </div>
                 </details>
