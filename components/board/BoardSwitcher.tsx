@@ -8,12 +8,13 @@ import { call } from "@/lib/client";
 import { BOARD_TYPES, type BoardType, type BoardTypeId } from "@/lib/boardTypes";
 import { BOARD_THEMES, type BoardThemeId } from "@/lib/boardTheme";
 import { themeVars } from "./vars";
+import { readRecord } from "@/lib/records";
 import { cityToday } from "@/lib/dates";
 
 type Vis = "private" | "friends" | "public";
 const NEW_BOARD = "lively:new-board";
 const IDEAS = ["2027 vision board", "Summer plans", "Glow up"];
-const LIFTS = ["Bench press", "Squat", "Deadlift"].map((name) => ({ name, now: "", goal: "" }));
+const LIFTS = ["Bench press", "Squat", "Deadlift"].map((name) => ({ name, now: "" }));
 
 export default function BoardSwitcher({ boards, current }: { boards: { id: string; name: string; visibility: Vis; ownerName?: string | null; editors?: number }[]; current: string | null }) {
   const router = useRouter();
@@ -43,8 +44,8 @@ export default function BoardSwitcher({ boards, current }: { boards: { id: strin
     return () => window.removeEventListener(NEW_BOARD, start);
   }, []);
   async function create() {
-    const open = t?.ask === "lifts" ? lifts.find((x) => x.now.trim() && !x.goal.trim()) : null;
-    if (open) return setError(`Add a goal for ${open.name || "that lift"}, or clear its number.`);
+    const open = t?.ask === "lifts" ? lifts.find((x) => x.now.trim() && readRecord("weight", x.now) === null) : null;
+    if (open) return setError(`Type just the number for ${open.name || "that lift"}, like 135.`);
     setBusy(true);
     setError("");
     try {
@@ -107,9 +108,9 @@ export default function BoardSwitcher({ boards, current }: { boards: { id: strin
                 <div className="row between"><label>Your lifts (optional)</label><div className="pills" role="group" aria-label="Unit">{(["lb", "kg"] as const).map((u) => <button key={u} type="button" className={`pill ${unit === u ? "on" : ""}`} aria-pressed={unit === u} onClick={() => setUnit(u)}>{u}</button>)}</div></div>
                 {lifts.map((x, k) => {
                   const set = (d: Partial<typeof x>) => setLifts((l) => l.map((y, n) => (n === k ? { ...y, ...d } : y)));
-                  return <div key={k} className="bt-lift"><input value={x.name} maxLength={80} aria-label="Lift" onChange={(e) => set({ name: e.target.value })} /><input inputMode="decimal" value={x.now} placeholder="Best" aria-label={`${x.name}: your best`} onChange={(e) => set({ now: e.target.value })} /><input inputMode="decimal" value={x.goal} placeholder="Goal" aria-label={`${x.name}: your goal`} onChange={(e) => set({ goal: e.target.value })} /></div>;
+                  return <div key={k} className="bt-lift"><input value={x.name} maxLength={80} aria-label="Lift" onChange={(e) => set({ name: e.target.value })} /><input inputMode="decimal" value={x.now} placeholder="Best" aria-label={`${x.name}: your best`} onChange={(e) => set({ now: e.target.value })} /></div>;
                 })}
-                <p className="muted small" style={{ margin: "6px 0 0" }}>Each one shows on your board and you update it when you beat it.</p>
+                <p className="muted small" style={{ margin: "6px 0 0" }}>They go on your personal records, with room for runs, reps and times too.</p>
               </div>
             )}
             <div className="field">

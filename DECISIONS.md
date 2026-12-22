@@ -440,7 +440,7 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 
 - **New board asks what it's for:** Couple, Friends, Gym, Trip, Home, Big goal or Blank (`lib/boardTypes.ts`). Each comes with sections, a look and a few pieces, all of which can be renamed, moved or deleted. The kind isn't stored: it only decides how the board starts.
 - **Couple, Friends and Home boards are for editing together.** They open on inviting people, their pieces are shared with the people invited, and they start private to that group.
-- **The gym board asks for lifts** and never makes up numbers. Empty rows are skipped.
+- **The gym board starts with a personal records piece** holding the lifts you name, and never makes up numbers. A lift without a number waits for its first result.
 - **Videos are links, not uploads.** Uploaded video would fill the free storage plan quickly. YouTube videos play on the board through YouTube's no-cookie player, which loads only after you press play. It's the only outside address pages may embed. TikTok and Instagram links open in their own app.
 
 ## 41. Designing your own board (Dec 22, 2026, Brenden's request)
@@ -453,6 +453,12 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 - **24 colour combinations, plus your own** background, text, accent and paper. Every built-in one keeps text at 4.5 to 1 or better (tested). A mix that's hard to read gets a warning and a one-tap fix, not a block.
 - **Visitors see a hand-made board as arranged.** They're sent places only for what they can see, never the ids of plans or private photos. A section with nothing visible inside isn't shown.
 - No database change: it all lives in the saved look.
+
+## 41. Personal records on the Life Board (Dec 22, 2026, Brenden's request)
+- **One piece holds any number of records** (`records`, lib/records.ts): heaviest weight, most reps, fastest or longest time, longest distance.
+  Each keeps its dated results, so the best is always worked out, never typed in.
+- **No bodyweight type and no estimated one-rep max.** Private like every other piece. Units are labels: a record's unit is fixed once it has results.
+- Allowed by `supabase/039_own_guides_food_diary.sql`; until then adding one says it isn't switched on yet.
 
 ## 42. Files never import each other in a circle (Dec 22, 2026, after an outage)
 - For about six minutes most pages returned an error. 26 files in `lib/` imported each other in a circle through `lib/db.ts` and `lib/seed.ts`.

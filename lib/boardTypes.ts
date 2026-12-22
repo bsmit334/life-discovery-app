@@ -5,6 +5,7 @@ import type { BoardFontId, BoardLayoutId, BoardSection, BoardStyle, BoardThemeId
 import { cleanPiece, newPieceRow, PACKING, TRIP_BUDGET, type PieceKind } from "./boardPieces";
 import { FLOW_TEMPLATES } from "./flow";
 import { SECTION_PHOTOS, unsplash } from "./photos";
+import { BLANK_RECORDS, readRecord } from "./records";
 
 const pic = (id: string) => unsplash(id, 900, 1);
 const PICS = {
@@ -115,10 +116,12 @@ export function boardSetup(id: BoardTypeId, o: { name: string; answers?: unknown
   const pieces: TypePiece[] = [];
   if (t.ask === "lifts") {
     const unit = a.unit === "kg" ? "kg" : "lb";
-    for (const raw of (Array.isArray(a.lifts) ? a.lifts : []).slice(0, 6)) {
+    const items = (Array.isArray(a.lifts) ? a.lifts : []).slice(0, 6).flatMap((raw) => {
       const x = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-      if (x.name && x.goal !== "" && x.goal != null) pieces.push({ kind: "tracker", data: { title: x.name, unit, start: x.now || 0, goal: x.goal } });
-    }
+      const best = readRecord("weight", String(x.now ?? ""));
+      return x.name ? [{ name: x.name, type: "weight", unit, log: best === null ? [] : [{ at: o.today, value: best }] }] : [];
+    });
+    pieces.push({ kind: "records", data: { ...BLANK_RECORDS, items } });
   }
   const day = t.ask === "date" ? nextOn(a.date, o.today) : null;
   if (day) pieces.push({ kind: "booking", data: { type: "other", title: "Our anniversary", start: day } });

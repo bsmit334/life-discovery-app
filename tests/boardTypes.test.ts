@@ -1,3 +1,4 @@
+import type { Records } from "@/lib/records";
 import { beforeAll, describe, expect, it } from "vitest";
 import { freshDB } from "./helpers";
 import { signup } from "../lib/services";
@@ -24,12 +25,14 @@ describe("kinds of boards", () => {
       expect(saved.sections.map((x) => x.name)).toEqual(BOARD_TYPES[id].sections.map((x) => x.name));
       expect(saved.sections.every((x) => x.cover)).toBe(true);
       expect(saved.layout).toBe(BOARD_TYPES[id].look.layout);
-      expect(s.pieces.length).toBe(BOARD_TYPES[id].pieces.length);
+      expect(s.pieces.length).toBe(BOARD_TYPES[id].pieces.length + (id === "gym" ? 1 : 0));
     }
   });
-  it("puts your lifts on a gym board, and leaves out empty rows and photo albums that aren't on", () => {
-    const s = boardSetup("gym", { name: "Gym", today: "2026-12-22", photosOn: false, answers: { unit: "kg", lifts: [{ name: "Bench press", now: "60", goal: "80" }, { name: "Squat", now: "", goal: "" }, { name: "Row", now: "x", goal: "y" }] } });
-    expect(s.pieces.filter((p) => p.kind === "tracker").map((p) => p.data)).toEqual([{ title: "Bench press", unit: "kg", start: 60, goal: 80, log: [] }]);
+  it("starts a gym board's records with your lifts, never invents a number, and leaves out photo albums that aren't on", () => {
+    const s = boardSetup("gym", { name: "Gym", today: "2026-12-22", photosOn: false, answers: { unit: "kg", lifts: [{ name: "Bench press", now: "60" }, { name: "Squat", now: "" }, { name: "", now: "5" }, { name: "Row", now: "x" }] } });
+    const records = s.pieces.filter((p) => p.kind === "records").map((p) => p.data as Records);
+    expect(records).toHaveLength(1);
+    expect(records[0].items.map((x) => [x.name, x.unit, x.log])).toEqual([["Bench press", "kg", [{ at: "2026-12-22", value: 60, reps: null }]], ["Squat", "kg", []], ["Row", "kg", []]]);
     expect(s.style.sections!.some((x) => x.key === "progress")).toBe(false);
   });
   it("counts down to the next anniversary, leap days included", () => {
