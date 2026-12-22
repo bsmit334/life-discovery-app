@@ -2472,3 +2472,4 @@ label.btn.off { opacity: .55; }
 .night-title { overflow: hidden; display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
 label.pill.night-date { margin: 0; }
 .night-map + p { margin-top: 12px !important; }
+.share-plan .share-stops { margin: 14px 0; }

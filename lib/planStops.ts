@@ -10,7 +10,7 @@ import { eventPhoto } from "./eventPhoto";
 import { toCityEvent, previewPhotosOn } from "./cityEvents";
 import { cityOfId, DEFAULT_CITY } from "./cities";
 import { notify, niceDate } from "./notifications";
-import { minutesOf, STOP_KINDS, STOP_LABELS, type Night, type NightStop, type SpotIdea, type StopKind, type StopOption } from "./nightKinds";
+import { finalTimes, minutesOf, startOf, STOP_KINDS, STOP_LABELS, type Night, type NightStop, type SpotIdea, type StopKind, type StopOption } from "./nightKinds";
 import type { Activity, Media, Profile } from "./types";
 
 export const MAX_STOPS = 6;
@@ -100,7 +100,7 @@ export async function loadNight(planId: string, viewerId: string, member: boolea
         const e = events.get(o.event_id);
         if (!e) return null;
         const at = e.lat != null ? e : venueOf(e.venue, places);
-        return { id: o.id, kind: "event", refId: e.id, title: e.title, sub: ["That night", e.venue, e.timeText].filter(Boolean).join(" · "), href: `/events/${e.id}`, media: eventMedia(e, places, previews), lat: at?.lat, lng: at?.lng, address: e.address ?? (at as Activity | undefined)?.address, ...by, ...votesFor(o.id) };
+        return { id: o.id, kind: "event", refId: e.id, title: e.title, startsAt: startOf(e.timeText, e.title), sub: ["That night", e.venue, e.timeText].filter(Boolean).join(" · "), href: `/events/${e.id}`, media: eventMedia(e, places, previews), lat: at?.lat, lng: at?.lng, address: e.address ?? (at as Activity | undefined)?.address, ...by, ...votesFor(o.id) };
       }
       return member ? { id: o.id, kind: "custom", title: o.title, sub: "", ...by, ...votesFor(o.id) } : null;
     };
@@ -305,12 +305,13 @@ export async function settleNight(userId: string, planId: string, night: Night, 
     if (asked && !night.nights.some((n) => n.date === asked)) throw new AppError(400, "Pick one of the nights on the plan.");
     const date = asked ?? [...night.nights].sort((a, b) => b.votes - a.votes || a.date.localeCompare(b.date))[0]?.date ?? day(p.plan_date);
     if (!date) throw new AppError(400, "Pick a day first.");
-    for (const x of chosen) await tx.query("update plan_stops set picked_option = $2 where id = $1", [x.s.id, x.o!.id]);
-    const time = chosen[0].s.timeText || p.time_text;
+    const times = finalTimes(chosen.map((x) => ({ timeText: x.s.timeText, startsAt: x.o!.startsAt })));
+    for (const [i, x] of chosen.entries()) await tx.query("update plan_stops set picked_option = $2, time_text = $3 where id = $1", [x.s.id, x.o!.id, times[i]]);
+    const time = times[0] || p.time_text;
     await tx.query("update group_plans set settled_at = $2, plan_date = $3, time_text = $4, updated_at = $2 where id = $1", [planId, now(), date, clean(time, 60)]);
     await tx.query("delete from plan_stops where plan_id = $1 and kind = 'when'", [planId]);
     const people = (await tx.query("select user_id from plan_members where plan_id = $1 and user_id <> $2 and status <> 'out'", [planId, userId])).map((r) => r.user_id as string);
-    const lines = chosen.map((x) => [x.s.timeText, x.o!.title].filter(Boolean).join(" "));
+    const lines = chosen.map((x, i) => [times[i], x.o!.title].filter(Boolean).join(" "));
     return { people, date, lines, title: p.title as string };
   });
   const stamp = Date.now().toString(36);

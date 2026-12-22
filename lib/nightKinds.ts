@@ -32,6 +32,29 @@ export function minutesOf(text: string): number | null {
   return v < 5 * 60 ? v + 24 * 60 : v;
 }
 
+/** The start time in an event's listing, from its time or its title: "Steve Patterson (7:30 pm)". */
+export function startOf(...texts: string[]): string | undefined {
+  for (const t of texts) {
+    const m = t.match(/\b(\d{1,2}(?::\d{2})?)\s*([ap])\.?m\b/i);
+    const at = m ? minutesOf(`${m[1]} ${m[2]}m`) : null;
+    if (at !== null) return clock(at);
+  }
+  return undefined;
+}
+
+/**
+ * Times for the final night. A show can't wait, so its stop takes the show's own time and the stops
+ * around it move only as far as they must: an hour and a half before it, two hours after it.
+ */
+export function finalTimes(stops: { timeText: string; startsAt?: string }[]): string[] {
+  const fixed = stops.map((s) => (s.startsAt ? minutesOf(s.startsAt) : null));
+  const at = stops.map((s, i) => fixed[i] ?? minutesOf(s.timeText));
+  if (fixed.every((f) => f === null)) return stops.map((s) => s.timeText);
+  for (let i = at.length - 2; i >= 0; i--) if (fixed[i] === null && at[i] !== null && at[i + 1] !== null) at[i] = Math.min(at[i]!, at[i + 1]! - 90);
+  for (let i = 1; i < at.length; i++) if (fixed[i] === null && at[i] !== null && at[i - 1] !== null) at[i] = Math.max(at[i]!, at[i - 1]! + (fixed[i - 1] !== null ? 120 : 60));
+  return stops.map((s, i) => (at[i] === null ? s.timeText : clock(at[i]!)));
+}
+
 export interface StopOption {
   id: string;
   kind: "place" | "event" | "custom";
@@ -44,6 +67,8 @@ export interface StopOption {
   lat?: number;
   lng?: number;
   address?: string;
+  /** When an event starts ("7:30 pm"), if its listing says. */
+  startsAt?: string;
   /** The friend who added it. Empty when Lively suggested it. */
   addedBy?: string;
   canRemove: boolean;

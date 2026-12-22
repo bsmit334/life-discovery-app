@@ -8,7 +8,7 @@ import { listNotifications } from "@/lib/notifications";
 import { addDays, cityToday } from "@/lib/going";
 import { km } from "@/lib/geo";
 import { CITIES } from "@/lib/cities";
-import { clock, hop, minutesOf, nightCalendar } from "@/lib/nightKinds";
+import { clock, finalTimes, hop, startOf, minutesOf, nightCalendar } from "@/lib/nightKinds";
 import { addStopWithIdeas, freshIdeas, nightAreas, planNight, spotPicker, stopKindsOf } from "@/lib/nightOut";
 import { addOption, pickOption, removeOption, removeStop, reopenNight, setStopTime, settleNight, vote } from "@/lib/planStops";
 
@@ -27,6 +27,11 @@ describe("times and distances", () => {
     expect(minutesOf("7:30 PM")).toBe(1170);
     expect(minutesOf("1 am")).toBe(1500);
     expect(minutesOf("around 8")).toBeNull();
+    expect(startOf("", "Steve Patterson (7:30 pm)")).toBe("7:30 pm");
+    expect(startOf("See their site", "Comedy")).toBeUndefined();
+    // Dinner at 7 can't come before a 7:30 show, so it moves; drinks stay where they were.
+    expect(finalTimes([{ timeText: "7 pm" }, { timeText: "9 pm", startsAt: "7:30 pm" }, { timeText: "11 pm" }])).toEqual(["6 pm", "7:30 pm", "11 pm"]);
+    expect(finalTimes([{ timeText: "7 pm" }, { timeText: "" }])).toEqual(["7 pm", ""]);
     expect(hop(0.3)).toBe("About 5 min walk");
     expect(hop(4)).toBe("About 5.2 km away");
   });

@@ -12,7 +12,7 @@ import { everydayRank } from "./chains";
 import { km } from "./geo";
 import { searchActivities } from "./search";
 import { addNight, addStop, eventMedia, MAX_STOPS, spotSub, swapIdeas, venueOf, type Ref } from "./planStops";
-import { clock, hasIdeas, hop, leads, minutesOf, STOP_KINDS, TIMES, VIBES, type Area, type SpotIdea, type StopKind } from "./nightKinds";
+import { clock, hasIdeas, hop, leads, minutesOf, startOf, STOP_KINDS, TIMES, VIBES, type Area, type SpotIdea, type StopKind } from "./nightKinds";
 import type { Activity } from "./types";
 
 type Point = { lat: number; lng: number };
@@ -169,7 +169,7 @@ export async function anchorFor(userId: string, input: { activityId?: unknown; e
     const places = await allPublished(c);
     const at = e.lat != null && e.lng != null ? { lat: e.lat, lng: e.lng } : venueOf(e.venue, places);
     const date = e.startsOn > cityToday() ? e.startsOn : undefined;
-    return { city: c, ref: { kind: "event", id: e.id, title: e.title } as Ref, stop: "activity" as StopKind, at: at?.lat != null ? { lat: at.lat, lng: at.lng! } : null, date, oneDay: !e.endsOn || e.endsOn === e.startsOn, timeText: e.timeText, sub: [e.venue, e.timeText].filter(Boolean).join(" · "), media: eventMedia(e, places, await previewPhotosOn()) };
+    return { city: c, ref: { kind: "event", id: e.id, title: e.title } as Ref, stop: "activity" as StopKind, at: at?.lat != null ? { lat: at.lat, lng: at.lng! } : null, date, oneDay: !e.endsOn || e.endsOn === e.startsOn, timeText: startOf(e.timeText, e.title) ?? "", sub: [e.venue, e.timeText].filter(Boolean).join(" · "), media: eventMedia(e, places, await previewPhotosOn()) };
   }
   if (typeof input.activityId === "string" && input.activityId) {
     const c = cityOfId(input.activityId) === "any" ? city : (cityOfId(input.activityId) as CityId);
