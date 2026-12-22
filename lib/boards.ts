@@ -146,7 +146,7 @@ export interface SharedBoard {
 /** The look of a board as visitors get it: the layout and your words, without anything about saves they can't see. */
 function publicStyle(s: BoardStyle, ids: Set<string>): BoardStyle {
   const keep = <T,>(o: Record<string, T>) => Object.fromEntries(Object.entries(o).filter(([k]) => ids.has(k) || k === "__cover"));
-  return { ...s, order: s.order.filter((x) => ids.has(x) || x.startsWith("c_")), sizes: keep(s.sizes), photos: keep(s.photos), coverId: s.coverId && ids.has(s.coverId) ? s.coverId : null, free: {} };
+  return { ...s, order: s.order.filter((x) => ids.has(x) || x.startsWith("c_")), sizes: keep(s.sizes), photos: keep(s.photos), shapes: keep(s.shapes ?? {}), coverId: s.coverId && ids.has(s.coverId) ? s.coverId : null, free: {} };
 }
 
 /** Someone's other boards that this viewer may see (never their personal board: that has its own setting). */

@@ -9,11 +9,12 @@ import FreeBoard from "./board/FreeBoard";
 import ReelsBoard from "./board/ReelsBoard";
 import CardComposer from "./board/CardComposer";
 import { CardFace, CoverLayout, ScrapbookLayout, VisionLayout, type Piece } from "./board/Looks";
+import { CollageLayout } from "./board/Collage";
 import { TileMedia, photoOf, themeLabel, openHref, fmtDate, countdown, daysUntil, tilt, type Item } from "./board/media";
 import type { JourneyPhoto } from "@/lib/journey";
 import { BOARD_STATES, BOARD_STATE_LABELS, CATEGORY_LABELS, type BoardItem, type BoardState, type Reflection } from "@/lib/types";
 import {
-  BOARD_FONTS, BOARD_LAYOUTS, BOARD_LOOKS, BOARD_THEMES, REELS_KEY, SECTION_PRESETS, TILE_SIZES, sectionKey, TILE_SIZE_LABELS, arrange, weave, autoSize, cleanStyle, isDark,
+  BOARD_FONTS, BOARD_LAYOUTS, BOARD_SHAPES, OVERLAP_LEVELS, isCollageLayout, type ShapeId, type OverlapLevel, BOARD_LOOKS, BOARD_THEMES, REELS_KEY, SECTION_PRESETS, TILE_SIZES, sectionKey, TILE_SIZE_LABELS, arrange, weave, autoSize, cleanStyle, isDark,
   type BoardCard, type BoardFontId, type BoardLayoutId, type BoardLookId, type BoardSection, type BoardStyle, type BoardThemeId, type TileSize,
 } from "@/lib/boardTheme";
 
@@ -382,7 +383,8 @@ export default function Board({
       </div>
     );
   }
-  const looksLayout = view.layout === "vision" || view.layout === "scrapbook" || view.layout === "cover";
+  const collageLayout = isCollageLayout(view.layout) ? view.layout : null;
+  const looksLayout = view.layout === "vision" || view.layout === "scrapbook" || view.layout === "cover" || !!collageLayout;
   const coverSections = sections.filter(([, xs]) => xs.length > 0).map(([k, xs]) => ({ key: k, label: secLabel(k), count: xs.length, item: xs.find((x) => photoOf(x, style.photos)) ?? xs[0] }));
 
   const { vars, dark } = boardVars(view);
@@ -614,6 +616,10 @@ export default function Board({
           {pieces.length > 0 && looksLayout && !arranging && view.layout === "scrapbook" && (
             <ScrapbookLayout pieces={pieces} photos={style.photos} onOpen={setEditing} onCard={setComposing} badge={badge} />
           )}
+          {pieces.length > 0 && !arranging && collageLayout && (
+            <CollageLayout layout={collageLayout} pieces={pieces} photos={style.photos} shapes={style.shapes ?? {}} overlap={style.overlap ?? 1}
+              onOpen={setEditing} onCard={setComposing} badge={badge} title={collection ? secLabel(collection) : title} tagline={collection ? "" : tagline} year={lookYear} />
+          )}
           {pieces.length > 0 && looksLayout && !arranging && view.layout === "cover" && (
             <CoverLayout
               pieces={pieces} photos={style.photos} onOpen={setEditing} onCard={setComposing} badge={badge}
@@ -694,6 +700,17 @@ export default function Board({
                 ))}
               </div>
             </div>
+            {isCollageLayout(style.layout) && (
+              <div className="field">
+                <label>How much it piles up</label>
+                <div className="pills">
+                  {([0, 1, 2] as OverlapLevel[]).map((v) => (
+                    <button key={v} className={`pill ${(style.overlap ?? 1) === v ? "on" : ""}`} aria-pressed={(style.overlap ?? 1) === v} onClick={() => saveStyle({ overlap: v })}>{OVERLAP_LEVELS[v]}</button>
+                  ))}
+                </div>
+                <p className="muted small" style={{ margin: "6px 0 0" }}>Tap any photo to cut it into a circle, arch, burst, polaroid and more.</p>
+              </div>
+            )}
             <div className="field">
               <label>Background</label>
               <div className="row">
@@ -766,6 +783,24 @@ export default function Board({
                   {style.coverId === editing.id ? "Board cover" : "Make board cover"}
                 </button>
               </div>
+              {collageLayout && (
+                <div className="field">
+                  <label>Shape on the collage</label>
+                  <div className="shape-pick" role="group" aria-label="Shape">
+                    <button className={!style.shapes?.[editing.id] ? "on" : ""} aria-pressed={!style.shapes?.[editing.id]}
+                      onClick={() => { const next = { ...(style.shapes ?? {}) }; delete next[editing.id]; saveStyle({ shapes: next }); }}>
+                      <span className="sp-ico" style={{ background: "repeating-linear-gradient(45deg,#164a3a 0 5px,#c5dc58 5px 10px)", borderRadius: 6 }} />Mix
+                    </button>
+                    {(Object.keys(BOARD_SHAPES) as ShapeId[]).map((k) => (
+                      <button key={k} className={style.shapes?.[editing.id] === k ? "on" : ""} aria-pressed={style.shapes?.[editing.id] === k}
+                        onClick={() => saveStyle({ shapes: { ...(style.shapes ?? {}), [editing.id]: k } })}>
+                        <span className={`sp-ico sh-${k}`} style={k === "torn" ? { clipPath: "polygon(0 8%,25% 0,50% 6%,75% 0,100% 6%,94% 50%,100% 94%,75% 100%,50% 94%,25% 100%,0 94%,6% 50%)" } : k === "burst" ? { clipPath: "polygon(50% 0,61% 18%,80% 10%,79% 31%,100% 35%,86% 50%,100% 65%,79% 69%,80% 90%,61% 82%,50% 100%,39% 82%,20% 90%,21% 69%,0 65%,14% 50%,0 35%,21% 31%,20% 10%,39% 18%)" } : undefined} />
+                        {BOARD_SHAPES[k]}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
               <div className="field"><label>Section</label>
                 <select value={editing.theme} onChange={(e) => (e.target.value === "__new" ? openNewSection(editing.id) : patch(editing.id, { theme: e.target.value }))}>
                   {[...new Set([...sections.map(([k]) => k), editing.theme])].map((k) => <option key={k} value={k}>{secLabel(k)}</option>)}
