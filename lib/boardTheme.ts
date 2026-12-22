@@ -136,6 +136,7 @@ export const SECTION_PRESETS: { key: string; name: string; hub: string }[] = [
   { key: "side hustles", name: "Side hustles", hub: "/hustles" },
   { key: "style", name: "Style", hub: "/style" },
   { key: "nightlife", name: "Nights out", hub: "/events" },
+  { key: "watch parties", name: "Watch parties", hub: "/watch" },
   { key: "creative", name: "Creative", hub: "/discover" },
   { key: "learning", name: "Learning", hub: "/discover" },
 ];

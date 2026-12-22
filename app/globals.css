@@ -2951,3 +2951,31 @@ html:has(.lboard.on-canvas) { overflow: hidden; overscroll-behavior: none; }
 .ps-head { font-size: 14px; font-weight: 600; margin: 4px 0 -4px; color: var(--ink-2); }
 .modal.plan-view { background: var(--b-bg); color: var(--b-ink); } .modal.plan-view .plan { margin: 0; } .modal.plan-view .pc-grid { columns: 1; } .modal.plan-view .fc { margin: 0; }
 @media (min-width: 800px) { .modal.plan-view.wide { max-width: min(1080px, 94vw); } }
+
+/* Watch: games on TV, new movies, and watch parties */
+.watch > .tabs { margin-top: 6px; }
+.watch-month { margin: 18px 4px 8px; }
+.watch-cta { flex-shrink: 0; margin-left: auto; font-size: 13px; font-weight: 700; color: var(--accent); }
+.watch-next { display: grid; grid-template-columns: minmax(120px, 220px) minmax(0, 1fr); gap: 18px; align-items: center; background: var(--soft); border-radius: 20px; padding: 12px; color: inherit; text-decoration: none; }
+.watch-next > span { display: grid; gap: 4px; justify-items: start; }
+.watch-next > span > b { font-size: 22px; line-height: 1.15; letter-spacing: -.02em; }
+.watch-next .btn { margin-top: 8px; }
+.watch-movies { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 22px 14px; }
+.watch-movies li { display: grid; gap: 4px; align-content: start; justify-items: start; }
+.watch-movie { display: grid; gap: 3px; width: 100%; color: inherit; text-decoration: none; }
+.watch-movie > b { font-size: 15px; line-height: 1.25; margin-top: 6px; }
+.watch-movie .watch-cta { margin: 4px 0 0; }
+.watch-head { display: grid; grid-template-columns: 116px minmax(0, 1fr); gap: 16px; align-items: center; }
+.watch-head h1 { font-size: 26px; line-height: 1.1; margin: 0; text-wrap: balance; }
+.watch-head p { margin: 6px 0 0; color: var(--ink-2); }
+.watch-home { display: grid; gap: 8px; }
+.watch-home p, .home-panel p { margin: 0; }
+.watch-home svg, .home-panel p svg { vertical-align: -2px; }
+.home-panel { display: grid; gap: 10px; justify-items: start; }
+.home-panel h2, .home-panel h3 { margin: 0; }
+.home-panel input { width: 100%; }
+.home-others { width: 100%; border-top: 1px solid var(--line); padding-top: 12px; display: grid; gap: 8px; }
+.home-others .row { justify-content: space-between; flex-wrap: nowrap; }
+.home-others .row > span { min-width: 0; }
+.home-others .btn { flex-shrink: 0; }
+@media (max-width: 420px) { .watch-next { grid-template-columns: 120px minmax(0, 1fr); gap: 12px; } .watch-next > span > b { font-size: 18px; } }

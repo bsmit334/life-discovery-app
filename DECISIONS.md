@@ -384,3 +384,13 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 - **Still private.** They come from board_blocks, never from the look that visitors get. A booking's confirmation number isn't on its tile.
 - **On overlapping collages they get their own sheets** beside the photo spreads, so nothing covers them.
 - **The small chart is a drawing** (`drawFlow`): the first 14 steps, and plans with no branches snake down in two columns.
+
+## 37. Watch parties (Dec 22, 2026, Brenden's request)
+- **A watch party is an ordinary plan with friends**, so posters, answers without an account, group chats and alerts all work. `/watch` lists
+  games on TV, new movies and games to go to; `/watch/new` makes the plan at your place, a sports bar or the cinema.
+- **Games and movies are a researched list** (`lib/data/watch.json`) with the day it was checked shown on the page. No scraping and no paid
+  data. It needs refreshing: playoffs, late channel changes and moved release dates won't appear by themselves.
+- **A home address is never part of the plan.** It has its own table (037) and one reader (`lib/planHome.ts`). The host and the friends the host
+  invited see it. Anyone who came from the link, or was invited by a guest, waits for the host's yes. Deleted 7 days after the day.
+- **We don't know what a bar is showing or when a cinema has shows**, so those plans say to call ahead or check showtimes.
+- **Posters are drawn.** Movie posters and team logos belong to their owners.
