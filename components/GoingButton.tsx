@@ -7,7 +7,7 @@ import Avatar from "./Avatar";
 
 type Night = { date: string; label: string };
 const VIS: { id: Visibility; label: string; hint: string }[] = [
-  { id: "friends", label: "Friends", hint: "Friends see your name. Everyone else just sees a number." },
+  { id: "friends", label: "Friends", hint: "Friends see your name and may get an alert. Everyone else just sees a number." },
   { id: "public", label: "Everyone", hint: "Any member can see your name." },
   { id: "private", label: "Only me", hint: "Nobody sees it and you aren't counted." },
 ];

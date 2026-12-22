@@ -36,3 +36,36 @@ self.addEventListener("fetch", (event) => {
     }
   })());
 });
+
+// Phone alerts, only for people who turned them on in Settings. iPhones cancel alerts for apps that
+// receive one without showing it, so every push shows something.
+self.addEventListener("push", (event) => {
+  let m = {};
+  try { m = event.data.json(); } catch {}
+  event.waitUntil(self.registration.showNotification(m.title || "Lively", {
+    body: m.body || "",
+    icon: "/apple-icon.png",
+    badge: "/brand/lively-mark.png",
+    ...(m.tag ? { tag: m.tag, renotify: true } : {}),
+    data: { url: m.url || "/notifications" },
+  }));
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  let url = new URL("/notifications", self.location.origin);
+  try {
+    const wanted = new URL(event.notification.data.url, self.location.origin);
+    if (wanted.origin === self.location.origin) url = wanted;
+  } catch {}
+  event.waitUntil((async () => {
+    const [open] = await self.clients.matchAll({ type: "window" });
+    if (open) {
+      try {
+        await open.focus();
+        if (await open.navigate(url.href)) return;
+      } catch {}
+    }
+    await self.clients.openWindow(url.href);
+  })());
+});

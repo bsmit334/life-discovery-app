@@ -420,6 +420,7 @@ export async function exportMyData(userId: string) {
     journeyPhotos: Object.values((await listJourneyPhotos(userId)).photos).flat(),
     ...(await exportTogether(userId)),
     ...(await exportMessages(userId)),
+    phoneAlerts: await (await import("./push")).exportPush(userId),
     goingOut: await (await import("./going")).exportGoing(userId),
     social: await (await import("./interact")).exportInteractions(userId),
     ratings: (await q("activity_ratings")).map((r) => ({ activityId: r.activity_id, stars: r.stars, text: r.text, at: r.updated_at })),

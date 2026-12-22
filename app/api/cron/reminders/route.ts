@@ -3,7 +3,7 @@ import { runAllReminders } from "@/lib/notifications";
 
 export const maxDuration = 60;
 
-/** Daily: plan reminders (the day before) and, Thursday to Saturday, weekend picks. Vercel Cron sends the CRON_SECRET. */
+/** Daily: plan reminders (the day before) and, on Fridays, weekend picks. Vercel Cron sends the CRON_SECRET; nobody else gets in. */
 export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET;
   if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) return NextResponse.json({ error: "Not allowed." }, { status: 401 });

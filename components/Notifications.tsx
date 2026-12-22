@@ -7,7 +7,7 @@ import type { Notification } from "@/lib/notifications";
 
 const ICON: Record<string, string> = {
   plan_invite: "people", plan_rsvp: "people", plan_change: "people", board_invite: "board", board_item: "board",
-  plan_reminder: "bell", weekly_picks: "compass", claim: "store",
+  friend_going: "people", plan_reminder: "bell", weekly_picks: "compass", claim: "store",
 };
 
 /** The list stays as it was when opened (unread ones highlighted), then everything is marked read. */
@@ -19,7 +19,7 @@ export default function Notifications({ initial }: { initial: Notification[] }) 
     return (
       <div className="center muted" style={{ padding: "40px 12px" }}>
         <p><b style={{ color: "var(--ink)" }}>Nothing yet.</b></p>
-        <p>Plan invites from friends, a reminder the day before something you planned, and your weekend picks on Thursdays show up here. That's it, no nagging.</p>
+        <p>Plan invites and nights out from friends, a reminder the day before something you planned, and your weekend picks on Fridays show up here. That's it, no nagging.</p>
       </div>
     );
   }

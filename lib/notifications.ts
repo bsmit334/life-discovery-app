@@ -9,6 +9,7 @@ import { AppError, missingTable, notSwitchedOn } from "./errors";
 import { appUrl, sendEmail } from "./email";
 import { getFeed } from "./services";
 import { eventCitySql, type CityId } from "./cities";
+import { afterResponse, sendPush, type PushTopic } from "./push";
 
 export const TZ = "America/Toronto"; // London, Ontario
 
@@ -65,6 +66,7 @@ export async function saveReminderSettings(userId: string, patch: Partial<Remind
 
 export type NotifyKind =
   | "plan_invite" | "plan_rsvp" | "plan_change" | "board_invite" | "board_item" // friends
+  | "friend_going" // a friend picked a night out
   | "plan_reminder" | "weekly_picks" // reminders
   | "claim" // business
   | "post_hidden" // creators
@@ -74,8 +76,14 @@ export type NotifyKind =
 
 const SETTING_FOR: Partial<Record<NotifyKind, keyof ReminderSettings>> = {
   plan_invite: "friendActivity", plan_rsvp: "friendActivity", plan_change: "friendActivity", board_invite: "friendActivity", board_item: "friendActivity", invite_joined: "friendActivity",
-  plan_reminder: "planReminders", weekly_picks: "weeklyPicks",
+  friend_going: "friendActivity", plan_reminder: "planReminders", weekly_picks: "weeklyPicks",
   reaction: "friendActivity", comment: "friendActivity", tag: "friendActivity", match: "friendActivity", story: "friendActivity", recap: "weeklyPicks",
+};
+
+/** The few kinds that also go to phones with alerts turned on (lib/push.ts). The rest wait in the app. */
+const PUSH_FOR: Partial<Record<NotifyKind, PushTopic>> = {
+  plan_invite: "plans", plan_rsvp: "plans", plan_change: "plans", plan_reminder: "plans", friend_going: "plans",
+  weekly_picks: "weekend",
 };
 
 export interface Notification {
@@ -94,12 +102,13 @@ const toNote = (r: Record<string, any>): Notification => ({
 
 /**
  * Add a notification, unless one with the same dedupe key exists or the person switched that kind off.
- * Emails it too if they opted in to email. Never throws: a failed notification must not break the
+ * Sends it to their phone if they turned on alerts (unless push is false) and emails it if they opted
+ * in to email. Never throws: a failed notification must not break the
  * action that caused it.
  */
 export async function notify(
   userId: string,
-  n: { kind: NotifyKind; title: string; body?: string; url?: string; dedupe?: string },
+  n: { kind: NotifyKind; title: string; body?: string; url?: string; dedupe?: string; push?: boolean },
 ): Promise<boolean> {
   try {
     const settings = await getReminderSettings(userId);
@@ -114,6 +123,11 @@ export async function notify(
       [id, userId, n.kind, n.title.slice(0, 160), (n.body ?? "").slice(0, 600), n.url ?? null, n.dedupe ?? null, now()],
     );
     if (!rows.length) return false;
+    const topic = PUSH_FOR[n.kind];
+    if (topic && n.push !== false) {
+      const body = n.body && n.body !== n.title ? n.body : "";
+      await afterResponse(() => sendPush(userId, topic, { title: n.title, body, url: n.url, tag: n.dedupe }));
+    }
     if (settings.email) {
       const [u] = await d.query("select email from users where id = $1", [userId]);
       if (u?.email) {
@@ -187,8 +201,9 @@ const listWords = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(
 /**
  * Create any reminders due for one person today. Safe to call often: every reminder has a
  * dedupe key, so each plan gets one reminder per date and each weekend one picks message.
+ * Phones are only alerted by the daily run: someone opening the app is already looking at it.
  */
-export async function remindersFor(userId: string, today = localDate()): Promise<number> {
+export async function remindersFor(userId: string, today = localDate(), push = false): Promise<number> {
   const settings = await getReminderSettings(userId);
   if (!settings.available) return 0;
   const d = await db();
@@ -213,7 +228,7 @@ export async function remindersFor(userId: string, today = localDate()): Promise
     }
     for (const r of due) {
       const when = r.date === today ? "Today" : "Tomorrow";
-      if (await notify(userId, { kind: "plan_reminder", title: `${when}: ${r.title}`, body: `${when}: ${r.title}. ${r.body} Have fun.`.replace(/\s+/g, " ").trim(), url: r.url, dedupe: r.key })) sent++;
+      if (await notify(userId, { kind: "plan_reminder", title: `${when}: ${r.title}`, body: `${when}: ${r.title}. ${r.body} Have fun.`.replace(/\s+/g, " ").trim(), url: r.url, dedupe: r.key, push })) sent++;
     }
   }
   // The Friday drop: one message for the weekend, on Friday (or Saturday if Friday was missed).
@@ -233,7 +248,7 @@ export async function remindersFor(userId: string, today = localDate()): Promise
           events.length ? `Also on in London: ${listWords(events.map((e) => e.title))}.` : "",
           "No pressure, just ideas.",
         ].filter(Boolean).join(" ");
-        if (await notify(userId, { kind: "weekly_picks", title: "Your weekend", body, url: social.friendsOut ? "/going?when=weekend" : "/weekend", dedupe: key })) sent++;
+        if (await notify(userId, { kind: "weekly_picks", title: "Your weekend", body, url: social.friendsOut ? "/going?when=weekend" : "/weekend", dedupe: key, push })) sent++;
       }
     }
   }
@@ -278,11 +293,29 @@ export async function runAllReminders(today = localDate()): Promise<{ people: nu
   let sent = 0;
   for (const u of users) {
     try {
-      sent += await remindersFor(u.id, today);
+      sent += await remindersFor(u.id, today, true);
     } catch (e) {
       if (missingTable(e)) throw new AppError(503, "Reminders aren't switched on yet (run supabase/008).");
       console.error("reminders failed for a user", e);
     }
   }
   return { people: users.length, sent };
+}
+
+/**
+ * The daily run, at most once a day and not before 9 a.m. Started by a signed-in member opening the
+ * app, so alerts still go out on days the scheduled run doesn't (for example, no CRON_SECRET).
+ */
+export async function runDailyOnce(at = new Date()): Promise<boolean> {
+  const hour = Number(new Intl.DateTimeFormat("en-CA", { timeZone: TZ, hour: "2-digit", hourCycle: "h23" }).format(at));
+  if (hour < 9) return false;
+  const today = localDate(at);
+  const claimed = await (await db()).query(
+    `insert into app_state (key, value, updated_at) values ('reminders_day', $1, now())
+     on conflict (key) do update set value = excluded.value, updated_at = now() where app_state.value < excluded.value returning key`,
+    [today],
+  );
+  if (!claimed.length) return false;
+  await runAllReminders(today);
+  return true;
 }
