@@ -248,7 +248,7 @@ function OwnPick({ kind, value, onPick }: { kind: OwnKind; value: string; onPick
   useEffect(() => {
     let gone = false;
     setMine(null);
-    call<{ available: boolean; guides: OwnGuide[] }>(`/api/own-guides?kind=${kind}`)
+    call<{ available: boolean; guides: OwnGuide[] }>(`/api/own-guides?kind=${kind}`, undefined, "GET")
       .then((r) => { if (gone) return; setMine(r.guides); if (!r.available) setError("This isn't switched on yet. Try again soon."); })
       .catch((e) => { if (!gone) { setMine([]); setError((e as Error).message); } });
     return () => { gone = true; };

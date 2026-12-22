@@ -40,6 +40,17 @@ export async function listPieces(userId: string, boardId: string | null): Promis
   }
 }
 
+/** Whether something with this address is already on your board, so buttons can say so. */
+export async function onMyBoard(userId: string, path: string): Promise<boolean> {
+  try {
+    const rows = await (await db()).query("select 1 from board_blocks where user_id = $1 and kind = 'booking' and right(data->>'link', length($2)) = $2 limit 1", [userId, path]);
+    return rows.length > 0;
+  } catch (e) {
+    if (missingTable(e)) return false;
+    throw e;
+  }
+}
+
 async function checked(userId: string, kind: PieceKind, data: unknown, boardId: string | null) {
   let clean = cleanPiece(kind, data);
   if ("error" in clean) throw new AppError(400, clean.error as string);

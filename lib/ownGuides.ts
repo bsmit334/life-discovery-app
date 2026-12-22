@@ -1,7 +1,7 @@
 // Saves the recipes and fitness plans people write themselves (see lib/ownKinds.ts for what they are).
 // Private unless the person shares one. A shared one can be opened and copied by other members, is
 // checked for abuse first, and can be hidden by a curator. Online the table arrives with
-// supabase/037_own_guides_food_diary.sql; until then reads say available: false.
+// supabase/039_own_guides_food_diary.sql; until then reads say available: false.
 import { REAL_ACCOUNT } from "./accountReview";
 import { hasPublicPage } from "./creators";
 import { db, newId, now } from "./db";

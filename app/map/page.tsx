@@ -5,14 +5,17 @@ import { matchPlaces } from "@/lib/nearby";
 import { CITIES, cityOfId } from "@/lib/cities";
 import { getActivity, mapPlaces } from "@/lib/services";
 import { pageViewer } from "@/lib/session";
+import { picksFromParams } from "@/lib/mapFilters";
+import { kindsOf } from "@/lib/mapKinds";
 import { toPin } from "@/lib/mapPins";
 import { mapPosts } from "@/lib/social";
 
 export const dynamic = "force-dynamic";
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ place?: string; filter?: string; for?: string }> }) {
+export default async function Page({ searchParams }: { searchParams: Promise<{ place?: string; for?: string } & Record<string, string | string[] | undefined>> }) {
   const { user: u, id: viewer } = await pageViewer();
-  const { place, filter, for: forId } = await searchParams;
+  const params = await searchParams;
+  const { place, for: forId } = params;
   // "See all on the map" from an idea: only the places that suit it, in that idea's city.
   const idea = forId ? await getActivity(forId, viewer) : null;
   const own = cityOfId((idea?.id ?? place) || "any");
@@ -26,7 +29,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
   return (
     <main>
       <Nav admin={u?.role === "admin"} name={u?.name} guest={!u} />
-      <MapView key={`${city.id}:${focused ? forId : ""}`} city={city} places={places} posts={posts} initialPlace={opened?.lat != null && opened.lng != null ? toPin(opened, true) : undefined} initialFilter={filter} focus={focused && idea ? { id: idea.id, title: idea.title } : undefined} />
+      <MapView key={`${city.id}:${focused ? forId : ""}`} city={city} places={places} posts={posts} initialPlace={opened?.lat != null && opened.lng != null ? toPin(opened, true, { kinds: kindsOf(opened) }) : undefined} initialPicks={picksFromParams(new URLSearchParams(Object.entries(params).filter((e): e is [string, string] => typeof e[1] === "string")))} focus={focused && idea ? { id: idea.id, title: idea.title } : undefined} />
     </main>
   );
 }

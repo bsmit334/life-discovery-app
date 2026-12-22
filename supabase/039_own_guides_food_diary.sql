@@ -1,4 +1,4 @@
--- 037: your own recipes and fitness plans, and the food diary.
+-- 039: your own recipes and fitness plans, and the food diary.
 -- own_guides: private to the person who made it unless they share it. A curator can hide a shared one.
 -- food_entries and food_settings: only ever read by the person they belong to. Nothing here feeds
 -- recommendations, activity records, boards or profiles. All of it goes when the account is deleted.

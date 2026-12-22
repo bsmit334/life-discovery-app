@@ -378,6 +378,17 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 - **You can share your own posts, and creators' and businesses', to a story.** Not someone's personal photos.
 - **Left out:** music (needs a licence), face filters, GIFs (needs an outside service) and live video.
 
+## 37. Filters inside each map section (Dec 22, 2026, Brenden's request)
+- **The map looks the same until you open a section.** Then a second row shows the kinds of places in it, and "Search and filter" opens
+  a panel with search, cuisine or activity style, area, distance, free, hide chains and has a website.
+- **A filter is only offered when places have it**, with the number it would leave. Lists are in lib/mapFilters.ts; tests fail if a section has
+  more than one place in ten with no type. New kinds of places need adding there.
+- **Two picks in one group mean either; picks in different groups must all fit.**
+- **Areas**: places whose data names no neighbourhood take the nearest one's, within 1.5 km (lib/mapKinds.ts).
+- **Left out on purpose:** price (we only guess it from the type of place), ratings, and "open now" (about one in five London food places
+  has hours, and none in Toronto). Dietary options say "where listed" because most places don't record them.
+- Filters stay in the page's address, so Back and shared links keep them. Location never leaves the browser.
+
 ## 36. Plan pieces sit on the board (Dec 22, 2026, Brenden's request)
 - **Flow charts, bookings, links, lists, budgets, goals and notes are tiles on the board**, in every layout, and each has its own button
   under Customize, Add. Tapping one opens the full version. "Show this on the board" takes one off without deleting it (`style.off`, ids only).
@@ -385,7 +396,17 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 - **On overlapping collages they get their own sheets** beside the photo spreads, so nothing covers them.
 - **The small chart is a drawing** (`drawFlow`): the first 14 steps, and plans with no branches snake down in two columns.
 
-## 37. Your own recipes and fitness plans, and a food diary (Dec 22, 2026, Brenden's request)
+## 37. Watch parties (Dec 22, 2026, Brenden's request)
+- **A watch party is an ordinary plan with friends**, so posters, answers without an account, group chats and alerts all work. `/watch` lists
+  games on TV, new movies and games to go to; `/watch/new` makes the plan at your place, a sports bar or the cinema.
+- **Games and movies are a researched list** (`lib/data/watch.json`) with the day it was checked shown on the page. No scraping and no paid
+  data. It needs refreshing: playoffs, late channel changes and moved release dates won't appear by themselves.
+- **A home address is never part of the plan.** It has its own table (037) and one reader (`lib/planHome.ts`). The host and the friends the host
+  invited see it. Anyone who came from the link, or was invited by a guest, waits for the host's yes. Deleted 7 days after the day.
+- **We don't know what a bar is showing or when a cinema has shows**, so those plans say to call ahead or check showtimes.
+- **Posters are drawn.** Movie posters and team logos belong to their owners.
+
+## 39. Your own recipes and fitness plans, and a food diary (Dec 22, 2026, Brenden's request)
 - **Recipes and plans you write are private until you share one** (own_guides). Shared ones are word-checked, reportable, can be hidden by a
   curator, and follow blocks and the real-account rule. Starting from one of Lively's makes a copy that's yours.
 - **They sit on the Life Board as pieces** (`recipe`, `program`). The piece only points at the recipe, and the server fills in its name and photo.
@@ -393,4 +414,4 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 - **Built with eating disorders in mind.** No suggested calorie number, no goal under 1,200, no red or green, streaks, reminders or weight
   predictions, a "Just the food" mode without numbers, and NEDIC's support line on the page. If under-18s join, keep numbers off for them.
 - **Food numbers are the USDA's Standard Reference** (public domain, free), kept in `lib/data/foods.json` and built by `scripts/build-foods.mjs`.
-- Needs `supabase/037_own_guides_food_diary.sql`. Until it runs, these pages say they aren't switched on yet.
+- Needs `supabase/039_own_guides_food_diary.sql`. Until it runs, these pages say they aren't switched on yet.
