@@ -15,6 +15,7 @@ import ShareLinkPanel from "@/components/ShareLinkPanel";
 import { myShareLink } from "@/lib/growth";
 import { listBoards, othersOnBoard } from "@/lib/boards";
 import { listPieces } from "@/lib/boardBlocks";
+import { listPhotos } from "@/lib/boardPhotos";
 import { REELS_KEY, sectionKey } from "@/lib/boardTheme";
 import { getBoardVisibility } from "@/lib/sharing";
 import BoardSwitcher, { ShareBoardPromo } from "@/components/board/BoardSwitcher";
@@ -36,7 +37,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
   ]);
   // Another of your boards, if you picked one; otherwise your personal board.
   const current = other.boards.find((b) => b.id === sp.b) ?? null;
-  const plan = await listPieces(u.id, current?.id ?? null);
+  const [plan, album] = await Promise.all([listPieces(u.id, current?.id ?? null), listPhotos(u.id, current?.id ?? null)]);
   const section = sp.s === REELS_KEY ? REELS_KEY : typeof sp.s === "string" ? sectionKey(sp.s) || null : null;
   // On a board you share with friends, their saves on it too: titles, photos and the idea only.
   const others = current ? await Promise.all((await othersOnBoard(u.id, current)).map(async (r) => {
@@ -73,6 +74,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
         others={others}
         pieces={plan.pieces}
         piecesOn={plan.available}
+        album={album.photos}
+        albumOn={album.available}
         initialSection={section}
         me={u.id}
         current={current?.id ?? null}

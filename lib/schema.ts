@@ -377,6 +377,23 @@ create table if not exists board_blocks (
 create index if not exists board_blocks_user_idx on board_blocks(user_id, board_id);
 create index if not exists board_blocks_board_idx on board_blocks(board_id) where shared;
 alter table board_blocks enable row level security;
+-- your own photos in a section of the board: memories, a trip, progress (038)
+create table if not exists board_photos (
+  id text primary key,
+  user_id text not null references users(id) on delete cascade,
+  board_id text references life_boards(id) on delete set null,
+  section text not null default '',
+  caption text not null default '',
+  taken_on date,
+  w int not null default 0,
+  h int not null default 0,
+  bytes int not null default 0,
+  shared boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create index if not exists board_photos_user_idx on board_photos(user_id, board_id);
+create index if not exists board_photos_board_idx on board_photos(board_id) where shared;
+alter table board_photos enable row level security;
 -- your own photos and videos on Journey entries (private to the user)
 create table if not exists journey_photos (
   id text primary key,

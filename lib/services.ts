@@ -25,7 +25,7 @@ import { BOARD_STATES, CATEGORIES } from "./types";
 import { AppError } from "./errors";
 import { screenProfileText } from "./moderationServer";
 import { assignUsername } from "./social";
-import { removeObject, removeUserFiles } from "./storage";
+import { removeObject, removePrivate, removeUserFiles } from "./storage";
 import { exportPlansAndGoals } from "./plans";
 import { exportTrust } from "./trust";
 import { exportTogether } from "./friends";
@@ -523,6 +523,7 @@ export async function exportMyData(userId: string) {
     otherBoards: (await (await import("./boards")).listBoards(userId)).boards.filter((b) => b.role === "owner"),
     boardPieces: await (await import("./boardBlocks")).exportPieces(userId),
     journeyPhotos: Object.values((await listJourneyPhotos(userId)).photos).flat(),
+    boardPhotos: await (await import("./boardPhotos")).exportPhotos(userId),
     ...(await exportTogether(userId)),
     ...(await exportMessages(userId)),
     ...(await (await import("./pages")).exportPages(userId)),
@@ -541,6 +542,7 @@ export async function deleteMyAccount(userId: string) {
   const storyFiles = await (await db()).query("select storage_path from stories where user_id = $1 and storage_path is not null", [userId]).then((r) => r.map((x) => x.storage_path as string)).catch(() => [] as string[]);
   const extra = [...(await journeyPaths(userId)), ...ownUploadsIn((await getBoardStyle(userId)).style, userId), ...storyFiles,
     ...(await (await import("./boards")).boardUploads(userId)).flatMap((st) => ownUploadsIn(st, userId))];
+  const album = await (await import("./boardPhotos")).photoFiles(userId);
   await (await db()).transaction(async (tx) => {
     const [u] = await tx.query("select role from users where id = $1", [userId]);
     if (!u) throw new AppError(404, "Not found.");
@@ -558,6 +560,7 @@ export async function deleteMyAccount(userId: string) {
   // Group chats nobody is left in.
   await (await db()).query("delete from group_chats g where not exists (select 1 from group_chat_members m where m.chat_id = g.id and m.status = 'active')").catch(() => {});
   for (const p of [...paths, ...extra]) await removeObject(p);
+  await removePrivate(album);
   // Then whatever else is in their folder: carousel photos, old profile pictures, unfinished uploads.
   await removeUserFiles(userId);
 }

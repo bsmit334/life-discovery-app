@@ -11,15 +11,18 @@ import FreeBoard from "./board/FreeBoard";
 import ReelsBoard from "./board/ReelsBoard";
 import CardComposer from "./board/CardComposer";
 import { CardFace, CoverLayout, ScrapbookLayout, VisionLayout, type Piece } from "./board/Looks";
-import { CollageLayout } from "./board/Collage";
+import { CollageLayout, intoSpreads } from "./board/Collage";
 import Pieces, { PlansOverview } from "./board/Pieces";
 import { usePieces } from "./board/usePieces";
 import PieceSheet from "./board/PieceSheet";
+import { AddPhotos, CompareView, PhotoView, photoDate } from "./board/Album";
+import { cityToday } from "@/lib/dates";
+import { albums, comparesPhotos, photoDay, photoSrc, thenAndNow, type AlbumPhoto } from "@/lib/albums";
 import { pieceTitle } from "./board/PlanFace";
 import { PIECE_KINDS, type Piece as PlanPiece, type PieceKind } from "@/lib/boardPieces";
 import PlanIt, { niceDay } from "./board/PlanIt";
 import { boardVars, themeVars } from "./board/vars";
-import { TileMedia, photoOf, themeLabel, openHref, fmtDate, countdown, daysUntil, tilt, type Item } from "./board/media";
+import { TileMedia, photoOf, themeLabel, openHref, fmtDate, countdown, daysUntil, tilt, type Item, sheetSize, spokenTitle } from "./board/media";
 import type { JourneyPhoto } from "@/lib/journey";
 import { BOARD_STATES, BOARD_STATE_LABELS, CATEGORY_LABELS, type BoardItem, type BoardState, type Reflection } from "@/lib/types";
 import {
@@ -28,6 +31,9 @@ import {
 } from "@/lib/boardTheme";
 import { SECTION_PHOTOS, sectionPhoto } from "@/lib/photos";
 
+/** The then-and-now tile's place on the board. */
+const PAIR_ID = "then-and-now";
+const sortPhotos = (xs: AlbumPhoto[]) => [...xs].sort((a, b) => photoDay(b).localeCompare(photoDay(a)) || b.createdAt.localeCompare(a.createdAt));
 const LOCAL_KEY = "lively.boardStyle";
 const STEPS: BoardState[] = ["curious", "want_to_try", "planning", "tried"];
 const done = (s: BoardState) => s === "tried" || s === "ongoing";
@@ -57,11 +63,14 @@ function Stamp({ date, small }: { date: string; small?: boolean }) {
 
 export default function Board({
   initial, name, style: savedStyle, styleSaved, reflections: initialReflections, journeyPhotos = {}, uploads, design, journey, starter, share, initialTab = "board",
-  boards: initialBoards = [], current = null, boardsOn = false, personalVisibility = "private", others: initialOthers = [], me = "", pieces: initialPieces = [], piecesOn = false, initialSection = null,
+  boards: initialBoards = [], current = null, boardsOn = false, personalVisibility = "private", others: initialOthers = [], me = "", pieces: initialPieces = [], piecesOn = false, album: initialAlbum = [], albumOn = false, initialSection = null,
 }: {
   /** Plan pieces (flow charts, bookings, links...) you can see on this board. Off until their table exists. */
   pieces?: PlanPiece[];
   piecesOn?: boolean;
+  /** Your own photos on this board, and whether adding them is switched on. */
+  album?: AlbumPhoto[];
+  albumOn?: boolean;
   /** The section to open first (from a link like /board?s=travel). */
   initialSection?: string | null;
   /** Your user id (to tell your saves from friends' on a shared board). */
@@ -103,6 +112,11 @@ export default function Board({
   const [newPiece, setNewPiece] = useState<PieceKind | null>(null);
   const [viewing, setViewing] = useState<string | null>(null);
   const [showing, setShowing] = useState<string | null>(null);
+  /** Your own photos: all of them on this board, the section you're adding to, and the one (or the comparison) you have open. */
+  const [album, setAlbum] = useState(initialAlbum);
+  const [addPhotos, setAddPhotos] = useState<string | null>(null);
+  const [openPhoto, setOpenPhoto] = useState<string | null>(null);
+  const [comparing, setComparing] = useState(false);
   const [style, setStyle] = useState(savedStyle);
   const [reflections, setReflections] = useState(initialReflections);
   const [tab, openTab] = useState<Tab>(initialTab);
@@ -242,10 +256,11 @@ export default function Board({
     for (const i of ordered) m.set(i.theme, [...(m.get(i.theme) ?? []), i]);
     // A section with only a plan in it still shows.
     for (const p of plan.pieces) if (p.section && !m.has(p.section)) m.set(p.section, []);
+    for (const p of album) if (p.section && !m.has(p.section)) m.set(p.section, []);
     const mine = style.sections.map((x) => x.key);
     const rest = [...m.keys()].filter((k) => !mine.includes(k)).sort((a, b) => m.get(b)!.length - m.get(a)!.length);
     return [...mine, ...rest].map((k) => [k, m.get(k)!] as [string, Item[]]);
-  }, [ordered, style.sections, plan.pieces]);
+  }, [ordered, style.sections, plan.pieces, album]);
   const inSection = (i: Item) => !collection || (collection === REELS_KEY ? !!i.cover : scopeKeys!.has(i.theme));
   const countIn = (k: string) => { const f = familyOf(k); return ordered.filter((i) => f.has(i.theme)); };
   const topSections = sections.filter(([k]) => !secConf(k)?.parent);
@@ -282,6 +297,7 @@ export default function Board({
     setNewSec({ name: "", key: "", theme: null, layout: null, moveId, parent: asChild && collection && collection !== REELS_KEY ? collection : null });
     setSectionModal("new");
   }
+  const ALBUMS = albums(Number(cityToday().slice(0, 4)));
   async function createSection() {
     const name = newSec.name.trim();
     if (!name) return;
@@ -293,6 +309,9 @@ export default function Board({
     setEditing(null);
     setCollection(key);
     setState("all");
+    const kind = ALBUMS.find((x) => x.key === key);
+    if (kind?.checklist && piecesOn && !plan.pieces.some((p) => p.section === key)) void plan.add("list", key, { title: kind.checklist, items: [] }).catch(() => {});
+    if (kind && albumOn) setAddPhotos(key);
   }
   function updateSection(p: Partial<BoardSection>) {
     if (!collection || collection === REELS_KEY) return;
@@ -315,6 +334,11 @@ export default function Board({
     try {
       const up = secConf(key)?.parent ?? null, inside = familyOf(key);
       const minePieces = plan.pieces.filter((x) => x.mine && (withSaves ? inside.has(x.section) : x.section === key));
+      const minePhotos = album.filter((x) => x.mine && (withSaves ? inside.has(x.section) : x.section === key));
+      for (const p of minePhotos) {
+        if (withSaves) { await call(`/api/board/photos/${p.id}`, undefined, "DELETE"); setAlbum((xs) => xs.filter((x) => x.id !== p.id)); }
+        else { const moved = await call<AlbumPhoto>(`/api/board/photos/${p.id}`, { section: up ?? "" }, "PATCH"); setAlbum((xs) => xs.map((x) => (x.id === p.id ? moved : x))); }
+      }
       if (withSaves) {
         for (const i of items.filter((x) => inside.has(x.theme) && !x.addedBy)) await remove(i.id);
         for (const p of minePieces) await plan.remove(p.id);
@@ -351,13 +375,13 @@ export default function Board({
   };
   const sectionTile = (k: string): Item => {
     const xs = k === REELS_KEY ? savedReels : countIn(k);
-    const photo = secConf(k)?.cover ?? SECTION_PHOTOS[k] ?? firstPhoto(xs) ?? sectionPhoto(k, secLabel(k));
-    const f = familyOf(k);
-    return tileFor(sectionTileId(k), secLabel(k), photo, { key: k, count: xs.length, plan: plan.pieces.some((p) => f.has(p.section)) });
+    const inside = familyOf(k), mineIn = album.filter((p) => inside.has(p.section));
+    const photo = secConf(k)?.cover ?? (mineIn[0] ? photoSrc(mineIn[0].id, "full") : null) ?? SECTION_PHOTOS[k] ?? firstPhoto(xs) ?? sectionPhoto(k, secLabel(k));
+    return tileFor(sectionTileId(k), secLabel(k), photo, { key: k, count: xs.length, plan: plan.pieces.some((p) => inside.has(p.section)), photos: mineIn.length });
   };
   // A part of your life becomes a section once you make it one or plan it. On a fuller board, kinds of
   // saves gather into sections by themselves; a small board just shows everything.
-  const isFolder = (k: string) => !!secConf(k) || (k !== "my ideas" && !style.flat.includes(k) && ((countIn(k).length > 1 && items.length > 8) || plan.pieces.some((p) => p.section === k)));
+  const isFolder = (k: string) => !!secConf(k) || (k !== "my ideas" && !style.flat.includes(k) && ((countIn(k).length > 1 && items.length > 8) || plan.pieces.some((p) => p.section === k) || album.some((p) => p.section === k)));
   const folderKeys = collection === REELS_KEY ? [] : collection ? childrenOf(collection) : [...topSections.map(([k]) => k).filter(isFolder), ...(savedReels.length > 1 ? [REELS_KEY] : [])];
   const linkTiles = plan.pieces.flatMap((p) => {
     const to = p.kind === "board" && p.section === (collection ?? "") ? boards.find((b) => b.id === p.data.boardId) : undefined;
@@ -375,17 +399,26 @@ export default function Board({
       piece: { of, photo: of.kind === "flow" ? firstPhoto([...allItems, ...initialOthers].filter((i) => of.data.saves.includes(i.id)).sort((x, y) => of.data.saves.indexOf(x.id) - of.data.saves.indexOf(y.id))) : null },
     } as Item))
     : [];
+  // Your own photos, newest first, and the first and latest side by side where that's the point.
+  const here = album.filter((p) => p.section === (collection ?? ""));
+  const photoCount = here.length > 1 ? `${here.length} photos` : "";
+  const albumShown = state === "all" && collection !== REELS_KEY && view.layout !== "reels";
+  const pair = comparesPhotos(collection) ? thenAndNow(here) : null;
+  const blank = { userId: me, theme: collection ?? "", state: "curious", notes: "", links: [], isPrivate: true, createdAt: "", updatedAt: "", activity: null, cover: null };
+  const photoTiles = albumShown ? here.map((own) => ({ ...blank, id: own.id, title: own.caption || (pair ? photoDate(own) : ""), own } as unknown as Item)) : [];
+  const pairTiles = albumShown && pair ? [{ ...blank, id: PAIR_ID, title: "Then and now", pair } as unknown as Item] : [];
   // Your own words and photos sit among your saves. In a section, only the ones you put there.
   const scopedCards = state === "all" && collection !== REELS_KEY ? style.cards.filter((c) => (!collection || (!!c.section && scopeKeys!.has(c.section))) && !(c.section && tucked.has(c.section))) : [];
-  const onBoard = arrange([...folders, ...planTiles, ...loose], style.order);
+  const onBoard = arrange([...folders, ...pairTiles, ...planTiles, ...photoTiles, ...loose], style.order);
   const photos = { ...style.photos, ...secPhotos };
   const pieces: Piece[] = weave<Piece>(
     onBoard.map((i): Piece => ({ kind: "item", id: i.id, item: i })),
     scopedCards.map((c): Piece => ({ kind: "card", id: c.id, card: c })),
     style.order,
   );
-  const everyTile = [...sections.map(([k]) => sectionTileId(k)), sectionTileId(REELS_KEY), ...linkTiles.map((x) => x.id), ...plan.pieces.map((x) => x.id)].map((id) => ({ id }));
+  const everyTile = [...sections.map(([k]) => sectionTileId(k)), sectionTileId(REELS_KEY), ...linkTiles.map((x) => x.id), ...plan.pieces.map((x) => x.id), PAIR_ID, ...album.map((x) => x.id)].map((id) => ({ id }));
   const allIds = weave<{ id: string }>([...everyTile, ...ordered], style.cards, style.order).map((x) => x.id);
+  const seen = openPhoto ? album.find((p) => p.id === openPhoto) : undefined;
   const viewed = viewing ? plan.pieces.find((p) => p.id === viewing) : undefined;
   // Something you just added: the board moves to it once it's laid out.
   useEffect(() => {
@@ -401,6 +434,8 @@ export default function Board({
   /** Tap a section and the board moves into its photo, then it opens. Anything else opens its details. */
   function openPiece(i: Item) {
     if (i.piece) return setViewing(i.id);
+    if (i.own) return setOpenPhoto(i.own.id);
+    if (i.pair) return setComparing(true);
     if (!i.section) return setEditing(i);
     const open = () => {
       if (i.section!.href) { crossing = { way: "in", photo: secPhotos[i.id] ?? null }; router.push(i.section!.href); }
@@ -495,7 +530,8 @@ export default function Board({
                   </div>
                 </div>
   );
-  const lookYear = String(new Date().getMonth() >= 10 ? new Date().getFullYear() + 1 : new Date().getFullYear());
+  // An album shows its own year (Trip 2027, My 2026), not the one you're planning for.
+  const lookYear = collection && here.length > 0 ? (/\b20\d\d\b/.exec(secLabel(collection))?.[0] ?? cityToday().slice(0, 4)) : String(new Date().getMonth() >= 10 ? new Date().getFullYear() + 1 : new Date().getFullYear());
   const badge = (i: Item) => (done(i.state) ? <Stamp date={triedAt(i)} small /> : i.planDate && daysUntil(i.planDate) >= 0 ? <span className="bt-date"><Icon name="calendar" size={12} /> {countdown(i.planDate)}</span> : null);
   const lookOf = (s: BoardStyle): BoardLookId | null => (Object.keys(BOARD_LOOKS) as BoardLookId[]).find((k) => BOARD_LOOKS[k].theme === s.theme && BOARD_LOOKS[k].layout === s.layout) ?? null;
   const didYouGo = scoped.filter((i) => i.planDate && !done(i.state) && !i.addedBy && daysUntil(i.planDate) < 0 && daysUntil(i.planDate) > -30).slice(0, 6);
@@ -542,6 +578,10 @@ export default function Board({
   }
   function sizeOf(i: Item, n: number): TileSize {
     const k = i.piece?.of.kind;
+    if (i.pair) return style.sizes[i.id] ?? "l";
+    // Your photos keep roughly their own shape.
+    if (i.own && view.layout !== "grid") return style.sizes[i.id] ?? (n % 5 === 0 ? "l" : i.own.h > i.own.w * 1.15 ? "t" : i.own.w > i.own.h * 1.15 ? "w" : "s");
+    if (i.own) return style.sizes[i.id] ?? "s";
     return style.sizes[i.id] ?? (i.section || k === "flow" ? "l" : k ? (k === "list" || k === "note" ? "t" : k === "booking" ? "w" : "s") : autoSize(n));
   }
   function cycleSize(i: Item, n: number) {
@@ -575,29 +615,29 @@ export default function Board({
     const size = sizeOf(i, n);
     const layout = view.layout;
     const label = BOARD_STATE_LABELS[i.state];
-    const isNote = !i.piece && !photoOf(i, photos) && i.cover?.kind !== "video";
-    const save = !i.section && !i.piece;
+    const isNote = !sheetSize(i) && !photoOf(i, photos) && i.cover?.kind !== "video";
+    const save = !i.section && !sheetSize(i) && !i.own, named = save || (!!i.own && !!i.title);
     const body = (
       <>
         <div className="bt-media">
           <TileMedia i={i} photos={photos} large={size === "l"} />
-          {layout === "collage" && !isNote && save && <span className="bt-shade" />}
+          {layout === "collage" && !isNote && named && <span className="bt-shade" />}
           {i.cover?.kind === "video" && !style.photos[i.id] && <span className="bt-video"><Icon name="reels" size={16} /></span>}
           {save && !done(i.state) && <span className="bt-state">{label}</span>}
           {done(i.state) && <Stamp date={triedAt(i)} small={size === "s" || layout === "grid"} />}
           {i.planDate && !done(i.state) && daysUntil(i.planDate) >= 0 && <span className="bt-date"><Icon name="calendar" size={12} /> {countdown(i.planDate)}</span>}
-          {layout === "collage" && !isNote && save && <span className="bt-title">{i.title}</span>}
+          {layout === "collage" && !isNote && named && <span className="bt-title">{i.title}</span>}
         </div>
-        {layout !== "collage" && save && !(isNote && layout === "pinned") && <span className="bt-caption">{i.title}</span>}
+        {layout !== "collage" && named && !(isNote && layout === "pinned") && <span className="bt-caption">{i.title}</span>}
 
       </>
     );
     const wide = !!i.section && onlyFolders && folders.length % 2 === 1 && pieces[0].id === i.id && !style.sizes[i.id];
-    const cls = `btile sz-${size} ${i.section ? "is-section" : ""} ${i.piece ? "is-piece" : ""} ${wide ? "sz-xl" : ""} ${isNote ? "is-note" : ""} ${done(i.state) ? "is-done" : ""} ${dragId === i.id ? "dragging" : ""}`;
+    const cls = `btile sz-${size} ${i.section ? "is-section" : ""} ${sheetSize(i) ? "is-piece" : ""} ${i.own ? "is-own" : ""} ${wide ? "sz-xl" : ""} ${isNote ? "is-note" : ""} ${done(i.state) ? "is-done" : ""} ${dragId === i.id ? "dragging" : ""}`;
     const rot = layout === "pinned" ? ({ "--tilt": `${tilt(i.id)}deg` } as CSSProperties) : undefined;
     if (!arranging) {
       return (
-        <button key={i.id} className={cls} style={rot} data-piece={i.piece ? i.id : undefined} onClick={() => openPiece(i)} aria-label={!save ? `Open ${i.title}` : `${i.title}, ${label}`}>
+        <button key={i.id} className={cls} style={rot} data-piece={i.piece || i.own ? i.id : undefined} onClick={() => openPiece(i)} aria-label={i.own ? spokenTitle(i) : !save ? `Open ${i.title}` : `${i.title}, ${label}`}>
           {layout === "pinned" && <span className="bt-pin" />}
           {body}
         </button>
@@ -653,15 +693,16 @@ export default function Board({
   const looksLayout = view.layout === "vision" || view.layout === "scrapbook" || view.layout === "cover" || !!collageLayout;
   const coverSections = sections.filter(([, xs]) => xs.length > 0).map(([k, xs]) => ({ key: k, label: secLabel(k), count: xs.length, item: xs.find((x) => photoOf(x, style.photos)) ?? xs[0] }));
 
+  const isAlbum = !!collection && albumOn && ALBUMS.some((x) => x.key === collection);
   const { vars, dark } = boardVars(view);
 
   // Boards that aren't a surface to move around: saved reels, and boards with nothing (or almost nothing) on them yet.
-  const plain = view.layout === "reels" || pieces.length === 0 || (!!starter && !board && !collection && items.length < 3 && planTiles.length === 0);
+  const plain = view.layout === "reels" || pieces.length === 0 || (!!starter && !board && !collection && items.length < 3 && plan.pieces.length + album.length === 0);
   const planCount = plan.pieces.filter((p) => p.kind !== "board" && (collection ? familyOf(collection).has(p.section) : true)).length;
   const titled = !collageLayout && view.layout !== "vision" && view.layout !== "cover";
   const SQUARES: Record<TileSize, number> = { s: 1, t: 2, w: 2, l: 4 };
   let photoN = 0;
-  const squares = pieces.reduce((n, p) => n + (p.kind === "card" ? 1.5 : SQUARES[sizeOf(p.item, p.item.section || p.item.piece ? 0 : photoN++)]), 0);
+  const squares = pieces.reduce((n, p) => n + (p.kind === "card" ? 1.5 : SQUARES[sizeOf(p.item, p.item.section || sheetSize(p.item) ? 0 : photoN++)]), 0);
   const body = (
     <>
           {onBoard.length > 0 && view.layout === "free" && (
@@ -679,7 +720,7 @@ export default function Board({
                   {i.planDate && !done(i.state) && daysUntil(i.planDate) >= 0 && <span className="bt-date"><Icon name="calendar" size={12} /> {countdown(i.planDate)}</span>}
                 </>
               )}
-              caption={(i) => (i.section || i.piece ? null : <span className="bt-caption">{i.title}</span>)}
+              caption={(i) => (i.section || sheetSize(i) || !i.title ? null : <span className="bt-caption">{i.title}</span>)}
             />
           )}
           {pieces.length > 0 && looksLayout && !arranging && view.layout === "vision" && (
@@ -690,12 +731,12 @@ export default function Board({
           )}
           {pieces.length > 0 && !arranging && collageLayout && (
             <CollageLayout layout={collageLayout} pieces={pieces} photos={photos} shapes={style.shapes ?? {}} overlap={style.overlap ?? 1}
-              onOpen={openPiece} onCard={setComposing} badge={badge} title={collection ? secLabel(collection) : title} tagline={collection ? "" : tagline} year={lookYear} />
+              onOpen={openPiece} onCard={setComposing} badge={badge} title={collection ? secLabel(collection) : title} tagline={collection ? photoCount : tagline} year={lookYear} />
           )}
           {pieces.length > 0 && looksLayout && !arranging && view.layout === "cover" && (
             <CoverLayout
               pieces={pieces} photos={photos} onOpen={openPiece} onCard={setComposing} badge={badge}
-              title={collection ? secLabel(collection) : title} tagline={collection ? "" : tagline} year={lookYear} coverUrl={heroCover}
+              title={collection ? secLabel(collection) : title} tagline={collection ? photoCount : tagline} year={lookYear} coverUrl={heroCover}
               planned={scoped.filter((i) => i.state === "planning").length}
               sections={[]} onSection={(k) => { setCollection(k); setState("all"); }} sectionLabel={secLabel}
             />
@@ -818,7 +859,7 @@ export default function Board({
           {plain ? (
             <div className="bc-plain">
               {(collection || items.length > 0) && <h1 className="bc-name">{collection ? secLabel(collection) : title}</h1>}
-          {!collection && (items.length > 0 || style.sections.length > 0 || plan.pieces.length > 0) && !arranging && (
+          {!collection && (items.length > 0 || style.sections.length > 0 || plan.pieces.length > 0 || album.length > 0) && !arranging && (
             <section>
               <div className="row between" style={{ flexWrap: "nowrap" }}>
                 <h2 className="bh2">Sections</h2>
@@ -887,7 +928,7 @@ export default function Board({
             </section>
           )}
 
-          {starter && !board && items.length < 3 && starter}
+          {starter && !board && !collection && items.length < 3 && starter}
 
           {board && items.length === 0 && scopedCards.length === 0 && (
             <div className="bempty">
@@ -899,7 +940,7 @@ export default function Board({
               </div>
             </div>
           )}
-          {!board && items.length === 0 && !starter && (
+          {!board && !collection && items.length === 0 && !starter && (
             <div className="bempty">
               <h2>Start your board</h2>
               <p>Save anything that sparks something. A class, a trip, a place to eat, a goal. Your board fills up as you go, and it's only ever yours.</p>
@@ -913,11 +954,12 @@ export default function Board({
 
           {collection && collection !== REELS_KEY && pieces.length === 0 && state === "all" && (
             <div className="bempty">
-              <h2>Nothing in {secLabel(collection)} yet</h2>
-              <p>Move things in from your board, or find new ideas to save straight into it.</p>
+              <h2>{isAlbum ? `Fill ${secLabel(collection)} with your photos` : `Nothing in ${secLabel(collection)} yet`}</h2>
+              <p>{isAlbum ? "Add as many as you like at once. Only you can see them." : "Move things in from your board, or find new ideas to save straight into it."}</p>
               <div className="row" style={{ justifyContent: "center" }}>
-                {items.length > 0 && <button className="btn primary" onClick={() => setFilling(true)}>Add from my board</button>}
-                <Link href={SECTION_PRESETS.find((x) => x.key === collection)?.hub ?? "/discover"} className="btn">Find ideas</Link>
+                {albumOn && <button className={`btn ${isAlbum ? "primary" : ""}`} onClick={() => setAddPhotos(collection)}>Add photos</button>}
+                {items.length > 0 && <button className={`btn ${isAlbum ? "" : "primary"}`} onClick={() => setFilling(true)}>Add from my board</button>}
+                {!isAlbum && <Link href={SECTION_PRESETS.find((x) => x.key === collection)?.hub ?? "/discover"} className="btn">Find ideas</Link>}
               </div>
             </div>
           )}
@@ -933,7 +975,7 @@ export default function Board({
             <Canvas key={`${collection ?? ""}|${view.layout}|${arranging && looksLayout}`} handle={canvas} locked={arranging} spot={`${board?.id ?? ""}|${collection ?? ""}`} arrival={arranging ? null : arrival} onArrived={() => setArrival(null)}
               onLeave={arranging || (!collection && !board) ? undefined : stepBack}
               onDeep={arranging ? undefined : (id, el) => { const i = folders.find((x) => (x.section!.key || x.id) === id); if (i) { tapped.current = el; openPiece(i); } }} name={collection ? secLabel(collection) : title}
-              layout={arranging && looksLayout ? "grid" : view.layout} pieces={collageLayout ? pieces.length - planTiles.length + 7 * (planTiles.filter((i) => i.piece!.of.kind === "flow").length + Math.ceil(planTiles.filter((i) => i.piece!.of.kind !== "flow").length / 4)) : pieces.length} squares={squares} blocks={onlyFolders && view.layout === "collage" ? folders.length + (folders.length % 2) : undefined}>
+              layout={arranging && looksLayout ? "grid" : view.layout} pieces={collageLayout ? intoSpreads(pieces).length * 7 : pieces.length} squares={squares} blocks={onlyFolders && view.layout === "collage" ? folders.length + (folders.length % 2) : undefined}>
               {titled ? <header className="bc-title"><h1>{collection ? secLabel(collection) : title}</h1>{!collection && <p>{tagline}</p>}</header> : <h1 className="sr-only">{collection ? secLabel(collection) : title}</h1>}
               {body}
             </Canvas>
@@ -974,10 +1016,12 @@ export default function Board({
               </>
             )}
             <div className="ps-kinds">
+              {albumOn && <button onClick={() => { setSheet(null); setAddPhotos(collection ?? ""); }}><span><Icon name="image" size={18} /></span><b>My photos</b><small>Add a batch at once, private to you</small></button>}
+              {albumOn && (!collection || pathOf(collection).length < MAX_SECTION_DEPTH) && <button onClick={() => { setSheet(null); openNewSection(undefined, !!collection); }}><span><Icon name="stack" size={18} /></span><b>A photo album</b><small>Memories, a trip, progress photos</small></button>}
               {(!collection || pathOf(collection).length < MAX_SECTION_DEPTH) && <button onClick={() => { setSheet(null); openNewSection(undefined, !!collection); }}><span><Icon name="board" size={18} /></span><b>A board inside this one</b><small>{collection ? "Its own photo, opens its own board" : "Career, Travel, Gym or your own, behind one photo"}</small></button>}
               {(board || collection) && <button onClick={() => { setSheet(null); setFilling(true); }}><span><Icon name="bookmark" size={18} /></span><b>Something I saved</b><small>Bring in saves from your {collection ? "board" : "personal board"}</small></button>}
               {!board && <button onClick={() => { setSheet(null); setDraft((d) => ({ ...d, theme: collection ? secLabel(collection) : d.theme })); setAdding(true); }}><span><Icon name="spark" size={18} /></span><b>My own idea</b><small>A goal, a dream trip, anything</small></button>}
-              <button onClick={() => { setSheet(null); setComposing("new"); }}><span><Icon name="image" size={18} /></span><b>Words, photo or shape</b><small>A quote, your picture, a sticker</small></button>
+              <button onClick={() => { setSheet(null); setComposing("new"); }}><span><Icon name="image" size={18} /></span><b>Words, photo or shape</b><small>A quote, a cut-out, a sticker</small></button>
               <Link href={(collection && SECTION_PRESETS.find((x) => x.key === collection)?.hub) || "/discover"}><span><Icon name="search" size={18} /></span><b>Find something new</b><small>Ideas and places near you</small></Link>
             </div>
           </div>
@@ -1000,6 +1044,19 @@ export default function Board({
           makeBoard={async (n) => (await call<{ id: string }>("/api/boards", { name: n })).id}
         />
       )}
+
+      {/* ---------- your own photos ---------- */}
+      {addPhotos !== null && (
+        <AddPhotos section={addPhotos} name={addPhotos ? secLabel(addPhotos) : board ? board.name : "your board"} boardId={current} together={together}
+          onAdded={(p) => { setAlbum((xs) => sortPhotos([p, ...xs])); setState("all"); setTools(false); }} onClose={() => setAddPhotos(null)} />
+      )}
+      {seen && (
+        <PhotoView photo={seen} all={album.filter((p) => p.section === seen.section)} together={together}
+          places={[{ key: "", name: board ? board.name : "The board itself" }, ...sections.map(([k]) => ({ key: k, name: pathLabel(k) }))]}
+          onGo={setOpenPhoto} onChange={(p) => setAlbum((xs) => sortPhotos(xs.map((x) => (x.id === p.id ? p : x))))}
+          onRemove={(id) => { setOpenPhoto(null); setAlbum((xs) => xs.filter((x) => x.id !== id)); }} onClose={() => setOpenPhoto(null)} />
+      )}
+      {comparing && pair && <CompareView photos={here.filter((p) => p.mine)} first={pair} onClose={() => setComparing(false)} />}
 
       {/* ---------- a plan piece, opened from the board ---------- */}
       {viewed && (
@@ -1070,24 +1127,25 @@ export default function Board({
         const own = k ? items.filter((x) => inside!.has(x.theme) && !x.addedBy) : [];
         const saves = k ? countIn(k).length : 0, boardsInside = inside ? inside.size - 1 : 0;
         const plans = k ? plan.pieces.filter((x) => x.mine && inside!.has(x.section)).length : 0;
+        const pics = k ? album.filter((x) => x.mine && inside!.has(x.section)).length : 0;
         const up = k && secConf(k)?.parent ? secLabel(secConf(k)!.parent!) : board ? board.name : "your Life Board";
         const name = k ? secLabel(k) : board?.name ?? "";
         const some = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-        const also = [own.length && some(own.length, "save"), plans && some(plans, "plan item"), boardsInside && `${some(boardsInside, "board")} inside it`].filter(Boolean).join(", ");
+        const also = [own.length && some(own.length, "save"), pics && some(pics, "photo"), plans && some(plans, "plan item"), boardsInside && `${some(boardsInside, "board")} inside it`].filter(Boolean).join(", ");
         return (
           <div className="modal-back" onClick={() => !busyDelete && setDeleting(null)}>
             <div className="modal stack" role="alertdialog" aria-modal="true" aria-label={`Delete ${name}`} onClick={(e) => e.stopPropagation()}>
               <h2 style={{ margin: 0 }}>Delete {name}?</h2>
               {k ? (
-                <p className="muted" style={{ margin: 0 }}>{saves || plans || boardsInside ? `What you saved and planned in it can stay. It moves to ${up}${boardsInside ? ", and so do the boards inside" : ""}.` : "There's nothing saved in it."}</p>
+                <p className="muted" style={{ margin: 0 }}>{saves || plans || pics || boardsInside ? `What you saved and planned in it can stay. It moves to ${up}${boardsInside ? ", and so do the boards inside" : ""}.` : "There's nothing saved in it."}</p>
               ) : (
                 <p className="muted" style={{ margin: 0 }}>Your saves and plans stay on your Life Board. The look, and any words and photos you added only here, are gone for good.{(board?.editors?.length ?? 0) > 0 ? ` ${some(board!.editors!.length, "friend")} will lose it too.` : ""}</p>
               )}
               {deleteError && <p className="error small">{deleteError}</p>}
-              <button className="btn primary block" disabled={busyDelete} onClick={() => (k ? deleteSection(k, false) : deleteThisBoard())}>{busyDelete ? "Deleting..." : k && (saves || plans || boardsInside) ? "Delete board, keep what's in it" : "Delete board"}</button>
+              <button className="btn primary block" disabled={busyDelete} onClick={() => (k ? deleteSection(k, false) : deleteThisBoard())}>{busyDelete ? "Deleting..." : k && (saves || plans || pics || boardsInside) ? "Delete board, keep what's in it" : "Delete board"}</button>
               {/* Only on your own Life Board: elsewhere the saves belong to it, so they're never deleted from another board. */}
               {k && !board && also && <button className="btn block bdel" disabled={busyDelete} onClick={() => deleteSection(k, true)}>Delete everything in it too ({also})</button>}
-              {k && !board && own.length > 0 && <p className="muted small center" style={{ margin: 0 }}>Deleting everything can't be undone. It also comes off any other board you put it on. Your Journey stays.</p>}
+              {k && !board && own.length + pics > 0 && <p className="muted small center" style={{ margin: 0 }}>Deleting everything can't be undone. {own.length > 0 && "It also comes off any other board you put it on. "}Your Journey stays.</p>}
               <button className="btn block" disabled={busyDelete} onClick={() => setDeleting(null)}>Cancel</button>
             </div>
           </div>
@@ -1380,18 +1438,29 @@ export default function Board({
               <button className="icon-btn" aria-label="Close" onClick={() => setSectionModal(null)}><Icon name="x" size={18} /></button>
             </div>
             <p className="muted small" style={{ margin: 0 }}>{newSec.parent ? "A folder inside this section, with its own look. Its saves also show in the section it sits in." : "Give a part of your life its own board. Ready-made sections fill up with what you've already saved there."}</p>
+            {albumOn && <b className="ps-head">Photo albums</b>}
+            {albumOn && (
+              <div className="sec-presets">
+                {ALBUMS.filter((x) => !style.sections.some((y) => y.key === x.key)).map((x) => (
+                  <button key={x.key} className={`sec-preset ${newSec.key === x.key ? "on" : ""}`} aria-pressed={newSec.key === x.key} onClick={() => setNewSec({ ...newSec, key: x.key, name: x.name, layout: x.layout })}>
+                    <b>{x.name}</b><span>{x.hint}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+            {albumOn && !newSec.parent && <b className="ps-head">Parts of your life</b>}
             <div className="sec-presets" hidden={!!newSec.parent}>
               {SECTION_PRESETS.filter((x) => !style.sections.some((y) => y.key === x.key)).map((x) => {
                 const n = items.filter((i) => i.theme === x.key).length;
                 return (
-                  <button key={x.key} className={`sec-preset ${newSec.key === x.key ? "on" : ""}`} onClick={() => setNewSec({ ...newSec, key: x.key, name: x.name })}>
+                  <button key={x.key} className={`sec-preset ${newSec.key === x.key ? "on" : ""}`} onClick={() => setNewSec({ ...newSec, key: x.key, name: x.name, layout: ALBUMS.some((a) => a.key === newSec.key) ? null : newSec.layout })}>
                     <b>{x.name}</b><span>{n ? `${n} already saved` : "Start fresh"}</span>
                   </button>
                 );
               })}
             </div>
             <div className="field"><label>{newSec.parent ? "Name" : "Or name your own"}</label>
-              <input value={newSec.name} maxLength={40} placeholder="e.g. Summer 2027, Date ideas, Get strong" onChange={(e) => setNewSec({ ...newSec, name: e.target.value, key: SECTION_PRESETS.find((x) => x.name === e.target.value)?.key ?? "" })} />
+              <input value={newSec.name} maxLength={40} placeholder="e.g. Summer 2027, Date ideas, Get strong" onChange={(e) => setNewSec({ ...newSec, name: e.target.value, key: [...SECTION_PRESETS, ...ALBUMS].find((x) => x.name === e.target.value)?.key ?? "" })} />
             </div>
             <div className="field">
               <label>Its look</label>

@@ -39,7 +39,10 @@ export const minZoom = (board: Size, screen: Size, room: Room) => Math.min(1, fi
 /** Where the board opens: filling the screen, never so small it can't be read or so big it blurs. */
 export function openView(board: Size, screen: Size, room: Room): View {
   const fill = Math.max((screen.w - room.left - room.right) / Math.max(1, board.w), (screen.h - room.top) / Math.max(1, board.h));
-  const s = Math.min(1.6, Math.max(0.62, fill));
+  // When fitting the width already fills most of the height, nothing is cut off at the side for the sake of a small gap.
+  const across = (screen.w - room.left - room.right) / Math.max(1, board.w);
+  const nearly = board.h * across >= (screen.h - room.top) * 0.7;
+  const s = Math.min(1.6, Math.max(0.62, nearly ? across : fill));
   // From the top left, so its name can be read and the rest is there to find by dragging.
   return keepInside({ x: room.left, y: room.top, s }, board, screen, room);
 }

@@ -122,6 +122,63 @@ export async function removeObject(p: string) {
   }
 }
 
+/**
+ * Photos only their owner may see (board albums) live apart from everything else: online in a
+ * bucket with no public addresses, locally in a folder /api/media never serves. The app reads them
+ * itself and hands them over after checking who is asking.
+ */
+export const PRIVATE_BUCKET = "private";
+const privateFile = (p: string) => path.join(localUploadDir(), "private", p);
+
+export async function putPrivate(p: string, data: Uint8Array): Promise<void> {
+  const mode = storageMode();
+  if (mode === "off") throw new AppError(503, "Uploads aren't switched on yet.");
+  if (mode === "local") {
+    await fs.mkdir(path.dirname(privateFile(p)), { recursive: true });
+    return fs.writeFile(privateFile(p), data);
+  }
+  const { base, key } = supabase();
+  const res = await fetch(`${base}/storage/v1/object/${PRIVATE_BUCKET}/${p}`, { method: "POST", headers: { apikey: key, authorization: `Bearer ${key}`, "content-type": "image/jpeg" }, body: Buffer.from(data) });
+  if (!res.ok) {
+    console.error("private upload failed", res.status);
+    throw new AppError(502, "Couldn't save that photo. Try again in a minute.");
+  }
+}
+
+export async function getPrivate(p: string): Promise<Uint8Array | null> {
+  const mode = storageMode();
+  if (mode === "off") return null;
+  if (mode === "local") return fs.readFile(privateFile(p)).catch(() => null);
+  const { base, key } = supabase();
+  const res = await fetch(`${base}/storage/v1/object/${PRIVATE_BUCKET}/${p}`, { headers: { apikey: key, authorization: `Bearer ${key}` } }).catch(() => null);
+  return res?.ok ? new Uint8Array(await res.arrayBuffer()) : null;
+}
+
+/** True when they're gone, so the caller can keep its record of any that aren't. */
+export async function removePrivate(paths: string[]): Promise<boolean> {
+  const mode = storageMode();
+  if (!paths.length || mode === "off") return true;
+  try {
+    if (mode === "local") {
+      for (const p of paths) await fs.rm(privateFile(p), { force: true });
+      return true;
+    }
+    const { base, key } = supabase();
+    for (let i = 0; i < paths.length; i += 200) {
+      const res = await fetch(`${base}/storage/v1/object/${PRIVATE_BUCKET}`, {
+        method: "DELETE",
+        headers: { apikey: key, authorization: `Bearer ${key}`, "content-type": "application/json" },
+        body: JSON.stringify({ prefixes: paths.slice(i, i + 200) }),
+      });
+      if (!res.ok) throw new Error(String(res.status));
+    }
+    return true;
+  } catch (e) {
+    console.error("private remove failed", e);
+    return false;
+  }
+}
+
 /** Delete everything a person ever uploaded (used when an account is deleted). */
 export async function removeUserFiles(userId: string) {
   const id = userId.replace(/[^a-z0-9_]/gi, "");
