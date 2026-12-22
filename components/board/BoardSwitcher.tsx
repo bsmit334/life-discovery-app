@@ -12,6 +12,7 @@ const IDEAS = ["2027 vision board", "Summer plans", "Date ideas", "With friends"
 export default function BoardSwitcher({ boards, current }: { boards: { id: string; name: string; visibility: Vis }[]; current: string | null }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const start = (v: Vis) => { setVis(v); setOpen(true); };
   const [name, setName] = useState("");
   const [vis, setVis] = useState<Vis>("private");
   const [busy, setBusy] = useState(false);
@@ -32,6 +33,18 @@ export default function BoardSwitcher({ boards, current }: { boards: { id: strin
   }
   return (
     <>
+      {boards.length === 0 && !current && (
+        <div className="bshare-promo">
+          <div>
+            <b>Make a board to share</b>
+            <span>Your personal board stays private. Make another board, like "Summer plans" or "Date ideas", for friends or everyone to see on your profile.</span>
+          </div>
+          <div className="row" style={{ flexWrap: "nowrap" }}>
+            <button className="btn primary" onClick={() => start("friends")}><Icon name="people" size={16} /> Shared board</button>
+            <button className="btn" onClick={() => start("private")}>Private board</button>
+          </div>
+        </div>
+      )}
       <nav className="bswitch" aria-label="Your boards">
         <Link href="/board" className={`bswitch-chip ${!current ? "on" : ""}`} aria-current={!current ? "page" : undefined}><Icon name="lock" size={12} /> Personal</Link>
         {boards.map((b) => (
@@ -39,7 +52,7 @@ export default function BoardSwitcher({ boards, current }: { boards: { id: strin
             <Icon name={b.visibility === "private" ? "lock" : "people"} size={12} /> {b.name}
           </Link>
         ))}
-        <button className="bswitch-chip add" onClick={() => setOpen(true)}><Icon name="plus" size={12} /> New board</button>
+        <button className="bswitch-chip add" onClick={() => setOpen(true)}><Icon name="plus" size={12} /> New board (private or shared)</button>
       </nav>
       {open && (
         <div className="modal-back" onClick={() => setOpen(false)}>

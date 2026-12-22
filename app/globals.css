@@ -1855,3 +1855,8 @@ h3 { font-size: 15px; }
 .shared-lboard-head { padding: 4px 4px 12px; }
 .shared-lboard-head h2 { margin: 0; font-family: var(--b-font, inherit); font-size: 24px; }
 .shared-lboard-head p { margin: 4px 0 0; color: var(--b-sub); font-size: 14px; }
+.bshare-promo { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 16px; margin: 4px 0 10px; border-radius: 18px; background: #eef4dc; border: 1px solid #d9e6c0; }
+.bshare-promo > div:first-child { display: flex; flex-direction: column; gap: 3px; flex: 1 1 260px; min-width: 0; }
+.bshare-promo b { font-size: 15px; color: #164a3a; }
+.bshare-promo span { font-size: 13px; color: var(--ink-2); line-height: 1.4; }
+button.bhero-lock { border: 0; font: inherit; font-size: 12px; font-weight: 600; color: inherit; cursor: pointer; }

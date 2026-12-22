@@ -402,10 +402,16 @@ export default function Board({
           <span className="bhero-shade" />
         </div>
         <div className="bhero-body">
-          <span className="bhero-lock">
-            <Icon name={(board ? board.visibility : personalVisibility) === "private" ? "lock" : "people"} size={12} />{" "}
-            {board ? VIS_LABEL[board.visibility] : personalVisibility === "private" ? "Private to you" : personalVisibility === "friends" ? "Friends can see this" : "Anyone on Lively can see this"}
-          </span>
+          {board ? (
+            <button className="bhero-lock" onClick={() => setCustomizing(true)} aria-label={`${VIS_LABEL[board.visibility]}. Change who can see this board`}>
+              <Icon name={board.visibility === "private" ? "lock" : "people"} size={12} /> {VIS_LABEL[board.visibility]} · Change
+            </button>
+          ) : (
+            <span className="bhero-lock">
+              <Icon name={personalVisibility === "private" ? "lock" : "people"} size={12} />{" "}
+              {personalVisibility === "private" ? "Private to you" : personalVisibility === "friends" ? "Friends can see this" : "Anyone on Lively can see this"}
+            </span>
+          )}
           {collection && <button className="bhero-back" onClick={() => { setCollection(null); setArranging(false); }}><Icon name="back" size={14} /> {title}</button>}
           <h1>{collection ? secLabel(collection) : title}</h1>
           <p>{collection ? (collection === REELS_KEY ? "Everything you saved from Reels and posts." : "One part of your life, on its own board.") : tagline}</p>
