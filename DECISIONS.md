@@ -378,6 +378,17 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 - **You can share your own posts, and creators' and businesses', to a story.** Not someone's personal photos.
 - **Left out:** music (needs a licence), face filters, GIFs (needs an outside service) and live video.
 
+## 37. Filters inside each map section (Dec 22, 2026, Brenden's request)
+- **The map looks the same until you open a section.** Then a second row shows the kinds of places in it, and "Search and filter" opens
+  a panel with search, cuisine or activity style, area, distance, free, hide chains and has a website.
+- **A filter is only offered when places have it**, with the number it would leave. Lists are in lib/mapFilters.ts; tests fail if a section has
+  more than one place in ten with no type. New kinds of places need adding there.
+- **Two picks in one group mean either; picks in different groups must all fit.**
+- **Areas**: places whose data names no neighbourhood take the nearest one's, within 1.5 km (lib/mapKinds.ts).
+- **Left out on purpose:** price (we only guess it from the type of place), ratings, and "open now" (about one in five London food places
+  has hours, and none in Toronto). Dietary options say "where listed" because most places don't record them.
+- Filters stay in the page's address, so Back and shared links keep them. Location never leaves the browser.
+
 ## 36. Plan pieces sit on the board (Dec 22, 2026, Brenden's request)
 - **Flow charts, bookings, links, lists, budgets, goals and notes are tiles on the board**, in every layout, and each has its own button
   under Customize, Add. Tapping one opens the full version. "Show this on the board" takes one off without deleting it (`style.off`, ids only).
