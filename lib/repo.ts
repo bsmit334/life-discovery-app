@@ -1,5 +1,6 @@
 // Row <-> object mapping. Column names are snake_case in SQL, camelCase in TS.
 import type { Tx, Row } from "./db";
+import { publicStyle } from "./profileStyle";
 import type { Activity, BoardItem, Business, Feedback, Post, Preferences, Profile, Reflection, Report, User } from "./types";
 
 const iso = (v: unknown) => (v instanceof Date ? v.toISOString() : v ? new Date(String(v)).toISOString() : "");
@@ -11,6 +12,7 @@ export const toProfile = (r: Row): Profile => ({
   id: r.id, username: r.username ?? "", name: r.name, bio: r.bio ?? "", avatarUrl: opt(r.avatar_url), website: opt(r.website),
   accountType: r.account_type === "business" || r.account_type === "creator" ? r.account_type : "person", isDemo: !!r.is_demo,
   links: Array.isArray(r.links) && r.links.length ? r.links : undefined,
+  ...publicStyle(r.profile_style),
 });
 export const toPost = (r: Row): Post => ({
   id: r.id, userId: r.user_id, mediaKind: r.media_kind, mediaUrl: r.media_url, storagePath: opt(r.storage_path), caption: r.caption,
