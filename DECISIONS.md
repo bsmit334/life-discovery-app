@@ -248,3 +248,14 @@ Brenden wants Instagram-style comments that are monitored, and only real people 
 - **Hints, not penalties.** Words like "clips daily" only flag an account or post for a person to judge.
 - **Limits:** 10 posts a day, 3 refused attempts in a week pauses commenting for a day, refused text is deleted after 90 days.
 - **Not covered:** photos and videos aren't scanned (that needs a paid service), and direct messages rely on reports and blocking.
+
+## 30. Official accounts on locations (Dec 22, 2026, Brenden's request)
+A business can claim its location. Once approved, its account and posts show there, and its profile links back.
+- **Proof uses details Lively already had, never ones the claimant typed.** A code on the listing's own website, a code sent to an
+  email at that website's domain (needs an email provider), or a call to the business's public number. All free.
+- **An admin still approves every claim.** Approving without a passed check needs a note on how it was confirmed.
+- **Nothing counts when the claimant wrote the listing**, since its website and phone are theirs to choose. The admin sees a warning
+  when another member added it, and when several locations share one website.
+- **No ID or licence uploads.** They're easy to fake, and storing them is a privacy risk.
+- **It can be undone.** An admin can remove an official account, and a business can step down. Its deals come down with it.
+- Adding a place as a member no longer lets you post deals on it as the business.

@@ -28,10 +28,12 @@ import { goingFor, nightOptions } from "@/lib/going";
 import RatingSection from "@/components/RatingSection";
 import { RatingBadge } from "@/components/Stars";
 import { addedBy, isMemberItem, ratingsFor } from "@/lib/community";
-import { liveDeals, listingManaged } from "@/lib/business";
+import { liveDeals, officialAccount } from "@/lib/business";
+import { hasPublicPage } from "@/lib/creators";
+import OfficialAccount from "@/components/OfficialAccount";
 import { pageViewer } from "@/lib/session";
 import { allPublished, getActivity, getFeed, listBoard, recordView } from "@/lib/services";
-import { postsForActivity, relatedPosts } from "@/lib/social";
+import { postsForActivity, profilePosts, relatedPosts } from "@/lib/social";
 import { guideFor } from "@/lib/guides";
 import { placesFor } from "@/lib/related";
 import { mapsSearch } from "@/lib/eateries";
@@ -102,10 +104,15 @@ export default async function Page({ params, searchParams }: Props) {
   else if (a.website && !a.media.site && !isMemberItem(a.id)) after(() => ensureSitePhoto(a).catch(() => {}));
   // "I'm going" fits somewhere you can turn up on a night: real places, bars and nights out.
   const goable = a.status === "published" && (!!a.address || !!a.placeKind || a.category === "nightlife");
-  const [feed, board, posts, related, all, deals, managed, ratings, adder, going] = await Promise.all([
+  const [feed, board, posts, related, all, deals, claimedBy, ratings, adder, going] = await Promise.all([
     getFeed(viewer, city), u ? listBoard(u.id) : Promise.resolve([]), postsForActivity(a.id, viewer), relatedPosts(a, viewer, 12, city), allPublished(city),
-    liveDeals(a.id), a.address ? listingManaged(a.id) : true, ratingsFor(a.id, u?.id), addedBy(a), goable ? goingFor(a.id, viewer) : Promise.resolve(null),
+    liveDeals(a.id), officialAccount(a.id, viewer), ratingsFor(a.id, u?.id), addedBy(a), goable ? goingFor(a.id, viewer) : Promise.resolve(null),
   ]);
+  // The business's own account, once its claim is approved: everything it posts shows here, posts about this place first.
+  const official = claimedBy && (u || hasPublicPage(claimedBy)) ? claimedBy : null;
+  const theirs = official ? (await profilePosts(official.username, viewer)).filter((p) => p.status === "published") : [];
+  const officialPosts = [...theirs.filter((p) => p.activityId === a.id), ...theirs.filter((p) => p.activityId !== a.id)].slice(0, 18);
+  const memberPosts = posts.filter((p) => p.userId !== official?.id);
   const rec = feed.find((r) => r.activity.id === a.id);
   const item = board.find((b) => b.activityId === a.id);
   const guide = guideFor(a.id);
@@ -119,12 +126,12 @@ export default async function Page({ params, searchParams }: Props) {
   const close = sameCat.filter((r) => r.activity.tags.some((t) => specific.includes(t)));
   const more = [...close, ...sameCat.filter((r) => !close.includes(r))].slice(0, 15);
   const idea = ideaExtras(a.id) ?? demoExtras(a.id, CITIES[city].name as "London" | "Toronto");
-  const shownRelated = related.filter((p) => !posts.some((q) => q.id === p.id));
+  const shownRelated = related.filter((p) => p.userId !== official?.id && !posts.some((q) => q.id === p.id));
   // Everything related, up top, so nobody has to scroll to find it.
   // Only accounts that posted about it or about the same kind of thing (not every "movement" post).
   const byId = new Map(all.map((x) => [x.id, x]));
   const relevant = shownRelated.filter((p) => { const o = p.activityId ? byId.get(p.activityId) : undefined; return !!o && o.category === a.category && o.tags.some((t) => specific.includes(t)); });
-  const accounts = [...new Map([...posts, ...relevant].map((p) => [p.author.username, p.author])).values()].slice(0, 10);
+  const accounts = [...new Map([...memberPosts, ...relevant].map((p) => [p.author.username, p.author])).values()].slice(0, 10);
   const links = localLinks(a.id, [
     ...(g?.links ?? []).map((l) => ({ label: l.label, url: l.url })),
     ...(!g && a.bookingUrl && !a.address ? [{ label: "Booking & details", url: a.bookingUrl }] : []),
@@ -132,7 +139,7 @@ export default async function Page({ params, searchParams }: Props) {
   ], city).slice(0, 6);
   const jumps = [
     a.status === "published" && { id: "ratings", label: ratings.count ? `Ratings (${ratings.count})` : "Rate it" },
-    (posts.length > 0 || relevant.length > 0) && { id: "videos", label: "Videos & posts" },
+    (officialPosts.length > 0 || memberPosts.length > 0 || relevant.length > 0) && { id: "videos", label: "Videos & posts" },
     places && { id: "places", label: places.heading.startsWith("Can't") ? "Day trips" : "Places" },
     g && { id: "guide", label: g.kind === "recipe" ? "Recipe" : "Guide" },
     !g && a.howToBegin.length > 0 && { id: "begin", label: "How to begin" },
@@ -162,6 +169,7 @@ export default async function Page({ params, searchParams }: Props) {
                 {adder && <span className="muted small">Added by <Link href={`/u/${adder.username}`} className="linkish">{adder.username}</Link></span>}
               </div>
             )}
+            {official && <OfficialAccount p={official} posts={theirs.length} />}
             <p className="closeup-summary">{a.summary}</p>
             {a.status === "published" && <ActionBar activityId={a.id} onBoard={!!item} guest={!u} title={a.title} />}
             <RefCapture source={`activity:${a.id}`} />
@@ -261,7 +269,7 @@ export default async function Page({ params, searchParams }: Props) {
             {u && a.status === "published" && <Together activityId={a.id} title={a.title} extra={<ShareButton kind="activity" id={a.id} title={a.title} text={`${a.title}. Want to try it with me?`} label="Share link" />} />}
             {a.status === "published" && <MinorActions activityId={a.id} />}
             {a.isDemo && <p className="muted small" style={{ margin: 0 }}>An idea to try anywhere: prices and times are typical, not for one place. Photo via Unsplash.</p>}
-            {a.address && !managed && <Link href={`/business?claim=${a.id}`} className="claim-link">Is this your business? Claim this listing</Link>}
+            {a.address && !claimedBy && <Link href={`/business?claim=${a.id}`} className="claim-link">Is this your business? Claim this location</Link>}
             {a.permission === "listing" && <p className="muted small" style={{ margin: 0 }}>{a.media.site ? (a.media.site.url.includes("wikimedia.org") ? `Photo: ${a.media.site.label} (free licence).` : `Photo from ${a.media.site.label}, shown with credit. Businesses can ask us to remove it.`) : a.media.mapTile ? "Map of the spot until we have a real photo." : "Illustrative photo via Unsplash."} Location © OpenStreetMap contributors.</p>}
             {g && <p className="muted small" style={{ margin: 0 }}>{g.photoNote ?? "Photo via Unsplash."} Check official sites for current prices and rules.</p>}
           </div>
@@ -275,12 +283,19 @@ export default async function Page({ params, searchParams }: Props) {
 
         {a.status === "published" && <RatingSection activityId={a.id} initial={ratings} signedIn={!!u} isPlace={!!a.address} />}
 
-        {(posts.length > 0 || relevant.length > 0) && (
+        {(officialPosts.length > 0 || memberPosts.length > 0 || relevant.length > 0) && (
           <section className="detail-section" id="videos">
-            {posts.length > 0 && (
+            {official && officialPosts.length > 0 && (
               <>
-                <h2 className="section-title">Posts from here</h2>
-                <div className="post-strip">{posts.map((p) => <PostTile key={p.id} p={p} />)}</div>
+                <h2 className="section-title">From @{official.username}</h2>
+                <div className="post-strip">{officialPosts.map((p) => <PostTile key={p.id} p={p} />)}</div>
+                {theirs.length > officialPosts.length && <p><Link href={`/u/${official.username}`} className="linkish small">See all {theirs.length} posts</Link></p>}
+              </>
+            )}
+            {memberPosts.length > 0 && (
+              <>
+                <h2 className="section-title">{official ? "Posts from visitors" : "Posts from here"}</h2>
+                <div className="post-strip">{memberPosts.map((p) => <PostTile key={p.id} p={p} />)}</div>
               </>
             )}
             {relevant.length > 0 && (
