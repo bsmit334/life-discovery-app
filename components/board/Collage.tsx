@@ -4,7 +4,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import type { BoardCard, OverlapLevel, ShapeId } from "@/lib/boardTheme";
 import { CardFace, type Piece } from "./Looks";
-import { TileMedia, photoOf, type Item } from "./media";
+import { TileMedia, daysUntil, photoOf, type Item } from "./media";
 
 type Label = "cut" | "ransom" | "strip";
 type Tape = "top" | "tl" | "tr";
@@ -99,10 +99,10 @@ const BURST = (() => {
 })();
 
 /** The words of a title as cut-out letters from different magazines. */
-function Ransom({ text }: { text: string }) {
+function Ransom({ text, style }: { text: string; style: CSSProperties }) {
   const words = text.split(/\s+/).filter(Boolean).slice(0, 6);
   return (
-    <span className="cl-ransom">
+    <span className="cl-ransom" style={style}>
       {words.map((w, k) => <span key={k} className={`rw rw-${k % 4}`}>{w}</span>)}
     </span>
   );
@@ -132,76 +132,201 @@ interface Props {
   year: string;
 }
 
+type Rect = { x: number; y: number; w: number; h: number };
+type Corner = "bl" | "tl" | "br" | "tr";
+const hit = (a: Rect, b: Rect, pad = 0) => a.x < b.x + b.w + pad && b.x < a.x + a.w + pad && a.y < b.y + b.h + pad && b.y < a.y + a.h + pad;
+/** A box of size w x h in a corner of r, inset a little (sizes in spread units: about 4px each). */
+function inCorner(r: Rect, c: Corner, w: number, h: number, inset: [number, number] = [2.4, 2.4]): Rect {
+  return { x: c[1] === "l" ? r.x + inset[0] : r.x + r.w - inset[0] - w, y: c[0] === "t" ? r.y + inset[1] : r.y + r.h - inset[1] - h, w, h };
+}
+/** How far in from a corner text sits, so it stays on the photo in round shapes. */
+function insetFor(shape: ShapeId, c: Corner, r: Rect): [number, number] {
+  const round = shape === "circle" || shape === "burst" || shape === "blob" || (shape === "arch" && c[0] === "t");
+  if (round) return [r.w * 0.17, r.h * 0.17];
+  if (shape === "pill") return r.w > r.h ? [r.h * 0.35, 2.4] : [2.4, r.w * 0.35];
+  if (shape === "polaroid" || shape === "torn" || shape === "stamp") return [4, 4];
+  return [2.4, 2.4];
+}
+/** CSS for a box placed by inCorner, as percentages of its piece. */
+function cornerStyle(r: Rect, c: Corner, inset: [number, number]): CSSProperties {
+  return { [c[1] === "l" ? "left" : "right"]: `${(inset[0] / r.w) * 100}%`, [c[0] === "t" ? "top" : "bottom"]: `${(inset[1] / r.h) * 100}%` };
+}
+/** How big a cut-out label will be, roughly, in spread units. */
+function labelBox(kind: Label, text: string, r: Rect): { w: number; h: number } {
+  const room = Math.max(10, r.w - 5);
+  if (kind === "strip") return { w: Math.min(room, 6 + text.length * 2), h: 6.5 };
+  if (kind === "ransom") {
+    const words = text.split(/\s+/).filter(Boolean).slice(0, 6);
+    let rows = 1, line = 0;
+    for (const wd of words) {
+      const ww = 3 + wd.length * 2.1;
+      if (line + ww > room && line > 0) { rows++; line = 0; }
+      line += ww + 1;
+    }
+    return { w: rows > 1 ? room : Math.min(room, line), h: rows * 6.5 + 1 };
+  }
+  const full = 5 + text.length * 2;
+  const lines = Math.min(2, Math.ceil(full / room));
+  return { w: Math.min(room, full), h: 2.5 + lines * 4.6 };
+}
+
+interface Placed {
+  piece: Piece;
+  slot: Slot;
+  rect: Rect;
+  shape: ShapeId;
+  rank: number;
+  label?: Label;
+  labelAt?: Corner;
+  badgeAt?: Corner | null;
+  labelInset?: [number, number];
+  badgeInset?: [number, number];
+  caption: boolean;
+}
+
 export function CollageLayout({ layout, pieces, photos, shapes, overlap, onOpen, onCard, badge, title, tagline, year }: Props) {
   const per = SPREADS[0].slots.length;
   const spreads: Piece[][] = [];
   for (let k = 0; k < pieces.length; k += per) spreads.push(pieces.slice(k, k + per));
   const spin = overlap === 0 ? 0.35 : overlap === 2 ? 1.7 : 1;
   const grow = overlap === 0 ? -0.09 : overlap === 2 ? 0.08 : 0;
+  // Room left for tilts, so text is clear of a neighbour even when both are rotated.
+  const pad = overlap === 0 ? 1.2 : overlap === 2 ? 3.2 : 2;
+  const noPhotoOf = (p: Piece) => p.kind === "item" && !photoOf(p.item, photos) && p.item.cover?.kind !== "video";
+  const isWords = (p: Piece) => (p.kind === "card" && p.card.kind !== "photo") || noPhotoOf(p);
   return (
     <div className={`cl-board cl-${layout} ov-${overlap}`}>
       {spreads.map((group, si) => {
         const sp = SPREADS[si % SPREADS.length];
-        const used = sp.slots.slice(0, group.length);
-        const bottom = Math.max(...used.map((s) => s.y + s.h), si === 0 && sp.title ? sp.title.y + 30 : 0) + 4;
+        const slots = sp.slots.slice(0, group.length);
+        const titleLines = sp.title ? Math.min(3, Math.max(1, Math.ceil((title.length * 3.6) / (sp.title.w - 8)))) : 0;
+        const titleRect: Rect | null = si === 0 && sp.title ? { x: sp.title.x, y: sp.title.y, w: sp.title.w, h: 14 + titleLines * 7.5 } : null;
+
+        // 1. Words (your cards, ideas with no photo) go where nothing else lands on them.
+        const assigned = new Array<Piece | null>(slots.length).fill(null);
+        const wordSlots: Slot[] = [];
+        const free = (k: number) => !assigned[k];
+        for (const p of group.filter(isWords)) {
+          const clear = (k: number) => free(k) && !(titleRect && hit(slots[k], titleRect)) && !wordSlots.some((w) => hit(w, slots[k]));
+          let k = slots.findIndex((_, n) => clear(n));
+          if (k < 0) k = slots.findIndex((_, n) => free(n) && !(titleRect && hit(slots[n], titleRect)));
+          if (k < 0) k = slots.findIndex((_, n) => free(n));
+          assigned[k] = p;
+          wordSlots.push(slots[k]);
+        }
+        for (const p of group.filter((x) => !isWords(x))) assigned[assigned.findIndex((x) => !x)] = p;
+
+        // 2. Size, shape and stacking: photos, then polaroids, then words, then the title on top.
+        const placed: Placed[] = slots.map((s, k) => {
+          const p = assigned[k]!;
+          const item = p.kind === "item" ? p.item : null;
+          const card = p.kind === "card" ? p.card : null;
+          const noPhoto = noPhotoOf(p);
+          let shape: ShapeId = (item && shapes[item.id]) || (RECUT[layout][s.shape] ?? s.shape);
+          if (card && card.kind !== "photo") shape = "rect";
+          if (noPhoto && shape !== "circle" && shape !== "burst" && shape !== "blob") shape = layout === "torn" ? "torn" : "round";
+          let { x, y, w, h } = s;
+          const dw = w * grow, dh = h * grow;
+          x -= dw / 2; y -= dh / 2; w += dw; h += dh;
+          if (SQUARE.includes(shape)) {
+            const side = Math.min(w, h);
+            x += (w - side) / 2; y += (h - side) / 2; w = h = side;
+          }
+          let label: Label | undefined = layout === "shapes" ? (s.label ? "strip" : undefined) : layout === "torn" && s.label ? "ransom" : s.label;
+          if (label === "ransom" && (item?.title.length ?? 0) > 30) label = "cut";
+          if (!item || noPhoto || shape === "polaroid") label = undefined;
+          const rank = isWords(p) ? 20 + s.z : shape === "polaroid" ? 10 + s.z : s.z;
+          return { piece: p, slot: s, rect: { x, y, w, h }, shape, rank, label, caption: !!item && !noPhoto && shape === "polaroid" };
+        });
+
+        // 3. Keep every piece of text clear: nothing on top of it, and no text on other text.
+        const texts: Rect[] = [];
+        const above = (me: Placed) => placed.filter((o) => o !== me && o.rank > me.rank).map((o) => o.rect);
+        const clearOf = (r: Rect, me: Placed) => !above(me).some((o) => hit(r, o, pad)) && !(titleRect && hit(r, titleRect, pad)) && !texts.some((t) => hit(r, t, 0.5));
+        // Fixed text first: your words, the title, polaroid captions.
+        if (titleRect) texts.push(titleRect);
+        for (const e of placed) if (isWords(e.piece)) texts.push(e.rect);
+        for (const e of [...placed].sort((a, b) => b.rank - a.rank)) {
+          if (!e.caption) continue;
+          const cap = { x: e.rect.x, y: e.rect.y + e.rect.h * 0.8, w: e.rect.w, h: e.rect.h * 0.2 };
+          if (clearOf(cap, e)) texts.push(cap);
+          else e.caption = false;
+        }
+        // Then labels and date badges, top pieces first, each in the first corner that's clear.
+        for (const e of [...placed].sort((a, b) => b.rank - a.rank)) {
+          const item = e.piece.kind === "item" ? e.piece.item : null;
+          if (!item) continue;
+          if (e.label) {
+            const box = labelBox(e.label, item.title, e.rect);
+            const order: Corner[] = e.label === "strip" ? ["tl", "bl", "tr", "br"] : ["bl", "tl", "br", "tr"];
+            const at = order.find((c) => clearOf(inCorner(e.rect, c, box.w, box.h, insetFor(e.shape, c, e.rect)), e));
+            if (at) {
+              e.labelAt = at;
+              e.labelInset = insetFor(e.shape, at, e.rect);
+              texts.push(inCorner(e.rect, at, box.w, box.h, e.labelInset));
+            } else e.label = undefined;
+          }
+          const tried = item.state === "tried" || item.state === "ongoing";
+          const dated = !tried && !!item.planDate && daysUntil(item.planDate) >= 0;
+          if (tried || dated) {
+            const [bw, bh] = tried ? [14, 14] : [25, 7.5];
+            const at = (["tr", "tl", "br", "bl"] as Corner[]).find((c) => clearOf(inCorner(e.rect, c, bw, bh, insetFor(e.shape, c, e.rect)), e));
+            e.badgeAt = at ?? null;
+            if (at) {
+              e.badgeInset = insetFor(e.shape, at, e.rect);
+              texts.push(inCorner(e.rect, at, bw, bh, e.badgeInset));
+            }
+          }
+        }
+        // A sticker only where it covers no text at all.
+        const sticker = sp.sticker && group.length >= 4
+          ? [sp.sticker, { x: 84, y: 2 }, { x: 1, y: 1 }].map((p) => ({ x: p.x, y: p.y, w: 15, h: 15 })).find((r) => !texts.some((t) => hit(r, t, 1)))
+          : undefined;
+
+        const bottom = Math.max(...placed.map((e) => e.rect.y + e.rect.h), titleRect ? titleRect.y + titleRect.h : 0) + 4;
+        const pos = (r: Rect) => ({ left: `${r.x}%`, top: `${(r.y / bottom) * 100}%`, width: `${r.w}%`, height: `${(r.h / bottom) * 100}%` });
         return (
           <div key={si} className="cl-spread" style={{ aspectRatio: `100 / ${bottom}` }}>
-            {group.map((p, k) => {
-              const s = used[k];
-              const item = p.kind === "item" ? p.item : null;
-              const card = p.kind === "card" ? p.card : null;
-              const noPhoto = item && !photoOf(item, photos) && item.cover?.kind !== "video";
-              let shape: ShapeId = (item && shapes[item.id]) || (RECUT[layout][s.shape] ?? s.shape);
-              if (card && card.kind !== "photo") shape = "rect";
-              if (noPhoto && shape !== "circle" && shape !== "burst" && shape !== "blob") shape = layout === "torn" ? "torn" : "round";
-              // Grow or shrink around the centre for more or less overlap.
-              let { x, y, w, h } = s;
-              const dw = w * grow, dh = h * grow;
-              x -= dw / 2; y -= dh / 2; w += dw; h += dh;
-              if (SQUARE.includes(shape)) {
-                const side = Math.min(w, h);
-                x += (w - side) / 2; y += (h - side) / 2; w = h = side;
-              }
-              const style = {
-                left: `${x}%`, top: `${(y / bottom) * 100}%`, width: `${w}%`, height: `${(h / bottom) * 100}%`,
-                zIndex: s.z, "--r": `${(s.r * spin).toFixed(2)}deg`,
-              } as CSSProperties;
-              const back = layout === "shapes" && !card ? BACKS[(si * 2 + k) % BACKS.length] : undefined;
-              let label = layout === "shapes" ? (s.label ? "strip" : undefined) : layout === "torn" && s.label ? "ransom" : s.label;
-              // Cut-out letters only for short titles; long ones get a plain cut label.
-              if (label === "ransom" && (item?.title.length ?? 0) > 30) label = "cut";
-              if (card) {
+            {placed.map((e, k) => {
+              const p = e.piece;
+              const style = { ...pos(e.rect), zIndex: e.rank, "--r": `${(e.slot.r * spin).toFixed(2)}deg` } as CSSProperties;
+              const tape = e.slot.tape && layout !== "shapes" ? <span className={`cl-tape t-${e.slot.tape}`} /> : null;
+              if (p.kind === "card") {
+                const card = p.card;
                 return (
                   <button key={p.id} className={`cl-slot cl-card ${card.kind === "photo" ? "" : "cl-words"}`} style={style} onClick={() => onCard(card)} aria-label={card.text || "Your photo"}>
-                    {card.kind === "photo" ? <Shape shape={shape} id={p.id}><CardFace card={card} /></Shape> : <CardFace card={card} />}
-                    {s.tape && <span className={`cl-tape t-${s.tape}`} />}
+                    {card.kind === "photo" ? <Shape shape={e.shape} id={p.id}><CardFace card={card} /></Shape> : <CardFace card={card} />}
+                    {tape}
                   </button>
                 );
               }
-              const i = item!;
+              const i = p.item;
+              const noPhoto = noPhotoOf(p);
+              const back = layout === "shapes" ? BACKS[(si * 2 + k) % BACKS.length] : undefined;
+              const b = e.badgeAt ? badge(i) : null;
               return (
-                <button key={p.id} className={`cl-slot s-${shape} ${noPhoto ? "cl-nophoto" : ""}`} style={style} onClick={() => onOpen(i)} aria-label={i.title}>
-                  <Shape shape={shape} id={p.id} back={back}>
-                    {noPhoto ? <span className="cl-wordtile"><b>{i.title}</b></span> : <TileMedia i={i} photos={photos} large={w * h > 2000} />}
-                    {shape === "polaroid" && <span className="cl-polcap" style={{ fontFamily: HAND }}>{i.title}</span>}
+                <button key={p.id} className={`cl-slot s-${e.shape} ${noPhoto ? "cl-nophoto" : ""}`} style={style} onClick={() => onOpen(i)} aria-label={i.title}>
+                  <Shape shape={e.shape} id={p.id} back={back}>
+                    {noPhoto ? <span className="cl-wordtile"><b>{i.title}</b></span> : <TileMedia i={i} photos={photos} large={e.rect.w * e.rect.h > 2000} />}
+                    {e.shape === "polaroid" && <span className="cl-polcap" style={{ fontFamily: HAND }}>{e.caption ? i.title : ""}</span>}
                   </Shape>
-                  {badge(i)}
-                  {!noPhoto && shape !== "polaroid" && label === "cut" && <span className={`cl-cut ${k % 2 ? "dark" : "light"}`}>{i.title}</span>}
-                  {!noPhoto && shape !== "polaroid" && label === "strip" && <span className="cl-strip">{i.title}</span>}
-                  {!noPhoto && shape !== "polaroid" && label === "ransom" && <Ransom text={i.title} />}
-                  {s.tape && layout !== "shapes" && <span className={`cl-tape t-${s.tape}`} />}
+                  {b && <span className="cl-badge" style={cornerStyle(e.rect, e.badgeAt!, e.badgeInset!)}>{b}</span>}
+                  {e.label === "cut" && <span className={`cl-cut ${k % 2 ? "dark" : "light"}`} style={cornerStyle(e.rect, e.labelAt!, e.labelInset!)}>{i.title}</span>}
+                  {e.label === "strip" && <span className="cl-strip" style={cornerStyle(e.rect, e.labelAt!, e.labelInset!)}>{i.title}</span>}
+                  {e.label === "ransom" && <Ransom text={i.title} style={{ ...cornerStyle(e.rect, e.labelAt!, e.labelInset!), maxWidth: `${((e.rect.w - 5) / e.rect.w) * 100}%`, justifyContent: e.labelAt![1] === "r" ? "flex-end" : "flex-start" }} />}
+                  {tape}
                 </button>
               );
             })}
-            {si === 0 && sp.title && (
-              <div className="cl-title" style={{ left: `${sp.title.x}%`, top: `${(sp.title.y / bottom) * 100}%`, width: `${sp.title.w}%`, "--r": `${sp.title.r * spin}deg` } as CSSProperties}>
+            {titleRect && (
+              <div className="cl-title" style={{ left: `${titleRect.x}%`, top: `${(titleRect.y / bottom) * 100}%`, width: `${titleRect.w}%`, minHeight: `${(titleRect.h / bottom) * 100}%`, "--r": `${sp.title!.r * Math.min(spin, 1)}deg` } as CSSProperties}>
                 <small>{tagline || "This year"}</small>
                 <b>{title}</b>
                 {layout !== "shapes" && <span className="cl-tape t-top" />}
               </div>
             )}
-            {sp.sticker && group.length >= 4 && (
-              <span className="cl-sticker" style={{ left: `${sp.sticker.x}%`, top: `${(sp.sticker.y / bottom) * 100}%`, clipPath: BURST }} aria-hidden>
+            {sticker && (
+              <span className="cl-sticker" style={{ left: `${sticker.x}%`, top: `${(sticker.y / bottom) * 100}%`, clipPath: BURST }} aria-hidden>
                 {si === 0 ? year : si % 2 ? "Go" : "Yes"}
               </span>
             )}

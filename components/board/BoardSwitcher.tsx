@@ -9,7 +9,7 @@ import { call } from "@/lib/client";
 type Vis = "private" | "friends" | "public";
 const IDEAS = ["2027 vision board", "Summer plans", "Date ideas", "With friends", "Glow up"];
 
-export default function BoardSwitcher({ boards, current }: { boards: { id: string; name: string; visibility: Vis }[]; current: string | null }) {
+export default function BoardSwitcher({ boards, current }: { boards: { id: string; name: string; visibility: Vis; ownerName?: string | null; editors?: number }[]; current: string | null }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const start = (v: Vis) => { setVis(v); setOpen(true); };
@@ -37,7 +37,7 @@ export default function BoardSwitcher({ boards, current }: { boards: { id: strin
         <div className="bshare-promo">
           <div>
             <b>Make a board to share</b>
-            <span>Your personal board stays private. Make another board, like "Summer plans" or "Date ideas", for friends or everyone to see on your profile.</span>
+            <span>Your personal board stays private. Make another board, like "Summer plans" or "Date ideas", invite friends to add to it with you, and choose who can see it.</span>
           </div>
           <div className="row" style={{ flexWrap: "nowrap" }}>
             <button className="btn primary" onClick={() => start("friends")}><Icon name="people" size={16} /> Shared board</button>
@@ -49,7 +49,8 @@ export default function BoardSwitcher({ boards, current }: { boards: { id: strin
         <Link href="/board" className={`bswitch-chip ${!current ? "on" : ""}`} aria-current={!current ? "page" : undefined}><Icon name="lock" size={12} /> Personal</Link>
         {boards.map((b) => (
           <Link key={b.id} href={`/board?b=${b.id}`} className={`bswitch-chip ${current === b.id ? "on" : ""}`} aria-current={current === b.id ? "page" : undefined}>
-            <Icon name={b.visibility === "private" ? "lock" : "people"} size={12} /> {b.name}
+            <Icon name={b.ownerName || b.editors ? "people" : b.visibility === "private" ? "lock" : "people"} size={12} /> {b.ownerName ? `${b.ownerName.split(" ")[0]}'s ${b.name}` : b.name}
+            {(b.ownerName || (b.editors ?? 0) > 0) && <span className="bswitch-together">Together</span>}
           </Link>
         ))}
         <button className="bswitch-chip add" onClick={() => setOpen(true)}><Icon name="plus" size={12} /> New board (private or shared)</button>
@@ -61,7 +62,7 @@ export default function BoardSwitcher({ boards, current }: { boards: { id: strin
               <h2 style={{ margin: 0 }}>New board</h2>
               <button className="icon-btn" aria-label="Close" onClick={() => setOpen(false)}><Icon name="x" size={18} /></button>
             </div>
-            <p className="muted small" style={{ margin: 0 }}>A separate board with its own look. Fill it from things you've saved, plus your own words and photos.</p>
+            <p className="muted small" style={{ margin: 0 }}>A separate board with its own look. Fill it from things you've saved, plus your own words and photos. You can invite friends to add to it with you.</p>
             <div className="field">
               <label htmlFor="nb-name">Name</label>
               <input id="nb-name" value={name} maxLength={60} placeholder="e.g. Summer 2027" onChange={(e) => setName(e.target.value)} />

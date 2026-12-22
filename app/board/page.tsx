@@ -13,7 +13,7 @@ import Journey from "@/components/Journey";
 import BoardStarter from "@/components/BoardStarter";
 import ShareLinkPanel from "@/components/ShareLinkPanel";
 import { myShareLink } from "@/lib/growth";
-import { listBoards } from "@/lib/boards";
+import { listBoards, othersOnBoard } from "@/lib/boards";
 import { getBoardVisibility } from "@/lib/sharing";
 import BoardSwitcher from "@/components/board/BoardSwitcher";
 
@@ -34,6 +34,17 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
   ]);
   // Another of your boards, if you picked one; otherwise your personal board.
   const current = other.boards.find((b) => b.id === sp.b) ?? null;
+  // On a board you share with friends, their saves on it too: titles, photos and the idea only.
+  const others = current ? await Promise.all((await othersOnBoard(u.id, current)).map(async (r) => {
+    const activity = r.activity_id ? await getActivity(r.activity_id, u.id).catch(() => null) : null;
+    const post = r.post_id ? await getPost(r.post_id, u.id).catch(() => null) : null;
+    return {
+      id: r.id as string, userId: r.user_id as string, title: r.title as string, theme: r.theme as string, state: r.state, activityId: r.activity_id ?? undefined, postId: r.post_id ?? undefined,
+      notes: "", links: [] as string[], isPrivate: true as const,
+      createdAt: new Date(r.created_at).toISOString(), updatedAt: new Date(r.updated_at).toISOString(), addedBy: r.added_by as string,
+      activity, cover: post ? { kind: post.mediaKind, url: post.mediaUrl, href: `/p/${post.id}` } : null,
+    };
+  })) : [];
   // Journey: everything you've tried, with your notes and your own photos.
   const byId = new Map(items.map((b) => [b.id, b]));
   const journeyRows = await Promise.all(reflections.map(async (r) => {
@@ -51,10 +62,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
   return (
     <main className="page board-page">
       <Nav admin={u.role === "admin"} name={u.name} />
-      {other.available && <BoardSwitcher boards={other.boards.map((b) => ({ id: b.id, name: b.name, visibility: b.visibility }))} current={current?.id ?? null} />}
+      {other.available && <BoardSwitcher boards={other.boards.map((b) => ({ id: b.id, name: b.name, visibility: b.visibility, ownerName: b.role === "editor" ? b.owner.name : null, editors: b.editors.length }))} current={current?.id ?? null} />}
       <Board
         key={current?.id ?? "personal"}
-        boards={other.boards.map((b) => ({ id: b.id, name: b.name, visibility: b.visibility, itemIds: b.itemIds }))}
+        boards={other.boards.map((b) => ({ id: b.id, name: b.name, visibility: b.visibility, itemIds: b.itemIds, role: b.role, owner: b.owner, editors: b.editors }))}
+        others={others}
+        me={u.id}
         current={current?.id ?? null}
         boardsOn={other.available}
         personalVisibility={vis.visibility}

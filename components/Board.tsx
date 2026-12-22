@@ -23,7 +23,12 @@ const STEPS: BoardState[] = ["curious", "want_to_try", "planning", "tried"];
 const done = (s: BoardState) => s === "tried" || s === "ongoing";
 type Tab = "board" | "journey" | "design";
 /** One of your other boards (personal is the default, with every save). */
-export interface OtherBoard { id: string; name: string; visibility: "private" | "friends" | "public"; itemIds: string[] }
+export interface BoardPerson { id: string; name: string; username: string | null }
+export interface OtherBoard {
+  id: string; name: string; visibility: "private" | "friends" | "public"; itemIds: string[];
+  /** "editor" when a friend invited you to edit their board. */
+  role?: "owner" | "editor"; owner?: BoardPerson; editors?: BoardPerson[];
+}
 const VIS_LABEL: Record<OtherBoard["visibility"], string> = { private: "Only you", friends: "Friends can see this", public: "Anyone on Lively can see this" };
 type Picking = { kind: "item"; item: Item } | { kind: "cover" } | { kind: "draft" } | { kind: "bg" } | { kind: "section" } | null;
 
@@ -64,8 +69,12 @@ function Stamp({ date, small }: { date: string; small?: boolean }) {
 
 export default function Board({
   initial, name, style: savedStyle, styleSaved, reflections: initialReflections, journeyPhotos = {}, uploads, design, journey, starter, share, initialTab = "board",
-  boards: initialBoards = [], current = null, boardsOn = false, personalVisibility = "private",
+  boards: initialBoards = [], current = null, boardsOn = false, personalVisibility = "private", others: initialOthers = [], me = "",
 }: {
+  /** Your user id (to tell your saves from friends' on a shared board). */
+  me?: string;
+  /** On a board shared with friends: the saves they put on it. */
+  others?: Item[];
   /** Your other boards, and the one you're looking at (null = your personal board). */
   boards?: OtherBoard[];
   current?: string | null;
@@ -90,7 +99,10 @@ export default function Board({
   const [allItems, setItems] = useState(initial);
   const [boards, setBoards] = useState(initialBoards);
   const board = current ? boards.find((b) => b.id === current) ?? null : null;
-  const items = board ? allItems.filter((i) => board.itemIds.includes(i.id)) : allItems;
+  const items = board ? [...allItems, ...initialOthers].filter((i) => board.itemIds.includes(i.id)) : allItems;
+  const isOwner = !board || board.role !== "editor";
+  const together = !!board && (board.role === "editor" || (board.editors?.length ?? 0) > 0);
+  const [invite, setInvite] = useState<BoardPerson[] | null>(null);
   const [composing, setComposing] = useState<BoardCard | "new" | null>(null);
   const [boardSettings, setBoardSettings] = useState(false);
   const [style, setStyle] = useState(savedStyle);
@@ -251,6 +263,43 @@ export default function Board({
     await call(`/api/boards/${board.id}`, undefined, "DELETE");
     window.location.href = "/board";
   }
+  async function openInvite() {
+    if (!board) return;
+    setInvite([]);
+    const r = await call<{ friends: BoardPerson[] }>(`/api/boards/${board.id}/editors`, undefined, "GET").catch(() => ({ friends: [] }));
+    setInvite(r.friends);
+  }
+  async function addEditor(p: BoardPerson) {
+    if (!board) return;
+    const b = await call<OtherBoard>(`/api/boards/${board.id}/editors`, { userId: p.id });
+    setBoards((xs) => xs.map((x) => (x.id === board.id ? { ...x, editors: b.editors } : x)));
+    setInvite((xs) => (xs ? xs.filter((x) => x.id !== p.id) : xs));
+  }
+  async function removeEditor(p: BoardPerson | null) {
+    if (!board) return;
+    if (!p && !window.confirm(`Leave "${board.name}"? Your saves come off it, and you can be invited again.`)) return;
+    await call(`/api/boards/${board.id}/editors`, p ? { userId: p.id } : {}, "DELETE");
+    if (!p) { window.location.href = "/board"; return; }
+    setBoards((xs) => xs.map((x) => (x.id === board.id ? { ...x, editors: (x.editors ?? []).filter((e) => e.id !== p.id) } : x)));
+  }
+  const shapePicker = (editing: Item) => (
+    <div className="field">
+                  <label>Shape on the collage</label>
+                  <div className="shape-pick" role="group" aria-label="Shape">
+                    <button className={!style.shapes?.[editing.id] ? "on" : ""} aria-pressed={!style.shapes?.[editing.id]}
+                      onClick={() => { const next = { ...(style.shapes ?? {}) }; delete next[editing.id]; saveStyle({ shapes: next }); }}>
+                      <span className="sp-ico" style={{ background: "repeating-linear-gradient(45deg,#164a3a 0 5px,#c5dc58 5px 10px)", borderRadius: 6 }} />Mix
+                    </button>
+                    {(Object.keys(BOARD_SHAPES) as ShapeId[]).map((k) => (
+                      <button key={k} className={style.shapes?.[editing.id] === k ? "on" : ""} aria-pressed={style.shapes?.[editing.id] === k}
+                        onClick={() => saveStyle({ shapes: { ...(style.shapes ?? {}), [editing.id]: k } })}>
+                        <span className={`sp-ico sh-${k}`} style={k === "torn" ? { clipPath: "polygon(0 8%,25% 0,50% 6%,75% 0,100% 6%,94% 50%,100% 94%,75% 100%,50% 94%,25% 100%,0 94%,6% 50%)" } : k === "burst" ? { clipPath: "polygon(50% 0,61% 18%,80% 10%,79% 31%,100% 35%,86% 50%,100% 65%,79% 69%,80% 90%,61% 82%,50% 100%,39% 82%,20% 90%,21% 69%,0 65%,14% 50%,0 35%,21% 31%,20% 10%,39% 18%)" } : undefined} />
+                        {BOARD_SHAPES[k]}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+  );
   const lookYear = String(new Date().getMonth() >= 10 ? new Date().getFullYear() + 1 : new Date().getFullYear());
   const badge = (i: Item) => (done(i.state) ? <Stamp date={triedAt(i)} small /> : i.planDate && daysUntil(i.planDate) >= 0 ? <span className="bt-date"><Icon name="calendar" size={12} /> {countdown(i.planDate)}</span> : null);
   const lookOf = (s: BoardStyle): BoardLookId | null => (Object.keys(BOARD_LOOKS) as BoardLookId[]).find((k) => BOARD_LOOKS[k].theme === s.theme && BOARD_LOOKS[k].layout === s.layout) ?? null;
@@ -405,9 +454,20 @@ export default function Board({
         </div>
         <div className="bhero-body">
           {board ? (
-            <button className="bhero-lock" onClick={() => setCustomizing(true)} aria-label={`${VIS_LABEL[board.visibility]}. Change who can see this board`}>
-              <Icon name={board.visibility === "private" ? "lock" : "people"} size={12} /> {VIS_LABEL[board.visibility]} · Change
-            </button>
+            <div className="bhero-locks">
+              {isOwner ? (
+                <button className="bhero-lock" onClick={() => setCustomizing(true)} aria-label={`${VIS_LABEL[board.visibility]}. Change who can see this board`}>
+                  <Icon name={board.visibility === "private" ? "lock" : "people"} size={12} /> {VIS_LABEL[board.visibility]} · Change
+                </button>
+              ) : (
+                <span className="bhero-lock"><Icon name="people" size={12} /> {board.owner?.name.split(" ")[0]}'s board · you can add to it</span>
+              )}
+              {isOwner && (
+                <button className="bhero-lock" onClick={openInvite}>
+                  <Icon name="plus" size={12} /> {(board.editors?.length ?? 0) > 0 ? `With ${board.editors!.map((e) => e.name.split(" ")[0]).slice(0, 3).join(", ")}${board.editors!.length > 3 ? ` +${board.editors!.length - 3}` : ""} · Invite` : "Invite friends to add to it"}
+                </button>
+              )}
+            </div>
           ) : (
             <span className="bhero-lock">
               <Icon name={personalVisibility === "private" ? "lock" : "people"} size={12} />{" "}
@@ -659,6 +719,23 @@ export default function Board({
             </div>
             {board && (
               <div className="field">
+                <label>Made together</label>
+                <div className="editors">
+                  {board.owner && <span className="editor-chip"><b>{board.role === "editor" ? board.owner.name : "You"}</b> made it</span>}
+                  {board.role === "editor" && <span className="editor-chip"><b>You</b> can edit</span>}
+                  {(board.editors ?? []).filter((e) => e.id !== me).map((e) => (
+                    <span key={e.id} className="editor-chip">
+                      <b>{e.name}</b> can edit
+                      {isOwner && <button aria-label={`Remove ${e.name}`} onClick={() => removeEditor(e)}><Icon name="x" size={12} /></button>}
+                    </span>
+                  ))}
+                </div>
+                {isOwner && <button className="btn" style={{ marginTop: 8 }} onClick={openInvite}><Icon name="people" size={16} /> Invite friends to add to it</button>}
+                <p className="muted small" style={{ margin: "6px 0 0" }}>Everyone editing can add their own saves, words and photos, and change the look. Each person's notes and dates stay private to them.</p>
+              </div>
+            )}
+            {board && isOwner && (
+              <div className="field">
                 <label>Who can see this board</label>
                 <div className="pills">
                   {(["private", "friends", "public"] as const).map((v) => (
@@ -670,7 +747,7 @@ export default function Board({
                 <p className="muted small" style={{ margin: "6px 0 0" }}>{board.visibility === "private" ? "Private. Nobody else can see it." : "It shows on your profile. Visitors see photos, titles and your words, never your notes, dates or Journey."}</p>
               </div>
             )}
-            <div className="field"><label>Board name</label><input defaultValue={board ? board.name : style.title} placeholder={title} maxLength={60} onBlur={(e) => { saveStyle({ title: e.target.value }); if (board && e.target.value.trim()) saveBoardInfo({ name: e.target.value }); }} /></div>
+            <div className="field" hidden={!isOwner}><label>Board name</label><input defaultValue={board ? board.name : style.title} placeholder={title} maxLength={60} onBlur={(e) => { saveStyle({ title: e.target.value }); if (board && e.target.value.trim()) saveBoardInfo({ name: e.target.value }); }} /></div>
             <div className="field"><label>Tagline</label><input defaultValue={style.tagline} placeholder={tagline} maxLength={140} onBlur={(e) => saveStyle({ tagline: e.target.value })} /></div>
             <div className="field">
               <label>Cover</label>
@@ -734,13 +811,68 @@ export default function Board({
             </div>
             {!styleSaved && <p className="muted small">Your look is saved on this device for now.</p>}
             <button className="btn primary block" onClick={() => setCustomizing(false)}>Done</button>
-            {board && <button className="btn block" style={{ color: "var(--bad)", background: "transparent" }} onClick={deleteThisBoard}>Delete this board</button>}
+            {board && isOwner && <button className="btn block" style={{ color: "var(--bad)", background: "transparent" }} onClick={deleteThisBoard}>Delete this board</button>}
+            {board && !isOwner && <button className="btn block" style={{ color: "var(--bad)", background: "transparent" }} onClick={() => removeEditor(null)}>Leave this board</button>}
+          </div>
+        </div>
+      )}
+
+      {/* ---------- invite friends to edit ---------- */}
+      {invite && board && (
+        <div className="modal-back" onClick={() => setInvite(null)}>
+          <div className="modal stack" onClick={(e) => e.stopPropagation()}>
+            <div className="row between" style={{ flexWrap: "nowrap" }}>
+              <h2 style={{ margin: 0 }}>Invite friends to add to it</h2>
+              <button className="icon-btn" aria-label="Close" onClick={() => setInvite(null)}><Icon name="x" size={18} /></button>
+            </div>
+            <p className="muted small" style={{ margin: 0 }}>Friends you add can put their own saves, words and photos on "{board.name}" and change its look. Only you can rename it, delete it or change who sees it.</p>
+            {invite.length === 0 ? (
+              <p className="muted small">{(board.editors?.length ?? 0) > 0 ? "All your friends are already on it." : "No friends to invite yet. Friends are people you follow who follow you back."}</p>
+            ) : (
+              <div className="invite-list">
+                {invite.map((p) => (
+                  <div key={p.id} className="invite-row">
+                    <span className="invite-av">{p.name.slice(0, 1).toUpperCase()}</span>
+                    <span className="invite-name"><b>{p.name}</b>{p.username && <small>@{p.username}</small>}</span>
+                    <button className="btn primary" onClick={() => addEditor(p)}>Invite</button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ---------- a friend's save on a shared board ---------- */}
+      {editing && editing.addedBy && (
+        <div className="modal-back" onClick={() => setEditing(null)}>
+          <div className="modal isheet" onClick={(e) => e.stopPropagation()}>
+            <div className="isheet-media">
+              <TileMedia i={editing} photos={style.photos} large controls />
+              <button className="isheet-close icon-btn" aria-label="Close" onClick={() => setEditing(null)}><Icon name="x" size={18} /></button>
+            </div>
+            <div className="isheet-body stack">
+              <div>
+                <div className="muted small">Added by {editing.addedBy}</div>
+                <h2 style={{ margin: "2px 0 0" }}>{editing.title}</h2>
+              </div>
+              <div className="row" style={{ flexWrap: "nowrap" }}>
+                {editing.cover && <Link href={editing.cover.href} className="btn dark" style={{ flex: 1 }}>{editing.cover.kind === "video" ? "Watch the video" : "View the post"}</Link>}
+                {editing.activityId && <Link href={`/activity/${editing.activityId}`} className={`btn ${editing.cover ? "" : "dark"}`} style={{ flex: 1 }}>Open the idea</Link>}
+              </div>
+              <div className="row isheet-tools">
+                <button className="btn" onClick={() => setPicking({ kind: "item", item: editing })}><Icon name="image" size={16} /> Change photo here</button>
+                {board && <button className="btn" style={{ marginLeft: "auto", color: "var(--bad)", background: "transparent" }} onClick={() => { toggleMember(board.id, editing.id, false); setEditing(null); }}>Take off this board</button>}
+              </div>
+              {collageLayout && shapePicker(editing)}
+              <p className="muted small" style={{ margin: 0 }}>Their notes and dates stay private to them. Taking it off this board doesn't remove their save.</p>
+            </div>
           </div>
         </div>
       )}
 
       {/* ---------- item sheet ---------- */}
-      {editing && (
+      {editing && !editing.addedBy && (
         <div className="modal-back" onClick={() => setEditing(null)}>
           <div className="modal isheet" onClick={(e) => e.stopPropagation()}>
             <div className="isheet-media">
@@ -783,24 +915,7 @@ export default function Board({
                   {style.coverId === editing.id ? "Board cover" : "Make board cover"}
                 </button>
               </div>
-              {collageLayout && (
-                <div className="field">
-                  <label>Shape on the collage</label>
-                  <div className="shape-pick" role="group" aria-label="Shape">
-                    <button className={!style.shapes?.[editing.id] ? "on" : ""} aria-pressed={!style.shapes?.[editing.id]}
-                      onClick={() => { const next = { ...(style.shapes ?? {}) }; delete next[editing.id]; saveStyle({ shapes: next }); }}>
-                      <span className="sp-ico" style={{ background: "repeating-linear-gradient(45deg,#164a3a 0 5px,#c5dc58 5px 10px)", borderRadius: 6 }} />Mix
-                    </button>
-                    {(Object.keys(BOARD_SHAPES) as ShapeId[]).map((k) => (
-                      <button key={k} className={style.shapes?.[editing.id] === k ? "on" : ""} aria-pressed={style.shapes?.[editing.id] === k}
-                        onClick={() => saveStyle({ shapes: { ...(style.shapes ?? {}), [editing.id]: k } })}>
-                        <span className={`sp-ico sh-${k}`} style={k === "torn" ? { clipPath: "polygon(0 8%,25% 0,50% 6%,75% 0,100% 6%,94% 50%,100% 94%,75% 100%,50% 94%,25% 100%,0 94%,6% 50%)" } : k === "burst" ? { clipPath: "polygon(50% 0,61% 18%,80% 10%,79% 31%,100% 35%,86% 50%,100% 65%,79% 69%,80% 90%,61% 82%,50% 100%,39% 82%,20% 90%,21% 69%,0 65%,14% 50%,0 35%,21% 31%,20% 10%,39% 18%)" } : undefined} />
-                        {BOARD_SHAPES[k]}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
+              {collageLayout && shapePicker(editing)}
               <div className="field"><label>Section</label>
                 <select value={editing.theme} onChange={(e) => (e.target.value === "__new" ? openNewSection(editing.id) : patch(editing.id, { theme: e.target.value }))}>
                   {[...new Set([...sections.map(([k]) => k), editing.theme])].map((k) => <option key={k} value={k}>{secLabel(k)}</option>)}

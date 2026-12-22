@@ -3,7 +3,9 @@ import { useEffect, useRef, useState } from "react";
 import type { Activity, BoardItem } from "@/lib/types";
 import { CATEGORY_LABELS, type Category } from "@/lib/types";
 
-export type Item = BoardItem & { activity: Activity | null; cover?: { kind: "image" | "video"; url: string; href: string } | null };
+export type Item = BoardItem & { activity: Activity | null; cover?: { kind: "image" | "video"; url: string; href: string } | null;
+  /** On a board you share with friends: the friend who added it (their save, not yours). */
+  addedBy?: string };
 
 export const themeLabel = (t: string) => CATEGORY_LABELS[t as Category] ?? (t ? t.replace(/^./, (c) => c.toUpperCase()) : "My ideas");
 export const openHref = (i: Item) => (i.cover ? i.cover.href : i.activityId ? `/activity/${i.activityId}` : null);

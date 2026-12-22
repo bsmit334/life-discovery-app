@@ -416,7 +416,7 @@ export async function exportMyData(userId: string) {
     ...(await exportPlansAndGoals(userId)),
     ...(await exportTrust(userId)),
     boardStyle: (await getBoardStyle(userId)).style,
-    otherBoards: (await (await import("./boards")).listBoards(userId)).boards,
+    otherBoards: (await (await import("./boards")).listBoards(userId)).boards.filter((b) => b.role === "owner"),
     journeyPhotos: Object.values((await listJourneyPhotos(userId)).photos).flat(),
     ...(await exportTogether(userId)),
     ...(await exportMessages(userId)),

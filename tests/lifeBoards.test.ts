@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { deleteBoardItem, exportMyData, saveToBoard, signup } from "@/lib/services";
 import { setFollow } from "@/lib/social";
 import { cleanStyle, weave } from "@/lib/boardTheme";
-import { boardsForViewer, createBoard, deleteBoard, listBoards, updateBoard } from "@/lib/boards";
+import { addEditor, boardsForViewer, createBoard, deleteBoard, inviteOptions, listBoards, othersOnBoard, removeEditor, updateBoard } from "@/lib/boards";
 
 const two = async () => {
   const a = await signup({ email: "lb1@test.dev", name: "Ann", password: "password1" });
@@ -100,6 +100,75 @@ describe("more than one board", () => {
     expect((data.otherBoards as unknown[]).length).toBe(1);
     await deleteBoard(a.id, lb.id);
     expect((await listBoards(a.id)).boards).toHaveLength(0);
+  });
+});
+
+describe("boards you make together", () => {
+  beforeEach(freshDB);
+
+  it("lets invited friends add their own saves and change the look, but not rename, share or delete", async () => {
+    const { a, b } = await two();
+    const c = await signup({ email: "lb3@test.dev", name: "Cy", password: "password1" }) as unknown as { id: string; username: string };
+    const ideas = await someIdeas(3);
+    const aItem = await saveToBoard(a.id, ideas[0]);
+    const bItem = await saveToBoard(b.id, ideas[1]);
+    const cItem = await saveToBoard(c.id, ideas[2]);
+    await (await db()).query("update board_items set notes = 'bo secret' where id = $1", [bItem.id]);
+    const lb = await createBoard(a.id, { name: "Summer", visibility: "public", itemIds: [aItem.id] });
+    // Only friends can be invited.
+    await expect(addEditor(a.id, lb.id, b.id)).rejects.toThrow(/friends/);
+    await setFollow(a.id, b.username, true);
+    await setFollow(b.id, a.username, true);
+    expect((await inviteOptions(a.id, lb.id)).map((p) => p.id)).toEqual([b.id]);
+    const withB = await addEditor(a.id, lb.id, b.id);
+    expect(withB.editors.map((e) => e.id)).toEqual([b.id]);
+    // Bo sees it among their boards, as an editor.
+    const hers = (await listBoards(b.id)).boards;
+    expect(hers).toHaveLength(1);
+    expect(hers[0]).toMatchObject({ role: "editor", owner: { id: a.id } });
+    // Bo adds their own save and changes the look; can't add someone else's, rename, share or delete.
+    const up = await updateBoard(b.id, lb.id, { add: bItem.id, style: { layout: "torn" } });
+    expect(up.itemIds).toEqual([bItem.id, aItem.id]);
+    expect(up.style.layout).toBe("torn");
+    await expect(updateBoard(b.id, lb.id, { add: aItem.id })).rejects.toThrow();
+    await expect(updateBoard(b.id, lb.id, { add: cItem.id })).rejects.toThrow();
+    await expect(updateBoard(b.id, lb.id, { name: "Mine now" })).rejects.toThrow();
+    await expect(updateBoard(b.id, lb.id, { visibility: "private" })).rejects.toThrow();
+    await expect(deleteBoard(b.id, lb.id)).rejects.toThrow();
+    await expect(addEditor(b.id, lb.id, c.id)).rejects.toThrow();
+    // Strangers can't edit.
+    await expect(updateBoard(c.id, lb.id, { style: { layout: "grid" } })).rejects.toThrow();
+    // Ann replacing her own saves keeps Bo's.
+    expect((await updateBoard(a.id, lb.id, { itemIds: [] })).itemIds).toEqual([bItem.id]);
+    // Ann gets Bo's save to show, without Bo's notes.
+    const others = await othersOnBoard(a.id, (await listBoards(a.id)).boards[0]);
+    expect(others.map((r) => r.id)).toEqual([bItem.id]);
+    expect(JSON.stringify(others)).not.toContain("bo secret");
+    // Visitors see both people's saves, never notes.
+    const seen = await boardsForViewer(a.id, c.id);
+    expect(seen[0].tiles.map((t) => t.id)).toEqual([bItem.id]);
+    expect(JSON.stringify(seen)).not.toContain("bo secret");
+    // Bo leaves: their saves come off, and the board leaves their list.
+    await removeEditor(b.id, lb.id, undefined);
+    expect((await listBoards(b.id)).boards).toHaveLength(0);
+    expect((await listBoards(a.id)).boards[0].itemIds).toEqual([]);
+    expect(await boardsForViewer(a.id, c.id).then((x) => x[0].tiles)).toEqual([]);
+  });
+
+  it("a deleted save leaves shared boards too, and the owner can remove an editor", async () => {
+    const { a, b } = await two();
+    await setFollow(a.id, b.username, true);
+    await setFollow(b.id, a.username, true);
+    const [idea] = await someIdeas(1);
+    const bItem = await saveToBoard(b.id, idea);
+    const lb = await createBoard(a.id, { name: "Us" });
+    await addEditor(a.id, lb.id, b.id);
+    await updateBoard(b.id, lb.id, { add: bItem.id });
+    await deleteBoardItem(b.id, bItem.id);
+    expect((await listBoards(a.id)).boards[0].itemIds).toEqual([]);
+    await removeEditor(a.id, lb.id, b.id);
+    expect((await listBoards(a.id)).boards[0].editors).toEqual([]);
+    await expect(removeEditor(b.id, lb.id, a.id)).rejects.toThrow();
   });
 });
 
