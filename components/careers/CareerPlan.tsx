@@ -124,7 +124,7 @@ export default function CareerPlan({ career, children, city = "london" }: { care
               </div>
             </div>
             <button type="button" className="btn sm" onClick={() => openBuilder()}>Edit plan</button>
-            <Link href="/board#roadmaps" className="btn sm">Life Board</Link>
+            <Link href="/board?tab=design#roadmaps" className="btn sm">Life Board</Link>
             <button type="button" className="btn sm" onClick={() => { stop(career.id); flash("Plan removed"); }}>Stop</button>
           </>
         ) : (

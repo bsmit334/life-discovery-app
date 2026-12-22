@@ -1,6 +1,6 @@
 import { api, body } from "@/lib/session";
 import { AppError } from "@/lib/errors";
-import { createShareLink, recordShare, setShareActive } from "@/lib/growth";
+import { createShareLink, recordShare, setShareActive, setShareLook } from "@/lib/growth";
 
 /**
  * Make a share link. Life Boards and plans get a public page (/s/<token>); events and ideas get their own page with ?ref=<your invite code>, so anyone who joins from it is
@@ -28,8 +28,9 @@ export const POST = api(async (u, req) => {
   throw new AppError(400, "Nothing to share.");
 });
 
-/** Turn a board or plan link off (or back on). */
+/** Turn a board or plan link off (or back on), or pick the look of a plan's poster. */
 export const PATCH = api(async (u, req) => {
-  const b = await body<{ token: string; active: boolean }>(req);
+  const b = await body<{ token: string; active?: boolean; look?: string }>(req);
+  if (b.look !== undefined) return setShareLook(u.id, String(b.token ?? ""), b.look);
   return setShareActive(u.id, String(b.token ?? ""), !!b.active);
 });

@@ -40,6 +40,7 @@ export default async function Page() {
         <div className="row">
           <Link href="/board" className="btn">Life Board</Link>
           <Link href="/board?tab=journey" className="btn">Journey</Link>
+          <Link href="/stories/settings" className="btn">Stories</Link>
           <Link href="/invite" className="btn">Invite friends</Link>
         </div>
         <CommunitySettings initial={await getCommunity(u.id)} />

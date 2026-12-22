@@ -186,6 +186,12 @@ export async function getPlan(planId: string, viewerId: string, inviteCode?: str
   });
 }
 
+/** Someone's own answer to a plan, or null if they aren't in it. */
+export async function memberAnswer(planId: string, userId: string): Promise<{ status: RsvpStatus; isOwner: boolean } | null> {
+  const [m] = await (await db()).query("select m.status, p.owner_id = m.user_id as own from plan_members m join group_plans p on p.id = m.plan_id where m.plan_id = $1 and m.user_id = $2", [planId, userId]);
+  return m ? { status: m.status, isOwner: !!m.own } : null;
+}
+
 export async function respondToPlan(userId: string, planId: string, status: RsvpStatus, inviteCode?: string): Promise<GroupPlan> {
   if (!["in", "maybe", "out"].includes(status)) throw new AppError(400, "Pick in, maybe or out.");
   return guard(async () => {

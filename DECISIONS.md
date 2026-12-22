@@ -297,6 +297,22 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 - **Paid posts don't run in a filtered feed,** because they'd ignore what the person asked for.
 - **The feed ends** with a nudge to the Life Board. No endless scroll.
 
+## The Life Board is a surface you move around (Dec 22, 2026, Brenden's request)
+- **It fills the page.** No banner or lists above it. Drag in any direction, pinch or use the buttons to zoom, scroll with a mouse or
+  trackpad. The rules are in lib/canvas.ts, the moving part in components/board/Canvas.tsx.
+- **A section is a photo with its name on it.** Tap it and its own board opens, laid out like the main one, with its own look if you
+  give it one. It wears a photo that fits (SECTION_PHOTOS in lib/photos.ts) until you choose one.
+- **Saves live inside their section.** The main board shows sections plus saves that are the only one of their kind. "Also show the
+  saves inside each section" (More) brings them all back. You make a section, or planning one does. Past eight saves, kinds with two or
+  more gather into sections by themselves; a smaller board just shows everything.
+- **Going into a section is a zoom, not a page.** You pass through its photo onto its board. Zooming out past it, the back button on the
+  phone or the button at the top takes you back to where you were. A separate board linked on yours works the same way.
+- **One board for everything is a choice.** A separate board can be moved into your Life Board (`foldBoard`), and separate boards stay.
+- **Any board but the main one can be deleted,** after asking. Keeping what's in it is the first choice. Deleting the saves too is only
+  offered on your own Life Board. Only the owner deletes a board shared with friends.
+- **Tools are folded away** behind a small Customize button: Add, Plan, Style, Arrange, More. Plan, Journey and Design your life are pages.
+- **Section photos aren't saves.** They're built when the board is drawn (`sectionTileId`), so only their place, size and shape are stored.
+- **Reels layout and nearly empty boards scroll normally**, since there is nothing to move around.
 ## 35. Planning a night out with friends (Dec 22, 2026, Brenden's request)
 - **It's the group plan we already had, with stops.** One page, /plan/[id], for who's in, the vote and the final route. A plan made
   from one place or game can grow into a night ("Make it a night"), and /plan/new builds a whole one.
@@ -307,6 +323,7 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 - **No opening hours are claimed,** because we don't have them for most places. The plan says to check hours and book ahead.
 - **Not everyone drinks.** "Skip the bars" swaps drinks for dessert, and bar stops carry a 19+ and ride-home reminder.
 - **Private spots stay private.** A place a friend types in ("Sam's place") shows only to people in the plan, never on a shared link.
+
 
 ## Sections and schedules on business pages (Dec 22, 2026, Brenden's request)
 - **Four kinds, kept apart from posts:** schedule, events, products, featured. The business names and orders them. "Featured" is
@@ -350,3 +367,13 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 - Links in long lists use `prefetch={false}`: each visible link was asking the server for its page.
 - Card grids load in separate blocks of 36, so cards already on screen never move. Photos have their space set before they load.
 - The map fetches small pins from `/api/map/pins` and draws only what's on screen. Never put a whole city's places in a page.
+## 35. Stories like Instagram's (Dec 22, 2026, Brenden's request)
+- **Text and stickers are kept as data, not painted into the photo** (lib/storyStickers.ts). The word check can read them, polls and links
+  work, and screen readers can speak them. Positions are percentages of a 9:16 frame, sized in cqw. Filters, framing and drawings are painted in.
+- **Who can see a story is one SQL rule** (lib/storyAccess.ts), used by stories, likes, highlights and messages. Hiding and blocking win.
+  A mention lets that person see the story. Sending a story never widens who sees it.
+- **Likes are private.** The heart is the old "Love this" reaction. Only the person who posted sees who liked; nobody sees a count.
+- **Replies are ordinary messages** with a small card. The picture leaves the chat after 24 hours.
+- **Photo stories stay in a private archive** (can be turned off). Videos don't, because storage is limited; a highlight keeps them.
+- **You can share your own posts, and creators' and businesses', to a story.** Not someone's personal photos.
+- **Left out:** music (needs a licence), face filters, GIFs (needs an outside service) and live video.

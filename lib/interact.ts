@@ -8,7 +8,7 @@ import { notify } from "./notifications";
 import { toProfile } from "./repo";
 import { boardItemOwnerFor } from "./sharing";
 import { getPost, POST_VIEW_SQL, toView } from "./social";
-import { storyOwnerFor } from "./stories";
+import { storyOwnerFor, storyUrl } from "./stories";
 import type { PostView, Profile } from "./types";
 
 export const REACTIONS = { love: "Love this", in: "I'm in", jealous: "So jealous", fun: "Have fun" } as const;
@@ -34,7 +34,7 @@ async function nameOf(userId: string) {
 async function resolveTarget(viewerId: string, kind: ReactionTarget, id: string): Promise<{ ownerId: string; what: string; url: string } | null> {
   if (kind === "story") {
     const owner = await storyOwnerFor(viewerId, id);
-    return owner ? { ownerId: owner, what: "your story", url: "/home" } : null;
+    return owner ? { ownerId: owner.id, what: "your story", url: storyUrl(owner.username, id) } : null;
   }
   if (kind === "post") {
     const p = await getPost(id, viewerId);
@@ -70,7 +70,9 @@ export async function react(userId: string, input: { kind?: unknown; id?: unknow
       [userId, kind, id, t.ownerId, reaction, now()],
     );
     const who = await nameOf(userId);
-    await notify(t.ownerId, { kind: "reaction", title: `${who}: "${REACTIONS[reaction]}"`, body: `${who} reacted "${REACTIONS[reaction]}" to ${t.what}.`, url: t.url, dedupe: `react:${kind}:${id}:${userId}` });
+    // On a story, the heart is a like.
+    const liked = kind === "story" && reaction === "love";
+    await notify(t.ownerId, { kind: "reaction", title: liked ? `${who} liked your story` : `${who}: "${REACTIONS[reaction]}"`, body: liked ? "" : `${who} reacted "${REACTIONS[reaction]}" to ${t.what}.`, url: t.url, dedupe: `react:${kind}:${id}:${userId}` });
     return { reaction };
   });
 }
@@ -169,10 +171,12 @@ export async function exportInteractions(userId: string) {
     const [reactions, comments, stories] = await Promise.all([
       d.query("select target_kind, target_id, reaction, created_at from reactions where user_id = $1", [userId]),
       d.query("select post_id, text, status, created_at from post_comments where user_id = $1", [userId]),
-      d.query("select id, media_url, caption, audience, created_at, expires_at from stories where user_id = $1", [userId]),
+      d.query("select id, media_url, caption, stickers, audience, created_at, expires_at from stories where user_id = $1", [userId]),
     ]);
     const refusedByWordCheck = await d.query("select place, text, created_at from moderation_strikes where user_id = $1", [userId]).catch(() => []);
-    return { reactions, comments, stories, refusedByWordCheck };
+    const storyAnswers = await d.query("select story_id, sticker_id, choice, body, created_at from story_answers where user_id = $1", [userId]).catch(() => []);
+    const storyLists = await d.query("select u.username, sp.kind from story_people sp join users u on u.id = sp.other_id where sp.user_id = $1", [userId]).catch(() => []);
+    return { reactions, comments, stories, storyAnswers, storyLists, refusedByWordCheck };
   } catch (e) {
     if (missingTable(e)) return { reactions: [], comments: [], stories: [] };
     throw e;

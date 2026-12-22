@@ -29,6 +29,7 @@ export default function PostMenu({ post, mine, onClose, onDone }: { post: PostVi
               await call(`/api/posts/${post.id}/pin`, { pin });
               onDone(pin ? "Pinned to the top of your profile" : "Unpinned", false, { pinned: pin });
             })}>{post.pinned ? "Unpin from profile" : "Pin to profile"}</button>}
+            {!post.archived && post.status === "published" && <a href={`/stories/new?post=${post.id}`}>Add to your story</a>}
             <button onClick={() => run(async () => {
               await call(`/api/posts/${post.id}`, { archived: !post.archived }, "PATCH");
               onDone(post.archived ? "Back on your profile" : "Archived. Only you can see it now.", !post.archived, { archived: !post.archived });
@@ -57,6 +58,7 @@ export default function PostMenu({ post, mine, onClose, onDone }: { post: PostVi
         ) : (
           <>
             <button className="bad" onClick={() => setReporting(true)}>Report</button>
+            {post.author.accountType !== "person" && <a href={`/stories/new?post=${post.id}`}>Add to your story</a>}
             <a href={`/u/${post.author.username}`}>About this account</a>
           </>
         )}

@@ -1,4 +1,5 @@
 import "./globals.css";
+import "./stories.css";
 import type { Metadata, Viewport } from "next";
 import PwaSetup from "@/components/PwaSetup";
 import PageChrome from "@/components/PageChrome";

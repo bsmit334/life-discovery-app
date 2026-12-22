@@ -21,8 +21,10 @@ export function defaultPos(id: string, n: number, cols: number): FreePos {
  * Positions are stored as percentages of the board's width, so it scales on any screen.
  */
 export default function FreeBoard({
-  items, free, arranging, onOpen, onChange, media, caption,
+  items, free, arranging, onOpen, onChange, media, caption, scale = () => 1,
 }: {
+  /** How far the board is zoomed in, so a dragged tile keeps up with your finger. */
+  scale?: () => number;
   items: Item[];
   free: Record<string, FreePos>;
   arranging: boolean;
@@ -68,8 +70,8 @@ export default function FreeBoard({
   function moveTo(e: React.PointerEvent) {
     const d = drag.current;
     if (!d) return;
-    const dx = ((e.clientX - d.sx) / width) * 100;
-    const dy = ((e.clientY - d.sy) / width) * 100;
+    const dx = ((e.clientX - d.sx) / scale() / width) * 100;
+    const dy = ((e.clientY - d.sy) / scale() / width) * 100;
     const s = d.start;
     const p = d.mode === "move"
       ? { ...s, x: Math.min(100 - s.w / 2, Math.max(-s.w / 2, s.x + dx)), y: Math.max(0, s.y + dy) }
@@ -87,7 +89,7 @@ export default function FreeBoard({
       {all.map(({ i, p }) => {
         const style = { left: `${p.x}%`, top: `${(p.y * width) / 100}px`, width: `${p.w}%`, transform: `rotate(${p.r}deg)`, zIndex: drag.current?.id === i.id ? 99999 : p.z + 1 };
         return (
-          <div key={i.id} className="ftile" style={style} onPointerDown={(e) => start(e, i.id, "move", p)}>
+          <div key={i.id} className="ftile" data-piece-drag={arranging ? "" : undefined} style={style} onPointerDown={(e) => start(e, i.id, "move", p)}>
             <button className="ftile-card" onClick={() => !arranging && onOpen(i)} aria-label={i.title} tabIndex={arranging ? -1 : 0}>
               <div className="ftile-media">{media(i)}</div>
               {caption(i)}
