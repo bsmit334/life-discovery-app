@@ -11,12 +11,13 @@ import { cityToday, nightLabel, visiblePlansOf } from "@/lib/going";
 import { taggedPosts } from "@/lib/interact";
 import { boardsForViewer } from "@/lib/boards";
 import { officialPlacesOf } from "@/lib/business";
+import { nextDates, pageSections } from "@/lib/pages";
 import { highlightsFor } from "@/lib/highlights";
 import { storageMode } from "@/lib/storage";
 
 export const dynamic = "force-dynamic";
 
-type Props = { params: Promise<{ username: string }>; searchParams: Promise<{ tab?: string; board?: string }> };
+type Props = { params: Promise<{ username: string }>; searchParams: Promise<{ tab?: string; board?: string; section?: string }> };
 
 /** Creator and business pages are public, so a link in an Instagram or TikTok bio works for everyone.
  * Personal profiles stay visible to signed-in members only. */
@@ -55,6 +56,8 @@ export default async function Page({ params, searchParams }: Props) {
   // Your own private boards aren't on your profile: it shows what others can see.
   const shownBoards = others.filter((b) => b.visibility !== "private");
   const tab = sp.tab === "videos" ? "videos" : sp.tab === "archive" && data.isMe ? "archive" : sp.tab === "board" && (board || shownBoards.length) ? "board" : sp.tab === "tagged" && u ? "tagged" : "posts";
+  const sections = data.profile.accountType === "business" ? await pageSections(data.profile.id, viewerId) : [];
+  const openSection = sections.some((s) => s.id === sp.section) ? sp.section : undefined;
   if (tab === "posts") await recordPageVisit("profile", data.profile.id, data.profile.id, u?.id ?? null);
   const today = cityToday();
   const links = hasPublicPage(data.profile) ? data.profile.links ?? [] : [];
@@ -62,7 +65,8 @@ export default async function Page({ params, searchParams }: Props) {
   return (
     <main className="page">
       <Nav admin={u?.role === "admin"} name={u?.name} guest={!u} />
-      <ProfileView {...data} officialFor={await officialPlacesOf(data.profile.id)} tab={tab} posts={tab === "board" ? [] : tab === "tagged" ? await taggedPosts(data.profile.id, viewerId) : await profilePosts(data.profile.username, viewerId, tab)}
+      <ProfileView {...data} officialFor={await officialPlacesOf(data.profile.id)} tab={tab} sections={sections} openSection={openSection} nextUp={nextDates(sections, 1)[0]}
+        posts={tab === "board" || openSection ? [] : tab === "tagged" ? await taggedPosts(data.profile.id, viewerId) : await profilePosts(data.profile.username, viewerId, tab)}
         board={board} boardVisibility={vis?.visibility} otherBoards={shownBoards} openBoard={sp.board} plans={plans.map((p) => ({ ...p, when: nightLabel(p.night, today) }))}
         links={links} disclosure={disclosure} guest={!u}
         highlights={await highlightsFor(data.profile.id, viewerId)} uploads={storageMode() !== "off"} admin={u?.role === "admin"} />

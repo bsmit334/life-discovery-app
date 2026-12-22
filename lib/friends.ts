@@ -7,6 +7,8 @@ import { db, newId, now, type Tx } from "./db";
 import { AppError, missingTable, notSwitchedOn } from "./errors";
 import { toProfile } from "./repo";
 import { notify, niceDate } from "./notifications";
+import { itemPath, pageItem } from "./pages";
+import { timeRange, whenLabel } from "./pageKinds";
 import type { Profile } from "./types";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -73,8 +75,11 @@ export interface GroupPlan {
   inviteCode?: string; // members only
   members: PlanMember[];
   myStatus?: RsvpStatus;
+  /** The game or event this plan was made from. */
+  pageItem?: PlanPageItem;
   createdAt: string;
 }
+export interface PlanPageItem { id: string; title: string; from: string; url: string; when: string; venue: string; cancelled: boolean; moved: boolean }
 
 async function planRow(tx: Tx, planId: string) {
   const [p] = await tx.query("select * from group_plans where id = $1", [planId]);
@@ -94,17 +99,24 @@ async function planView(tx: Tx, p: Record<string, any>, viewerId: string): Promi
     [p.id],
   );
   const mine = members.find((m) => m.id === viewerId);
+  const from = p.page_item_id ? await pageItem(p.page_item_id, viewerId, tx) : null;
   return {
     id: p.id, ownerId: p.owner_id, activityId: p.activity_id ?? undefined, title: p.title, planDate: dateOnly(p.plan_date), timeText: p.time_text, note: p.note,
     inviteCode: mine ? p.invite_code : undefined,
     members: members.map((m) => ({ ...toProfile(m), status: m.status, isOwner: m.id === p.owner_id })),
+    pageItem: from ? {
+      id: from.item.id, title: from.item.title, from: from.owner.name, url: itemPath(from.owner, from.item.id), when: whenLabel(from.item), venue: from.item.venue,
+      cancelled: from.item.status === "cancelled",
+      // The date is the plan's own, so say when it no longer matches the schedule.
+      moved: !!from.item.date && !!p.plan_date && from.item.date !== dateOnly(p.plan_date),
+    } : undefined,
     myStatus: mine?.status, createdAt: new Date(p.created_at).toISOString(),
   };
 }
 
 export async function createPlan(
   userId: string,
-  input: { activityId?: string; title?: string; planDate?: string; timeText?: string; note?: string; invite?: string[]; fromBoardId?: string },
+  input: { activityId?: string; title?: string; planDate?: string; timeText?: string; note?: string; invite?: string[]; fromBoardId?: string; pageItemId?: string },
 ): Promise<GroupPlan> {
   return guard(() => (async () => {
     const d = await db();
@@ -117,8 +129,19 @@ export async function createPlan(
         activityId = a.id;
         title ||= a.title;
       }
+      // From a business page: the game or event fills in the name, day, time and place.
+      const from = input.pageItemId ? await pageItem(String(input.pageItemId), userId, tx) : null;
+      if (input.pageItemId && !from) throw new AppError(404, "That isn't available any more.");
+      if (from?.item.status === "cancelled") throw new AppError(400, "That's been cancelled.");
+      if (from) {
+        title ||= `${from.owner.name}: ${from.item.title}`.slice(0, 120);
+        activityId ??= from.item.activityId ?? null;
+      }
       if (!title) throw new AppError(400, "Give the plan a name.");
-      const planDate = typeof input.planDate === "string" && DATE.test(input.planDate) ? input.planDate : null;
+      const planDate = typeof input.planDate === "string" && DATE.test(input.planDate) ? input.planDate : from?.item.date ?? null;
+      const timeText = text(input.timeText, 60) || (from ? timeRange(from.item) : "");
+      const own = text(input.note, 600);
+      const note = [own && from?.item.venue && !/[.!?]$/.test(own) ? `${own}.` : own, from?.item.venue ? `At ${from.item.venue}.` : ""].filter(Boolean).join(" ").slice(0, 600);
       let boardMembers = new Set<string>();
       if (input.fromBoardId) {
         const ms = await tx.query("select user_id from shared_board_members where board_id = $1", [input.fromBoardId]);
@@ -130,8 +153,9 @@ export async function createPlan(
       const t = now();
       await tx.query(
         "insert into group_plans (id, owner_id, activity_id, title, plan_date, time_text, note, invite_code, created_at, updated_at) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$9)",
-        [id, userId, activityId, title, planDate, text(input.timeText, 60), text(input.note, 600), code(), t],
+        [id, userId, activityId, title, planDate, timeText, note, code(), t],
       );
+      if (from) await tx.query("update group_plans set page_item_id = $2 where id = $1", [id, from.item.id]);
       await tx.query("insert into plan_members (plan_id, user_id, status, invited_by, created_at, updated_at) values ($1,$2,'in',null,$3,$3)", [id, userId, t]);
       for (const f of invitees) {
         await tx.query("insert into plan_members (plan_id, user_id, status, invited_by, created_at, updated_at) values ($1,$2,'invited',$3,$4,$4) on conflict do nothing", [id, f, userId, t]);
