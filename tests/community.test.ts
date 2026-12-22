@@ -16,7 +16,7 @@ describe("member additions", () => {
   beforeEach(freshDB);
 
   it("adds a place that goes live in the member's city, with their username", async () => {
-    const alice = await signup({ email: "alice@test.dev", name: "Alice", password: "password1" });
+    const alice = await signup({ email: "alice@test.dev", name: "Alice", password: "test-pass-1" });
     const a = await addCommunityItem(alice.id, { ...place, stars: 5, review: "Get the cardamom bun." }, "london");
     expect(a.status).toBe("published");
     expect(a.id.startsWith("mbr_")).toBe(true);
@@ -31,7 +31,7 @@ describe("member additions", () => {
   });
 
   it("puts Toronto additions in Toronto only", async () => {
-    const bob = await signup({ email: "bob@test.dev", name: "Bob", password: "password1" });
+    const bob = await signup({ email: "bob@test.dev", name: "Bob", password: "test-pass-1" });
     const a = await addCommunityItem(bob.id, { ...place, address: "1 Queen St W" }, "toronto");
     expect(a.id.startsWith("tor_mbr_")).toBe(true);
     expect((await allPublished("toronto")).some((x) => x.id === a.id)).toBe(true);
@@ -39,8 +39,8 @@ describe("member additions", () => {
   });
 
   it("checks required fields, duplicates and only lets the adder delete", async () => {
-    const alice = await signup({ email: "alice@test.dev", name: "Alice", password: "password1" });
-    const bob = await signup({ email: "bob@test.dev", name: "Bob", password: "password1" });
+    const alice = await signup({ email: "alice@test.dev", name: "Alice", password: "test-pass-1" });
+    const bob = await signup({ email: "bob@test.dev", name: "Bob", password: "test-pass-1" });
     await expect(addCommunityItem(alice.id, { ...place, address: "" })).rejects.toThrow(/address/);
     await expect(addCommunityItem(alice.id, { ...place, summary: "short" })).rejects.toThrow(/more/);
     const a = await addCommunityItem(alice.id, place);
@@ -51,7 +51,7 @@ describe("member additions", () => {
   });
 
   it("adds skills that show in the skills hub list", async () => {
-    const alice = await signup({ email: "alice@test.dev", name: "Alice", password: "password1" });
+    const alice = await signup({ email: "alice@test.dev", name: "Alice", password: "test-pass-1" });
     const s = await addCommunityItem(alice.id, { kind: "skill", title: "Bike repair basics", summary: "Fix a flat, adjust brakes and gears, and save a lot on shop visits.", steps: ["Watch a flat-fix video", "Buy tire levers", "Practise on your own bike"] });
     expect(s.category).toBe("learning");
     expect(s.tags).toContain("skill");
@@ -65,7 +65,7 @@ describe("star ratings", () => {
 
   it("averages ratings, updates on re-rate, and ranks top rated", async () => {
     const [x, y] = (await allPublished()).filter((a) => a.address).slice(0, 2);
-    const users = await Promise.all([1, 2, 3].map((i) => signup({ email: `u${i}@test.dev`, name: `User ${i}`, password: "password1" })));
+    const users = await Promise.all([1, 2, 3].map((i) => signup({ email: `u${i}@test.dev`, name: `User ${i}`, password: "test-pass-1" })));
     await rateActivity(users[0].id, x.id, { stars: 4, text: "Nice" });
     await rateActivity(users[1].id, x.id, { stars: 5 });
     await rateActivity(users[2].id, x.id, { stars: 5 });
@@ -87,8 +87,8 @@ describe("star ratings", () => {
 
   it("lets members report a review and admins hide it", async () => {
     const [x] = (await allPublished()).filter((a) => a.address);
-    const alice = await signup({ email: "alice@test.dev", name: "Alice", password: "password1" });
-    const bob = await signup({ email: "bob@test.dev", name: "Bob", password: "password1" });
+    const alice = await signup({ email: "alice@test.dev", name: "Alice", password: "test-pass-1" });
+    const bob = await signup({ email: "bob@test.dev", name: "Bob", password: "test-pass-1" });
     await rateActivity(alice.id, x.id, { stars: 1, text: "rude spam" });
     const author = (await ratingsFor(x.id)).reviews[0].author.username;
     await expect(reportRating(alice.id, x.id, author, "mine")).rejects.toThrow(/own/);
@@ -104,7 +104,7 @@ describe("star ratings", () => {
 
   it("includes ratings and additions in the data export", async () => {
     const [x] = (await allPublished()).filter((a) => a.address);
-    const alice = await signup({ email: "alice@test.dev", name: "Alice", password: "password1" });
+    const alice = await signup({ email: "alice@test.dev", name: "Alice", password: "test-pass-1" });
     await rateActivity(alice.id, x.id, { stars: 4, text: "Good" });
     await addCommunityItem(alice.id, place);
     const out = await exportMyData(alice.id) as { ratings: unknown[]; added: unknown[] };

@@ -16,13 +16,13 @@ async function upload(userId: string, type = "image/jpeg") {
 describe("profiles, posts, follows", () => {
   beforeEach(freshDB);
   const two = async () => [
-    await signup({ email: "alice@test.dev", name: "Alice", password: "password1" }),
-    await signup({ email: "bob@test.dev", name: "Bob", password: "password1" }),
+    await signup({ email: "alice@test.dev", name: "Alice", password: "test-pass-1" }),
+    await signup({ email: "bob@test.dev", name: "Bob", password: "test-pass-1" }),
   ];
 
   it("gives every account a unique username", async () => {
     const [a] = await two();
-    const a2 = await signup({ email: "alice2@test.dev", name: "Alice", password: "password1" });
+    const a2 = await signup({ email: "alice2@test.dev", name: "Alice", password: "test-pass-1" });
     expect(a.username).toBe("alice");
     expect(a2.username).not.toBe("alice");
     await expect(updateProfile(a2.id, { username: "alice" })).rejects.toThrow(/taken/);
@@ -127,7 +127,7 @@ describe("real London places", () => {
     expect(real.every((a) => a.website?.startsWith("http") && a.address)).toBe(true);
     expect(real.filter((a) => a.lat && a.lng).length).toBeGreaterThan(50);
     expect(all.some((a) => a.id === "act_006")).toBe(false); // fictional bouldering gym retired
-    const u = await signup({ email: "map@test.dev", name: "Map", password: "password1" });
+    const u = await signup({ email: "map@test.dev", name: "Map", password: "test-pass-1" });
     expect((await getPost("pst_demo_7", u.id))!.activityId).toBe("ldn_tvp");
   });
 });

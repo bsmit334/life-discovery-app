@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { refreshSources } from "@/lib/feeds";
+import { clearExpiredLimits } from "@/lib/rateLimit";
 import { fillEventImages } from "@/lib/eventImages";
 
 export const maxDuration = 60;
@@ -14,5 +15,6 @@ export async function GET(req: Request) {
   if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) return NextResponse.json({ error: "Not allowed." }, { status: 401 });
   const results = await refreshSources();
   const images = await fillEventImages(60, 20_000).catch((e) => ({ error: (e as Error).message }));
+  await clearExpiredLimits();
   return NextResponse.json({ results, images });
 }

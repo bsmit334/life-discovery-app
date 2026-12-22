@@ -13,7 +13,7 @@ describe("recommendations", () => {
   beforeEach(freshDB);
 
   it("onboarding interests move those categories up", async () => {
-    const u = await signup({ email: "r1@test.dev", name: "R", password: "password1" });
+    const u = await signup({ email: "r1@test.dev", name: "R", password: "test-pass-1" });
     const before = avgRank(await getFeed(u.id), "creative");
     await savePreferences(u.id, { interests: ["creative"], onboarded: true });
     const after = avgRank(await getFeed(u.id), "creative");
@@ -21,7 +21,7 @@ describe("recommendations", () => {
   });
 
   it("budget preference pushes expensive items down", async () => {
-    const u = await signup({ email: "r2@test.dev", name: "R", password: "password1" });
+    const u = await signup({ email: "r2@test.dev", name: "R", password: "test-pass-1" });
     await savePreferences(u.id, { budget: "free" });
     const feed = await getFeed(u.id);
     const top = feed.slice(0, 8).filter((r) => r.slot !== "surprise");
@@ -29,7 +29,7 @@ describe("recommendations", () => {
   });
 
   it("feedback changes recommendations: liking cars surfaces adjacent restoration/model content", async () => {
-    const u = await signup({ email: "r3@test.dev", name: "R", password: "password1" });
+    const u = await signup({ email: "r3@test.dev", name: "R", password: "test-pass-1" });
     await savePreferences(u.id, { interests: ["movement"] });
     // Compare scores, not positions: positions also depend on which slot is a surprise pick.
     const score = async () => (await getFeed(u.id)).find((r) => r.activity.id === "act_018")!.score; // scale-model car build
@@ -40,7 +40,7 @@ describe("recommendations", () => {
   });
 
   it("Not for Me down-weights the whole category", async () => {
-    const u = await signup({ email: "r4@test.dev", name: "R", password: "password1" });
+    const u = await signup({ email: "r4@test.dev", name: "R", password: "test-pass-1" });
     // Other career items (not the ones rejected) should score lower afterwards.
     const careerScore = async () => (await getFeed(u.id)).filter((r) => ["act_039", "act_040"].includes(r.activity.id)).reduce((s, r) => s + r.score, 0);
     const before = await careerScore();
@@ -50,7 +50,7 @@ describe("recommendations", () => {
   });
 
   it("a happy reflection boosts related content", async () => {
-    const u = await signup({ email: "r5@test.dev", name: "R", password: "password1" });
+    const u = await signup({ email: "r5@test.dev", name: "R", password: "test-pass-1" });
     const item = await saveToBoard(u.id, "act_001", "planning"); // pasta class
     const score = async () => (await getFeed(u.id)).find((r) => r.activity.id === "act_015")!.score; // woodworking (shares hands-on, class)
     const before = await score();
@@ -59,7 +59,7 @@ describe("recommendations", () => {
   });
 
   it("includes exploration picks outside stated interests, with a plain-language reason", async () => {
-    const u = await signup({ email: "r6@test.dev", name: "R", password: "password1" });
+    const u = await signup({ email: "r6@test.dev", name: "R", password: "test-pass-1" });
     await savePreferences(u.id, { interests: ["food"] });
     const feed = await getFeed(u.id);
     const surprise = feed[EXPLORATION_EVERY - 1];
@@ -69,7 +69,7 @@ describe("recommendations", () => {
   });
 
   it("items already on the board don't reappear in the feed", async () => {
-    const u = await signup({ email: "r7@test.dev", name: "R", password: "password1" });
+    const u = await signup({ email: "r7@test.dev", name: "R", password: "test-pass-1" });
     await saveToBoard(u.id, "act_002");
     expect(rank(await getFeed(u.id), "act_002")).toBe(-1);
   });

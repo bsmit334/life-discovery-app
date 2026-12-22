@@ -86,6 +86,39 @@ export async function adminUserReports(adminId: string) {
   )).map((r) => ({ id: r.id as string, kind: r.kind as string, reason: r.reason as string, username: r.username as string, name: r.name as string, reporter: r.reporter as string })), []);
 }
 
+/**
+ * Suspend an account: signed out everywhere, can't sign back in, and everything it posted is hidden.
+ * Lifting it lets them sign in again; hidden posts stay hidden until a curator shows them.
+ */
+export async function adminSuspend(adminId: string, username: string, suspend: boolean) {
+  await requireAdmin(adminId);
+  const id = await userIdOf(username);
+  await guard(async () => (await db()).transaction(async (tx) => {
+    const [u] = await tx.query("select role from users where id = $1", [id]);
+    if (u?.role === "admin") throw new AppError(400, "Admin accounts can't be suspended.");
+    await tx.query("update users set suspended_at = $2 where id = $1", [id, suspend ? now() : null]);
+    if (!suspend) return;
+    await tx.query("delete from sessions where user_id = $1", [id]);
+    await tx.query("update posts set status = 'hidden' where user_id = $1", [id]);
+    await tx.query("update post_comments set status = 'hidden' where user_id = $1", [id]);
+    await tx.query("update activity_ratings set status = 'hidden' where user_id = $1", [id]);
+    await tx.query("update activities set status = 'hidden' where submitted_by = $1 and business_id is null", [id]);
+    await tx.query("update city_events set status = 'hidden' where submitted_by = $1", [id]);
+    await tx.query("update city_event_notes set status = 'hidden' where user_id = $1", [id]);
+    await tx.query("update stories set expires_at = now() where user_id = $1 and expires_at > now()", [id]);
+    await tx.query("update share_links set active = false where user_id = $1", [id]);
+    await tx.query("delete from night_plans where user_id = $1", [id]);
+    await tx.query("update user_reports set status = 'resolved' where user_id = $1", [id]);
+  }));
+  return { suspended: suspend };
+}
+
+export async function adminSuspended(adminId: string): Promise<{ username: string; name: string }[]> {
+  await requireAdmin(adminId);
+  return (await (await db()).query("select username, name from users where suspended_at is not null order by suspended_at desc").catch(() => []))
+    .map((r) => ({ username: r.username as string, name: r.name as string }));
+}
+
 export async function adminResolveUserReport(adminId: string, reportId: string) {
   await requireAdmin(adminId);
   await guard(async () => (await db()).query("update user_reports set status = 'resolved' where id = $1", [reportId]));

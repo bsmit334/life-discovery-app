@@ -30,7 +30,7 @@ export function ForgotPasswordForm() {
         </div>
       ) : state === "off" ? (
         <div className="stack" style={{ marginTop: 16 }}>
-          <p>Password reset isn't switched on yet. Please contact the Lively team and we'll help you get back in.</p>
+          <p>Password reset isn't switched on yet. Please <Link href="/contact" className="linkish">contact us</Link> and we'll help you get back in.</p>
           <Link href="/login" className="btn block">Back to log in</Link>
         </div>
       ) : (

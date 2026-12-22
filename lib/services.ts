@@ -5,7 +5,7 @@ import { citySql, DEFAULT_CITY, type CityId } from "./cities";
 import { recordPlacementEvents } from "./placements";
 import crypto from "node:crypto";
 import { db, newId, now, type Tx } from "./db";
-import { hashPassword, verifyPassword } from "./password";
+import { checkPassword, hashPassword, hashSession, MAX_PASSWORD, NO_ACCOUNT_HASH, sessionKeys, verifyPassword } from "./password";
 import { buildFeed, defaultPreferences, learnFromFeedback, learnFromReflection, learnFromSignal, type Signal } from "./recommend";
 import { sitePhotoMap, withSitePhoto } from "./sitephoto";
 import { refinePlace } from "./placeInfo";
@@ -24,7 +24,7 @@ import { BOARD_STATES, CATEGORIES } from "./types";
 
 import { AppError } from "./errors";
 import { assignUsername } from "./social";
-import { removeObject } from "./storage";
+import { removeObject, removeUserFiles } from "./storage";
 import { exportPlansAndGoals } from "./plans";
 import { exportTrust } from "./trust";
 import { exportTogether } from "./friends";
@@ -43,7 +43,7 @@ export async function signup(input: { email: string; name: string; password: str
   const name = input.name.trim().slice(0, 60);
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new AppError(400, "Please enter a valid email.");
   if (!name) throw new AppError(400, "Please enter a first name.");
-  if (input.password.length < 8) throw new AppError(400, "Password must be at least 8 characters.");
+  checkPassword(input.password);
   const d = await db();
   return d.transaction(async (tx) => {
     if ((await tx.query("select 1 from users where email = $1", [email])).length) throw new AppError(409, "An account with that email already exists.");
@@ -60,21 +60,30 @@ export async function login(emailRaw: string, password: string): Promise<{ token
   const d = await db();
   const [row] = await d.query("select * from users where email = $1", [email]);
   const user = row && toUser(row);
-  if (!user || !verifyPassword(password, user.passwordHash)) throw new AppError(401, "Email or password is incorrect.");
+  // Check a password either way, so the time taken doesn't reveal who has an account.
+  const right = verifyPassword(password.slice(0, MAX_PASSWORD), user?.passwordHash ?? NO_ACCOUNT_HASH);
+  if (!user || !right) throw new AppError(401, "Email or password is incorrect.");
+  if (row.suspended_at) throw new AppError(403, "This account is suspended for breaking the community guidelines. You can appeal from the Contact page.");
   const token = crypto.randomBytes(32).toString("hex");
   await d.query("delete from sessions where expires_at < now()");
-  await d.query("insert into sessions (token,user_id,expires_at) values ($1,$2,$3)", [token, user.id, new Date(Date.now() + SESSION_DAYS * 864e5).toISOString()]);
+  await d.query("insert into sessions (token,user_id,expires_at) values ($1,$2,$3)", [hashSession(token), user.id, new Date(Date.now() + SESSION_DAYS * 864e5).toISOString()]);
   return { token, user: toPublic(user) };
 }
 
 export async function logout(token: string) {
-  await (await db()).query("delete from sessions where token = $1", [token]);
+  await (await db()).query("delete from sessions where token = any($1::text[])", [sessionKeys(token)]);
 }
 
 export async function userFromSession(token: string | undefined): Promise<PublicUser | null> {
   if (!token) return null;
-  const [row] = await (await db()).query("select u.* from sessions s join users u on u.id = s.user_id where s.token = $1 and s.expires_at > now()", [token]);
-  return row ? toPublic(toUser(row)) : null;
+  const [row] = await (await db()).query("select u.* from sessions s join users u on u.id = s.user_id where s.token = any($1::text[]) and s.expires_at > now()", [sessionKeys(token)]);
+  return row && !row.suspended_at ? toPublic(toUser(row)) : null;
+}
+
+/** The key this login is stored under, for things tied to a device (phone alerts). */
+export async function storedSession(token: string): Promise<string> {
+  const [r] = await (await db()).query("select token from sessions where token = any($1::text[]) limit 1", [sessionKeys(token)]);
+  return r?.token ?? "";
 }
 
 async function requireAdmin(tx: Tx, userId: string) {
@@ -442,10 +451,15 @@ export async function deleteMyAccount(userId: string) {
       if (n === 1) throw new AppError(400, "Can't delete the only admin account.");
     }
     paths = (await tx.query("select storage_path from posts where user_id = $1 and storage_path is not null", [userId])).map((r) => r.storage_path);
+    // Places, skills and events they added go too (business listings stay, without their name).
+    await tx.query("delete from activities where submitted_by = $1 and business_id is null", [userId]);
+    await tx.query("delete from city_events where submitted_by = $1 and source = 'member'", [userId]);
     // Everything the user owns (posts, follows, likes, board, reflections) cascades from the users row.
     await tx.query("delete from users where id = $1", [userId]);
   });
   for (const p of [...paths, ...extra]) await removeObject(p);
+  // Then whatever else is in their folder: carousel photos, old profile pictures, unfinished uploads.
+  await removeUserFiles(userId);
 }
 
 // ---------- business submissions ----------

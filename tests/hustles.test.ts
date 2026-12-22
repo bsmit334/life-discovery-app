@@ -41,7 +41,7 @@ describe("side hustle roadmaps", () => {
   beforeEach(freshDB);
 
   it("save to the account next to career roadmaps, with only real step keys", async () => {
-    const a = await signup({ email: "h1@test.dev", name: "A", password: "password1" });
+    const a = await signup({ email: "h1@test.dev", name: "A", password: "test-pass-1" });
     const h = HUSTLES[0];
     const keys = hustleKeys(h);
     const saved = await saveCareerPlan(a.id, planId(h), { targetDate: "2027-03-01", done: [keys[0], "bogus", keys[1]] });
@@ -57,7 +57,7 @@ describe("side hustle roadmaps", () => {
   });
 
   it("each hustle is a guide activity that can be saved to the Life Board", async () => {
-    const a = await signup({ email: "h2@test.dev", name: "A", password: "password1" });
+    const a = await signup({ email: "h2@test.dev", name: "A", password: "test-pass-1" });
     const act = await getActivity(`gd_hustle-${HUSTLES[0].id}`, a.id);
     expect(act?.title).toBe(HUSTLES[0].title);
   });

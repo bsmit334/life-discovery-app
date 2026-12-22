@@ -4,12 +4,13 @@
 // Each page is checked at most once a month; pages without a photo fall back to the venue's
 // photo or a matching stock photo (lib/eventPhoto.ts).
 import { db } from "./db";
-import { fetchPreviewImage, safeUrl, siteLabel } from "./sitephoto";
+import { fetchPreviewImage, safeUrl, siteLabel, websitePhotosOn } from "./sitephoto";
 
 const RECHECK_DAYS = 30;
 
 /** Check up to `batch` upcoming events for a photo. Stops early when `budgetMs` runs out. */
 export async function fillEventImages(batch = 40, budgetMs = 25_000): Promise<{ checked: number; found: number }> {
+  if (!(await websitePhotosOn())) return { checked: 0, found: 0 };
   const started = Date.now();
   const d = await db();
   const todo = await d.query<{ id: string; url: string }>(

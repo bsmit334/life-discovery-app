@@ -8,6 +8,7 @@ import torontoCurated from "./data/toronto/city-events.json";
 import descriptions from "./data/event-descriptions.json";
 import { db, newId, now, type Row, type Tx } from "./db";
 import { AppError } from "./errors";
+import { flagOn } from "./flags";
 import { CATEGORIES, type Category } from "./types";
 
 export type EventKind = "event" | "promotion" | "class";
@@ -171,11 +172,15 @@ export async function listEvents(viewerId: string, o: ListOpts = {}): Promise<Ci
      where ${where} order by e.starts_on, e.title limit $${params.length}`,
     params,
   );
-  return rows.map(toView);
+  const show = await previewPhotosOn();
+  return rows.map((r) => toView(r, show));
 }
 
-function toView(r: Row): CityEventView {
-  return { ...toCityEvent(r), going: r.going ?? 0, interested: r.interested ?? 0, myRsvp: opt(r.my_rsvp), author: r.a_username ? { username: r.a_username, name: r.a_name } : undefined };
+/** Photos found on an event's own web page carry a credit; an admin can switch those off (lib/flags.ts). Ticket feeds' images stay. */
+export const previewPhotosOn = async () => !(await flagOn("hide_website_photos"));
+
+function toView(r: Row, showPreviews: boolean): CityEventView {
+  return { ...toCityEvent(r.image_credit && !showPreviews ? { ...r, image_url: null, image_credit: null } : r), going: r.going ?? 0, interested: r.interested ?? 0, myRsvp: opt(r.my_rsvp), author: r.a_username ? { username: r.a_username, name: r.a_name } : undefined };
 }
 
 export async function getEvent(id: string, viewerId: string): Promise<CityEventView | null> {
@@ -189,7 +194,7 @@ export async function getEvent(id: string, viewerId: string): Promise<CityEventV
     [id, viewerId],
   );
   if (!r) return null;
-  const v = toView(r);
+  const v = toView(r, await previewPhotosOn());
   if (v.status !== "published" && v.submittedBy !== viewerId) {
     const [me] = await d.query("select role from users where id = $1", [viewerId]);
     if (me?.role !== "admin") return null;
@@ -322,7 +327,7 @@ export async function adminEvents(adminId: string) {
     `select r.id, r.reason, r.event_id, r.note_id, e.title, e.status, n.text as note_text from city_event_reports r
        join city_events e on e.id = r.event_id left join city_event_notes n on n.id = r.note_id where r.status = 'open' order by r.created_at desc limit 100`,
   );
-  const recentMember = (await d.query("select e.*, u.username as a_username, u.name as a_name, 0 as going, 0 as interested from city_events e left join users u on u.id = e.submitted_by where e.source = 'member' order by e.created_at desc limit 30")).map(toView);
+  const recentMember = (await d.query("select e.*, u.username as a_username, u.name as a_name, 0 as going, 0 as interested from city_events e left join users u on u.id = e.submitted_by where e.source = 'member' order by e.created_at desc limit 30")).map((r) => toView(r, true));
   const sources = await d.query("select * from event_sources order by created_at");
   const [counts] = await d.query(
     "select count(*) filter (where status='published' and coalesce(ends_on,starts_on) >= current_date)::int as upcoming, count(*) filter (where source='feed')::int as from_feeds, count(*) filter (where source='member')::int as from_members from city_events",

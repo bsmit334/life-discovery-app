@@ -11,6 +11,8 @@ export interface EmailMessage {
   subject: string;
   text: string;
   html?: string;
+  /** One-tap "stop these emails" link, for reminders (Canada's anti-spam law asks for one). */
+  unsubscribeUrl?: string;
 }
 
 export function emailProvider(): "brevo" | "resend" | null {
@@ -18,6 +20,10 @@ export function emailProvider(): "brevo" | "resend" | null {
   if (process.env.RESEND_API_KEY && process.env.EMAIL_FROM) return "resend";
   return null;
 }
+
+/** Where people can write to whoever runs Lively. Canada's anti-spam law wants it in promotional emails. */
+export const mailingAddress = () => (process.env.MAILING_ADDRESS || "").trim();
+const senderLine = () => [process.env.OPERATOR_NAME ? `Lively, run by ${process.env.OPERATOR_NAME}` : "Lively, London Ontario pilot", mailingAddress(), appUrl("/contact")].filter(Boolean).join(" · ");
 
 export const emailConfigured = () => emailProvider() !== null;
 
@@ -42,12 +48,15 @@ export function textToHtml(text: string): string {
     .join("");
   return `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#111;max-width:520px;margin:0 auto;padding:24px">
 <div style="font-weight:700;font-size:20px;color:#164a3a;margin-bottom:18px">Lively</div>${body}
-<p style="margin:24px 0 0;font-size:12px;color:#777">Lively, London Ontario pilot</p></div>`;
+<p style="margin:24px 0 0;font-size:12px;color:#777">${escapeHtml(senderLine())}</p></div>`;
 }
 
 export async function sendEmail(msg: EmailMessage): Promise<boolean> {
   const provider = emailProvider();
   const html = msg.html ?? textToHtml(msg.text);
+  const text = `${msg.text}\n\n${senderLine()}`;
+  // Mail apps turn these two headers into their own "Unsubscribe" button.
+  const headers = msg.unsubscribeUrl ? { "List-Unsubscribe": `<${msg.unsubscribeUrl}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } : undefined;
   if (!provider) {
     if (process.env.NODE_ENV !== "production" && process.env.NODE_ENV !== "test") {
       console.log(`\n[email not sent: no provider configured]\nTo: ${msg.to}\nSubject: ${msg.subject}\n\n${msg.text}\n`);
@@ -62,12 +71,12 @@ export async function sendEmail(msg: EmailMessage): Promise<boolean> {
         ? await fetch("https://api.brevo.com/v3/smtp/email", {
             method: "POST",
             headers: { "api-key": process.env.BREVO_API_KEY!, "content-type": "application/json", accept: "application/json" },
-            body: JSON.stringify({ sender: { name: fromName, email: fromEmail }, to: [{ email: msg.to }], subject: msg.subject, textContent: msg.text, htmlContent: html }),
+            body: JSON.stringify({ sender: { name: fromName, email: fromEmail }, to: [{ email: msg.to }], subject: msg.subject, textContent: text, htmlContent: html, headers }),
           })
         : await fetch("https://api.resend.com/emails", {
             method: "POST",
             headers: { authorization: `Bearer ${process.env.RESEND_API_KEY}`, "content-type": "application/json" },
-            body: JSON.stringify({ from: `${fromName} <${fromEmail}>`, to: [msg.to], subject: msg.subject, text: msg.text, html }),
+            body: JSON.stringify({ from: `${fromName} <${fromEmail}>`, to: [msg.to], subject: msg.subject, text, html, headers }),
           });
     if (!res.ok) console.error(`Email send failed (${provider}): ${res.status} ${(await res.text()).slice(0, 300)}`);
     return res.ok;

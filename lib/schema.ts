@@ -826,4 +826,29 @@ create table if not exists app_state (
 alter table push_subscriptions enable row level security;
 alter table push_settings enable row level security;
 alter table app_state enable row level security;
+
+-- security and legal safeguards (supabase/025)
+create table if not exists rate_limits (
+  key text primary key,
+  count int not null default 0,
+  resets_at timestamptz not null
+);
+alter table users add column if not exists suspended_at timestamptz;
+alter table message_reports add column if not exists snapshot text;
+create table if not exists contact_requests (
+  id text primary key,
+  user_id text references users(id) on delete set null,
+  kind text not null,
+  name text not null default '',
+  email text not null,
+  link text not null default '',
+  message text not null,
+  good_faith boolean not null default false,
+  status text not null default 'open' check (status in ('open','done')),
+  resolution text not null default '',
+  created_at timestamptz not null default now(),
+  resolved_at timestamptz
+);
+alter table rate_limits enable row level security;
+alter table contact_requests enable row level security;
 `;

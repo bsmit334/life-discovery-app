@@ -10,9 +10,9 @@ import {
 } from "@/lib/messages";
 
 async function people() {
-  const a = await signup({ email: "ann@test.dev", name: "Ann", password: "password1" });
-  const b = await signup({ email: "bo@test.dev", name: "Bo", password: "password1" });
-  const c = await signup({ email: "cy@test.dev", name: "Cy", password: "password1" });
+  const a = await signup({ email: "ann@test.dev", name: "Ann", password: "test-pass-1" });
+  const b = await signup({ email: "bo@test.dev", name: "Bo", password: "test-pass-1" });
+  const c = await signup({ email: "cy@test.dev", name: "Cy", password: "test-pass-1" });
   return { a, b, c };
 }
 const befriend = async (x: { id: string; username: string }, y: { id: string; username: string }) => {

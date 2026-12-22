@@ -214,7 +214,8 @@ export async function ratingsFor(activityId: string, viewerId?: string, limit = 
   const rows = await d.query(
     `select r.*, u.id as a_id, u.username as a_username, u.name as a_name, u.bio as a_bio, u.avatar_url as a_avatar_url, u.website as a_website, u.account_type as a_account_type, u.is_demo as a_is_demo
        from activity_ratings r join users u on u.id = r.user_id
-      where r.activity_id = $1 and r.status = 'published'
+      where r.activity_id = $1 and r.status = 'published' and u.suspended_at is null
+        and not exists (select 1 from user_blocks bk where (bk.blocker_id = $2 and bk.blocked_id = r.user_id) or (bk.blocker_id = r.user_id and bk.blocked_id = $2))
       order by (r.user_id = $2) desc, (length(r.text) > 0) desc, r.updated_at desc`,
     [activityId, viewerId ?? ""],
   );

@@ -20,8 +20,8 @@ describe("career roadmaps", () => {
   });
 
   it("saves to the account, keeps only real step keys, and stays private", async () => {
-    const a = await signup({ email: "p1@test.dev", name: "A", password: "password1" });
-    const b = await signup({ email: "p2@test.dev", name: "B", password: "password1" });
+    const a = await signup({ email: "p1@test.dev", name: "A", password: "test-pass-1" });
+    const b = await signup({ email: "p2@test.dev", name: "B", password: "test-pass-1" });
     const saved = await saveCareerPlan(a.id, "lawyer", { specialtyId: "tax", targetDate: "2030-09-01", done: ["try-0", "step-0", "bogus", "step-0"] });
     expect(saved.done).toEqual(["try-0", "step-0"]);
     expect(saved.specialtyId).toBe("tax");
@@ -45,8 +45,8 @@ describe("vision and goals", () => {
   beforeEach(freshDB);
 
   it("adds, updates and deletes your own goals only", async () => {
-    const a = await signup({ email: "g1@test.dev", name: "A", password: "password1" });
-    const b = await signup({ email: "g2@test.dev", name: "B", password: "password1" });
+    const a = await signup({ email: "g1@test.dev", name: "A", password: "test-pass-1" });
+    const b = await signup({ email: "g2@test.dev", name: "B", password: "test-pass-1" });
     const g = await addGoal(a.id, { kind: "short", title: "  Run a 5K  ", area: "health", targetDate: "2027-06-01" });
     expect(g).toMatchObject({ kind: "short", title: "Run a 5K", area: "health", targetDate: "2027-06-01", done: false });
     await addGoal(a.id, { kind: "vision", area: "home", title: "A small place near the river" });
@@ -72,7 +72,7 @@ describe("vision and goals", () => {
   });
 
   it("reports unavailable instead of failing when the tables aren't there yet", async () => {
-    const a = await signup({ email: "g3@test.dev", name: "A", password: "password1" });
+    const a = await signup({ email: "g3@test.dev", name: "A", password: "test-pass-1" });
     const d = await db();
     await d.query("drop table life_goals");
     await d.query("drop table career_plans");
