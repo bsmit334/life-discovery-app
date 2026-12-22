@@ -442,3 +442,9 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 - **Couple, Friends and Home boards are for editing together.** They open on inviting people, their pieces are shared with the people invited, and they start private to that group.
 - **The gym board asks for lifts** and never makes up numbers. Empty rows are skipped.
 - **Videos are links, not uploads.** Uploaded video would fill the free storage plan quickly. YouTube videos play on the board through YouTube's no-cookie player, which loads only after you press play. It's the only outside address pages may embed. TikTok and Instagram links open in their own app.
+
+## 42. Files never import each other in a circle (Dec 22, 2026, after an outage)
+- For about six minutes most pages returned an error. 26 files in `lib/` imported each other in a circle through `lib/db.ts` and `lib/seed.ts`.
+  Whether that works depends on which page a fresh server opens first: `/food` first broke that server until the next deploy.
+- `lib/db.ts` now loads the starter content only when it's needed, and `lib/services.ts` loads friends, messages, social and placements where it uses them.
+- **`tests/importCircles.test.ts` fails if a circle comes back** and names it. Run it before every publish: it takes two seconds.

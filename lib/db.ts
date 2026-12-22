@@ -5,7 +5,6 @@
 import crypto from "node:crypto";
 import path from "node:path";
 import { SCHEMA_SQL } from "./schema";
-import { seedDatabase } from "./seed";
 
 export type Row = Record<string, any>;
 export interface Tx {
@@ -36,6 +35,11 @@ async function connectPg(url: string): Promise<Database> {
     },
     async transaction(fn) {
       const client = await pool.connect();
+      // While a connection is in use the pool stops listening for errors on it. If the database drops it
+      // between two steps of a save, an unheard error would take the whole server process down with it.
+      let lost: Error | undefined;
+      const onLost = (e: Error) => { lost = e; console.warn("database connection lost during a save:", e.message); };
+      client.on("error", onLost);
       try {
         await client.query("begin");
         const ran: string[] = [];
@@ -44,10 +48,12 @@ async function connectPg(url: string): Promise<Database> {
         ran.forEach(noteWrite); // only once the change is really in
         return out;
       } catch (e) {
-        await client.query("rollback");
+        // The first error is the useful one. A connection that can't roll back is thrown away, not reused.
+        await client.query("rollback").catch((x: Error) => { lost ??= x; });
         throw e;
       } finally {
-        client.release();
+        client.removeListener("error", onLost);
+        client.release(lost);
       }
     },
     close: () => pool.end(),
@@ -87,6 +93,10 @@ async function seedOncePerVersion(db: Database) {
     .then(() => db.query("delete from app_flags where key like 'seeded:%' and key <> $1 and updated_at < now() - interval '1 day'", [key]))
     .catch((e) => console.warn("seed mark not saved:", (e as Error).message));
 }
+
+// Loaded when it's needed, not with this file: the starter content uses most of lib/, and all of lib/ uses this
+// file. Importing it at the top made one big circle, and which page a server opened first decided whether it broke.
+const seedDatabase = async (db: Database) => (await import("./seed")).seedDatabase(db);
 
 const g = globalThis as unknown as { __ldpDb?: Promise<Database> };
 
