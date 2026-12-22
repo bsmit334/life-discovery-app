@@ -36,6 +36,11 @@ async function connectPg(url: string): Promise<Database> {
     },
     async transaction(fn) {
       const client = await pool.connect();
+      // While a connection is in use the pool stops listening for errors on it. If the database drops it
+      // between two steps of a save, an unheard error would take the whole server process down with it.
+      let lost: Error | undefined;
+      const onLost = (e: Error) => { lost = e; console.warn("database connection lost during a save:", e.message); };
+      client.on("error", onLost);
       try {
         await client.query("begin");
         const ran: string[] = [];
@@ -44,10 +49,12 @@ async function connectPg(url: string): Promise<Database> {
         ran.forEach(noteWrite); // only once the change is really in
         return out;
       } catch (e) {
-        await client.query("rollback");
+        // The first error is the useful one. A connection that can't roll back is thrown away, not reused.
+        await client.query("rollback").catch((x: Error) => { lost ??= x; });
         throw e;
       } finally {
-        client.release();
+        client.removeListener("error", onLost);
+        client.release(lost);
       }
     },
     close: () => pool.end(),
