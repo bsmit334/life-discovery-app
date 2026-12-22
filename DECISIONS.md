@@ -425,7 +425,7 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 - **Food numbers are the USDA's Standard Reference** (public domain, free), kept in `lib/data/foods.json` and built by `scripts/build-foods.mjs`.
 - Needs `supabase/039_own_guides_food_diary.sql`. Until it runs, these pages say they aren't switched on yet.
 
-## 40. Finding friends (Dec 22, 2026, Brenden's request)
+## 41. Finding friends (Dec 22, 2026, Brenden's request)
 - **One page, `/people`**, linked from the Lively menu, Explore, the Friends pages, Reels, your own profile and empty friend lists.
 - **People are found by name or username only.** Never by email, phone, school, location or bio (a bio is searched only for creators and
   businesses). Reading someone's contacts isn't built: it would need its own yes from Brenden.
@@ -433,3 +433,10 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 - **Anyone can turn off "Show me in search and friend suggestions"** (`profile_style.unlisted`, no migration). People they follow still find them.
 - **Blocks hide both people from each other, and signed-out visitors only find public pages** (this was open in Explore before).
 - **A follow now sends a notification**, once per person, so friends know to follow back. Creators and businesses only hear about friends.
+
+## 40. Kinds of boards, and videos on boards (Dec 22, 2026, Brenden's request)
+
+- **New board asks what it's for:** Couple, Friends, Gym, Trip, Home, Big goal or Blank (`lib/boardTypes.ts`). Each comes with sections, a look and a few pieces, all of which can be renamed, moved or deleted. The kind isn't stored: it only decides how the board starts.
+- **Couple, Friends and Home boards are for editing together.** They open on inviting people, their pieces are shared with the people invited, and they start private to that group.
+- **The gym board asks for lifts** and never makes up numbers. Empty rows are skipped.
+- **Videos are links, not uploads.** Uploaded video would fill the free storage plan quickly. YouTube videos play on the board through YouTube's no-cookie player, which loads only after you press play. It's the only outside address pages may embed. TikTok and Instagram links open in their own app.

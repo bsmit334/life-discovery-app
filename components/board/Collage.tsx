@@ -114,14 +114,14 @@ const sheetOf = (p: Piece) => (p.kind === "item" ? sheetSize(p.item) : null);
 /**
  * Shares the pieces out over the spreads. Photos keep their order. Charts and notes are dealt out
  * among them, first spread first, so they're never left in a group of their own while there are
- * photos to go around: at most one big thing to read on each spread, and about two small ones.
+ * photos to go around: at most one big thing to read on each spread, and up to about three small ones.
  */
 export function intoSpreads(pieces: Piece[]): Piece[][] {
   const of = (k: "big" | "small" | null) => pieces.filter((p) => sheetOf(p) === k);
   const big = of("big"), small = of("small"), rest = of(null);
   const full = Math.max(1, Math.ceil(pieces.length / PER_SPREAD));
   if (!big.length && !small.length) return Array.from({ length: full }, (_, n) => rest.slice(n * PER_SPREAD, (n + 1) * PER_SPREAD));
-  const n = Math.max(full, big.length, Math.min(Math.ceil(small.length / 2), rest.length));
+  const n = Math.max(full, big.length, Math.min(Math.ceil(small.length / 3), rest.length));
   const out: Piece[][] = Array.from({ length: n }, (_, k) => (big[k] ? [big[k]] : []));
   const emptiest = () => out.reduce((a, b) => (b.length < a.length ? b : a));
   for (const p of small) emptiest().push(p);
