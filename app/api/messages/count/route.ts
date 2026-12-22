@@ -1,4 +1,4 @@
 import { api } from "@/lib/session";
-import { unreadMessages } from "@/lib/messages";
+import { unreadEverywhere } from "@/lib/groupChats";
 
-export const GET = api(async (u) => ({ count: await unreadMessages(u.id) }));
+export const GET = api(async (u) => ({ count: await unreadEverywhere(u.id) }));
