@@ -7,6 +7,7 @@ import { db, newId, now, type Tx } from "./db";
 import { AppError, missingTable, notSwitchedOn } from "./errors";
 import { notify } from "./notifications";
 import { cleanCategory, cleanPronouns, isPreset, MAX_ORDER, MAX_PINS, styleOf, type ProfileStyle } from "./profileStyle";
+import { cleanDesign, isPlain, onlyVisible, pickedIds, type ProfileDesign } from "./profileDesign";
 import { cleanAspect, cleanFormat, cleanFraming, MAX_SLIDES, type Slide } from "./postMedia";
 import { REPORT_KINDS, type ReportKind } from "./reportKinds";
 export { REPORT_KINDS, type ReportKind };
@@ -81,7 +82,35 @@ export async function getProfile(username: string, viewerId: string) {
             exists(select 1 from follows where follower_id = $2 and followee_id = $1) as is_following`,
     [profile.id, viewerId],
   );
-  return { profile, isMe, blockedByMe: block.byMe, isFollowing: !!c.is_following, stats: { posts: c.posts, followers: c.followers, following: c.following } };
+  return { profile, isMe, design: await designFor(d, row, isMe), blockedByMe: block.byMe, isFollowing: !!c.is_following, stats: { posts: c.posts, followers: c.followers, following: c.following } };
+}
+
+/** Their own layout, without posts this viewer can't see. Null: the standard grid. */
+async function designFor(d: Tx, row: Record<string, any>, isMe: boolean): Promise<ProfileDesign | null> {
+  const saved = styleOf(row.profile_style).design;
+  if (!saved) return null;
+  const design = cleanDesign(saved);
+  const ids = pickedIds(design);
+  if (!ids.length) return design;
+  const live = await d.query(`select id from posts where user_id = $1 and not archived ${isMe ? "" : "and status = 'published'"} and id = any($2::text[])`, [row.id, ids]);
+  return onlyVisible(design, new Set(live.map((r) => r.id as string)));
+}
+
+/** Save the layout of your profile. A plain one goes back to the standard grid. */
+export async function saveProfileDesign(userId: string, input: unknown): Promise<{ design: ProfileDesign | null }> {
+  const d = await db();
+  const [cur] = await d.query("select * from users where id = $1", [userId]);
+  if (!cur) throw new AppError(404, "Not found.");
+  const design = cleanDesign(input);
+  const before = new Set((styleOf(cur.profile_style).design?.sections ?? []).map((s) => s.title));
+  for (const s of design.sections) if (s.title && !before.has(s.title)) await screenProfileText(userId, "section name", s.title);
+  return d.transaction(async (tx) => {
+    const [row] = await tx.query("select * from users where id = $1 for update", [userId]);
+    const mine = new Set((await tx.query("select id from posts where user_id = $1 and not archived and id = any($2::text[])", [userId, pickedIds(design)])).map((r) => r.id as string));
+    const next = isPlain(design) ? undefined : onlyVisible(design, mine);
+    await saveStyle(tx, userId, { ...styleOf(row.profile_style), design: next });
+    return { design: next ?? null };
+  });
 }
 
 export async function updateProfile(
@@ -164,16 +193,17 @@ async function cleanBanner(userId: string, input: unknown): Promise<ProfileStyle
   return { path: b.path, url: publicUrl(b.path) };
 }
 
-/** Take down someone's banner or profile photo (reported accounts). They're told, and can add another. */
-export async function adminClearProfilePicture(adminId: string, username: string, what: "banner" | "avatar") {
+/** Take down someone's banner, profile photo or profile layout (reported accounts). They're told, and can add another. */
+export async function adminClearProfilePicture(adminId: string, username: string, what: "banner" | "avatar" | "design") {
   const d = await db();
   if (!(await isAdmin(d, adminId))) throw new AppError(403, "Admins only.");
   const row = await profileRow(d, username);
   if (!row) throw new AppError(404, "Account not found.");
-  await updateProfile(row.id, what === "banner" ? { banner: null } : { avatarPath: null });
+  if (what === "design") await saveProfileDesign(row.id, null);
+  else await updateProfile(row.id, what === "banner" ? { banner: null } : { avatarPath: null });
   await notify(row.id, {
-    kind: "post_hidden", title: what === "banner" ? "Your banner was taken down" : "Your profile photo was taken down",
-    body: "A curator removed it because it breaks the community guidelines. You can add a different one. If you think that's a mistake, use the Contact page.",
+    kind: "post_hidden", title: what === "banner" ? "Your banner was taken down" : what === "design" ? "Your profile layout was reset" : "Your profile photo was taken down",
+    body: `A curator ${what === "design" ? "reset it because the section names or arrangement break" : "removed it because it breaks"} the community guidelines. You can ${what === "design" ? "design it again" : "add a different one"}. If you think that's a mistake, use the Contact page.`,
     url: "/guidelines", dedupe: `clear-${what}:${row.id}:${now()}`,
   });
 }

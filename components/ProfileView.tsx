@@ -21,6 +21,9 @@ import type { SharedTile } from "@/lib/sharing";
 import type { SharedBoard } from "@/lib/boards";
 import SharedBoardView from "./board/SharedBoardView";
 import Img from "./Img";
+import DesignBar from "./profile/DesignBar";
+import DesignedPosts from "./profile/DesignedPosts";
+import { coloursOf, fontOf, plainDesign, type ProfileDesign } from "@/lib/profileDesign";
 import { REPORT_KINDS } from "@/lib/reportKinds";
 
 type Tab = "posts" | "videos" | "archive" | "board" | "tagged";
@@ -28,11 +31,12 @@ const STATE = { curious: "Curious", want_to_try: "Want to try", planning: "Plann
 type Stats = { posts: number; followers: number; following: number };
 
 /** Instagram-style profile: header with counts, bio and buttons, then a 3-column grid. */
-export default function ProfileView({ profile, stats, isMe, isFollowing, posts, tab, board = null, boardVisibility, otherBoards = [], openBoard, plans = [], blockedByMe = false, links = [], disclosure = [], guest, officialFor = [], highlights = [], uploads = false, admin = false, sections = [], openSection, nextUp, storyRing = null, guides = [] }: {
+export default function ProfileView({ profile, stats, isMe, isFollowing, posts, tab, board = null, boardVisibility, otherBoards = [], openBoard, plans = [], blockedByMe = false, links = [], disclosure = [], guest, officialFor = [], highlights = [], uploads = false, admin = false, sections = [], openSection, nextUp, storyRing = null, guides = [], design: savedDesign = null }: {
   profile: Profile; stats: Stats; isMe: boolean; isFollowing: boolean; posts: PostView[]; tab: Tab;
   board?: SharedTile[] | null; boardVisibility?: "private" | "friends" | "public"; otherBoards?: SharedBoard[]; openBoard?: string; plans?: { title: string; href: string; when: string }[]; blockedByMe?: boolean;
   /** Link in bio (creator and business pages). */ links?: ProfileLink[]; disclosure?: string[];
   /** Locations this is the verified account for. */ officialFor?: { id: string; title: string }[];
+  /** Their own layout and colours. Null: the standard grid. */ design?: ProfileDesign | null;
   /** Not signed in: follow and message ask them to sign up, and follower lists stay closed. */ guest?: boolean;
   /** A creator's guides, shown above the grid. */ guides?: GuideCard[];
   /** Their stories right now, if you may see them. */ storyRing?: StoryRing | null;
@@ -79,15 +83,22 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, posts, 
   const [editBanner, setEditBanner] = useState(false);
   const [watching, setWatching] = useState(false);
   const [arranging, setArranging] = useState(false);
+  /** The design being worked on. Only its owner sees it until it's saved. */
+  const [draft, setDraft] = useState<ProfileDesign | null>(null);
+  const [design, setDesign] = useState(savedDesign);
+  const shown = draft ?? design;
+  const colours = shown && coloursOf(shown), font = shown && fontOf(shown);
+  const panel = colours ? "pf-panel" : undefined;
   const [adding, setAdding] = useState(false);
   const section = sections.find((s) => s.id === openSection);
   const flash = (m: string) => { setToast(m); setTimeout(() => setToast(""), 2400); };
-  async function takeDown(what: "banner" | "avatar") {
+  async function takeDown(what: "banner" | "avatar" | "design") {
     try {
       await call("/api/admin/profile-picture", { username: profile.username, what });
       if (what === "banner") setBanner(undefined);
+      if (what === "design") setDesign(null);
       setMenu(null);
-      flash("Taken down. They've been told.");
+      flash(what === "design" ? "Layout reset. They've been told." : "Taken down. They've been told.");
       router.refresh();
     } catch (e) {
       flash((e as Error).message);
@@ -131,7 +142,9 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, posts, 
   ];
 
   return (
-    <div className="profile">
+    <div className={`profile ${colours ? "pf-themed" : ""} ${font ? "pf-font" : ""}`}
+      style={{ ...(colours && { "--pf-bg": colours.bg, "--pf-ink": colours.ink, "--pf-sub": colours.sub, "--pf-accent": colours.accent, "--pf-on-accent": colours.onAccent }), ...(font && { "--pf-font": font }) } as React.CSSProperties}>
+      {colours && <div className="pf-back" aria-hidden />}
       {watching && storyRing && <StoryViewer rings={[storyRing]} start={{ ring: 0, story: firstUnseen(storyRing) }} onClose={() => { setWatching(false); router.refresh(); }} />}
       {(banner || isMe) && (
         <div className={`pbanner ${banner ? "" : "empty"}`}>
@@ -240,13 +253,16 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, posts, 
           <button className="btn sm" onClick={() => setAdding(true)}><Icon name="plus" size={14} /> Add a section</button>
         </div>
       )}
-      {isMe && !section && tab === "posts" && posts.length > 1 && !arranging && (
-        <div className="grid-tools"><button className="linkish" onClick={() => setArranging(true)}>Arrange posts</button></div>
+      {isMe && !section && tab === "posts" && posts.length > 0 && !arranging && !draft && (
+        <div className="grid-tools">
+          {posts.length > 1 && <button className="linkish" onClick={() => setArranging(true)}>Arrange posts</button>}
+          <button className="linkish" onClick={() => setDraft(design ?? plainDesign())}>Design your profile</button>
+        </div>
       )}
       {tab === "archive" && <p className="muted small center" style={{ margin: "10px 0" }}>Only you can see archived posts. <Link href="/stories/archive" className="linkish">See your past stories</Link></p>}
 
       {section ? (
-        <SectionView key={section.id} section={section} owner={profile} isMe={isMe} guest={!!guest} uploads={uploads} first={sections[0].id === section.id} last={sections[sections.length - 1].id === section.id} onMessage={flash} />
+        <div className={panel}><SectionView key={section.id} section={section} owner={profile} isMe={isMe} guest={!!guest} uploads={uploads} first={sections[0].id === section.id} last={sections[sections.length - 1].id === section.id} onMessage={flash} /></div>
       ) : tab === "board" && (otherBoards.length > 0 && (!board || otherBoards.some((b) => b.id === openBoard))) ? (
         <>
           {(board || otherBoards.length > 1) && <BoardTabs base={`/u/${profile.username}`} board={!!board} others={otherBoards} open={openBoard ?? otherBoards[0].id} />}
@@ -283,6 +299,10 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, posts, 
         </div>
       ) : arranging && tab === "posts" ? (
         <ArrangeGrid posts={posts} onClose={() => setArranging(false)} onSaved={(m) => { setArranging(false); flash(m); router.refresh(); }} />
+      ) : draft && tab === "posts" ? (
+        <DesignBar draft={draft} setDraft={setDraft} posts={posts} onClose={() => setDraft(null)} onSaved={(d) => { setDesign(d); setDraft(null); flash("Profile saved"); router.refresh(); }} />
+      ) : design && tab === "posts" ? (
+        <DesignedPosts design={design} posts={posts} />
       ) : (
         <div className="grid3">
           {posts.map((p) => (
@@ -323,6 +343,7 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, posts, 
                 <button className="bad" onClick={() => setMenu("report")}>Report</button>
                 {admin && banner && <button className="bad" onClick={() => takeDown("banner")}>Take down banner</button>}
                 {admin && profile.avatarUrl && <button className="bad" onClick={() => takeDown("avatar")}>Take down profile photo</button>}
+                {admin && design && <button className="bad" onClick={() => takeDown("design")}>Reset profile layout</button>}
                 <button onClick={share}>Share profile</button>
                 <button onClick={() => { setMenu(null); setConfirmBlock(false); }}>Cancel</button>
               </div>
@@ -355,12 +376,12 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, posts, 
 }
 
 /** A post's first photo or video, sized for the grid. */
-export function PostThumb({ p }: { p: PostView }) {
+export function PostThumb({ p, large }: { p: PostView; large?: boolean }) {
   const s = slidesOf(p)[0];
   const look = { filter: filterCss(s.filter), objectPosition: objectPosition(s) };
   return p.mediaKind === "video"
     ? <video src={`${p.mediaUrl}#t=${s.start ?? 0.1}`} muted playsInline preload="metadata" style={look} />
-    : <img src={p.mediaUrl.replace(/w=\d+/, "w=500").replace(/(\?|&)h=\d+/, "$1h=500")} alt="" loading="lazy" draggable={false} style={look} />;
+    : <img src={p.mediaUrl.replace(/w=\d+/, large ? "w=800" : "w=500").replace(/(\?|&)h=\d+/, large ? "$1h=1000" : "$1h=500")} alt="" loading="lazy" draggable={false} style={look} />;
 }
 
 export function AccountRow({ p, extra }: { p: Profile; extra?: React.ReactNode }) {

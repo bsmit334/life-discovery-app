@@ -31,7 +31,7 @@ const SURNAMES = /(?<=\S\s+)(?:dykes?|coons?)\b/gi;
  * with a chance to reword. Phone numbers and links are fine here: businesses need them. Someone who sounds like
  * they're struggling isn't refused either. Pass null at sign-up, before there's an account to record against.
  */
-export async function screenProfileText(userId: string | null, field: "name" | "username" | "bio" | "pronouns" | "highlight name", raw: string) {
+export async function screenProfileText(userId: string | null, field: "name" | "username" | "bio" | "pronouns" | "highlight name" | "section name", raw: string) {
   const text = field === "username" ? raw.replace(/[._]+/g, " ") : field === "name" ? raw.replace(SURNAMES, "") : raw;
   const v = userId ? await screenText(userId, "profile", text) : checkText(text);
   if (v.action === "block") throw new AppError(400, BLOCK_MESSAGE[v.reason]);
