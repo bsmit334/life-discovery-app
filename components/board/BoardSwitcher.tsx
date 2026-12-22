@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import Icon from "../Icon";
 import { call } from "@/lib/client";
 import { BOARD_TYPES, type BoardType, type BoardTypeId } from "@/lib/boardTypes";
+import { BOARD_THEMES, type BoardThemeId } from "@/lib/boardTheme";
+import { themeVars } from "./vars";
 import { cityToday } from "@/lib/dates";
 
 type Vis = "private" | "friends" | "public";
@@ -31,6 +33,7 @@ export default function BoardSwitcher({ boards, current }: { boards: { id: strin
     if (k !== "blank") setVis("private");
   }
   const begin = () => { setType(null); setError(""); setOpen(true); };
+  const [theme, setTheme] = useState<BoardThemeId>("paper");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   // The "make a board to share" card at the end of the board opens this same form.
@@ -45,8 +48,8 @@ export default function BoardSwitcher({ boards, current }: { boards: { id: strin
     setBusy(true);
     setError("");
     try {
-      const b = await call<{ id: string }>("/api/boards", { name, visibility: vis, ...(t ? { type, answers: { date: day, lifts, unit } } : {}) });
-      router.push(`/board?b=${b.id}${t?.together ? "&invite=1" : ""}`);
+      const b = await call<{ id: string }>("/api/boards", { name, visibility: vis, ...(t ? { type, answers: { date: day, lifts, unit } } : { scratch: true, theme }) });
+      router.push(`/board?b=${b.id}${t?.together ? "&invite=1" : t ? "" : "&design=1"}`);
       router.refresh();
       setOpen(false);
     } catch (e) {
@@ -79,17 +82,25 @@ export default function BoardSwitcher({ boards, current }: { boards: { id: strin
                 {(Object.keys(BOARD_TYPES) as BoardTypeId[]).map((k) => (
                   <button key={k} className="bt" onClick={() => choose(k)}><img src={BOARD_TYPES[k].photo} alt="" referrerPolicy="no-referrer" /><b>{BOARD_TYPES[k].label}</b><span>{BOARD_TYPES[k].hint}</span></button>
                 ))}
-                <button className="bt blank" onClick={() => choose("blank")}><Icon name="plus" size={20} /><b>Blank</b><span>Start from nothing and make it yours</span></button>
+                <button className="bt blank" onClick={() => choose("blank")}><Icon name="plus" size={20} /><b>Start from scratch</b><span>An empty board. Add shapes, words, photos and sections yourself</span></button>
               </div>
             )}
             {type && <>
             {t && <div className="bt-top"><img src={t.photo} alt="" referrerPolicy="no-referrer" /><div><h2>{t.label} board</h2><p>Comes with {t.sections.map((s) => s.name).join(", ")}. Rename, move or delete any of it.</p></div></div>}
-            {!t && <p className="muted small" style={{ margin: 0 }}>A separate board with its own look. Fill it from things you've saved, plus your own words and photos. You can invite friends to add to it with you.</p>}
+            {!t && <p className="muted small" style={{ margin: 0 }}>It opens empty, and you place everything yourself. Pick colours to start with. You can change them any time.</p>}
             <div className="field">
               <label htmlFor="nb-name">{type === "goal" ? "What's the goal?" : "Name"}</label>
               <input id="nb-name" value={name} maxLength={60} placeholder={type === "goal" ? "e.g. Become an electrician" : "e.g. Summer 2027"} onChange={(e) => setName(e.target.value)} />
               {!t && <div className="pills" style={{ marginTop: 6 }}>{IDEAS.map((x) => <button key={x} className="pill" onClick={() => setName(x)}>{x}</button>)}</div>}
             </div>
+            {!t && (
+              <div className="field">
+                <label>Colours</label>
+                <div className="theme-swatches short">
+                  {(Object.keys(BOARD_THEMES) as BoardThemeId[]).map((k) => <button key={k} className={`swatch ${theme === k ? "on" : ""}`} style={themeVars(k)} aria-pressed={theme === k} onClick={() => setTheme(k)}><span className="swatch-chip"><i /><i /></span>{BOARD_THEMES[k].label}</button>)}
+                </div>
+              </div>
+            )}
             {t?.ask === "date" && <div className="field"><label htmlFor="nb-day">Your anniversary (optional)</label><input id="nb-day" type="date" max={cityToday()} value={day} onChange={(e) => setDay(e.target.value)} /><p className="muted small" style={{ margin: "6px 0 0" }}>Puts a countdown to the next one on the board.</p></div>}
             {t?.ask === "lifts" && (
               <div className="field">

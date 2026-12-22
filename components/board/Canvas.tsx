@@ -15,10 +15,12 @@ const lastSeen = new Map<string, { view: View; width: number }>();
 
 const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-export default function Canvas({ children, layout, squares, blocks, pieces, name, handle, locked, spot, arrival, onArrived, onLeave, onDeep }: {
+export default function Canvas({ children, layout, squares, blocks, pieces, wide, name, handle, locked, spot, arrival, onArrived, onLeave, onDeep }: {
   children: ReactNode;
   /** What it's laid out from (see layBoard). */
   layout: string; squares: number; blocks?: number; pieces: number;
+  /** A board you arranged yourself keeps its own width. */
+  wide?: number;
   /** What's on it, for screen readers. */
   name: string;
   handle?: Ref<CanvasHandle>;
@@ -57,6 +59,8 @@ export default function Canvas({ children, layout, squares, blocks, pieces, name
   const draw = (v: View) => {
     view.current = v;
     if (world.current) world.current.style.transform = `translate3d(${v.x}px, ${v.y}px, 0) scale(${v.s})`;
+    // Handles on a piece stay the same size however far you've zoomed.
+    world.current?.style.setProperty("--inv", (1 / v.s).toFixed(3));
   };
   const stop = () => cancelAnimationFrame(anim.current);
   const glide = useCallback((to: View, ms = 260, then?: () => void) => {
@@ -83,6 +87,13 @@ export default function Canvas({ children, layout, squares, blocks, pieces, name
     return true;
   }, [glide]);
   const inside = (v: View) => keepInside(v, board(), screen(), room());
+  const own = useRef(wide);
+  useEffect(() => { own.current = wide; });
+  /** How the board opens: filling the screen. One you arranged yourself never opens with its sides cut off. */
+  const opening = (): View => {
+    const v = openView(board(), screen(), room()), g = room(), fits = (screen().w - g.left - g.right) / board().w;
+    return own.current && v.s > fits ? inside({ s: fits, x: g.left, y: g.top }) : v;
+  };
   const least = () => minZoom(board(), screen(), room());
 
   const zoom = useCallback((factor: number) => {
@@ -112,7 +123,7 @@ export default function Canvas({ children, layout, squares, blocks, pieces, name
     },
     flyTo: (el, then) => {
       // Zoomed right in, coming back to the same spot would only show this photo again.
-      kept.current = view.current.s > 1.7 ? openView(board(), screen(), room()) : view.current;
+      kept.current = view.current.s > 1.7 ? opening() : view.current;
       const p = port.current!.getBoundingClientRect(), r = el.getBoundingClientRect(), v = view.current;
       const k = Math.min(8, Math.max(p.width / r.width, p.height / r.height));
       const cx = r.left - p.left + r.width / 2, cy = r.top - p.top + r.height / 2;
@@ -124,21 +135,21 @@ export default function Canvas({ children, layout, squares, blocks, pieces, name
   // address bar or keyboard coming and going doesn't rearrange everything.
   useLayoutEffect(() => {
     const el = port.current!;
-    const lay = () => setLaid(layBoard(layout, { squares, blocks, pieces }, { w: el.clientWidth, h: el.clientHeight }));
+    const lay = () => { const l = layBoard(layout, { squares, blocks, pieces }, { w: el.clientWidth, h: el.clientHeight }); setLaid(wide ? { ...l, width: wide } : l); };
     lay();
     let w = el.clientWidth;
     const ro = new ResizeObserver(() => { if (Math.abs(el.clientWidth - w) > 1) { w = el.clientWidth; touched.current = false; lay(); } draw(inside(view.current)); });
     ro.observe(el);
     return () => ro.disconnect();
-  }, [layout, squares, blocks, pieces]);
+  }, [layout, squares, blocks, pieces, wide]);
   // Open filling the screen, and keep doing so while photos load, until you move it yourself.
   useLayoutEffect(() => {
     if (!laid) return;
-    const settle = () => draw(touched.current ? inside(view.current) : openView(board(), screen(), room()));
+    const settle = () => draw(touched.current ? inside(view.current) : opening());
     const came = way.current, seen = lastSeen.get(spot);
     way.current = null;
     let ro: ResizeObserver | null = null;
-    const home = seen && Math.abs(seen.width - laid.width) < 1 && came?.way === "out" ? inside(seen.view) : openView(board(), screen(), room());
+    const home = seen && Math.abs(seen.width - laid.width) < 1 && came?.way === "out" ? inside(seen.view) : opening();
     const el = came?.way === "out" ? [...world.current!.querySelectorAll("[data-sec]")].find((x) => x.getAttribute("data-sec") === came.from)?.closest("button") : null;
     if (el) {
       // Start on the section you were in and pull back to where you were.
@@ -179,7 +190,7 @@ export default function Canvas({ children, layout, squares, blocks, pieces, name
     const down = (e: PointerEvent) => {
       const t = e.target as Element;
       if (e.button !== 0) return;
-      if (fingers.size === 0 && t.closest("[data-piece-drag]")) return;
+      if (fingers.size === 0 && t.closest("[data-piece-drag]")) { touched.current = true; return; }
       if (fingers.size === 0 && e.pointerType === "mouse" && t.closest("[draggable=true]")) return;
       stop();
       if (fingers.size === 0) moved = false;
