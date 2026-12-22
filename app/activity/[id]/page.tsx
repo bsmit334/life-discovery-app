@@ -23,6 +23,7 @@ import PinGrid from "@/components/PinGrid";
 import PlanButton from "@/components/PlanButton";
 import Avatar from "@/components/Avatar";
 import Together from "@/components/Together";
+import { stopKindsOf } from "@/lib/nightOut";
 import GoingButton from "@/components/GoingButton";
 import { goingFor, nightOptions } from "@/lib/going";
 import RatingSection from "@/components/RatingSection";
@@ -266,7 +267,7 @@ export default async function Page({ params, searchParams }: Props) {
             <div style={{ flex: 1 }} />
             {going && <GoingButton activityId={a.id} initial={going} nights={nightOptions()} signedIn={!!u} />}
             {(a.category === "travel" || g?.kind === "team" || g?.kind === "recipe" || a.placeKind) && <PlanButton activityId={a.id} planDate={item?.planDate} label={g?.kind === "recipe" ? "Pick a night to cook it" : "Plan a date"} />}
-            {u && a.status === "published" && <Together activityId={a.id} title={a.title} extra={<ShareButton kind="activity" id={a.id} title={a.title} text={`${a.title}. Want to try it with me?`} label="Share link" />} />}
+            {u && a.status === "published" && <Together activityId={a.id} title={a.title} night={stopKindsOf(a).length > 0} extra={<ShareButton kind="activity" id={a.id} title={a.title} text={`${a.title}. Want to try it with me?`} label="Share link" />} />}
             {a.status === "published" && <MinorActions activityId={a.id} />}
             {a.isDemo && <p className="muted small" style={{ margin: 0 }}>An idea to try anywhere: prices and times are typical, not for one place. Photo via Unsplash.</p>}
             {a.address && !claimedBy && <Link href={`/business?claim=${a.id}`} className="claim-link">Is this your business? Claim this location</Link>}

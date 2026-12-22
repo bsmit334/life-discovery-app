@@ -285,3 +285,14 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
   They stay on until cleared, are always shown under the tabs, and live in a cookie on the device, not on the account.
 - **Paid posts don't run in a filtered feed,** because they'd ignore what the person asked for.
 - **The feed ends** with a nudge to the Life Board. No endless scroll.
+
+## 33. Planning a night out with friends (Dec 22, 2026, Brenden's request)
+- **It's the group plan we already had, with stops.** One page, /plan/[id], for who's in, the vote and the final route. A plan made
+  from one place or game can grow into a night ("Make it a night"), and /plan/new builds a whole one.
+- **Lively does the first draft.** Pick a night and a mood, and each stop (food, something to do, drinks, late night, dessert) comes
+  with up to three real spots close together. That night's shows and games come first for "Something to do". Nothing is invented.
+- **Vote for every spot you'd be happy with,** not just one favourite: it settles faster. The same goes for which night. The person who
+  made the plan can pick over the vote, then locks it in, and everyone hears the final plan once.
+- **No opening hours are claimed,** because we don't have them for most places. The plan says to check hours and book ahead.
+- **Not everyone drinks.** "Skip the bars" swaps drinks for dessert, and bar stops carry a 19+ and ride-home reminder.
+- **Private spots stay private.** A place a friend types in ("Sam's place") shows only to people in the plan, never on a shared link.

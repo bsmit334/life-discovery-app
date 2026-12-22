@@ -9,6 +9,7 @@ import SendTo from "./messages/SendTo";
 import Img from "./Img";
 import FriendPicker from "./FriendPicker";
 import InviteLink from "./InviteLink";
+import NightStops from "./night/NightStops";
 import type { GroupPlan, RsvpStatus } from "@/lib/friends";
 import type { Media } from "@/lib/types";
 
@@ -26,6 +27,7 @@ export default function PlanView({ initial, me, code, activity }: { initial: Gro
   const [toast, setToast] = useState("");
   const [draft, setDraft] = useState({ planDate: p.planDate ?? "", timeText: p.timeText, note: p.note });
   const isOwner = p.members.some((m) => m.isOwner && m.username === me);
+  const night = p.night.stops.length > 0;
   const going = p.members.filter((m) => m.status === "in");
 
   async function run(fn: () => Promise<GroupPlan | void>) {
@@ -42,14 +44,14 @@ export default function PlanView({ initial, me, code, activity }: { initial: Gro
   return (
     <div className="stack" style={{ marginTop: 12 }}>
       <div className="panel stack">
-        {activity && (
+        {activity && !night && (
           <Link href={`/activity/${activity.id}`} className="list-row" style={{ padding: 0 }}>
             <div style={{ width: 64, height: 64, borderRadius: 14, overflow: "hidden", flexShrink: 0 }}><Img media={activity.media} className="fill" /></div>
             <span style={{ minWidth: 0 }}><span className="muted small">{activity.costText}</span><b className="ellipsis">{activity.title}</b>{activity.address && <span className="muted small ellipsis">{activity.address}</span>}</span>
           </Link>
         )}
         <div>
-          <div className="plan-date">{p.planDate ? fmt(p.planDate) : "Day to be decided"}{p.timeText ? ` · ${p.timeText}` : ""}</div>
+          <div className="plan-date">{p.planDate ? fmt(p.planDate) : p.night.nights.length ? "Vote on the night" : "Day to be decided"}{p.timeText ? ` · ${p.timeText}` : ""}</div>
           <h1 style={{ margin: "4px 0 0" }}>{p.title}</h1>
           {p.note && <p style={{ margin: "6px 0 0" }}>{p.note}</p>}
           <p className="muted small" style={{ margin: "6px 0 0" }}>{going.length} going</p>
@@ -67,6 +69,8 @@ export default function PlanView({ initial, me, code, activity }: { initial: Gro
         )}
         {err && <p className="error">{err}</p>}
       </div>
+
+      <NightStops p={p} setP={setP} isOwner={isOwner} />
 
       {p.myStatus && (
         <div className="panel">
