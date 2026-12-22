@@ -5,6 +5,7 @@ import { addDays, cityToday } from "@/lib/dates";
 import { calendarFile, cityTimeToUtc, parseSchedule } from "@/lib/pageKinds";
 import { addItems, addSection, adminHideItem, followSection, nextDates, pageItem, pageSection, pageSections, removeItem, removeSection, updateItem, updateSection } from "@/lib/pages";
 import { createPlan, getPlan } from "@/lib/friends";
+import { createGroup, listGroups, openPlanChat, sendToGroup } from "@/lib/groupChats";
 import { sendMessage } from "@/lib/messages";
 import { setBlock } from "@/lib/blocks";
 import { listNotifications, remindersFor } from "@/lib/notifications";
@@ -143,6 +144,15 @@ describe("business page sections", () => {
     expect((await sendMessage(fan.id, "pal_a", { share: { kind: "schedule", id: s.id } })).share).toMatchObject({ title: "London Flyers: Games", url: `/u/team_ldn/s/${s.id}` });
     expect((await sendMessage(fan.id, "pal_a", { share: { kind: "event", id: game.id } })).share).toMatchObject({ title: "London Flyers: vs Rangers", url: `/u/team_ldn/i/${game.id}` });
     await expect(sendMessage(fan.id, "pal_a", { share: { kind: "event", id: "nope" } })).rejects.toThrow(/isn't available/);
+  });
+
+  it("shares the whole schedule into a group chat, and a game's plan has its own chat", async () => {
+    const { fan, pal, s, game } = await setup();
+    const { chatId } = await createGroup(fan.id, { usernames: ["pal_a"], title: "Hockey crew" });
+    expect((await sendToGroup(fan.id, chatId, { share: { kind: "schedule", id: s.id } })).share).toMatchObject({ kind: "schedule", title: "London Flyers: Games" });
+    expect(JSON.stringify(await listGroups(pal.id))).toContain("Sent a page section: London Flyers: Games");
+    const plan = await createPlan(fan.id, { pageItemId: game.id, invite: ["pal_a"] });
+    expect((await openPlanChat(pal.id, plan.id)).url).toMatch(/^\/messages\/g\//);
   });
 
   it("is gone for blocked people, and when a curator takes it down", async () => {

@@ -3,27 +3,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { call, timeAgo } from "@/lib/client";
-import type { Message, SharedCard, Thread } from "@/lib/messages";
+import type { Message, Thread } from "@/lib/messages";
 import Avatar from "../Avatar";
 import Icon from "../Icon";
+import { Card, dayLabel, ReportMessage } from "./bits";
 
 const POLL_MS = 4000;
-
-function Card({ s }: { s: SharedCard }) {
-  return (
-    <Link href={s.url} className="dm-card">
-      {s.image ? <img src={s.image} alt="" loading="lazy" /> : <span className="dm-card-ph"><Icon name={s.kind === "plan" || s.kind === "schedule" || s.kind === "event" ? "calendar" : s.kind === "post" ? "image" : "spark"} size={26} /></span>}
-      <span className="dm-card-text"><b>{s.title}</b>{s.subtitle && <span className="muted small">{s.subtitle}</span>}</span>
-    </Link>
-  );
-}
-
-const dayLabel = (iso: string) => {
-  const d = new Date(iso);
-  const today = new Date();
-  if (d.toDateString() === today.toDateString()) return d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-  return d.toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-};
 
 /** One chat. New messages show up within a few seconds while the page is open. */
 export default function Chat({ initial }: { initial: Thread }) {
@@ -35,7 +20,6 @@ export default function Chat({ initial }: { initial: Thread }) {
   const [menu, setMenu] = useState(false);
   const [msgMenu, setMsgMenu] = useState<Message | null>(null);
   const [reporting, setReporting] = useState<Message | null>(null);
-  const [reason, setReason] = useState("");
   const [toast, setToast] = useState("");
   const endRef = useRef<HTMLDivElement>(null);
   const name = t.other.username;
@@ -208,27 +192,7 @@ export default function Chat({ initial }: { initial: Thread }) {
         </div>
       )}
       {reporting && (
-        <div className="modal-back" onClick={() => setReporting(null)}>
-          <div className="modal stack" onClick={(e) => e.stopPropagation()}>
-            <h2>Report message</h2>
-            <p className="muted">Harassment, spam, a scam or something that feels unsafe? A curator will see this one message and your reason, nothing else from your chat. If you're in danger, call 911.</p>
-            <textarea value={reason} onChange={(e) => setReason(e.target.value)} placeholder="What's wrong? (optional)" maxLength={500} />
-            <div className="row">
-              <button className="btn dark" onClick={async () => {
-                try {
-                  await call(`/api/messages/m/${reporting.id}`, { action: "report", reason });
-                  setReporting(null);
-                  setReason("");
-                  flash("Thanks. A curator will review it");
-                } catch (e) {
-                  flash((e as Error).message);
-                }
-              }}>Send report</button>
-              <button className="btn" onClick={() => setReporting(null)}>Cancel</button>
-              {!t.blockedByMe && <button className="btn danger" onClick={() => { setReporting(null); action("block"); }}>Block {name}</button>}
-            </div>
-          </div>
-        </div>
+        <ReportMessage m={reporting} name={name} blocked={t.blockedByMe} onClose={() => setReporting(null)} onDone={flash} onBlock={() => action("block")} />
       )}
       {toast && <div className="toast" role="status">{toast}</div>}
     </div>
