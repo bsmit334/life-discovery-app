@@ -7,6 +7,8 @@ import { db, newId, now, type Tx } from "./db";
 import { AppError, missingTable, notSwitchedOn } from "./errors";
 import { toProfile } from "./repo";
 import { notify, niceDate } from "./notifications";
+import { dropOtherDays, exportNightVotes, loadNight } from "./planStops";
+import type { Night } from "./nightKinds";
 import { itemPath, pageItem } from "./pages";
 import { timeRange, whenLabel } from "./pageKinds";
 import type { Profile } from "./types";
@@ -78,6 +80,8 @@ export interface GroupPlan {
   /** The game or event this plan was made from. */
   pageItem?: PlanPageItem;
   createdAt: string;
+  /** The stops of a night out, with spots to vote on (lib/planStops.ts). Empty for a simple plan. */
+  night: Night;
 }
 export interface PlanPageItem { id: string; title: string; from: string; url: string; when: string; venue: string; cancelled: boolean; moved: boolean }
 
@@ -111,6 +115,7 @@ async function planView(tx: Tx, p: Record<string, any>, viewerId: string): Promi
       moved: !!from.item.date && !!p.plan_date && from.item.date !== dateOnly(p.plan_date),
     } : undefined,
     myStatus: mine?.status, createdAt: new Date(p.created_at).toISOString(),
+    night: await loadNight(p.id, viewerId, !!mine, p.owner_id),
   };
 }
 
@@ -240,8 +245,9 @@ export async function updatePlan(userId: string, planId: string, patch: { title?
         planId, title, planDate, typeof patch.timeText === "string" ? text(patch.timeText, 60) : p.time_text, typeof patch.note === "string" ? text(patch.note, 600) : p.note, now(),
       ]);
       const others = planDate !== oldDate ? (await tx.query("select user_id from plan_members where plan_id = $1 and user_id <> $2 and status in ('in','maybe','invited')", [planId, userId])).map((r) => r.user_id) : [];
-      return { title, planDate, others, who: await nameOf(tx, userId) };
+      return { title, planDate, moved: planDate !== oldDate, others, who: await nameOf(tx, userId) };
     });
+    if (res.moved) await dropOtherDays(planId, res.planDate);
     for (const f of res.others) {
       await notify(f, { kind: "plan_change", title: `New date: ${res.title}`, body: `${res.who} moved "${res.title}" to ${res.planDate ? niceDate(res.planDate) : "a date to be decided"}.`, url: `/plan/${planId}`, dedupe: `change:${planId}:${res.planDate ?? "none"}` });
     }
@@ -471,6 +477,7 @@ export async function exportTogether(userId: string) {
   };
   return {
     plansWithFriends: await q("select g.id, g.title, g.plan_date, g.time_text, g.note, m.status from group_plans g join plan_members m on m.plan_id = g.id where m.user_id = $1"),
+    nightsOut: await exportNightVotes(userId),
     sharedBoards: await q("select b.id, b.title from shared_boards b join shared_board_members m on m.board_id = b.id where m.user_id = $1"),
     sharedBoardIdeasAdded: await q("select board_id, title, note, created_at from shared_board_items where added_by = $1"),
     notifications: await q("select kind, title, body, url, read_at, created_at from notifications where user_id = $1"),
