@@ -1975,3 +1975,57 @@ button.bhero-lock { border: 0; font: inherit; font-size: 12px; font-weight: 600;
 .invite-av { width: 36px; height: 36px; border-radius: 50%; background: #164a3a; color: #c5dc58; display: grid; place-items: center; font-weight: 700; flex: none; }
 .invite-name { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .invite-name small { color: var(--muted, #777); }
+/* Shapes you add yourself */
+.cf.cf-shape { background: transparent !important; padding: 0; container-type: size; display: grid; place-items: center; }
+.cf-shape-fill { width: 100%; height: 100%; display: grid; place-items: center; text-align: center; overflow: hidden; }
+.cf-shape-fill.sh-circle, .cf-shape-fill.sh-burst, .cf-shape-fill.sh-blob, .cf-shape-fill.sh-star, .cf-shape-fill.sh-heart { width: min(100cqw, 100cqh); height: min(100cqw, 100cqh); }
+.cf-shape-fill.sh-polaroid, .cf-shape-fill.sh-stamp { padding: 0; box-shadow: inset 0 0 0 6px #fbfaf6; }
+.cf-shape-text { font-family: var(--b-font, inherit); font-weight: 800; font-size: clamp(11px, 14cqmin, 30px); line-height: 1.05; padding: 14%; overflow-wrap: anywhere; text-transform: uppercase; letter-spacing: .02em; }
+.cf-shape-fill.sh-heart .cf-shape-text, .cf-shape-fill.sh-star .cf-shape-text { padding: 26% 22% 20%; font-size: clamp(10px, 11cqmin, 24px); }
+.cf.compact.cf-shape .cf-shape-text { font-size: 9px; padding: 4px; }
+.sh-star, .sh-heart { border-radius: 0; }
+.bcard .cf-shape, .vb-card .cf-shape, .sb-note .cf-shape, .mc-pull .cf-shape { min-height: 120px; }
+.sb-note:has(.cf-shape), .bcard:has(.cf-shape) { background: transparent; box-shadow: none; }
+.shape-pick .sp-ico.sh-star { clip-path: polygon(50% 0%, 61.8% 35.4%, 100% 38.2%, 69.1% 61.8%, 79.4% 100%, 50% 76.4%, 20.6% 100%, 30.9% 61.8%, 0% 38.2%, 38.2% 35.4%); }
+.shape-pick .sp-ico.sh-heart { clip-path: polygon(50% 100%, 8% 58%, 1% 40%, 3% 22%, 13% 9%, 27% 4%, 40% 8%, 50% 19%, 60% 8%, 73% 4%, 87% 9%, 97% 22%, 99% 40%, 92% 58%); }
+.shape-pick .sp-ico.sh-burst { clip-path: polygon(50% 0,61% 18%,80% 10%,79% 31%,100% 35%,86% 50%,100% 65%,79% 69%,80% 90%,61% 82%,50% 100%,39% 82%,20% 90%,21% 69%,0 65%,14% 50%,0 35%,21% 31%,20% 10%,39% 18%); }
+.shape-pick .sp-ico.sh-torn { clip-path: polygon(0 8%,25% 0,50% 6%,75% 0,100% 6%,94% 50%,100% 94%,75% 100%,50% 94%,25% 100%,0 94%,6% 50%); }
+/* Folders (subsections) inside a section */
+.sub-folders .crumb { font-size: inherit; }
+.folders { display: flex; gap: 12px; overflow-x: auto; padding: 4px 2px 10px; scrollbar-width: none; }
+.folders::-webkit-scrollbar { display: none; }
+.folder { flex: 0 0 auto; width: 150px; display: flex; flex-direction: column; align-items: flex-start; padding: 0; border: 0; background: none; cursor: pointer; color: inherit; text-align: left; }
+.folder-tab { width: 46%; height: 12px; border-radius: 10px 10px 0 0; background: var(--b-accent, #c5dc58); margin-left: 0; }
+.folder-body { width: 100%; display: flex; flex-direction: column; gap: 2px; padding: 8px; border-radius: 0 14px 14px 14px; background: var(--b-card, #fff); box-shadow: 0 2px 10px rgba(0,0,0,.08); border-top: 3px solid var(--b-accent, #c5dc58); }
+.folder[style] .folder-body { background: var(--b-bg); color: var(--b-ink); }
+.folder-peek { display: grid; grid-template-columns: 2fr 1fr; grid-template-rows: 1fr 1fr; gap: 2px; height: 84px; border-radius: 8px; overflow: hidden; background: rgba(0,0,0,.06); margin-bottom: 6px; }
+.folder-peek > *:first-child { grid-row: span 2; }
+.folder-peek img, .folder-peek .tm { width: 100%; height: 100%; object-fit: cover; display: block; }
+.folder-peek img:only-child { grid-column: span 2; }
+.folder-body b { font-size: 14px; }
+.folder-body > span:last-child { font-size: 12px; opacity: .7; }
+.folder.add .folder-body { align-items: center; justify-content: center; min-height: 132px; border: 2px dashed rgba(0,0,0,.15); border-top-width: 3px; background: transparent; box-shadow: none; text-align: center; }
+.folder.add .folder-tab { background: rgba(0,0,0,.15); }
+.ccomp-color.none { display: grid; place-items: center; background: repeating-linear-gradient(45deg, #fff 0 4px, #eee 4px 8px); color: #555; }
+.ccomp-card .cf-shape { width: 100%; height: 150px; }
+.ccomp-kinds .cf-shape, .cf.compact.cf-shape { min-height: 40px; }
+.btile .cf-shape, .bcard .cf-shape { min-height: 140px; }
+.ccomp-card:has(.cf-shape) { box-shadow: none; transform: none; }
+/* Make it happen */
+.planit-cta { justify-content: center; }
+.planit-friends { display: flex; flex-wrap: wrap; gap: 10px; }
+.planit-friend { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 64px; border: 0; background: none; padding: 0; cursor: pointer; color: inherit; font-size: 12px; }
+.planit-friend .invite-av { width: 48px; height: 48px; background: #e9efe4; color: #164a3a; box-shadow: inset 0 0 0 2px transparent; }
+.planit-friend.on .invite-av { background: #164a3a; color: #c5dc58; box-shadow: 0 0 0 3px #c5dc58; }
+.planit-done { display: flex; flex-direction: column; gap: 4px; padding: 16px; border-radius: 16px; background: #164a3a; color: #fff; }
+.planit-done .muted { color: rgba(255,255,255,.78); }
+.planit-day { display: inline-block; align-self: flex-start; background: #c5dc58; color: #164a3a; font-weight: 800; font-size: 12px; padding: 4px 10px; border-radius: 999px; text-transform: uppercase; letter-spacing: .04em; }
+.planit-done b { font-size: 20px; line-height: 1.2; }
+.didyougo { margin-bottom: 6px; }
+.dyg-row { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: none; }
+.dyg-card { flex: 0 0 auto; width: min(320px, 86vw); display: flex; gap: 10px; padding: 8px; border-radius: 16px; background: var(--b-card, #fff); color: var(--b-ink); box-shadow: 0 2px 10px rgba(0,0,0,.08); }
+.dyg-photo { width: 76px; height: 76px; flex: none; border-radius: 12px; overflow: hidden; }
+.dyg-photo .tm { width: 100%; height: 100%; object-fit: cover; }
+.dyg-body { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
+.dyg-body small { color: var(--b-sub); font-size: 11px; }
+.btn.sm.ghost { background: transparent; }
