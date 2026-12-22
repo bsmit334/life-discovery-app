@@ -76,6 +76,7 @@ export default function LifeDesign({ initial, available, areas }: { initial: Goa
   // The training programs are a big file, so they load only for someone who has started one.
   const [prog, setProg] = useState<typeof import("@/lib/programs") | null>(null);
   const trainingIds = Object.keys(plans).filter((id) => id.startsWith("program-"));
+  const ownTraining = Object.entries(plans).flatMap(([id, p]) => (p.own ? [{ id, ...p.own }] : []));
   const hasTraining = trainingIds.length > 0;
   useEffect(() => { if (hasTraining) import("@/lib/programs").then(setProg).catch(() => {}); }, [hasTraining]);
 
@@ -123,7 +124,7 @@ export default function LifeDesign({ initial, available, areas }: { initial: Goa
     { id: "inspiration", label: "Inspiration", n: inspo.length },
     { id: "careers", label: "Career roadmaps", n: roadmaps.length },
     { id: "hustles", label: "Side hustles", n: hustles.length },
-    { id: "training", label: "Training", n: trainingIds.length },
+    { id: "training", label: "Training", n: trainingIds.length + ownTraining.length },
   ];
 
   return (
@@ -269,13 +270,22 @@ export default function LifeDesign({ initial, available, areas }: { initial: Goa
         )
       )}
       {tab === "training" && (
-        !ready || (hasTraining && !prog) ? <p className="muted small">Loading…</p> : !hasTraining ? (
+        !ready || (hasTraining && !prog) ? <p className="muted small">Loading…</p> : !hasTraining && !ownTraining.length ? (
           <div className="ld-empty">
             <p className="small">No training program yet. Tell us your goal and how many days you have, and we'll suggest one.</p>
-            <Link href="/gym" className="btn primary">Find my program</Link>
+            <div className="row" style={{ justifyContent: "center" }}><Link href="/gym" className="btn primary">Find my program</Link><Link href="/gym/plans/new" className="btn">Make my own</Link></div>
           </div>
         ) : (
           <div className="ld-roadmaps">
+            {ownTraining.map((p) => (
+              <Link key={p.id} href={`${p.href}#plan`} className="ld-roadmap">
+                <span className="muted small">{p.next ? `Week ${p.week} of ${p.weeks}` : "Finished"} · Your own plan</span>
+                <b>{p.title}</b>
+                <span className="cprog big"><span style={{ width: `${Math.round((p.done / Math.max(1, p.total)) * 100)}%` }} /></span>
+                <span className="small">{p.done} of {p.total} sessions done</span>
+                {p.next && <span className="small muted">Next: {p.next}</span>}
+              </Link>
+            ))}
             {trainingIds.map((id) => {
               const p = prog!.programByPlanId(id);
               if (!p) return null;

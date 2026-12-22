@@ -61,6 +61,8 @@ export default function AddForm({ kind: start, cityName, uploads, placeKinds }: 
         {KINDS.map((k) => k.id === "event"
           ? <Link key={k.id} href="/events/new" className="add-kind"><b>{k.label}</b><span>{k.hint}</span></Link>
           : <button type="button" key={k.id} className={`add-kind ${kind === k.id ? "on" : ""}`} onClick={() => setKind(k.id as AddKind)}><b>{k.label}</b><span>{k.hint}</span></button>)}
+        <Link href="/food/recipes/new" className="add-kind"><b>Recipe</b><span>Your own, private unless you share it</span></Link>
+        <Link href="/gym/plans/new" className="add-kind"><b>Fitness plan</b><span>Your workouts and days, private unless you share it</span></Link>
       </div>
 
       <div className="field"><label htmlFor="t">{isPlace ? "Name of the place" : kind === "skill" ? "Skill" : "What is it?"}</label>

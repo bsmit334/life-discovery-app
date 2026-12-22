@@ -81,6 +81,7 @@ export default async function Page({ params }: Props) {
           <div><span className="muted small">You&apos;ll need</span><b>{p.kitText}</b></div>
         </div>
         <ActionBar activityId={activityId} onBoard={board.some((b) => b.activityId === activityId)} guest={!u} title={p.title} />
+        <p className="small" style={{ margin: "10px 4px 0" }}><Link className="linkish" href={`/gym/plans/new?from=${p.id}`}>Make it my own</Link> <span className="muted">to change the exercises, days or weeks.</span></p>
         {places && (
           <nav className="csearch" aria-label={places.heading} style={{ margin: "12px 0" }}>
             <span className="muted small">{places.heading}:</span>
