@@ -71,6 +71,7 @@ export type NotifyKind =
   | "friend_going" // a friend picked a night out
   | "plan_reminder" | "weekly_picks" // reminders
   | "claim" // business
+  | "schedule_change" // a date moved or was called off on a schedule you follow, or a plan you're in
   | "post_hidden" // creators
   | "comment_removed" | "account_review" // curators
   | "reaction" | "comment" | "tag" | "match" | "story" // social
@@ -79,7 +80,7 @@ export type NotifyKind =
 
 const SETTING_FOR: Partial<Record<NotifyKind, keyof ReminderSettings>> = {
   plan_invite: "friendActivity", plan_rsvp: "friendActivity", plan_change: "friendActivity", board_invite: "friendActivity", board_item: "friendActivity", invite_joined: "friendActivity",
-  friend_going: "friendActivity", plan_reminder: "planReminders", weekly_picks: "weeklyPicks",
+  friend_going: "friendActivity", plan_reminder: "planReminders", schedule_change: "planReminders", weekly_picks: "weeklyPicks",
   reaction: "friendActivity", comment: "friendActivity", tag: "friendActivity", match: "friendActivity", story: "friendActivity", recap: "weeklyPicks",
 };
 
@@ -87,7 +88,7 @@ const PROMOTIONAL = new Set<NotifyKind>(["weekly_picks", "recap"]);
 
 /** The few kinds that also go to phones with alerts turned on (lib/push.ts). The rest wait in the app. */
 const PUSH_FOR: Partial<Record<NotifyKind, PushTopic>> = {
-  plan_invite: "plans", plan_rsvp: "plans", plan_change: "plans", plan_reminder: "plans", friend_going: "plans",
+  plan_invite: "plans", plan_rsvp: "plans", plan_change: "plans", plan_reminder: "plans", schedule_change: "plans", friend_going: "plans",
   weekly_picks: "weekend",
 };
 
@@ -233,6 +234,9 @@ export async function remindersFor(userId: string, today = localDate(), push = f
       const date = dateOnly(p.plan_date)!;
       due.push({ key: `remind:${p.activity_id ?? p.id}:${date}`, title: p.title, date, url: `/plan/${p.id}`, body: `${p.going} going${p.time_text ? ` · ${p.time_text}` : ""}.` });
     }
+    // Games and events on schedules they follow. Imported here because lib/pages uses notify too.
+    const { followedDates } = await import("./pages");
+    for (const i of await followedDates(userId, [today, tomorrow])) due.push({ key: `remind:${i.id}:${i.date}`, title: i.title, date: i.date, url: i.url, body: i.body });
     for (const r of due) {
       const when = r.date === today ? "Today" : "Tomorrow";
       if (await notify(userId, { kind: "plan_reminder", title: `${when}: ${r.title}`, body: `${when}: ${r.title}. ${r.body} Have fun.`.replace(/\s+/g, " ").trim(), url: r.url, dedupe: r.key, push })) sent++;

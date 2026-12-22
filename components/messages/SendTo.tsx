@@ -1,11 +1,12 @@
 "use client";
 import { useState } from "react";
 import { call } from "@/lib/client";
+import type { ShareKind } from "@/lib/messages";
 import Icon from "../Icon";
 import PeoplePicker, { type Person } from "./PeoplePicker";
 
 /** "Send to": share an idea, post or plan to people in a message, with an optional note. */
-export default function SendTo({ share, link, onClose, onDone }: { share: { kind: "activity" | "post" | "plan"; id: string }; link?: string; onClose: () => void; onDone: (msg: string) => void }) {
+export default function SendTo({ share, link, onClose, onDone }: { share: { kind: ShareKind; id: string }; link?: string; onClose: () => void; onDone: (msg: string) => void }) {
   const [picked, setPicked] = useState<Person[]>([]);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);

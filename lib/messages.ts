@@ -12,13 +12,15 @@ import { toProfile } from "./repo";
 import type { Profile } from "./types";
 import { setBlock as setAccountBlock } from "./blocks";
 import { afterResponse, sendPush } from "./push";
+import { itemPath, pageItem, pageSection, sectionPath } from "./pages";
+import { KIND_INFO, whenLabel } from "./pageKinds";
 
 export const MAX_LENGTH = 2000;
 export const REQUEST_LIMIT = 3; // messages someone can send before you accept their request
 const PER_MINUTE = 30; // messages one person can send in a minute
 const NEW_REQUESTS_PER_DAY = 20; // new people someone can message who don't follow them
 
-export type ShareKind = "activity" | "post" | "plan";
+export type ShareKind = "activity" | "post" | "plan" | "schedule" | "event";
 export interface SharedCard { kind: ShareKind; id: string; title: string; image?: string; url: string; subtitle?: string }
 export interface Message { id: string; senderId: string; mine: boolean; body: string; share?: SharedCard; deleted: boolean; createdAt: string }
 export interface InboxRow {
@@ -124,6 +126,20 @@ async function buildShare(tx: Tx, me: string, share: unknown): Promise<SharedCar
     const date = g.plan_date ? new Date(g.plan_date).toISOString().slice(0, 10) : "";
     const when = [date && new Date(date + "T12:00:00Z").toLocaleDateString("en-CA", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }), g.time_text].filter(Boolean).join(", ");
     return { kind, id, title: g.title, url: `/plan/${g.id}?code=${g.invite_code}`, subtitle: when ? `Plan · ${when}` : "Plan · date to be decided" };
+  }
+  if (kind === "schedule") {
+    const s = await pageSection(id, me, tx);
+    if (!s) throw new AppError(404, "That schedule isn't available.");
+    const image = s.items.find((i) => i.imageUrl)?.imageUrl ?? s.owner.avatarUrl;
+    return { kind, id, title: `${s.owner.name}: ${s.section.title}`, image, url: sectionPath(s.owner, id), subtitle: `@${s.owner.username} · ${KIND_INFO[s.section.kind].dated ? "always up to date" : KIND_INFO[s.section.kind].label}` };
+  }
+  if (kind === "event") {
+    const i = await pageItem(id, me, tx);
+    if (!i) throw new AppError(404, "That isn't available.");
+    return {
+      kind, id, title: `${i.owner.name}: ${i.item.title}`, image: i.item.imageUrl ?? i.owner.avatarUrl, url: itemPath(i.owner, id),
+      subtitle: [i.item.status === "cancelled" && "Cancelled", whenLabel(i.item), i.item.venue, i.item.priceText].filter(Boolean).join(" · ") || `@${i.owner.username}`,
+    };
   }
   throw new AppError(400, "That can't be shared in a message.");
 }
@@ -255,7 +271,7 @@ export async function inbox(me: string): Promise<{ available: boolean; chats: In
       if (r.my_cleared && new Date(r.m_at) <= new Date(r.my_cleared)) continue;
       const share = r.m_share ? (typeof r.m_share === "string" ? JSON.parse(r.m_share) : r.m_share) : null;
       const fromMe = r.m_sender === me;
-      const preview = r.m_deleted ? "Message removed" : r.m_body ? r.m_body.split("\n")[0].slice(0, 90) : share ? `Sent ${share.kind === "post" ? "a post" : share.kind === "plan" ? "a plan" : "an idea"}: ${share.title}` : "";
+      const preview = r.m_deleted ? "Message removed" : r.m_body ? r.m_body.split("\n")[0].slice(0, 90) : share ? `Sent ${share.kind === "post" ? "a post" : share.kind === "plan" ? "a plan" : share.kind === "schedule" ? "a page section" : share.kind === "event" ? "something from a page" : "an idea"}: ${share.title}` : "";
       const row: InboxRow = {
         id: r.id, status: r.status,
         other: toProfile({ id: r.o_id, username: r.o_username, name: r.o_name, bio: r.o_bio, avatar_url: r.o_avatar_url, account_type: r.o_account_type, is_demo: r.o_is_demo }),

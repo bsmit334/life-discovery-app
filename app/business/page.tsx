@@ -7,7 +7,7 @@ import { getActivity, mySubmissions } from "@/lib/services";
 import { listingDeals, listingStats, myClaims, myListings, officialPlacesOf } from "@/lib/business";
 import { withProof } from "@/lib/claimProof";
 import { ClaimProof, OfficialPlaces } from "@/components/ClaimProof";
-import { ensureUsername, postsForActivity } from "@/lib/social";
+import { ensureUsername, getProfile, postsForActivity } from "@/lib/social";
 import { storageMode } from "@/lib/storage";
 import BusinessGrowth from "@/components/BusinessGrowth";
 import { entitlements, PLANS } from "@/lib/bizPlans";
@@ -35,6 +35,7 @@ export default async function Page({ searchParams }: Props) {
   const [plan, placements, featuredOn] = await Promise.all([entitlements(u.id), myPlacements(u.id), flagOn("featured_placements")]);
   const pending = await withProof(claims.filter((c) => c.status === "pending"));
   const [official, username] = await Promise.all([officialPlacesOf(u.id), ensureUsername(u.id)]);
+  const isBusiness = (await getProfile(username, u.id))?.profile.accountType === "business";
   const prefill = claim ? await getActivity(claim, u.id) : null;
   return (
     <main className="page">
@@ -44,6 +45,13 @@ export default async function Page({ searchParams }: Props) {
         <h1>Business dashboard</h1>
         <p className="muted">Free during the London pilot. Claim your location, show your account and posts on it, add deals and clips, and see how many people view, save and plan it. We show you totals only, never who.</p>
 
+        {isBusiness && (
+          <div className="panel">
+            <h2>Your page</h2>
+            <p className="muted small">Your business page can have its own schedule, events, products and featured items, apart from your posts. People can follow your schedule, invite friends to a date and send it to their chats.</p>
+            <Link href={`/u/${username}`} className="btn primary">Edit your page</Link>
+          </div>
+        )}
         {official.length > 0 && <OfficialPlaces places={official} username={username} />}
         {panels.map((p) => <ListingPanel key={p.activity.id} {...p} uploads={storageMode() !== "off"} />)}
 

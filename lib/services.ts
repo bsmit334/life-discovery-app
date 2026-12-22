@@ -440,6 +440,7 @@ export async function exportMyData(userId: string) {
     journeyPhotos: Object.values((await listJourneyPhotos(userId)).photos).flat(),
     ...(await exportTogether(userId)),
     ...(await exportMessages(userId)),
+    ...(await (await import("./pages")).exportPages(userId)),
     phoneAlerts: await (await import("./push")).exportPush(userId),
     goingOut: await (await import("./going")).exportGoing(userId),
     social: await (await import("./interact")).exportInteractions(userId),

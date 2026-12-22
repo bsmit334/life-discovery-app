@@ -30,6 +30,8 @@ import { RatingBadge } from "@/components/Stars";
 import { addedBy, isMemberItem, ratingsFor } from "@/lib/community";
 import { liveDeals, officialAccount } from "@/lib/business";
 import { hasPublicPage } from "@/lib/creators";
+import { nextDates, pageSections } from "@/lib/pages";
+import { whenLabel } from "@/lib/pageKinds";
 import OfficialAccount from "@/components/OfficialAccount";
 import { pageViewer } from "@/lib/session";
 import { allPublished, getActivity, getFeed, listBoard, recordView } from "@/lib/services";
@@ -112,6 +114,9 @@ export default async function Page({ params, searchParams }: Props) {
   const official = claimedBy && (u || hasPublicPage(claimedBy)) ? claimedBy : null;
   const theirs = official ? (await profilePosts(official.username, viewer)).filter((p) => p.status === "published") : [];
   const officialPosts = [...theirs.filter((p) => p.activityId === a.id), ...theirs.filter((p) => p.activityId !== a.id)].slice(0, 18);
+  // Their page sections too: what's next, and a way into each section.
+  const pageParts = official ? await pageSections(official.id, viewer) : [];
+  const nextOn = nextDates(pageParts, 3);
   const memberPosts = posts.filter((p) => p.userId !== official?.id);
   const rec = feed.find((r) => r.activity.id === a.id);
   const item = board.find((b) => b.activityId === a.id);
@@ -170,6 +175,12 @@ export default async function Page({ params, searchParams }: Props) {
               </div>
             )}
             {official && <OfficialAccount p={official} posts={theirs.length} />}
+            {official && pageParts.some((s) => s.items.length > 0) && (
+              <div className="official-next">
+                {nextOn.map((i) => <Link key={i.id} href={`/u/${official.username}/i/${i.id}`}><b className="ellipsis">{i.title}</b><span className="muted small">{whenLabel(i)}</span></Link>)}
+                <div className="quick-scroll">{pageParts.filter((s) => s.items.length > 0 && s.status === "published").map((s) => <Link key={s.id} href={`/u/${official.username}?section=${s.id}`} className="quick-chip">{s.title}</Link>)}</div>
+              </div>
+            )}
             <p className="closeup-summary">{a.summary}</p>
             {a.status === "published" && <ActionBar activityId={a.id} onBoard={!!item} guest={!u} title={a.title} />}
             <RefCapture source={`activity:${a.id}`} />
