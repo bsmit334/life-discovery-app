@@ -27,7 +27,7 @@ export const PLACE_FIXES: Record<string, PlaceFix> = {
   gym_w310132539: { website: "https://www.uwo.ca/campusrec/about/wsrc.html" },
 };
 
-/** Where master-list places are, for the ones added without an address (Overture Maps, Dec 2026). */
+/** Where master-list places are, for the ones added without an address or pinned in the wrong spot (Overture Maps, Dec 2026). */
 const LOCATIONS = locations as Record<string, PlaceFix>;
 
 interface TypeRule { re: RegExp; type: string; summary: (city: string) => string; begin?: string[]; tags?: string[] }

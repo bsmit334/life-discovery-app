@@ -16,5 +16,10 @@
 "mst_london-community-woodshop":{"address":"195 Horton St E, London, ON","lat":42.97919,"lng":-81.24604},
 "mst_sunrise-stained-glass":{"address":"97 Wharncliffe Rd S, London, ON","lat":42.97506,"lng":-81.26232},
 "mst_ber-cool-stuff":{"address":"122 Dundas St, London, ON","lat":42.98348,"lng":-81.25137},
-"mst_kains-woods-esa":{"address":"Kains Woods Trail, Kains Rd, London, ON","lat":42.96895,"lng":-81.3469}
+"mst_kains-woods-esa":{"address":"Kains Woods Trail, Kains Rd, London, ON","lat":42.96895,"lng":-81.3469},
+"mst_circle-r-ranch":{"lat":42.92236,"lng":-81.40322},
+"mst_heroes-comics":{"lat":42.98406,"lng":-81.24886},
+"mst_the-mana-lounge":{"lat":42.98484,"lng":-81.24609},
+"mst_game-cycle-wharncliffe":{"lat":42.97599,"lng":-81.26257},
+"mst_forest-city-coins-stamps":{"lat":42.98214,"lng":-81.24876}
 }
