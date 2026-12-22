@@ -1,0 +1,107 @@
+"use client";
+// Add your own words or photo to the board: a quote, a label, an "I am" statement, a sticky note...
+import { useState } from "react";
+import Icon from "../Icon";
+import PhotoPicker from "./PhotoPicker";
+import { CardFace } from "./Looks";
+import { CARD_COLORS, CARD_KINDS, newCardId, type BoardCard, type CardKind } from "@/lib/boardTheme";
+
+const WORD_KINDS = (Object.keys(CARD_KINDS) as CardKind[]).filter((k) => k !== "photo");
+const IDEAS = ["Say yes to more firsts", "Less scrolling. More doing.", "Do one thing every week that scares you a little", "I am building a life I love", "Strong", "Travel more", "Live in the moment"];
+
+export default function CardComposer({
+  initial, sections, section, uploads, onSave, onDelete, onClose,
+}: {
+  initial?: BoardCard | null;
+  sections: { key: string; label: string }[];
+  /** The section you're looking at, so the card lands there. */
+  section: string | null;
+  uploads: boolean;
+  onSave: (c: BoardCard) => void;
+  onDelete?: (id: string) => void;
+  onClose: () => void;
+}) {
+  const [card, setCard] = useState<BoardCard>(initial ?? { id: newCardId(), kind: "quote", text: "", color: CARD_COLORS[0], photo: null, section });
+  const [mode, setMode] = useState<"words" | "photo">(initial?.kind === "photo" ? "photo" : "words");
+  const [picking, setPicking] = useState(false);
+  const set = (p: Partial<BoardCard>) => setCard((c) => ({ ...c, ...p }));
+  const ready = card.kind === "photo" ? !!card.photo : card.text.trim().length > 0;
+  const preview: BoardCard = card.kind === "photo" || card.text.trim() ? card : { ...card, text: "Your words here" };
+
+  return (
+    <>
+    <div className="modal-back" onClick={onClose}>
+      <div className="modal stack customize ccomp" onClick={(e) => e.stopPropagation()}>
+        <div className="row between" style={{ flexWrap: "nowrap" }}>
+          <h2 style={{ margin: 0 }}>{initial ? "Edit" : "Add your own"}</h2>
+          <button className="icon-btn" aria-label="Close" onClick={onClose}><Icon name="x" size={18} /></button>
+        </div>
+        <div className="seg" role="tablist">
+          <button role="tab" aria-selected={mode === "words"} className={mode === "words" ? "on" : ""} onClick={() => { setMode("words"); if (card.kind === "photo") set({ kind: "quote" }); }}>Words</button>
+          <button role="tab" aria-selected={mode === "photo"} className={mode === "photo" ? "on" : ""} onClick={() => { setMode("photo"); set({ kind: "photo" }); }}>Your photo</button>
+        </div>
+        <div className={`ccomp-preview ${card.kind === "photo" ? "is-photo" : ""}`}>
+          {card.kind === "photo" && !card.photo ? (
+            <button className="add-photo" onClick={() => setPicking(true)}><Icon name="image" size={22} /><span>{uploads ? "Upload or pick a photo" : "Pick a photo"}</span></button>
+          ) : (
+            <div className="ccomp-card"><CardFace card={preview} /></div>
+          )}
+        </div>
+        {mode === "photo" && card.photo && <button className="btn" onClick={() => setPicking(true)}><Icon name="image" size={16} /> Change photo</button>}
+        <div className="field">
+          <label htmlFor="cc-text">{mode === "photo" ? "Caption (optional)" : "Your words"}</label>
+          <textarea id="cc-text" value={card.text} maxLength={160} rows={2} placeholder={mode === "photo" ? "e.g. Me at the top, finally" : "e.g. The best views come after the hardest climbs"} onChange={(e) => set({ text: e.target.value })} />
+          {mode === "words" && !card.text && (
+            <div className="pills" style={{ marginTop: 6 }}>
+              {IDEAS.map((t) => <button key={t} className="pill" onClick={() => set({ text: t })}>{t}</button>)}
+            </div>
+          )}
+        </div>
+        {mode === "words" && (
+          <>
+            <div className="field">
+              <label>Style</label>
+              <div className="ccomp-kinds">
+                {WORD_KINDS.map((k) => (
+                  <button key={k} className={card.kind === k ? "on" : ""} onClick={() => set({ kind: k })} aria-pressed={card.kind === k}>
+                    <CardFace card={{ ...card, kind: k, text: CARD_KINDS[k].label }} compact />
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="field">
+              <label>Colour</label>
+              <div className="row" style={{ gap: 10 }}>
+                {CARD_COLORS.map((c) => (
+                  <button key={c} className={`ccomp-color ${card.color === c ? "on" : ""}`} style={{ background: c }} onClick={() => set({ color: c })} aria-label={`Colour ${c}`} aria-pressed={card.color === c} />
+                ))}
+              </div>
+            </div>
+          </>
+        )}
+        {sections.length > 0 && (
+          <div className="field">
+            <label htmlFor="cc-sec">Where it goes</label>
+            <select id="cc-sec" value={card.section ?? ""} onChange={(e) => set({ section: e.target.value || null })}>
+              <option value="">The whole board</option>
+              {sections.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
+            </select>
+          </div>
+        )}
+        <div className="row">
+          <button className="btn primary" disabled={!ready} onClick={() => onSave({ ...card, text: card.text.trim() })}>{initial ? "Save" : "Place on board"}</button>
+          {initial && onDelete && <button className="btn" style={{ marginLeft: "auto", color: "var(--bad)", background: "transparent" }} onClick={() => onDelete(card.id)}>Remove</button>}
+        </div>
+      </div>
+    </div>
+      {picking && (
+        <PhotoPicker
+          title="Your photo"
+          uploads={uploads}
+          onClose={() => setPicking(false)}
+          onPick={(url) => { set({ photo: url, kind: "photo" }); setPicking(false); }}
+        />
+      )}
+    </>
+  );
+}

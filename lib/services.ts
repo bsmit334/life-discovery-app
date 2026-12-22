@@ -330,6 +330,7 @@ export async function deleteBoardItem(userId: string, itemId: string) {
     await ownedItem(tx, userId, itemId);
     await tx.query("delete from board_items where id = $1 and user_id = $2", [itemId, userId]);
   });
+  await (await import("./boards")).dropFromBoards(userId, itemId);
 }
 
 // ---------- journey / reflections ----------
@@ -415,6 +416,7 @@ export async function exportMyData(userId: string) {
     ...(await exportPlansAndGoals(userId)),
     ...(await exportTrust(userId)),
     boardStyle: (await getBoardStyle(userId)).style,
+    otherBoards: (await (await import("./boards")).listBoards(userId)).boards,
     journeyPhotos: Object.values((await listJourneyPhotos(userId)).photos).flat(),
     ...(await exportTogether(userId)),
     ...(await exportMessages(userId)),
@@ -429,7 +431,8 @@ export async function exportMyData(userId: string) {
 export async function deleteMyAccount(userId: string) {
   let paths: string[] = [];
   const storyFiles = await (await db()).query("select storage_path from stories where user_id = $1 and storage_path is not null", [userId]).then((r) => r.map((x) => x.storage_path as string)).catch(() => [] as string[]);
-  const extra = [...(await journeyPaths(userId)), ...ownUploadsIn((await getBoardStyle(userId)).style, userId), ...storyFiles];
+  const extra = [...(await journeyPaths(userId)), ...ownUploadsIn((await getBoardStyle(userId)).style, userId), ...storyFiles,
+    ...(await (await import("./boards")).boardUploads(userId)).flatMap((st) => ownUploadsIn(st, userId))];
   await (await db()).transaction(async (tx) => {
     const [u] = await tx.query("select role from users where id = $1", [userId]);
     if (!u) throw new AppError(404, "Not found.");

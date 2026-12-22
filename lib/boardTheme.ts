@@ -8,6 +8,10 @@ export const BOARD_THEMES = {
   cork: { label: "Cork", bg: "#c89f74", ink: "#2b1d10", sub: "#4f3a26", accent: "#164a3a", card: "#fffdf7", dark: false },
   forest: { label: "Forest", bg: "#164a3a", ink: "#ffffff", sub: "#b9cbbf", accent: "#c5dc58", card: "#1e5a48", dark: true },
   night: { label: "Night", bg: "#121212", ink: "#ffffff", sub: "#a3a3a3", accent: "#c5dc58", card: "#1e1e1e", dark: true },
+  studio: { label: "Studio", bg: "#2b2724", ink: "#efe9e1", sub: "#bdb3a6", accent: "#c5dc58", card: "#3a3430", dark: true },
+  linen: { label: "Linen", bg: "#f3ede2", ink: "#3a332b", sub: "#6f6457", accent: "#164a3a", card: "#ffffff", dark: false },
+  noir: { label: "Noir", bg: "#0f0f0f", ink: "#ffffff", sub: "#b5b5b5", accent: "#c5dc58", card: "#1b1b1b", dark: true },
+  afterdark: { label: "After dark", bg: "#0d1412", ink: "#ffffff", sub: "#9fb0a8", accent: "#c5dc58", card: "#16211d", dark: true },
 } as const;
 export type BoardThemeId = keyof typeof BOARD_THEMES;
 
@@ -17,8 +21,43 @@ export const BOARD_LAYOUTS = {
   grid: { label: "Grid", hint: "Even squares, tidy and calm" },
   free: { label: "Freeform", hint: "Place, size and tilt anything, anywhere" },
   reels: { label: "Reels", hint: "Just your saved reels and posts, tall and full screen" },
+  vision: { label: "Vision board", hint: "Packed photos with your words cut in, like a real vision board" },
+  scrapbook: { label: "Scrapbook", hint: "Taped photos, captions and notes" },
+  cover: { label: "Magazine", hint: "A cover story, with your sections inside" },
 } as const;
 export type BoardLayoutId = keyof typeof BOARD_LAYOUTS;
+
+/** One-tap looks: a theme, layout and font that belong together. You can still change any part. */
+export const BOARD_LOOKS = {
+  vision: { label: "Vision collage", hint: "Dense, muted photos and your words", theme: "studio", layout: "vision", font: "serif" },
+  scrapbook: { label: "Scrapbook", hint: "Polaroids, tape and handwriting", theme: "linen", layout: "scrapbook", font: "serif" },
+  cover: { label: "Magazine cover", hint: "Your year as a cover story", theme: "noir", layout: "cover", font: "serif" },
+  afterdark: { label: "After dark", hint: "Dark, bold and glowing", theme: "afterdark", layout: "collage", font: "clean" },
+} as const satisfies Record<string, { label: string; hint: string; theme: BoardThemeId; layout: BoardLayoutId; font: string }>;
+export type BoardLookId = keyof typeof BOARD_LOOKS;
+
+/** Your own words or photo, placed on the board like a cut-out (a quote, a label, an "I am" statement...). */
+export const CARD_KINDS = {
+  quote: { label: "Quote card" },
+  label: { label: "Label" },
+  big: { label: "Big word" },
+  hand: { label: "Handwritten" },
+  statement: { label: "I am statement" },
+  sticky: { label: "Sticky note" },
+  photo: { label: "Your photo" },
+} as const;
+export type CardKind = keyof typeof CARD_KINDS;
+export const CARD_COLORS = ["#efe9e1", "#2b2724", "#164a3a", "#c5dc58", "#ffffff", "#d9c7b8", "#fff7c2"] as const;
+export interface BoardCard {
+  id: string;
+  kind: CardKind;
+  text: string;
+  color: string;
+  photo: string | null;
+  /** The section it sits in, or null for the whole board. */
+  section: string | null;
+}
+export const MAX_CARDS = 60;
 
 /** s = small square, t = tall, w = wide, l = large. */
 export const TILE_SIZES = ["s", "t", "w", "l"] as const;
@@ -80,9 +119,11 @@ export interface BoardStyle {
   bgPhoto: string | null;
   free: Record<string, FreePos>;
   sections: BoardSection[];
+  /** Your own words and photos on the board. */
+  cards: BoardCard[];
 }
 
-export const DEFAULT_STYLE: BoardStyle = { title: "", tagline: "", theme: "lively", layout: "collage", coverId: null, order: [], sizes: {}, photos: {}, font: "clean", bgColor: null, bgPhoto: null, free: {}, sections: [] };
+export const DEFAULT_STYLE: BoardStyle = { title: "", tagline: "", theme: "lively", layout: "collage", coverId: null, order: [], sizes: {}, photos: {}, font: "clean", bgColor: null, bgPhoto: null, free: {}, sections: [], cards: [] };
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 /** Freeform positions are per view: an item id, or "section.itemId" for a section's own arrangement. */
@@ -106,7 +147,7 @@ export function cleanPhotoUrl(v: unknown): string | null {
 export function cleanStyle(input: unknown, base: BoardStyle = DEFAULT_STYLE): BoardStyle {
   const i = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
   const has = (k: string) => Object.prototype.hasOwnProperty.call(i, k);
-  const out: BoardStyle = { ...DEFAULT_STYLE, ...base, order: [...base.order], sizes: { ...base.sizes }, photos: { ...base.photos }, free: { ...(base.free ?? {}) }, sections: [...(base.sections ?? [])] };
+  const out: BoardStyle = { ...DEFAULT_STYLE, ...base, order: [...base.order], sizes: { ...base.sizes }, photos: { ...base.photos }, free: { ...(base.free ?? {}) }, sections: [...(base.sections ?? [])], cards: [...(base.cards ?? [])] };
   if (has("title")) out.title = str(i.title, 60);
   if (has("tagline")) out.tagline = str(i.tagline, 140);
   if (has("theme") && typeof i.theme === "string" && i.theme in BOARD_THEMES) out.theme = i.theme as BoardThemeId;
@@ -153,7 +194,30 @@ export function cleanStyle(input: unknown, base: BoardStyle = DEFAULT_STYLE): Bo
       });
     }
   }
+  if (has("cards") && Array.isArray(i.cards)) {
+    const seen = new Set<string>();
+    out.cards = [];
+    for (const raw of i.cards.slice(0, MAX_CARDS * 2)) {
+      const x = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+      const id = typeof x.id === "string" && /^c_[A-Za-z0-9_-]{4,40}$/.test(x.id) ? x.id : "";
+      const kind = typeof x.kind === "string" && x.kind in CARD_KINDS ? (x.kind as CardKind) : null;
+      if (!id || !kind || seen.has(id)) continue;
+      const text = typeof x.text === "string" ? x.text.replace(/[\r\t]+/g, " ").replace(/ {2,}/g, " ").trim().slice(0, 160) : "";
+      const photo = kind === "photo" ? cleanPhotoUrl(x.photo) : null;
+      if (kind === "photo" ? !photo : !text) continue;
+      seen.add(id);
+      const color = typeof x.color === "string" && (CARD_COLORS as readonly string[]).includes(x.color.toLowerCase()) ? x.color.toLowerCase() : CARD_COLORS[0];
+      const section = typeof x.section === "string" && x.section ? sectionKey(x.section) || null : null;
+      out.cards.push({ id, kind, text, color, photo, section });
+      if (out.cards.length >= MAX_CARDS) break;
+    }
+  }
   return out;
+}
+
+/** A new card id. */
+export function newCardId(): string {
+  return `c_${Math.random().toString(36).slice(2, 10)}${Date.now().toString(36).slice(-4)}`;
 }
 
 /** Is a #rrggbb colour dark enough to need light text? */
@@ -168,6 +232,19 @@ export function arrange<T extends { id: string }>(items: T[], order: string[]): 
   const pos = new Map(order.map((id, n) => [id, n]));
   const known = items.filter((i) => pos.has(i.id)).sort((a, b) => pos.get(a.id)! - pos.get(b.id)!);
   return [...items.filter((i) => !pos.has(i.id)), ...known];
+}
+
+/** Saves and your own cards together. Cards you haven't placed yet are spread through the board
+ * (not all piled at the top), so words land between photos like a real vision board. */
+export function weave<T extends { id: string }>(items: T[], cards: T[], order: string[]): T[] {
+  const placed = new Set(order);
+  const loose = cards.filter((c) => !placed.has(c.id));
+  const out = arrange([...cards.filter((c) => placed.has(c.id)), ...items], order);
+  loose.forEach((c, k) => {
+    const at = Math.min(out.length, Math.round(((k + 1) * (out.length + loose.length)) / (loose.length + 1)) - 1);
+    out.splice(Math.max(0, at), 0, c);
+  });
+  return out;
 }
 
 /** Default rhythm so an untouched board already reads like a mood board. */

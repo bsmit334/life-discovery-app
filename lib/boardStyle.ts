@@ -44,5 +44,5 @@ export async function photoLibrary(): Promise<LibraryPhoto[]> {
 export function ownUploadsIn(style: BoardStyle, userId: string): string[] {
   const id = userId.replace(/[^a-z0-9_]/gi, "");
   const re = new RegExp(`(u/${id}/[a-f0-9]{24}\\.(?:jpg|png|webp|gif))$`);
-  return [...new Set([...Object.values(style.photos), style.bgPhoto ?? ""].map((u) => u.match(re)?.[1]).filter((p): p is string => !!p))];
+  return [...new Set([...Object.values(style.photos), style.bgPhoto ?? "", ...(style.cards ?? []).map((c) => c.photo ?? "")].map((u) => u.match(re)?.[1]).filter((p): p is string => !!p))];
 }

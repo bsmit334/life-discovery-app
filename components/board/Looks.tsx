@@ -1,0 +1,178 @@
+"use client";
+// The vision-board looks: a packed vision collage, a taped scrapbook and a magazine cover.
+// Board items and your own cards (words and photos) are laid out together.
+import type { CSSProperties, ReactNode } from "react";
+import { isDark, type BoardCard } from "@/lib/boardTheme";
+import { TileMedia, photoOf, tilt, type Item } from "./media";
+
+export type Piece = { kind: "item"; id: string; item: Item } | { kind: "card"; id: string; card: BoardCard };
+
+const HAND = '"Segoe Print", "Bradley Hand", "Chalkboard SE", "Marker Felt", "Comic Sans MS", cursive';
+const SERIF = '"Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif';
+
+/** Your own words or photo, drawn as a cut-out. */
+export function CardFace({ card, compact }: { card: BoardCard; compact?: boolean }) {
+  const ink = isDark(card.color) ? "#ffffff" : "#1f1b17";
+  const base: CSSProperties = { background: card.color, color: ink };
+  if (card.kind === "photo") {
+    return (
+      <span className="cf cf-photo">
+        {card.photo && <img src={card.photo} alt={card.text || "Your photo"} loading="lazy" referrerPolicy="no-referrer" />}
+        {card.text && <span className="cf-photo-cap" style={{ fontFamily: HAND }}>{card.text}</span>}
+      </span>
+    );
+  }
+  const text = card.kind === "statement" || card.kind === "big" || card.kind === "label" ? card.text.toUpperCase() : card.text;
+  const font: CSSProperties =
+    card.kind === "quote" ? { fontFamily: SERIF, fontStyle: "italic" }
+    : card.kind === "big" ? { fontFamily: SERIF, fontWeight: 800 }
+    : card.kind === "hand" ? { fontFamily: HAND }
+    : {};
+  return (
+    <span className={`cf cf-${card.kind} ${compact ? "compact" : ""}`} style={{ ...base, ...font }}>
+      <span className="cf-text">{card.kind === "quote" ? `“${text}”` : text}</span>
+    </span>
+  );
+}
+
+const VISION_SPANS: [number, number][] = [[2, 4], [2, 3], [2, 2], [2, 3], [2, 4], [2, 2], [3, 3], [2, 3], [1, 3], [2, 2], [2, 4], [3, 2], [2, 3], [1, 2]];
+const cardSpan = (c: BoardCard): [number, number] =>
+  c.kind === "photo" ? [2, 3] : c.kind === "label" ? [2, 1] : c.text.length > 60 ? [3, 3] : c.text.length > 24 ? [2, 3] : [2, 2];
+
+interface Common {
+  pieces: Piece[];
+  photos: Record<string, string>;
+  onOpen: (i: Item) => void;
+  onCard: (c: BoardCard) => void;
+  /** A badge for an item: a "Tried" stamp or a countdown. */
+  badge: (i: Item) => ReactNode;
+}
+
+/** A packed collage: photos edge to edge, muted, with your words cut in and a title card in the middle. */
+export function VisionLayout({ pieces, photos, onOpen, onCard, badge, title, year }: Common & { title: string; year: string }) {
+  const mid = Math.min(4, pieces.length);
+  let n = 0;
+  const cells: ReactNode[] = [];
+  pieces.forEach((p, idx) => {
+    if (idx === mid) {
+      cells.push(
+        <div key="__title" className="vb-cell vb-title" style={{ gridColumn: "span 4", gridRow: "span 2" }}>
+          <b>{year}</b>
+          <span>{title}</span>
+        </div>,
+      );
+    }
+    if (p.kind === "card") {
+      const [c, r] = cardSpan(p.card);
+      cells.push(
+        <button key={p.id} className="vb-cell vb-card" style={{ gridColumn: `span ${c}`, gridRow: `span ${r}` }} onClick={() => onCard(p.card)} aria-label={p.card.text || "Your photo"}>
+          <CardFace card={p.card} />
+        </button>,
+      );
+      return;
+    }
+    const [c, r] = VISION_SPANS[n++ % VISION_SPANS.length];
+    const i = p.item;
+    cells.push(
+      <button key={p.id} className="vb-cell vb-photo" style={{ gridColumn: `span ${c}`, gridRow: `span ${r}` }} onClick={() => onOpen(i)} aria-label={i.title}>
+        <TileMedia i={i} photos={photos} large={c * r >= 8} />
+        {badge(i)}
+        <span className={`vb-cut ${n % 2 ? "light" : "dark"} ${n % 3 === 0 ? "serif" : ""}`}>{i.title}</span>
+      </button>,
+    );
+  });
+  if (pieces.length <= mid) {
+    cells.push(
+      <div key="__title" className="vb-cell vb-title" style={{ gridColumn: "span 4", gridRow: "span 2" }}>
+        <b>{year}</b>
+        <span>{title}</span>
+      </div>,
+    );
+  }
+  return <div className="vb-grid">{cells}</div>;
+}
+
+/** Taped polaroids with handwritten captions, and your notes pinned between them. */
+export function ScrapbookLayout({ pieces, photos, onOpen, onCard, badge }: Common) {
+  return (
+    <div className="sb-wall">
+      {pieces.map((p) => {
+        const rot = { "--tilt": `${tilt(p.id) * 1.4}deg` } as CSSProperties;
+        if (p.kind === "card") {
+          return (
+            <button key={p.id} className={`sb-note ${p.card.kind === "photo" ? "sb-own-photo" : ""}`} style={rot} onClick={() => onCard(p.card)} aria-label={p.card.text || "Your photo"}>
+              <span className="sb-pin" />
+              <CardFace card={p.card} />
+            </button>
+          );
+        }
+        const i = p.item;
+        return (
+          <button key={p.id} className="sb-pol" style={rot} onClick={() => onOpen(i)} aria-label={i.title}>
+            <span className="sb-tape" />
+            <span className="sb-photo"><TileMedia i={i} photos={photos} />{badge(i)}</span>
+            <span className="sb-cap" style={{ fontFamily: HAND }}>{i.title}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export interface CoverSection { key: string; label: string; count: number; item?: Item }
+
+/** Your board as a magazine: a cover story, then "inside this issue" (your sections), then the spreads. */
+export function CoverLayout({ pieces, photos, onOpen, onCard, badge, title, tagline, year, coverUrl, planned, sections, onSection, sectionLabel }: Common & {
+  title: string; tagline: string; year: string; coverUrl: string | null; planned: number; sections: CoverSection[]; onSection: (key: string) => void; sectionLabel: (key: string) => string;
+}) {
+  const items = pieces.filter((p): p is Extract<Piece, { kind: "item" }> => p.kind === "item").map((p) => p.item);
+  const lead = coverUrl ?? (items[0] ? photoOf(items[0], photos, true) : null);
+  const lines = items.slice(0, 2);
+  return (
+    <div className="mc">
+      <div className="mc-cover">
+        {lead ? <img src={lead} alt="" referrerPolicy="no-referrer" /> : <span className="mc-blank" />}
+        <span className="mc-shade" />
+        <div className="mc-top"><span>Issue {year}</span><span>{tagline}</span></div>
+        <h2 className="mc-title">{title}</h2>
+        {lines[0] && (
+          <button className="mc-line mc-line-a" onClick={() => onOpen(lines[0])}>
+            <small>{sectionLabel(lines[0].theme)}</small><b>{lines[0].title}</b>
+          </button>
+        )}
+        {lines[1] && (
+          <button className="mc-line mc-line-b" onClick={() => onOpen(lines[1])}>
+            <small>{sectionLabel(lines[1].theme)}</small><b>{lines[1].title}</b>
+          </button>
+        )}
+        <span className="mc-badge"><b>{planned}</b>{planned === 1 ? "first planned" : "firsts planned"}</span>
+      </div>
+      {sections.length > 0 && (
+        <>
+          <div className="mc-kicker">Inside this issue</div>
+          <div className="mc-inside">
+            {sections.slice(0, 4).map((s) => (
+              <button key={s.key} onClick={() => onSection(s.key)}>
+                <span className="mc-inside-photo">{s.item ? <TileMedia i={s.item} photos={photos} /> : null}</span>
+                <b>{s.label}</b><span>{s.count} saved</span>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      <div className="mc-spreads">
+        {pieces.map((p) =>
+          p.kind === "card" ? (
+            <button key={p.id} className="mc-pull" onClick={() => onCard(p.card)} aria-label={p.card.text || "Your photo"}><CardFace card={p.card} /></button>
+          ) : (
+            <button key={p.id} className="mc-story" onClick={() => onOpen(p.item)}>
+              <span className="mc-story-photo"><TileMedia i={p.item} photos={photos} />{badge(p.item)}</span>
+              <small>{sectionLabel(p.item.theme)}</small>
+              <b>{p.item.title}</b>
+            </button>
+          ),
+        )}
+      </div>
+    </div>
+  );
+}

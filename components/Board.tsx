@@ -7,18 +7,23 @@ import ReflectionForm from "./ReflectionForm";
 import PhotoPicker from "./board/PhotoPicker";
 import FreeBoard from "./board/FreeBoard";
 import ReelsBoard from "./board/ReelsBoard";
+import CardComposer from "./board/CardComposer";
+import { CardFace, CoverLayout, ScrapbookLayout, VisionLayout, type Piece } from "./board/Looks";
 import { TileMedia, photoOf, themeLabel, openHref, fmtDate, countdown, daysUntil, tilt, type Item } from "./board/media";
 import type { JourneyPhoto } from "@/lib/journey";
 import { BOARD_STATES, BOARD_STATE_LABELS, CATEGORY_LABELS, type BoardItem, type BoardState, type Reflection } from "@/lib/types";
 import {
-  BOARD_FONTS, BOARD_LAYOUTS, BOARD_THEMES, REELS_KEY, SECTION_PRESETS, TILE_SIZES, sectionKey, TILE_SIZE_LABELS, arrange, autoSize, cleanStyle, isDark,
-  type BoardFontId, type BoardLayoutId, type BoardSection, type BoardStyle, type BoardThemeId, type TileSize,
+  BOARD_FONTS, BOARD_LAYOUTS, BOARD_LOOKS, BOARD_THEMES, REELS_KEY, SECTION_PRESETS, TILE_SIZES, sectionKey, TILE_SIZE_LABELS, arrange, weave, autoSize, cleanStyle, isDark,
+  type BoardCard, type BoardFontId, type BoardLayoutId, type BoardLookId, type BoardSection, type BoardStyle, type BoardThemeId, type TileSize,
 } from "@/lib/boardTheme";
 
 const LOCAL_KEY = "lively.boardStyle";
 const STEPS: BoardState[] = ["curious", "want_to_try", "planning", "tried"];
 const done = (s: BoardState) => s === "tried" || s === "ongoing";
 type Tab = "board" | "journey" | "design";
+/** One of your other boards (personal is the default, with every save). */
+export interface OtherBoard { id: string; name: string; visibility: "private" | "friends" | "public"; itemIds: string[] }
+const VIS_LABEL: Record<OtherBoard["visibility"], string> = { private: "Only you", friends: "Friends can see this", public: "Anyone on Lively can see this" };
 type Picking = { kind: "item"; item: Item } | { kind: "cover" } | { kind: "draft" } | { kind: "bg" } | { kind: "section" } | null;
 
 function themeVars(id: BoardThemeId): CSSProperties {
@@ -27,7 +32,7 @@ function themeVars(id: BoardThemeId): CSSProperties {
 }
 
 /** The theme, then your own colour, photo and font on top. */
-function boardVars(s: BoardStyle): { vars: CSSProperties; dark: boolean } {
+export function boardVars(s: BoardStyle): { vars: CSSProperties; dark: boolean } {
   const vars = { ...themeVars(s.theme), "--b-font": BOARD_FONTS[s.font].family } as Record<string, string>;
   let dark: boolean = BOARD_THEMES[s.theme].dark;
   if (s.bgColor) {
@@ -58,7 +63,13 @@ function Stamp({ date, small }: { date: string; small?: boolean }) {
 
 export default function Board({
   initial, name, style: savedStyle, styleSaved, reflections: initialReflections, journeyPhotos = {}, uploads, design, journey, starter, share, initialTab = "board",
+  boards: initialBoards = [], current = null, boardsOn = false, personalVisibility = "private",
 }: {
+  /** Your other boards, and the one you're looking at (null = your personal board). */
+  boards?: OtherBoard[];
+  current?: string | null;
+  boardsOn?: boolean;
+  personalVisibility?: OtherBoard["visibility"];
   /** Share my board: a public link anyone can open. */
   share?: ReactNode;
   /** Your Journey (things you've tried, with your own photos), shown as a tab of the board. */
@@ -75,7 +86,12 @@ export default function Board({
   uploads: boolean;
   design?: ReactNode;
 }) {
-  const [items, setItems] = useState(initial);
+  const [allItems, setItems] = useState(initial);
+  const [boards, setBoards] = useState(initialBoards);
+  const board = current ? boards.find((b) => b.id === current) ?? null : null;
+  const items = board ? allItems.filter((i) => board.itemIds.includes(i.id)) : allItems;
+  const [composing, setComposing] = useState<BoardCard | "new" | null>(null);
+  const [boardSettings, setBoardSettings] = useState(false);
   const [style, setStyle] = useState(savedStyle);
   const [reflections, setReflections] = useState(initialReflections);
   const [tab, setTab] = useState<Tab>(initialTab);
@@ -117,7 +133,7 @@ export default function Board({
         try { localStorage.setItem(LOCAL_KEY, JSON.stringify(next)); } catch {}
       } else {
         if (saveTimer.current) clearTimeout(saveTimer.current);
-        saveTimer.current = setTimeout(() => call("/api/board/style", next, "PUT").catch(() => {}), 350);
+        saveTimer.current = setTimeout(() => (board ? call(`/api/boards/${board.id}`, { style: next }, "PATCH") : call("/api/board/style", next, "PUT")).catch(() => {}), 350);
       }
       return next;
     });
@@ -203,6 +219,40 @@ export default function Board({
   }
 
   const shown = ordered.filter((i) => (state === "all" || i.state === state) && inSection(i));
+  // Your own words and photos sit among your saves. In a section, only the ones you put there.
+  const scopedCards = state === "all" && collection !== REELS_KEY ? style.cards.filter((c) => !collection || c.section === collection) : [];
+  const pieces: Piece[] = weave<Piece>(
+    shown.map((i): Piece => ({ kind: "item", id: i.id, item: i })),
+    scopedCards.map((c): Piece => ({ kind: "card", id: c.id, card: c })),
+    style.order,
+  );
+  const allIds = weave<{ id: string }>(ordered, style.cards, style.order).map((x) => x.id);
+  function saveCard(c: BoardCard) {
+    const exists = style.cards.some((x) => x.id === c.id);
+    saveStyle({ cards: exists ? style.cards.map((x) => (x.id === c.id ? c : x)) : [c, ...style.cards] });
+    setComposing(null);
+  }
+  function deleteCard(id: string) {
+    saveStyle({ cards: style.cards.filter((x) => x.id !== id), order: style.order.filter((x) => x !== id) });
+    setComposing(null);
+  }
+  async function toggleMember(boardId: string, itemId: string, on: boolean) {
+    const b = await call<OtherBoard>(`/api/boards/${boardId}`, on ? { add: itemId } : { remove: itemId }, "PATCH");
+    setBoards((xs) => xs.map((x) => (x.id === boardId ? { ...x, itemIds: b.itemIds } : x)));
+  }
+  async function saveBoardInfo(p: { name?: string; visibility?: OtherBoard["visibility"] }) {
+    if (!board) return;
+    const b = await call<OtherBoard>(`/api/boards/${board.id}`, p, "PATCH");
+    setBoards((xs) => xs.map((x) => (x.id === board.id ? { ...x, name: b.name, visibility: b.visibility } : x)));
+  }
+  async function deleteThisBoard() {
+    if (!board || !window.confirm(`Delete "${board.name}"? Your saves stay on your personal board.`)) return;
+    await call(`/api/boards/${board.id}`, undefined, "DELETE");
+    window.location.href = "/board";
+  }
+  const lookYear = String(new Date().getMonth() >= 10 ? new Date().getFullYear() + 1 : new Date().getFullYear());
+  const badge = (i: Item) => (done(i.state) ? <Stamp date={triedAt(i)} small /> : i.planDate && daysUntil(i.planDate) >= 0 ? <span className="bt-date"><Icon name="calendar" size={12} /> {countdown(i.planDate)}</span> : null);
+  const lookOf = (s: BoardStyle): BoardLookId | null => (Object.keys(BOARD_LOOKS) as BoardLookId[]).find((k) => BOARD_LOOKS[k].theme === s.theme && BOARD_LOOKS[k].layout === s.layout) ?? null;
   const upNext = scoped.filter((i) => i.planDate && !done(i.state) && daysUntil(i.planDate) >= 0).sort((a, b) => a.planDate!.localeCompare(b.planDate!)).slice(0, 8);
   const moments = ordered.filter((i) => done(i.state)).sort((a, b) => triedAt(b).localeCompare(triedAt(a)));
 
@@ -235,13 +285,12 @@ export default function Board({
 
   // ---------- arranging ----------
   function move(id: string, to: number) {
-    const ids = ordered.map((i) => i.id).filter((x) => x !== id);
+    const ids = allIds.filter((x) => x !== id);
     ids.splice(Math.max(0, Math.min(ids.length, to)), 0, id);
     saveStyle({ order: ids });
   }
   function nudge(id: string, by: number) {
-    const all = ordered.map((i) => i.id);
-    move(id, all.indexOf(id) + by);
+    move(id, allIds.indexOf(id) + by);
   }
   function sizeOf(i: Item, n: number): TileSize {
     return style.sizes[i.id] ?? autoSize(n);
@@ -311,6 +360,31 @@ export default function Board({
     );
   }
 
+  function cardTile(c: BoardCard) {
+    const size: TileSize = style.sizes[c.id] ?? (c.kind === "photo" ? "t" : c.kind === "label" ? "w" : c.text.length > 60 ? "w" : "s");
+    const rot = view.layout === "pinned" ? ({ "--tilt": `${tilt(c.id)}deg` } as CSSProperties) : undefined;
+    if (!arranging) {
+      return (
+        <button key={c.id} className={`btile bcard sz-${size}`} style={rot} onClick={() => setComposing(c)} aria-label={c.text || "Your photo"}>
+          {view.layout === "pinned" && <span className="bt-pin" />}
+          <CardFace card={c} />
+        </button>
+      );
+    }
+    return (
+      <div key={c.id} className={`btile bcard sz-${size} arranging`} style={rot}>
+        <CardFace card={c} />
+        <div className="bt-tools">
+          <button onClick={() => nudge(c.id, -1)} aria-label="Move earlier"><Icon name="left" size={16} /></button>
+          <button onClick={() => saveStyle({ sizes: { ...style.sizes, [c.id]: TILE_SIZES[(TILE_SIZES.indexOf(size) + 1) % TILE_SIZES.length] } })} aria-label={`Size: ${TILE_SIZE_LABELS[size]}. Change size`}><Icon name="resize" size={15} /><span>{TILE_SIZE_LABELS[size]}</span></button>
+          <button onClick={() => nudge(c.id, 1)} aria-label="Move later"><Icon name="right" size={16} /></button>
+        </div>
+      </div>
+    );
+  }
+  const looksLayout = view.layout === "vision" || view.layout === "scrapbook" || view.layout === "cover";
+  const coverSections = sections.filter(([, xs]) => xs.length > 0).map(([k, xs]) => ({ key: k, label: secLabel(k), count: xs.length, item: xs.find((x) => photoOf(x, style.photos)) ?? xs[0] }));
+
   const { vars, dark } = boardVars(view);
 
   return (
@@ -328,7 +402,10 @@ export default function Board({
           <span className="bhero-shade" />
         </div>
         <div className="bhero-body">
-          <span className="bhero-lock"><Icon name="lock" size={12} /> Private to you</span>
+          <span className="bhero-lock">
+            <Icon name={(board ? board.visibility : personalVisibility) === "private" ? "lock" : "people"} size={12} />{" "}
+            {board ? VIS_LABEL[board.visibility] : personalVisibility === "private" ? "Private to you" : personalVisibility === "friends" ? "Friends can see this" : "Anyone on Lively can see this"}
+          </span>
           {collection && <button className="bhero-back" onClick={() => { setCollection(null); setArranging(false); }}><Icon name="back" size={14} /> {title}</button>}
           <h1>{collection ? secLabel(collection) : title}</h1>
           <p>{collection ? (collection === REELS_KEY ? "Everything you saved from Reels and posts." : "One part of your life, on its own board.") : tagline}</p>
@@ -351,10 +428,13 @@ export default function Board({
               </>
             ) : !collection ? (
               <>
-                <button className="btn lime" onClick={() => setAdding(true)}><Icon name="plus" size={18} /> Add</button>
+                {board
+                  ? <button className="btn lime" onClick={() => setFilling(true)}><Icon name="plus" size={18} /> Add from my saves</button>
+                  : <button className="btn lime" onClick={() => setAdding(true)}><Icon name="plus" size={18} /> Add</button>}
                 <button className="btn glass" onClick={() => setCustomizing(true)}><Icon name="brush" size={16} /> Customize</button>
               </>
             ) : null}
+            {collection !== REELS_KEY && <button className="btn glass" onClick={() => setComposing("new")}><Icon name="spark" size={16} /> Words and photos</button>}
             {tab === "board" && scoped.length > 1 && view.layout !== "reels" && (
               <button className={`btn glass ${arranging ? "on" : ""}`} onClick={() => setArranging(!arranging)}><Icon name="move" size={16} /> {arranging ? "Done" : "Arrange"}</button>
             )}
@@ -363,13 +443,13 @@ export default function Board({
       </section>
 
       {/* ---------- tabs ---------- */}
-      <div className="btabs" role="tablist">
+      {!board && <div className="btabs" role="tablist">
         {([["board", "Board", items.length], ["journey", "Journey", reflections.length], ["design", "Design your life", null]] as const).map(([id, label, n]) => (
           <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? "on" : ""} onClick={() => { setTab(id); setArranging(false); }}>
             {label}{n !== null && <span>{n}</span>}
           </button>
         ))}
-      </div>
+      </div>}
 
       {tab === "design" && <div className="bdesign">{design}</div>}
 
@@ -393,7 +473,7 @@ export default function Board({
       {/* ---------- board ---------- */}
       {tab === "board" && (
         <>
-          {share && items.length > 0 && !arranging && !collection && share}
+          {share && !board && items.length > 0 && !arranging && !collection && share}
           {upNext.length > 0 && !arranging && (
             <section className="upnext">
               <h2 className="bh2">Up next</h2>
@@ -465,9 +545,19 @@ export default function Board({
             </div>
           )}
 
-          {starter && items.length < 3 && starter}
+          {starter && !board && items.length < 3 && starter}
 
-          {items.length === 0 && !starter && (
+          {board && items.length === 0 && scopedCards.length === 0 && (
+            <div className="bempty">
+              <h2>Fill {board.name}</h2>
+              <p>Pick saves from your personal board, then add your own words and photos. {board.visibility === "private" ? "Only you can see this board." : "Only photos, titles and your words show to others: never your notes, dates or Journey."}</p>
+              <div className="row" style={{ justifyContent: "center" }}>
+                {allItems.length > 0 && <button className="btn primary" onClick={() => setFilling(true)}>Add from my saves</button>}
+                <button className="btn" onClick={() => setComposing("new")}>Add words or a photo</button>
+              </div>
+            </div>
+          )}
+          {!board && items.length === 0 && !starter && (
             <div className="bempty">
               <h2>Start your board</h2>
               <p>Save anything that sparks something. A class, a trip, a place to eat, a goal. Your board fills up as you go, and it's only ever yours.</p>
@@ -489,7 +579,7 @@ export default function Board({
               </div>
             </div>
           )}
-          {items.length > 0 && scopeItems.length > 0 && shown.length === 0 && <p className="bnone">Nothing here with that filter yet.</p>}
+          {items.length > 0 && scopeItems.length > 0 && pieces.length === 0 && <p className="bnone">Nothing here with that filter yet.</p>}
 
           {view.layout === "reels" && (collection === REELS_KEY || !collection) && <ReelsBoard items={shown} photos={style.photos} />}
 
@@ -512,9 +602,23 @@ export default function Board({
               caption={(i) => <span className="bt-caption">{i.title}</span>}
             />
           )}
-          {shown.length > 0 && view.layout !== "free" && view.layout !== "reels" && (
-            <div className={`bcanvas layout-${view.layout}`}>
-              {shown.map((i, n) => tile(i, n))}
+          {pieces.length > 0 && looksLayout && !arranging && view.layout === "vision" && (
+            <VisionLayout pieces={pieces} photos={style.photos} onOpen={setEditing} onCard={setComposing} badge={badge} title={collection ? secLabel(collection) : title} year={lookYear} />
+          )}
+          {pieces.length > 0 && looksLayout && !arranging && view.layout === "scrapbook" && (
+            <ScrapbookLayout pieces={pieces} photos={style.photos} onOpen={setEditing} onCard={setComposing} badge={badge} />
+          )}
+          {pieces.length > 0 && looksLayout && !arranging && view.layout === "cover" && (
+            <CoverLayout
+              pieces={pieces} photos={style.photos} onOpen={setEditing} onCard={setComposing} badge={badge}
+              title={collection ? secLabel(collection) : title} tagline={collection ? "" : tagline} year={lookYear} coverUrl={heroCover}
+              planned={scoped.filter((i) => i.state === "planning").length}
+              sections={collection ? [] : coverSections} onSection={(k) => { setCollection(k); setState("all"); }} sectionLabel={secLabel}
+            />
+          )}
+          {pieces.length > 0 && view.layout !== "free" && view.layout !== "reels" && (!looksLayout || arranging) && (
+            <div className={`bcanvas layout-${looksLayout ? "grid" : view.layout}`}>
+              {(() => { let n = 0; return pieces.map((p) => (p.kind === "item" ? tile(p.item, n++) : cardTile(p.card))); })()}
             </div>
           )}
         </>
@@ -528,7 +632,33 @@ export default function Board({
               <h2 style={{ margin: 0 }}>Make it yours</h2>
               <button className="icon-btn" aria-label="Close" onClick={() => setCustomizing(false)}><Icon name="x" size={18} /></button>
             </div>
-            <div className="field"><label>Board name</label><input defaultValue={style.title} placeholder={title} maxLength={60} onBlur={(e) => saveStyle({ title: e.target.value })} /></div>
+            <div className="field">
+              <label>Pick a look</label>
+              <div className="look-opts">
+                {(Object.keys(BOARD_LOOKS) as BoardLookId[]).map((k) => (
+                  <button key={k} className={`look-opt look-${k} ${lookOf(style) === k ? "on" : ""}`} aria-pressed={lookOf(style) === k}
+                    onClick={() => saveStyle({ theme: BOARD_LOOKS[k].theme, layout: BOARD_LOOKS[k].layout, font: BOARD_LOOKS[k].font, bgColor: null, bgPhoto: null })}>
+                    <span className="look-art"><i /><i /><i /><i /><i /></span>
+                    <b>{BOARD_LOOKS[k].label}</b><span>{BOARD_LOOKS[k].hint}</span>
+                  </button>
+                ))}
+              </div>
+              <p className="muted small" style={{ margin: "6px 0 0" }}>Or mix your own below.</p>
+            </div>
+            {board && (
+              <div className="field">
+                <label>Who can see this board</label>
+                <div className="pills">
+                  {(["private", "friends", "public"] as const).map((v) => (
+                    <button key={v} className={`pill ${board.visibility === v ? "on" : ""}`} onClick={() => saveBoardInfo({ visibility: v })} aria-pressed={board.visibility === v}>
+                      {v === "private" ? "Only me" : v === "friends" ? "Friends" : "Everyone"}
+                    </button>
+                  ))}
+                </div>
+                <p className="muted small" style={{ margin: "6px 0 0" }}>{board.visibility === "private" ? "Private. Nobody else can see it." : "It shows on your profile. Visitors see photos, titles and your words, never your notes, dates or Journey."}</p>
+              </div>
+            )}
+            <div className="field"><label>Board name</label><input defaultValue={board ? board.name : style.title} placeholder={title} maxLength={60} onBlur={(e) => { saveStyle({ title: e.target.value }); if (board && e.target.value.trim()) saveBoardInfo({ name: e.target.value }); }} /></div>
             <div className="field"><label>Tagline</label><input defaultValue={style.tagline} placeholder={tagline} maxLength={140} onBlur={(e) => saveStyle({ tagline: e.target.value })} /></div>
             <div className="field">
               <label>Cover</label>
@@ -581,6 +711,7 @@ export default function Board({
             </div>
             {!styleSaved && <p className="muted small">Your look is saved on this device for now.</p>}
             <button className="btn primary block" onClick={() => setCustomizing(false)}>Done</button>
+            {board && <button className="btn block" style={{ color: "var(--bad)", background: "transparent" }} onClick={deleteThisBoard}>Delete this board</button>}
           </div>
         </div>
       )}
@@ -635,11 +766,28 @@ export default function Board({
                   <option value="__new">+ New section…</option>
                 </select>
               </div>
+              {boardsOn && boards.length > 0 && (
+                <div className="field">
+                  <label>On your boards</label>
+                  <div className="pills">
+                    {boards.map((b) => {
+                      const on = b.itemIds.includes(editing.id);
+                      return (
+                        <button key={b.id} className={`pill ${on ? "on" : ""}`} aria-pressed={on} onClick={() => toggleMember(b.id, editing.id, !on)}>
+                          {on && <Icon name="check" size={12} />} {b.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
               <div className="field"><label>Notes</label><textarea defaultValue={editing.notes} onBlur={(e) => patch(editing.id, { notes: e.target.value })} placeholder="Who to go with, what to bring, questions to ask…" /></div>
               <div className="field"><label>Links (one per line)</label><textarea style={{ minHeight: 60 }} defaultValue={editing.links.join("\n")} onBlur={(e) => patch(editing.id, { links: e.target.value.split("\n").map((s) => s.trim()).filter(Boolean) })} placeholder="https://…" /></div>
               <div className="row">
                 {!done(editing.state) && openHref(editing) && <button className="btn primary" onClick={() => { setReflecting(editing); setEditing(null); }}>I tried it</button>}
-                <button className="btn" style={{ marginLeft: "auto", color: "var(--bad)", background: "transparent" }} onClick={() => remove(editing.id)}>Remove from board</button>
+                {board
+                  ? <button className="btn" style={{ marginLeft: "auto", color: "var(--bad)", background: "transparent" }} onClick={() => { toggleMember(board.id, editing.id, false); setEditing(null); }}>Take off this board</button>
+                  : <button className="btn" style={{ marginLeft: "auto", color: "var(--bad)", background: "transparent" }} onClick={() => remove(editing.id)}>Remove from board</button>}
               </div>
             </div>
           </div>
@@ -777,6 +925,44 @@ export default function Board({
             <button className="btn primary block" onClick={() => setFilling(false)}>Done</button>
           </div>
         </div>
+      )}
+
+      {/* ---------- add saves to another board ---------- */}
+      {filling && board && !collection && (
+        <div className="modal-back" onClick={() => setFilling(false)}>
+          <div className="modal stack picker" onClick={(e) => e.stopPropagation()}>
+            <div className="row between" style={{ flexWrap: "nowrap" }}>
+              <h2 style={{ margin: 0 }}>Add to {board.name}</h2>
+              <button className="icon-btn" aria-label="Close" onClick={() => setFilling(false)}><Icon name="x" size={18} /></button>
+            </div>
+            <p className="muted small" style={{ margin: 0 }}>Tap anything you've saved to put it on this board. It stays on your personal board too.</p>
+            <div className="fill-grid">
+              {arrange(allItems, []).map((i) => {
+                const inIt = board.itemIds.includes(i.id);
+                return (
+                  <button key={i.id} className={`fill-tile ${inIt ? "on" : ""}`} onClick={() => toggleMember(board.id, i.id, !inIt)} aria-pressed={inIt}>
+                    <TileMedia i={i} photos={style.photos} />
+                    <span className="fill-check">{inIt && <Icon name="check" size={16} />}</span>
+                    <span className="fill-title">{i.title}<em>{themeLabel(i.theme)}</em></span>
+                  </button>
+                );
+              })}
+            </div>
+            <button className="btn primary block" onClick={() => setFilling(false)}>Done</button>
+          </div>
+        </div>
+      )}
+
+      {composing && (
+        <CardComposer
+          initial={composing === "new" ? null : composing}
+          section={collection && collection !== REELS_KEY ? collection : null}
+          sections={sections.map(([k]) => ({ key: k, label: secLabel(k) }))}
+          uploads={uploads}
+          onSave={saveCard}
+          onDelete={deleteCard}
+          onClose={() => setComposing(null)}
+        />
       )}
 
       {/* ---------- photo picker ---------- */}

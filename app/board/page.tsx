@@ -13,10 +13,13 @@ import Journey from "@/components/Journey";
 import BoardStarter from "@/components/BoardStarter";
 import ShareLinkPanel from "@/components/ShareLinkPanel";
 import { myShareLink } from "@/lib/growth";
+import { listBoards } from "@/lib/boards";
+import { getBoardVisibility } from "@/lib/sharing";
+import BoardSwitcher from "@/components/board/BoardSwitcher";
 
 export const dynamic = "force-dynamic";
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ tab?: string; welcome?: string }> }) {
+export default async function Page({ searchParams }: { searchParams: Promise<{ tab?: string; welcome?: string; b?: string }> }) {
   const sp = await searchParams;
   const u = await requirePageUser();
   const items = await Promise.all(
@@ -26,7 +29,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
       return { ...b, activity, cover: post ? { kind: post.mediaKind, url: post.mediaUrl, href: `/p/${post.id}` } : null };
     }),
   );
-  const [goals, style, reflections, journey, shareLink] = await Promise.all([listGoals(u.id), getBoardStyle(u.id), listReflections(u.id), listJourneyPhotos(u.id), myShareLink(u.id, "board")]);
+  const [goals, style, reflections, journey, shareLink, other, vis] = await Promise.all([
+    listGoals(u.id), getBoardStyle(u.id), listReflections(u.id), listJourneyPhotos(u.id), myShareLink(u.id, "board"), listBoards(u.id), getBoardVisibility(u.id),
+  ]);
+  // Another of your boards, if you picked one; otherwise your personal board.
+  const current = other.boards.find((b) => b.id === sp.b) ?? null;
   // Journey: everything you've tried, with your notes and your own photos.
   const byId = new Map(items.map((b) => [b.id, b]));
   const journeyRows = await Promise.all(reflections.map(async (r) => {
@@ -44,15 +51,21 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
   return (
     <main className="page board-page">
       <Nav admin={u.role === "admin"} name={u.name} />
+      {other.available && <BoardSwitcher boards={other.boards.map((b) => ({ id: b.id, name: b.name, visibility: b.visibility }))} current={current?.id ?? null} />}
       <Board
+        key={current?.id ?? "personal"}
+        boards={other.boards.map((b) => ({ id: b.id, name: b.name, visibility: b.visibility, itemIds: b.itemIds }))}
+        current={current?.id ?? null}
+        boardsOn={other.available}
+        personalVisibility={vis.visibility}
         initial={items}
         name={u.name}
-        style={style.style}
+        style={current ? current.style : style.style}
         styleSaved={style.available}
         reflections={reflections}
         journeyPhotos={journey.photos}
         uploads={storageMode() !== "off"}
-        initialTab={tab}
+        initialTab={current ? "board" : tab}
         journey={<Journey embedded reflections={journeyRows} photos={journey.photos} photosOn={journey.available && storageMode() !== "off"} />}
         starter={starter.length ? <BoardStarter recs={starter} have={items.length} welcome={sp.welcome === "1"} /> : undefined}
         share={<ShareLinkPanel kind="board" token={shareLink?.token} title={`${u.name}'s Life Board`} />}
