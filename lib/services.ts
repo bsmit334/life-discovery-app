@@ -23,6 +23,7 @@ import type { Activity, BoardItem, BoardState, Category, FeedbackAction, Prefere
 import { BOARD_STATES, CATEGORIES } from "./types";
 
 import { AppError } from "./errors";
+import { screenProfileText } from "./moderationServer";
 import { assignUsername } from "./social";
 import { removeObject, removeUserFiles } from "./storage";
 import { exportPlansAndGoals } from "./plans";
@@ -33,7 +34,7 @@ export { AppError };
 
 const SESSION_DAYS = 30;
 
-export type PublicUser = Pick<User, "id" | "email" | "name" | "role"> & { username: string };
+export type PublicUser = Pick<User, "id" | "email" | "name" | "role"> & { username: string; avatarUrl?: string };
 const toPublic = (u: User): PublicUser => ({ id: u.id, email: u.email, name: u.name, role: u.role, username: u.username ?? "" });
 
 // ---------- auth ----------
@@ -44,6 +45,7 @@ export async function signup(input: { email: string; name: string; password: str
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new AppError(400, "Please enter a valid email.");
   if (!name) throw new AppError(400, "Please enter a first name.");
   checkPassword(input.password);
+  await screenProfileText(null, "name", name);
   const d = await db();
   return d.transaction(async (tx) => {
     if ((await tx.query("select 1 from users where email = $1", [email])).length) throw new AppError(409, "An account with that email already exists.");
@@ -77,7 +79,7 @@ export async function logout(token: string) {
 export async function userFromSession(token: string | undefined): Promise<PublicUser | null> {
   if (!token) return null;
   const [row] = await (await db()).query("select u.* from sessions s join users u on u.id = s.user_id where s.token = any($1::text[]) and s.expires_at > now()", [sessionKeys(token)]);
-  return row && !row.suspended_at ? toPublic(toUser(row)) : null;
+  return row && !row.suspended_at ? { ...toPublic(toUser(row)), avatarUrl: (row.avatar_url as string | null) ?? undefined } : null;
 }
 
 /** The key this login is stored under, for things tied to a device (phone alerts). */
@@ -203,7 +205,7 @@ function boardSignal(state: BoardState): { event: EventType; signal?: Signal } {
  * The places-to-eat directory has ~900 entries; showing them all would bury everything else.
  * The feed gets a small daily sample of local (non-chain) spots; the Food page has the rest.
  */
-const isOsmOnly = (id: string) => id.startsWith("osm_") || id.startsWith("tor_osm_");
+const isOsmOnly = (id: string) => /^(tor_)?(osm|spot)_/.test(id);
 function feedPool(all: Activity[], seed: string, eateries = 10) {
   const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
   // Unusual cuisines first (Ethiopian before another pizza place), shuffled daily within each group.
@@ -226,6 +228,14 @@ export async function getActivity(activityId: string, viewerId?: string): Promis
   if (a.submittedBy === viewerId) return a;
   const [v] = await d.query("select role from users where id = $1", [viewerId]);
   return v?.role === "admin" ? a : null;
+}
+
+/** Published listings by id, with the same read-time fixes as their own pages. */
+export async function activitiesByIds(ids: string[]): Promise<Map<string, Activity>> {
+  if (!ids.length) return new Map();
+  const rows = await (await db()).query("select * from activities where id = any($1::text[]) and status = 'published'", [ids]);
+  const photos = await sitePhotoMap();
+  return new Map(rows.map((r) => [r.id as string, withSitePhoto(refineGuide(refineIdea(refineListing(refinePlace(toActivity(r))))), photos)]));
 }
 
 async function publishedActivity(tx: Tx, activityId: string): Promise<Activity> {
@@ -417,7 +427,8 @@ export async function exportMyData(userId: string) {
     board: (await q("board_items")).map(toBoard),
     reflections: (await q("reflections")).map(toReflection),
     reports: (await q("reports")).map(toReport),
-    profile: { username: u.username, bio: u.bio, website: u.website, accountType: u.account_type, avatarUrl: u.avatar_url },
+    profile: { username: u.username, bio: u.bio, website: u.website, accountType: u.account_type, avatarUrl: u.avatar_url, style: u.profile_style ?? {} },
+    highlights: await (await import("./highlights")).exportHighlights(userId),
     community: { school: u.community ?? null, club: u.community_note ?? "", inviteCode: u.invite_code ?? null, invitedBy: u.invited_by ?? null },
     posts: await q("posts"),
     following: (await d.query("select u.username from follows f join users u on u.id = f.followee_id where f.follower_id = $1", [userId])).map((r) => r.username),
@@ -426,9 +437,12 @@ export async function exportMyData(userId: string) {
     ...(await exportTrust(userId)),
     boardStyle: (await getBoardStyle(userId)).style,
     otherBoards: (await (await import("./boards")).listBoards(userId)).boards.filter((b) => b.role === "owner"),
+    boardPieces: await (await import("./boardBlocks")).exportPieces(userId),
     journeyPhotos: Object.values((await listJourneyPhotos(userId)).photos).flat(),
     ...(await exportTogether(userId)),
     ...(await exportMessages(userId)),
+    ...(await (await import("./pages")).exportPages(userId)),
+    ...(await (await import("./groupChats")).exportGroups(userId)),
     phoneAlerts: await (await import("./push")).exportPush(userId),
     goingOut: await (await import("./going")).exportGoing(userId),
     social: await (await import("./interact")).exportInteractions(userId),
@@ -457,6 +471,8 @@ export async function deleteMyAccount(userId: string) {
     // Everything the user owns (posts, follows, likes, board, reflections) cascades from the users row.
     await tx.query("delete from users where id = $1", [userId]);
   });
+  // Group chats nobody is left in.
+  await (await db()).query("delete from group_chats g where not exists (select 1 from group_chat_members m where m.chat_id = g.id and m.status = 'active')").catch(() => {});
   for (const p of [...paths, ...extra]) await removeObject(p);
   // Then whatever else is in their folder: carousel photos, old profile pictures, unfinished uploads.
   await removeUserFiles(userId);

@@ -29,6 +29,7 @@ const FLAG_TEXT: Record<FlagKey, string> = {
   first_timer_offers: "First-timer offers with claim codes",
   business_promote: "Promote page with checkout for businesses",
   hide_website_photos: "Hide photos from businesses' own websites",
+  open_reels: "Let new accounts into Reels without a first check",
 };
 
 /** Admin > Revenue: referral link taps and income, featured placements, and the Pro plan. */

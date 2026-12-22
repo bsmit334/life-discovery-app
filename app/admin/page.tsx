@@ -14,10 +14,15 @@ import { adminMessageReports } from "@/lib/messages";
 import { adminSuspended, adminUserReports } from "@/lib/blocks";
 import ContactPanel from "@/components/ContactPanel";
 import { adminContacts } from "@/lib/contact";
+import CommentsPanel from "@/components/CommentsPanel";
+import AccountsPanel from "@/components/AccountsPanel";
+import { adminComments } from "@/lib/comments";
+import { adminAccounts } from "@/lib/accountReview";
 import ClaimsPanel from "@/components/ClaimsPanel";
 import RatingReportsPanel from "@/components/RatingReportsPanel";
 import { adminRatingReports } from "@/lib/community";
-import { adminClaims } from "@/lib/business";
+import { adminOfficial } from "@/lib/business";
+import { adminClaims } from "@/lib/claimProof";
 import RevenuePanel from "@/components/RevenuePanel";
 import { adminPicks } from "@/lib/picks";
 import { adminOrders } from "@/lib/promote";
@@ -42,10 +47,12 @@ export default async function Page() {
       <div className="mid stack">
         <h1>Curation & admin</h1>
         <p className="muted">Review business submissions, handle reports, tune tags and quality (they feed the recommendations), and watch pilot metrics.</p>
+        <CommentsPanel initial={await adminComments(u.id)} />
+        <AccountsPanel initial={await adminAccounts(u.id)} />
         <ContactPanel initial={await adminContacts(u.id)} />
         <GrowthPanel initial={await growthDashboard(u.id).catch(() => ({ available: false as const }))} />
         <PromoAdmin initial={await adminPromo(u.id)} />
-        <ClaimsPanel initial={await adminClaims(u.id)} />
+        <ClaimsPanel initial={{ claims: await adminClaims(u.id), official: await adminOfficial(u.id) }} />
         <RevenuePanel initial={{ flags: await allFlags(), referrals: await referralStats(u.id), placements: await adminPlacements(u.id), subs: await adminSubscriptions(u.id), picks: await adminPicks(u.id), orders: await adminOrders(u.id), claims: await adminClaimTotals(u.id), stripe: stripeConfigured() }} />
         <AnalyticsPanel initial={await adminAnalytics(u.id)} />
         <SitePhotosPanel initial={await adminSitePhotos(u.id).catch(() => null)} />

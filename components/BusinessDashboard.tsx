@@ -2,6 +2,7 @@
 import { cityToday } from "@/lib/dates";
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { call, uploadFile } from "@/lib/client";
 import type { Deal, ListingStats } from "@/lib/business";
 
@@ -150,7 +151,8 @@ export function ListingPanel({ activity, stats, deals: initialDeals, clips: init
 type Place = { id: string; title: string; address?: string };
 
 /** Find your place and ask to manage it. An admin confirms before anything changes. */
-export function ClaimForm({ prefill }: { prefill: Place | null }) {
+export function ClaimForm({ prefill, username }: { prefill: Place | null; username: string }) {
+  const router = useRouter();
   const [q, setQ] = useState("");
   const [results, setResults] = useState<Place[]>([]);
   const [place, setPlace] = useState<Place | null>(prefill);
@@ -164,14 +166,14 @@ export function ClaimForm({ prefill }: { prefill: Place | null }) {
     return () => clearTimeout(t);
   }, [q]);
 
-  if (sent) return <div className="panel"><h3>Thanks, we got your claim</h3><p className="muted" style={{ margin: 0 }}>We'll check it and let you know here. Refresh this page to see it under "Waiting for review".</p></div>;
+  if (sent) return <div className="panel"><h3>Thanks, we got your claim</h3><p className="muted">Next, prove it&apos;s yours. It takes a few minutes if you can edit your website.</p><a href="#prove" className="btn primary">See how</a></div>;
 
   return (
     <div className="panel stack" id="claim">
-      <h2>Claim your listing</h2>
+      <h2>Claim your location</h2>
       {!place ? (
         <>
-          <p className="muted small">Lively already lists many London places. Find yours to manage it.</p>
+          <p className="muted small">Lively already lists many local places. Find yours to make this account its official one.</p>
           <input placeholder="Search your business name or street" value={q} onChange={(e) => setQ(e.target.value)} />
           {results.map((r) => (
             <button key={r.id} className="list-row btn block" style={{ justifyContent: "flex-start", borderRadius: 16, textAlign: "left" }} onClick={() => { setPlace(r); setF({ ...f, businessName: r.title }); }}>
@@ -193,14 +195,16 @@ export function ClaimForm({ prefill }: { prefill: Place | null }) {
           <div className="field"><label htmlFor="cn">Anything that helps us check (optional)</label><textarea id="cn" placeholder="e.g. I'm listed on the About page of our website" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></div>
           <label className="row" style={{ fontWeight: 400, flexWrap: "nowrap", alignItems: "flex-start" }}>
             <input type="checkbox" style={{ width: "auto" }} checked={f.confirm} onChange={(e) => setF({ ...f, confirm: e.target.checked })} />
-            I own or work for this business and I'm allowed to manage its listing.
+            I own or work for this business and I'm allowed to represent it.
           </label>
+          <p className="notice">If we approve this, <b>@{username}</b> becomes the official account for {place.title}. It turns into a business account, so its profile and all its posts can be seen by anyone, even without logging in. If this is your personal account, make a separate one for the business first.</p>
           {err && <p className="error">{err}</p>}
           <button className="btn primary" onClick={async () => {
             setErr("");
             try {
               await call("/api/business/claims", { activityId: place.id, ...f });
               setSent(true);
+              router.refresh();
             } catch (e) {
               setErr((e as Error).message);
             }

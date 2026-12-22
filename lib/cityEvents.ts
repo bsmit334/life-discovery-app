@@ -2,6 +2,7 @@
 // Three sources: the curated list researched by hand (lib/data/city-events.json), official
 // feeds and APIs fetched once a day (lib/feeds.ts), and members' own posts, which go live
 // right away and can be reported and hidden.
+import { screenText } from "./moderationServer";
 import { DEFAULT_CITY, eventCitySql, TORONTO_PREFIX, type CityId } from "./cities";
 import curated from "./data/city-events.json";
 import torontoCurated from "./data/toronto/city-events.json";
@@ -296,6 +297,7 @@ export async function addNote(userId: string, eventId: string, input: { kind: st
   if (!(NOTE_KINDS as string[]).includes(input.kind)) throw new AppError(400, "Pick what you're adding.");
   const text = String(input.text ?? "").trim().slice(0, 500);
   if (text.length < 2) throw new AppError(400, "Write a few words.");
+  await screenText(userId, "event note", text);
   const [{ n }] = await d.query<{ n: number }>("select count(*)::int as n from city_event_notes where user_id = $1 and created_at > now() - interval '1 hour'", [userId]);
   if (n >= 20) throw new AppError(429, "Slow down a little and try again soon.");
   const id = newId("cen");
@@ -347,6 +349,12 @@ export type AdminEvents = Awaited<ReturnType<typeof adminEvents>>;
 export async function adminSetEventStatus(adminId: string, eventId: string, status: "published" | "hidden") {
   await requireAdmin(adminId);
   await (await db()).query("update city_events set status = $2, updated_at = now() where id = $1", [eventId, status]);
+}
+
+/** Take down an event's photo when its owner asks. The far-off date stops us from finding it again. */
+export async function adminRemoveEventPhoto(adminId: string, eventId: string) {
+  await requireAdmin(adminId);
+  await (await db()).query("update city_events set image_url = null, image_credit = null, image_checked_at = '9999-01-01', updated_at = now() where id = $1", [eventId]);
 }
 
 export async function adminResolveEventReport(adminId: string, reportId: string, hide: boolean) {

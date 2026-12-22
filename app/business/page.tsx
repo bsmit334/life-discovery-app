@@ -4,8 +4,10 @@ import BusinessForm from "@/components/BusinessForm";
 import { ClaimForm, ListingPanel } from "@/components/BusinessDashboard";
 import { requirePageUser } from "@/lib/session";
 import { getActivity, mySubmissions } from "@/lib/services";
-import { postsForActivity } from "@/lib/social";
-import { listingDeals, listingStats, myClaims, myListings } from "@/lib/business";
+import { listingDeals, listingStats, myClaims, myListings, officialPlacesOf } from "@/lib/business";
+import { withProof } from "@/lib/claimProof";
+import { ClaimProof, OfficialPlaces } from "@/components/ClaimProof";
+import { ensureUsername, getProfile, postsForActivity } from "@/lib/social";
 import { storageMode } from "@/lib/storage";
 import BusinessGrowth from "@/components/BusinessGrowth";
 import { entitlements, PLANS } from "@/lib/bizPlans";
@@ -36,7 +38,9 @@ export default async function Page({ searchParams }: Props) {
   const [plan, placements, flags] = await Promise.all([entitlements(u.id), myPlacements(u.id), allFlags()]);
   const featuredOn = flags.featured_placements;
   const orders = flags.business_promote ? await myOrders(u.id) : [];
-  const pending = claims.filter((c) => c.status === "pending");
+  const pending = await withProof(claims.filter((c) => c.status === "pending"));
+  const [official, username] = await Promise.all([officialPlacesOf(u.id), ensureUsername(u.id)]);
+  const isBusiness = (await getProfile(username, u.id))?.profile.accountType === "business";
   const prefill = claim ? await getActivity(claim, u.id) : null;
   return (
     <main className="page">
@@ -44,15 +48,23 @@ export default async function Page({ searchParams }: Props) {
       <div className="narrow stack">
         <Link href="/settings" className="muted small">Back to settings</Link>
         <h1>Business dashboard</h1>
-        <p className="muted">Free during the London pilot. Claim your listing, post deals and short clips, and see how many people view, save and plan it. We show you totals only, never who.</p>
+        <p className="muted">Free during the London pilot. Claim your location, show your account and posts on it, add deals and clips, and see how many people view, save and plan it. We show you totals only, never who.</p>
 
+        {isBusiness && (
+          <div className="panel">
+            <h2>Your page</h2>
+            <p className="muted small">Your business page can have its own schedule, events, products and featured items, apart from your posts. People can follow your schedule, invite friends to a date and send it to their chats.</p>
+            <Link href={`/u/${username}`} className="btn primary">Edit your page</Link>
+          </div>
+        )}
+        {official.length > 0 && <OfficialPlaces places={official} username={username} />}
         {panels.map((p) => <ListingPanel key={p.activity.id} {...p} uploads={storageMode() !== "off"} offers={flags.first_timer_offers} />)}
 
         {pending.length > 0 && (
-          <div className="panel">
-            <h2>Waiting for review</h2>
-            {pending.map((c) => <div key={c.id} className="list-row" style={{ justifyContent: "space-between" }}><b>{c.activityTitle}</b><span className="pill static">checking</span></div>)}
-            <p className="muted small" style={{ margin: 0 }}>We check every claim so nobody can take over a place that isn't theirs. Usually within a couple of days. We may email the contact address you gave.</p>
+          <div className="panel" id="prove">
+            <h2>Prove it&apos;s yours</h2>
+            <p className="muted small">We check every claim so nobody can take over a place that isn&apos;t theirs. One check is enough, and then we take a last look ourselves.</p>
+            {pending.map((c) => <ClaimProof key={c.id} initial={c} />)}
           </div>
         )}
 
@@ -67,7 +79,7 @@ export default async function Page({ searchParams }: Props) {
 
         <BusinessGrowth featuredOn={featuredOn} plan={plan} pro={PLANS.pro} placements={placements} listings={live.map((a) => ({ id: a.id, title: a.title }))} />
 
-        <ClaimForm prefill={prefill && prefill.address ? { id: prefill.id, title: prefill.title, address: prefill.address } : null} />
+        <ClaimForm username={username} prefill={prefill && prefill.address ? { id: prefill.id, title: prefill.title, address: prefill.address } : null} />
 
         {subs.length > 0 && (
           <div className="panel">

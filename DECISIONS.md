@@ -216,10 +216,128 @@ Brenden asked for a full audit so the site is hard to sue over, with the fixes m
 - **Terms keep people's rights.** No forced arbitration, class action waiver or limits on reviews: Ontario's consumer law doesn't
   allow them, and clauses like that can weaken the rest. Members agree again when the terms change (`TERMS_VERSION`).
 - **Photos.** Showing a photo from someone else's site can infringe copyright even when it isn't copied (Trader v. CarGurus,
-  Ontario, 2017). One switch hides every business and venue website photo. Share cards never use photos that need a credit.
+  Ontario, 2017). One switch hides every business and venue website photo. Brenden chose to keep
+  them on (Dec 22), with a credit and a "Request removal" link on each photo. Admins can remove an event photo for good. Share cards never use photos that need a credit.
 - **Takedowns.** Anyone can use /contact without an account. Hide first, then decide. Repeat offenders are suspended.
 - **Sessions are stored as hashes**, and older ones keep working until they expire within 30 days.
 - **Rate limits live in Postgres**, keyed by an HMAC of the address or email, so no paid service and no stored IP addresses.
 - **Photo location data is removed on the phone** before upload, by redrawing the photo. Videos keep theirs, and the Privacy Policy says so.
 - **Not done, on purpose:** identity checks, automatic image scanning (both need paid services), and pinning the database's TLS
   certificate (the connection is encrypted, but the pooler's certificate isn't checked against a known one).
+
+## 28. Profiles people design themselves (Dec 22, 2026, Brenden's request)
+- **Banner.** A wide picture behind the profile photo, like LinkedIn: your own photo (moved and zoomed in the frame) or a
+  ready-made one. One shape (7:2) on phones and computers, so the crop is what people see. No banner means the old layout.
+- **Your grid.** Up to three pinned posts and your own order. New posts still show first, after the pins.
+- **Highlights** keep posts and stories in named circles. A friends-only story stays friends only. Posts are looked up live,
+  so an archived, deleted or taken down post disappears from highlights too. Deleting a story removes it everywhere.
+- **Pronouns** for anyone, and a "what you're about" line for creators and businesses, from a fixed list.
+- **Curators** can take down a banner, profile photo or highlight, and the person is told about a banner or photo.
+- Stored in `users.profile_style` and `highlights` (supabase/028). The app works as before until that runs.
+
+## 29. Moderated comments and real accounts (Dec 22, 2026, Brenden's request)
+Brenden wants Instagram-style comments that are monitored, and only real people and real businesses: no brainrot, clippers or meme pages.
+- **Checked before posting, for free.** `checkText` (lib/moderation.ts) runs on our server. Threats, slurs, sexual harassment and
+  wishing or joking about sexual violence are refused. Doubtful comments, links and phone numbers wait for a curator. It undoes
+  common tricks (r4pe, r.a.p.e). A word list misses things, so reports sit behind it: two members reporting a comment hides it.
+- **Survivors aren't abusers.** "I was raped" goes up and the writer is offered support lines. Someone who may be in crisis sees 9-8-8,
+  and their comment waits at the top of the curator queue. That is not an emergency service, and nobody watches it round the clock.
+- **No comment-like counts**, in keeping with the earlier decision. A heart tells the writer, and "Liked by the poster" shows.
+- **New accounts get one look.** They can post at once and followers see it. Reels, the map and suggestions wait until a curator
+  says they're real (users.review_status). The `open_reels` switch in Admin turns this off. Accounts from before 027 count as checked.
+- **Hints, not penalties.** Words like "clips daily" only flag an account or post for a person to judge.
+- **Limits:** 10 posts a day, 3 refused attempts in a week pauses commenting for a day, refused text is deleted after 90 days.
+- **Not covered:** photos and videos aren't scanned (that needs a paid service), and direct messages rely on reports and blocking.
+
+**Words on profiles** (added after the comments filter, #28 follow-up): names, usernames, bios, pronouns and highlight names use
+the same word check. There's no waiting state on a profile, so doubtful words are refused with a chance to reword. Contact details
+and links are allowed because businesses need them. Only changed fields are checked. Sign-up names are checked too.
+
+## 30. Official accounts on locations (Dec 22, 2026, Brenden's request)
+A business can claim its location. Once approved, its account and posts show there, and its profile links back.
+- **Proof uses details Lively already had, never ones the claimant typed.** A code on the listing's own website, a code sent to an
+  email at that website's domain (needs an email provider), or a call to the business's public number. All free.
+- **An admin still approves every claim.** Approving without a passed check needs a note on how it was confirmed.
+- **Nothing counts when the claimant wrote the listing**, since its website and phone are theirs to choose. The admin sees a warning
+  when another member added it, and when several locations share one website.
+- **No ID or licence uploads.** They're easy to fake, and storing them is a privacy risk.
+- **It can be undone.** An admin can remove an official account, and a business can step down. Its deals come down with it.
+- Adding a place as a member no longer lets you post deals on it as the business.
+
+## 31. Instagram-style bars on phones (Dec 22, 2026, Brenden's request)
+- **The bottom bar floats.** A glass capsule with icons only: Home, Reels, Life Board, Explore, and your profile photo. Life Board takes
+  the middle spot where Instagram has messages, because it is the centre of the app. Signed-out visitors keep names under the icons.
+- **The top bar follows your thumb.** It slides away going down and floats back over the page going up, as round buttons: create on the
+  left, the Lively name in the middle, messages and notifications on the right. The rules are in lib/scrollBar.ts.
+- **The Lively name is a menu.** Map, Following, Friends and plans, Admin and the city picker live there, since they have no tab on phones.
+  Explore also has a Map button.
+- **A chat hides the bottom bar**, so the message box sits at the bottom of the screen. Computers keep the bar they had.
+- In CSS, write `-webkit-backdrop-filter` before `backdrop-filter`: the minifier keeps only the last one when they are the other way round.
+
+## Plans on the Life Board (Dec 22, 2026)
+
+- **A section opens as its own board** with its own address (`/board?s=travel`), so the back button works and pages can link to it.
+- **Plan pieces** sit in a section: flow chart, booking, link, checklist, budget, progress goal, note, or another of your boards.
+  Shapes and cleaning are in lib/boardPieces.ts and lib/flow.ts; saving and access in lib/boardBlocks.ts.
+- **They have their own table** (`supabase/030_board_blocks.sql`), never the board's style, because the style is sent to visitors.
+  A piece is private to its maker. On a board edited with friends, the maker can share one with the editors. Viewers never get any.
+- Deleting or leaving a board moves your pieces to your personal board, private again.
+- **Files are links, not uploads.** Uploads sit at public addresses, which is wrong for tickets and spreadsheets.
+- `flowFromPhases` turns any step-by-step roadmap into a flow chart. It is a copy: ticking it doesn't tick the original.
+
+## 32. Friends tab and filters in Reels (Dec 22, 2026, Brenden's request)
+Instagram's layout (Reels and Friends tabs, choose what your feed shows), but the cards are about doing things, not watching.
+- **Friends shows more than videos:** posts, nights out and Life Board picks from people you follow who follow you back. Only what
+  they already chose to share: the same rules as Following (private boards and "Only me" plans never appear). Two friends with the
+  same pick make one card with both names.
+- **A pick looks like a pick.** It's a photo pinned to a board or a night with its date, not a fake reel.
+- **Every reel about a real place or idea says what it costs, how long and where**, with "Plan it" (a day, friends, and onto your board).
+- **Filters:** topics, like my Life Board, things I can do, in my city, free, people I follow; among friends, which kind of update.
+  They stay on until cleared, are always shown under the tabs, and live in a cookie on the device, not on the account.
+- **Paid posts don't run in a filtered feed,** because they'd ignore what the person asked for.
+- **The feed ends** with a nudge to the Life Board. No endless scroll.
+
+## 35. Planning a night out with friends (Dec 22, 2026, Brenden's request)
+- **It's the group plan we already had, with stops.** One page, /plan/[id], for who's in, the vote and the final route. A plan made
+  from one place or game can grow into a night ("Make it a night"), and /plan/new builds a whole one.
+- **Lively does the first draft.** Pick a night and a mood, and each stop (food, something to do, drinks, late night, dessert) comes
+  with up to three real spots close together. That night's shows and games come first for "Something to do". Nothing is invented.
+- **Vote for every spot you'd be happy with,** not just one favourite: it settles faster. The same goes for which night. The person who
+  made the plan can pick over the vote, then locks it in, and everyone hears the final plan once.
+- **No opening hours are claimed,** because we don't have them for most places. The plan says to check hours and book ahead.
+- **Not everyone drinks.** "Skip the bars" swaps drinks for dessert, and bar stops carry a 19+ and ride-home reminder.
+- **Private spots stay private.** A place a friend types in ("Sam's place") shows only to people in the plan, never on a shared link.
+
+## Sections and schedules on business pages (Dec 22, 2026, Brenden's request)
+- **Four kinds, kept apart from posts:** schedule, events, products, featured. The business names and orders them. "Featured" is
+  what the business puts first on its own page, not a paid spot. Business accounts only.
+- **A whole season goes in at once.** Paste lines from a website or email; we show what we read, and lines we can't read are
+  skipped, never guessed.
+- **Inviting friends to a game makes an ordinary plan** (`group_plans.page_item_id`), so who's in, the invite link and the plan's
+  chat all work. Sharing uses the same message card as everything else. No second kind of invite.
+- **A date that moves is the real risk.** Anyone with a plan is always told. Followers are told about the next two weeks. A date
+  people have plans for has to be cancelled, not deleted, so they hear about it.
+- **Buying and tickets happen on the business's own site.** Lively only links there.
+- A business sees how many people follow a schedule, never who.
+
+## 33. Training programs by goal and sport (Dec 22, 2026, Brenden's request)
+- **34 multi-week programs in `lib/programs`:** 13 by goal, 9 for running, swimming, cycling and racing, 12 by sport. Six old one-page
+  workouts became programs and kept their ids, so saved ones still open.
+- **Suggestions are rules, not AI:** goal, sport, level, days and equipment. Each match says why it fits, or what it asks for that you don't have.
+- **Every program cites what it's based on,** read in December 2026, limits included. The exact sessions are our own.
+- **Tracking reuses the roadmap table** (`program-<id>` in `career_plans`), so no database change. No streaks: miss a day and carry on.
+- **Long runs stay within about 10% of the past month's longest,** checked by a test, because that's what the injury research points to.
+- **"Where to train" never lists teams to watch or shops.**
+
+## 34. Group chats (Dec 22, 2026, Brenden's request)
+- **Same rule as one-to-one messages for getting in.** People who follow you go straight in. Anyone else is asked first, and sees who's in
+  the group but no messages until they join. Saying no is final for that group, and someone who left has to agree to come back.
+- **Blocking works inside a group.** Two people who blocked each other never see each other's messages or names there. Only the one who
+  blocked is told the other is present. Adding someone into that situation always asks them first, without saying why.
+- **You see messages from when you joined**, not before.
+- **One person runs it** (whoever started it, then the longest-standing member) and can remove people. Anyone can add people or rename it.
+- **A plan's chat follows the plan.** Everyone in, maybe or invited is in it. "Can't make it" leaves it. Inviting happens on the plan.
+- **The worst abuse is refused** by the word check, and unlike comments nothing is recorded, because these are private. Curators still only
+  see a message someone reported. Group names are held to the profile bar, since people see them before joining.
+- **Alerts** say who and which group, never what was said. Groups can be muted, which also takes them off the unread number.
+- Messages share one table with one-to-one chats (supabase/032), so unsend, reports and account deletion are the same code.

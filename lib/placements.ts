@@ -228,7 +228,7 @@ export async function requestPlacement(userId: string, input: { activityId?: str
   const activityId = str(input.activityId, 64);
   const [own] = await d.query(
     `select a.id, a.title from activities a left join businesses b on b.id = a.business_id
-      where a.id = $1 and a.status = 'published' and (b.owner_user_id = $2 or a.submitted_by = $2)`,
+      where a.id = $1 and a.status = 'published' and b.owner_user_id = $2`,
     [activityId, userId],
   );
   if (!own) throw new AppError(404, "Listing not found.");
@@ -248,7 +248,7 @@ export async function myPlacements(userId: string): Promise<Placement[]> {
   try {
     const rows = await (await db()).query(
       `${LIST_SQL} left join businesses b on b.id = a.business_id
-        where p.owner_user_id = $1 or b.owner_user_id = $1 or a.submitted_by = $1 order by p.starts_on desc`,
+        where p.owner_user_id = $1 or b.owner_user_id = $1 order by p.starts_on desc`,
       [userId],
     );
     return rows.map(toPlacement);

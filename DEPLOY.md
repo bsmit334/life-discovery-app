@@ -145,3 +145,11 @@ the rest of the app works as before and those panels say they need the update.
 - When the Terms or Privacy Policy change in a way that matters, change `TERMS_VERSION` in `lib/trust.ts`. Members are then
   asked to agree again.
 - The Terms and Privacy Policy are plain-language drafts. Have an Ontario lawyer review them before a wider launch.
+
+## Profile banner, pinned posts and highlights
+Run `supabase/028_profile_banner.sql` once. Until it runs, profiles look as before and saving a banner, pin or highlight
+says it isn't switched on yet.
+
+## Sections and schedules on business pages
+Run `supabase/034_business_pages.sql` once. Until it runs, business pages look as before and adding a section says it isn't
+switched on yet.

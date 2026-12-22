@@ -1,18 +1,24 @@
 import { isMainstreamEatery } from "./chains";
+import { refinePlace } from "./placeInfo";
 import { specificTags } from "./tags";
 // Social layer: public profiles (Instagram-style), photo/video posts, Reels feed,
 // follows, likes, account search and post reports. Life Boards stay private: saving
 // a post puts it on the saver's own board, which nobody else can see.
 import { citySql, DEFAULT_CITY, type CityId } from "./cities";
 import { db, newId, now, type Tx } from "./db";
-import { AppError, missingTable } from "./errors";
+import { AppError, missingTable, notSwitchedOn } from "./errors";
 import { notify } from "./notifications";
+import { cleanCategory, cleanPronouns, isPreset, MAX_ORDER, MAX_PINS, styleOf, type ProfileStyle } from "./profileStyle";
 import { cleanAspect, cleanFormat, cleanFraming, MAX_SLIDES, type Slide } from "./postMedia";
 import { REPORT_KINDS, type ReportKind } from "./reportKinds";
 export { REPORT_KINDS, type ReportKind };
 import { insertBoard, insertPost, toActivity, toBoard, toPost, toProfile } from "./repo";
 import { objectExists, ownsPath, kindOfPath, publicUrl, removeObject } from "./storage";
 import type { Activity, AccountType, BoardItem, Post, PostView, Profile } from "./types";
+import { REAL_ACCOUNT } from "./accountReview";
+import { farmSignals } from "./moderation";
+import { screenProfileText, screenText } from "./moderationServer";
+import { isPostTopic } from "./postTopics";
 import { blockState, isBlockedEitherWay } from "./blocks";
 
 // Posts from accounts you blocked, or that blocked you, never show up ($1 is the viewer).
@@ -21,7 +27,7 @@ const HIDE_BLOCKED = `not exists (select 1 from user_blocks bk where (bk.blocker
 // What this viewer may see on shared pages: nothing from blocked accounts, and signed-out visitors
 // only see posts from public accounts (creators, businesses and our own demo accounts).
 // (Suspended accounts are read through to_jsonb so these queries also work before supabase/025 adds the column.)
-const VISIBLE_AUTHOR = `${HIDE_BLOCKED} and ($1 <> 'guest' or u.is_demo or u.account_type in ('creator','business'))`;
+const VISIBLE_AUTHOR = `${HIDE_BLOCKED} and ${REAL_ACCOUNT} and ($1 <> 'guest' or u.is_demo or u.account_type in ('creator','business'))`;
 
 // ---------- usernames ----------
 
@@ -82,10 +88,19 @@ export async function getProfile(username: string, viewerId: string) {
 
 export async function updateProfile(
   userId: string,
-  input: { username?: string; name?: string; bio?: string; website?: string; accountType?: AccountType; avatarPath?: string | null },
+  input: { username?: string; name?: string; bio?: string; website?: string; accountType?: AccountType; avatarPath?: string | null; banner?: unknown; pronouns?: unknown; category?: unknown },
 ): Promise<Profile> {
-  return (await db()).transaction(async (tx) => {
-    const [row] = await tx.query("select * from users where id = $1", [userId]);
+  // Check only what's changing, so someone with older words can still update their photo.
+  const [cur] = await (await db()).query("select * from users where id = $1", [userId]);
+  if (cur) {
+    const changes = [
+      ["username", input.username, cur.username], ["name", input.name, cur.name], ["bio", input.bio, cur.bio], ["pronouns", input.pronouns, styleOf(cur.profile_style).pronouns],
+    ] as const;
+    for (const [field, next, was] of changes) if (typeof next === "string" && next.trim() && next.trim() !== (was ?? "").trim()) await screenProfileText(userId, field, next);
+  }
+  const oldFiles: string[] = [];
+  const saved = await (await db()).transaction(async (tx) => {
+    const [row] = await tx.query("select * from users where id = $1 for update", [userId]);
     if (!row) throw new AppError(404, "Not found.");
     const p = toProfile(row);
     if (typeof input.username === "string" && input.username.trim().toLowerCase() !== p.username) {
@@ -103,6 +118,7 @@ export async function updateProfile(
       p.website = w || undefined;
     }
     if (input.accountType === "person" || input.accountType === "creator" || input.accountType === "business") p.accountType = input.accountType;
+    const oldAvatar = /u\/[^/]+\/[a-f0-9]{24}\.\w+$/.exec(p.avatarUrl ?? "")?.[0];
     if (input.avatarPath === null) p.avatarUrl = undefined;
     else if (typeof input.avatarPath === "string") {
       if (!ownsPath(userId, input.avatarPath) || kindOfPath(input.avatarPath) !== "image") throw new AppError(400, "Pick a photo for your profile picture.");
@@ -112,7 +128,89 @@ export async function updateProfile(
     await tx.query("update users set username=$2, name=$3, bio=$4, website=$5, account_type=$6, avatar_url=$7 where id=$1", [
       userId, p.username, p.name, p.bio, p.website ?? null, p.accountType, p.avatarUrl ?? null,
     ]);
+    if (oldAvatar && ownsPath(userId, oldAvatar) && !p.avatarUrl?.endsWith(oldAvatar)) oldFiles.push(oldAvatar);
+    // Banner, pronouns and category live in profile_style (supabase/028); only touched when they change.
+    const was = styleOf(row.profile_style);
+    const next: ProfileStyle = { ...was };
+    if (typeof input.pronouns === "string") next.pronouns = cleanPronouns(input.pronouns);
+    if (typeof input.category === "string") next.category = cleanCategory(input.category);
+    if (input.banner !== undefined) {
+      next.banner = await cleanBanner(userId, input.banner);
+      if (was.banner?.path && was.banner.path !== next.banner?.path) oldFiles.push(was.banner.path);
+    }
+    if (JSON.stringify(next) !== JSON.stringify(was)) {
+      const [out] = await saveStyle(tx, userId, next);
+      return toProfile(out);
+    }
     return p;
+  });
+  for (const f of oldFiles) await removeObject(f);
+  return saved;
+}
+
+async function saveStyle(tx: Tx, userId: string, style: ProfileStyle) {
+  try {
+    return await tx.query("update users set profile_style = $2::jsonb where id = $1 returning *", [userId, JSON.stringify(style)]);
+  } catch (e) {
+    throw missingTable(e) ? notSwitchedOn() : e;
+  }
+}
+
+/** A banner is a photo they uploaded for it, or one of our ready-made ones. */
+async function cleanBanner(userId: string, input: unknown): Promise<ProfileStyle["banner"]> {
+  if (input === null) return undefined;
+  const b = (input ?? {}) as { path?: unknown; preset?: unknown };
+  if (isPreset(b.preset)) return { preset: b.preset };
+  if (typeof b.path !== "string" || !ownsPath(userId, b.path) || kindOfPath(b.path) !== "image") throw new AppError(400, "Pick a photo for your banner.");
+  if (!(await objectExists(b.path))) throw new AppError(400, "That photo didn't finish uploading. Try again.");
+  return { path: b.path, url: publicUrl(b.path) };
+}
+
+/** Take down someone's banner or profile photo (reported accounts). They're told, and can add another. */
+export async function adminClearProfilePicture(adminId: string, username: string, what: "banner" | "avatar") {
+  const d = await db();
+  if (!(await isAdmin(d, adminId))) throw new AppError(403, "Admins only.");
+  const row = await profileRow(d, username);
+  if (!row) throw new AppError(404, "Account not found.");
+  await updateProfile(row.id, what === "banner" ? { banner: null } : { avatarPath: null });
+  await notify(row.id, {
+    kind: "post_hidden", title: what === "banner" ? "Your banner was taken down" : "Your profile photo was taken down",
+    body: "A curator removed it because it breaks the community guidelines. You can add a different one. If you think that's a mistake, use the Contact page.",
+    url: "/guidelines", dedupe: `clear-${what}:${row.id}:${now()}`,
+  });
+}
+
+// ---------- your grid: pinned posts and your own order ----------
+
+/** Keep a post at the front of your profile, newest pin first. */
+export async function pinPost(userId: string, postId: string, pin: boolean): Promise<{ pinned: boolean }> {
+  return (await db()).transaction(async (tx) => {
+    const [row] = await tx.query("select * from users where id = $1 for update", [userId]);
+    const post = await ownedPost(tx, userId, postId);
+    if (pin && post.archived) throw new AppError(400, "Show this post on your profile first, then pin it.");
+    const style = styleOf(row.profile_style);
+    // Deleted and archived posts give their place back.
+    const live = new Set((await tx.query("select id from posts where user_id = $1 and not archived and id = any($2::text[])", [userId, style.pins ?? []])).map((r) => r.id as string));
+    const pins = (style.pins ?? []).filter((id) => live.has(id) && id !== postId);
+    if (pin && pins.length >= MAX_PINS) throw new AppError(400, `You can pin up to ${MAX_PINS} posts. Unpin one first.`);
+    await saveStyle(tx, userId, { ...style, pins: pin ? [postId, ...pins] : pins });
+    return { pinned: pin };
+  });
+}
+
+/** Save the arrangement of your grid. New posts still appear at the front, after your pins. No ids: back to newest first. */
+export async function arrangeGrid(userId: string, input: { order?: unknown; pins?: unknown }): Promise<{ order: string[]; pins: string[] }> {
+  const ids = (v: unknown, max: number) => [...new Set(Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [])].slice(0, max);
+  const order = ids(input.order, MAX_ORDER);
+  const pins = ids(input.pins, MAX_PINS + 1);
+  if (pins.length > MAX_PINS) throw new AppError(400, `You can pin up to ${MAX_PINS} posts. Unpin one first.`);
+  return (await db()).transaction(async (tx) => {
+    const [row] = await tx.query("select * from users where id = $1 for update", [userId]);
+    if (!row) throw new AppError(404, "Not found.");
+    const mine = new Set((await tx.query("select id from posts where user_id = $1 and not archived and id = any($2::text[])", [userId, [...order, ...pins]])).map((r) => r.id as string));
+    const next = { order: order.filter((id) => mine.has(id)), pins: pins.filter((id) => mine.has(id)) };
+    await saveStyle(tx, userId, { ...styleOf(row.profile_style), ...next });
+    return next;
   });
 }
 
@@ -138,7 +236,7 @@ export async function searchAccounts(q: string, viewerId: string, limit = 20): P
 export async function suggestedAccounts(viewerId: string, limit = 8): Promise<Profile[]> {
   const rows = await (await db()).query(
     `select u.* from users u
-      where u.username is not null and u.role = 'user' and u.id <> $1
+      where u.username is not null and u.role = 'user' and u.id <> $1 and ${REAL_ACCOUNT}
         and exists (select 1 from posts p where p.user_id = u.id and p.status = 'published' and not p.archived)
         and not exists (select 1 from follows f where f.follower_id = $1 and f.followee_id = u.id)
         and not exists (select 1 from user_blocks b where (b.blocker_id = $1 and b.blocked_id = u.id) or (b.blocker_id = u.id and b.blocked_id = $1))
@@ -209,20 +307,29 @@ export async function profilePosts(username: string, viewerId: string, tab: "pos
     isMe ? "true" : "p.status = 'published'",
     tab === "videos" ? "p.media_kind = 'video'" : "true",
   ].join(" and ");
-  return (await d.query(`${POST_VIEW_SQL} where ${where} order by p.created_at desc limit 300`, [viewerId, row.id])).map(toView);
+  // The main grid follows its owner's arrangement: pins, then anything new, then their own order.
+  const { pins = [], order = [] } = tab === "posts" ? styleOf(row.profile_style) : {};
+  if (!pins.length && !order.length) return (await d.query(`${POST_VIEW_SQL} where ${where} order by p.created_at desc limit 300`, [viewerId, row.id])).map(toView);
+  const rows = await d.query(
+    `${POST_VIEW_SQL} where ${where}
+      order by array_position($3::text[], p.id) nulls last, array_position($4::text[], p.id) nulls first, p.created_at desc limit 300`,
+    [viewerId, row.id, pins, order],
+  );
+  return rows.map(toView).map((p) => (pins.includes(p.id) ? { ...p, pinned: true } : p));
 }
 
 /** Reels: everything public, newest first, with accounts you follow pulled forward. */
-export async function reelsFeed(viewerId: string, opts: { startId?: string; limit?: number } = {}): Promise<PostView[]> {
+export async function reelsFeed(viewerId: string, opts: { startId?: string; limit?: number; where?: (from: number) => { sql: string; params: unknown[] } } = {}): Promise<PostView[]> {
   const d = await db();
+  const only = opts.where?.(3) ?? { sql: "true", params: [] };
   const rows = await d.query(
     `${POST_VIEW_SQL}
       left join follows f on f.follower_id = $1 and f.followee_id = p.user_id
-     where p.status = 'published' and not p.archived and ${HIDE_BLOCKED}
+     where p.status = 'published' and not p.archived and ${HIDE_BLOCKED} and ${REAL_ACCOUNT} and ${only.sql}
      order by (p.media_kind = 'video' and not p.is_demo) desc,
               (extract(epoch from p.created_at) + case when f.follower_id is not null then 3*86400 else 0 end) desc
      limit $2`,
-    [viewerId, opts.limit ?? 60],
+    [viewerId, opts.limit ?? 60, ...only.params],
   );
   const posts = rows.map(toView);
   if (opts.startId) {
@@ -246,7 +353,10 @@ export async function getPost(postId: string, viewerId: string): Promise<PostVie
   const [row] = await d.query(`${POST_VIEW_SQL} where p.id = $2`, [viewerId, postId]);
   if (!row) return null;
   const v = toView(row);
-  if (v.userId === viewerId) return v;
+  if (v.userId === viewerId) {
+    const [me] = await d.query("select * from users where id = $1", [viewerId]);
+    return { ...v, pinned: !!styleOf(me?.profile_style).pins?.includes(v.id) };
+  }
   if (v.archived) return null;
   if (viewerId !== "guest" && (await isBlockedEitherWay(viewerId, v.userId))) return null;
   if (v.status !== "published" && !(await isAdmin(d, viewerId))) return null;
@@ -259,10 +369,30 @@ export interface NewPostInput {
   activityId?: string;
   rightsConfirmed?: boolean;
   sponsored?: boolean;
+  /** What it's about (lib/postTopics.ts), when it isn't tagged to a place or idea. */ topic?: string;
   format?: string;
   aspect?: string;
   /** Every slide in order (the first must be `path`). Older clients send only `path`. */
   slides?: { path: string; filter?: string; x?: number; y?: number; start?: number; end?: number }[];
+}
+
+const MAX_POSTS_A_DAY = 10; // real people don't post more; clip farms do
+const AUTO = "Automatic check: ";
+
+interface CaptionCheck { hide: boolean; kind: ReportKind; reason: string }
+/** Refuses abuse. Doubtful words hide the post until a curator looks; hints of a clip or meme page only flag it. */
+async function checkCaption(userId: string, caption: string): Promise<CaptionCheck> {
+  const v = await screenText(userId, "caption", caption);
+  if (v.action === "hold" && ["sensitive", "slur", "insult", "crisis"].includes(v.reason)) return { hide: true, kind: "unsafe", reason: `${AUTO}hidden until a curator looks (${v.reason})` };
+  const farm = farmSignals(caption);
+  return { hide: false, kind: "clip", reason: farm.length ? `${AUTO}${farm.join(", ")}` : "" };
+}
+/** Put a flagged post in the reported posts queue, once. */
+async function fileCheck(post: Post, c: CaptionCheck) {
+  if (!c.reason) return;
+  const d = await db();
+  if ((await d.query("select 1 from post_reports where post_id = $1 and status = 'open' and reason = $2", [post.id, c.reason])).length) return;
+  await d.query("insert into post_reports (id, user_id, post_id, reason, kind, status, created_at) values ($1,$2,$3,$4,$5,'open',$6)", [newId("prp"), post.userId, post.id, c.reason, c.kind, now()]);
 }
 
 export async function createPost(userId: string, input: NewPostInput): Promise<Post> {
@@ -283,7 +413,11 @@ export async function createPost(userId: string, input: NewPostInput): Promise<P
   if (slides.length > 1 && slides.some((x) => x.kind === "video")) throw new AppError(400, "Share one video on its own, or up to 10 photos together.");
   if (format === "reel" && slides[0].kind !== "video") throw new AppError(400, "Reels are videos. To share photos, choose Post.");
   for (const x of slides) if (!(await objectExists(x.path!))) throw new AppError(400, "That file didn't finish uploading. Try again.");
+  const caption = String(input.caption || "").slice(0, 2200);
+  const check = await checkCaption(userId, caption);
   const d = await db();
+  const [{ today }] = await d.query("select count(*)::int as today from posts where user_id = $1 and created_at > now() - interval '1 day'", [userId]);
+  if (today >= MAX_POSTS_A_DAY) throw new AppError(429, `You can share ${MAX_POSTS_A_DAY} posts a day. Pick your favourites and come back tomorrow.`);
   let activityId: string | undefined;
   if (input.activityId) {
     const [a] = await d.query("select id from activities where id = $1 and status = 'published'", [input.activityId]);
@@ -291,9 +425,11 @@ export async function createPost(userId: string, input: NewPostInput): Promise<P
   }
   const post: Post = {
     id: newId("pst"), userId, mediaKind: slides[0].kind, mediaUrl: slides[0].url, storagePath: path,
-    caption: String(input.caption || "").slice(0, 2200), activityId, archived: false, status: "published", isDemo: false, createdAt: now(),
+    caption, activityId, archived: false, status: check.hide ? "hidden" : "published", isDemo: false, createdAt: now(),
   };
   await insertPost(d, post);
+  if (isPostTopic(input.topic)) await d.query("update posts set topic = $2 where id = $1", [post.id, input.topic]);
+  await fileCheck(post, check);
   // Creators (supabase/011): keep a record of the rights confirmation and label paid partnerships.
   post.sponsored = !!input.sponsored;
   await d.query("update posts set rights_confirmed_at = now(), sponsored = $2 where id = $1", [post.id, post.sponsored]).catch((e) => {
@@ -317,13 +453,18 @@ async function ownedPost(tx: Tx, userId: string, postId: string): Promise<Post> 
 }
 
 export async function updatePost(userId: string, postId: string, patch: { archived?: boolean; caption?: string }): Promise<Post> {
-  return (await db()).transaction(async (tx) => {
+  const caption = typeof patch.caption === "string" ? patch.caption.slice(0, 2200) : undefined;
+  const check = caption === undefined ? null : await checkCaption(userId, caption);
+  const post = await (await db()).transaction(async (tx) => {
     const p = await ownedPost(tx, userId, postId);
     if (typeof patch.archived === "boolean") p.archived = patch.archived;
-    if (typeof patch.caption === "string") p.caption = patch.caption.slice(0, 2200);
-    await tx.query("update posts set archived = $2, caption = $3 where id = $1", [p.id, p.archived, p.caption]);
+    if (caption !== undefined) p.caption = caption;
+    if (check?.hide) p.status = "hidden";
+    await tx.query("update posts set archived = $2, caption = $3, status = $4 where id = $1", [p.id, p.archived, p.caption, p.status]);
     return p;
   });
+  if (check) await fileCheck(post, check);
+  return post;
 }
 
 export async function deletePost(userId: string, postId: string) {
@@ -409,14 +550,19 @@ export async function adminResolvePostReport(adminId: string, reportId: string, 
     if (!(await isAdmin(tx, adminId))) throw new AppError(403, "Admins only.");
     const [r] = await tx.query("update post_reports set status = 'resolved' where id = $1 returning *", [reportId]);
     if (!r) throw new AppError(404, "Report not found.");
-    if (!hide) return null;
-    const [p] = await tx.query("update posts set status = 'hidden' where id = $1 and status <> 'hidden' returning user_id", [r.post_id]);
+    if (!hide) {
+      // Hidden by the automatic check, and a curator says it's fine.
+      if (String(r.reason).startsWith(`${AUTO}hidden`)) await tx.query("update posts set status = 'published' where id = $1", [r.post_id]);
+      return null;
+    }
+    const auto = String(r.reason).startsWith(`${AUTO}hidden`);
+    const [p] = await tx.query("update posts set status = 'hidden' where id = $1 and (status <> 'hidden' or $2) returning user_id", [r.post_id, auto]);
     return p ? { userId: p.user_id as string, postId: r.post_id as string, kind: (r.kind ?? "other") as ReportKind } : null;
   });
   // Tell the creator, so a takedown is never a mystery.
   if (taken) {
-    const why = taken.kind === "copyright" ? "someone said it uses their video, photo or music without permission" : taken.kind === "privacy" ? "someone shown in it said they didn't agree to be posted" : "it was reported and a curator found it breaks the community rules";
-    await notify(taken.userId, { kind: "post_hidden", title: "One of your posts was taken down", body: `A curator hid one of your posts because ${why}. If you think that's a mistake, reply to the email on the Privacy page.`, url: `/p/${taken.postId}`, dedupe: `hidden:${taken.postId}` });
+    const why = taken.kind === "copyright" ? "someone said it uses their video, photo or music without permission" : taken.kind === "privacy" ? "someone shown in it said they didn't agree to be posted" : taken.kind === "clip" ? "it looks like a meme, a clip or someone else's work, and Lively is for things people do themselves" : "it was reported and a curator found it breaks the community rules";
+    await notify(taken.userId, { kind: "post_hidden", title: "One of your posts was taken down", body: `A curator hid one of your posts because ${why}. If you think that's a mistake, you can appeal from the community guidelines page.`, url: `/p/${taken.postId}`, dedupe: `hidden:${taken.postId}` });
   }
 }
 
@@ -446,7 +592,8 @@ const toMapPlace = (a: Activity): MapPlace => ({
 
 export async function mapData(viewerId: string, city: CityId = DEFAULT_CITY): Promise<{ places: MapPlace[]; posts: PostView[] }> {
   const d = await db();
-  const places = (await d.query(`select * from activities where status = 'published' and lat is not null and lng is not null and ${citySql(city)}`)).map(toActivity).filter((a) => !(a.placeKind === "eatery" && isMainstreamEatery(a)));
+  const places = (await d.query(`select * from activities where status = 'published' and ((lat is not null and lng is not null) or id like 'mst\\_%') and ${citySql(city)}`)).map((r) => refinePlace(toActivity(r)))
+    .filter((a) => a.lat != null && a.lng != null && !(a.placeKind === "eatery" && isMainstreamEatery(a)));
   const posts = (
     await d.query(
       `${POST_VIEW_SQL} where p.status = 'published' and not p.archived and ${VISIBLE_AUTHOR} and a.lat is not null and ${citySql(city, "a.id")} order by p.created_at desc limit 300`,

@@ -361,6 +361,22 @@ create table if not exists life_board_members (
 );
 create index if not exists life_board_members_user_idx on life_board_members(user_id);
 alter table life_board_members enable row level security;
+-- plan pieces on a board: flow charts, bookings, links, lists, budgets, goals, notes (030)
+create table if not exists board_blocks (
+  id text primary key,
+  user_id text not null references users(id) on delete cascade,
+  board_id text references life_boards(id) on delete set null,
+  section text not null default '',
+  kind text not null check (kind in ('flow','booking','link','list','budget','tracker','note','board')),
+  data jsonb not null default '{}',
+  position double precision not null default 0,
+  shared boolean not null default false,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists board_blocks_user_idx on board_blocks(user_id, board_id);
+create index if not exists board_blocks_board_idx on board_blocks(board_id) where shared;
+alter table board_blocks enable row level security;
 -- your own photos and videos on Journey entries (private to the user)
 create table if not exists journey_photos (
   id text primary key,
@@ -851,6 +867,213 @@ create table if not exists contact_requests (
 );
 alter table rate_limits enable row level security;
 alter table contact_requests enable row level security;
+
+-- proof for business claims, and official accounts (supabase/029)
+alter table listing_claims
+  add column if not exists site_code text,
+  add column if not exists phone_code text,
+  add column if not exists site_verified_at timestamptz,
+  add column if not exists site_method text,
+  add column if not exists email_verified_at timestamptz,
+  add column if not exists email_code_hash text,
+  add column if not exists email_code_expires_at timestamptz,
+  add column if not exists email_code_tries int not null default 0,
+  add column if not exists phone_verified_at timestamptz,
+  add column if not exists review_note text not null default '';
+update listing_claims set
+    site_code = 'lively-verify-' || substr(md5(gen_random_uuid()::text), 1, 12),
+    phone_code = lpad(floor(random() * 1000000)::int::text, 6, '0')
+  where status = 'pending' and site_code is null;
+alter table listing_claims drop constraint if exists listing_claims_status_check;
+alter table listing_claims add constraint listing_claims_status_check check (status in ('pending','approved','rejected','revoked'));
+create index if not exists listing_claims_activity_idx on listing_claims(activity_id) where status = 'approved';
+create index if not exists listing_claims_user_idx on listing_claims(user_id);
+
+-- profile banner, pinned posts, grid order and highlights (supabase/028)
+alter table users add column if not exists profile_style jsonb not null default '{}'::jsonb;
+create table if not exists highlights (
+  id text primary key,
+  user_id text not null references users(id) on delete cascade,
+  title text not null,
+  cover jsonb,
+  items jsonb not null default '[]'::jsonb,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists highlights_user_idx on highlights(user_id, created_at);
+alter table highlights enable row level security;
+
+-- moderated comments and real accounts (supabase/027)
+alter table post_comments drop constraint if exists post_comments_status_check;
+alter table post_comments add constraint post_comments_status_check check (status in ('published','hidden','held'));
+alter table post_comments add column if not exists parent_id text references post_comments(id) on delete cascade;
+alter table post_comments add column if not exists hold_reason text not null default '';
+alter table post_comments add column if not exists pinned_at timestamptz;
+create index if not exists post_comments_held_idx on post_comments(created_at) where status = 'held';
+create index if not exists post_comments_parent_idx on post_comments(parent_id);
+create table if not exists comment_likes (
+  comment_id text not null references post_comments(id) on delete cascade,
+  user_id text not null references users(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (comment_id, user_id)
+);
+create table if not exists comment_reports (
+  id text primary key,
+  comment_id text not null,
+  post_id text not null,
+  reporter_id text not null references users(id) on delete cascade,
+  author_id text not null references users(id) on delete cascade,
+  kind text not null default 'other',
+  snapshot text not null,
+  status text not null default 'open',
+  created_at timestamptz not null default now(),
+  unique (comment_id, reporter_id)
+);
+create table if not exists moderation_strikes (
+  id text primary key,
+  user_id text not null references users(id) on delete cascade,
+  place text not null,
+  reason text not null,
+  text text not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists moderation_strikes_user_idx on moderation_strikes(user_id, created_at);
+create table if not exists comment_settings (
+  user_id text primary key references users(id) on delete cascade,
+  hidden_words jsonb not null default '[]',
+  updated_at timestamptz not null default now()
+);
+alter table users add column if not exists comments_paused_until timestamptz;
+alter table posts add column if not exists comments_from text not null default 'everyone';
+alter table posts add column if not exists topic text;
+alter table users add column if not exists review_status text not null default 'ok';
+alter table users alter column review_status set default 'new';
+create index if not exists users_review_idx on users(created_at) where review_status = 'new';
+alter table comment_likes enable row level security;
+alter table comment_reports enable row level security;
+alter table moderation_strikes enable row level security;
+alter table comment_settings enable row level security;
+-- planning a night out: stops, spots to choose from, votes (supabase/031)
+alter table group_plans add column if not exists settled_at timestamptz;   -- the group's choices are locked in
+alter table group_plans add column if not exists area text not null default '';
+
+-- kind 'when' is the vote on which night to go (its options are dates).
+create table if not exists plan_stops (
+  id text primary key,
+  plan_id text not null references group_plans(id) on delete cascade,
+  kind text not null check (kind in ('when','food','activity','drinks','dance','sweet','other')),
+  time_text text not null default '',
+  position int not null default 0,
+  picked_option text,
+  created_at timestamptz not null default now()
+);
+create index if not exists plan_stops_plan_idx on plan_stops(plan_id, position);
+create table if not exists plan_options (
+  id text primary key,
+  stop_id text not null references plan_stops(id) on delete cascade,
+  activity_id text references activities(id) on delete cascade,
+  event_id text references city_events(id) on delete cascade,
+  title text not null,
+  added_by text references users(id) on delete set null,
+  suggested boolean not null default false,
+  position int not null default 0,
+  created_at timestamptz not null default now()
+);
+create index if not exists plan_options_stop_idx on plan_options(stop_id);
+create unique index if not exists plan_options_activity_idx on plan_options(stop_id, activity_id) where activity_id is not null;
+create unique index if not exists plan_options_event_idx on plan_options(stop_id, event_id) where event_id is not null;
+create table if not exists plan_votes (
+  option_id text not null references plan_options(id) on delete cascade,
+  user_id text not null references users(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (option_id, user_id)
+);
+create index if not exists plan_votes_user_idx on plan_votes(user_id);
+
+alter table plan_stops enable row level security;
+alter table plan_options enable row level security;
+alter table plan_votes enable row level security;
+
+-- business page sections: schedule, events, products, featured (supabase/034)
+create table if not exists page_sections (
+  id text primary key,
+  user_id text not null references users(id) on delete cascade,
+  kind text not null check (kind in ('schedule','events','products','featured')),
+  title text not null,
+  position int not null default 0,
+  status text not null default 'published' check (status in ('published','hidden')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists page_sections_user_idx on page_sections(user_id, position);
+create table if not exists page_items (
+  id text primary key,
+  section_id text not null references page_sections(id) on delete cascade,
+  title text not null,
+  detail text not null default '',
+  url text,
+  price_text text not null default '',
+  image_path text,
+  image_url text,
+  item_date date,
+  start_time text,
+  end_time text,
+  venue text not null default '',
+  activity_id text references activities(id) on delete set null,
+  side text check (side in ('home','away')),
+  result text not null default '',
+  position int not null default 0,
+  status text not null default 'published' check (status in ('published','cancelled','hidden')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists page_items_section_idx on page_items(section_id, item_date);
+create index if not exists page_items_date_idx on page_items(item_date);
+create table if not exists page_section_follows (
+  section_id text not null references page_sections(id) on delete cascade,
+  user_id text not null references users(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (section_id, user_id)
+);
+create index if not exists page_section_follows_user_idx on page_section_follows(user_id);
+-- A plan with friends that was made from a game or event.
+alter table group_plans add column if not exists page_item_id text references page_items(id) on delete set null;
+create index if not exists group_plans_page_item_idx on group_plans(page_item_id) where page_item_id is not null;
+
+alter table page_sections enable row level security;
+alter table page_items enable row level security;
+alter table page_section_follows enable row level security;
+
+-- group chats (supabase/032)
+create table if not exists group_chats (
+  id text primary key,
+  title text not null default '',
+  created_by text references users(id) on delete set null,
+  plan_id text unique references group_plans(id) on delete set null,
+  last_message_at timestamptz not null default now(),
+  created_at timestamptz not null default now()
+);
+create table if not exists group_chat_members (
+  chat_id text not null references group_chats(id) on delete cascade,
+  user_id text not null references users(id) on delete cascade,
+  status text not null default 'active' check (status in ('active','invited','declined','left','removed')),
+  added_by text references users(id) on delete set null,
+  muted boolean not null default false,
+  read_at timestamptz,
+  visible_from timestamptz not null default now(),
+  joined_at timestamptz not null default now(),
+  primary key (chat_id, user_id)
+);
+create index if not exists group_chat_members_user_idx on group_chat_members(user_id, status);
+create index if not exists group_chat_members_added_idx on group_chat_members(added_by, joined_at) where status = 'invited';
+alter table messages alter column conversation_id drop not null;
+alter table messages add column if not exists group_id text references group_chats(id) on delete cascade;
+alter table messages add column if not exists event jsonb;
+alter table messages drop constraint if exists messages_one_chat_check;
+alter table messages add constraint messages_one_chat_check check (num_nonnulls(conversation_id, group_id) = 1);
+create index if not exists messages_group_idx on messages(group_id, created_at) where group_id is not null;
+alter table group_chats enable row level security;
+alter table group_chat_members enable row level security;
 -- businesses paying to promote (supabase/026)
 alter table business_deals add column if not exists first_timer boolean not null default false;
 create table if not exists offer_claims (

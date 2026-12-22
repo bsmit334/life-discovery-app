@@ -10,7 +10,7 @@ import { freshDB } from "./helpers";
 import { db } from "@/lib/db";
 import { adminSuspend, adminSuspended, setBlock } from "@/lib/blocks";
 import { adminCloseContact, adminContacts, sendContact } from "@/lib/contact";
-import { getEvent, listEvents } from "@/lib/cityEvents";
+import { adminRemoveEventPhoto, getEvent, listEvents } from "@/lib/cityEvents";
 import { setFlag } from "@/lib/flags";
 import { photoOf } from "@/lib/growth";
 import { adminMessageReports, reportMessage, sendMessage, getThread, unsendMessage } from "@/lib/messages";
@@ -102,6 +102,7 @@ describe("who can see what", () => {
     const d = await db();
     const [act] = await d.query("select id from activities where status = 'published' limit 1");
     await d.query("insert into posts (id, user_id, activity_id, caption, media_url, media_kind) values ('pst_a', $1, $2, 'hi', $3, 'image')", [a.id, act.id, `${a.id}/x.jpg`]);
+    await d.query("update users set review_status = 'ok' where id = $1", [a.id]); // checked once by a curator
     const seen = async (viewer: string) => (await postsForActivity(act.id, viewer, 50)).some((p) => p.id === "pst_a");
     expect(await seen(b.id)).toBe(true);
     expect(await seen("guest")).toBe(false);
@@ -211,6 +212,18 @@ describe("photos and safety notes", () => {
     await setFlag(await adminId(), "hide_website_photos", true);
     expect((await getEvent(x.id, "guest"))?.imageUrl).toBeUndefined();
     expect((await getEvent(y.id, "guest"))?.imageUrl).toBe("https://tickets.test/b.jpg");
+  });
+
+  it("lets an admin take an event photo down for good", async () => {
+    const [x] = await listEvents("guest", { from: "2026-12-20" });
+    const d = await db();
+    await d.query("update city_events set image_url = 'https://venue.test/a.jpg', image_credit = 'venue.test' where id = $1", [x.id]);
+    const a = await person("Amy");
+    await expect(adminRemoveEventPhoto(a.id, x.id)).rejects.toMatchObject({ status: 403 });
+    await adminRemoveEventPhoto(await adminId(), x.id);
+    expect((await getEvent(x.id, "guest"))?.imageUrl).toBeUndefined();
+    const [r] = await d.query("select image_checked_at < now() - interval '30 days' as due from city_events where id = $1", [x.id]);
+    expect(r.due).toBe(false);
   });
 
   it("never puts a business's own photo on a share card", () => {

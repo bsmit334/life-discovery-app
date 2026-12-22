@@ -10,6 +10,7 @@ export const FLAGS = {
   lively_picks: "Lively Picks (free cards Lively chooses, mixed into Home and Explore)",
   first_timer_offers: "First-timer offers (claim codes, billed per claim)",
   business_promote: "Promote page (businesses buy Sponsored spots, Pro and event boosts)",
+  open_reels: "Let new accounts into Reels without a first check",
 } as const;
 export type FlagKey = keyof typeof FLAGS;
 

@@ -45,7 +45,7 @@ export default function Page() {
         <li>You keep ownership of what you post. You give us a free, non-exclusive, worldwide permission to store, resize, show and share it inside Lively and in links and previews people share from Lively, so the features work. That ends when you delete it, except for copies others already shared and routine backups.</li>
         <li>You confirm that you made it or have permission to use it, including any music, and that the people clearly shown in it agreed.</li>
         <li>Follow the <Link href="/guidelines">Community guidelines</Link>. Nothing illegal, hateful, harassing, sexually explicit, defamatory or misleading, and nobody&apos;s private information.</li>
-        <li>Posts, comments, ratings and recommendations are the opinions of the members who wrote them, not ours. We don&apos;t check them before they appear. You&apos;re free to post an honest review, good or bad.</li>
+        <li>Posts, comments, ratings and recommendations are the opinions of the members who wrote them, not ours. An automatic check blocks some abuse, but we don&apos;t read everything before it appears. You&apos;re free to post an honest review, good or bad.</li>
         <li>Say clearly when you were paid or given something for a post. Canadian advertising law applies to you as well.</li>
       </ul>
 
@@ -58,7 +58,7 @@ export default function Page() {
       </ul>
 
       <h2>7. Businesses, clubs and organizers</h2>
-      <p>If you claim a listing or submit an activity, deal or event, you confirm that you&apos;re allowed to represent it, that the details are accurate, that you hold the licences and insurance it needs, that you&apos;ll honour any deal you post, and that you have the rights to the photos and videos you upload. You&apos;re responsible for your own activity and for the people who attend. To correct or remove a listing, <Link href="/contact?about=listing">write to us</Link>.</p>
+      <p>If you claim a listing or submit an activity, deal or event, you confirm that you&apos;re allowed to represent it, that the details are accurate, that you hold the licences and insurance it needs, that you&apos;ll honour any deal you post, and that you have the rights to the photos and videos you upload. You&apos;re responsible for your own activity and for the people who attend. We check claims before an account is shown as a location&apos;s official account, and we may remove that status if it turns out to be wrong. &quot;Official account&quot; means we believe the account belongs to the business. It isn&apos;t a recommendation. To correct or remove a listing, <Link href="/contact?about=listing">write to us</Link>.</p>
       <h3 id="referrals">How Lively earns money: referral links</h3>
       <p>Some links to ticket, tour, travel, course and shopping sites (such as Ticketmaster, GetYourGuide, Viator, Booking.com, Coursera, Udemy and Amazon.ca) are referral links. If you buy or book through one, Lively may earn a small commission from that company. It doesn&apos;t change your price, and it never decides what we recommend. We mark these links where they appear. As an Amazon Associate, Lively earns from qualifying purchases. When we count taps on these links we record only the day, the site and which page the link was on, never who tapped it.</p>
       <p>If we ever show paid placements from businesses, they will always be clearly labelled.</p>
