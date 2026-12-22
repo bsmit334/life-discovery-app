@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import Nav from "@/components/Nav";
 import PostCard from "@/components/PostCard";
@@ -7,6 +8,7 @@ import { GUEST_ID, loginUrl, pageViewer } from "@/lib/session";
 import { getPost, getProfile } from "@/lib/social";
 import { getEarningIds, hasPublicPage, recordPageVisit, recordPostView } from "@/lib/creators";
 import PostSocial from "@/components/PostSocial";
+import { skillsOfPosts } from "@/lib/skillVideos";
 import { myReactions, postTags } from "@/lib/interact";
 import { listComments, type CommentList } from "@/lib/comments";
 
@@ -46,14 +48,16 @@ export default async function Page({ params }: Props) {
   const [tags, comments, reacted] = u
     ? await Promise.all([postTags(post.id, u.id), listComments(post.id, u.id), myReactions(u.id, "post", [post.id])])
     : [[], { available: false, comments: [], canComment: false, mine: false } as CommentList, {} as Record<string, string>];
+  const skills = (await skillsOfPosts([post.id]))[post.id] ?? [];
   const ids = post.author.accountType === "creator" && post.activityId && post.activityTitle ? await getEarningIds(post.author.id) : {};
   return (
     <main className="page">
       <Nav admin={u?.role === "admin"} name={u?.name} guest={!u} />
       <PostCard initial={post} meId={u?.id ?? GUEST_ID} isFollowing={!!author?.isFollowing} guest={!u}
-        extra={post.activityId && post.activityTitle
-          ? <CreatorBookLinks username={post.author.username} postId={post.id} activityId={post.activityId} activityTitle={post.activityTitle} ids={ids} />
-          : null}>
+        extra={<>
+          {skills.length > 0 && <div className="skill-list">{skills.map((s) => <Link key={s.id} prefetch={false} className="chip" href={`/skills/${s.id}`}>{s.name} ›</Link>)}</div>}
+          {post.activityId && post.activityTitle && <CreatorBookLinks username={post.author.username} postId={post.id} activityId={post.activityId} activityTitle={post.activityTitle} ids={ids} />}
+        </>}>
         {u && <PostSocial postId={post.id} mine={post.userId === u.id} meId={u.id} tags={tags} comments={comments} myReaction={reacted[post.id]} />}
       </PostCard>
     </main>

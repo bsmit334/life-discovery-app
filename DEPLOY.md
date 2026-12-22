@@ -153,3 +153,6 @@ says it isn't switched on yet.
 ## Sections and schedules on business pages
 Run `supabase/034_business_pages.sql` once. Until it runs, business pages look as before and adding a section says it isn't
 switched on yet.
+
+## Videos for each skill
+Run `supabase/040_post_skills.sql` once. Until it runs, videos post as before, the skill picker stays hidden, and skill pages only link to lessons elsewhere.

@@ -415,6 +415,17 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 - **We don't know what a bar is showing or when a cinema has shows**, so those plans say to call ahead or check showtimes.
 - **Posters are drawn.** Movie posters and team logos belong to their owners.
 
+## 38. Videos for each skill (Dec 22, 2026, Brenden's request)
+- **A video can be tagged with up to 5 skills** ("Gym, then Bench press", "Music, then Guitar") and what it does: teaches it, teaches a
+  song (music only), or shows someone doing it. Lessons come first everywhere, then the best liked.
+- **One list, lib/skills.ts.** Gym skills are the exercise guide's own moves, so a video lands beside the written how-to and in every program
+  that uses the move. The rest map to ideas, classes and side hustle guides that already exist, and those pages show the videos too.
+- **Nothing is faked.** A skill with no videos says so and links to a YouTube search until a member shares one.
+- **Same rules as Reels** for who appears: new accounts wait for a curator, and visitors only see creators and businesses.
+- **Unsafe how-tos:** a report reason of their own. Two different people using it takes the video off every skill page until a curator
+  decides. The curator can leave the post up and only take it off the skill pages.
+- Photos can't be tagged with a skill. Tags are in post_skills (supabase/040); until that runs, tagging is hidden.
+
 ## 39. Your own recipes and fitness plans, and a food diary (Dec 22, 2026, Brenden's request)
 - **Recipes and plans you write are private until you share one** (own_guides). Shared ones are word-checked, reportable, can be hidden by a
   curator, and follow blocks and the real-account rule. Starting from one of Lively's makes a copy that's yours.

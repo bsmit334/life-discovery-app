@@ -22,8 +22,8 @@ type FriendItem = Exclude<ReelItem, { kind: "post" }>;
 const TAB_HREF: Record<ReelsTab, string> = { reels: "/reels", friends: "/reels?tab=friends" };
 
 /** Full-screen vertical feed: swipe/scroll one card at a time; videos autoplay muted. It ends: no endless scroll. */
-export default function Reels({ items: first, tab, filters, city, friends, boardCount, meId }: {
-  items: ReelItem[]; tab: ReelsTab; filters: ReelFilters; city: string; friends: number; boardCount: number; meId: string;
+export default function Reels({ items: first, tab, filters, city, friends, boardCount, meId, skill }: {
+  items: ReelItem[]; tab: ReelsTab; filters: ReelFilters; city: string; friends: number; boardCount: number; meId: string; /** Watching one skill's videos. */ skill?: { id: string; name: string };
 }) {
   const router = useRouter();
   const [items, setItems] = useState(first);
@@ -35,7 +35,7 @@ export default function Reels({ items: first, tab, filters, city, friends, board
   const [planning, setPlanning] = useState<ReelItem | null>(null);
   const [choosing, setChoosing] = useState(false);
   const [loading, startLoading] = useTransition();
-  const on = filterLabels(filters, tab, city);
+  const on = skill ? [] : filterLabels(filters, tab, city);
   const root = useRef<HTMLDivElement>(null);
   const seenFeatured = useRef(new Set<string>());
   // Featured (paid) reels: count one impression per visit, for the business's totals.
@@ -174,6 +174,12 @@ export default function Reels({ items: first, tab, filters, city, friends, board
             <Icon name="filter" size={26} />{on.length > 0 && <span className="reels-count">{on.length}</span>}
           </button>
         </div>
+        {skill && (
+          <div className="reels-on">
+            <Link href={`/skills/${skill.id}`} className="ellipsis">{skill.name} videos</Link>
+            <Link href="/reels" replace aria-label="Back to all Reels"><Icon name="x" size={14} /></Link>
+          </div>
+        )}
         {on.length > 0 && (
           <div className="reels-on">
             <button className="ellipsis" onClick={() => setChoosing(true)}>{on.join(" · ")}</button>
@@ -226,6 +232,7 @@ export default function Reels({ items: first, tab, filters, city, friends, board
                     </div>
                     {it.post.featured ? <span className="paid-tag">{it.post.featured.label}</span> : it.post.sponsored && <span className="paid-tag">Paid partnership</span>}
                     <Caption text={it.post.caption} />
+                    {it.skills.length > 0 && <div className="reel-skills">{it.skills.map((s) => <Link key={s.id} prefetch={false} href={`/skills/${s.id}`}>{s.name}</Link>)}</div>}
                   </>
                 ) : (
                   <div className="row" style={{ flexWrap: "nowrap", gap: 10 }}>
@@ -253,7 +260,7 @@ export default function Reels({ items: first, tab, filters, city, friends, board
           </section>
         ))}
         <section className="reel" data-i={items.length} aria-label="End of the feed">
-          <div className="reel-frame reel-end"><EndCard tab={tab} empty={items.length === 0} filtered={on.length > 0} friends={friends} onClear={clear} onFilter={() => setChoosing(true)} /></div>
+          <div className="reel-frame reel-end"><EndCard skill={skill} tab={tab} empty={items.length === 0} filtered={on.length > 0} friends={friends} onClear={clear} onFilter={() => setChoosing(true)} /></div>
         </section>
       </div>
       {choosing && <ReelFilterSheet value={filters} tab={tab} city={city} boardCount={boardCount} busy={loading} onApply={apply} onClose={() => setChoosing(false)} />}
@@ -309,7 +316,15 @@ function PickMedia({ it, near }: { it: FriendItem; near: boolean }) {
   );
 }
 
-function EndCard({ tab, empty, filtered, friends, onClear, onFilter }: { tab: ReelsTab; empty: boolean; filtered: boolean; friends: number; onClear: () => void; onFilter: () => void }) {
+function EndCard({ skill, tab, empty, filtered, friends, onClear, onFilter }: { skill?: { id: string; name: string }; tab: ReelsTab; empty: boolean; filtered: boolean; friends: number; onClear: () => void; onFilter: () => void }) {
+  if (skill) return (
+    <div>
+      <h2>{empty ? `No ${skill.name.toLowerCase()} videos yet` : "That's all of them so far"}</h2>
+      <p>{empty ? "Be the first to share one." : "Now go try it. Filmed yours? Share it so the next person can learn from it."}</p>
+      <Link className="btn end-go" href={`/skills/${skill.id}`}>Back to {skill.name}</Link>
+      <Link className="btn end-alt" href={`/new?skill=${skill.id}`}>Share a video</Link>
+    </div>
+  );
   if (filtered && (tab === "reels" || friends > 0)) return (
     <div>
       <h2>{empty ? "Nothing matches yet" : "That's everything that matches"}</h2>

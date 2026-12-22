@@ -13,6 +13,9 @@ import ReferralLinks from "@/components/ReferralLinks";
 import { HUSTLE_LIFE } from "@/lib/hustles/life";
 import StarterKit from "@/components/StarterKit";
 import NearbyPlaces from "@/components/NearbyPlaces";
+import SkillVideos from "@/components/skills/SkillVideos";
+import { skillForActivity } from "@/lib/skills";
+import { videosForSkill } from "@/lib/skillVideos";
 import { placesFor } from "@/lib/related";
 import { allPublished } from "@/lib/services";
 
@@ -20,7 +23,7 @@ export const dynamic = "force-dynamic";
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   // Anyone can browse; saving or planning asks a signed-out visitor to sign up.
-  const { user: u } = await pageViewer();
+  const { user: u, id: viewer } = await pageViewer();
   const { id } = await params;
   const h = hustleById(id);
   const life = h ? HUSTLE_LIFE[h.id] : undefined;
@@ -33,6 +36,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const photo = unsplash(h.photo, 1400, 0.36);
   const all = await allPublished(city.id);
   const listing = all.find((a) => a.id === activityId(h));
+  const skill = skillForActivity(activityId(h));
+  const learn = skill ? await videosForSkill(skill, viewer, 36) : { on: false, videos: [] };
   const places = listing ? placesFor(listing, all, 8, city.name) : null;
 
   return (
@@ -88,6 +93,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         </section>
 
         <HustlePlan planId={planId(h)} activityId={activityId(h)} phases={hustleRoadmap(h)} />
+
+        {skill && <SkillVideos skill={skill} {...learn} guest={!u} id="learn" />}
 
         <section className="cblock">
           <h2>Resources</h2>

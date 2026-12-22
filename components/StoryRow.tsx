@@ -12,6 +12,7 @@ export const SECTIONS = [
   { href: "/style", label: "Style", photo: "1520006403909-838d6b92c22e" },
   { href: "/careers", label: "Careers", photo: "1505373877841-8d25f7d46678" },
   { href: "/hustles", label: "Side hustles", photo: "1552346154-21d32810aba3" },
+  { href: "/skills", label: "Skills", photo: "1510915361894-db8b60106cb1" },
   { href: "/guide", label: "Guide", photo: "1501761095094-94d36f57edbb" },
 ] as const;
 
