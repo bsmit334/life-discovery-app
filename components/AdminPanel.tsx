@@ -6,7 +6,7 @@ import { CATEGORY_LABELS, type Activity, type Report } from "@/lib/types";
 type UserReport = { id: string; kind: string; reason: string; username: string; name: string; reporter: string };
 type PostReport = { id: string; reason: string; kind?: string; postId: string; mediaUrl: string; mediaKind: string; caption: string; status: string; username: string };
 
-export default function AdminPanel({ initial }: { initial: { pending: Activity[]; activities: Activity[]; reports: Report[]; stats: Record<string, number>; postReports: PostReport[]; userReports?: UserReport[]; suspended?: { username: string; name: string }[] } }) {
+export default function AdminPanel({ initial }: { initial: { pending: Activity[]; activities: Activity[]; total: number; titles: Record<string, string>; reports: Report[]; stats: Record<string, number>; postReports: PostReport[]; userReports?: UserReport[]; suspended?: { username: string; name: string }[] } }) {
   const [data, setData] = useState(initial);
   const [q, setQ] = useState("");
 
@@ -39,9 +39,13 @@ export default function AdminPanel({ initial }: { initial: { pending: Activity[]
       suspended: on ? [{ username, name }, ...(d.suspended ?? [])] : (d.suspended ?? []).filter((x) => x.username !== username),
     }));
   }
-  const title = (id: string) => data.activities.find((a) => a.id === id)?.title ?? id;
+  async function search(e: React.FormEvent) {
+    e.preventDefault();
+    const activities = await call<Activity[]>(`/api/admin/activity?q=${encodeURIComponent(q)}`, undefined, "GET");
+    setData((d) => ({ ...d, activities }));
+  }
+  const title = (id: string) => data.titles[id] ?? id;
   const s = data.stats;
-  const list = data.activities.filter((a) => !q || (a.title + a.tags.join(" ") + a.category).toLowerCase().includes(q.toLowerCase()));
 
   return (
     <div className="stack">
@@ -130,11 +134,12 @@ export default function AdminPanel({ initial }: { initial: { pending: Activity[]
       </div>
 
       <div className="panel">
-        <div className="row between"><h2>All content ({data.activities.length})</h2><input style={{ maxWidth: 220 }} placeholder="Search…" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+        <div className="row between"><h2>All content ({data.total})</h2><form className="row" style={{ flexWrap: "nowrap" }} onSubmit={search}><input style={{ maxWidth: 220 }} placeholder="Search by title, tag or id" aria-label="Search content" value={q} onChange={(e) => setQ(e.target.value)} /><button className="btn sm">Search</button></form></div>
+        <p className="muted small" style={{ margin: "4px 0 0" }}>Shows up to 50 at a time, newest first.</p>
         <table>
           <thead><tr><th>Title</th><th>Category</th><th>Status</th><th>Tags · quality</th><th></th></tr></thead>
           <tbody>
-            {list.map((a) => (
+            {data.activities.map((a) => (
               <tr key={a.id}>
                 <td><div className="row" style={{ flexWrap: "nowrap" }}>{a.media.url ? <img className="thumb" src={a.media.url} alt="" /> : <span className="thumb" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center" }}>{a.media.emoji}</span>}<span>{a.title}{a.isDemo && <span className="muted small"> (demo)</span>}</span></div></td>
                 <td>{CATEGORY_LABELS[a.category]}</td>

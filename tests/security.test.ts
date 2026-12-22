@@ -17,7 +17,7 @@ import { adminMessageReports, reportMessage, sendMessage, getThread, unsendMessa
 import { getReminderSettings, notify, saveReminderSettings } from "@/lib/notifications";
 import { limit } from "@/lib/rateLimit";
 import { safetyKind } from "@/lib/safetyKind";
-import { deleteMyAccount, login, signup, userFromSession } from "@/lib/services";
+import { adminFindActivities, adminOverview, deleteMyAccount, login, signup, userFromSession } from "@/lib/services";
 import { sameOrigin } from "@/lib/session";
 import { fetchPublic, isPrivateIp, safeUrl } from "@/lib/sitephoto";
 import { postsForActivity, setFollow } from "@/lib/social";
@@ -180,6 +180,22 @@ describe("reminder emails", () => {
     expect((await unsubscribeRoute(new Request(forged, { method: "POST" }))).status).toBe(400);
     expect((await unsubscribeRoute(new Request(url, { method: "POST" }))).status).toBe(200);
     expect((await getReminderSettings(a.id)).email).toBe(false);
+  });
+});
+
+describe("admin content list", () => {
+  beforeEach(freshDB);
+
+  it("sends a short list and searches the rest, for admins only", async () => {
+    const admin = await adminId();
+    const o = await adminOverview(admin);
+    expect(o.activities).toHaveLength(50);
+    expect(o.total).toBeGreaterThan(1000);
+    const found = await adminFindActivities(admin, "aeolian");
+    expect(found.some((a) => a.id === "ldn_aeolian")).toBe(true);
+    expect(await adminFindActivities(admin, "100%_nothing")).toHaveLength(0);
+    const a = await person("Amy");
+    await expect(adminFindActivities(a.id, "")).rejects.toMatchObject({ status: 403 });
   });
 });
 

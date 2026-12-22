@@ -530,14 +530,25 @@ export async function mySubmissions(userId: string): Promise<Activity[]> {
 
 // ---------- admin curation ----------
 
+/** Admin content list: the newest listings, or a search. There are ~10,000, so never send them all. */
+export async function adminFindActivities(adminId: string, q: string): Promise<Activity[]> {
+  const d = await db();
+  await requireAdmin(d, adminId);
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean).slice(0, 6).map((w) => `%${w.replace(/[\\%_]/g, "\\$&")}%`);
+  const where = words.map((_, i) => `lower(id || ' ' || title || ' ' || category || ' ' || tags::text) like $${i + 1}`).join(" and ") || "true";
+  return (await d.query(`select * from activities where ${where} order by created_at desc, id limit 50`, words)).map(toActivity);
+}
+
 export async function adminOverview(adminId: string) {
   const d = await db();
   await requireAdmin(d, adminId);
-  const activities = (await d.query("select * from activities order by created_at desc")).map(toActivity);
+  const reports = await d.query("select r.*, a.title from reports r left join activities a on a.id = r.activity_id where r.status = 'open' order by r.created_at desc");
   return {
-    pending: activities.filter((a) => a.status === "pending"),
-    activities,
-    reports: (await d.query("select * from reports where status = 'open' order by created_at desc")).map(toReport),
+    pending: (await d.query("select * from activities where status = 'pending' order by created_at desc")).map(toActivity),
+    activities: await adminFindActivities(adminId, ""),
+    total: (await d.query("select count(*)::int as n from activities"))[0].n as number,
+    reports: reports.map(toReport),
+    titles: Object.fromEntries(reports.map((r) => [r.activity_id, r.title ?? r.activity_id])) as Record<string, string>,
     stats: await metrics(d),
   };
 }

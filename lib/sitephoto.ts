@@ -25,7 +25,7 @@ export const siteLabel = (url: string) => {
 // City, government and social sites share one generic preview across many places, so skip them.
 const GENERIC_HOSTS = /(^|\.)(london\.ca|ontario\.ca|canada\.ca|gc\.ca|facebook\.com|instagram\.com|linktr\.ee|google\.com)$/i;
 // Only one place per website: chains and city pages would show the same photo everywhere.
-const UNIQUE_SITE = "(select count(*) from activities b where b.website = a.website) = 1";
+const UNIQUE_SITE = "a.website in (select b.website from activities b group by b.website having count(*) = 1)";
 
 /** Only fetch ordinary public https/http sites, never local or raw-IP addresses. */
 export function safeUrl(raw: string): URL | null {

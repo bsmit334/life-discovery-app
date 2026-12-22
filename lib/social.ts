@@ -20,6 +20,7 @@ const HIDE_BLOCKED = `not exists (select 1 from user_blocks bk where (bk.blocker
 
 // What this viewer may see on shared pages: nothing from blocked accounts, and signed-out visitors
 // only see posts from public accounts (creators, businesses and our own demo accounts).
+// (Suspended accounts are read through to_jsonb so these queries also work before supabase/025 adds the column.)
 const VISIBLE_AUTHOR = `${HIDE_BLOCKED} and ($1 <> 'guest' or u.is_demo or u.account_type in ('creator','business'))`;
 
 // ---------- usernames ----------
@@ -123,7 +124,7 @@ export async function searchAccounts(q: string, viewerId: string, limit = 20): P
     `select u.*, (select count(*)::int from follows where followee_id = u.id) as followers,
             exists(select 1 from follows where follower_id = $2 and followee_id = u.id) as is_following
        from users u
-      where u.username is not null and u.role = 'user' and u.suspended_at is null
+      where u.username is not null and u.role = 'user' and to_jsonb(u)->>'suspended_at' is null
         and not exists (select 1 from user_blocks bk where bk.blocker_id = u.id and bk.blocked_id = $2)
         and (u.username ilike $1 or u.name ilike $1 or u.bio ilike $1)
       order by (u.username ilike $3) desc, followers desc, u.username
@@ -153,7 +154,7 @@ export async function listFollows(username: string, type: "followers" | "followi
   if (!row || row.suspended_at || (row.id !== viewerId && (await blockState(viewerId, row.id)).byThem)) throw new AppError(404, "Account not found.");
   const [them, me] = type === "followers" ? ["follower_id", "followee_id"] : ["followee_id", "follower_id"];
   return (await d.query(
-    `select u.* from follows f join users u on u.id = f.${them} where f.${me} = $1 and u.suspended_at is null
+    `select u.* from follows f join users u on u.id = f.${them} where f.${me} = $1 and to_jsonb(u)->>'suspended_at' is null
         and not exists (select 1 from user_blocks bk where bk.blocker_id = u.id and bk.blocked_id = $2) order by f.created_at desc limit 200`,
     [row.id, viewerId],
   )).map(toProfile);
