@@ -90,6 +90,15 @@ export function VisionLayout({ pieces, photos, onOpen, onCard, badge, title, yea
     }
     const i = p.item;
     const [c, r] = i.section ? ([3, 4] as const) : VISION_SPANS[n++ % VISION_SPANS.length];
+    if (i.piece) {
+      const [pc, pr] = i.piece.of.kind === "flow" ? [4, 5] : [2, 2];
+      cells.push(
+        <button key={p.id} className="vb-cell vb-plan" data-piece={i.id} style={{ gridColumn: `span ${pc}`, gridRow: `span ${pr}` }} onClick={() => onOpen(i)} aria-label={`Open ${i.title}`}>
+          <TileMedia i={i} photos={photos} />
+        </button>,
+      );
+      return;
+    }
     // Your own ideas with no photo become a word card, so the collage stays photos and words.
     if (!photoOf(i, photos) && i.cover?.kind !== "video") {
       cells.push(
@@ -134,6 +143,14 @@ export function ScrapbookLayout({ pieces, photos, onOpen, onCard, badge }: Commo
           );
         }
         const i = p.item;
+        if (i.piece) {
+          return (
+            <button key={p.id} className={`sb-pol sb-plan ${i.piece.of.kind === "flow" ? "big" : ""}`} data-piece={i.id} style={{ "--tilt": `${tilt(p.id) * 0.5}deg` } as CSSProperties} onClick={() => onOpen(i)} aria-label={`Open ${i.title}`}>
+              <span className="sb-tape" />
+              <span className="sb-photo"><TileMedia i={i} photos={photos} /></span>
+            </button>
+          );
+        }
         return (
           <button key={p.id} className="sb-pol" style={rot} onClick={() => onOpen(i)} aria-label={i.title}>
             <span className="sb-tape" />
@@ -152,7 +169,7 @@ export interface CoverSection { key: string; label: string; count: number; item?
 export function CoverLayout({ pieces, photos, onOpen, onCard, badge, title, tagline, year, coverUrl, planned, sections, onSection, sectionLabel }: Common & {
   title: string; tagline: string; year: string; coverUrl: string | null; planned: number; sections: CoverSection[]; onSection: (key: string) => void; sectionLabel: (key: string) => string;
 }) {
-  const items = pieces.filter((p): p is Extract<Piece, { kind: "item" }> => p.kind === "item").map((p) => p.item);
+  const items = pieces.filter((p): p is Extract<Piece, { kind: "item" }> => p.kind === "item" && !p.item.piece).map((p) => p.item);
   const lead = coverUrl ?? (items[0] ? photoOf(items[0], photos, true) : null);
   const lines = items.slice(0, 2);
   return (
@@ -191,6 +208,10 @@ export function CoverLayout({ pieces, photos, onOpen, onCard, badge, title, tagl
         {pieces.map((p) =>
           p.kind === "card" ? (
             <button key={p.id} className="mc-pull" onClick={() => onCard(p.card)} aria-label={p.card.text || "Your photo"}><CardFace card={p.card} /></button>
+          ) : p.item.piece ? (
+            <button key={p.id} className={`mc-story mc-plan ${p.item.piece.of.kind === "flow" ? "big" : ""}`} data-piece={p.id} onClick={() => onOpen(p.item)} aria-label={`Open ${p.item.title}`}>
+              <span className="mc-story-photo"><TileMedia i={p.item} photos={photos} /></span>
+            </button>
           ) : (
             <button key={p.id} className="mc-story" onClick={() => onOpen(p.item)}>
               <span className="mc-story-photo"><TileMedia i={p.item} photos={photos} />{badge(p.item)}</span>

@@ -213,3 +213,54 @@ export function templateFor(section: string | null): FlowTemplateId {
   if (/travel|trip/.test(k)) return "travel";
   return "goal";
 }
+
+/** One step on the small picture of a flow chart (left and top edge, in picture units). */
+export interface FlowBox { node: FlowNode; x: number; y: number }
+export const FLOW_BOX = { w: 116, h: 48, gapX: 10, gapY: 26, goal: 84, most: 14 };
+/**
+ * Lays a flow chart out as a small picture: the goal across the top, each step under the one it
+ * follows. A plan with no branches snakes down in two columns, so it isn't one thin, unreadable strip.
+ * Long plans show the first steps, and how many more there are.
+ */
+export function drawFlow(f: Flow): { w: number; h: number; boxes: FlowBox[]; lines: [number, number, number, number][]; more: number } {
+  const { w: bw, h: bh, gapX, gapY, goal, most } = FLOW_BOX;
+  // Level by level, so a step is never shown without the one before it.
+  const shown: FlowNode[] = [];
+  for (let level = childrenOf(f, null); level.length && shown.length < most; level = level.flatMap((n) => childrenOf(f, n.id))) shown.push(...level.slice(0, most - shown.length));
+  const ids = new Set(shown.map((n) => n.id));
+  const kids = (id: string | null) => childrenOf(f, id).filter((n) => ids.has(n.id));
+  const boxes: FlowBox[] = [];
+  const lines: [number, number, number, number][] = [];
+  const top = (row: number) => goal + gapY + row * (bh + gapY);
+  let cols = 0;
+  if (shown.length > 3 && kids(null).length === 1 && shown.every((n) => kids(n.id).length < 2)) {
+    cols = 2;
+    shown.forEach((node, k) => {
+      const row = Math.floor(k / 2), right = (k % 2 === 1) !== (row % 2 === 1);
+      boxes.push({ node, x: right ? bw + gapX : 0, y: top(row) });
+    });
+  } else {
+    const place = (n: FlowNode, depth: number): number => {
+      const under = kids(n.id).map((k) => place(k, depth + 1));
+      const x = under.length ? (under[0] + under[under.length - 1]) / 2 : cols++ * (bw + gapX);
+      boxes.push({ node: n, x, y: top(depth) });
+      return x;
+    };
+    kids(null).forEach((n) => place(n, 0));
+  }
+  const w = Math.max(2, cols) * (bw + gapX) - gapX;
+  if (cols === 1) for (const b of boxes) b.x += (w - bw) / 2;
+  const by = new Map(boxes.map((b) => [b.node.id, b]));
+  const elbow = (x1: number, y1: number, x2: number, y2: number) => {
+    const mid = y1 + gapY / 2;
+    lines.push([x1, y1, x1, mid], [x1, mid, x2, mid], [x2, mid, x2, y2]);
+  };
+  const first = kids(null).length;
+  for (const b of boxes) {
+    const x = b.x + bw / 2, p = b.node.parent ? by.get(b.node.parent)! : null;
+    if (!p) elbow(first > 1 ? w / 2 : x, goal, x, b.y);
+    else if (p.y === b.y) lines.push([p.x + bw / 2, b.y + bh / 2, x, b.y + bh / 2]);
+    else elbow(p.x + bw / 2, p.y + bh, x, b.y);
+  }
+  return { w, h: boxes.length ? Math.max(...boxes.map((b) => b.y)) + bh : goal, boxes, lines, more: f.nodes.length - shown.length };
+}

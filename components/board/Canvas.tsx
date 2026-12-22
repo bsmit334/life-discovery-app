@@ -6,7 +6,7 @@ import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, u
 import Icon from "../Icon";
 import { MAX_ZOOM, fitAll, keepInside, layBoard, minZoom, onPiece, openView, steppedBack, zoomAt, type Laid, type Room, type Size, type View } from "@/lib/canvas";
 
-export interface CanvasHandle { scale: () => number; stepOut: () => boolean; flyTo: (el: Element, then: () => void) => void }
+export interface CanvasHandle { scale: () => number; stepOut: () => boolean; flyTo: (el: Element, then: () => void) => void; show: (el: Element) => void }
 
 /** How you got here: into a section through its photo, or back out of one. */
 export type Arrival = { way: "in"; photo: string | null } | { way: "out"; from: string };
@@ -101,6 +101,15 @@ export default function Canvas({ children, layout, squares, blocks, pieces, name
   useImperativeHandle(handle, () => ({
     scale: () => view.current.s,
     stepOut,
+    // Bring something into the middle, big enough to read.
+    show: (el) => {
+      touched.current = true;
+      const p = port.current!.getBoundingClientRect(), r = el.getBoundingClientRect(), v = view.current, g = room();
+      const w = p.width - g.left - g.right, h = p.height - g.top - g.bottom;
+      const s = Math.min(1.5, Math.max(least(), v.s * Math.min((w * 0.94) / r.width, (h * 0.94) / r.height))), k = s / v.s;
+      const cx = r.left - p.left + r.width / 2, cy = r.top - p.top + r.height / 2;
+      glide(inside({ s, x: g.left + w / 2 - (cx - v.x) * k, y: g.top + h / 2 - (cy - v.y) * k }), 420);
+    },
     flyTo: (el, then) => {
       // Zoomed right in, coming back to the same spot would only show this photo again.
       kept.current = view.current.s > 1.7 ? openView(board(), screen(), room()) : view.current;
