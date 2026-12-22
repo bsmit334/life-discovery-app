@@ -1,0 +1,215 @@
+// Flow charts on the Life Board: a goal at the top, then the steps that get you there. Steps can run
+// one after another or branch side by side. Pure code, shared by the server (cleaning) and the browser.
+import { sectionKey } from "./boardTheme";
+
+export interface FlowTask { id: string; text: string; done: boolean }
+export interface FlowNode {
+  id: string;
+  /** The step this one comes after. Null means it comes straight after the goal. */
+  parent: string | null;
+  title: string;
+  note: string;
+  done: boolean;
+  /** YYYY-MM-DD, or null. */
+  due: string | null;
+  link: string | null;
+  /** Small to-dos inside the step. */
+  tasks: FlowTask[];
+}
+export interface Flow {
+  goal: string;
+  why: string;
+  targetDate: string | null;
+  /** Saves from your board shown under the goal as inspiration. */
+  saves: string[];
+  /** The page this plan came from (a career, side hustle or program on Lively), or null. */
+  href: string | null;
+  nodes: FlowNode[];
+}
+export const MAX_FLOW_NODES = 80;
+export const MAX_FLOW_TASKS = 30;
+
+const ID = /^[A-Za-z0-9_-]{1,64}$/;
+export const flowId = () => `n${Math.random().toString(36).slice(2, 9)}`;
+export const line = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
+export const text = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\r/g, "").trim().slice(0, max) : "");
+export function day(v: unknown): string | null {
+  if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return null;
+  const d = new Date(`${v}T12:00:00Z`);
+  return Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== v ? null : v;
+}
+/** A web link. "docs.google.com/..." gets https:// added; anything that isn't a web page is dropped. */
+export function webLink(v: unknown): string | null {
+  if (typeof v !== "string") return null;
+  let s = v.trim();
+  if (!s || s.length > 2000) return null;
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(s) && /^[^\s/]+\.[^\s/]{2,}/.test(s)) s = `https://${s}`;
+  try {
+    const u = new URL(s);
+    return (u.protocol === "https:" || u.protocol === "http:") && !u.username && !u.password && u.hostname.includes(".") ? u.toString() : null;
+  } catch {
+    return null;
+  }
+}
+const appPath = (v: unknown) => (typeof v === "string" && v.length < 300 && /^\/[A-Za-z0-9]/.test(v) ? v : null);
+const obj = (v: unknown) => (v && typeof v === "object" && !Array.isArray(v) ? v : {}) as Record<string, unknown>;
+const list = (v: unknown) => (Array.isArray(v) ? v : []);
+
+export function cleanFlow(input: unknown): Flow {
+  const i = obj(input);
+  const nodes: FlowNode[] = [];
+  const seen = new Set<string>();
+  for (const raw of list(i.nodes)) {
+    if (nodes.length >= MAX_FLOW_NODES) break;
+    const x = obj(raw);
+    const id = typeof x.id === "string" && ID.test(x.id) ? x.id : "";
+    const title = line(x.title, 120);
+    if (!id || !title || seen.has(id)) continue;
+    seen.add(id);
+    const taskIds = new Set<string>();
+    const tasks: FlowTask[] = [];
+    for (const t of list(x.tasks).map(obj)) {
+      const words = line(t.text, 160);
+      const tid = typeof t.id === "string" && ID.test(t.id) ? t.id : "";
+      if (!words || !tid || taskIds.has(tid) || tasks.length >= MAX_FLOW_TASKS) continue;
+      taskIds.add(tid);
+      tasks.push({ id: tid, text: words, done: t.done === true });
+    }
+    nodes.push({ id, parent: typeof x.parent === "string" ? x.parent : null, title, note: text(x.note, 1000), done: x.done === true, due: day(x.due), link: appPath(x.link) ?? webLink(x.link), tasks });
+  }
+  // Every step must hang off the goal in the end: a missing parent or a loop goes back to the goal.
+  const by = new Map(nodes.map((n) => [n.id, n]));
+  for (const n of nodes) if (n.parent && !by.has(n.parent)) n.parent = null;
+  for (const n of nodes) {
+    const chain = new Set([n.id]);
+    for (let p = n.parent; p; p = by.get(p)!.parent) {
+      if (chain.has(p)) { n.parent = null; break; }
+      chain.add(p);
+    }
+  }
+  return {
+    goal: line(i.goal, 120) || "My goal",
+    why: text(i.why, 400),
+    targetDate: day(i.targetDate),
+    saves: [...new Set(list(i.saves).filter((x): x is string => typeof x === "string" && ID.test(x)))].slice(0, 12),
+    href: appPath(i.href),
+    nodes,
+  };
+}
+
+export const childrenOf = (f: Flow, id: string | null) => f.nodes.filter((n) => n.parent === id);
+/** Done, to-do and the next step to take: the first one that isn't done and whose earlier step is. */
+export function flowProgress(f: Flow) {
+  const by = new Map(f.nodes.map((n) => [n.id, n]));
+  const done = f.nodes.filter((n) => n.done).length;
+  const total = f.nodes.length;
+  const next = f.nodes.find((n) => !n.done && (!n.parent || by.get(n.parent)?.done)) ?? f.nodes.find((n) => !n.done);
+  return { done, total, pct: total ? Math.round((done / total) * 100) : 0, next };
+}
+
+/** Add a step. after: it follows this step. between: the steps that followed now follow the new one. */
+export function addNode(f: Flow, after: string | null, title: string, between = false): { flow: Flow; id: string } {
+  const id = flowId();
+  const n: FlowNode = { id, parent: after, title, note: "", done: false, due: null, link: null, tasks: [] };
+  const nodes = between ? f.nodes.map((x) => (x.parent === after ? { ...x, parent: id } : x)) : f.nodes;
+  return { flow: { ...f, nodes: [...nodes, n] }, id };
+}
+/** Take a step out. What came after it joins the step before. */
+export function removeNode(f: Flow, id: string): Flow {
+  const up = f.nodes.find((n) => n.id === id)?.parent ?? null;
+  return { ...f, nodes: f.nodes.filter((n) => n.id !== id).map((n) => (n.parent === id ? { ...n, parent: up } : n)) };
+}
+/** Swap a step with the branch beside it. */
+export function shiftNode(f: Flow, id: string, by: -1 | 1): Flow {
+  const me = f.nodes.find((n) => n.id === id);
+  if (!me) return f;
+  const row = childrenOf(f, me.parent);
+  const other = row[row.indexOf(me) + by];
+  if (!other) return f;
+  return { ...f, nodes: f.nodes.map((n) => (n.id === me.id ? other : n.id === other.id ? me : n)) };
+}
+/** Everything that comes after a step (it can't be moved after one of these). */
+export function afterNode(f: Flow, id: string): Set<string> {
+  const out = new Set([id]);
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const n of f.nodes) if (n.parent && out.has(n.parent) && !out.has(n.id)) { out.add(n.id); grew = true; }
+  }
+  return out;
+}
+
+/** Turns a step-by-step roadmap (career, side hustle, training program) into a flow chart: one step per phase, its steps inside as to-dos. */
+export function flowFromPhases(p: {
+  goal: string; why?: string; href?: string; targetDate?: string | null;
+  phases: { title: string; blurb?: string; steps: { title: string; done?: boolean }[] }[];
+}): Flow {
+  let parent: string | null = null;
+  const nodes = p.phases.map((ph, i) => {
+    const tasks = ph.steps.slice(0, MAX_FLOW_TASKS).map((s, k) => ({ id: `t${k}`, text: s.title, done: !!s.done }));
+    const n = { id: `p${i}`, parent, title: ph.title, note: ph.blurb ?? "", done: tasks.length > 0 && tasks.every((t) => t.done), due: null, link: null, tasks };
+    parent = n.id;
+    return n;
+  });
+  return cleanFlow({ goal: p.goal, why: p.why, href: p.href, targetDate: p.targetDate, saves: [], nodes });
+}
+
+// ---------- ready-made plans ----------
+type Seed = [title: string, tasks: string[], next?: Seed[]];
+const grow = (seeds: Seed[]): FlowNode[] => {
+  const out: FlowNode[] = [];
+  let k = 0;
+  const walk = (xs: Seed[], parent: string | null) => {
+    for (const [title, tasks, next] of xs) {
+      const id = `s${k++}`;
+      out.push({ id, parent, title, note: "", done: false, due: null, link: null, tasks: tasks.map((t, i) => ({ id: `t${i}`, text: t, done: false })) });
+      if (next) walk(next, id);
+    }
+  };
+  walk(seeds, null);
+  return out;
+};
+const make = (goal: string, why: string, seeds: Seed[]): Flow => ({ goal, why, targetDate: null, saves: [], href: null, nodes: grow(seeds) });
+
+export type FlowTemplateId = "goal" | "career" | "gym" | "hustle" | "travel";
+export const FLOW_TEMPLATES: Record<FlowTemplateId, { label: string; hint: string; flow: Flow }> = {
+  goal: { label: "Any goal", hint: "A first step, two paths, and the finish", flow: make("My goal", "", [
+    ["Get clear on it", ["Write down what done looks like", "Pick a date"], [
+      ["Learn", ["Find one person who has done it", "Save three useful links"]],
+      ["Do", ["Take the smallest first step this week"], [["Finish it", ["Celebrate it"]]]],
+    ]],
+  ]) },
+  career: { label: "Career", hint: "Explore, get qualified, meet people, apply", flow: make("Land the job I want", "", [
+    ["Find out what it's really like", ["Save 5 job postings", "Talk to someone who does it"], [
+      ["Get qualified", ["List the courses or tickets it needs", "Sign up for the first one"]],
+      ["Build proof", ["Do one project I can show", "Update my resume and LinkedIn"], [["Apply and interview", ["Send 5 applications", "Practise out loud"]]]],
+      ["Meet people", ["Go to one event", "Ask for a 15-minute coffee chat"]],
+    ]],
+  ]) },
+  gym: { label: "Gym and fitness", hint: "Start, build the habit, then progress", flow: make("Feel strong", "", [
+    ["Set my starting point", ["Write down where I am today", "Pick my training days"], [
+      ["Train", ["Choose a program", "Finish the first two weeks"], [["Progress", ["Add a little each week", "Check my numbers after a month"]]]],
+      ["Eat and sleep", ["Plan easy meals for the week", "Set a bedtime"]],
+    ]],
+  ]) },
+  hustle: { label: "Side hustle", hint: "Test the idea, get a customer, then grow", flow: make("Earn my first dollar on my own", "", [
+    ["Pick one idea", ["Write who it's for", "Check what others charge"], [
+      ["Test it", ["Ask 5 people if they'd pay", "Make one simple offer"], [["First customer", ["Do the work well", "Ask for a review"], [["Grow", ["Raise the price or get a second customer"]]]]]],
+      ["Set up", ["Open a separate account for the money", "Check the rules and taxes"]],
+    ]],
+  ]) },
+  travel: { label: "Trip", hint: "Decide, book, plan the days, go", flow: make("Take the trip", "", [
+    ["Decide", ["Pick the dates", "Set a budget", "Agree on who's coming"], [
+      ["Get there", ["Check passport and entry rules", "Book flights or train"]],
+      ["Stay", ["Save 3 places", "Book one"]],
+      ["Do", ["Save the things I can't miss", "Book anything that sells out"], [["Pack and go", ["Check in", "Download maps and tickets"]]]],
+    ]],
+  ]) },
+};
+export function templateFor(section: string | null): FlowTemplateId {
+  const k = sectionKey(section ?? "");
+  if (/career|job|work/.test(k)) return "career";
+  if (/movement|gym|fit|sport|run|strong/.test(k)) return "gym";
+  if (/hustle|business|money/.test(k)) return "hustle";
+  if (/travel|trip/.test(k)) return "travel";
+  return "goal";
+}

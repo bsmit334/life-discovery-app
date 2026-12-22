@@ -10,6 +10,9 @@ import ReelsBoard from "./board/ReelsBoard";
 import CardComposer from "./board/CardComposer";
 import { CardFace, CoverLayout, ScrapbookLayout, VisionLayout, type Piece } from "./board/Looks";
 import { CollageLayout } from "./board/Collage";
+import Pieces, { PlansOverview } from "./board/Pieces";
+import { usePieces } from "./board/usePieces";
+import type { Piece as PlanPiece } from "@/lib/boardPieces";
 import PlanIt, { niceDay } from "./board/PlanIt";
 import { boardVars, themeVars } from "./board/vars";
 import { TileMedia, photoOf, themeLabel, openHref, fmtDate, countdown, daysUntil, tilt, type Item } from "./board/media";
@@ -46,8 +49,13 @@ function Stamp({ date, small }: { date: string; small?: boolean }) {
 
 export default function Board({
   initial, name, style: savedStyle, styleSaved, reflections: initialReflections, journeyPhotos = {}, uploads, design, journey, starter, share, initialTab = "board",
-  boards: initialBoards = [], current = null, boardsOn = false, personalVisibility = "private", others: initialOthers = [], me = "",
+  boards: initialBoards = [], current = null, boardsOn = false, personalVisibility = "private", others: initialOthers = [], me = "", pieces: initialPieces = [], piecesOn = false, initialSection = null,
 }: {
+  /** Plan pieces (flow charts, bookings, links...) you can see on this board. Off until their table exists. */
+  pieces?: PlanPiece[];
+  piecesOn?: boolean;
+  /** The section to open first (from a link like /board?s=travel). */
+  initialSection?: string | null;
   /** Your user id (to tell your saves from friends' on a shared board). */
   me?: string;
   /** On a board shared with friends: the saves they put on it. */
@@ -86,7 +94,22 @@ export default function Board({
   const [reflections, setReflections] = useState(initialReflections);
   const [tab, setTab] = useState<Tab>(initialTab);
   const [state, setState] = useState<BoardState | "all">("all");
-  const [collection, setCollection] = useState<string | null>(null);
+  const [collection, openCollection] = useState<string | null>(initialSection);
+  const plan = usePieces(initialPieces, current);
+  // Each section has its own address, so the phone's back button goes back to the board and a section can be linked to.
+  function setCollection(k: string | null) {
+    if (k === collection) return;
+    openCollection(k);
+    const u = new URL(window.location.href);
+    if (k) u.searchParams.set("s", k);
+    else u.searchParams.delete("s");
+    window.history.pushState(null, "", u);
+  }
+  useEffect(() => {
+    const back = () => { openCollection(new URL(window.location.href).searchParams.get("s")); setState("all"); setArranging(false); };
+    window.addEventListener("popstate", back);
+    return () => window.removeEventListener("popstate", back);
+  }, []);
   const [sectionModal, setSectionModal] = useState<"new" | "edit" | null>(null);
   const [newSec, setNewSec] = useState<{ name: string; key: string; theme: BoardThemeId | null; layout: BoardLayoutId | null; moveId?: string; parent: string | null }>({ name: "", key: "", theme: null, layout: null, parent: null });
   const [filling, setFilling] = useState(false);
@@ -175,10 +198,12 @@ export default function Board({
     const m = new Map<string, Item[]>();
     for (const x of style.sections) m.set(x.key, []);
     for (const i of ordered) m.set(i.theme, [...(m.get(i.theme) ?? []), i]);
+    // A section with only a plan in it still shows.
+    for (const p of plan.pieces) if (p.section && !m.has(p.section)) m.set(p.section, []);
     const mine = style.sections.map((x) => x.key);
     const rest = [...m.keys()].filter((k) => !mine.includes(k)).sort((a, b) => m.get(b)!.length - m.get(a)!.length);
     return [...mine, ...rest].map((k) => [k, m.get(k)!] as [string, Item[]]);
-  }, [ordered, style.sections]);
+  }, [ordered, style.sections, plan.pieces]);
   const inSection = (i: Item) => !collection || (collection === REELS_KEY ? !!i.cover : scopeKeys!.has(i.theme));
   const countIn = (k: string) => { const f = familyOf(k); return ordered.filter((i) => f.has(i.theme)); };
   const topSections = sections.filter(([k]) => !secConf(k)?.parent);
@@ -240,6 +265,7 @@ export default function Board({
     // Its subsections and saves move up to the section it sat in.
     const up = secConf(key)?.parent ?? null;
     saveStyle({ sections: style.sections.filter((x) => x.key !== key).map((x) => (x.parent === key ? { ...x, parent: up } : x)) });
+    for (const p of plan.pieces.filter((x) => x.section === key && x.mine)) plan.change(p.id, { section: up ?? "" });
     for (const i of items.filter((x) => x.theme === key)) await patch(i.id, { theme: up ?? "my ideas" });
     setSectionModal(null);
     setCollection(up);
@@ -544,7 +570,7 @@ export default function Board({
       </section>
 
       {/* ---------- tabs ---------- */}
-      {!board && <div className="btabs" role="tablist">
+      {!board && !collection && <div className="btabs" role="tablist">
         {([["board", "Board", items.length], ["journey", "Journey", reflections.length], ["design", "Design your life", null]] as const).map(([id, label, n]) => (
           <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? "on" : ""} onClick={() => { setTab(id); setArranging(false); }}>
             {label}{n !== null && <span>{n}</span>}
@@ -610,7 +636,7 @@ export default function Board({
             </section>
           )}
 
-          {(items.length > 0 || style.sections.length > 0) && !arranging && (
+          {!collection && (items.length > 0 || style.sections.length > 0 || plan.pieces.length > 0) && !arranging && (
             <section>
               <div className="row between" style={{ flexWrap: "nowrap" }}>
                 <h2 className="bh2">Sections</h2>
@@ -630,7 +656,7 @@ export default function Board({
                       <div className={`coll-cover n${conf?.cover ? 1 : Math.min(3, xs.length) || 1} ${xs.length || conf?.cover ? "" : "empty"}`}>
                         {conf?.cover ? <img className="tm" src={conf.cover} alt="" referrerPolicy="no-referrer" /> : xs.length ? xs.slice(0, 3).map((i) => <TileMedia key={i.id} i={i} photos={style.photos} />) : <span className="coll-empty"><Icon name="plus" size={18} /></span>}
                       </div>
-                      <b>{secLabel(t)}</b><span>{subs ? `${subs} ${subs === 1 ? "folder" : "folders"} · ` : ""}{xs.length} saved</span>
+                      <b>{secLabel(t)}</b><span>{plan.pieces.some((p) => familyOf(t).has(p.section)) ? "Plan · " : ""}{subs ? `${subs} ${subs === 1 ? "folder" : "folders"} · ` : ""}{xs.length} saved</span>
                     </button>
                   );
                 })}
@@ -646,6 +672,16 @@ export default function Board({
                 </button>
               </div>
             </section>
+          )}
+
+          {piecesOn && !arranging && collection !== REELS_KEY && (
+            <>
+              {!collection && <PlansOverview pieces={plan.pieces} labelOf={(k) => (k ? pathLabel(k) : title)} onOpen={(k) => { if (k) { setCollection(k); setState("all"); } }} />}
+              {(collection || items.length > 0 || plan.pieces.length > 0) && (
+                <Pieces key={collection ?? ""} api={plan} section={collection ?? ""} label={collection ? secLabel(collection) : title} items={[...allItems, ...initialOthers]} sectionItems={scopeItems}
+                  photos={style.photos} boards={boards} boardId={current} together={together} onOpenItem={setEditing} />
+              )}
+            </>
           )}
 
           {collection && collection !== REELS_KEY && !arranging && (pathOf(collection).length < MAX_SECTION_DEPTH || childrenOf(collection).length > 0) && (
@@ -664,7 +700,7 @@ export default function Board({
                       <span className="folder-tab" />
                       <span className="folder-body">
                         <span className="folder-peek">{conf?.cover ? <img src={conf.cover} alt="" referrerPolicy="no-referrer" /> : xs.slice(0, 3).map((i) => <TileMedia key={i.id} i={i} photos={style.photos} />)}</span>
-                        <b>{secLabel(k)}</b><span>{xs.length} saved{childrenOf(k).length ? ` · ${childrenOf(k).length} inside` : ""}</span>
+                        <b>{secLabel(k)}</b><span>{plan.pieces.some((p) => familyOf(k).has(p.section)) ? "Plan · " : ""}{xs.length} saved{childrenOf(k).length ? ` · ${childrenOf(k).length} inside` : ""}</span>
                       </span>
                     </button>
                   );
@@ -723,7 +759,7 @@ export default function Board({
             </div>
           )}
 
-          {collection && collection !== REELS_KEY && scopeItems.length === 0 && (
+          {collection && collection !== REELS_KEY && scopeItems.length === 0 && scopedCards.length === 0 && (
             <div className="bempty">
               <h2>Nothing in {secLabel(collection)} yet</h2>
               <p>Move things in from your board, or find new ideas to save straight into it.</p>

@@ -95,7 +95,7 @@ export async function listBoards(userId: string): Promise<{ available: boolean; 
 }
 
 /** A board you own or were invited to edit. */
-async function reach(userId: string, id: string): Promise<LifeBoard> {
+export async function reach(userId: string, id: string): Promise<LifeBoard> {
   let rows;
   try {
     rows = await (await db()).query(`${BOARD_SELECT} where lb.id = $1`, [id]);
@@ -198,6 +198,7 @@ export async function updateBoard(userId: string, id: string, input: Record<stri
 
 export async function deleteBoard(userId: string, id: string): Promise<{ ok: true }> {
   await mine(userId, id);
+  await (await import("./boardBlocks")).bringPiecesHome(id);
   await (await db()).query("delete from life_boards where id = $1 and user_id = $2", [id, userId]);
   return { ok: true };
 }
@@ -243,6 +244,7 @@ export async function removeEditor(userId: string, boardId: string, editorId: un
   if (who === b.owner.id) throw new AppError(400, "The person who made a board can't leave it. Delete it instead.");
   const d = await db();
   await d.query("delete from life_board_members where board_id = $1 and user_id = $2", [boardId, who]);
+  await (await import("./boardBlocks")).bringPiecesHome(boardId, who);
   const theirs = await ownedIds(who);
   await d.query("update life_boards set item_ids = $2::jsonb where id = $1", [boardId, JSON.stringify(b.itemIds.filter((x) => !theirs.has(x)))]);
   return { ok: true };

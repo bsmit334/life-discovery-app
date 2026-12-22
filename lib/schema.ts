@@ -361,6 +361,22 @@ create table if not exists life_board_members (
 );
 create index if not exists life_board_members_user_idx on life_board_members(user_id);
 alter table life_board_members enable row level security;
+-- plan pieces on a board: flow charts, bookings, links, lists, budgets, goals, notes (030)
+create table if not exists board_blocks (
+  id text primary key,
+  user_id text not null references users(id) on delete cascade,
+  board_id text references life_boards(id) on delete set null,
+  section text not null default '',
+  kind text not null check (kind in ('flow','booking','link','list','budget','tracker','note','board')),
+  data jsonb not null default '{}',
+  position double precision not null default 0,
+  shared boolean not null default false,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists board_blocks_user_idx on board_blocks(user_id, board_id);
+create index if not exists board_blocks_board_idx on board_blocks(board_id) where shared;
+alter table board_blocks enable row level security;
 -- your own photos and videos on Journey entries (private to the user)
 create table if not exists journey_photos (
   id text primary key,
