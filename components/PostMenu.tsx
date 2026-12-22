@@ -24,6 +24,11 @@ export default function PostMenu({ post, mine, onClose, onDone }: { post: PostVi
       <div className="modal sheet-list" onClick={(e) => e.stopPropagation()}>
         {mine ? (
           <>
+            {!post.archived && <button onClick={() => run(async () => {
+              const pin = !post.pinned;
+              await call(`/api/posts/${post.id}/pin`, { pin });
+              onDone(pin ? "Pinned to the top of your profile" : "Unpinned", false, { pinned: pin });
+            })}>{post.pinned ? "Unpin from profile" : "Pin to profile"}</button>}
             <button onClick={() => run(async () => {
               await call(`/api/posts/${post.id}`, { archived: !post.archived }, "PATCH");
               onDone(post.archived ? "Back on your profile" : "Archived. Only you can see it now.", !post.archived, { archived: !post.archived });

@@ -852,6 +852,20 @@ create table if not exists contact_requests (
 alter table rate_limits enable row level security;
 alter table contact_requests enable row level security;
 
+-- profile banner, pinned posts, grid order and highlights (supabase/028)
+alter table users add column if not exists profile_style jsonb not null default '{}'::jsonb;
+create table if not exists highlights (
+  id text primary key,
+  user_id text not null references users(id) on delete cascade,
+  title text not null,
+  cover jsonb,
+  items jsonb not null default '[]'::jsonb,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists highlights_user_idx on highlights(user_id, created_at);
+alter table highlights enable row level security;
+
 -- moderated comments and real accounts (supabase/027)
 alter table post_comments drop constraint if exists post_comments_status_check;
 alter table post_comments add constraint post_comments_status_check check (status in ('published','hidden','held'));
