@@ -1,31 +1,18 @@
 "use client";
 import "leaflet/dist/leaflet.css";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import type * as Leaflet from "leaflet";
 import { call } from "@/lib/client";
 import { fmtKm, km, locate } from "@/lib/geo";
 import type { City } from "@/lib/cities";
 import { CATEGORY_LABELS, type PostView } from "@/lib/types";
 import { unpackPins, type MapPin, type MapPinDetails } from "@/lib/mapPins";
+import { countPicks, filterPins, picksFromParams, picksToParams, NO_PICKS, type Picks } from "@/lib/mapFilters";
 import { smallPhoto } from "@/lib/photoSize";
 import Icon from "./Icon";
+import MapFilters from "./MapFilters";
 import { outHref, outRel } from "@/lib/affiliate";
-
-type Filter = "all" | "food" | "active" | "courts" | "creative" | "learning" | "community" | "career" | "travel" | "nightlife" | "style";
-const FILTERS: { id: Filter; label: string }[] = [
-  { id: "all", label: "Everything" },
-  { id: "food", label: "Food & drink" },
-  { id: "active", label: "Active" },
-  { id: "courts", label: "Courts" },
-  { id: "nightlife", label: "Nights out" },
-  { id: "style", label: "Style & thrift" },
-  { id: "creative", label: "Creative" },
-  { id: "learning", label: "Learning" },
-  { id: "community", label: "Community" },
-  { id: "career", label: "Career" },
-  { id: "travel", label: "Day trips" },
-];
 
 const COLOR: Record<string, string> = { food: "#e8553f", movement: "#16a34a", creative: "#a855f7", collecting: "#b45309", learning: "#2563eb", community: "#db2777", career: "#0f766e", travel: "#0891b2", nightlife: "#4c1d95" };
 const pinColor = (a: MapPin) =>
@@ -35,15 +22,6 @@ const Dot = ({ a }: { a: MapPin }) => <span className="map-dot" style={{ backgro
 const pinIcon = (lib: typeof Leaflet, p: MapPin, on: boolean) => lib.divIcon({
   className: "", html: `<div class="map-pin ${on ? "sel" : ""}"><span style="background:${pinColor(p)}"></span></div>`, iconSize: [28, 28], iconAnchor: [14, 14],
 });
-
-function matches(a: MapPin, f: Filter) {
-  if (f === "all") return true;
-  if (f === "courts") return a.placeKind === "court";
-  if (f === "style") return a.placeKind === "shop" && !!a.fashion;
-  if (f === "active") return a.category === "movement" && a.placeKind !== "court";
-  if (f === "community") return a.category === "community" || a.category === "collecting";
-  return a.category === f;
-}
 
 /** More pins than this on screen are drawn as light dots: thousands of real pins make phones stutter. */
 const MAX_PINS = 120;
@@ -55,7 +33,7 @@ function postPoint(p: PostView, place: MapPin, i: number, n: number) {
   return { lat: place.lat! + 0.0005 * Math.sin(ang), lng: place.lng! + 0.0007 * Math.cos(ang) };
 }
 
-export default function MapView({ city, places: given, posts, initialPlace, initialFilter, focus: idea }: { city: City; /** Left out for the whole city: the map fetches those itself. */ places: MapPin[] | null; posts: PostView[]; initialPlace?: MapPin; initialFilter?: string; /** Set when the map shows only the places for one idea. */ focus?: { id: string; title: string } }) {
+export default function MapView({ city, places: given, posts, initialPlace, initialPicks, focus: idea }: { city: City; /** Left out for the whole city: the map fetches those itself. */ places: MapPin[] | null; posts: PostView[]; initialPlace?: MapPin; initialPicks: Picks; /** Set when the map shows only the places for one idea. */ focus?: { id: string; title: string } }) {
   const DOWNTOWN = city.center;
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<Leaflet.Map | null>(null);
@@ -72,7 +50,10 @@ export default function MapView({ city, places: given, posts, initialPlace, init
   const [attempt, setAttempt] = useState(0);
   // Wide screens always show the list; phones build it only when it's opened.
   const [wide, setWide] = useState(false);
-  const [filter, setFilter] = useState<Filter>(FILTERS.some((f) => f.id === initialFilter) ? (initialFilter as Filter) : "all");
+  const [picks, setPicks] = useState<Picks>(initialPicks);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  /** True after someone changes a filter, so the map moves to the matches if none are on screen. */
+  const moveTo = useRef(false);
   const [showPosts, setShowPosts] = useState(true);
   const [selected, setSelected] = useState<MapPin | null>(null);
   const [me, setMe] = useState<{ lat: number; lng: number } | null>(null);
@@ -92,7 +73,7 @@ export default function MapView({ city, places: given, posts, initialPlace, init
     let live = true;
     setLoading(true);
     setFailed(false);
-    fetch(`/api/map/pins?city=${city.id}`).then((r) => (r.ok ? r.json() : Promise.reject(new Error("pins")))).then((j) => {
+    fetch(`/api/map/pins?v=2&city=${city.id}`).then((r) => (r.ok ? r.json() : Promise.reject(new Error("pins")))).then((j) => {
       if (!live) return;
       const pins = unpackPins(j);
       setPlaces(initialPlace ? [initialPlace, ...pins.filter((p) => p.id !== initialPlace.id)] : pins);
@@ -101,10 +82,13 @@ export default function MapView({ city, places: given, posts, initialPlace, init
   }, [city.id, attempt]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const byId = useMemo(() => new Map(places.map((p) => [p.id, p])), [places]);
-  const shownPlaces = useMemo(() => places.filter((p) => matches(p, filter)), [places, filter]);
+  // Typing stays smooth with 10,000 places: the box updates first, then the map.
+  const applied = useDeferredValue(picks);
+  const from = me ?? DOWNTOWN;
+  const shownPlaces = useMemo(() => (idea ? places : filterPins(places, applied, from)), [places, applied, from, idea]);
   const shownPosts = useMemo(
-    () => (showPosts ? posts.filter((p) => p.activityId && byId.has(p.activityId) && matches(byId.get(p.activityId)!, filter)) : []),
-    [posts, showPosts, filter, byId],
+    () => { if (!showPosts) return []; const shown = new Set(shownPlaces.map((p) => p.id)); return posts.filter((p) => p.activityId && shown.has(p.activityId)); },
+    [posts, showPosts, shownPlaces],
   );
   const postsAt = (id: string) => posts.filter((p) => p.activityId === id);
   const ref = me ?? center;
@@ -161,6 +145,38 @@ export default function MapView({ city, places: given, posts, initialPlace, init
     fetch(`/api/map/place?id=${encodeURIComponent(id)}`).then((r) => (r.ok ? r.json() : null)).then((more) => { if (live && more) setDetails((d) => ({ ...d, [id]: more })); }).catch(() => {});
     return () => { live = false; };
   }, [selected]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Going back from a place's page brings the filters back from the address.
+  useEffect(() => {
+    if (!ready || idea) return;
+    const kept = picksFromParams(new URLSearchParams(location.search));
+    setPicks(kept);
+    if (kept.within) void locateForDistance();
+  }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const changePicks = useCallback((next: Picks) => {
+    setPicks(next);
+    setSelected(null);
+    moveTo.current = true;
+    const query = picksToParams(next);
+    history.replaceState(null, "", query ? `/map?${query}` : "/map");
+  }, []);
+
+  // Nothing that matches is on screen: move to the closest matches, once the typing stops.
+  useEffect(() => {
+    if (!ready || !moveTo.current || loading) return;
+    const t = setTimeout(() => {
+      const m = map.current;
+      if (!m || !moveTo.current) return;
+      moveTo.current = false;
+      if (!countPicks(applied) && applied.section === "all") return;
+      const box = m.getBounds(), c = m.getCenter();
+      if (!shownPlaces.length || shownPlaces.some((p) => box.contains([p.lat, p.lng]))) return;
+      const close = shownPlaces.map((p) => ({ p, d: km(c, p) })).sort((a, b) => a.d - b.d).slice(0, 12);
+      m.fitBounds(L.current!.latLngBounds(close.map(({ p }) => [p.lat, p.lng] as [number, number])), { padding: [60, 60], maxZoom: 15 });
+    }, 450);
+    return () => clearTimeout(t);
+  }, [ready, loading, shownPlaces, applied]);
 
   // Opened from an idea: show all of its places at once.
   useEffect(() => {
@@ -225,6 +241,21 @@ export default function MapView({ city, places: given, posts, initialPlace, init
     }
   }, [ready, shownPosts, byId]);
 
+  /** For the distance filter: ask where they are once, and measure from downtown if they'd rather not say. */
+  async function locateForDistance() {
+    if (me) return;
+    const here = await locate();
+    if (here) showMe(here);
+  }
+
+  function showMe(here: { lat: number; lng: number }) {
+    const lib = L.current;
+    setMe(here);
+    if (!lib || !map.current) return;
+    meMarker.current?.remove();
+    meMarker.current = lib.marker([here.lat, here.lng], { icon: lib.divIcon({ className: "", html: '<div class="map-me"></div>', iconSize: [18, 18], iconAnchor: [9, 9] }) }).addTo(map.current);
+  }
+
   async function nearMe() {
     const here = await locate();
     const lib = L.current;
@@ -234,9 +265,7 @@ export default function MapView({ city, places: given, posts, initialPlace, init
       map.current?.setView([DOWNTOWN.lat, DOWNTOWN.lng], 14);
       return;
     }
-    setMe(here);
-    meMarker.current?.remove();
-    meMarker.current = lib.marker([here.lat, here.lng], { icon: lib.divIcon({ className: "", html: '<div class="map-me"></div>', iconSize: [18, 18], iconAnchor: [9, 9] }) }).addTo(map.current);
+    showMe(here);
     map.current.setView([here.lat, here.lng], 14);
     setListOpen(true);
   }
@@ -264,25 +293,28 @@ export default function MapView({ city, places: given, posts, initialPlace, init
   return (
     <div className="map-page">
       <h1 className="sr-only">Map</h1>
-      <div className="map-filters">
-        {idea ? (
+      {idea ? (
+        <div className="map-filters">
           <div className="map-focus">
             <span className="small ellipsis">Places for <Link prefetch={false} href={`/activity/${idea.id}`}><b>{idea.title}</b></Link></span>
             <Link href="/map" className="btn sm">Show everything</Link>
           </div>
-        ) : <div className="pills">
-          {FILTERS.map((f) => <button key={f.id} className={`pill ${filter === f.id ? "on" : ""}`} onClick={() => { setFilter(f.id); setSelected(null); }}>{f.label}</button>)}
-          <button className={`pill ${showPosts ? "on" : ""}`} onClick={() => setShowPosts((s) => !s)}>Posts {showPosts ? "on" : "off"}</button>
-        </div>}
-      </div>
+        </div>
+      ) : (
+        <MapFilters pins={places} picks={picks} onPicks={changePicks} from={from} fromLabel={me ? "where you are" : city.centerLabel} located={!!me} onLocate={locateForDistance} found={shownPlaces.length}
+          open={filtersOpen} setOpen={(o) => { setFiltersOpen(o); if (o) { setListOpen(false); setSelected(null); } }} loading={loading} showPosts={showPosts} setShowPosts={setShowPosts} />
+      )}
 
       <aside className={`map-list ${listOpen ? "open" : ""}`}>
         <div className="map-list-head">
-          <b>{loading ? "Loading places…" : `${shownPlaces.length} place${shownPlaces.length === 1 ? "" : "s"}`}</b>
+          <b>{loading ? "Loading places…" : `${shownPlaces.length.toLocaleString("en-CA")} place${shownPlaces.length === 1 ? "" : "s"}`}</b>
           <span className="muted small">{me ? "nearest to you" : "nearest to the map centre"}</span>
           <button className="icon-btn mobile-only" onClick={() => setListOpen(false)} aria-label="Close list"><Icon name="x" size={18} /></button>
         </div>
         <div className="map-list-body">
+          {!loading && !failed && !shownPlaces.length && (
+            <div className="mf-none"><p className="muted small">No places match all of that.</p><button className="btn sm" onClick={() => changePicks({ ...NO_PICKS, section: picks.section })}>Clear filters</button></div>
+          )}
           {nearby.map(({ p, d }) => (
             <button key={p.id} className={`map-row ${sel?.id === p.id ? "on" : ""}`} onClick={() => focus(p)}>
               {p.photo ? <img src={smallPhoto(p.photo, 160)} alt="" loading="lazy" decoding="async" /> : <span className="map-row-ph"><Dot a={p} /></span>}
@@ -300,6 +332,8 @@ export default function MapView({ city, places: given, posts, initialPlace, init
       {(loading || failed) && (
         <div className="map-wait" role="status">{failed ? <>The places didn&apos;t load. <button className="linkish" onClick={() => setAttempt((n) => n + 1)}>Try again</button></> : "Loading places…"}</div>
       )}
+
+      {!loading && !failed && !shownPlaces.length && !filtersOpen && !idea && <div className="map-wait" role="status">No places match. <button className="linkish" onClick={() => changePicks({ ...NO_PICKS, section: picks.section })}>Clear filters</button></div>}
 
       <div className={`map-fabs ${sel ? "behind-card" : ""}`}>
         <button className="map-fab" onClick={nearMe}>Near me</button>
