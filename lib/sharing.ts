@@ -2,6 +2,7 @@
 // are up to. Life Boards are private unless you choose otherwise. A shared board shows titles and
 // photos only: never notes, goals, your Journey or anything you wrote.
 import { db } from "./db";
+import { previewPhotosOn } from "./cityEvents";
 import { AppError, missingTable, notSwitchedOn } from "./errors";
 import { cityToday, mutualSql, notBlockedSql, nightLabel } from "./going";
 import { toActivity, toProfile } from "./repo";
@@ -121,8 +122,9 @@ export async function followingFeed(viewerId: string, limit = 60): Promise<{ ava
       const a = toActivity(r);
       items.push({ kind: "going", at: iso(r.np_at), user: personFrom(r), title: a.title, href: `/activity/${a.id}`, night: dateStr(r.np_night), nightText: nightLabel(dateStr(r.np_night), today), activity: a, planId: r.np_id });
     }
+    const previews = await previewPhotosOn();
     const evs = await d.query(
-      `select e.id as e_id, e.title as e_title, e.starts_on, e.image_url, r.created_at as r_at, ${USER_COLS}
+      `select e.id as e_id, e.title as e_title, e.starts_on, e.image_url, e.image_credit, r.created_at as r_at, ${USER_COLS}
          from city_event_rsvps r join follows f on f.follower_id = $1 and f.followee_id = r.user_id
          join users u on u.id = r.user_id join city_events e on e.id = r.event_id and e.status = 'published'
         where r.state = 'going' and coalesce(e.ends_on, e.starts_on) >= $2 and r.visibility <> 'private' and ${notBlockedSql("$1", "r.user_id")}
@@ -132,7 +134,7 @@ export async function followingFeed(viewerId: string, limit = 60): Promise<{ ava
     );
     for (const r of evs) {
       const night = dateStr(r.starts_on) < today ? today : dateStr(r.starts_on);
-      items.push({ kind: "going", at: iso(r.r_at), user: personFrom(r), title: r.e_title, href: `/events/${r.e_id}`, night, nightText: nightLabel(night, today), image: r.image_url ?? undefined });
+      items.push({ kind: "going", at: iso(r.r_at), user: personFrom(r), title: r.e_title, href: `/events/${r.e_id}`, night, nightText: nightLabel(night, today), image: r.image_credit && !previews ? undefined : r.image_url ?? undefined });
     }
     const saves = await d.query(
       `select a.*, b.id as b_id, b.state as b_state, b.updated_at as b_at, ${USER_COLS}

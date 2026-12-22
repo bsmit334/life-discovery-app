@@ -39,7 +39,7 @@ describe("email verification and password reset", () => {
   });
 
   it("records consent without a birth date, and verifies email with a one-time link", async () => {
-    const u = await signup({ email: "amy@test.dev", name: "Amy", password: "password1" });
+    const u = await signup({ email: "amy@test.dev", name: "Amy", password: "test-pass-1" });
     await recordSignupConsent(u.id);
     let t = await trustStatus(u.id);
     expect(t).toMatchObject({ available: true, adultConfirmed: true, emailVerified: false, termsVersion: TERMS_VERSION });
@@ -58,8 +58,8 @@ describe("email verification and password reset", () => {
   });
 
   it("resets a password once, signs out other sessions, and doesn't reveal unknown emails", async () => {
-    const u = await signup({ email: "ben@test.dev", name: "Ben", password: "password1" });
-    const { token: session } = await login("ben@test.dev", "password1");
+    const u = await signup({ email: "ben@test.dev", name: "Ben", password: "test-pass-1" });
+    const { token: session } = await login("ben@test.dev", "test-pass-1");
     expect(await requestPasswordReset("nobody@test.dev")).toEqual({ ok: true, available: true });
     expect(sent).toHaveLength(0);
     expect(await requestPasswordReset("BEN@test.dev")).toEqual({ ok: true, available: true });
@@ -67,7 +67,7 @@ describe("email verification and password reset", () => {
     await expect(resetPassword(token, "short")).rejects.toThrow(/8 characters/);
     await resetPassword(token, "newpassword2");
     expect(await userFromSession(session)).toBeNull();
-    await expect(login("ben@test.dev", "password1")).rejects.toThrow();
+    await expect(login("ben@test.dev", "test-pass-1")).rejects.toThrow();
     expect((await login("ben@test.dev", "newpassword2")).user.id).toBe(u.id);
     await expect(resetPassword(token, "another-pass3")).rejects.toThrow(/expired|already used/);
     await expect(resetPassword("x".repeat(43), "another-pass3")).rejects.toThrow(/expired|already used/);
@@ -75,7 +75,7 @@ describe("email verification and password reset", () => {
   });
 
   it("expired reset links don't work and link requests are rate limited", async () => {
-    await signup({ email: "cat@test.dev", name: "Cat", password: "password1" });
+    await signup({ email: "cat@test.dev", name: "Cat", password: "test-pass-1" });
     await requestPasswordReset("cat@test.dev");
     await (await db()).query("update auth_tokens set expires_at = now() - interval '1 minute'");
     await expect(resetPassword(tokenFrom(sent[0].text), "newpassword2")).rejects.toThrow(/expired/);
@@ -89,7 +89,7 @@ describe("pilot survey", () => {
 
   it("is due after a few days, validates answers, and shows anonymous totals to admins only", async () => {
     const d = await db();
-    const u = await signup({ email: "dee@test.dev", name: "Dee", password: "password1" });
+    const u = await signup({ email: "dee@test.dev", name: "Dee", password: "test-pass-1" });
     expect((await surveyStatus(u.id)).due).toBe(false);
     await d.query("update users set created_at = now() - interval '4 days' where id = $1", [u.id]);
     expect((await surveyStatus(u.id)).due).toBe(true);

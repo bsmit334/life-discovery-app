@@ -49,6 +49,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           <div><span className="muted small">First dollar</span><b>{h.firstDollar}</b></div>
           <div><span className="muted small">Time</span><b>{h.time}</b></div>
         </div>
+        <p className="muted small" style={{ margin: "8px 0 0" }}>Earnings are examples, not a promise. Many people earn less, and some earn nothing.</p>
 
         {local.length > 0 && (
           <nav className="csearch" aria-label={`In ${city.name}`}>

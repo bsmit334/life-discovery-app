@@ -121,3 +121,25 @@ export async function removeObject(p: string) {
     console.error("storage remove failed", e);
   }
 }
+
+/** Delete everything a person ever uploaded (used when an account is deleted). */
+export async function removeUserFiles(userId: string) {
+  const id = userId.replace(/[^a-z0-9_]/gi, "");
+  if (!id) return;
+  try {
+    const mode = storageMode();
+    if (mode === "local") await fs.rm(path.join(localUploadDir(), "u", id), { recursive: true, force: true });
+    if (mode !== "supabase") return;
+    const { base, key } = supabase();
+    const headers = { apikey: key, authorization: `Bearer ${key}`, "content-type": "application/json" };
+    for (let i = 0; i < 50; i++) {
+      const res = await fetch(`${base}/storage/v1/object/list/${BUCKET}`, { method: "POST", headers, body: JSON.stringify({ prefix: `u/${id}`, limit: 100 }) });
+      const files = res.ok ? ((await res.json()) as { name: string }[]) : [];
+      if (!files.length) return;
+      const del = await fetch(`${base}/storage/v1/object/${BUCKET}`, { method: "DELETE", headers, body: JSON.stringify({ prefixes: files.map((f) => `u/${id}/${f.name}`) }) });
+      if (!del.ok) throw new Error(`delete failed: ${del.status}`);
+    }
+  } catch (e) {
+    console.error("storage cleanup failed", e);
+  }
+}

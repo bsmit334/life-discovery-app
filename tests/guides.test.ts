@@ -13,7 +13,7 @@ describe("food, travel, gym and guides", () => {
   beforeEach(freshDB);
 
   it("seeds every eatery, gym, day trip and guide once", async () => {
-    await signup({ email: "a@test.dev", name: "A", password: "password1" });
+    await signup({ email: "a@test.dev", name: "A", password: "test-pass-1" });
     const all = await allPublished();
     // Chains are seeded but kept out of discovery; independents are all there.
     expect(all.filter((a) => a.placeKind === "eatery")).toHaveLength(EATERIES.filter((e) => !isMainstreamEatery(e)).length);
@@ -26,14 +26,14 @@ describe("food, travel, gym and guides", () => {
   });
 
   it("keeps restaurants from flooding the main feed", async () => {
-    const u = await signup({ email: "b@test.dev", name: "B", password: "password1" });
+    const u = await signup({ email: "b@test.dev", name: "B", password: "test-pass-1" });
     const feed = await getFeed(u.id);
     expect(feed.filter((r) => r.activity.placeKind === "eatery").length).toBeLessThanOrEqual(10);
     expect(feed.some((r) => r.activity.id.startsWith("gd_"))).toBe(true);
   });
 
   it("finds real places and related posts for an idea", async () => {
-    const u = await signup({ email: "c@test.dev", name: "C", password: "password1" });
+    const u = await signup({ email: "c@test.dev", name: "C", password: "test-pass-1" });
     const all = await allPublished();
     const recipe = (await getActivity("gd_recipe-bibimbap", u.id))!;
     expect(guideFor(recipe.id)?.sections.length).toBeGreaterThan(1);

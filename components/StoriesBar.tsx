@@ -143,6 +143,7 @@ function Viewer({ rings, at, onMove, onClose, onDeleted }: {
           ) : (
             <div className="story-reacts">
               {REACTIONS.map(([k, label]) => <button key={k} className={reaction === k ? "on" : ""} onClick={() => pick(k)}>{label}</button>)}
+              <button onClick={async () => { try { await call(`/api/stories/${story.id}`); setMsg("Reported. A curator will review it."); } catch (e) { setMsg((e as Error).message); } }}>Report</button>
             </div>
           )}
           {msg && <p className="small" style={{ margin: 0 }}>{msg}</p>}

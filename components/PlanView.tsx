@@ -85,6 +85,7 @@ export default function PlanView({ initial, me, code, activity }: { initial: Gro
               </div>
             ))}
             {<button className="btn sm" style={{ marginTop: 8 }} onClick={() => setSending(true)}>Send this plan in a message</button>}
+            <p className="muted small" style={{ margin: "10px 0 0" }}>Meeting someone for the first time? Pick a public place and tell a friend. <Link href="/guidelines" className="linkish">Safety tips</Link></p>
           </div>
         </div>
       )}

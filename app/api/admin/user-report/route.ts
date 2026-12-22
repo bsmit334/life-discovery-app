@@ -1,7 +1,9 @@
 import { api, body } from "@/lib/session";
-import { adminResolveUserReport } from "@/lib/blocks";
+import { adminResolveUserReport, adminSuspend } from "@/lib/blocks";
 
 export const POST = api(async (u, req) => {
-  await adminResolveUserReport(u.id, String((await body(req)).reportId));
+  const b = await body<{ reportId?: string; suspend?: string; restore?: string }>(req);
+  if (b.suspend || b.restore) return adminSuspend(u.id, String(b.suspend || b.restore), !!b.suspend);
+  await adminResolveUserReport(u.id, String(b.reportId));
   return { ok: true };
 });

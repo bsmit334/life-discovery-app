@@ -6,7 +6,7 @@ import { CATEGORY_LABELS, type Activity, type Report } from "@/lib/types";
 type UserReport = { id: string; kind: string; reason: string; username: string; name: string; reporter: string };
 type PostReport = { id: string; reason: string; kind?: string; postId: string; mediaUrl: string; mediaKind: string; caption: string; status: string; username: string };
 
-export default function AdminPanel({ initial }: { initial: { pending: Activity[]; activities: Activity[]; total: number; reports: (Report & { title: string })[]; stats: Record<string, number>; postReports: PostReport[]; userReports?: UserReport[] } }) {
+export default function AdminPanel({ initial }: { initial: { pending: Activity[]; activities: Activity[]; total: number; reports: (Report & { title: string })[]; stats: Record<string, number>; postReports: PostReport[]; userReports?: UserReport[]; suspended?: { username: string; name: string }[] } }) {
   const [data, setData] = useState(initial);
   const [q, setQ] = useState("");
 
@@ -29,6 +29,15 @@ export default function AdminPanel({ initial }: { initial: { pending: Activity[]
   async function resolveUser(id: string) {
     await call("/api/admin/user-report", { reportId: id });
     setData((d) => ({ ...d, userReports: (d.userReports ?? []).filter((r) => r.id !== id) }));
+  }
+  async function suspend(username: string, name: string, on: boolean) {
+    if (on && !confirm(`Suspend @${username}? They're signed out and everything they posted is hidden.`)) return;
+    await call("/api/admin/user-report", on ? { suspend: username } : { restore: username });
+    setData((d) => ({
+      ...d,
+      userReports: on ? (d.userReports ?? []).filter((r) => r.username !== username) : d.userReports,
+      suspended: on ? [{ username, name }, ...(d.suspended ?? [])] : (d.suspended ?? []).filter((x) => x.username !== username),
+    }));
   }
   const s = data.stats;
   // Search runs on the server, a moment after you stop typing.
@@ -115,7 +124,17 @@ export default function AdminPanel({ initial }: { initial: { pending: Activity[]
               <b>@{r.username}</b> <span className="muted small">{r.name}</span>
               <div className="small"><b>{r.kind}</b>: {r.reason || "(no details)"} <span className="muted">· from @{r.reporter}</span></div>
             </a>
-            <button className="btn sm" onClick={() => resolveUser(r.id)}>Done</button>
+            <div className="row" style={{ flexWrap: "nowrap" }}>
+              <button className="btn danger sm" onClick={() => suspend(r.username, r.name, true)}>Suspend account</button>
+              <button className="btn sm" onClick={() => resolveUser(r.id)}>Done</button>
+            </div>
+          </div>
+        ))}
+        {!!data.suspended?.length && <h3 style={{ marginTop: 16 }}>Suspended</h3>}
+        {data.suspended?.map((x) => (
+          <div key={x.username} className="row between" style={{ padding: "8px 0" }}>
+            <span><b>@{x.username}</b> <span className="muted small">{x.name}</span></span>
+            <button className="btn sm" onClick={() => suspend(x.username, x.name, false)}>Lift suspension</button>
           </div>
         ))}
       </div>

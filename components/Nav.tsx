@@ -4,6 +4,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import Icon from "./Icon";
 import CitySwitcher from "./CitySwitcher";
+import TermsNotice from "./TermsNotice";
 
 const LINKS = [
   { href: "/home", label: "Home", icon: "home" },
@@ -113,6 +114,7 @@ export default function Nav({ admin, name = "", immersive, guest }: { admin?: bo
           ? <Link href="/admin" className={active("/admin")}><Icon name="tools" size={24} /><span>Admin</span></Link>
           : <Link href="/profile" className={onProfile}><Icon name="user" size={24} /><span>You</span></Link>}
       </nav>
+      {!guest && !admin && <TermsNotice />}
       <span id="content" tabIndex={-1} />
     </>
   );

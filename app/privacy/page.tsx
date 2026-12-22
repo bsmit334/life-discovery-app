@@ -7,14 +7,14 @@ export default function Page() {
   return (
     <LegalPage title="Privacy Policy">
       <p>
-        Lively helps adults in London, Ontario discover new hobbies, places, events and goals. This policy explains, in plain language, what we collect, why, who
-        else touches it, and the choices you have. Lively is run by {operatorName()}. We follow Canada's private-sector privacy law (PIPEDA).
+        Lively helps adults in London and Toronto, Ontario discover new hobbies, places, events and goals. This policy explains, in plain language, what we collect, why, who
+        else touches it, and the choices you have. Lively is run by {operatorName()}. We follow Canada's private-sector privacy law (PIPEDA). {operatorName()} is also accountable for how your information is handled, and you can reach us through <Contact />.
       </p>
 
       <h2>The short version</h2>
       <ul>
         <li>We collect what the app needs to work and to learn what you like. We don't sell your information or show you third-party ads.</li>
-        <li>Your Life Board, plans, goals, reflections and survey answers are private to you. Your profile and the posts you share are visible to other members. If you choose a Creator or Business account, your profile, links and posts are public, so anyone with the link can see them.</li>
+        <li>Your Life Board, plans, goals, reflections and survey answers are private to you. Your profile, comments and the posts you share are visible to other members. Ratings you write and places or events you add are public, with your username. If you choose a Creator or Business account, your profile, links and posts are public, so anyone with the link can see them.</li>
         <li>Your location for "near me" stays in your browser and is never sent to us.</li>
         <li>You can download everything or delete your account at any time from Settings.</li>
       </ul>
@@ -27,14 +27,23 @@ export default function Page() {
           <tr><td>Confirmation that you're 18 or older, and which version of these terms you accepted</td><td>Lively is for adults. We check your date of birth at sign-up but do not store it.</td></tr>
           <tr><td>Interests and answers you give during set-up, plus your taps (Interested, Want to try, Not for me, saves, plans)</td><td>To recommend things you'll like, and sometimes something new.</td></tr>
           <tr><td>Life Board items, plans, goals, career plans, reflections and notes</td><td>So you can keep track of what you want to try and what you've done.</td></tr>
-          <tr><td>Profile details, photos and videos you post, follows, likes, event RSVPs and event notes</td><td>To run the social features. These are visible to other members, and public for Creator and Business accounts.</td></tr>
-          <tr><td>Direct messages you send and receive, who you block, and messages you report</td><td>To deliver your messages. Only you and the person you're talking to can read a chat. Curators see a message only if someone in the chat reports it. Deleting your account deletes your messages.</td></tr>
-          <tr><td>In-app activity (which ideas you saw, opened, saved or tried)</td><td>To improve recommendations and to measure, in totals, whether the pilot helps people try new things. We do not record IP addresses, device details, location or what you type in search.</td></tr>
+          <tr><td>Profile details, photos and videos you post, follows, likes, comments, stories, event RSVPs and event notes</td><td>To run the social features. These are visible to other members, and public for Creator and Business accounts. Photos and videos sit at long, unguessable web addresses, so someone who is given the exact address can open the file without logging in.</td></tr>
+          <tr><td>Ratings, and places, activities, skills and events you add</td><td>To help everyone find good things to do. These are public and show your username. We look up the address you type with OpenStreetMap to put it on the map.</td></tr>
+          <tr><td>Direct messages you send and receive, who you block, and messages you report</td><td>To deliver your messages. They're private to the two of you in the app, and curators see a message only if someone in the chat reports it. They aren't end-to-end encrypted, so the people who run Lively's database could technically access them, and would only do so if the law required it or to deal with a serious safety or security problem. A copy of a reported message is kept with the report, even if it is unsent. Deleting your account deletes your messages.</td></tr>
+          <tr><td>In-app activity (which ideas you saw, opened, saved or tried)</td><td>To improve recommendations and to measure, in totals, whether the pilot helps people try new things. This record has no IP address, device details, location or search words in it.</td></tr>
           <tr><td>If you turn on phone alerts: the alert address your browser gives us for that device, and which kinds you want</td><td>To send the alerts you asked for. Alerts say who sent a message, never what it says. Turning alerts off or logging out deletes the address.</td></tr>
           <tr><td>Pilot survey answers</td><td>To understand whether Lively is useful. Admins see totals and comments without your name.</td></tr>
-          <tr><td>Reports you make about content</td><td>To keep the community safe.</td></tr>
+          <tr><td>Reports you make about content or people</td><td>To keep the community safe.</td></tr>
+          <tr><td>What you write in the contact form, with your name and email</td><td>To answer you, and to keep a record of takedown, privacy and safety requests.</td></tr>
+          <tr><td>A scrambled version of your IP address or email when you log in, sign up, upload or use the contact form</td><td>To stop password guessing and spam. We don't keep the address itself, and the scrambled version is deleted within about two days.</td></tr>
         </tbody>
       </table>
+
+      <h3>Photo and video details</h3>
+      <p>Phones often save the exact place a photo was taken inside the file. We remove that from JPEG, PNG and WebP photos on your device before they upload. We can't do this for videos or GIFs, so turn off location in your camera app first if that matters to you.</p>
+
+      <h3>Cookies and storage on your device</h3>
+      <p>We use only what the app needs: a cookie that keeps you logged in (30 days), one that remembers your city, and one that lasts a day if a sign-up is refused because of age. Your browser also stores small things like tips you closed, who invited you and draft plans. There are no advertising or tracking cookies.</p>
 
       <h2>Who else handles your information</h2>
       <p>We use a small number of service providers to run Lively. They process information only to provide their service to us.</p>
@@ -43,7 +52,7 @@ export default function Page() {
         <li><b>Supabase</b> stores the database and uploaded photos and videos, in Canada (Central region).</li>
         <li><b>An email provider</b> (Brevo or Resend) sends account emails such as email confirmation and password reset.</li>
         <li>If you turn on phone alerts, they are delivered by your browser's own service (<b>Apple</b>, <b>Google</b>, <b>Mozilla</b> or <b>Microsoft</b>). What the alert says is encrypted so only your device can read it.</li>
-        <li>Your browser loads photos from <b>Unsplash</b>, map tiles from <b>OpenStreetMap</b>, and preview images from some businesses' own websites. Those services see a normal web request from your device.</li>
+        <li>Your browser loads photos from <b>Unsplash</b>, map tiles from <b>OpenStreetMap</b>, and photos from <b>Wikimedia</b>, and sometimes preview images from businesses' own websites. Those services see a normal web request from your device.</li>
       </ul>
       <p>Some of these providers are outside Canada, so your information may be processed under the laws of other countries. We may also disclose information if the law requires it.</p>
 
@@ -51,8 +60,9 @@ export default function Page() {
       <ul>
         <li>Your account and content: until you delete them or your account.</li>
         <li>In-app activity records: 180 days, then deleted automatically.</li>
+        <li>Contact form requests: up to two years after we close them. If you delete your account, requests you sent stay for that time, no longer linked to an account.</li>
         <li>Login sessions: 30 days. Password reset links: 60 minutes. Email confirmation links: 7 days.</li>
-        <li>When you delete your account we delete your information from our database straight away. Copies in our providers' backups clear on their normal schedule.</li>
+        <li>When you delete your account we delete your account, your posts and the files you uploaded straight away, apart from the contact requests above. Copies in our providers' backups clear on their normal schedule.</li>
       </ul>
 
       <h2>Your choices and rights</h2>
@@ -62,17 +72,17 @@ export default function Page() {
         <li><b>Reset recommendations:</b> Settings, then "Reset what the feed has learned".</li>
         <li><b>Phone alerts:</b> off unless you turn them on. Settings, then "Phone alerts", to choose which kinds or turn them off.</li>
         <li><b>Delete:</b> Settings, then "Delete my account". This removes your account, posts, board, plans, goals and activity.</li>
-        <li><b>Ask or complain:</b> email <Contact />. If you're not satisfied with our answer, you can contact the Office of the Privacy Commissioner of Canada.</li>
+        <li><b>Ask or complain:</b> use <Contact />. We answer within 30 days. If you're not satisfied with our answer, you can contact the <a href="https://www.priv.gc.ca/en/report-a-concern/" target="_blank" rel="noopener noreferrer">Office of the Privacy Commissioner of Canada</a>.</li>
       </ul>
 
       <h2>Security</h2>
-      <p>Passwords are hashed, connections are encrypted, and only our own server holds the keys to read or write your data. No system is perfectly secure, so please use a password you don't use anywhere else.</p>
+      <p>Passwords and login keys are stored only in scrambled form, connections are encrypted, repeated login attempts are blocked, and only our own server and the people who run it can reach the database. No system is perfectly secure, so please use a password you don't use anywhere else. If a breach ever creates a real risk of serious harm to you, we'll tell you and the Privacy Commissioner as the law requires.</p>
 
       <h2>Age</h2>
       <p>Lively is only for people 18 and older. If we learn that someone under 18 has an account, we'll delete it.</p>
 
       <h2>Changes</h2>
-      <p>If we change this policy in a meaningful way, we'll tell you in the app before the change takes effect.</p>
+      <p>If we change this policy in a meaningful way, we'll show you a notice in the app and ask you to agree.</p>
 
       <p>See also our <Link href="/terms">Terms of Use</Link>.</p>
     </LegalPage>

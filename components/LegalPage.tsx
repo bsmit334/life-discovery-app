@@ -6,7 +6,7 @@ export const operatorName = () => process.env.OPERATOR_NAME || "the Lively pilot
 
 export function Contact() {
   const email = contactEmail();
-  return email ? <a href={`mailto:${email}`}>{email}</a> : <b>[contact email to be added]</b>;
+  return <><Link href="/contact">our contact form</Link>{email && <> or <a href={`mailto:${email}`}>{email}</a></>}</>;
 }
 
 export function SiteFooter() {
@@ -15,13 +15,15 @@ export function SiteFooter() {
       <Link href="/">Lively</Link>
       <Link href="/privacy">Privacy</Link>
       <Link href="/terms">Terms</Link>
+      <Link href="/guidelines">Guidelines</Link>
+      <Link href="/contact">Contact</Link>
       <Link href="/creators">For creators</Link>
       <span className="muted">London, Ontario pilot</span>
     </footer>
   );
 }
 
-export default function LegalPage({ title, children }: { title: string; children: React.ReactNode }) {
+export default function LegalPage({ title, children, plain }: { title: string; children: React.ReactNode; plain?: boolean }) {
   const updated = new Date(`${TERMS_VERSION}T12:00:00Z`).toLocaleDateString("en-CA", { year: "numeric", month: "long", day: "numeric" });
   return (
     <main className="legal">
@@ -30,10 +32,10 @@ export default function LegalPage({ title, children }: { title: string; children
       </header>
       <article className="narrow">
         <h1>{title}</h1>
-        <p className="muted small">Last updated {updated}</p>
-        <p className="notice">
+        {!plain && <p className="muted small">Last updated {updated}</p>}
+        {!plain && <p className="notice">
           <b style={{ color: "var(--ink)" }}>Draft for the pilot.</b> This is a plain-language draft written for the London, Ontario pilot and has not yet been reviewed by a lawyer. It will be updated before a wider launch.
-        </p>
+        </p>}
         {children}
       </article>
       <SiteFooter />

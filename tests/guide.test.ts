@@ -34,7 +34,7 @@ describe("Lively Guide", () => {
   });
 
   it("leaves out what's already on the person's board", async () => {
-    const u = await signup({ email: "g1@test.dev", name: "G", password: "password1" });
+    const u = await signup({ email: "g1@test.dev", name: "G", password: "test-pass-1" });
     const first = await guide(u.id, parseAnswers({ interests: ["creative"], when: "any" }));
     await saveToBoard(u.id, first.picks[0].id);
     const again = await guide(u.id, parseAnswers({ interests: ["creative"], when: "any" }));

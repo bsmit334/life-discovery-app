@@ -1,0 +1,31 @@
+import { expect, it } from "vitest";
+import { freshDB } from "./helpers";
+import { db } from "@/lib/db";
+import { ratingsFor } from "@/lib/community";
+import { getThread, reportMessage, sendMessage } from "@/lib/messages";
+import { login, signup, userFromSession } from "@/lib/services";
+import { getProfile, listFollows, searchAccounts, setFollow } from "@/lib/social";
+import { sendContact } from "@/lib/contact";
+import { limit } from "@/lib/rateLimit";
+
+it("keeps working online while supabase/025 hasn't been run", async () => {
+  await freshDB();
+  const d = await db();
+  await d.query("drop table rate_limits");
+  await d.query("drop table contact_requests");
+  await d.query("alter table users drop column suspended_at");
+  await d.query("alter table message_reports drop column snapshot");
+  const a = await signup({ email: "amy@test.dev", name: "Amy", password: "a fine long one" });
+  const b = await signup({ email: "bo@test.dev", name: "Bo", password: "a fine long one" });
+  await limit("login", "x", 0, 1);
+  expect((await userFromSession((await login("amy@test.dev", "a fine long one")).token))?.id).toBe(a.id);
+  await setFollow(a.id, b.username, true);
+  expect((await searchAccounts("bo", a.id)).length).toBeGreaterThan(0);
+  expect(await listFollows(b.username, "followers", a.id)).toHaveLength(1);
+  expect(await getProfile(b.username, a.id)).toBeTruthy();
+  expect((await ratingsFor("ldn_aeolian", a.id)).count).toBe(0);
+  await sendMessage(a.id, b.username, { text: "hello" });
+  await reportMessage(b.id, (await getThread(b.id, a.username)).messages[0].id, "x");
+  expect(await d.query("select 1 from message_reports")).toHaveLength(1);
+  await expect(sendContact({ kind: "other", email: "p@test.dev", message: "hello there friend" }, null)).rejects.toMatchObject({ status: 503 });
+});

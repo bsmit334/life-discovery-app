@@ -1,4 +1,5 @@
 "use client";
+import SafetyNote from "../SafetyNote";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -140,6 +141,7 @@ export default function EventDetail({ initial, photo, related, sameVenue, notes:
         {(e.going > 0 || e.interested > 0 || (e.hosted && e.capacity)) && <>{e.going} going{e.hosted && e.capacity ? ` of ${e.capacity} spots` : ""} · {e.interested} interested. </>}
         {e.source !== "member" ? `Dates and lineups can change, so check the official page before you go.${e.verification ? ` ${e.verification}.` : ""}` : "Check the details with the organizer."}
       </p>
+      <SafetyNote title={e.title} category={e.category === "movement" ? "other" : e.category} tags={e.tags} />
       {err && <p className="error">{err}</p>}
 
       {related.length > 0 && <>

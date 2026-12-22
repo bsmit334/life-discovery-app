@@ -16,6 +16,7 @@ import { BOARD_STATE_LABELS, type BoardState, type Media } from "./types";
 import { getActivity, listBoard } from "./services";
 import { getPost } from "./social";
 import { notify } from "./notifications";
+import { WRONG_STOCK_PHOTO } from "./stockFixes";
 
 export type GrowthEventType = "share" | "share_view" | "invite_open" | "campus_open" | "signup" | "partner_view";
 export type ShareKind = "board" | "plan";
@@ -202,7 +203,10 @@ export interface PublicPlan {
   goingCount: number; activity?: { id: string; title: string; image?: string; gradient: string; address?: string };
 }
 
-export const photoOf = (m?: Media | null): string | undefined => (m ? m.site?.image || m.large || m.url : undefined);
+/** The photo for share pages and link previews. Those have no room for a credit, so they never use a
+ * business's own photo or a Wikimedia one, only the free stock photo (when it's a fair match). */
+export const photoOf = (a?: { id: string; media: Media } | null): string | undefined =>
+  a && !a.media.mapTile && !WRONG_STOCK_PHOTO.has(a.id) ? a.media.large || a.media.url : undefined;
 
 /** What anyone with the link sees. Notes, links and dates on your board are never shown. */
 export async function getSharedPage(token: string): Promise<PublicBoard | PublicPlan | null> {
@@ -226,11 +230,11 @@ export async function getSharedPage(token: string): Promise<PublicBoard | Public
       if (tiles.length >= 24) break;
       const a = b.activityId ? await getActivity(b.activityId).catch(() => null) : null;
       const post = !a && b.postId ? await getPost(b.postId, link.userId).catch(() => null) : null;
-      const image = a ? photoOf(a.media) : post && post.mediaKind === "image" ? post.mediaUrl : undefined;
+      const image = a ? photoOf(a) : post && post.mediaKind === "image" ? post.mediaUrl : undefined;
       tiles.push({
         title: a?.title ?? b.title,
         state: BOARD_STATE_LABELS[b.state as BoardState],
-        image: a?.media.mapTile ? undefined : image,
+        image,
         gradient: a?.media.gradient ?? "linear-gradient(135deg,#164a3a,#2d5a4b)",
         href: a ? `/activity/${a.id}` : undefined,
       });
@@ -248,7 +252,7 @@ export async function getSharedPage(token: string): Promise<PublicBoard | Public
     kind: "plan", owner, planId: p.id, inviteCode: p.invite_code, title: p.title,
     planDate: p.plan_date ? (p.plan_date instanceof Date ? p.plan_date.toISOString() : String(p.plan_date)).slice(0, 10) : undefined,
     timeText: p.time_text ?? "", goingCount: p.going ?? 0,
-    activity: a ? { id: a.id, title: a.title, image: a.media.mapTile ? undefined : photoOf(a.media), gradient: a.media.gradient, address: a.address } : undefined,
+    activity: a ? { id: a.id, title: a.title, image: photoOf(a), gradient: a.media.gradient, address: a.address } : undefined,
   };
 }
 

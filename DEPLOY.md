@@ -63,8 +63,9 @@ nothing behind a login.
 | `BREVO_API_KEY` | the key from step 2 (starts `xkeysib-`) |
 | `EMAIL_FROM` | the sender address you verified |
 | `EMAIL_FROM_NAME` | `Lively` |
-| `CONTACT_EMAIL` | the address shown on the Privacy Policy and Terms for questions |
-| `OPERATOR_NAME` | optional: who runs Lively, for the legal pages (default "the Lively pilot team") |
+| `CONTACT_EMAIL` | optional: shown on the Contact page and legal pages, and gets a copy of every contact form request |
+| `OPERATOR_NAME` | the legal name of the person or company that runs Lively. The Terms are weaker without it (default "the Lively pilot team") |
+| `MAILING_ADDRESS` | a postal address (a PO box is fine) for the bottom of every email. Weekend picks and recaps are not emailed until it is set |
 
 If you later buy a domain, Resend also works: use `RESEND_API_KEY` instead of `BREVO_API_KEY`.
 
@@ -123,3 +124,13 @@ the rest of the app works as before and those panels say they need the update.
 - Link previews (og:image) use the site address. Vercel provides it automatically; to use a custom domain
   set `SITE_URL` (for example `https://lively.example`) in Vercel and redeploy.
 - Partner events: Admin > Partner and hosted events. Paste an event id, the partner's name and an end date.
+
+## Security and legal safeguards
+- Run `supabase/024_missing_policies.sql` and `supabase/025_safety.sql` once. 024 makes messages, blocking, reports, comments,
+  stories and night plans work online. 025 adds login limits, suspensions and the contact form inbox.
+- Requests from the public contact form (`/contact`) wait in Admin > Requests and complaints. For a copyright claim, hide
+  the item first and sort out the details after. Answer privacy requests within 30 days.
+- Admin > Reported accounts can suspend an account. Admin > Revenue > Switches has "Hide photos from businesses' own websites".
+- When the Terms or Privacy Policy change in a way that matters, change `TERMS_VERSION` in `lib/trust.ts`. Members are then
+  asked to agree again.
+- The Terms and Privacy Policy are plain-language drafts. Have an Ontario lawyer review them before a wider launch.

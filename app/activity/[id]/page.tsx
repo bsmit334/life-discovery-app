@@ -11,6 +11,7 @@ import RefCapture from "@/components/RefCapture";
 import { recordRefView } from "@/lib/growth";
 import { ensureWikiPhoto, ensureSitePhoto } from "@/lib/sitephoto";
 import Nav from "@/components/Nav";
+import SafetyNote from "@/components/SafetyNote";
 import Img from "@/components/Img";
 import Icon from "@/components/Icon";
 import ActionBar, { MinorActions } from "@/components/ActionBar";
@@ -251,6 +252,7 @@ export default async function Page({ params, searchParams }: Props) {
               <ReferralLinks src="trip" title="Plan the trip" queries={{ stays: trip ? `${trip.region}, Ontario` : a.location ?? placeName(a.title), tours: a.location ?? placeName(a.title) }} />
             )}
             {(g?.kind === "skill" || g?.kind === "cert" || g?.kind === "business") && <ReferralLinks src="guide" title="Learn it online" queries={{ courses: a.title, books: a.title }} />}
+            <SafetyNote title={a.title} category={a.category} tags={a.tags} />
             <StarterKit src="kit" item={a} />
             <div style={{ flex: 1 }} />
             {going && <GoingButton activityId={a.id} initial={going} nights={nightOptions()} signedIn={!!u} />}

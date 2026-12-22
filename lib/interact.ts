@@ -2,6 +2,7 @@
 // friends in posts. Every action checks the viewer may see the thing, and blocked pairs can't interact.
 import { db, newId, now } from "./db";
 import { AppError, missingTable, notSwitchedOn } from "./errors";
+import { reportUser } from "./blocks";
 import { planOwnerFor } from "./going";
 import { notify } from "./notifications";
 import { toProfile } from "./repo";
@@ -128,6 +129,20 @@ export async function addComment(userId: string, postId: string, text: unknown) 
     await notify(post.userId, { kind: "comment", title: `${who} commented on your post`, body: `${who}: ${body.slice(0, 140)}`, url: `/p/${postId}` });
   }
   return listComments(postId, userId);
+}
+
+/** Report a comment. It joins the reported accounts queue with the comment quoted, so deleting it can't hide it. */
+export async function reportComment(userId: string, commentId: string) {
+  const [c] = await (await db()).query("select c.text, c.post_id, u.username from post_comments c join users u on u.id = c.user_id where c.id = $1", [commentId]);
+  if (!c || !(await getPost(c.post_id, userId))) throw new AppError(404, "Not found.");
+  return reportUser(userId, c.username, { kind: "unsafe", reason: `Comment on /p/${c.post_id}: "${c.text}"` });
+}
+
+/** Report a story you can see. Curators get its address, so it can be checked after it expires. */
+export async function reportStory(userId: string, storyId: string) {
+  if (!(await storyOwnerFor(userId, storyId))) throw new AppError(404, "Not found.");
+  const [s] = await (await db()).query("select s.media_url, s.caption, u.username from stories s join users u on u.id = s.user_id where s.id = $1", [storyId]);
+  return reportUser(userId, s.username, { kind: "unsafe", reason: `Story: ${s.media_url}${s.caption ? ` "${s.caption}"` : ""}` });
 }
 
 export async function deleteComment(userId: string, commentId: string) {

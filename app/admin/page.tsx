@@ -11,7 +11,9 @@ import { adminOverview } from "@/lib/services";
 import { adminPostReports } from "@/lib/social";
 import MessageReportsPanel from "@/components/messages/MessageReportsPanel";
 import { adminMessageReports } from "@/lib/messages";
-import { adminUserReports } from "@/lib/blocks";
+import { adminSuspended, adminUserReports } from "@/lib/blocks";
+import ContactPanel from "@/components/ContactPanel";
+import { adminContacts } from "@/lib/contact";
 import ClaimsPanel from "@/components/ClaimsPanel";
 import RatingReportsPanel from "@/components/RatingReportsPanel";
 import { adminRatingReports } from "@/lib/community";
@@ -36,6 +38,7 @@ export default async function Page() {
       <div className="mid stack">
         <h1>Curation & admin</h1>
         <p className="muted">Review business submissions, handle reports, tune tags and quality (they feed the recommendations), and watch pilot metrics.</p>
+        <ContactPanel initial={await adminContacts(u.id)} />
         <GrowthPanel initial={await growthDashboard(u.id).catch(() => ({ available: false as const }))} />
         <PromoAdmin initial={await adminPromo(u.id)} />
         <ClaimsPanel initial={await adminClaims(u.id)} />
@@ -45,7 +48,7 @@ export default async function Page() {
         <EventsAdmin initial={await adminEvents(u.id).catch(() => null)} />
         <MessageReportsPanel initial={await adminMessageReports(u.id)} />
         <RatingReportsPanel initial={await adminRatingReports(u.id).catch(() => [])} />
-        <AdminPanel initial={{ ...(await adminOverview(u.id)), postReports: await adminPostReports(u.id), userReports: await adminUserReports(u.id) }} />
+        <AdminPanel initial={{ ...(await adminOverview(u.id)), postReports: await adminPostReports(u.id), userReports: await adminUserReports(u.id), suspended: await adminSuspended(u.id) }} />
       </div>
     </main>
   );

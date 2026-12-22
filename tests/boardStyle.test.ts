@@ -36,8 +36,8 @@ describe("Life Board look", () => {
   });
 
   it("saves per person, merges changes, and stays private", async () => {
-    const a = await signup({ email: "s1@test.dev", name: "A", password: "password1" });
-    const b = await signup({ email: "s2@test.dev", name: "B", password: "password1" });
+    const a = await signup({ email: "s1@test.dev", name: "A", password: "test-pass-1" });
+    const b = await signup({ email: "s2@test.dev", name: "B", password: "test-pass-1" });
     await saveBoardStyle(a.id, { theme: "forest", title: "Year of yes" });
     const after = await saveBoardStyle(a.id, { layout: "grid" });
     expect(after.style).toMatchObject({ theme: "forest", title: "Year of yes", layout: "grid" });
@@ -70,8 +70,8 @@ describe("freeform board and Journey photos", () => {
     const { addReflection } = await import("@/lib/services");
     const { addJourneyPhoto, listJourneyPhotos, deleteJourneyPhoto } = await import("@/lib/journey");
     const { writeLocal } = await import("@/lib/storage");
-    const a = await signup({ email: "j1@test.dev", name: "A", password: "password1" });
-    const b = await signup({ email: "j2@test.dev", name: "B", password: "password1" });
+    const a = await signup({ email: "j1@test.dev", name: "A", password: "test-pass-1" });
+    const b = await signup({ email: "j2@test.dev", name: "B", password: "test-pass-1" });
     const { reflection } = await addReflection(a.id, { enjoyment: 5, wouldDoAgain: true, text: "First climb: loved it" });
     const path = `u/${a.id}/0123456789abcdef01234567.jpg`;
     await writeLocal(path, new Uint8Array([1, 2, 3]));
