@@ -13,6 +13,7 @@ import { hashPassword } from "./password";
 import { unsplash } from "./photos";
 import { assignUsername } from "./social";
 import { LONDON_PLACES, RELINK_DEMO_POSTS, SUPERSEDED_DEMO, type LondonPlace } from "./london";
+import { seedSpots } from "./spots";
 import { seedToronto } from "./toronto";
 import { MASTER_COUNT, masterActivities } from "./master";
 import { seedCityEvents } from "./cityEvents";
@@ -232,6 +233,7 @@ async function seedExtras(db: Database) {
   await seedLondon(db);
   await seedEateries(db);
   await seedToronto(db);
+  await seedSpots(db);
   await seedCityEvents(db);
   await seedSocial(db);
   // Brand rename (Firsts -> Lively) for databases seeded before it.

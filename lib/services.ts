@@ -203,7 +203,7 @@ function boardSignal(state: BoardState): { event: EventType; signal?: Signal } {
  * The places-to-eat directory has ~900 entries; showing them all would bury everything else.
  * The feed gets a small daily sample of local (non-chain) spots; the Food page has the rest.
  */
-const isOsmOnly = (id: string) => id.startsWith("osm_") || id.startsWith("tor_osm_");
+const isOsmOnly = (id: string) => /^(tor_)?(osm|spot)_/.test(id);
 function feedPool(all: Activity[], seed: string, eateries = 10) {
   const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
   // Unusual cuisines first (Ethiopian before another pizza place), shuffled daily within each group.

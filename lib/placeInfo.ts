@@ -5,6 +5,7 @@
 //   1. PLACE_FIXES: hand-checked website, phone and address (verified Dec 21, 2026).
 //   2. Type from the name: "Extreme Indoor Golf" is indoor golf, whatever the map says.
 //   3. Fuller summaries for the generic open-data blurbs.
+import locations from "./data/master-locations.json";
 import type { Activity } from "./types";
 
 export interface PlaceFix { website?: string; phone?: string; address?: string; lat?: number; lng?: number }
@@ -25,6 +26,9 @@ export const PLACE_FIXES: Record<string, PlaceFix> = {
   // Western Campus Recreation's own page for the building
   gym_w310132539: { website: "https://www.uwo.ca/campusrec/about/wsrc.html" },
 };
+
+/** Where master-list places are, for the ones added without an address (Overture Maps, Dec 2026). */
+const LOCATIONS = locations as Record<string, PlaceFix>;
 
 interface TypeRule { re: RegExp; type: string; summary: (city: string) => string; begin?: string[]; tags?: string[] }
 
@@ -135,7 +139,7 @@ export function isMapListing(a: Pick<Activity, "permission" | "sourceUrl" | "pla
 export function refinePlace(a: Activity): Activity {
   if (a.permission !== "listing" || a.isDemo) return a;
   let out = a;
-  const fix = PLACE_FIXES[a.id];
+  const fix = PLACE_FIXES[a.id] ?? LOCATIONS[a.id];
   if (fix) {
     out = { ...out, website: fix.website ?? out.website, bookingUrl: out.bookingUrl ?? fix.website, phone: fix.phone ?? out.phone,
       address: fix.address ?? out.address, location: fix.address ?? out.location, lat: fix.lat ?? out.lat, lng: fix.lng ?? out.lng };

@@ -1,5 +1,7 @@
 // "Places for this" on an idea page: real spots in the city that help someone actually do it.
+import { CITIES, type CityId } from "./cities";
 import { km } from "./geo";
+import { matchPlaces, spread } from "./nearby";
 import { specificTags } from "./tags";
 import { PHOTO_SPOTS } from "./guides/hobbies";
 import type { Activity } from "./types";
@@ -11,10 +13,16 @@ const TAG_CUISINE: Record<string, string[]> = {
   brunch: ["Breakfast & brunch"], breakfast: ["Breakfast & brunch"], "bubble-tea": ["Bubble tea"], bread: ["Bakery"], baking: ["Bakery"], noodles: ["Japanese & sushi", "Vietnamese", "Asian"],
 };
 
-export interface PlaceLink { id: string; title: string; sub: string; photo?: string; distance?: number }
+export interface PlaceLink { id: string; title: string; sub: string; photo?: string; distance?: number; lat: number; lng: number }
+/** `gear` is where to buy what the idea needs. `total` counts every match, for "see them all on the map". */
+export interface Places { heading: string; places: PlaceLink[]; gear?: PlaceLink[]; total?: number }
+
+/** How many places the page keeps ready, so "near me" can re-sort without asking the server. */
+const POOL = 60;
+const GEAR_POOL = 24;
 
 // Curated places, then venues and shops, then places to eat.
-const rank = (x: Activity) => (x.permission === "listing" && !/^tor_(osm|eat|gym|cls|sty)_/.test(x.id) ? 0 : x.placeKind === "eatery" ? 2 : 1);
+const rank = (x: Activity) => (x.permission === "listing" && !/^(tor_(osm|eat|gym|cls|sty|spot)|spot)_/.test(x.id) ? 0 : x.placeKind === "eatery" ? 2 : 1);
 
 const WEAK_TAGS = new Set(["winter", "summer", "fitness", "volunteer", "volunteering", "community", "water", "nature", "science", "class", "classes", "art", "sports", "hands-on", "night-out", "events", "beginner", "outdoors", "meet-people", "learning", "creative", "history", "music", "games", "food", "friends", "skills", "course", "useful"]);
 // Ideas whose only tag match is a different activity (juggling and aerial are not theatre).
@@ -25,9 +33,23 @@ const TRAIN_KINDS = new Set(["Gym", "YMCA", "CrossFit gym", "Campus rec centre"]
 const trainsHere = (x: Activity) => !/gymnastic|creative|\barts?\b|figure skating|curling|swim club|dance|ballet|soccer|basketball|hockey|volleyball/i.test(x.title)
   && (TRAIN_KINDS.has(x.costText) || (/centre/i.test(x.costText) && /fitness|\bgym\b|athletic|wellness centre/i.test(x.title)));
 
-export function placesFor(a: Activity, all: Activity[], max = 8, cityName = "London"): { heading: string; places: PlaceLink[] } | null {
+export function placesFor(a: Activity, all: Activity[], max = 8, cityName = "London"): Places | null {
   const real = all.filter((x) => x.id !== a.id && x.lat != null && x.lng != null);
-  const link = (x: Activity, d?: number): PlaceLink => ({ id: x.id, title: x.title, sub: [x.costText, x.address].filter(Boolean).join(" · "), photo: x.media.url, distance: d });
+  const link = (x: Activity, d?: number): PlaceLink => ({ id: x.id, title: x.title, sub: [x.costText, x.address].filter(Boolean).join(" · "), photo: x.media.site?.image ?? (x.media.mapTile ? undefined : x.media.url), distance: d, lat: x.lat!, lng: x.lng! });
+
+  // Ideas, class guides and side hustles: the kinds of places chosen for each one.
+  const matched = matchPlaces(a.id, all, CITIES[cityName.toLowerCase() as CityId]?.center ?? CITIES.london.center);
+  if (matched) {
+    const { gear } = matched;
+    const main = matched.do.length ? matched.do : gear.length ? [] : matched.ask;
+    if (!main.length && !gear.length) return null;
+    const gearLinks = spread(gear).slice(0, GEAR_POOL).map((x) => link(x));
+    if (!main.length) return { heading: `Where to get supplies in ${cityName}`, places: gearLinks, total: gear.length };
+    return {
+      heading: matched.do.length ? `Places for this in ${cityName}` : `Good places to ask in ${cityName}`,
+      places: spread(main).slice(0, POOL).map((x) => link(x)), gear: gearLinks.length ? gearLinks : undefined, total: main.length + gear.length,
+    };
+  }
 
   // Neighbourhood guides: hand-picked places first, then independent spots within a short walk.
   if (a.id.startsWith("tor_hood-") && a.lat != null && a.lng != null) {
@@ -111,6 +133,6 @@ export function placesFor(a: Activity, all: Activity[], max = 8, cityName = "Lon
   const tagged = real.filter((x) => x.category === a.category && x.placeKind !== "eatery" && x.placeKind !== "gym" && x.tags.some((t) => mine.includes(t))
     && (mini || x.costText !== "Mini golf"));
   const places = tagged.slice(0, max).map((x) => link(x));
-  const heading = a.id.startsWith("gd_trip-") ? `Can't wait? Day trips from ${cityName}` : `Where to do this in ${cityName}`;
+  const heading = a.id.startsWith("gd_trip-") ? `Can't wait? Day trips from ${cityName}` : `Places for this in ${cityName}`;
   return places.length ? { heading, places } : null;
 }

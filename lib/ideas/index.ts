@@ -182,10 +182,10 @@ const CITY_LINKS: Record<"London" | "Toronto", { library: [string, string]; rec:
 const LIBRARY = new Set(["book-clubs", "creative-writing", "learn-a-new-language", "genealogy", "3d-printing", "reading-challenge", "lectures-and-talks", "resume-and-interview-skills", "zines"]);
 const REC = new Set(["swimming-lessons-adult", "outdoor-skating", "rec-ice-hockey-and-shinny", "badminton", "table-tennis", "tennis", "skateboarding", "tobogganing"]);
 
-export const mapsSearchUrl = (q: string) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
 export const webSearch = (q: string) => `https://www.google.com/search?q=${encodeURIComponent(q)}`;
 
-export interface IdeaExtra { cta: { label: string; url: string }; links: { label: string; url: string }[] }
+/** `local`: something you go and do somewhere, so the page shows places on our own map and `cta` is only the fallback. */
+export interface IdeaExtra { local?: boolean; cta: { label: string; url: string }; links: { label: string; url: string }[] }
 
 function ideaKey(id: string): { key: string; city: "London" | "Toronto" } | undefined {
   if (id.startsWith("tor_idea_")) return { key: id.slice(9), city: "Toronto" };
@@ -208,10 +208,11 @@ export function ideaExtras(id: string): (IdeaExtra & { where: string; text: Idea
   if (REC.has(k.key)) links.push({ label: CITY_LINKS[k.city].rec[0], url: CITY_LINKS[k.city].rec[1] });
   if (/What's on/i.test(where)) links.unshift({ label: "What's on", url: "/events" });
   else if (/the Map/i.test(where)) links.unshift({ label: "Open the Map", url: "/map" });
-  const cta = AT_HOME.test(search)
+  const local = !AT_HOME.test(search);
+  const cta = !local
     ? links[0] && !links[0].url.startsWith("/") ? links.shift()! : { label: `Learn more about ${idea.title.replace(/\s*\(.*\)$/, "").toLowerCase()}`, url: webSearch(`${search} beginner guide`) }
-    : { label: `Search nearby: ${search}`, url: mapsSearchUrl(`${search} near ${cityName}`) };
-  return { cta, links, where, text, idea, city: k.city };
+    : { label: `Search the web: ${search}`, url: webSearch(`${search} ${cityName}`) };
+  return { local, cta, links, where, text, idea, city: k.city };
 }
 
 // Demo listings (act_) are example ideas shown in both cities. They name fictional businesses,
@@ -225,7 +226,7 @@ const DEMO: Record<string, DemoStep> = {
   act_015: { idea: "woodworking" }, act_016: { idea: "drawing-and-sketching" }, act_017: { idea: "ukulele" },
   act_018: { idea: "model-kits-gunpla-tamiya" }, act_019: { search: "classic car show cruise night" }, act_020: { search: "trading card game store" },
   act_021: { idea: "vintage-clothing" }, act_022: { idea: "bike-repair" }, act_024: { idea: "first-solo-trip" },
-  act_025: { label: "Map of waterfalls in Hamilton", url: mapsSearchUrl("waterfalls Hamilton, ON") },
+  act_025: { search: "waterfalls near Hamilton" },
   act_026: { label: "VIA Rail: London to Toronto", url: "https://www.viarail.ca/en/explore-our-destinations/trains/ontario-and-quebec/london-to-toronto" },
   act_027: { idea: "language-exchange-meetups" }, act_028: { idea: "book-clubs" }, act_029: { idea: "stargazing" },
   act_030: { idea: "game-development" }, act_031: { idea: "first-aid-and-cpr" }, act_032: { idea: "gardening-community-plots" },
@@ -240,9 +241,9 @@ export function demoExtras(id: string, city: "London" | "Toronto"): IdeaExtra | 
   if (!d) return;
   if ("idea" in d) {
     const x = ideaExtras(`${city === "Toronto" ? "tor_idea_" : "idea_"}${d.idea}`);
-    return x && { cta: x.cta, links: x.links };
+    return x && { local: x.local, cta: x.cta, links: x.links };
   }
-  if ("search" in d) return { cta: { label: `Search nearby: ${d.search}`, url: mapsSearchUrl(`${d.search} near ${city}, ON`) }, links: [] };
+  if ("search" in d) return { local: true, cta: { label: `Search the web: ${d.search}`, url: webSearch(`${d.search} ${city}, ON`) }, links: [] };
   if ("library" in d) return { cta: { label: `Book a free room: ${CITY_LINKS[city].library[0].replace(" programs", "")}`, url: CITY_LINKS[city].library[1] }, links: [] };
   return { cta: { label: d.label, url: d.url }, links: [] };
 }
@@ -285,7 +286,7 @@ export function refineIdea(a: Activity): Activity {
   const desc = (city === "Toronto" && TORONTO_SUMMARIES[idea.key]) ? `${sentence(text[0])} In Toronto: ${sentence(TORONTO_SUMMARIES[idea.key])}` : sentence(text[0]);
   const whereText = where && !/^see /i.test(where) ? ` Where to start in ${city}: ${sentence(where)}` : "";
   const steps = [
-    where ? (/^see /i.test(where) ? `${where.replace(/^see /i, "Look in ")} for dates` : `Start with: ${where}`) : `${x.cta.label} (button above)`,
+    where ? (/^see /i.test(where) ? `${where.replace(/^see /i, "Look in ")} for dates` : `Start with: ${where}`) : x.local ? "Find a place to try it (button above)" : `${x.cta.label} (button above)`,
     /class|course|lesson|workshop|school|studio/i.test(text[2] ?? "") ? "Book a beginner or intro session first; most supply the gear" : "Try it once before buying any gear",
     "Save it to your Life Board and pick a date, or invite a friend",
   ];
