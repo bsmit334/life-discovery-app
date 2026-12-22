@@ -1,7 +1,7 @@
 "use client";
 // The parts of the story pages that need the browser: a story opened from a link, the maker on its own page, and the archive.
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Story, StoryRing } from "@/lib/stories";
 import Icon from "../Icon";
 import StoryMaker, { type MakerStart } from "./StoryMaker";
@@ -13,15 +13,22 @@ function useLeave(home: string) {
   return () => { if (document.referrer.startsWith(location.origin) || history.length > 2) router.back(); else router.replace(home); };
 }
 
+/** Stories draw over the whole page, which only exists once we're in the browser. */
+function useInBrowser() {
+  const [on, setOn] = useState(false);
+  useEffect(() => setOn(true), []);
+  return on;
+}
+
 export function OneStory({ ring, start }: { ring: StoryRing; start: number }) {
   const leave = useLeave(`/u/${ring.user.username}`);
-  return <StoryViewer rings={[ring]} start={{ ring: 0, story: start }} onClose={leave} />;
+  return useInBrowser() && <StoryViewer rings={[ring]} start={{ ring: 0, story: start }} onClose={leave} />;
 }
 
 export function MakerPage({ uploads, start }: { uploads: boolean; start?: MakerStart }) {
   const router = useRouter();
   const leave = useLeave("/home");
-  return <StoryMaker uploads={uploads} start={start} onClose={leave} onDone={() => { router.replace("/home"); router.refresh(); }} />;
+  return useInBrowser() && <StoryMaker uploads={uploads} start={start} onClose={leave} onDone={() => { router.replace("/home"); router.refresh(); }} />;
 }
 
 export function Archive({ ring }: { ring: StoryRing | null }) {
