@@ -30,6 +30,7 @@ export default function Page() {
           <tr><td>Profile details, photos and videos you post, follows, likes, event RSVPs and event notes</td><td>To run the social features. These are visible to other members, and public for Creator and Business accounts.</td></tr>
           <tr><td>Direct messages you send and receive, who you block, and messages you report</td><td>To deliver your messages. Only you and the person you're talking to can read a chat. Curators see a message only if someone in the chat reports it. Deleting your account deletes your messages.</td></tr>
           <tr><td>In-app activity (which ideas you saw, opened, saved or tried)</td><td>To improve recommendations and to measure, in totals, whether the pilot helps people try new things. We do not record IP addresses, device details, location or what you type in search.</td></tr>
+          <tr><td>If you turn on phone alerts: the alert address your browser gives us for that device, and which kinds you want</td><td>To send the alerts you asked for. Alerts say who sent a message, never what it says. Turning alerts off or logging out deletes the address.</td></tr>
           <tr><td>Pilot survey answers</td><td>To understand whether Lively is useful. Admins see totals and comments without your name.</td></tr>
           <tr><td>Reports you make about content</td><td>To keep the community safe.</td></tr>
         </tbody>
@@ -41,6 +42,7 @@ export default function Page() {
         <li><b>Vercel</b> hosts the website (servers may be in the United States). Like any website host, it may briefly log technical details such as IP addresses to keep the service running and secure.</li>
         <li><b>Supabase</b> stores the database and uploaded photos and videos, in Canada (Central region).</li>
         <li><b>An email provider</b> (Brevo or Resend) sends account emails such as email confirmation and password reset.</li>
+        <li>If you turn on phone alerts, they are delivered by your browser's own service (<b>Apple</b>, <b>Google</b>, <b>Mozilla</b> or <b>Microsoft</b>). What the alert says is encrypted so only your device can read it.</li>
         <li>Your browser loads photos from <b>Unsplash</b>, map tiles from <b>OpenStreetMap</b>, and preview images from some businesses' own websites. Those services see a normal web request from your device.</li>
       </ul>
       <p>Some of these providers are outside Canada, so your information may be processed under the laws of other countries. We may also disclose information if the law requires it.</p>
@@ -58,6 +60,7 @@ export default function Page() {
         <li><b>See and download:</b> Settings, then "Download my data".</li>
         <li><b>Correct:</b> edit your profile and preferences in Settings at any time.</li>
         <li><b>Reset recommendations:</b> Settings, then "Reset what the feed has learned".</li>
+        <li><b>Phone alerts:</b> off unless you turn them on. Settings, then "Phone alerts", to choose which kinds or turn them off.</li>
         <li><b>Delete:</b> Settings, then "Delete my account". This removes your account, posts, board, plans, goals and activity.</li>
         <li><b>Ask or complain:</b> email <Contact />. If you're not satisfied with our answer, you can contact the Office of the Privacy Commissioner of Canada.</li>
       </ul>

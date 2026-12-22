@@ -798,4 +798,32 @@ alter table story_views enable row level security;
 alter table reactions enable row level security;
 alter table post_comments enable row level security;
 alter table post_tags enable row level security;
+
+-- opt-in phone notifications (web push): devices, which kinds, and server-only values
+create table if not exists push_subscriptions (
+  id text primary key,
+  user_id text not null references users(id) on delete cascade,
+  session_token text not null references sessions(token) on delete cascade,
+  endpoint text not null unique,
+  p256dh text not null,
+  auth text not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists push_subscriptions_user_idx on push_subscriptions(user_id);
+create index if not exists push_subscriptions_session_idx on push_subscriptions(session_token);
+create table if not exists push_settings (
+  user_id text primary key references users(id) on delete cascade,
+  messages boolean not null default true,
+  plans boolean not null default true,
+  weekend boolean not null default true,
+  updated_at timestamptz not null default now()
+);
+create table if not exists app_state (
+  key text primary key,
+  value text not null,
+  updated_at timestamptz not null default now()
+);
+alter table push_subscriptions enable row level security;
+alter table push_settings enable row level security;
+alter table app_state enable row level security;
 `;

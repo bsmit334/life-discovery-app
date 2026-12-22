@@ -11,6 +11,7 @@ import { AppError, missingTable, notSwitchedOn } from "./errors";
 import { toProfile } from "./repo";
 import type { Profile } from "./types";
 import { setBlock as setAccountBlock } from "./blocks";
+import { afterResponse, sendPush } from "./push";
 
 export const MAX_LENGTH = 2000;
 export const REQUEST_LIMIT = 3; // messages someone can send before you accept their request
@@ -131,7 +132,7 @@ async function buildShare(tx: Tx, me: string, share: unknown): Promise<SharedCar
 
 /** Send a message (text, a shared card, or both) to someone by username. */
 export async function sendMessage(me: string, username: string, input: { text?: unknown; share?: unknown }): Promise<Message> {
-  return guard(async () => {
+  const sent = await guard(async () => {
     const d = await db();
     return d.transaction(async (tx) => {
       const other = await userByName(tx, username);
@@ -185,6 +186,29 @@ export async function sendMessage(me: string, username: string, input: { text?: 
       return toMessage(row, me);
     });
   });
+  await afterResponse(() => alertPhone(sent.id));
+  return sent;
+}
+
+/**
+ * Tell the other person's phone about a new message: who it's from, never what it says. Skipped for
+ * requests, when they have the chat open (it checks in every few seconds), and when they already got
+ * an alert for this chat in the last 10 minutes and haven't looked yet.
+ */
+async function alertPhone(messageId: string) {
+  const [m] = await (await db()).query(
+    `select x.*, u.name, u.username from (
+       select m.id, m.conversation_id, m.sender_id, m.created_at, c.status,
+              case when c.user_a = m.sender_id then c.user_b else c.user_a end as to_id,
+              case when c.user_a = m.sender_id then c.b_read_at else c.a_read_at end as read_at
+         from messages m join conversations c on c.id = m.conversation_id where m.id = $1) x
+       join users u on u.id = x.sender_id
+      where x.status = 'active' and (x.read_at is null or x.read_at < x.created_at - interval '15 seconds')
+        and not exists (select 1 from messages e where e.conversation_id = x.conversation_id and e.sender_id = x.sender_id and e.id <> x.id
+          and e.created_at <= x.created_at and e.created_at > x.created_at - interval '10 minutes' and (x.read_at is null or e.created_at > x.read_at))`,
+    [messageId],
+  );
+  if (m) await sendPush(m.to_id, "messages", { title: `${m.name} sent you a message`, url: `/messages/${m.username}`, tag: `chat:${m.conversation_id}` });
 }
 
 /** Send the same idea, post or plan to a few people at once, with an optional note. */

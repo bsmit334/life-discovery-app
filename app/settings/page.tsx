@@ -10,6 +10,7 @@ import { storageMode } from "@/lib/storage";
 import RemindersForm from "@/components/RemindersForm";
 import { getReminderSettings } from "@/lib/notifications";
 import { emailConfigured } from "@/lib/email";
+import PhoneAlerts from "@/components/PhoneAlerts";
 import MessageSettings from "@/components/messages/MessageSettings";
 import { getMessageSettings } from "@/lib/messages";
 import SharingSettings from "@/components/SharingSettings";
@@ -46,6 +47,7 @@ export default async function Page() {
         <p className="muted center">Your feed uses these answers plus your Interested / Want to try / Not for me taps. It never locks you into a type: about 1 in 4 ideas is deliberately something different.</p>
         <PreferencesForm initial={await getPreferences(u.id)} mode="edit" />
         <SharingSettings initial={boardVis.visibility} available={boardVis.available} blocked={blocked} username={own.username} />
+        <PhoneAlerts />
         <RemindersForm initial={reminders} available={available} emailReady={emailConfigured()} />
         <MessageSettings initial={await getMessageSettings(u.id)} />
         <GetAppPanel />

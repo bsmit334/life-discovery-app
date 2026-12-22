@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Nav from "@/components/Nav";
 import PlanView from "@/components/PlanView";
+import { AlertsTip } from "@/components/PhoneAlerts";
 import { userOrLogin } from "@/lib/joinLink";
 import { getPlan } from "@/lib/friends";
 import { getActivity } from "@/lib/services";
@@ -33,6 +34,7 @@ export default async function Page({ params, searchParams }: Props) {
         <Link href="/friends" className="muted small">Back to friends and plans</Link>
         {plan ? (
           <>
+            {plan.myStatus && <AlertsTip text="Get an alert when friends answer or the day changes." />}
             <PlanView initial={plan} me={u.username} code={code} activity={activity ? { id: activity.id, title: activity.title, media: activity.media, costText: activity.costText, address: activity.address } : null} />
             {plan.myStatus && <div style={{ marginTop: 12 }}><ShareLinkPanel kind="plan" id={plan.id} token={shareLink?.token} title={plan.title} /></div>}
           </>

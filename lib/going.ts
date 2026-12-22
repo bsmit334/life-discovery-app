@@ -14,11 +14,12 @@ import { cityOfId, type CityId } from "./cities";
 import { toActivity, toProfile } from "./repo";
 import { listBoard, saveToBoard, updateBoardItem } from "./services";
 import type { Activity, Profile } from "./types";
+import { notify } from "./notifications";
 
 export const VISIBILITIES = ["friends", "public", "private"] as const;
 export type Visibility = (typeof VISIBILITIES)[number];
 export const VISIBILITY_LABELS: Record<Visibility, { label: string; hint: string }> = {
-  friends: { label: "Friends", hint: "Friends see your name. Everyone else just sees a number." },
+  friends: { label: "Friends", hint: "Friends see your name and may get an alert. Everyone else just sees a number." },
   public: { label: "Everyone", hint: "Any member can see your name." },
   private: { label: "Only me", hint: "Nobody sees it and you aren't counted." },
 };
@@ -303,4 +304,48 @@ export async function planOwnerFor(viewerId: string, planId: string): Promise<{ 
     );
     return r ? { ownerId: r.user_id, activityId: r.activity_id, title: r.title } : null;
   }, null);
+}
+
+// ---------- telling friends ----------
+
+/** A few seconds to change your mind or switch to "Only me" before friends hear about it. */
+export const GOING_GRACE_MS = 20_000;
+const GOING_ALERTS_A_DAY = 2; // more than this still show in the app, but don't buzz
+
+/**
+ * "Sam is going to The Early Bird on Saturday. Want in?" for friends (people who follow each other).
+ * Reads the plan as it is now, so one that was cancelled or made private tells nobody. Each friend
+ * hears about one plan per person per night.
+ */
+export async function tellFriendsGoing(userId: string, what: { activityId: string; night: string } | { eventId: string }): Promise<number> {
+  return guard(async () => {
+    const d = await db();
+    const [p] = "eventId" in what
+      ? await d.query(
+          `select e.title, e.starts_on as night, '/events/' || e.id as url from city_event_rsvps r join city_events e on e.id = r.event_id
+            where r.user_id = $1 and r.event_id = $2 and r.state = 'going' and r.visibility <> 'private' and e.status = 'published'`,
+          [userId, what.eventId])
+      : await d.query(
+          `select a.title, np.night, '/activity/' || a.id as url from night_plans np join activities a on a.id = np.activity_id
+            where np.user_id = $1 and np.activity_id = $2 and np.night = $3 and np.visibility <> 'private' and a.status = 'published'`,
+          [userId, what.activityId, what.night]);
+    if (!p) return 0;
+    const today = cityToday();
+    const night = dateStr(p.night);
+    // Only the coming week: "Sam is going out in March" can wait until March.
+    if (night < today || night > addDays(today, 7)) return 0;
+    const [me] = await d.query("select name from users where id = $1", [userId]);
+    const label = nightLabel(night, today);
+    const when = label === "Tonight" || label === "Tomorrow" ? label.toLowerCase() : `on ${label}`;
+    const friends = await d.query(
+      `select u.id, (select count(*)::int from notifications n where n.user_id = u.id and n.kind = 'friend_going' and n.created_at > now() - interval '1 day') as recent
+         from users u where u.id <> $1 and not u.is_demo and ${mutualSql("$1", "u.id")} and ${notBlockedSql("$1", "u.id")} limit 200`,
+      [userId],
+    );
+    let told = 0;
+    for (const f of friends) {
+      if (await notify(f.id, { kind: "friend_going", title: `${me.name} is going to ${p.title} ${when}`, body: "Want in?", url: p.url, dedupe: `going:${userId}:${night}`, push: f.recent < GOING_ALERTS_A_DAY })) told++;
+    }
+    return told;
+  }, 0);
 }

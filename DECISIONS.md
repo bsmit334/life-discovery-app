@@ -182,3 +182,20 @@ Brenden (Dec 22) wanted the Life Board to feel like a real vision board, with yo
 - Four one-tap looks (Vision collage, Scrapbook, Magazine cover, After dark) are presets of theme + layout + font, so people can still mix their own.
 - Your own words and photos are "cards" stored in the board's style JSON (no new table), max 60 per board, cleaned server-side.
 - Extra boards live in `life_boards` (migration 020). Your personal board is unchanged and keeps its own sharing setting (private by default). Extra boards are private when created. A board only lists ids of your own saves; visitors see titles, photos and your words, never notes, dates, goals or Journey. Private boards are never shown on profiles, and guests never see any board.
+
+## 25. Opt-in phone alerts (Dec 22, 2026, Brenden's request)
+Replaces "no push notifications" in #17 and "web push was left out" in #22. The rules from those sections still hold.
+- **Off until someone taps Turn on** (Settings, or a one-time offer on Notifications and plan pages). The browser's
+  permission box only ever appears from that tap. On iPhone it works only from the Home Screen app, so Safari shows
+  the install steps instead.
+- **Three kinds, each with a switch:** messages; plans and friends going out; the Friday picks. Reactions, comments,
+  stories, matches, message requests and recaps never buzz a phone.
+- **Limits:** quiet 11 p.m. to 8 a.m. except messages; one alert per chat per 10 minutes until it's opened; at most two
+  "friend is going" alerts a day. Everything still shows in the app.
+- **Privacy:** an alert names the sender but never shows the message. "I'm going" tells friends only, 20 seconds
+  after the tap, and only if the plan still exists and isn't "Only me". Each device is tied to its login, so logging out or
+  resetting the password stops alerts there.
+- **Free, no account or key to set up:** `web-push` signs alerts with a key pair the app makes on first use (app_state,
+  supabase/022_push.sql). Deleting that row disconnects every device until its owner turns alerts on again.
+- **Daily run without a secret:** `/api/cron/reminders` now also works when CRON_SECRET isn't set. Without the secret it
+  runs at most once a day, after 9 a.m., and reveals nothing.

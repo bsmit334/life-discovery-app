@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Nav from "@/components/Nav";
 import Notifications from "@/components/Notifications";
+import { AlertsTip } from "@/components/PhoneAlerts";
 import { requirePageUser } from "@/lib/session";
 import { listNotifications, remindersFor } from "@/lib/notifications";
 
@@ -21,7 +22,10 @@ export default async function Page() {
         {!available ? (
           <p className="notice">Notifications switch on after a quick database update. Nothing is lost in the meantime.</p>
         ) : (
-          <Notifications initial={items} />
+          <>
+            <AlertsTip text="Want to hear about plans and messages without opening the app?" />
+            <Notifications initial={items} />
+          </>
         )}
       </div>
     </main>
