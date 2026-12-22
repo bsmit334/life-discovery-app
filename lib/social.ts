@@ -17,7 +17,7 @@ import { objectExists, ownsPath, kindOfPath, publicUrl, removeObject } from "./s
 import type { Activity, AccountType, BoardItem, Post, PostView, Profile } from "./types";
 import { REAL_ACCOUNT } from "./accountReview";
 import { farmSignals } from "./moderation";
-import { screenText } from "./moderationServer";
+import { screenProfileText, screenText } from "./moderationServer";
 import { isPostTopic } from "./postTopics";
 import { blockState, isBlockedEitherWay } from "./blocks";
 
@@ -90,6 +90,14 @@ export async function updateProfile(
   userId: string,
   input: { username?: string; name?: string; bio?: string; website?: string; accountType?: AccountType; avatarPath?: string | null; banner?: unknown; pronouns?: unknown; category?: unknown },
 ): Promise<Profile> {
+  // Check only what's changing, so someone with older words can still update their photo.
+  const [cur] = await (await db()).query("select * from users where id = $1", [userId]);
+  if (cur) {
+    const changes = [
+      ["username", input.username, cur.username], ["name", input.name, cur.name], ["bio", input.bio, cur.bio], ["pronouns", input.pronouns, styleOf(cur.profile_style).pronouns],
+    ] as const;
+    for (const [field, next, was] of changes) if (typeof next === "string" && next.trim() && next.trim() !== (was ?? "").trim()) await screenProfileText(userId, field, next);
+  }
   const oldFiles: string[] = [];
   const saved = await (await db()).transaction(async (tx) => {
     const [row] = await tx.query("select * from users where id = $1 for update", [userId]);

@@ -4,6 +4,7 @@
 import { db, newId, now, type Tx } from "./db";
 import { AppError, missingTable, notSwitchedOn } from "./errors";
 import { mutualSql } from "./going";
+import { screenProfileText } from "./moderationServer";
 import { slidesOf } from "./postMedia";
 import { MAX_HIGHLIGHTS, MAX_HIGHLIGHT_ITEMS, MAX_HIGHLIGHT_TITLE } from "./profileStyle";
 import { toPost } from "./repo";
@@ -104,6 +105,11 @@ async function cleanCover(userId: string, input: unknown, items: StoredItem[], b
 
 /** Make a highlight (no id) or change one. */
 export async function saveHighlight(userId: string, id: string | null, input: HighlightInput): Promise<{ id: string }> {
+  if (input.title !== undefined) {
+    const title = cleanTitle(input.title);
+    const same = id && (await guard(async () => (await db()).query("select 1 from highlights where id = $1 and user_id = $2 and title = $3", [id, userId, title]))).length;
+    if (!same) await screenProfileText(userId, "highlight name", title);
+  }
   const dropped: string[] = [];
   const out = await guard(async () => (await db()).transaction(async (tx) => {
     // One change at a time per person, so two taps can't overwrite each other.

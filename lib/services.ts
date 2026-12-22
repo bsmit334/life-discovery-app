@@ -23,6 +23,7 @@ import type { Activity, BoardItem, BoardState, Category, FeedbackAction, Prefere
 import { BOARD_STATES, CATEGORIES } from "./types";
 
 import { AppError } from "./errors";
+import { screenProfileText } from "./moderationServer";
 import { assignUsername } from "./social";
 import { removeObject, removeUserFiles } from "./storage";
 import { exportPlansAndGoals } from "./plans";
@@ -33,7 +34,7 @@ export { AppError };
 
 const SESSION_DAYS = 30;
 
-export type PublicUser = Pick<User, "id" | "email" | "name" | "role"> & { username: string };
+export type PublicUser = Pick<User, "id" | "email" | "name" | "role"> & { username: string; avatarUrl?: string };
 const toPublic = (u: User): PublicUser => ({ id: u.id, email: u.email, name: u.name, role: u.role, username: u.username ?? "" });
 
 // ---------- auth ----------
@@ -44,6 +45,7 @@ export async function signup(input: { email: string; name: string; password: str
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new AppError(400, "Please enter a valid email.");
   if (!name) throw new AppError(400, "Please enter a first name.");
   checkPassword(input.password);
+  await screenProfileText(null, "name", name);
   const d = await db();
   return d.transaction(async (tx) => {
     if ((await tx.query("select 1 from users where email = $1", [email])).length) throw new AppError(409, "An account with that email already exists.");
@@ -77,7 +79,7 @@ export async function logout(token: string) {
 export async function userFromSession(token: string | undefined): Promise<PublicUser | null> {
   if (!token) return null;
   const [row] = await (await db()).query("select u.* from sessions s join users u on u.id = s.user_id where s.token = any($1::text[]) and s.expires_at > now()", [sessionKeys(token)]);
-  return row && !row.suspended_at ? toPublic(toUser(row)) : null;
+  return row && !row.suspended_at ? { ...toPublic(toUser(row)), avatarUrl: (row.avatar_url as string | null) ?? undefined } : null;
 }
 
 /** The key this login is stored under, for things tied to a device (phone alerts). */
