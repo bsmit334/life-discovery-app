@@ -108,11 +108,10 @@ export interface Match { p: Program; score: number; reasons: string[]; note?: st
 
 export function matchPrograms(a: Answers, max = 3): Match[] {
   if (!a.goal || (a.goal === "sport" && !a.sport)) return [];
-  const goal = GOALS.find((g) => g.id === a.goal)!;
   const pool = PROGRAMS.filter((p) => (a.goal === "sport" ? p.sport === a.sport : p.goals.includes(a.goal!) && (a.goal !== "race" || !a.sport || p.sport === a.sport)));
   return pool.map((p) => {
     let score = 100 - p.goals.indexOf(a.goal!) * 6;
-    const reasons: string[] = [a.goal === "sport" || (a.goal === "race" && a.sport) ? `Made for ${sportOf(a.sport)!.label}` : p.goals[0] === a.goal ? `Built to: ${goal.label.toLowerCase()}` : `Also helps you ${goal.label.toLowerCase()}`];
+    const reasons: string[] = [a.goal === "sport" || (a.goal === "race" && a.sport) ? `Made for ${sportOf(a.sport)!.label}` : p.goals[0] === a.goal ? "Made for this goal" : "Also good for this goal"];
     const notes: string[] = [];
     if (a.level) {
       if (p.levels.includes(a.level)) { score += 25; reasons.push(p.levels.length === 3 ? "Works at any level" : "Right for your level"); }

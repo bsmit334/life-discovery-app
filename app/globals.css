@@ -2447,3 +2447,13 @@ label.btn.off { opacity: .55; }
 .set-bars dd { margin: 0; display: flex; align-items: center; gap: 8px; padding-right: 26px; }
 .set-bar { height: 12px; border-radius: 0 4px 4px 0; background: var(--accent); }
 @media (max-width: 520px) { .set-bars div { grid-template-columns: 130px 1fr; } }
+/* Programs are a long list, so phones get compact rows. */
+@media (max-width: 599px) {
+  .prog-grid { gap: 10px; }
+  .prog-grid .trip-card { flex-direction: row; }
+  .prog-grid .trip-photo { width: 104px; height: auto; aspect-ratio: auto; flex: none; }
+  .prog-grid .trip-body { min-width: 0; }
+  .prog-grid h3 { font-size: 15px; }
+}
+.src { margin-top: 12px; }
+.src summary { cursor: pointer; font-weight: 600; margin-bottom: 8px; }

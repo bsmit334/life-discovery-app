@@ -61,7 +61,6 @@ export default function ProgramPlan({ planId, activityId, weeks, sessions, tests
               <div className="muted small">{done} of {all.length} sessions done{next ? ` · Next: ${next.title}` : ""}</div>
             </div>
             <Link href="/board#roadmaps" className="btn sm">Life Board</Link>
-            <button type="button" className="btn sm" onClick={() => { if (done === 0 || confirm("Stop this program? Your ticks and notes for it will be cleared.")) { stop(planId); flash("Program removed"); } }}>Stop</button>
           </>
         ) : (
           <>
@@ -144,6 +143,7 @@ export default function ProgramPlan({ planId, activityId, weeks, sessions, tests
           <div className="field" style={{ marginTop: 12 }}>
             <label htmlFor="prog-notes">My numbers and notes (only you see this)</label>
             <textarea id="prog-notes" key={planId} maxLength={2000} defaultValue={plan.notes} style={{ minHeight: 110 }} placeholder={"Week 1: squat 60 kg × 8\nWeek 2: 62.5 kg × 8"} onBlur={(e) => { if (e.target.value !== plan.notes) { update(planId, { notes: e.target.value }); flash("Notes saved"); } }} />
+            <div style={{ marginTop: 8 }}><button type="button" className="linkish small muted" onClick={() => { if (done === 0 || confirm("Stop this program? Your ticks and notes for it will be cleared.")) { stop(planId); flash("Program removed"); } }}>Stop this program</button></div>
           </div>
         )}
       </section>

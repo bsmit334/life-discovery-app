@@ -23,7 +23,7 @@ export const SPORT_PROGRAMS: Program[] = [
     ],
     weeks: lift(12, [["a", "c", "b"]], [4, 4, 4], { 1: "Copenhagen planks will surprise you. Start with your knee on the bench.", 4: "Lighter week: half the sets.", 5: "Heavier lifts, longer intervals.", 9: "Fewer reps. Move everything fast.", 12: "Easy week. Repeat your tests." }),
     progress: RULES, test: ["10 m sprint (a friend and a phone video work)", "Longest broad jump", "Copenhagen plank: seconds each side"],
-    inSeason: ["Two days a week: session A with half the sets, and 10 minutes of groin and shoulder work.", "Skip the intervals. Games cover that."],
+    inSeason: ["Two days a week: the two strength days with half the sets, and 10 minutes of groin and shoulder work.", "Skip the intervals. Games cover that."],
     why: ["Two hours a week of off-ice strength for 12 weeks improved forward skating speed in junior players.", "One NHL team went from 11 groin strains over two seasons to 3 after an inner-thigh strength program."], sources: ["hockey", "hockeygroin", "groin"], next: ["strong-barbell", "cardio-engine"], related: ["gd_team-london-nationals", "gd_team-mustangs-hockey-basketball"],
   },
   {
@@ -106,7 +106,7 @@ export const SPORT_PROGRAMS: Program[] = [
       { id: "b", name: "One leg and rotation", time: "45 min", warmup: ["5 minutes easy cardio", "10 cat-cows", "5 world's greatest stretches"], moves: [{ ex: "mb-chest", sets: "3 × 5", rest: "60 s" }, { ex: "bulgarian", sets: "3 × 8 each leg", rest: "90 s" }, { ex: "row-cable", sets: "3 × 10", rest: "90 s" }, { ex: "chop", sets: ["3 × 10 each side", "3 × 6 each side, fast"], rest: "60 s" }, { ex: "bird-dog", sets: "2 × 8 each side" }] },
     ],
     weeks: lift(8, [["a", "b"]], [4, 4], { 1: "Turn from your hips, not your lower back.", 4: "Lighter week.", 5: "Everything fast. Rest more between sets.", 8: "Repeat your tests at a simulator if you can." }),
-    progress: [...RULES, "Finish session B with 10 full-speed practice swings each way if you have the room."], test: ["Driver speed at a simulator or range", "Broad jump", "Trap bar deadlift: weight for 5 reps"],
+    progress: [...RULES, "Finish the second day with 10 full-speed practice swings each way if you have the room."], test: ["Driver speed at a simulator or range", "Broad jump", "Trap bar deadlift: weight for 5 reps"],
     inSeason: ["Once a week, not the day before a round."],
     why: ["Leg power and explosive upper-body strength had the strongest links with clubhead speed. Standard flexibility and balance tests had almost none."], sources: ["golf", "acsm"], next: ["fit-for-life", "loosen-up"], related: ["gd_outdoor-golf"],
   },
