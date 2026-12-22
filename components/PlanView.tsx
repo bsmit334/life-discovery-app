@@ -53,6 +53,14 @@ export default function PlanView({ initial, me, code, activity, invite }: { init
             <span style={{ minWidth: 0 }}><span className="muted small">{activity.costText}</span><b className="ellipsis">{activity.title}</b>{activity.address && <span className="muted small ellipsis">{activity.address}</span>}</span>
           </Link>
         )}
+        {p.pageItem && (
+          <Link href={p.pageItem.url} className="plan-from">
+            <Icon name="calendar" size={20} />
+            <span style={{ minWidth: 0 }}><span className="muted small">From {p.pageItem.from}</span><b className="ellipsis">{p.pageItem.title}</b><span className="muted small">{[p.pageItem.when, p.pageItem.venue].filter(Boolean).join(" · ")}</span></span>
+          </Link>
+        )}
+        {p.pageItem?.cancelled && <p className="error" style={{ margin: 0 }}>{p.pageItem.from} cancelled this. Your plan is still here if you want to do something else.</p>}
+        {p.pageItem?.moved && !p.pageItem.cancelled && <p className="notice" style={{ margin: 0 }}>{p.pageItem.from} now has this on {p.pageItem.when}. {isOwner ? "Change the day below to match." : "Whoever made the plan can change the day."}</p>}
         <div>
           <div className="plan-date">{p.planDate ? fmt(p.planDate) : p.night.nights.length ? "Vote on the night" : "Day to be decided"}{p.timeText ? ` · ${p.timeText}` : ""}</div>
           <h1 style={{ margin: "4px 0 0" }}>{p.title}</h1>

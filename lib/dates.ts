@@ -11,3 +11,10 @@ export function daysUntil(date: string, now = new Date()): number {
   const at = (d: string) => Date.parse(`${d}T12:00:00Z`);
   return Math.round((at(date) - at(cityToday(now))) / 86400000);
 }
+
+/** The date n days after a YYYY-MM-DD date. */
+export function addDays(date: string, n: number): string {
+  const d = new Date(`${date}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
