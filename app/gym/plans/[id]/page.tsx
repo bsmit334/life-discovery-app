@@ -7,19 +7,22 @@ import OwnActions from "@/components/own/OwnActions";
 import { listPieces } from "@/lib/boardBlocks";
 import { readOwnGuide } from "@/lib/ownGuides";
 import { daysAWeek, ownPlanId, ownSessions, ownWeeks } from "@/lib/ownKinds";
+import { videosForSkills } from "@/lib/skillVideos";
 import { loginUrl, pageViewer } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Fitness plan · Lively", robots: { index: false } };
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
-  const { user: u } = await pageViewer();
+  const { user: u, id: viewer } = await pageViewer();
   const { id } = await params;
   const g = await readOwnGuide(u, id, "program");
   if (g === "login") redirect(loginUrl(`/gym/plans/${id}`));
   if (!g) notFound();
   const p = g.data;
   const board = u && g.mine ? await listPieces(u.id, null) : { available: false };
+  const sessions = ownSessions(p);
+  const videos = await videosForSkills([...new Set(sessions.flatMap((s) => s.moves.flatMap((m) => m.skill ?? [])))], viewer);
   const copy = `/gym/plans/new?from=${g.id}`;
   return (
     <main className="page">
@@ -36,7 +39,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           <div><span className="muted small">Length</span><b>{p.weeks} {p.weeks === 1 ? "week" : "weeks"}</b></div>
           {p.sessions.length > 0 && <div><span className="muted small">Workouts</span><b>{p.sessions.map((s) => s.name).join(", ")}</b></div>}
         </div>
-        <ProgramPlan planId={ownPlanId(g.id)} weeks={ownWeeks(p)} sessions={ownSessions(p)} tests={[]} title={g.title} href={`/gym/plans/${g.id}`} canChart={board.available}
+        <ProgramPlan planId={ownPlanId(g.id)} weeks={ownWeeks(p)} sessions={sessions} videos={videos} guest={!u} tests={[]} title={g.title} href={`/gym/plans/${g.id}`} canChart={board.available}
           notYours={g.mine ? undefined : <Link className="btn primary" href={u ? copy : `/signup?next=${encodeURIComponent(copy)}`}>Save my own copy</Link>} />
         {p.basedOn && <p className="small muted">Based on {p.basedOn}.</p>}
         {!g.mine && <p className="small muted">Written by a member, not checked by a trainer. If something hurts, stop.</p>}

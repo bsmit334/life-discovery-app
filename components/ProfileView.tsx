@@ -331,7 +331,7 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, follows
               <div className="stack">
                 <h2>Report {profile.username}</h2>
                 <div className="stack" style={{ gap: 6 }}>
-                  {Object.entries(REPORT_KINDS).map(([k, label]) => (
+                  {Object.entries(REPORT_KINDS).filter(([k]) => k !== "wrong").map(([k, label]) => (
                     <label key={k} className="row" style={{ gap: 8, fontWeight: 500 }}>
                       <input type="radio" name="rk" checked={reportKind === k} onChange={() => setReportKind(k)} style={{ width: "auto" }} /> {label}
                     </label>

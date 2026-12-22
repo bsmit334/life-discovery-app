@@ -123,7 +123,7 @@ export function ownSessions(p: OwnProgram) {
     id: s.id, name: s.name, time: s.time, warmup: [] as string[],
     moves: s.moves.map((m) => {
       const e = m.ex ? EXERCISES[m.ex] : undefined;
-      return { name: m.name, works: e?.works ?? "", how: e?.how ?? "", swap: e?.swap ?? "", watch: watchUrl(m.name), sets: [m.sets], rest: m.rest || undefined, note: m.note || undefined };
+      return { skill: e ? `gym-${m.ex}` : undefined, name: m.name, works: e?.works ?? "", how: e?.how ?? "", swap: e?.swap ?? "", watch: watchUrl(m.name), sets: [m.sets], rest: m.rest || undefined, note: m.note || undefined };
     }),
   }));
 }

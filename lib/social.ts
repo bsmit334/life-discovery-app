@@ -26,7 +26,7 @@ const HIDE_BLOCKED = `not exists (select 1 from user_blocks bk where (bk.blocker
 // What this viewer may see on shared pages: nothing from blocked accounts, and signed-out visitors
 // only see posts from public accounts (creators, businesses and our own demo accounts).
 // (Suspended accounts are read through to_jsonb so these queries also work before supabase/025 adds the column.)
-const VISIBLE_AUTHOR = `${HIDE_BLOCKED} and ${REAL_ACCOUNT} and ($1 <> 'guest' or u.is_demo or u.account_type in ('creator','business'))`;
+export const VISIBLE_AUTHOR = `${HIDE_BLOCKED} and ${REAL_ACCOUNT} and ($1 <> 'guest' or u.is_demo or u.account_type in ('creator','business'))`;
 
 // ---------- usernames ----------
 
@@ -542,11 +542,18 @@ export async function adminPostReports(adminId: string) {
   return rows.map((r) => ({ id: r.id, reason: r.reason, kind: (r.kind ?? "other") as ReportKind, postId: r.post_id, mediaUrl: r.media_url, mediaKind: r.media_kind, caption: r.caption, status: r.status, username: r.username }));
 }
 
-export async function adminResolvePostReport(adminId: string, reportId: string, hide: boolean) {
+/** "untag" leaves the post up but takes it out of the skill pages: fine as a post, wrong as a lesson. */
+export async function adminResolvePostReport(adminId: string, reportId: string, hide: boolean, untag = false) {
   const taken = await (await db()).transaction(async (tx) => {
     if (!(await isAdmin(tx, adminId))) throw new AppError(403, "Admins only.");
     const [r] = await tx.query("update post_reports set status = 'resolved' where id = $1 returning *", [reportId]);
     if (!r) throw new AppError(404, "Report not found.");
+    if (untag) {
+      await tx.query("delete from post_skills where post_id = $1", [r.post_id]);
+      await tx.query("update post_reports set status = 'resolved' where post_id = $1 and kind = 'wrong'", [r.post_id]);
+      const [p] = await tx.query("select user_id from posts where id = $1", [r.post_id]);
+      return p ? { userId: p.user_id as string, postId: r.post_id as string, kind: "untag" as const } : null;
+    }
     if (!hide) {
       // Hidden by the automatic check, and a curator says it's fine.
       if (String(r.reason).startsWith(`${AUTO}hidden`)) await tx.query("update posts set status = 'published' where id = $1", [r.post_id]);
@@ -557,8 +564,10 @@ export async function adminResolvePostReport(adminId: string, reportId: string, 
     return p ? { userId: p.user_id as string, postId: r.post_id as string, kind: (r.kind ?? "other") as ReportKind } : null;
   });
   // Tell the creator, so a takedown is never a mystery.
-  if (taken) {
-    const why = taken.kind === "copyright" ? "someone said it uses their video, photo or music without permission" : taken.kind === "privacy" ? "someone shown in it said they didn't agree to be posted" : taken.kind === "clip" ? "it looks like a meme, a clip or someone else's work, and Lively is for things people do themselves" : "it was reported and a curator found it breaks the community rules";
+  if (taken?.kind === "untag") {
+    await notify(taken.userId, { kind: "post_hidden", title: "Your video was taken off the skill pages", body: "Someone said the how-to could teach a mistake or get a person hurt, and a curator agreed. Your post is still up. If you think that's wrong, you can appeal from the community guidelines page.", url: `/p/${taken.postId}`, dedupe: `untag:${taken.postId}` });
+  } else if (taken) {
+    const why = taken.kind === "copyright" ? "someone said it uses their video, photo or music without permission" : taken.kind === "privacy" ? "someone shown in it said they didn't agree to be posted" : taken.kind === "wrong" ? "it showed a how-to that could get someone hurt" : taken.kind === "clip" ? "it looks like a meme, a clip or someone else's work, and Lively is for things people do themselves" : "it was reported and a curator found it breaks the community rules";
     await notify(taken.userId, { kind: "post_hidden", title: "One of your posts was taken down", body: `A curator hid one of your posts because ${why}. If you think that's a mistake, you can appeal from the community guidelines page.`, url: `/p/${taken.postId}`, dedupe: `hidden:${taken.postId}` });
   }
 }

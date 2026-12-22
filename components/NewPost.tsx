@@ -3,6 +3,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { call, uploadFile } from "@/lib/client";
 import FriendPicker from "./FriendPicker";
+import SkillPicker, { useSkills, type SkillPick } from "./skills/SkillPicker";
 import {
   ASPECT_LABEL, ASPECT_RATIO, FILTERS, MAX_SLIDES, POST_ASPECTS, REEL_ASPECT, filterCss,
   type Aspect, type PostFormat,
@@ -103,9 +104,9 @@ async function bake(it: Item, aspect: Aspect): Promise<{ file: File; filterBaked
   return { file: new File([blob], "photo.jpg", { type: "image/jpeg" }), filterBaked };
 }
 
-export default function NewPost({ ideas, username, name, enabled }: { ideas: { id: string; title: string }[]; username: string; name: string; enabled: boolean }) {
+export default function NewPost({ ideas, username, name, enabled, skill }: { /** Came from a skill's page to share a video of it. */ skill?: { id: string; name: string }; ideas: { id: string; title: string }[]; username: string; name: string; enabled: boolean }) {
   const router = useRouter();
-  const [format, setFormat] = useState<PostFormat>("post");
+  const [format, setFormat] = useState<PostFormat>(skill ? "reel" : "post");
   const [step, setStep] = useState<Step>("pick");
   const [items, setItems] = useState<Item[]>([]);
   const [cur, setCur] = useState(0);
@@ -113,6 +114,8 @@ export default function NewPost({ ideas, username, name, enabled }: { ideas: { i
   const [caption, setCaption] = useState("");
   const [idea, setIdea] = useState("");
   const [topic, setTopic] = useState("");
+  const [pick, setPick] = useState<SkillPick>({ skills: skill ? [skill.id] : [], kind: "" });
+  const skillData = useSkills();
   const [placeQ, setPlaceQ] = useState("");
   const [rights, setRights] = useState(false);
   const [sponsored, setSponsored] = useState(false);
@@ -129,6 +132,11 @@ export default function NewPost({ ideas, username, name, enabled }: { ideas: { i
   useEffect(() => () => urls.current.forEach((u) => URL.revokeObjectURL(u)), []);
 
   const it = items[cur];
+  // Skills are for videos, once tagging is switched on.
+  const skillsOn = !!skillData?.on && items[0]?.kind === "video";
+  const tagged = skillsOn && pick.skills.length > 0;
+  // It has to be about something: a place, a topic or a skill.
+  const ready = rights && !!(idea || topic || tagged) && (!tagged || !!pick.kind);
   const box = format === "reel" ? REEL_ASPECT : aspect;
   const patch = useCallback((p: Partial<Item>, i = cur) => setItems((xs) => xs.map((x, n) => (n === i ? { ...x, ...p } : x))), [cur]);
 
@@ -183,6 +191,7 @@ export default function NewPost({ ideas, username, name, enabled }: { ideas: { i
     setCaption("");
     setIdea("");
     setTopic("");
+    setPick({ skills: [], kind: "" });
     setRights(false);
     setSponsored(false);
     setDiscard(false);
@@ -190,7 +199,7 @@ export default function NewPost({ ideas, username, name, enabled }: { ideas: { i
   }
 
   async function share() {
-    if (!items.length || !rights || !(idea || topic)) return;
+    if (!items.length || !ready) return;
     setErr("");
     try {
       setProgress(0);
@@ -214,6 +223,7 @@ export default function NewPost({ ideas, username, name, enabled }: { ideas: { i
       const post = await call<{ id: string }>("/api/posts", {
         path: slides[0].path, slides, format, aspect: box, caption, activityId: idea || undefined, topic: topic || undefined, rightsConfirmed: rights, sponsored,
       });
+      if (tagged) await call(`/api/posts/${post.id}/skills`, pick).catch(() => {});
       // Tag friends after the post exists (a failed tag never loses the post).
       if (tags.length) await call(`/api/posts/${post.id}/tags`, { usernames: tags }).catch(() => {});
       router.push(`/p/${post.id}`);
@@ -249,6 +259,7 @@ export default function NewPost({ ideas, username, name, enabled }: { ideas: { i
           onDrop={(e) => { e.preventDefault(); setOver(false); add(e.dataTransfer.files); }}
         >
           <Icon name={format === "reel" ? "reels" : "stack"} size={64} />
+          {skill && <p className="ce-label">For {skill.name}</p>}
           <p className="ce-drop-title"><span className="drag-word">{format === "reel" ? "Drag a video here" : "Drag photos and videos here"}</span><span className="tap-word">{format === "reel" ? "Pick a video to share" : "Pick photos or a video to share"}</span></p>
           <p className="muted small" style={{ margin: 0 }}>
             {format === "reel" ? "Vertical videos fill the screen in Reels. Up to 50 MB." : "Up to 10 photos as a carousel, or one video. Up to 50 MB each."}
@@ -279,7 +290,7 @@ export default function NewPost({ ideas, username, name, enabled }: { ideas: { i
         <button className="icon-btn" aria-label="Back" onClick={back} disabled={progress !== null}><Icon name="back" size={22} /></button>
         <b>{title}</b>
         {step === "caption"
-          ? <button className="ce-next" disabled={!rights || !(idea || topic) || progress !== null} onClick={share}>{progress === null ? "Share" : "Sharing..."}</button>
+          ? <button className="ce-next" disabled={!ready || progress !== null} onClick={share}>{progress === null ? "Share" : "Sharing..."}</button>
           : <button className="ce-next" onClick={next}>Next</button>}
       </div>
       <div className="ce-body">
@@ -345,6 +356,13 @@ export default function NewPost({ ideas, username, name, enabled }: { ideas: { i
                 <textarea value={caption} onChange={(e) => setCaption(e.target.value)} maxLength={2200} placeholder="Write a caption... What is it? Where? Would you recommend it to a first-timer?" autoFocus />
                 <span className="muted small">{caption.length.toLocaleString()}/2,200</span>
               </div>
+              {skillsOn && (
+                <div>
+                  <p className="ce-label">What skill does it show?</p>
+                  <SkillPicker value={pick} onChange={setPick} caption={caption} options={skillData.skills} />
+                  <p className="muted small skill-note">It shows on that skill&apos;s page, so people learning it can find you. Up to 5.</p>
+                </div>
+              )}
               <div className="ce-row">
                 <span className="ce-row-label"><Icon name="pin" size={20} /> {idea ? ideas.find((i) => i.id === idea)?.title : "Add location"}</span>
                 {idea && <button className="btn sm" onClick={() => setIdea("")}>Remove</button>}
@@ -362,7 +380,7 @@ export default function NewPost({ ideas, username, name, enabled }: { ideas: { i
                   <p className="muted small" style={{ margin: "6px 0 0 4px" }}>Tagged posts show on that place&apos;s page, so people can see what it&apos;s really like.</p>
                 </div>
               )}
-              {!idea && (
+              {!idea && !tagged && (
                 <div>
                   <p className="ce-label" id="ce-topic">What&apos;s it about?</p>
                   <div className="row" role="group" aria-labelledby="ce-topic" style={{ gap: 6 }}>
@@ -387,10 +405,10 @@ export default function NewPost({ ideas, username, name, enabled }: { ideas: { i
                 <span className="small">I made this or have permission to post it, including any music or audio, and anyone shown is OK with it being shared.</span>
               </label>
               {err && <p className="error">{err}</p>}
-              <button className="btn primary block" disabled={!rights || !(idea || topic) || progress !== null} onClick={share}>
+              <button className="btn primary block" disabled={!ready || progress !== null} onClick={share}>
                 {progress === null ? "Share" : progress < 100 ? `Uploading... ${progress}%` : "Posting..."}
               </button>
-              {!(idea || topic) ? <p className="muted small" style={{ margin: 0 }}>Tag a place or pick what it&apos;s about to share.</p> : !rights && <p className="muted small" style={{ margin: 0 }}>Tick the box above to share.</p>}
+              {tagged && !pick.kind ? <p className="muted small" style={{ margin: 0 }}>Say what kind of video it is to share.</p> : !(idea || topic || tagged) ? <p className="muted small" style={{ margin: 0 }}>{skillsOn ? "Tag a skill or a place, or pick what it's about, to share." : "Tag a place or pick what it's about to share."}</p> : !rights && <p className="muted small" style={{ margin: 0 }}>Tick the box above to share.</p>}
               <p className="muted small" style={{ margin: 0 }}>Posts are public to everyone signed in and appear on @{username}{format === "reel" ? " and in Reels" : ""}. If your account is new, a curator has a quick look before your posts reach Reels. Anyone can report a post; curators can remove it.</p>
             </div>
           )}
