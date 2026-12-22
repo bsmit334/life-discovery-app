@@ -45,6 +45,8 @@ export const BOARD_SHAPES = {
   torn: "Torn",
   polaroid: "Polaroid",
   stamp: "Stamp",
+  star: "Star",
+  heart: "Heart",
 } as const;
 export type ShapeId = keyof typeof BOARD_SHAPES;
 
@@ -74,9 +76,10 @@ export const CARD_KINDS = {
   statement: { label: "I am statement" },
   sticky: { label: "Sticky note" },
   photo: { label: "Your photo" },
+  shape: { label: "Shape" },
 } as const;
 export type CardKind = keyof typeof CARD_KINDS;
-export const CARD_COLORS = ["#efe9e1", "#2b2724", "#164a3a", "#c5dc58", "#ffffff", "#d9c7b8", "#fff7c2"] as const;
+export const CARD_COLORS = ["#efe9e1", "#2b2724", "#164a3a", "#c5dc58", "#ffffff", "#d9c7b8", "#fff7c2", "#f1b5a0", "#9ec5e8", "#f4d35e", "#e86a4a", "#b9a6e0"] as const;
 export interface BoardCard {
   id: string;
   kind: CardKind;
@@ -85,6 +88,8 @@ export interface BoardCard {
   photo: string | null;
   /** The section it sits in, or null for the whole board. */
   section: string | null;
+  /** For a shape you add yourself: which shape. */
+  shape?: ShapeId;
 }
 export const MAX_CARDS = 60;
 
@@ -112,7 +117,15 @@ export interface BoardSection {
   theme: BoardThemeId | null;
   layout: BoardLayoutId | null;
   cover: string | null;
+  /** The section this one sits inside (a subsection), or null at the top. */
+  parent?: string | null;
+  /** More of its own look. Null follows the section above it, then the board. */
+  font?: BoardFontId | null;
+  bgColor?: string | null;
+  overlap?: OverlapLevel | null;
 }
+/** Sections can sit inside sections, up to this many levels deep. */
+export const MAX_SECTION_DEPTH = 3;
 
 /** Ready-made sections. The key matches what Lively already files saves under, so they fill themselves. */
 export const SECTION_PRESETS: { key: string; name: string; hub: string }[] = [
@@ -229,7 +242,26 @@ export function cleanStyle(input: unknown, base: BoardStyle = DEFAULT_STYLE): Bo
         theme: typeof x.theme === "string" && x.theme in BOARD_THEMES ? (x.theme as BoardThemeId) : null,
         layout: typeof x.layout === "string" && x.layout in BOARD_LAYOUTS ? (x.layout as BoardLayoutId) : null,
         cover: cleanPhotoUrl(x.cover),
+        parent: typeof x.parent === "string" && x.parent ? sectionKey(x.parent) || null : null,
+        font: typeof x.font === "string" && x.font in BOARD_FONTS ? (x.font as BoardFontId) : null,
+        bgColor: typeof x.bgColor === "string" && /^#[0-9a-f]{6}$/i.test(x.bgColor) ? x.bgColor.toLowerCase() : null,
+        overlap: x.overlap === 0 || x.overlap === 1 || x.overlap === 2 ? x.overlap : null,
       });
+    }
+    // A parent must be another section; no loops, and not too deep.
+    const keys = new Set(out.sections.map((x) => x.key));
+    const byKey = new Map(out.sections.map((x) => [x.key, x]));
+    for (const x of out.sections) {
+      if (x.parent && (!keys.has(x.parent) || x.parent === x.key)) x.parent = null;
+    }
+    for (const x of out.sections) {
+      const chain = new Set([x.key]);
+      let p = x.parent;
+      while (p) {
+        if (chain.has(p) || chain.size >= MAX_SECTION_DEPTH) { x.parent = null; break; }
+        chain.add(p);
+        p = byKey.get(p)?.parent ?? null;
+      }
     }
   }
   if (has("cards") && Array.isArray(i.cards)) {
@@ -242,11 +274,12 @@ export function cleanStyle(input: unknown, base: BoardStyle = DEFAULT_STYLE): Bo
       if (!id || !kind || seen.has(id)) continue;
       const text = typeof x.text === "string" ? x.text.replace(/[\r\t]+/g, " ").replace(/ {2,}/g, " ").trim().slice(0, 160) : "";
       const photo = kind === "photo" ? cleanPhotoUrl(x.photo) : null;
-      if (kind === "photo" ? !photo : !text) continue;
+      if (kind === "photo" ? !photo : kind === "shape" ? false : !text) continue;
+      const shape = kind === "shape" ? (typeof x.shape === "string" && x.shape in BOARD_SHAPES ? (x.shape as ShapeId) : "circle") : undefined;
       seen.add(id);
       const color = typeof x.color === "string" && (CARD_COLORS as readonly string[]).includes(x.color.toLowerCase()) ? x.color.toLowerCase() : CARD_COLORS[0];
       const section = typeof x.section === "string" && x.section ? sectionKey(x.section) || null : null;
-      out.cards.push({ id, kind, text, color, photo, section });
+      out.cards.push({ id, kind, text: kind === "shape" ? text.slice(0, 24) : text, color, photo, section, ...(shape ? { shape } : {}) });
       if (out.cards.length >= MAX_CARDS) break;
     }
   }
