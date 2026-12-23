@@ -1,10 +1,10 @@
 "use client";
 import { useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { call } from "@/lib/client";
 import { useFeedback } from "./useFeedback";
 import Icon from "./Icon";
+import { chooseBoards } from "./SaveSheet";
 import ShareButton from "./ShareButton";
 import SendTo from "./messages/SendTo";
 
@@ -53,7 +53,8 @@ export function MinorActions({ activityId }: { activityId: string }) {
 }
 
 /**
- * One Save button, the same as on the cards: it puts the idea on the Life Board ("Want to try").
+ * One tap puts the idea on the Life Board, the same as on the cards. "Choose boards" sits right beside it,
+ * before anything is saved, for the other boards or a new one. Sending and inviting go on the row below.
  * It sits right under the summary, so nobody scrolls to find it.
  * Every button says what happened, right where it was tapped.
  */
@@ -66,10 +67,12 @@ export default function ActionBar({ activityId, onBoard, guest, title }: { activ
   return (
     <>
       <div className="save-row">
-        <button className={`btn save-main ${saved ? "dark" : "primary"}`} disabled={saved} aria-pressed={saved} onClick={() => act(activityId, "want_to_try")}>
-          <Icon name={saved ? "bookmarked" : "bookmark"} size={18} /> {saved ? "On your board" : "Save to your Life Board"}
+        <button className={`btn save-main ${saved ? "dark" : "primary"}`} aria-pressed={saved} onClick={() => (saved ? chooseBoards({ activityId }) : act(activityId, "want_to_try"))}>
+          <Icon name={saved ? "bookmarked" : "bookmark"} size={18} /> {saved ? "Saved" : "Save to Life Board"}
         </button>
-        {saved && <Link href="/board" className="btn">View board</Link>}
+        {!guest && <button className="btn save-pick" onClick={() => chooseBoards({ activityId })}>Choose boards</button>}
+      </div>
+      <div className="save-row more">
         {guest
           ? <ShareButton kind="activity" id={activityId} title={title} text={`${title}. Want to try it with me?`} guest />
           : <button className="btn" onClick={() => setSending(true)} aria-label="Send to a friend"><Icon name="share" size={18} /> Send</button>}

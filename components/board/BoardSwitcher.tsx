@@ -1,6 +1,6 @@
 "use client";
 // Your boards: the personal one (every save) and any others you've made, each private, for friends or public.
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Icon from "../Icon";
@@ -10,14 +10,24 @@ import { BOARD_THEMES, type BoardThemeId } from "@/lib/boardTheme";
 import { themeVars } from "./vars";
 import { readRecord } from "@/lib/records";
 import { cityToday } from "@/lib/dates";
+import { askInvite, askWhoSees, visIcon, visName, type Vis } from "./WhoSees";
 
-type Vis = "private" | "friends" | "public";
 const NEW_BOARD = "lively:new-board";
 const IDEAS = ["2027 vision board", "Summer plans", "Glow up"];
 const LIFTS = ["Bench press", "Squat", "Deadlift"].map((name) => ({ name, now: "" }));
 
-export default function BoardSwitcher({ boards, current }: { boards: { id: string; name: string; visibility: Vis; ownerName?: string | null; editors?: number }[]; current: string | null }) {
+export default function BoardSwitcher({ boards, current, main, albumsOn = false }: { boards: { id: string; name: string; visibility: Vis; ownerName?: string | null; editors?: number; album?: boolean }[]; current: string | null; /** Who sees your main Life Board. */ main: Vis; albumsOn?: boolean }) {
   const router = useRouter();
+  const row = useRef<HTMLElement>(null);
+  // With many boards, the one you're on may sit past the edge.
+  useEffect(() => {
+    const el = row.current, on = el?.querySelector<HTMLElement>(".on");
+    if (!el || !on || on.offsetLeft + on.offsetWidth <= el.clientWidth) return;
+    // It lands just after the "who can see it" button, which stays put.
+    el.scrollLeft = on.offsetLeft - (el.querySelector<HTMLElement>(".who-chip")?.offsetWidth ?? 0) - 22;
+  }, [current, boards.length]);
+  const here = boards.find((b) => b.id === current);
+  const seen = here ? here.visibility : main;
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [vis, setVis] = useState<Vis>("private");
@@ -61,13 +71,19 @@ export default function BoardSwitcher({ boards, current }: { boards: { id: strin
   }
   return (
     <>
-      <nav className="bswitch" aria-label="Your boards">
-        <Link href="/board" className={`bswitch-chip ${!current ? "on" : ""}`} aria-current={!current ? "page" : undefined}><Icon name="lock" size={12} /> Personal</Link>
+      <nav ref={row} className="bswitch" aria-label="Your boards">
+        {!here?.ownerName && (
+          <button className="bswitch-chip who-chip" onClick={askWhoSees} aria-label={`Who can see this board: ${visName(seen, here?.editors)}. Change`}>
+            <Icon name={visIcon(seen, here?.editors)} size={14} /> {visName(seen, here?.editors)} <Icon name="right" size={12} />
+          </button>
+        )}
+        <Link href="/board" className={`bswitch-chip ${!current ? "on" : ""}`} aria-current={!current ? "page" : undefined}><Icon name={visIcon(main)} size={12} /> Life Board</Link>
         {boards.map((b) => (
-          <Link key={b.id} href={`/board?b=${b.id}`} className={`bswitch-chip ${current === b.id ? "on" : ""}`} aria-current={current === b.id ? "page" : undefined}>
-            <Icon name={b.ownerName || b.editors ? "people" : b.visibility === "private" ? "lock" : "people"} size={12} /> {b.ownerName ? `${b.ownerName.split(" ")[0]}'s ${b.name}` : b.name}
-            {(b.ownerName || (b.editors ?? 0) > 0) && <span className="bswitch-together">Together</span>}
+          <Fragment key={b.id}><Link href={`/board?b=${b.id}`} className={`bswitch-chip ${current === b.id ? "on" : ""}`} aria-current={current === b.id ? "page" : undefined}>
+            <Icon name={b.ownerName ? "people" : visIcon(b.visibility, b.editors)} size={12} /> {b.ownerName ? `${b.ownerName.split(" ")[0]}'s ${b.name}` : b.name}
+            {(b.ownerName || ((b.editors ?? 0) > 0 && b.id !== current)) && <span className="bswitch-together">Together</span>}
           </Link>
+          {b.id === current && !b.ownerName && <button className="bswitch-chip" onClick={askInvite}><Icon name="adduser" size={14} /> Invite</button>}</Fragment>
         ))}
         <button className="bswitch-chip add" onClick={begin}><Icon name="plus" size={12} /> New board</button>
       </nav>
@@ -80,18 +96,18 @@ export default function BoardSwitcher({ boards, current }: { boards: { id: strin
             </div>
             {!type && (
               <div className="bt-grid">
-                {(Object.keys(BOARD_TYPES) as BoardTypeId[]).map((k) => (
-                  <button key={k} className="bt" onClick={() => choose(k)}><img src={BOARD_TYPES[k].photo} alt="" referrerPolicy="no-referrer" /><b>{BOARD_TYPES[k].label}</b><span>{BOARD_TYPES[k].hint}</span></button>
+                {(Object.keys(BOARD_TYPES) as BoardTypeId[]).filter((k) => k !== "album" || albumsOn).map((k) => (
+                  <button key={k} className="bt" onClick={() => choose(k)}><img src={BOARD_TYPES[k].photo} alt="" referrerPolicy="no-referrer" /><b>{BOARD_TYPES[k].label}{BOARD_TYPES[k].together && <i className="bswitch-together">Together</i>}</b><span>{BOARD_TYPES[k].hint}</span></button>
                 ))}
                 <button className="bt blank" onClick={() => choose("blank")}><Icon name="plus" size={20} /><b>Start from scratch</b><span>An empty board. Add shapes, words, photos and sections yourself</span></button>
               </div>
             )}
             {type && <>
-            {t && <div className="bt-top"><img src={t.photo} alt="" referrerPolicy="no-referrer" /><div><h2>{t.label} board</h2><p>Comes with {t.sections.map((s) => s.name).join(", ")}. Rename, move or delete any of it.</p></div></div>}
+            {t && <div className="bt-top"><img src={t.photo} alt="" referrerPolicy="no-referrer" /><div><h2>{type === "album" ? t.label : `${t.label} board`}</h2><p>{type === "album" ? "You pick who's in it next. Everyone adds their photos, and only they can see it." : `Comes with ${t.sections.map((s) => s.name).join(", ")}. Rename, move or delete any of it.`}</p></div></div>}
             {!t && <p className="muted small" style={{ margin: 0 }}>It opens empty, and you place everything yourself. Pick colours to start with. You can change them any time.</p>}
             <div className="field">
               <label htmlFor="nb-name">{type === "goal" ? "What's the goal?" : "Name"}</label>
-              <input id="nb-name" value={name} maxLength={60} placeholder={type === "goal" ? "e.g. Become an electrician" : "e.g. Summer 2027"} onChange={(e) => setName(e.target.value)} />
+              <input id="nb-name" value={name} maxLength={60} placeholder={type === "goal" ? "e.g. Become an electrician" : type === "album" ? "e.g. Cottage weekend, Maya's birthday" : "e.g. Summer 2027"} onChange={(e) => setName(e.target.value)} />
               {!t && <div className="pills" style={{ marginTop: 6 }}>{IDEAS.map((x) => <button key={x} className="pill" onClick={() => setName(x)}>{x}</button>)}</div>}
             </div>
             {!t && (
@@ -113,7 +129,7 @@ export default function BoardSwitcher({ boards, current }: { boards: { id: strin
                 <p className="muted small" style={{ margin: "6px 0 0" }}>They go on your personal records, with room for runs, reps and times too.</p>
               </div>
             )}
-            <div className="field">
+            {type !== "album" && <div className="field">
               <label>Who can see it</label>
               <div className="pills">
                 {(["private", "friends", "public"] as const).map((v) => (
@@ -123,7 +139,7 @@ export default function BoardSwitcher({ boards, current }: { boards: { id: strin
               <p className="muted small" style={{ margin: "6px 0 0" }}>
                 {vis === "private" ? (t?.together ? "Just you and the people you invite. You pick them next." : "Private. You can share it later.") : vis === "friends" ? "People you follow who follow you back see it on your profile." : "Any member can see it on your profile."} Others only ever see photos, titles and your words.
               </p>
-            </div>
+            </div>}
             {error && <p className="error small">{error}</p>}
             <button className="btn primary block" disabled={!name.trim() || busy} onClick={create}>{busy ? "Creating..." : t?.together ? "Create and invite" : "Create board"}</button>
             </>}

@@ -2,6 +2,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { call } from "@/lib/client";
+import { announceSaved } from "@/components/SaveSheet";
 import type { Occupation } from "@/lib/careers/catalog";
 
 type Props = {
@@ -38,9 +39,9 @@ export default function CatalogBrowser({ occupations, categories, teer, city }: 
   const short = city.id === "london" ? "London, ON" : "Toronto, ON";
   async function save(o: Occupation) {
     try {
-      await call("/api/board", { title: `Career: ${o.title}`, theme: "career", notes: `NOC ${o.code} · ${teer[o.teer].short}\n${teer[o.teer].what}`, state: "curious" });
+      const item = await call<{ id: string }>("/api/board", { title: `Career: ${o.title}`, theme: "career", notes: `NOC ${o.code} · ${teer[o.teer].short}\n${teer[o.teer].what}`, state: "curious" });
       setSaved((s) => ({ ...s, [o.code]: true }));
-      setToast("Saved to your Life Board");
+      announceSaved({ itemId: item.id });
     } catch (e) {
       setToast((e as Error).message);
     }

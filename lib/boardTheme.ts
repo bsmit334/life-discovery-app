@@ -203,7 +203,12 @@ export interface BoardStyle {
   flat: string[];
   /** What you took off the board without deleting it: plan pieces, photos, saves, sections. Only ids (or "section.id"). */
   off: string[];
+  /** A shared album: a board only for photos, seen only by the people invited to it. Set when it's made, never changed. */
+  album?: true;
 }
+
+/** Taken off the board, or off the section it sits in ("section.id"). Others never see these. */
+export const isOff = (off: string[], id: string) => off.some((x) => x === id || x.endsWith(`.${id}`));
 
 export const DEFAULT_STYLE: BoardStyle = { title: "", tagline: "", theme: "lively", layout: "collage", coverId: null, order: [], sizes: {}, photos: {}, font: "clean", bgColor: null, bgPhoto: null, inkColor: null, accentColor: null, paperColor: null, free: {}, sections: [], cards: [], shapes: {}, overlap: 1, showAll: false, flat: [], off: [] };
 
@@ -238,6 +243,7 @@ export function cleanStyle(input: unknown, base: BoardStyle = DEFAULT_STYLE): Bo
   if (has("overlap") && (i.overlap === 0 || i.overlap === 1 || i.overlap === 2)) out.overlap = i.overlap;
   if (has("flat") && Array.isArray(i.flat)) out.flat = [...new Set(i.flat.filter((x): x is string => typeof x === "string").map(sectionKey).filter(Boolean))].slice(0, 100);
   if (has("off") && Array.isArray(i.off)) out.off = [...new Set(i.off.filter((x): x is string => typeof x === "string" && FREE_KEY.test(x)))].slice(0, 2000);
+  if (i.album === true) out.album = true;
   if (has("showAll")) out.showAll = i.showAll === true;
   if (has("title")) out.title = str(i.title, 60);
   if (has("tagline")) out.tagline = str(i.tagline, 140);

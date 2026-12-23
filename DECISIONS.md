@@ -521,7 +521,49 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 - **What you post, you can fix.** Events, places, activities, skills and Journey entries can be edited and removed. Moving an event tells the people going.
 - **Undo instead of "are you sure?"** for taking a save off the board: the server puts the same save back, id and all.
 
-## 47. Friend requests and messages you can't miss (Dec 23, 2026, Brenden's request)
+## 47. Changing who can see a board (Dec 23, 2026, Brenden's request)
+- **One switch on every board**, the main Life Board included: Only me, People I pick (separate boards), Friends, Everyone, in any direction. It sits first in the row of board names, and in More and Style. `components/board/WhoSees.tsx`.
+- **It says what others will see before anything opens.** Notes, dates, plans, bookings, albums, records, goals and Journey never show, whatever you pick.
+- **The main Life Board opens as a simple grid of saves**, without its design or your own words. People already sharing it were promised that, so showing more needs its own yes.
+- **"Only me" means only you.** On the main board it also turns off the public link. On a board made together, the people invited come off it with their saves, after a warning.
+- **Taking something off the board hides it from everyone else too**, in every place the board shows (profile, feed, share link, friend matches).
+- **People who added to a board hear about it** when its owner opens it wider, because their saves show too.
+- **No picked people on the main board yet:** that needs a new table. A separate board with invites does it today.
+
+## 48. More detail in flow charts (Dec 23, 2026, Brenden's request)
+- **Three kinds of steps:** a step, a decision (a question with a path for each answer) and a milestone. Picking an answer fades the other paths and stops counting them; it can be undone.
+- **A step can hold** notes, up to 8 named links, up to 6 saves from the board (the first one is its photo), a cost, how long it takes, a start date, who with, where, a status, a colour, and other steps it waits for.
+- **Detail stays out of the way.** The form shows the basics, and each extra appears when you tap it. "Show details" writes everything out on the chart. "Dates" puts the steps in order of time.
+- **The next step respects it all:** it skips paths you didn't pick, waits for what a step needs, and prefers something you can do now over something you're waiting on.
+- **No database change.** It's optional fields in the same JSON, so older charts are untouched. The lines still make a tree; "waits for" shows as words, because crossing lines get hard to read on a phone.
+
+## 49. Saving to the boards you pick (Dec 23, 2026, Brenden's request)
+- **One tap still saves,** to the Life Board. The message that follows has "Choose boards", and tapping a saved bookmark opens the same list. `components/SaveSheet.tsx`, `lib/savePlaces.ts`.
+- **Tick as many as you like:** the Life Board, a board inside it, your separate boards, and boards you were invited to. Each line says who can see that board.
+- **Make a new board right there,** on its own or inside the Life Board. It's ticked straight away.
+- **It's one save, shown in several places,** so notes and dates stay together. No database change.
+- **Unticking the Life Board** takes it off there and hides it from others there. It stays on the other boards. Unticking everything removes the save, after saying what goes with it.
+- **A plan, a program or a roadmap you start still goes on the Life Board,** because that's where tracking lives. You can add it to other boards from its message.
+- **On an activity page, "Choose boards" sits beside Save before anything is saved** (Brenden's screenshot of the Hiking page). Send, and later inviting friends, go on the row below.
+
+## 50. Ranges in budgets and plans (Dec 23, 2026, Brenden's request)
+- **Any amount can be a range:** budget lines, what you want to spend, the cost of a flow chart step, and a progress goal like 150 to 155 lb. The second box is optional, so one number still works. Typing "50-100" in the first box works too. `lib/ranges.ts`.
+- **Totals show both ends,** and a budget says when it could go over before it does.
+- **Paying for something with a range asks what it came to,** and the total uses that from then on.
+- **Times stay in your own words,** and ones like "1 to 2 months" add up. Steps side by side run at the same time, so the total follows the longest way through.
+- **No database change.** The low end keeps the old field, so older budgets and charts read the same.
+
+## 51. Shared albums (Dec 23, 2026, Brenden's request)
+- **An album friends add to together,** made empty or from one of your own albums. It's a separate board with `style.album` set, so inviting and leaving work like any board made together. `lib/sharedAlbums.ts`. No database change.
+- **Only the people in it see it.** It can't be opened to friends or everyone, by anyone. Your own albums stay private until you share them, and your photos only go in when that box is ticked.
+- **A normal board can't be turned into an album,** because every photo in an album is seen by everyone in it.
+- **Your photos stay yours.** You can delete them any time, and they leave with you. The person who made the album can hand someone's photo back to them, but not delete it.
+- **Reporting a photo lets a curator open that one photo** until the report is closed. Nothing else in private storage opens for curators.
+- **Blocking someone takes each of you off the other's boards.** In a third person's album you both stay, but don't see each other's photos.
+- **New photos are announced once a day per person,** not once per photo.
+- **Room:** 300 photos a person and 600 MB in total, the same as before.
+
+## 52. Friend requests and messages you can't miss (Dec 23, 2026, Brenden's request)
 Before this, a message or follow only changed a number in the top bar the next time you moved to another page, and
 friend requests and first messages from new people never reached a phone.
 - **In the app:** a banner slides in within about 20 seconds, on any signed-in page, for messages and every kind

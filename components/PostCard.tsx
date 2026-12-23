@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { call, timeAgo } from "@/lib/client";
+import { announceSaved } from "@/components/SaveSheet";
 import type { PostView } from "@/lib/types";
 import Avatar from "./Avatar";
 import Icon from "./Icon";
@@ -75,7 +76,7 @@ export default function PostCard({ initial, meId, isFollowing, guest, extra, chi
             {!guest && <Link className="icon-btn" href={`/reels?start=${p.id}`} aria-label="Watch in Reels"><Icon name="reels" size={24} /></Link>}
             <button className="icon-btn" style={{ marginLeft: "auto" }} aria-label="Save to Life Board" onClick={async () => {
               if (guest) return join();
-              await call(`/api/posts/${p.id}/save`).then(() => flash("Saved to your Life Board"), (e) => flash(e.message));
+              await call(`/api/posts/${p.id}/save`).then(() => announceSaved({ postId: p.id }), (e) => flash(e.message));
             }}><Icon name="bookmark" size={24} /></button>
           </div>
           <b className="small">{p.likes} like{p.likes === 1 ? "" : "s"}</b>
