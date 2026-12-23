@@ -524,8 +524,9 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 ## 47. Friend requests and messages you can't miss (Dec 23, 2026, Brenden's request)
 Before this, a message or follow only changed a number in the top bar the next time you moved to another page, and
 friend requests and first messages from new people never reached a phone.
-- **In the app:** a banner slides in within about 20 seconds, on any signed-in page, for messages, friend requests, plan invites and
-  answers. Tap it to open. `/api/live` gives the two unread numbers and what's new in one request (components/live.ts).
+- **In the app:** a banner slides in within about 20 seconds, on any signed-in page, for messages and every kind
+  of notification. Three or more at once become one ("5 new notifications"). Comments and story answers show who, not their words. Tap it to open. `/api/live` gives the two unread numbers and what's new in one request (components/live.ts).
+  In Reels on a phone, which has no top bar, the number sits on the Home tab.
 - **On phones with alerts on:** friend requests and the first message of a message request now buzz too, under the
   "Messages and friend requests" switch. This replaces "message requests never buzz" in #25. Limits: at most 5 a day from people you don't
   know yet, none from 11 p.m. to 8 a.m. The words of a message stay out of phone alerts; a request's words stay out of the banner too.

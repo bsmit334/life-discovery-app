@@ -3202,6 +3202,8 @@ body:has(.modal-back) .toast-row { top: calc(14px + var(--safe-top)); bottom: au
 .stop-spot b, .stop-spot .small.ellipsis { display: block; }
 .stop-more { justify-content: center; }
 /* a message or friend request that arrives while the app is open */
+.bottomnav a { position: relative; }
+.bottomnav a > .bell-count { top: 4px; right: calc(50% - 22px); font-weight: 700; box-shadow: none; }
 .live-banner { position: fixed; z-index: 90; top: calc(8px + var(--safe-top)); left: calc(10px + var(--safe-left)); right: calc(10px + var(--safe-right)); display: flex; align-items: center; background: #fff; border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 8px 32px rgba(0,0,0,.2); animation: live-in .25s ease-out; }
 .live-banner > a { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 12px 0 12px 12px; }
 .live-banner > button { flex: none; margin: 0 4px; }
