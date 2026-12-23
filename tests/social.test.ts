@@ -31,14 +31,6 @@ describe("profiles, posts, follows", () => {
     expect((await updateProfile(a2.id, { username: "Alice.Two", bio: "hi", accountType: "business" })).username).toBe("alice.two");
   });
 
-  it("demo accounts and posts are seeded so Reels isn't empty", async () => {
-    const [a] = await two();
-    const feed = await reelsFeed(a.id);
-    expect(feed.length).toBeGreaterThan(20);
-    expect(feed.every((p) => p.author.isDemo)).toBe(true);
-    expect((await searchAccounts("clay", a.id))[0].username).toBe("forestcityclay");
-  });
-
   it("posting needs a file the user actually uploaded", async () => {
     const [a, b] = await two();
     await expect(createPost(a.id, { path: "u/someone_else/abcdefabcdefabcdefabcdef.jpg", rightsConfirmed: true })).rejects.toThrow(/Upload/);
@@ -94,7 +86,7 @@ describe("profiles, posts, follows", () => {
     expect(item.title).toBe("Sunset paddle");
     expect(item.postId).toBe(plain.id);
     expect(await listBoard(a.id)).toHaveLength(0);
-    const linked = await savePost(b.id, "pst_demo_13"); // demo post linked to the film photo walk
+    const linked = await savePost(b.id, (await createPost(a.id, { path: await upload(a.id), activityId: "act_013", rightsConfirmed: true })).id);
     expect(linked.activityId).toBe("act_013");
     expect((await savePost(b.id, plain.id)).id).toBe(item.id); // no duplicates
   });
@@ -129,7 +121,5 @@ describe("real London places", () => {
     expect(real.every((a) => a.website?.startsWith("http") && (a.address || a.tags.includes("rec-league")))).toBe(true);
     expect(real.filter((a) => a.lat && a.lng).length).toBeGreaterThan(50);
     expect(all.some((a) => a.id === "act_006")).toBe(false); // fictional bouldering gym retired
-    const u = await signup({ email: "map@test.dev", name: "Map", password: "test-pass-1" });
-    expect((await getPost("pst_demo_7", u.id))!.activityId).toBe("ldn_tvp");
   });
 });

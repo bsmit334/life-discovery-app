@@ -1,5 +1,7 @@
 // Who may see whose name on a night out, and how small a crowd can be before its number gives someone away.
 // SQL pieces with no database of their own, so events, plans and the feed all follow the same rules.
+import { notDemoSql } from "./demo";
+
 export const GUEST = "guest";
 
 /**
@@ -8,9 +10,9 @@ export const GUEST = "guest";
  */
 export const MIN_HIDDEN = 3;
 
-/** True when viewer and owner have blocked each other in either direction. */
+/** True when viewer and owner have blocked each other in either direction, or either is a hidden sample account. */
 export const blockedSql = (viewer: string, owner: string) =>
-  `exists (select 1 from user_blocks bk where (bk.blocker_id = ${viewer} and bk.blocked_id = ${owner}) or (bk.blocker_id = ${owner} and bk.blocked_id = ${viewer}))`;
+  `(not ${notDemoSql(owner)} or not ${notDemoSql(viewer)} or exists (select 1 from user_blocks bk where (bk.blocker_id = ${viewer} and bk.blocked_id = ${owner}) or (bk.blocker_id = ${owner} and bk.blocked_id = ${viewer})))`;
 export const notBlockedSql = (viewer: string, owner: string) => `not ${blockedSql(viewer, owner)}`;
 /** True when viewer and owner follow each other. */
 export const mutualSql = (viewer: string, owner: string) =>

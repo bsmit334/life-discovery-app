@@ -1,5 +1,6 @@
 // Interacting with friends: word reactions (no counts shown, no emoji), and tagging
 // friends in posts. Every action checks the viewer may see the thing, and blocked pairs can't interact.
+import { notDemoSql } from "./demo";
 import { db, newId, now } from "./db";
 import { AppError, missingTable, notSwitchedOn } from "./errors";
 import { reportUser } from "./blocks";
@@ -136,7 +137,7 @@ export async function untagMe(userId: string, postId: string) {
 export async function postTags(postId: string, viewerId: string): Promise<Profile[]> {
   try {
     const rows = await (await db()).query(
-      `select u.* from post_tags t join users u on u.id = t.user_id where t.post_id = $1
+      `select u.* from post_tags t join users u on u.id = t.user_id where t.post_id = $1 and ${notDemoSql("t.user_id")}
           and not exists (select 1 from user_blocks bk where (bk.blocker_id = $2 and bk.blocked_id = t.user_id) or (bk.blocker_id = t.user_id and bk.blocked_id = $2))
         order by u.username`,
       [postId, viewerId],
@@ -153,7 +154,7 @@ export async function taggedPosts(userId: string, viewerId: string): Promise<Pos
   try {
     const rows = await (await db()).query(
       `${POST_VIEW_SQL} join post_tags t on t.post_id = p.id and t.user_id = $2
-        where p.status = 'published' and not p.archived
+        where p.status = 'published' and not p.archived and ${notDemoSql("p.user_id")}
           and not exists (select 1 from user_blocks bk where (bk.blocker_id = $1 and bk.blocked_id = p.user_id) or (bk.blocker_id = p.user_id and bk.blocked_id = $1))
         order by p.created_at desc limit 60`,
       [viewerId, userId],

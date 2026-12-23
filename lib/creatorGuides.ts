@@ -3,6 +3,7 @@
 // optionally, their own photo; Lively fills in the address, hours, map and website.
 // Published guides are public (anyone with the link), so creators can share them from their bio.
 // Followers save a whole guide to their Life Board in one tap. Counts are totals only, never who.
+import { hiddenDemo, notDemoSql } from "./demo";
 import { db, newId, now } from "./db";
 import { AppError, missingTable, notSwitchedOn } from "./errors";
 import { getPublishedActivities, saveToBoard } from "./services";
@@ -205,7 +206,7 @@ const GUIDE_SQL = `select g.*, u.username, u.name, u.bio, u.avatar_url, u.accoun
 export async function getGuide(id: string, viewerId: string | null): Promise<CreatorGuide | null> {
   try {
     const [row] = await (await db()).query(`${GUIDE_SQL} where g.id = $1`, [id]);
-    if (!row) return null;
+    if (!row || hiddenDemo(row.user_id)) return null;
     const mine = !!viewerId && row.user_id === viewerId;
     if (!mine && (row.status !== "published" || row.account_type !== "creator")) return null;
     return (await toGuides([row]))[0];
@@ -220,7 +221,7 @@ export async function guidesBy(userId: string, viewerId: string | null): Promise
   try {
     const mine = viewerId === userId;
     const rows = await (await db()).query(
-      `${GUIDE_SQL} where g.user_id = $1 ${mine ? "" : "and g.status = 'published' and u.account_type = 'creator'"} order by g.updated_at desc limit ${MAX_GUIDES}`,
+      `${GUIDE_SQL} where g.user_id = $1 and ${notDemoSql("u.id")} ${mine ? "" : "and g.status = 'published' and u.account_type = 'creator'"} order by g.updated_at desc limit ${MAX_GUIDES}`,
       [userId],
     );
     return toGuides(rows);
@@ -234,7 +235,7 @@ export async function guidesBy(userId: string, viewerId: string | null): Promise
 export async function guidesWithPlace(activityId: string, limit = 6): Promise<CreatorGuide[]> {
   try {
     const rows = await (await db()).query(
-      `${GUIDE_SQL} where g.status = 'published' and u.account_type = 'creator' and g.stops @> $1::jsonb order by g.updated_at desc limit $2`,
+      `${GUIDE_SQL} where g.status = 'published' and ${notDemoSql("u.id")} and u.account_type = 'creator' and g.stops @> $1::jsonb order by g.updated_at desc limit $2`,
       [JSON.stringify([{ activityId }]), limit],
     );
     return toGuides(rows);
