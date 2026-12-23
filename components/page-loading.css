@@ -1,5 +1,11 @@
 /* Grey shapes while a page loads (components/PageLoading.tsx). They fade in late, so quick pages never flash them. */
-.skel, .skel-reel { opacity: 0; animation: skel-in .25s .12s forwards; }
+.skel, /* Home opens with a video or photo, edge to edge, then the row of circles. */
+.home-page .skel-home { max-width: 620px; margin: 0 auto; }
+.home-page > .skel-home { padding-top: 0; }
+.skel-home > i { height: min(66svh, 640px); margin: 0 -16px 18px; border-radius: 0; }
+.skel-home span { display: flex; gap: 14px; margin-bottom: 26px; overflow: hidden; }
+.skel-home span i { width: 66px; height: 66px; border-radius: 50%; flex: none; }
+.skel-reel { opacity: 0; animation: skel-in .25s .12s forwards; }
 .skel i, .skel-reel i { display: block; background: var(--soft); border-radius: 16px; }
 .skel-grid { columns: 2; column-gap: 12px; padding-top: 12px; }
 .skel-grid i { break-inside: avoid; aspect-ratio: 4 / 5; margin-bottom: 48px; }

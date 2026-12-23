@@ -179,6 +179,7 @@ export default function GroupChat({ initial, me }: { initial: GroupThread; me: s
                 {!t.plan && <button className="btn sm" onClick={() => setSheet("add")}>Add people</button>}
                 <button className="btn sm" onClick={() => { setSheet(null); kit.setPlan({ seed: {} }); }}>Make a plan</button>
                 {!t.plan && <Link className="btn sm" href={nightUrl}>Plan a night out</Link>}
+                {!t.plan && <Link className="btn sm" href={`/swipe?group=${t.id}`}>Swipe together</Link>}
                 <button className="btn sm" onClick={() => { setTitle(t.title); setSheet("name"); }}>{t.title ? "Change name" : "Name the group"}</button>
                 <button className="btn sm" onClick={() => act({ action: t.muted ? "unmute" : "mute" })}>{t.muted ? "Unmute" : "Mute"}</button>
               </div>

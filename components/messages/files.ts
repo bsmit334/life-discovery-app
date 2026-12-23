@@ -4,6 +4,7 @@ import { call } from "@/lib/client";
 import { FILE_TYPES } from "@/lib/chatKinds";
 import type { FileStart } from "@/lib/chatFiles";
 import { openVideo, prepareVideo, stillFile, Stopped } from "@/lib/videoFile";
+import { withoutPlace } from "@/lib/videoPrivacy";
 
 /** A file picked for the next message. `preview` is an object URL: revoke it when it's no longer shown. */
 export interface Ready { key: string; kind: "photo" | "video" | "voice"; full: Blob; type: string; small?: Blob; preview: string; w: number; h: number; seconds: number; peaks?: number[] }
@@ -47,7 +48,9 @@ async function video(file: File, { signal, onProgress }: Getting): Promise<Ready
   try {
     const { w, h, duration, thumb } = await openVideo(file, url, signal).catch((e: Error) => { throw e instanceof Stopped ? e : new Error(`That video ${e.message}`); });
     if (duration > LONGEST && file.size > max) throw new Error(`Videos in chats can be up to ${LONGEST / 60} minutes. Trim it, or send a shorter one.`);
-    const full = await prepareVideo(file, { signal, onProgress, max });
+    const ready = await prepareVideo(file, { signal, onProgress, max });
+    // Also when the original goes as it is: what's sent never says where it was filmed.
+    const full = await withoutPlace(ready).catch(() => { throw new Error("We couldn't read that video. Try a different one, or a new recording of it."); });
     if (!FILE_TYPES[full.type]) throw new Error("That video can't be sent. Use an MP4, MOV or WebM.");
     const still = await stillFile(thumb).then((f) => f && createImageBitmap(f)).catch(() => null);
     const small = still && (await drawn(still, still.width, still.height, SMALL_SIDE, 0.72));

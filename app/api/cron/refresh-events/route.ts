@@ -4,6 +4,7 @@ import { clearExpiredLimits } from "@/lib/rateLimit";
 import { sweepChatFiles } from "@/lib/chatFiles";
 import { clearOldStrikes } from "@/lib/moderationServer";
 import { clearOldGuests } from "@/lib/planGuests";
+import { clearOldSwipes } from "@/lib/swipeTogether";
 import { clearOldHomes } from "@/lib/planHome";
 import { clearOldSpots } from "@/lib/planSpots";
 import { fillEventImages } from "@/lib/eventImages";
@@ -24,6 +25,7 @@ export async function GET(req: Request) {
   await sweepChatFiles();
   await clearOldStrikes();
   await clearOldGuests();
+  await clearOldSwipes();
   await clearOldHomes();
   await clearOldSpots();
   return NextResponse.json({ results, images });

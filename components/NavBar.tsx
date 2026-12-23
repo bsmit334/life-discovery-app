@@ -33,7 +33,7 @@ const GUEST_LINKS = [
 ];
 // The sections (What's on, Food, Travel, Gym, Style, Careers, Guide) live in the circles at the top of
 // Home and Explore, so phone and desktop share the same five links. Inside a section, Explore stays lit.
-const SECTION_PATHS = ["/events", "/going", "/watch", "/music", "/food", "/travel", "/gym", "/style", "/careers", "/hustles", "/skills", "/guide"];
+const SECTION_PATHS = ["/events", "/going", "/watch", "/music", "/food", "/travel", "/gym", "/style", "/careers", "/hustles", "/skills", "/guide", "/swipe"];
 
 export interface NavBarProps { admin?: boolean; name?: string; username?: string; avatarUrl?: string; immersive?: boolean; guest?: boolean; /** Standing in while the next page loads: shows what we know, asks for nothing. */ waiting?: boolean }
 
@@ -76,6 +76,7 @@ function LogoMenu({ guest, admin, onOpen }: { guest?: boolean; admin?: boolean; 
     router.refresh();
   }
   const links = [
+    { href: "/swipe", label: "Swipe things to do", icon: "stack" },
     ...(guest ? [] : [{ href: "/people", label: "Find friends", icon: "adduser" }, { href: "/map", label: "Map", icon: "map" }, { href: "/saved", label: "Saved places", icon: "bookmark" }, { href: "/feed", label: "Following", icon: "people" }, { href: "/friends", label: "Friends and plans", icon: "calendar" }]),
     ...(admin ? [{ href: "/admin", label: "Admin", icon: "tools" }] : []),
   ];

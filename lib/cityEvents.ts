@@ -345,10 +345,18 @@ export async function setRsvp(userId: string, eventId: string, state: "going" | 
     );
     if (!c?.mine && (c?.going ?? 0) >= Number(e.capacity)) throw new AppError(409, "This one's full. Tap Interested and we'll keep you posted on the next one.");
   }
+  const [had] = await d.query("select state from city_event_rsvps where user_id = $1 and event_id = $2", [userId, eventId]);
   if (state === null) await d.query("delete from city_event_rsvps where user_id = $1 and event_id = $2", [userId, eventId]);
   else if (state === "going" || state === "interested")
     await d.query("insert into city_event_rsvps (user_id,event_id,state) values ($1,$2,$3) on conflict (user_id,event_id) do update set state = excluded.state", [userId, eventId, state]);
   else throw new AppError(400, "Pick going or interested.");
+  if ((had?.state ?? null) !== state) {
+    // Going to a comedy night says as much as planning one from the ideas. Changing your mind takes it back.
+    const { learnAbout } = await import("./services");
+    const about = { category: e.category as string, tags: (e.tags ?? []) as string[], title: e.title as string };
+    if (had) await learnAbout(userId, about, had.state === "going" ? "plan" : "interested", true);
+    if (state) await learnAbout(userId, about, state === "going" ? "plan" : "interested");
+  }
   return getEvent(eventId, userId);
 }
 
