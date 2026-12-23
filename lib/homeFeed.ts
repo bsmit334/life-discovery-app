@@ -12,12 +12,13 @@ import { currentMovies, upcomingGames } from "./watch";
 const DAYS = 60;
 
 /** Real members' recent posts, by the same rules as Reels (blocks, new accounts, hidden posts). Demo posts stay out. */
-async function memberPosts(viewerId: string): Promise<HomePost[]> {
+export async function memberPosts(viewerId: string, o: { days: number; most: number; skip?: Set<string> } = { days: DAYS, most: MAX_POSTS }): Promise<HomePost[]> {
+  const skip = [...(o.skip ?? [])];
   const posts = await reelsFeed(viewerId, {
-    limit: MAX_POSTS * 3,
-    where: (from) => ({ sql: `not p.is_demo and not u.is_demo and p.created_at > now() - make_interval(days => $${from})`, params: [DAYS] }),
+    limit: Math.max(o.most, 12) * 3,
+    where: (from) => ({ sql: `not p.is_demo and not u.is_demo and p.created_at > now() - make_interval(days => $${from}) and not (p.id = any($${from + 1}::text[]))`, params: [o.days, skip] }),
   });
-  const best = (await rankPosts(viewerId, posts, await followingIds(viewerId))).slice(0, MAX_POSTS);
+  const best = (await rankPosts(viewerId, posts, await followingIds(viewerId))).slice(0, o.most);
   return (await postCards(viewerId, best)).filter((c): c is HomePost => c.kind === "post");
 }
 
