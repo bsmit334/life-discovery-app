@@ -8,6 +8,7 @@ import { photoLayers, smallPhoto } from "@/lib/photoSize";
 import { thumbOf } from "@/lib/listed";
 import { buildShare } from "@/lib/messages";
 import { activitiesByIds, allPublished, saveToBoard } from "@/lib/services";
+import { previewBoard } from "@/lib/boards";
 import { boardForViewer } from "@/lib/sharing";
 import { forgetPhotoCache, isRealPlace, isTheirSite, pagePhotos, sitePhotoMap, withSitePhoto } from "@/lib/sitephoto";
 import { freshDB } from "./helpers";
@@ -115,6 +116,9 @@ describe("every page shows the same photo for a listing", () => {
     const tiles = (await boardForViewer("u_ow", "u_ow"))!;
     expect(tiles).toHaveLength(5);
     for (const t of tiles) expect(t.activity!.media).toEqual(own.get(t.activity!.id)!.media);
+    const designed = (await previewBoard("u_ow", null, false)).tiles;
+    expect(designed).toHaveLength(5);
+    for (const t of designed) expect(t.activity!.media).toEqual(own.get(t.activity!.id)!.media);
     const golf = picks.find((a) => a.title === "Golf")!;
     await sitePhotoMap();
     const card = await d.transaction((tx) => buildShare(tx, "u_ow", { kind: "activity", id: golf.id }));

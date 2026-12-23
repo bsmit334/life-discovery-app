@@ -17,11 +17,28 @@ export async function getBoardStyle(userId: string): Promise<{ available: boolea
   }
 }
 
+/** What others see of a board: its design (your Life Board only) and the goals and plans on it. */
+export interface Shown { look: boolean; plans: boolean }
+/** A look, with what others may see of it taken from somewhere else. */
+export function withShown(style: BoardStyle, from: { look?: boolean; plans?: boolean }): BoardStyle {
+  const { look: _l, plans: _p, ...rest } = style;
+  return { ...rest, ...(from.look ? { look: true as const } : {}), ...(from.plans ? { plans: true as const } : {}) };
+}
+export async function setShown(userId: string, shown: Shown): Promise<void> {
+  const cur = await getBoardStyle(userId);
+  if (!cur.available) return;
+  await (await db()).query(
+    "insert into board_styles (user_id, style, updated_at) values ($1, $2::jsonb, $3) on conflict (user_id) do update set style = excluded.style",
+    [userId, JSON.stringify(withShown(cur.style, { look: shown.look, plans: shown.look && shown.plans })), now()],
+  );
+}
+
 /** Merges the changed fields into the saved style. */
 export async function saveBoardStyle(userId: string, patch: unknown): Promise<{ available: boolean; style: BoardStyle }> {
   const cur = await getBoardStyle(userId);
   if (!cur.available) return { available: false, style: cleanStyle(patch, cur.style) };
-  const style = cleanStyle(patch, cur.style);
+  // What others get to see is only changed from "Who can see it", never by saving how the board looks.
+  const style = withShown(cleanStyle(patch, cur.style), cur.style);
   await (await db()).query(
     "insert into board_styles (user_id, style, updated_at) values ($1, $2::jsonb, $3) on conflict (user_id) do update set style = excluded.style, updated_at = excluded.updated_at",
     [userId, JSON.stringify(style), now()],
