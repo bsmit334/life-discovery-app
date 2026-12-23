@@ -3,6 +3,7 @@
 // lists, search and the map leave them out. Their own pages still open, so nobody's saved link breaks.
 // Checked by name on Dec 23, 2026. Anything unclear stays listed.
 export const NOT_LISTED = new Set([
+  "spot_4d16ae1bc9374100", // 9Round Kickboxing Fitness, London northwest: its own site says it closed
   "tor_osm_206537965bd749e2", // HAMS - Lakeshore Booking Centre
   "tor_osm_3518fd89befe48c1", // Ryding Regency Meat Packers
   "tor_osm_8b60b57eca5442db", // Meridian Banquet Hall

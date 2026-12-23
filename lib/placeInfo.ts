@@ -5,6 +5,7 @@
 //   1. PLACE_FIXES: hand-checked website, phone and address (verified Dec 21, 2026).
 //   2. Type from the name: "Extreme Indoor Golf" is indoor golf, whatever the map says.
 //   3. Fuller summaries for the generic open-data blurbs.
+import { workingLink } from "./deadSites";
 import { LOST_WEBSITES } from "./photoFilter";
 import locations from "./data/master-locations.json";
 import type { Activity } from "./types";
@@ -156,8 +157,19 @@ export function isMapListing(a: Pick<Activity, "permission" | "sourceUrl" | "pla
   return a.permission === "listing" && !a.isDemo && a.placeKind !== "eatery" && /openstreetmap\.org|overturemaps\.org/.test(a.sourceUrl ?? "");
 }
 
+/** Links that open the right page: moved pages point to their new address, dead or taken-over sites are left out. */
+function withWorkingLinks(a: Activity): Activity {
+  const website = workingLink(a.website), bookingUrl = workingLink(a.bookingUrl), sourceUrl = workingLink(a.sourceUrl);
+  if (website === a.website && bookingUrl === a.bookingUrl && sourceUrl === a.sourceUrl) return a;
+  const lost = !website && !bookingUrl && (a.website || a.bookingUrl);
+  return { ...a, website, bookingUrl, sourceUrl, howToBegin: lost ? a.howToBegin.map(withoutTheirSite) : a.howToBegin };
+}
+
+const withoutTheirSite = (step: string) => (/their (web)?site/i.test(step) ? "Look up the hours and reviews on Google Maps" : step);
+
 /** Apply hand-checked contact details and a type that fits the place's name. */
-export function refinePlace(a: Activity): Activity {
+export function refinePlace(row: Activity): Activity {
+  const a = withWorkingLinks(row);
   if (a.permission !== "listing" || a.isDemo) return a;
   // Map data sometimes leaves off the "https://", which made the button open a page on Lively.
   const whole = (u?: string) => (u && !/^(https?:|\/)/i.test(u) ? `https://${u}` : u);
