@@ -21,32 +21,38 @@ export async function clearOldRecords() {
   }
 }
 
+/** Only one run at a time: whoever moves the time forward does the work. The database settles a tie. */
+async function claim(gap: string): Promise<boolean> {
+  try {
+    const got = await (await db()).query(
+      `insert into app_state (key, value, updated_at) values ($1, '', now())
+       on conflict (key) do update set updated_at = now() where app_state.updated_at < now() - $2::interval returning key`,
+      [KEY, gap],
+    );
+    return got.length > 0;
+  } catch (e) {
+    if (missingTable(e)) return false;
+    throw e;
+  }
+}
+
 /** Deleting comes first: a slow events website must never keep an old address around. */
-export async function runUpkeep() {
-  await (await db()).query("insert into app_state (key, value, updated_at) values ($1, '', now()) on conflict (key) do update set updated_at = now()", [KEY])
-    .catch((e) => { if (!missingTable(e)) throw e; });
+async function work() {
   await clearOldRecords();
   const results = await refreshSources();
   const images = await fillEventImages(60, 20_000).catch((e) => ({ error: (e as Error).message }));
   return { results, images };
 }
 
+/** For Vercel's schedule. Skipped only when a member's visit has just started the same work. */
+export const runUpkeep = async () => ((await claim("10 minutes")) ? work() : { skipped: "It ran a moment ago." });
+
 /**
  * The same, started by a member opening the app when it hasn't run for 12 hours. Vercel's schedule needs CRON_SECRET;
- * this keeps the app honest without it. Only one visitor starts it.
+ * this keeps the app honest without it. It starts after their page has been answered, so nobody waits for it.
  */
 export async function runUpkeepIfDue(): Promise<boolean> {
-  try {
-    const claimed = await (await db()).query(
-      `insert into app_state (key, value, updated_at) values ($1, '', now())
-       on conflict (key) do update set updated_at = now() where app_state.updated_at < now() - interval '${EVERY_HOURS} hours' returning key`,
-      [KEY],
-    );
-    if (!claimed.length) return false;
-  } catch (e) {
-    if (missingTable(e)) return false;
-    throw e;
-  }
-  await runUpkeep();
+  if (!(await claim(`${EVERY_HOURS} hours`))) return false;
+  await work();
   return true;
 }

@@ -6,7 +6,7 @@ import { freshDB } from "./helpers";
 import { db } from "@/lib/db";
 import { refreshSources } from "@/lib/feeds";
 import { getFeed, getPreferences, signup } from "@/lib/services";
-import { runUpkeepIfDue } from "@/lib/upkeep";
+import { runUpkeep, runUpkeepIfDue } from "@/lib/upkeep";
 import { weeklyPick } from "@/lib/weeklyPick";
 import { isSoldOut } from "@/lib/cityEvents";
 import { inSeason } from "@/lib/season";
@@ -28,6 +28,12 @@ describe("twice-daily upkeep", () => {
     await d.query("update app_state set updated_at = now() - interval '13 hours' where key = 'upkeep'");
     expect(await runUpkeepIfDue()).toBe(true);
     expect(refreshSources).toHaveBeenCalledTimes(2);
+  });
+  it("never runs twice at once", async () => {
+    const ran = await Promise.all([runUpkeepIfDue(), runUpkeepIfDue(), runUpkeepIfDue()]);
+    expect(ran.filter(Boolean)).toHaveLength(1);
+    expect(await runUpkeep()).toHaveProperty("skipped");
+    expect(refreshSources).toHaveBeenCalledTimes(1);
   });
   it("still deletes when an events website is down", async () => {
     vi.mocked(refreshSources).mockRejectedValueOnce(new Error("down"));
