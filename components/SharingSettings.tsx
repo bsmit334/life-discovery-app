@@ -13,10 +13,23 @@ const OPTIONS: { id: Vis; label: string; hint: string }[] = [
 ];
 
 /** Who can see your Life Board, and the accounts you've blocked. */
-export default function SharingSettings({ initial, available, blocked: initialBlocked, username }: { initial: Vis; available: boolean; blocked: Profile[]; username: string }) {
+export default function SharingSettings({ initial, available, blocked: initialBlocked, username, findable: initialFindable }: { /** Shown in search and suggestions. */ findable: boolean; initial: Vis; available: boolean; blocked: Profile[]; username: string }) {
   const [vis, setVis] = useState(initial);
   const [blocked, setBlocked] = useState(initialBlocked);
   const [msg, setMsg] = useState("");
+  const [findable, setFindable] = useState(initialFindable);
+  const [findMsg, setFindMsg] = useState("");
+  async function pickFindable(on: boolean) {
+    setFindable(on);
+    setFindMsg("");
+    try {
+      await call("/api/me/findable", { findable: on });
+      setFindMsg("Saved");
+    } catch (e) {
+      setFindable(!on);
+      setFindMsg((e as Error).message);
+    }
+  }
   async function pick(v: Vis) {
     const before = vis;
     setVis(v);
@@ -55,6 +68,17 @@ export default function SharingSettings({ initial, available, blocked: initialBl
           {vis !== "private" && <Link href={`/u/${username}?tab=board`} className="linkish">See how it looks</Link>}
         </p>
         {msg && <p className="small" style={{ margin: "6px 0 0" }}>{msg}</p>}
+      </div>
+      <div>
+        <label>Finding you</label>
+        <label className="check-row">
+          <input type="checkbox" checked={findable} onChange={(e) => pickFindable(e.target.checked)} />
+          <span>Show me in search and friend suggestions</span>
+        </label>
+        <p className="muted small" style={{ margin: "6px 0 0" }}>
+          People find you by your name or username, never by your email, school or location. If you turn this off, only people you follow can find you. Your profile link still works.
+        </p>
+        {findMsg && <p className="small" style={{ margin: "6px 0 0" }} role="status">{findMsg}</p>}
       </div>
       <div>
         <label>Going out</label>

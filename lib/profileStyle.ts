@@ -18,6 +18,7 @@ export interface ProfileStyle {
   category?: string;
   pins?: string[];
   order?: string[];
+  /** Turned off "Show me in search and suggestions" (lib/people.ts). */ unlisted?: boolean;
 }
 
 /** Ready-made banners: photos (Unsplash) and plain colours in the Lively palette. */

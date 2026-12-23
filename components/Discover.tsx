@@ -62,6 +62,7 @@ export default function Discover({ recs, q, cat, events = [], accounts = [], cit
       <Suspense fallback={<div className="search explore-search" />}><SearchBox className="search explore-search" /></Suspense>
       {!q && <StoryRow />}
       <div className="pills">
+        <Link href={accounts.length ? `/people?q=${encodeURIComponent(q)}` : "/people"} className="pill hub"><Icon name="adduser" size={16} /> Find friends</Link>
         <button className={`pill ${near ? "on" : ""}`} onClick={nearMe} disabled={asking}>{asking ? "Finding you…" : "Near me"}</button>
         <Link href="/map" className="pill mobile-only">Map</Link>
         <button className={`pill ${cat === "all" ? "on" : ""}`} onClick={() => go("all")}>For you</button>

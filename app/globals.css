@@ -3072,6 +3072,21 @@ html:has(.lboard.on-canvas) { overflow: hidden; overscroll-behavior: none; }
 .shared-free { display: flex; justify-content: center; } .shared-free > div { max-width: 100%; }
 .fb-shapes .sp-ico.sh-round { border-radius: 9px; } .fb-shapes .sp-ico.sh-pill { height: 18px; margin: 6px 0; } .fb-pop > div { min-width: 0; }
 @media (max-width: 480px) { .bc-bar.picked { gap: 0; } .bc-bar.picked button { min-width: 45px; font-size: 10.5px; } .bc-bar.picked button.shut { min-width: 38px; } .theme-swatches .swatch { font-size: 12px; gap: 7px; padding-right: 4px; overflow: hidden; } }
+/* ---------- find friends ---------- */
+.find-box { border-radius: 999px; padding: 0 8px 0 16px; min-height: 48px; }
+.find-box:focus-within { box-shadow: 0 0 0 2px var(--accent); }
+.find-box input { font-size: 16px; }
+.find-box input::-webkit-search-cancel-button { -webkit-appearance: none; }
+.find-friends .section-title { margin: 4px 0; }
+.found-list { list-style: none; margin: 0; padding: 0; }
+.found-person { display: flex; align-items: center; gap: 12px; padding: 8px 0; }
+.found-who { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; }
+.found-who > span:last-child { display: flex; flex-direction: column; min-width: 0; }
+.found-person .btn { min-width: 96px; flex-shrink: 0; justify-content: center; }
+@media (max-width: 519px) { .friends-tabs a { padding: 8px 10px; font-size: 13px; } }
+.profile-buttons .find-btn { flex: 0 0 auto; padding-left: 12px; padding-right: 12px; }
+@media (max-width: 519px) { .profile-buttons:has(.find-btn) .btn { padding-left: 8px; padding-right: 8px; white-space: nowrap; } .profile-buttons .find-btn { min-width: 44px; } }
+
 /* ---------- skills: tagging a video, and each skill's page ---------- */
 .skill-pick { display: flex; flex-direction: column; gap: 10px; }
 .skill-picked, .skill-list { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
