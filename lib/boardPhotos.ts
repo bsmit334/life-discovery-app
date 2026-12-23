@@ -42,6 +42,17 @@ export async function listPhotos(userId: string, boardId: string | null): Promis
   }
 }
 
+/** Every photo you added yourself, on any board, for putting in a story. Never other people's. */
+export async function myPhotos(userId: string): Promise<{ photos: AlbumPhoto[] }> {
+  try {
+    const rows = await (await db()).query(`select ${COLS} from board_photos p join users u on u.id = p.user_id where p.user_id = $1 order by coalesce(p.taken_on, p.created_at::date) desc, p.created_at desc limit ${MAX_PHOTOS}`, [userId]);
+    return { photos: rows.map((r) => toPhoto(r, userId)) };
+  } catch (e) {
+    if (missingTable(e)) return { photos: [] };
+    throw e;
+  }
+}
+
 const isJpeg = (b: Uint8Array) => b.length > 100 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
 
 export async function addPhoto(userId: string, input: { full: Uint8Array; small: Uint8Array; section?: unknown; boardId?: unknown; caption?: unknown; takenOn?: unknown; w?: unknown; h?: unknown; shared?: unknown }): Promise<AlbumPhoto> {
