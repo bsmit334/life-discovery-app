@@ -5,7 +5,8 @@ import Icon from "../Icon";
 import { daysUntil } from "@/lib/dates";
 import { bestOf, sayRecord } from "@/lib/records";
 import { smallPhoto } from "@/lib/photoSize";
-import { BOOKING_TYPES, PIECE_KINDS, budgetSum, isVideo, linkInfo, trackerNow, youtubeId, type Piece } from "@/lib/boardPieces";
+import { BOOKING_TYPES, PIECE_KINDS, budgetSum, trackerGoal, isVideo, linkInfo, trackerNow, youtubeId, type Piece } from "@/lib/boardPieces";
+import { dollars, shortRange } from "@/lib/ranges";
 import { FLOW_BOX, FLOW_COLORS, drawFlow, flowProgress, skippedIn, type Flow } from "@/lib/flow";
 
 /** A plan piece's name, for its tile. */
@@ -14,7 +15,6 @@ export function pieceTitle(p: Piece): string {
   if (p.kind === "board") return PIECE_KINDS.board.label;
   return p.data.title || PIECE_KINDS[p.kind].label;
 }
-const money = (n: number) => `$${n.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
 const dayOf = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
 const away = (d: string) => {
   const n = daysUntil(d);
@@ -58,16 +58,16 @@ export default function PlanFace({ piece: p, photo }: { piece: Piece; photo?: st
       const s = budgetSum(p.data);
       return card(p.data.title, (
         <>
-          <b className="pf-num">{money(s.total)}</b>
-          <span className="pf-foot"><span>{p.data.target !== null ? `of ${money(p.data.target)}` : `${money(s.paid)} paid`}</span></span>
+          <b className={`pf-num ${s.totalMax > s.total ? "two" : ""}`}>{shortRange(s.total, s.totalMax)}</b>
+          <span className="pf-foot"><span>{p.data.target !== null ? `of ${shortRange(p.data.targetFrom ?? p.data.target, p.data.target)}` : `${shortRange(s.paid, s.paidMax)} paid`}</span></span>
           {p.data.target !== null && <Meter pct={(s.total / p.data.target) * 100} over={s.left! < 0} />}
         </>
       ));
     }
     case "tracker": {
       const { now, pct } = trackerNow(p.data), u = p.data.unit;
-      const n = (x: number) => (u === "$" ? money(x) : `${x.toLocaleString()}${u ? ` ${u}` : ""}`);
-      return card(p.data.title, <><b className="pf-num">{n(now)}</b><span className="pf-foot"><span>of {n(p.data.goal)}</span></span><Meter pct={pct} /></>);
+      const n = (x: number) => (u === "$" ? dollars(x) : `${x.toLocaleString()}${u ? ` ${u}` : ""}`);
+      return card(p.data.title, <><b className="pf-num">{n(now)}</b><span className="pf-foot"><span>of {trackerGoal(p.data).map(n).join(" to ")}</span></span><Meter pct={pct} /></>);
     }
     case "note":
       return card("Note", <>{p.data.title && <b className="pf-title">{p.data.title}</b>}<span className="pf-text">{p.data.text}</span></>, "sticky");

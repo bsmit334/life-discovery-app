@@ -5,8 +5,9 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Icon from "../Icon";
 import { TileMedia, countdown, daysUntil, type Item } from "./media";
-import StepSheet, { dollars, shortDay, type Draft } from "./StepSheet";
-import { addNode, childrenOf, choosePath, flowCost, flowProgress, removeNode, shiftNode, skippedIn, tickTask, FLOW_COLORS, FLOW_STATES, MAX_FLOW_NODES, type Flow, type FlowNode } from "@/lib/flow";
+import StepSheet, { shortDay, type Draft } from "./StepSheet";
+import { addNode, childrenOf, choosePath, flowCost, flowProgress, flowTime, removeNode, shiftNode, skippedIn, tickTask, FLOW_COLORS, FLOW_STATES, MAX_FLOW_NODES, type Flow, type FlowNode } from "@/lib/flow";
+import { dollarRange, sayTime, shortRange } from "@/lib/ranges";
 
 /** "In 12 days" when it's close, otherwise the date, with its year when that isn't this one. */
 const away = (d: string) => (daysUntil(d) < 60 ? countdown(d) : shortDay(d));
@@ -21,7 +22,7 @@ export default function FlowChart({ flow, items, photos, onChange, onEditGoal, o
   const [full, setFull] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
-  const pr = flowProgress(flow), off = skippedIn(flow), cost = flowCost(flow);
+  const pr = flowProgress(flow), off = skippedIn(flow), cost = flowCost(flow), takes = flowTime(flow);
   const byId = new Map(flow.nodes.map((n) => [n.id, n]));
   // A wide chart starts with the goal in the middle of the screen.
   useEffect(() => {
@@ -61,7 +62,7 @@ export default function FlowChart({ flow, items, photos, onChange, onEditGoal, o
             <span className="fc-meta">
               {n.tasks.length > 0 && <span>{ticked} of {n.tasks.length}</span>}
               {n.due ? <span className={late ? "late" : ""}>{late ? "Overdue" : n.start && full ? `${shortDay(n.start)} to ${shortDay(n.due)}` : away(n.due)}</span> : n.start && <span>Starts {shortDay(n.start)}</span>}
-              {n.cost !== undefined && <span>{n.cost === 0 ? "Free" : dollars(n.cost)}</span>}
+              {n.cost !== undefined && <span>{n.cost === 0 && !n.costMax ? "Free" : shortRange(n.cost, n.costMax)}</span>}
               {n.time && <span>{n.time}</span>}
               {links > 0 && !full && <span><Icon name="link" size={11} /> {links === 1 ? "Link" : `${links} links`}</span>}
             </span>
@@ -127,7 +128,8 @@ export default function FlowChart({ flow, items, photos, onChange, onEditGoal, o
       {flow.nodes.length > 0 && (
         <div className="fc-sum">
           <button className={`chip ${full ? "on" : ""}`} aria-pressed={full} onClick={() => setFull(!full)}>{full ? "Hide details" : "Show details"}</button>
-          {cost && <span><b>{dollars(cost.total)}</b> in all{cost.done > 0 ? `, ${dollars(cost.done)} on steps done` : ""}</span>}
+          {cost && <span><b>{dollarRange(cost.total, cost.totalMax)}</b> in all{cost.doneMax > 0 ? `, ${dollarRange(cost.done, cost.doneMax)} on steps done` : ""}</span>}
+          {takes && <span>Takes <b>{sayTime(takes)}</b>{takes.some ? ", not counting steps without a time" : ""}</span>}
         </div>
       )}
       <div className="fc-scroll" ref={scroller}>

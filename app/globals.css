@@ -3253,3 +3253,14 @@ body:has(.modal-back) .toast-row { top: calc(14px + var(--safe-top)); bottom: au
 .save-inside { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 0 6px 14px; }
 .save-new { display: grid; gap: 10px; padding: 14px; border-radius: 14px; background: #f5f5f3; } .save-new .pills { flex-wrap: wrap; }
 .save-make { justify-self: start; }
+
+/* Ranges: two amount boxes with "to" between them (budgets), and a fainter bar for the high end. */
+.pc-range { display: flex; align-items: center; gap: 6px; } .pc-range small { color: var(--muted); flex: 0 0 auto; } .pc-range input { min-width: 0; flex: 1; padding: 10px 12px; }
+.pc-row.money { flex-wrap: wrap; } .pc-row.money > input { flex: 1 1 60%; } .pc-row.money .pc-range { order: 3; flex: 1 1 100%; } .pc-row.money + .pc-row.money { margin-top: 8px; }
+@media (min-width: 560px) { .pc-row.money { flex-wrap: nowrap; } .pc-row.money > input { flex: 1 1 0; } .pc-row.money .pc-range { order: 0; flex: 0 0 210px; } }
+.pc-meter { position: relative; } .pc-meter i { position: relative; z-index: 1; } .pc-meter u { position: absolute; inset: 0 auto 0 0; background: currentColor; opacity: .28; border-radius: inherit; } .pc-meter.near u { background: #d98a1f; opacity: .55; }
+.pc-spent { display: flex; gap: 8px; margin: 0 0 6px 30px; } .pc-spent input { flex: 1; min-width: 0; padding: 8px 12px; }
+.pc-list .pc-spent input { width: auto; height: auto; margin: 0; padding: 8px 12px; } .pf-num.two { font-size: 11.5cqmin; line-height: 1.2; }
+
+/* Activity page: save and choose boards side by side, then send (and anything else about people) below. */
+.save-row > .btn { min-width: 0; white-space: nowrap; } .save-row .save-pick { padding: 14px 16px; } .save-row.more { margin-top: -4px; } .save-row.more > * { flex: 1; justify-content: center; }

@@ -4,9 +4,9 @@ import { useState } from "react";
 import Icon from "../Icon";
 import { TileMedia, photoOf, type Item } from "./media";
 import { afterNode, childrenOf, couldNeed, flowId, tickTask, webLink, FLOW_COLORS, FLOW_STATES, MAX_STEP_LINKS, MAX_STEP_SAVES, type Flow, type FlowColor, type FlowKind, type FlowNode, type FlowState } from "@/lib/flow";
+import { twoBoxes } from "@/lib/ranges";
 
 export type Draft = { node: FlowNode; isNew: boolean; between: boolean };
-export const dollars = (n: number) => `$${n.toLocaleString(undefined, { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
 export const shortDay = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric", ...(d.slice(0, 4) === String(new Date().getFullYear()) ? {} : { year: "numeric" }) });
 
 const KINDS: { id: FlowKind; label: string; hint: string }[] = [
@@ -32,6 +32,7 @@ export default function StepSheet({ draft, flow, items, photos, onSave, onRemove
   const [between, setBetween] = useState(false);
   const [task, setTask] = useState("");
   const [cost, setCost] = useState(draft.node.cost === undefined ? "" : String(draft.node.cost));
+  const [costMax, setCostMax] = useState(draft.node.costMax === undefined ? "" : String(draft.node.costMax));
   const [url, setUrl] = useState("");
   const [urlName, setUrlName] = useState("");
   const [error, setError] = useState("");
@@ -61,11 +62,13 @@ export default function StepSheet({ draft, flow, items, photos, onSave, onRemove
   function finish(done?: boolean) {
     const withLink = addLink();
     if (!withLink) return;
-    const money = cost.replace(/[$,\s]/g, "");
-    if (has("cost") && money && !/^\d+(\.\d{1,2})?$/.test(money)) return setError("Type the cost as a number, like 250.");
+    const money = has("cost") ? twoBoxes(cost, costMax) : null;
+    if (money === "bad" || (money && money.from < 0)) return setError("Type the cost as a number, like 250, or a range, like 50 to 100.");
     const m: FlowNode = { ...withLink, title: n.title.trim() || draft.node.title };
-    if (has("cost") && money) m.cost = Number(money);
-    else delete m.cost;
+    delete m.cost;
+    delete m.costMax;
+    if (money) m.cost = money.from;
+    if (money && money.to > money.from) m.costMax = money.to;
     if (task.trim()) { m.tasks = [...m.tasks, { id: flowId(), text: task.trim(), done: false }]; m.done = false; }
     if (done !== undefined) m.done = done;
     if (m.done && m.state !== "skipped") delete m.state;
@@ -174,12 +177,13 @@ export default function StepSheet({ draft, flow, items, photos, onSave, onRemove
             )}
           </div>
         )}
-        {(has("cost") || has("time")) && (
+        {has("cost") && (
           <div className="pc-two">
-            {has("cost") && <div className="field"><label htmlFor="fs-c">Cost ($)</label><input id="fs-c" inputMode="decimal" value={cost} maxLength={12} placeholder="e.g. 250" onChange={(e) => { setCost(e.target.value); setError(""); }} /></div>}
-            {txt("time", "How long it takes", "e.g. 3 months", 40)}
+            <div className="field"><label htmlFor="fs-c">Cost ($)</label><input id="fs-c" inputMode="decimal" value={cost} maxLength={24} placeholder="e.g. 50" onChange={(e) => { setCost(e.target.value); setError(""); }} /></div>
+            <div className="field"><label htmlFor="fs-cm">Up to (optional)</label><input id="fs-cm" inputMode="decimal" value={costMax} maxLength={24} placeholder="e.g. 100" onChange={(e) => { setCostMax(e.target.value); setError(""); }} /></div>
           </div>
         )}
+        {txt("time", "How long it takes", "e.g. 3 weeks, or 1 to 2 hours", 40)}
         {(has("start") || has("who")) && (
           <div className="pc-two">
             {has("start") && <div className="field"><label htmlFor="fs-s">Start date</label><input id="fs-s" type="date" value={n.start ?? ""} max={n.due ?? undefined} onChange={(e) => set({ start: e.target.value || undefined })} /></div>}

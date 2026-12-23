@@ -534,3 +534,11 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 - **It's one save, shown in several places,** so notes and dates stay together. No database change.
 - **Unticking the Life Board** takes it off there and hides it from others there. It stays on the other boards. Unticking everything removes the save, after saying what goes with it.
 - **A plan, a program or a roadmap you start still goes on the Life Board,** because that's where tracking lives. You can add it to other boards from its message.
+- **On an activity page, "Choose boards" sits beside Save before anything is saved** (Brenden's screenshot of the Hiking page). Send, and later inviting friends, go on the row below.
+
+## 50. Ranges in budgets and plans (Dec 23, 2026, Brenden's request)
+- **Any amount can be a range:** budget lines, what you want to spend, the cost of a flow chart step, and a progress goal like 150 to 155 lb. The second box is optional, so one number still works. Typing "50-100" in the first box works too. `lib/ranges.ts`.
+- **Totals show both ends,** and a budget says when it could go over before it does.
+- **Paying for something with a range asks what it came to,** and the total uses that from then on.
+- **Times stay in your own words,** and ones like "1 to 2 months" add up. Steps side by side run at the same time, so the total follows the longest way through.
+- **No database change.** The low end keeps the old field, so older budgets and charts read the same.

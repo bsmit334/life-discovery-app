@@ -2,7 +2,7 @@
 // The plan part of a board or section: flow charts, bookings, links, checklists, budgets, progress
 // goals, notes and other boards. Only you see these, unless you share one with friends who edit the
 // board with you. People who only view a board never get them.
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import Link from "next/link";
 import Icon from "../Icon";
 import { call } from "@/lib/client";
@@ -15,11 +15,11 @@ import { TileMedia, countdown, daysUntil, fmtDate, photoOf, type Item } from "./
 import type { PieceApi } from "./usePieces";
 import { smallPhoto } from "@/lib/photoSize";
 import { ownHref } from "@/lib/ownKinds";
-import { BOOKING_TYPES, PACKING, PIECE_KINDS, TRIP_BUDGET, budgetSum, linkInfo, youtubeId, newPieceRow, trackerNow, type Booking, type Budget, type ListPiece, type Piece, type PieceKind, type Tracker } from "@/lib/boardPieces";
+import { BOOKING_TYPES, PACKING, PIECE_KINDS, TRIP_BUDGET, budgetLeft, budgetSum, linkInfo, youtubeId, newPieceRow, trackerGoal, trackerNow, type Booking, type Budget, type BudgetRow, type ListPiece, type Piece, type PieceKind, type Tracker } from "@/lib/boardPieces";
+import { dollarRange, dollars, readRange } from "@/lib/ranges";
 import { skippedIn, FLOW_TEMPLATES, flowProgress, templateFor, type Flow } from "@/lib/flow";
 
 export interface LinkedBoard { id: string; name: string; itemIds: string[] }
-const money = (n: number) => `$${n.toLocaleString(undefined, { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })}`;
 const shortDay = (d: string) => fmtDate(d, { weekday: "short", month: "short", day: "numeric" });
 const clock = (t: string) => { const [h, m] = t.split(":").map(Number); return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`; };
 
@@ -229,16 +229,34 @@ function ListCard({ l, onChange }: { l: ListPiece; onChange: (l: ListPiece) => v
 
 function BudgetCard({ b, onChange, onEdit }: { b: Budget; onChange: (b: Budget) => void; onEdit: () => void }) {
   const s = budgetSum(b);
+  const put = (id: string, p: Partial<BudgetRow>) => onChange({ ...b, items: b.items.map((y) => (y.id === id ? { ...y, ...p } : y)) });
   return (
     <>
-      <div className="pc-big">{money(s.total)}{b.target !== null && <small> of {money(b.target)}</small>}</div>
-      {b.target !== null && <span className={`pc-meter ${s.left! < 0 ? "over" : ""}`}><i style={{ width: `${Math.min(100, (s.total / b.target) * 100)}%` }} /></span>}
-      <small className="pc-sub">{money(s.paid)} paid{s.left !== null && (s.left < 0 ? ` · ${money(-s.left)} over` : ` · ${money(s.left)} left`)}</small>
+      <div className="pc-big">{dollarRange(s.total, s.totalMax)}{b.target !== null && <small> of {dollarRange(b.targetFrom ?? b.target, b.target)}</small>}</div>
+      {b.target !== null && <span className={`pc-meter ${s.left! < 0 ? "over" : s.leftMin! < 0 ? "near" : ""}`}><i style={{ width: `${Math.min(100, (s.total / b.target) * 100)}%` }} />{s.totalMax > s.total && <u style={{ width: `${Math.min(100, (s.totalMax / b.target) * 100)}%` }} />}</span>}
+      <small className="pc-sub">{dollarRange(s.paid, s.paidMax)} paid{budgetLeft(s) && ` · ${budgetLeft(s)}`}</small>
       <div className="pc-list">
-        {b.items.map((x) => <label key={x.id} className={x.paid ? "done" : ""}><input type="checkbox" checked={x.paid} aria-label={`Paid: ${x.text}`} onChange={() => onChange({ ...b, items: b.items.map((y) => (y.id === x.id ? { ...y, paid: !y.paid } : y)) })} /> <span>{x.text}</span><em>{money(x.amount)}</em></label>)}
+        {b.items.map((x) => (
+          <Fragment key={x.id}>
+            <label className={x.paid ? "done" : ""}><input type="checkbox" checked={x.paid} aria-label={`Paid: ${x.text}`} onChange={() => put(x.id, { paid: !x.paid, spent: undefined })} /> <span>{x.text}</span><em>{x.spent !== undefined ? dollars(x.spent) : dollarRange(x.amount, x.amountMax)}</em></label>
+            {x.paid && x.amountMax !== undefined && x.spent === undefined && <Spent name={x.text} onSave={(spent) => put(x.id, { spent })} />}
+          </Fragment>
+        ))}
       </div>
       <button className="chip" onClick={onEdit}>Change amounts</button>
     </>
+  );
+}
+
+/** You planned a range and paid: asks what it came to, so the total stops guessing. */
+function Spent({ name, onSave }: { name: string; onSave: (n: number) => void }) {
+  const [v, setV] = useState("");
+  const r = readRange(v), ok = r && r.from === r.to && r.from >= 0;
+  return (
+    <form className="pc-spent" onSubmit={(e) => { e.preventDefault(); if (ok) onSave(r.from); }}>
+      <input inputMode="decimal" value={v} maxLength={12} placeholder="What did it come to?" aria-label={`What ${name} came to`} onChange={(e) => setV(e.target.value)} />
+      <button className="chip" disabled={!ok}>Save</button>
+    </form>
   );
 }
 
@@ -246,17 +264,17 @@ function TrackerCard({ t, onChange }: { t: Tracker; onChange: (t: Tracker) => vo
   const [v, setV] = useState("");
   const { now, pct } = trackerNow(t);
   const val = Number(v);
-  const n = (x: number) => (t.unit === "$" ? money(x) : `${x.toLocaleString()}${t.unit ? ` ${t.unit}` : ""}`);
+  const n = (x: number) => (t.unit === "$" ? dollars(x) : `${x.toLocaleString()}${t.unit ? ` ${t.unit}` : ""}`);
   const pts = [t.start, ...t.log.map((x) => x.value)].slice(-30);
-  const lo = Math.min(...pts, t.goal), hi = Math.max(...pts, t.goal);
+  const lo = Math.min(...pts, ...trackerGoal(t)), hi = Math.max(...pts, ...trackerGoal(t));
   const y = (x: number) => 40 - ((x - lo) / (hi - lo || 1)) * 36 - 2;
   return (
     <>
-      <div className="pc-big">{n(now)}<small> of {n(t.goal)}</small></div>
+      <div className="pc-big">{n(now)}<small> of {trackerGoal(t).map(n).join(" to ")}</small></div>
       <span className="pc-meter"><i style={{ width: `${pct}%` }} /></span>
       {pts.length > 2 && (
         <svg className="pc-spark" viewBox="0 0 200 40" preserveAspectRatio="none" role="img" aria-label={`${t.log.length} updates, ${pct}% of the way`}>
-          <line x1="0" x2="200" y1={y(t.goal)} y2={y(t.goal)} />
+          {trackerGoal(t).map((g) => <line key={g} x1="0" x2="200" y1={y(g)} y2={y(g)} />)}
           <polyline points={pts.map((p, i) => `${(i / (pts.length - 1)) * 200},${y(p)}`).join(" ")} />
         </svg>
       )}

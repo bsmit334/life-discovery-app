@@ -53,8 +53,8 @@ export function MinorActions({ activityId }: { activityId: string }) {
 }
 
 /**
- * One Save button, the same as on the cards: one tap puts the idea on the Life Board ("Want to try").
- * "Boards" is for the others, or a new one.
+ * One tap puts the idea on the Life Board, the same as on the cards. "Choose boards" sits right beside it,
+ * before anything is saved, for the other boards or a new one. Sending and inviting go on the row below.
  * It sits right under the summary, so nobody scrolls to find it.
  * Every button says what happened, right where it was tapped.
  */
@@ -68,9 +68,11 @@ export default function ActionBar({ activityId, onBoard, guest, title }: { activ
     <>
       <div className="save-row">
         <button className={`btn save-main ${saved ? "dark" : "primary"}`} aria-pressed={saved} onClick={() => (saved ? chooseBoards({ activityId }) : act(activityId, "want_to_try"))}>
-          <Icon name={saved ? "bookmarked" : "bookmark"} size={18} /> {saved ? "Saved" : "Save"}
+          <Icon name={saved ? "bookmarked" : "bookmark"} size={18} /> {saved ? "Saved" : "Save to Life Board"}
         </button>
-        {!guest && <button className="btn" onClick={() => chooseBoards({ activityId })}><Icon name="board" size={18} /> Boards</button>}
+        {!guest && <button className="btn save-pick" onClick={() => chooseBoards({ activityId })}>Choose boards</button>}
+      </div>
+      <div className="save-row more">
         {guest
           ? <ShareButton kind="activity" id={activityId} title={title} text={`${title}. Want to try it with me?`} guest />
           : <button className="btn" onClick={() => setSending(true)} aria-label="Send to a friend"><Icon name="share" size={18} /> Send</button>}

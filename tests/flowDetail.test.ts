@@ -36,11 +36,11 @@ describe("detail on flow chart steps", () => {
 
   it("picking an answer sets the other paths aside, and can be undone", () => {
     let f = flow(step("q", null, { kind: "decision" }), step("yes", "q", { cost: 100 }), step("no", "q", { cost: 40 }), step("after", "no", { cost: 60.1 }));
-    expect(flowCost(f)).toEqual({ total: 200.1, done: 0 });
+    expect(flowCost(f)).toEqual({ total: 200.1, totalMax: 200.1, done: 0, doneMax: 0 });
     f = choosePath(f, "q", "yes");
     expect([...skippedIn(f)].sort()).toEqual(["after", "no"]);
     expect(flowProgress(f)).toMatchObject({ done: 1, total: 2, next: { id: "yes" } });
-    expect(flowCost(f)).toEqual({ total: 100, done: 0 });
+    expect(flowCost(f)).toEqual({ total: 100, totalMax: 100, done: 0, doneMax: 0 });
     f = choosePath(f, "q", "no");
     expect([...skippedIn(f)]).toEqual(["yes"]);
     f = choosePath(f, "q", null);

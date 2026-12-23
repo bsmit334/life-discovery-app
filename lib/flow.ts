@@ -1,6 +1,7 @@
 // Flow charts on the Life Board: a goal at the top, then the steps that get you there. Steps can run
 // one after another or branch side by side. Pure code, shared by the server (cleaning) and the browser.
 import { sectionKey } from "./boardTheme";
+import { readTime, type Range } from "./ranges";
 
 export interface FlowTask { id: string; text: string; done: boolean }
 /** A plain step, a question with a path for each answer, or a big moment worth celebrating. */
@@ -28,9 +29,11 @@ export interface FlowNode {
   /** Words on the line that leads here, like "If yes". */
   branch?: string;
   start?: string;
-  /** In dollars. */
+  /** In dollars. The low end when it's a range. */
   cost?: number;
-  /** In your own words, like "3 months". */
+  /** The high end, only there for a range. */
+  costMax?: number;
+  /** In your own words, like "3 months" or "1 to 2 hours". */
   time?: string;
   who?: string;
   where?: string;
@@ -95,7 +98,10 @@ function detail(x: Record<string, unknown>): Partial<FlowNode> {
   }
   const start = day(x.start);
   if (start) out.start = start;
-  if (typeof x.cost === "number" && Number.isFinite(x.cost) && x.cost >= 0 && x.cost <= 10_000_000) out.cost = Math.round(x.cost * 100) / 100;
+  const dollars = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 10_000_000 ? Math.round(v * 100) / 100 : undefined);
+  const cost = dollars(x.cost), high = dollars(x.costMax);
+  if (cost !== undefined) out.cost = cost;
+  if (cost !== undefined && high !== undefined && high > cost) out.costMax = high;
   const links: FlowLink[] = [];
   for (const l of list(x.links).map(obj)) {
     const url = webLink(l.url);
@@ -197,11 +203,34 @@ export function choosePath(f: Flow, question: string, answer: string | null): Fl
   }) };
 }
 /** What the plan costs in all, and how much of it sits on steps already done. */
-export function flowCost(f: Flow): { total: number; done: number } | null {
+export function flowCost(f: Flow): { total: number; totalMax: number; done: number; doneMax: number } | null {
   const off = skippedIn(f);
-  const on = f.nodes.filter((n) => n.cost !== undefined && !off.has(n.id));
-  const sum = (xs: FlowNode[]) => Math.round(xs.reduce((t, n) => t + n.cost! * 100, 0)) / 100;
-  return on.length ? { total: sum(on), done: sum(on.filter((n) => n.done)) } : null;
+  const on = f.nodes.filter((n) => n.cost !== undefined && !off.has(n.id)), done = on.filter((n) => n.done);
+  const sum = (xs: FlowNode[], high: boolean) => Math.round(xs.reduce((t, n) => t + (high ? n.costMax ?? n.cost! : n.cost!) * 100, 0)) / 100;
+  return on.length ? { total: sum(on, false), totalMax: sum(on, true), done: sum(done, false), doneMax: sum(done, true) } : null;
+}
+/**
+ * How long the whole plan takes, in hours. Steps side by side run at the same time, so this follows
+ * the longest way through. `some` means a step has no time we can read, so it could take longer.
+ */
+export function flowTime(f: Flow): (Range & { some: boolean }) | null {
+  const off = skippedIn(f), by = new Map(f.nodes.filter((n) => !off.has(n.id)).map((n) => [n.id, n]));
+  const times = new Map([...by.values()].map((n) => [n.id, readTime(n.time)]));
+  if (![...times.values()].some(Boolean)) return null;
+  const end = (key: "from" | "to") => {
+    const known = new Map<string, number>();
+    const at = (id: string): number => {
+      const n = by.get(id);
+      if (!n) return 0;
+      if (known.has(id)) return known.get(id)!;
+      known.set(id, 0); // a loop stops here
+      const before = Math.max(0, ...[n.parent, ...(n.needs ?? [])].map((x) => (x ? at(x) : 0)));
+      known.set(id, before + (times.get(id)?.[key] ?? 0));
+      return known.get(id)!;
+    };
+    return Math.max(...[...by.keys()].map(at));
+  };
+  return { from: end("from"), to: end("to"), some: [...by.values()].some((n) => n.kind !== "milestone" && !times.get(n.id)) };
 }
 
 export const childrenOf = (f: Flow, id: string | null) => f.nodes.filter((n) => n.parent === id);
