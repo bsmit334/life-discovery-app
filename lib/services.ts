@@ -8,11 +8,8 @@ import { checkPassword, hashPassword, hashSession, MAX_PASSWORD, NO_ACCOUNT_HASH
 import { buildFeed, defaultPreferences, type FriendPicks } from "./recommend";
 import { fade, forget, learn, learnedList, learnFromReflection, type Learned, type Signal } from "./taste";
 import { topicsOf, type About } from "./topics";
-import { sitePhotoMap, withSitePhoto } from "./sitephoto";
-import { refinePlace } from "./placeInfo";
-import { refineListing } from "./listingText";
-import { refineIdea } from "./ideas";
-import { refineGuide } from "./guides";
+import { sitePhotoMap } from "./sitephoto";
+import { present } from "./listed";
 import { feedHistory, track, trackFromClient, viewedBefore, type EventType } from "./analytics";
 import {
   insertActivity, insertBoard, insertBusiness, insertUser, savePrefsRow, toActivity, toBoard, toBusiness, toFeedback,
@@ -159,9 +156,6 @@ export async function resetLearning(userId: string) {
 }
 
 // ---------- feed & feedback ----------
-
-/** A listing as pages show it: the row plus every read-time fix. */
-const present = (r: Record<string, unknown>, photos: Map<string, string>) => withSitePhoto(refineGuide(refineIdea(refineListing(refinePlace(toActivity(r))))), photos);
 
 const LISTINGS_FRESH_MS = 2 * 60_000;
 const LISTINGS_MAX_MS = 15 * 60_000;
@@ -328,7 +322,7 @@ export async function getPublishedActivities(ids: string[]): Promise<Map<string,
   const rows = await (await db()).query("select * from activities where id = any($1::text[]) and status = 'published'", [want]);
   const photos = await sitePhotoMap();
   return new Map(rows.map((r) => {
-    const a = withSitePhoto(refineGuide(refineIdea(refineListing(refinePlace(toActivity(r))))), photos);
+    const a = present(r, photos);
     return [a.id, a] as const;
   }));
 }
@@ -343,7 +337,7 @@ export async function searchActivities(q: string, limit = 12): Promise<Activity[
     [`%${term.replace(/[%_\\]/g, "")}%`, `${term.replace(/[%_\\]/g, "")}%`, limit],
   );
   const photos = await sitePhotoMap();
-  return rows.map((r) => withSitePhoto(refineGuide(refineIdea(refineListing(refinePlace(toActivity(r))))), photos));
+  return rows.map((r) => present(r, photos));
 }
 
 /** Published listings by id, with the same read-time fixes as their own pages. */

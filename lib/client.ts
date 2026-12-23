@@ -38,20 +38,51 @@ async function withoutHiddenDetails(file: File): Promise<File> {
   return new File([blob], "photo", { type });
 }
 
-/** Upload a photo or video: remove hidden details from photos, ask the server for a one-time URL, then send the file straight there. */
-export async function uploadFile(original: File, onProgress?: (pct: number) => void): Promise<{ path: string; kind: "image" | "video" }> {
-  const file = await withoutHiddenDetails(original);
-  const t = await call<{ path: string; kind: "image" | "video"; uploadUrl: string; method: string }>("/api/uploads", { contentType: file.type, size: file.size });
-  await new Promise<void>((resolve, reject) => {
+const UPLOAD_STALL_MS = 30_000;
+/** Worth another try: the connection dropped or stalled, or storage had a hiccup. */
+class Flaky extends Error {}
+
+function send(file: File, t: { uploadUrl: string; method: string }, onProgress?: (pct: number) => void, signal?: AbortSignal, keep = true): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(new Error("Stopped."));
     const x = new XMLHttpRequest();
+    let timer: ReturnType<typeof setTimeout>;
+    const stop = () => { end(); x.abort(); reject(new Error("Stopped.")); };
+    const end = () => { clearTimeout(timer); signal?.removeEventListener("abort", stop); };
+    const moving = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => { end(); x.abort(); reject(new Flaky("The upload stopped moving. Check your connection and try again.")); }, UPLOAD_STALL_MS);
+    };
+    signal?.addEventListener("abort", stop);
     x.open(t.method, t.uploadUrl);
     x.setRequestHeader("content-type", file.type);
-    x.upload.onprogress = (e) => e.lengthComputable && onProgress?.(Math.round((e.loaded / e.total) * 100));
-    x.onload = () => (x.status >= 200 && x.status < 300 ? resolve() : reject(new Error("Upload failed. Try again.")));
-    x.onerror = () => reject(new Error("Upload failed. Check your connection."));
+    // Phones may keep their copy for an hour, instead of asking storage again on every play.
+    // Left out on a second try, so it can never be the reason an upload fails.
+    if (keep) x.setRequestHeader("cache-control", "max-age=3600");
+    x.upload.onprogress = (e) => { moving(); if (e.lengthComputable) onProgress?.(Math.round((e.loaded / e.total) * 100)); };
+    x.onload = () => { end(); if (x.status >= 200 && x.status < 300) resolve(); else reject(new (x.status >= 500 ? Flaky : Error)("Upload failed. Try again.")); };
+    x.onerror = () => { end(); reject(new Flaky("Upload failed. Check your connection.")); };
+    moving();
     x.send(file);
   });
-  return { path: t.path, kind: t.kind };
+}
+
+/**
+ * Upload a photo or video: remove hidden details from photos, ask the server for a one-time URL, then send the file
+ * straight there. A dropped or stalled connection gets two more tries, each with a new URL.
+ */
+export async function uploadFile(original: File, onProgress?: (pct: number) => void, signal?: AbortSignal): Promise<{ path: string; kind: "image" | "video" }> {
+  const file = await withoutHiddenDetails(original);
+  for (let turn = 1; ; turn++) {
+    const t = await call<{ path: string; kind: "image" | "video"; uploadUrl: string; method: string }>("/api/uploads", { contentType: file.type, size: file.size });
+    try {
+      await send(file, t, onProgress, signal, turn === 1);
+      return { path: t.path, kind: t.kind };
+    } catch (e) {
+      if (!(e instanceof Flaky) || turn === 3) throw e;
+      await new Promise((r) => setTimeout(r, turn * 1500));
+    }
+  }
 }
 
 export function timeAgo(iso: string): string {

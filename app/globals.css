@@ -270,6 +270,7 @@ th, td { text-align: left; padding: 10px 6px; border-bottom: 1px solid var(--lin
 .reels::-webkit-scrollbar { display: none; }
 @media (min-width: 800px) { .reels { top: var(--top-h); } }
 .reel { height: 100%; scroll-snap-align: start; scroll-snap-stop: always; display: flex; justify-content: center; }
+.reel-play { position: absolute; left: 50%; top: 50%; z-index: 1; width: 72px; height: 72px; margin: -36px; border: 0; border-radius: 50%; background: rgba(0,0,0,.5); color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; }
 .reel-frame { position: relative; height: 100%; width: 100%; overflow: hidden; color: #fff; background: #111; }
 @media (min-width: 800px) { .reel { padding: 12px 0; } .reel-frame { width: auto; aspect-ratio: 9 / 16; border-radius: 12px; } }
 .reel-media { position: absolute; inset: 0; cursor: pointer; }
@@ -440,6 +441,10 @@ th, td { text-align: left; padding: 10px 6px; border-bottom: 1px solid var(--lin
 .ce-next:disabled { opacity: .4; cursor: default; }
 .ce-drop { min-height: min(560px, 62vh); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 32px 20px; text-align: center; color: var(--ink); }
 .ce-drop.over { background: var(--soft); }
+.ce-wait { display: flex; flex-direction: column; align-items: center; gap: 12px; max-width: 340px; }
+.ce-wait p { margin: 0; }
+.ce-spin { width: 32px; height: 32px; border-radius: 50%; border: 3px solid var(--soft); border-top-color: var(--accent); animation: ce-spin .8s linear infinite; }
+@keyframes ce-spin { to { transform: rotate(360deg); } }
 .ce-drop-title { font-size: 20px; margin: 0; }
 .ce-modes { display: flex; justify-content: center; gap: 4px; border-top: 1px solid var(--line); padding: 10px; }
 .ce-modes button { border: 0; background: none; font-weight: 600; font-size: 14px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding: 8px 18px; border-radius: 999px; cursor: pointer; }
@@ -595,7 +600,7 @@ th, td { text-align: left; padding: 10px 6px; border-bottom: 1px solid var(--lin
 .eat-photo { position: relative; display: block; border-radius: 12px; overflow: hidden; aspect-ratio: 1; background: var(--soft); }
 .eat-photo img { width: 100%; height: 100%; object-fit: cover; }
 .eat-tag { position: absolute; left: 6px; bottom: 6px; right: 6px; background: rgba(0,0,0,.6); color: #fff; font-size: 10px; font-weight: 600; padding: 3px 6px; border-radius: 999px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
-.eat-body { display: grid; gap: 2px; min-width: 0; }
+.eat-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; min-width: 0; }
 .eat-tags { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 2px; }
 .chip.mini { padding: 2px 8px; font-size: 11px; cursor: default; }
 .ellipsis { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
@@ -3228,6 +3233,16 @@ body:has(.modal-back) .toast-row { top: calc(14px + var(--safe-top)); bottom: au
 .stop-spot { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 10px; align-items: center; background: var(--soft); border-radius: 12px; padding: 8px 12px; font-size: 14px; }
 .stop-spot b, .stop-spot .small.ellipsis { display: block; }
 .stop-more { justify-content: center; }
+
+/* A photo still arriving shows a soft grey space, never the half that has come so far (components/PhotoGuard.tsx). */
+img[data-wait] { background-color: var(--soft); object-position: 0 -99999px; }
+
+/* a real place with no real photo yet: a plain tile, never a stock photo */
+.place-tile { position: absolute; inset: 0; display: flex; align-items: flex-start; padding: 12px; background: linear-gradient(150deg, #1d5a45, #123a2d); }
+.place-tile span { color: rgba(255,255,255,.82); font-size: 13px; font-weight: 600; line-height: 1.25; }
+.map-card-pic { width: 84px; flex-shrink: 0; display: flex; flex-direction: column; gap: 4px; }
+.map-card-pic .muted { font-size: 11px; line-height: 1.25; overflow-wrap: anywhere; }
+.map-card-pic .map-row-ph { width: 84px; height: 84px; border-radius: 12px; }
 
 /* Picking the boards something is saved to. */
 .save-list { display: grid; gap: 8px; }

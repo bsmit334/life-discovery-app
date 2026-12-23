@@ -11,7 +11,8 @@ import { dropOtherDays, exportNightVotes, loadNight } from "./planStops";
 import type { Night } from "./nightKinds";
 import { itemPath, pageItem } from "./pages";
 import { timeRange, whenLabel } from "./pageKinds";
-import type { Profile } from "./types";
+import { listed } from "./listed";
+import type { Media, Profile } from "./types";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
@@ -357,21 +358,21 @@ export async function getSharedBoard(boardId: string, viewerId: string, inviteCo
     // Only members see what's on the board. Someone with the link sees the name and who's in it, then joins.
     const items = member
       ? await d.query(
-          `select i.*, a.media, coalesce(array_agg(u.username) filter (where u.username is not null), '{}') as keen
+          `select i.*, coalesce(array_agg(u.username) filter (where u.username is not null), '{}') as keen
              from shared_board_items i
-             left join activities a on a.id = i.activity_id
              left join shared_board_votes v on v.item_id = i.id
              left join users u on u.id = v.user_id
-            where i.board_id = $1 group by i.id, a.media order by count(v.user_id) desc, i.created_at desc`,
+            where i.board_id = $1 group by i.id order by count(v.user_id) desc, i.created_at desc`,
           [boardId],
         )
       : [];
     const me = members.find((m) => m.id === viewerId)?.username;
+    const media = await mediaOf(items.map((i) => i.activity_id));
     return {
       id: b.id, ownerId: b.owner_id, title: b.title, inviteCode: member ? b.invite_code : undefined, isMember: member, members,
       items: items.map((i) => {
         const keen: string[] = Array.isArray(i.keen) ? i.keen : [];
-        return { id: i.id, activityId: i.activity_id ?? undefined, title: i.title, note: i.note, addedBy: i.added_by ?? undefined, keen, iAmKeen: !!me && keen.includes(me), media: typeof i.media === "string" ? JSON.parse(i.media) : i.media ?? undefined, createdAt: new Date(i.created_at).toISOString() };
+        return { id: i.id, activityId: i.activity_id ?? undefined, title: i.title, note: i.note, addedBy: i.added_by ?? undefined, keen, iAmKeen: !!me && keen.includes(me), media: media.get(i.activity_id), createdAt: new Date(i.created_at).toISOString() };
       }),
     };
   });
@@ -470,20 +471,30 @@ export async function leaveSharedBoard(userId: string, boardId: string) {
   });
 }
 
+/** The right photo for each listing, picked the way its own page does. */
+async function mediaOf(ids: (string | null)[]): Promise<Map<string, Media>> {
+  const want = [...new Set(ids.filter((x): x is string => !!x))];
+  if (!want.length) return new Map();
+  const [rows, show] = await Promise.all([(await db()).query("select * from activities where id = any($1::text[])", [want]), listed()]);
+  return new Map(rows.map((r) => [r.id as string, show(r).media]));
+}
+
 export async function listSharedBoards(userId: string): Promise<{ available: boolean; boards: { id: string; title: string; members: number; items: number; covers: unknown[]; isOwner: boolean }[] }> {
   try {
     const rows = await (await db()).query(
       `select b.*, (select count(*)::int from shared_board_members x where x.board_id = b.id) as members,
               (select count(*)::int from shared_board_items x where x.board_id = b.id) as items,
-              (select coalesce(json_agg(a.media), '[]'::json) from (select a.media from shared_board_items i join activities a on a.id = i.activity_id
+              (select coalesce(json_agg(a.id), '[]'::json) from (select a.id from shared_board_items i join activities a on a.id = i.activity_id
                  where i.board_id = b.id order by i.created_at desc limit 3) a) as covers
          from shared_boards b join shared_board_members m on m.board_id = b.id and m.user_id = $1
         order by b.updated_at desc limit 100`,
       [userId],
     );
+    const coverIds = (r: { covers?: unknown }): string[] => (typeof r.covers === "string" ? JSON.parse(r.covers) : r.covers ?? []) as string[];
+    const media = await mediaOf(rows.flatMap(coverIds));
     return {
       available: true,
-      boards: rows.map((r) => ({ id: r.id, title: r.title, members: r.members, items: r.items, covers: (typeof r.covers === "string" ? JSON.parse(r.covers) : r.covers ?? []).map((m: unknown) => (typeof m === "string" ? JSON.parse(m) : m)), isOwner: r.owner_id === userId })),
+      boards: rows.map((r) => ({ id: r.id, title: r.title, members: r.members, items: r.items, covers: coverIds(r).flatMap((id) => media.get(id) ?? []), isOwner: r.owner_id === userId })),
     };
   } catch (e) {
     if (missingTable(e)) return { available: false, boards: [] };
