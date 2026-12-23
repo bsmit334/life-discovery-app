@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { call } from "@/lib/client";
+import { announceSaved, chooseBoards, useSaveChanged } from "@/components/SaveSheet";
 import type { BoardItem, PostView } from "@/lib/types";
 import type { ReelItem } from "@/lib/reels";
 import { filterLabels, filtersToString, forTab, NO_FILTERS, REELS_COOKIE, type ReelFilters, type ReelsTab } from "@/lib/reelFilters";
@@ -10,13 +11,14 @@ import Avatar from "./Avatar";
 import Comments from "./Comments";
 import PlanIt from "./board/PlanIt";
 import Icon from "./Icon";
+import { say } from "./live";
 import Img from "./Img";
 import PostMedia, { SlideMedia, TrimmedVideo } from "./PostMedia";
 import PostMenu from "./PostMenu";
 import ReelFilterSheet from "./ReelFilterSheet";
 import { sendEvent } from "./track";
 import { slidesOf } from "@/lib/postMedia";
-import { shareLink, shareMessage } from "@/lib/share";
+import SendTo from "./messages/SendTo";
 
 type FriendItem = Exclude<ReelItem, { kind: "post" }>;
 const TAB_HREF: Record<ReelsTab, string> = { reels: "/reels", friends: "/reels?tab=friends" };
@@ -30,6 +32,7 @@ export default function Reels({ items: first, tab, filters, city, friends, board
   const [active, setActive] = useState(0);
   const [muted, setMuted] = useState(true);
   const [toast, setToast] = useState("");
+  const [sending, setSending] = useState<PostView | null>(null);
   const [menu, setMenu] = useState<PostView | null>(null);
   const [talk, setTalk] = useState<PostView | null>(null);
   const [planning, setPlanning] = useState<ReelItem | null>(null);
@@ -108,14 +111,16 @@ export default function Reels({ items: first, tab, filters, city, friends, board
       flash((e as Error).message);
     }
   }
+  const targetOf = (it: ReelItem) => (it.kind === "post" ? { postId: it.key } : { activityId: it.idea.id });
+  useSaveChanged((t, saved) => setItems((xs) => xs.map((x) => (t.postId ? x.key === t.postId : x.kind !== "post" && x.idea.id === t.activityId) ? { ...x, saved } : x)));
   const putOnBoard = (it: ReelItem) =>
     it.kind === "post" ? call<BoardItem>(`/api/posts/${it.key}/save`) : call<BoardItem>("/api/board", { activityId: it.idea.id, state: "curious" });
   async function save(it: ReelItem) {
-    if (it.saved) return flash("Already on your Life Board");
+    if (it.saved) return chooseBoards(targetOf(it));
     change(it.key, { saved: true });
     try {
       await putOnBoard(it);
-      flash("Saved to your Life Board");
+      announceSaved(targetOf(it));
     } catch (e) {
       change(it.key, { saved: false });
       flash((e as Error).message);
@@ -153,12 +158,6 @@ export default function Reels({ items: first, tab, filters, city, friends, board
     const here = forTab(filters, tab);
     apply({ ...NO_FILTERS, kinds: here.kinds.length ? [] : filters.kinds, following: here.following ? false : filters.following });
   };
-  async function share(p: PostView) {
-    const url = `${location.origin}/p/${p.id}`;
-    const msg = shareMessage(await shareLink(url, `@${p.author.username}`), url);
-    if (msg) flash(msg);
-  }
-
   return (
     <>
       <h1 className="sr-only">{tab === "friends" ? "Friends" : "Reels"}</h1>
@@ -209,13 +208,13 @@ export default function Reels({ items: first, tab, filters, city, friends, board
                   <button onClick={() => imIn(it)} aria-pressed={it.react.mine === "in"} className={it.react.mine === "in" ? "kept" : ""}><Icon name="people" size={30} /><span>I&apos;m in</span></button>
                 )}
                 {(it.kind === "post" || it.idea.plan) && (
-                  <button onClick={() => save(it)} aria-label={it.saved ? "On your Life Board" : "Save to Life Board"} className={it.saved ? "kept" : ""}>
+                  <button onClick={() => save(it)} aria-label={it.saved ? "Saved. Choose boards" : "Save to Life Board"} className={it.saved ? "kept" : ""}>
                     <Icon name={it.saved ? "bookmarked" : "bookmark"} size={28} /><span>{it.saved ? "Saved" : "Save"}</span>
                   </button>
                 )}
                 {it.kind === "post" && (
                   <>
-                    <button onClick={() => share(it.post)} aria-label="Share"><Icon name="share" size={28} /><span>Share</span></button>
+                    <button onClick={() => setSending(it.post)} aria-label="Share"><Icon name="share" size={28} /><span>Share</span></button>
                     <button onClick={() => setMenu(it.post)} aria-label="More"><Icon name="dots" size={26} /></button>
                   </>
                 )}
@@ -280,6 +279,7 @@ export default function Reels({ items: first, tab, filters, city, friends, board
           </div>
         </div>
       )}
+      {sending && <SendTo share={{ kind: "post", id: sending.id }} link={`/p/${sending.id}`} text={`@${sending.author.username} on Lively`} onClose={() => setSending(null)} onDone={flash} />}
       {menu && (
         <PostMenu
           post={menu}
@@ -411,7 +411,8 @@ function FollowChip({ username }: { username: string }) {
       className="follow-chip"
       onClick={async () => {
         setState("following");
-        await call(`/api/users/${username}/follow`, { follow: true }).catch(() => setState("idle"));
+        const r = await call<{ notice?: string }>(`/api/users/${username}/follow`, { follow: true }).catch(() => setState("idle"));
+        if (r?.notice) say(r.notice);
       }}
     >
       Follow

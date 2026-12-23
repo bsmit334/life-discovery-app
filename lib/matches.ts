@@ -4,6 +4,7 @@
 import { db } from "./db";
 import { missingTable } from "./errors";
 import { mutualSql, notBlockedSql } from "./going";
+import { stillOnSql } from "./sharing";
 import { notify } from "./notifications";
 import { toActivity, toProfile } from "./repo";
 import type { Activity, Profile } from "./types";
@@ -22,7 +23,7 @@ export async function friendMatches(userId: string, limit = 8): Promise<FriendMa
          join board_items theirs on theirs.activity_id = mine.activity_id and theirs.user_id <> mine.user_id and theirs.state in ${OPEN}
          join users u on u.id = theirs.user_id and u.board_visibility in ('friends','public')
          join activities a on a.id = mine.activity_id and a.status = 'published'
-        where mine.user_id = $1 and mine.state in ${OPEN} and ${mutualSql("$1", "theirs.user_id")} and ${notBlockedSql("$1", "theirs.user_id")}
+        where mine.user_id = $1 and mine.state in ${OPEN} and ${mutualSql("$1", "theirs.user_id")} and ${notBlockedSql("$1", "theirs.user_id")} and ${stillOnSql("theirs")}
         order by greatest(mine.updated_at, theirs.updated_at) desc limit 200`,
       [userId],
     );
@@ -48,7 +49,7 @@ export async function notifyNewMatches(userId: string, activityId: string) {
     const rows = await d.query(
       `select u.id, u.username, a.title from board_items b join users u on u.id = b.user_id and u.board_visibility in ('friends','public')
          join activities a on a.id = b.activity_id
-        where b.activity_id = $2 and b.user_id <> $1 and b.state in ${OPEN} and ${mutualSql("$1", "b.user_id")} and ${notBlockedSql("$1", "b.user_id")} limit 20`,
+        where b.activity_id = $2 and b.user_id <> $1 and b.state in ${OPEN} and ${mutualSql("$1", "b.user_id")} and ${notBlockedSql("$1", "b.user_id")} and ${stillOnSql("b")} limit 20`,
       [userId, activityId],
     );
     for (const r of rows) {

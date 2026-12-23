@@ -5,7 +5,7 @@ import { IosSteps } from "./InstallTip";
 import { usePush } from "./usePush";
 
 const ROWS: { key: keyof PushSettings; title: string; text: string }[] = [
-  { key: "messages", title: "Messages", text: "Who sent it, never what it says. Not for requests or groups you've muted." },
+  { key: "messages", title: "Messages and friend requests", text: "Who it's from, never what it says. Not for groups you've muted." },
   { key: "plans", title: "Plans and friends going out", text: "Invites, answers, a new date, the day before, and when a friend picks a night." },
   { key: "weekend", title: "Friday picks", text: "One alert on Friday with ideas for your weekend." },
 ];
@@ -16,7 +16,7 @@ export default function PhoneAlerts() {
   const [tested, setTested] = useState(false);
   const [ios, setIos] = useState(false);
   useEffect(() => setIos(/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)), []);
-  if (p.supported === null || !p.state) return <div className="panel" id="alerts"><h2>Phone alerts</h2><p className="muted" style={{ margin: 0 }}>Get a buzz when a friend messages you or makes a plan.</p></div>;
+  if (p.supported === null || !p.state) return <div className="panel" id="alerts"><h2>Phone alerts</h2><p className="muted" style={{ margin: 0 }}>Get a buzz when someone messages you, sends a friend request or makes a plan.</p></div>;
 
   return (
     <div className="panel stack" id="alerts">
@@ -34,12 +34,12 @@ export default function PhoneAlerts() {
         <p className="muted" style={{ margin: 0 }}>Alerts are blocked for Lively on this device. {ios ? "Open the iPhone Settings app, tap Notifications, then Lively, and allow them." : "Open your browser's site settings for Lively, allow notifications, then reload this page."}</p>
       ) : !p.state.on ? (
         <>
-          <p className="muted" style={{ margin: 0 }}>Get a buzz when a friend messages you, makes a plan or is going out, plus your Friday picks. Nothing else, and quiet from 11 p.m. to 8 a.m. except for messages.</p>
+          <p className="muted" style={{ margin: 0 }}>Get a buzz for messages, friend requests, plans and friends going out, plus your Friday picks. Nothing else, and quiet from 11 p.m. to 8 a.m. except for messages from people you chat with.</p>
           <button className="btn primary" disabled={p.busy} onClick={p.turnOn}>{p.busy ? "Turning on" : "Turn on phone alerts"}</button>
         </>
       ) : (
         <>
-          <p className="muted" style={{ margin: 0 }}>On for this device. Quiet from 11 p.m. to 8 a.m. except for messages.</p>
+          <p className="muted" style={{ margin: 0 }}>On for this device. Quiet from 11 p.m. to 8 a.m. except for messages from people you chat with.</p>
           <div>
             {ROWS.map((r) => (
               <label key={r.key} className="switch-row" style={{ margin: 0, fontWeight: 400 }}>

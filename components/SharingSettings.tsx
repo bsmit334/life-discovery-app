@@ -7,7 +7,7 @@ import Avatar from "./Avatar";
 
 type Vis = "private" | "friends" | "public";
 const OPTIONS: { id: Vis; label: string; hint: string }[] = [
-  { id: "private", label: "Only me", hint: "Your board stays private." },
+  { id: "private", label: "Only me", hint: "Your board stays private, and its share link is turned off." },
   { id: "friends", label: "Friends", hint: "People you follow who follow you back see it on your profile." },
   { id: "public", label: "Everyone", hint: "Any member sees it on your profile." },
 ];

@@ -3,6 +3,7 @@ import { cityToday } from "@/lib/dates";
 import { useState } from "react";
 import Link from "next/link";
 import { call } from "@/lib/client";
+import { announceSaved } from "@/components/SaveSheet";
 import { daysUntil } from "@/lib/careers/roadmap";
 import { usePlans } from "@/components/careers/usePlans";
 import type { HustlePhaseView } from "@/lib/hustles";
@@ -34,7 +35,7 @@ export default function HustlePlan({ planId, activityId, phases }: { planId: str
     await start(planId, { targetDate: date || null });
     // Also pin it to the Life Board so it shows with everything else you want to try.
     await call("/api/board", { activityId, state: "planning" }).catch(() => {});
-    flash("Roadmap saved to your Life Board");
+    announceSaved({ activityId }, "Roadmap saved");
   }
 
   return (

@@ -9,6 +9,7 @@ import CitySwitcher, { switchCity, useCity } from "./CitySwitcher";
 import SearchBox from "./search/SearchBox";
 import { useScrollBar } from "./useScrollBar";
 import TermsNotice from "./TermsNotice";
+import { forgetLive, useLiveCounts } from "./live";
 
 const LINKS = [
   { href: "/home", label: "Home", icon: "home" },
@@ -36,29 +37,10 @@ const SECTION_PATHS = ["/events", "/going", "/watch", "/music", "/food", "/trave
 
 export interface NavBarProps { admin?: boolean; name?: string; username?: string; avatarUrl?: string; immersive?: boolean; guest?: boolean; /** Standing in while the next page loads: shows what we know, asks for nothing. */ waiting?: boolean }
 
-// Every page draws its own bars. What they showed last is remembered here, so the bars (and the unread
-// numbers) stay put between pages instead of blinking off and on. Only ever set in the browser.
+// Every page draws its own bars. What they showed last is remembered here, so they stay
+// put between pages instead of blinking off and on. Only ever set in the browser.
 let last: NavBarProps | null = null;
 export const lastNav = () => last;
-const counts = new Map<string, { n: number; at: number }>();
-const COUNT_FRESH_MS = 20_000;
-
-/** A number that lives on the server, like unread messages. Reading them changes it, so those pages always ask again. */
-function useCount(url: string, on: boolean, always: boolean) {
-  const [n, setN] = useState(() => counts.get(url)?.n ?? 0);
-  useEffect(() => {
-    const known = counts.get(url);
-    if (!on || (known && !always && Date.now() - known.at < COUNT_FRESH_MS)) return;
-    let live = true;
-    fetch(url).then((r) => (r.ok ? r.json() : { count: 0 })).then((j) => {
-      counts.set(url, { n: j.count || 0, at: always ? 0 : Date.now() });
-      if (live) setN(j.count || 0);
-    }).catch(() => {});
-    return () => { live = false; };
-  }, [url, on, always]);
-  return n;
-}
-
 /** Round button with the number of new things on it (messages, notifications). */
 function CountButton({ href, label, icon, n, active }: { href: string; label: string; icon: string; n: number; active: string }) {
   return (
@@ -121,11 +103,10 @@ export default function NavBar({ admin, name = "", username = "", avatarUrl, imm
   const look = useScrollBar();
   const [menuOpen, setMenuOpen] = useState(false);
   const reading = /^\/(messages|notifications)/.test(path);
-  const messages = useCount("/api/messages/count", !guest && !waiting, reading);
-  const alerts = useCount("/api/notifications/count", !guest && !waiting, reading);
+  const { messages, alerts } = useLiveCounts(!guest && !waiting, reading);
   useEffect(() => {
     if (waiting) return;
-    if (guest) counts.clear();
+    if (guest) forgetLive();
     last = { admin, name, username, avatarUrl, guest };
   }, [admin, name, username, avatarUrl, guest, waiting]);
   const at = (h: string) => path === h || path.startsWith(`${h}/`);
@@ -136,6 +117,8 @@ export default function NavBar({ admin, name = "", username = "", avatarUrl, imm
   const onProfile = /^\/(u\/|profile|settings)/.test(path) ? "active" : "";
   const inChat = path.startsWith("/messages/");
   const create = <Link href="/new" className={`icon-btn ${active("/new")}`} aria-label="Create a post or reel" title="Create"><Icon name="create" size={24} /></Link>;
+  // Full-screen pages (Reels) have no top bar on phones, so the number sits on Home, where the bell is.
+  const hidden = immersive ? messages + alerts : 0;
   const chats = <CountButton href="/messages" label="Messages" icon="chat" n={messages} active={active("/messages")} />;
   const bell = <CountButton href="/notifications" label="Notifications" icon="bell" n={alerts} active={active("/notifications")} />;
   const signIn = <div className="row" style={{ gap: 6, flexWrap: "nowrap" }}><Link href={`/login?next=${encodeURIComponent(path)}`} className="btn sm">Log in</Link><Link href={`/signup?next=${encodeURIComponent(path)}`} className="btn primary sm">Sign up</Link></div>;
@@ -176,7 +159,7 @@ export default function NavBar({ admin, name = "", username = "", avatarUrl, imm
                 <Link href={`/signup?next=${encodeURIComponent(path)}`}><Icon name="user" size={24} /><span>Sign up</span></Link>
               </>
             : <>
-                {TABS.map((l) => <Link key={l.href} href={l.href} className={tabActive(l.href)} aria-current={tabActive(l.href) ? "page" : undefined} aria-label={l.label}><Icon name={l.icon} size={26} /></Link>)}
+                {TABS.map((l) => <Link key={l.href} href={l.href} className={tabActive(l.href)} aria-current={tabActive(l.href) ? "page" : undefined} aria-label={l.href === "/home" && hidden ? `Home, ${hidden} new` : l.label}><Icon name={l.icon} size={26} />{l.href === "/home" && hidden > 0 && <span className="bell-count">{hidden > 9 ? "9+" : hidden}</span>}</Link>)}
                 <Link href="/profile" className={onProfile} aria-current={onProfile ? "page" : undefined} aria-label="Your profile"><Avatar p={{ name, username, avatarUrl }} size={28} /></Link>
               </>}
         </nav>

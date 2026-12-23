@@ -12,17 +12,18 @@ import { AppError, missingTable, notSwitchedOn } from "./errors";
 import { toProfile } from "./repo";
 import type { Profile } from "./types";
 import { setBlock as setAccountBlock } from "./blocks";
-import { afterResponse, sendPush } from "./push";
+import { afterResponse, sendPush, strangerMayBuzz } from "./push";
 import { canSeeStorySql } from "./storyAccess";
 import { itemPath, pageItem, pageSection, sectionPath } from "./pages";
-import { KIND_INFO, whenLabel } from "./pageKinds";
+import { KIND_INFO, dayLabel, whenLabel } from "./pageKinds";
+import { notBlockedSql } from "./going";
 
 export const MAX_LENGTH = 2000;
 export const REQUEST_LIMIT = 3; // messages someone can send before you accept their request
 const PER_MINUTE = 30; // messages one person can send in a minute
 export const NEW_REQUESTS_PER_DAY = 20; // new people someone can message who don't follow them
 
-export type ShareKind = "activity" | "post" | "plan" | "story" | "schedule" | "event";
+export type ShareKind = "activity" | "post" | "plan" | "story" | "schedule" | "event" /* something on a page */ | "cityEvent" | "profile" | "guide" | "board";
 export interface SharedCard { kind: ShareKind; id: string; title: string; image?: string; url: string; subtitle?: string; /** Stories: the picture goes once the 24 hours are up. */ expires?: string }
 export interface Message { id: string; senderId: string; mine: boolean; body: string; share?: SharedCard; deleted: boolean; createdAt: string }
 export interface InboxRow {
@@ -157,6 +158,31 @@ export async function buildShare(tx: Tx, me: string, share: unknown, to?: string
       subtitle: [i.item.status === "cancelled" && "Cancelled", whenLabel(i.item), i.item.venue, i.item.priceText].filter(Boolean).join(" · ") || `@${i.owner.username}`,
     };
   }
+  if (kind === "cityEvent") {
+    const [e] = await tx.query("select id, title, venue, time_text, image_url, image_credit, starts_on, ends_on from city_events where id = $1 and status = 'published'", [id]);
+    if (!e) throw new AppError(404, "That event isn't available.");
+    const day = (v: unknown) => (v ? new Date(v as string).toISOString().slice(0, 10) : "");
+    const days = [...new Set([day(e.starts_on), day(e.ends_on)].filter(Boolean))].map(dayLabel).join(" to ");
+    // A photo that needs a credit stays on the event's own page, where there's room for one.
+    return { kind, id, title: e.title, image: e.image_credit ? undefined : e.image_url || undefined, url: `/events/${e.id}`, subtitle: [days, e.time_text, e.venue].filter(Boolean).join(" · ") };
+  }
+  if (kind === "profile") {
+    const [u] = await tx.query(`select u.* from users u where u.username = $1 and u.suspended_at is null and ${notBlockedSql("$2", "u.id")}`, [id, me]);
+    if (!u) throw new AppError(404, "That profile isn't available.");
+    const p = toProfile(u);
+    return { kind, id, title: p.name || p.username, image: p.avatarUrl, url: `/u/${p.username}`, subtitle: `@${p.username}` };
+  }
+  if (kind === "guide") {
+    const [g] = await tx.query("select g.id, g.title, u.username from creator_guides g join users u on u.id = g.user_id where g.id = $1 and g.status = 'published' and u.account_type = 'creator'", [id]);
+    if (!g) throw new AppError(404, "That guide isn't available.");
+    return { kind, id, title: g.title, url: `/g/${g.id}`, subtitle: `Guide by @${g.username}` };
+  }
+  if (kind === "board") {
+    // Your own Life Board, by the public link you turned on. Turning the link off closes this too.
+    const [b] = await tx.query("select s.token, u.name, u.username from share_links s join users u on u.id = s.user_id where s.token = $1 and s.user_id = $2 and s.kind = 'board' and s.active", [id, me]);
+    if (!b) throw new AppError(404, "Turn on your board's link first.");
+    return { kind, id, title: `${b.name || b.username}'s Life Board`, url: `/s/${b.token}`, subtitle: "Life Board" };
+  }
   throw new AppError(400, "That can't be shared in a message.");
 }
 
@@ -228,9 +254,10 @@ export async function sendMessage(me: string, username: string, input: { text?: 
 }
 
 /**
- * Tell the other person's phone about a new message: who it's from, never what it says. Skipped for
- * requests, when they have the chat open (it checks in every few seconds), and when they already got
- * an alert for this chat in the last 10 minutes and haven't looked yet.
+ * Tell the other person's phone about a new message: who it's from, never what it says. Skipped when
+ * they have the chat open (it checks in every few seconds), and when they already got an alert for this
+ * chat in the last 10 minutes and haven't looked yet. A request from someone new buzzes for its first
+ * message only, not at night, and only a few times a day.
  */
 async function alertPhone(messageId: string) {
   const [m] = await (await db()).query(
@@ -240,12 +267,16 @@ async function alertPhone(messageId: string) {
               case when c.user_a = m.sender_id then c.b_read_at else c.a_read_at end as read_at
          from messages m join conversations c on c.id = m.conversation_id where m.id = $1) x
        join users u on u.id = x.sender_id
-      where x.status = 'active' and (x.read_at is null or x.read_at < x.created_at - interval '15 seconds')
-        and not exists (select 1 from messages e where e.conversation_id = x.conversation_id and e.sender_id = x.sender_id and e.id <> x.id
-          and e.created_at <= x.created_at and e.created_at > x.created_at - interval '10 minutes' and (x.read_at is null or e.created_at > x.read_at))`,
+      where (x.read_at is null or x.read_at < x.created_at - interval '15 seconds')
+        and not exists (select 1 from messages e where e.conversation_id = x.conversation_id and e.sender_id = x.sender_id and e.id <> x.id and e.created_at <= x.created_at
+          and (x.status = 'request' or (e.created_at > x.created_at - interval '10 minutes' and (x.read_at is null or e.created_at > x.read_at))))`,
     [messageId],
   );
-  if (m) await sendPush(m.to_id, "messages", { title: `${m.name} sent you a message`, url: `/messages/${m.username}`, tag: `chat:${m.conversation_id}` });
+  if (!m) return;
+  const who = m.name || m.username;
+  const request = m.status === "request";
+  if (request && !(await strangerMayBuzz(m.to_id, m.conversation_id))) return;
+  await sendPush(m.to_id, "messages", { title: request ? `${who} wants to send you a message` : `${who} sent you a message`, url: `/messages/${m.username}`, tag: `chat:${m.conversation_id}`, quiet: request });
 }
 
 /** Send the same idea, post or plan to a few people at once, with an optional note. */
@@ -268,11 +299,15 @@ export async function shareToPeople(me: string, usernames: unknown, share: unkno
 
 // ---------- reading ----------
 
+const SENT: Record<ShareKind, string> = {
+  activity: "an idea", post: "a post", plan: "a plan", story: "a story", schedule: "a page section", event: "something from a page", cityEvent: "an event", profile: "a profile", guide: "a guide", board: "a Life Board",
+};
+
 /** The one-line version of a message, for the list of chats. */
 export function previewOf(m: { deleted: boolean; body: string; share?: SharedCard | null }): string {
   if (m.deleted) return "Message removed";
   if (m.body) return m.body.split("\n")[0].slice(0, 90);
-  return m.share ? `Sent ${m.share.kind === "post" ? "a post" : m.share.kind === "plan" ? "a plan" : m.share.kind === "story" ? "a story" : m.share.kind === "schedule" ? "a page section" : m.share.kind === "event" ? "something from a page" : "an idea"}: ${m.share.title}` : "";
+  return m.share ? `Sent ${SENT[m.share.kind] ?? "an idea"}: ${m.share.title}` : "";
 }
 
 /** Your chats and your message requests, newest first. */

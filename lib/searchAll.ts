@@ -93,7 +93,7 @@ async function yourHits(terms: string[], who: Searcher): Promise<SearchHit[]> {
   if (who.guest) return [];
   const found = await rows(
     `select * from (
-       select 'board' as kind, lb.id, lb.name as title, case when lb.user_id = $1 then '' else ou.name end as extra, null::text as ref, null::date as on_day, '' as words
+       select 'board' as kind, lb.id, lb.name as title, case when lb.user_id = $1 then '' else ou.name end as extra, case when lb.style->>'album' = 'true' then 'album' end as ref, null::date as on_day, '' as words
          from life_boards lb join users ou on ou.id = lb.user_id
         where lb.user_id = $1 or exists (select 1 from life_board_members m where m.board_id = lb.id and m.user_id = $1)
        union all
@@ -114,7 +114,7 @@ async function yourHits(terms: string[], who: Searcher): Promise<SearchHit[]> {
   return found.map((r): SearchHit => {
     const base = { key: `${r.kind}:${r.id}`, group: "yours" as const, title: r.title as string, score: matchScore(terms, { title: r.title, rest: r.words }) + 3 };
     switch (r.kind) {
-      case "board": return { ...base, sub: r.extra ? `Board you share with ${r.extra}` : "Your board", href: `/board?b=${r.id}`, icon: "board" };
+      case "board": return { ...base, sub: r.ref ? "Shared album" : r.extra ? `Board you share with ${r.extra}` : "Your board", href: `/board?b=${r.id}`, icon: r.ref ? "image" : "board" };
       // A save opens the place itself, so it stands in for that place in the results.
       case "save": return { ...base, ...(r.ref && { key: `activity:${r.ref}` }), sub: "On your Life Board", href: r.ref ? `/activity/${r.ref}` : "/board", icon: "bookmarked" };
       case "plan": return { ...base, sub: join("Plan", nice(day(r.on_day)), r.extra), href: `/plan/${r.id}`, icon: "calendar" };

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { prettyHours } from "@/lib/hours";
 import { useEffect, useMemo, useState } from "react";
 import { call } from "@/lib/client";
+import { announceSaved, chooseBoards, useSaveChanged } from "@/components/SaveSheet";
 import { fmtKm, km, locate } from "@/lib/geo";
 import { CITIES, type CityId } from "@/lib/cities";
 import { unsplash } from "@/lib/photos";
@@ -73,11 +74,12 @@ export default function FoodGuide({ places, saved: savedIds, tried: triedIds, cu
     const here = await locate();
     setNear(here ? { ...here, label: "you" } : { ...CITIES[city].center, label: "downtown" });
   }
+  useSaveChanged((t, on) => { if (t.activityId) setSaved((s) => { const n = new Set(s); if (on) n.add(t.activityId!); else n.delete(t.activityId!); return n; }); });
   async function save(p: EatCard) {
     try {
       await call("/api/feedback", { activityId: p.id, action: "want_to_try" });
       setSaved((s) => new Set(s).add(p.id));
-      setToast(`Saved ${p.name} to your Life Board`);
+      announceSaved({ activityId: p.id }, `Saved ${p.name}`);
     } catch (e) {
       setToast((e as Error).message);
     }
@@ -167,7 +169,7 @@ export default function FoodGuide({ places, saved: savedIds, tried: triedIds, cu
                 {p.diet.map((x) => <span key={x} className="chip mini">{x.replace("_", "-")}</span>)}
               </div>
               <div className="row" style={{ marginTop: 6 }}>
-                <button className={`btn sm ${saved.has(p.id) ? "dark" : "primary"}`} onClick={() => save(p)} disabled={saved.has(p.id)}>{saved.has(p.id) ? "Saved" : "Want to try"}</button>
+                <button className={`btn sm ${saved.has(p.id) ? "dark" : "primary"}`} onClick={() => (saved.has(p.id) ? chooseBoards({ activityId: p.id }) : save(p))}>{saved.has(p.id) ? "Saved" : "Want to try"}</button>
                 {p.website ? <a className="btn sm" href={outHref(p.website, { src: "food" })} target="_blank" rel={outRel(p.website)}>Website ↗︎</a> : <a className="btn sm" href={outHref(mapsSearch(p), { src: "food" })} target="_blank" rel={outRel(mapsSearch(p))}>Menu & reviews ↗︎</a>}
                 <Link className="btn sm" href={`/map?place=${p.id}`} aria-label="Show on map">Map</Link>
               </div>
