@@ -45,8 +45,14 @@ describe("finding a photo on a place's own page", () => {
     expect(isTheirSite(`<title>Delilah's Gym</title><div slot="a"></div><div slot="b"></div><i slot="c"></i><p>Book class slots. Slots go fast, more slots soon.</p>`, "Delilah's")).toBe(true);
   });
   it("knows a taken-over address from a site that's only being built", () => {
-    expect(isTakenOver("<title>Situs slot gacor</title>")).toBe(true);
-    expect(isTakenOver("<title>Delilah's, coming soon</title>")).toBe(false);
+    const spam = "<p>Situs slot gacor. Bonus maxwin, RTP hari ini.</p>";
+    expect(isTakenOver("<title>Situs slot gacor</title>", "Delilah's")).toBe(true);
+    expect(isTakenOver("<title>Welcome</title>" + spam, "Delilah's")).toBe(true);
+    expect(isTakenOver("<title>Delilah's</title><p>This premium domain is for sale</p>", "Delilah's")).toBe(true);
+    expect(isTakenOver("<title>Delilah's, coming soon</title>", "Delilah's")).toBe(false);
+    // Wafels and More: still their own site, with spam links hidden by a hacker. Keep the link, take no picture.
+    expect(isTakenOver("<title>Wafels and More</title>" + spam, "Wafels and More")).toBe(false);
+    expect(isTheirSite("<title>Wafels and More</title>" + spam, "Wafels and More")).toBe(false);
   });
   it("calls an address gone only when it doesn't exist, twice in a row", async () => {
     const fails = (...codes: (string | null)[]) => async () => { const code = codes.shift(); if (code) throw Object.assign(new Error(), { code }); };
