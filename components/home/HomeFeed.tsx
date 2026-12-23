@@ -7,6 +7,7 @@ import { call } from "@/lib/client";
 import type { HomeMedia, HomeMore } from "@/lib/homeMix";
 import type { PostView } from "@/lib/types";
 import PinGrid from "../PinGrid";
+import PullRefresh from "../PullRefresh";
 import EventCards from "./EventCards";
 import { OfficialCard, PostedCard } from "./MediaCard";
 
@@ -105,6 +106,7 @@ export default function HomeFeed({ media, blocks, onPage, city, today, swipe, le
   }
   return (
     <div className="hf" ref={root}>
+      <PullRefresh onStart={() => { kept = null; }} />
       <div className="hf-block hf-top">{top}</div>
       {shown[0] ? card(shown[0], 0) : lead}
       {rows}

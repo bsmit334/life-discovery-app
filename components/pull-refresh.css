@@ -1,0 +1,11 @@
+/* The marker that follows your finger when you pull down to refresh (components/PullRefresh.tsx). */
+.ptr { position: fixed; z-index: 40; left: 0; right: 0; top: calc(var(--top-h) - 44px); display: flex; justify-content: center; pointer-events: none; transform: translateY(var(--pull)); opacity: var(--show); transition: transform .25s, opacity .25s; }
+.ptr.pulling { transition: none; }
+.reels-page .ptr { top: calc(var(--safe-top) + 14px); }
+@media (min-width: 800px) { .reels-page .ptr { top: calc(var(--top-h) + 26px); } }
+.ptr-dot { width: 40px; height: 40px; border-radius: 50%; background: #fff; color: #164a3a; box-shadow: 0 2px 12px rgba(0,0,0,.22); display: grid; place-items: center; transform: rotate(var(--turn)); }
+.ptr.on .ptr-dot { animation: ptr-turn .8s linear infinite; }
+@keyframes ptr-turn { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .ptr { transition: none; } .ptr.on .ptr-dot { animation-duration: 3s; } }
+/* Lively has its own pull down on these pages, so the browser's doesn't run as well. */
+html:has(.ptr) { overscroll-behavior-y: none; }
