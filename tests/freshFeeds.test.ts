@@ -8,6 +8,7 @@ import { NO_FILTERS } from "@/lib/reelFilters";
 import { reelsPage, type ReelItem } from "@/lib/reels";
 import { reelsMore, shuffleFront } from "@/lib/reelsMore";
 import { getFeed, savePreferences, signup } from "@/lib/services";
+import { setFollow } from "@/lib/social";
 import { stepBack, visitStart } from "@/lib/visits";
 
 const MIN = 60_000, HOUR = 60 * MIN;
@@ -92,6 +93,14 @@ describe("Reels goes on after the posts", () => {
   });
   it("a post opened from a link still comes first", async () => {
     expect((await page({ startId: "p1" })).items[0].key).toBe("p1");
+  });
+  it("knows who you already follow", async () => {
+    const followed = async () => (await page()).items.flatMap((i) => (i.kind === "post" && i.post.author.id === ann.id ? [i.following] : []));
+    expect(await followed()).toEqual([false, false]);
+    await setFollow(me.id, "ann", true);
+    expect(await followed()).toEqual([true, true]);
+    await setFollow(me.id, "ann", false);
+    expect(await followed()).toEqual([false, false]);
   });
   it("filters and the Friends tab only show what was asked for", async () => {
     expect((await page({ filters: { ...NO_FILTERS, doable: true } })).items.every((i) => i.kind === "post")).toBe(true);

@@ -137,6 +137,8 @@ export default function Reels({ items: first, tab, filters, city, friends, board
     setTimeout(() => setToast(""), m.startsWith("Copy this link") ? 8000 : 1800);
   };
   const patchPost = (id: string, p: Partial<PostView>) => setItems((xs) => xs.map((x) => (x.kind === "post" && x.key === id ? { ...x, post: { ...x.post, ...p } } : x)));
+  /** Every post by the same person changes together. */
+  const setFollowing = (authorId: string, following: boolean) => setItems((xs) => xs.map((x) => (x.kind === "post" && x.post.author.id === authorId ? { ...x, following } : x)));
   const change = (key: string, p: Partial<ReelItem>) => setItems((xs) => xs.map((x) => (x.key === key ? ({ ...x, ...p } as ReelItem) : x)));
 
   async function like(p: PostView, value = !p.liked) {
@@ -265,7 +267,7 @@ export default function Reels({ items: first, tab, filters, city, friends, board
                         <Avatar p={it.post.author} size={34} ring />
                         <b>{it.post.author.username}</b>
                       </Link>
-                      {tab === "reels" && it.post.author.id !== meId && <FollowChip username={it.post.author.username} />}
+                      {tab === "reels" && it.post.author.id !== meId && <FollowChip username={it.post.author.username} following={it.following} onChange={(v) => setFollowing(it.post.author.id, v)} />}
                     </div>
                     {it.post.featured ? <span className="paid-tag">{it.post.featured.label}</span> : it.post.sponsored && <span className="paid-tag">Paid partnership</span>}
                     <Caption text={it.post.caption} />
@@ -462,15 +464,14 @@ function Caption({ text }: { text: string }) {
   );
 }
 
-function FollowChip({ username }: { username: string }) {
-  const [state, setState] = useState<"idle" | "following">("idle");
-  if (state === "following") return <span className="follow-chip done">Following</span>;
+function FollowChip({ username, following, onChange }: { username: string; following: boolean; onChange: (following: boolean) => void }) {
+  if (following) return <span className="follow-chip done">Following</span>;
   return (
     <button
       className="follow-chip"
       onClick={async () => {
-        setState("following");
-        const r = await call<{ notice?: string }>(`/api/users/${username}/follow`, { follow: true }).catch(() => setState("idle"));
+        onChange(true);
+        const r = await call<{ notice?: string }>(`/api/users/${username}/follow`, { follow: true }).catch(() => onChange(false));
         if (r?.notice) say(r.notice);
       }}
     >
