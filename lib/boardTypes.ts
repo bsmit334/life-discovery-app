@@ -56,6 +56,11 @@ export const BOARD_TYPES = {
     ],
     pieces: [list("Things we keep saying we'll do", ["Pick a weekend that works for everyone", "Book one thing this month"]), costs("Shared costs", ["Food", "Tickets", "Gas"])],
   },
+  album: {
+    label: "Shared album", hint: "Everyone adds their photos from a trip or a night out", photo: PICS.prints, name: () => "", together: true,
+    look: { theme: "linen", layout: "layered", font: "clean", tagline: "Everyone's photos, in one place" },
+    sections: [], pieces: [],
+  },
   gym: {
     label: "Gym", hint: "Personal bests, your week, videos and progress photos", photo: PICS.lift, name: () => "Gym", together: false,
     look: { theme: "studio", layout: "torn", font: "clean", tagline: "Stronger than last month" }, ask: "lifts",
@@ -128,7 +133,7 @@ export function boardSetup(id: BoardTypeId, o: { name: string; answers?: unknown
   pieces.push(...t.pieces);
   const sections: BoardSection[] = t.sections.filter((s) => o.photosOn || !s.photos).map((s) => ({ key: s.key, name: s.name, theme: null, layout: s.layout ?? null, cover: s.cover, parent: null }));
   return {
-    style: { ...t.look, title: o.name, sections },
+    style: { ...t.look, title: o.name, sections, ...(id === "album" ? { album: true as const } : {}) },
     pieces: pieces.flatMap((p) => {
       const items = Array.isArray(p.data.items) ? { items: p.data.items.map((x: object) => ({ ...x, id: newPieceRow() })) } : {};
       const data = cleanPiece(p.kind, { ...p.data, ...items, ...(p.kind === "flow" ? { goal: o.name } : {}) });

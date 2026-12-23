@@ -8,7 +8,7 @@
 import { BOARD_ID, TITLE_ID, freeScope } from "./freeBoard";
 import { db, newId, now } from "./db";
 import { AppError, missingTable, notSwitchedOn } from "./errors";
-import { cleanStyle, DEFAULT_STYLE, SECTION_PRESETS, sectionKey, type BoardSection, type BoardStyle, sectionTileId } from "./boardTheme";
+import { cleanStyle, DEFAULT_STYLE, isOff, SECTION_PRESETS, sectionKey, type BoardSection, type BoardStyle, sectionTileId } from "./boardTheme";
 import { boardSetup, isBoardType } from "./boardTypes";
 import { cityToday } from "./dates";
 import { getBoardStyle, saveBoardStyle } from "./boardStyle";
@@ -123,7 +123,8 @@ async function mine(userId: string, id: string): Promise<LifeBoard> {
 export async function createBoard(userId: string, input: { name?: unknown; visibility?: unknown; itemIds?: unknown; type?: unknown; answers?: unknown; scratch?: unknown; theme?: unknown }): Promise<LifeBoard> {
   const name = cleanName(input.name);
   if (!name) throw new AppError(400, "Give your board a name.");
-  const visibility = cleanVis(input.visibility) ?? "private";
+  // Photos in an album are only for the people invited to it.
+  const visibility = input.type === "album" ? "private" : cleanVis(input.visibility) ?? "private";
   const d = await db();
   try {
     const [{ n }] = await d.query("select count(*)::int as n from life_boards where user_id = $1", [userId]);
@@ -151,6 +152,8 @@ export async function createBoard(userId: string, input: { name?: unknown; visib
   return mine(userId, id);
 }
 
+const WIDTH: Record<BoardVisibility, number> = { private: 0, friends: 1, public: 2 };
+
 /** Only ids of your own saves: you can put your saves on a board, never someone else's. */
 async function ownItems(userId: string, ids: unknown[]): Promise<string[]> {
   const want = [...new Set(ids.filter((x): x is string => typeof x === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(x)))].slice(0, MAX_BOARD_ITEMS);
@@ -169,12 +172,19 @@ async function ownedIds(userId: string): Promise<Set<string>> {
  * (each person adds only their own saves). Only the owner renames it or changes who can see it.
  */
 export async function updateBoard(userId: string, id: string, input: Record<string, unknown>): Promise<LifeBoard> {
-  const cur = await reach(userId, id);
+  let cur = await reach(userId, id);
   const owner = cur.role === "owner";
   if (!owner && (input.name !== undefined || input.visibility !== undefined)) throw new AppError(403, "Only the person who made this board can rename it or change who sees it.");
+  if (cur.style.album && input.visibility !== undefined && input.visibility !== "private") throw new AppError(400, "A shared album is only for the people you invite, so it can't be opened to anyone else.");
+  // "Only me" on a board made together: everyone you invited comes off it, with their saves.
+  if (input.alone === true && input.visibility === "private" && cur.editors.length) {
+    for (const e of cur.editors) await removeEditor(userId, id, e.id);
+    cur = await reach(userId, id);
+  }
   const name = input.name !== undefined ? cleanName(input.name) || cur.name : cur.name;
   const visibility = input.visibility !== undefined ? cleanVis(input.visibility) ?? cur.visibility : cur.visibility;
-  const style = input.style !== undefined ? cleanStyle(input.style, cur.style) : cur.style;
+  const { album: _, ...look } = input.style !== undefined ? cleanStyle(input.style, cur.style) : cur.style;
+  const style: BoardStyle = cur.style.album ? { ...look, album: true } : look;
   let itemIds = cur.itemIds;
   let added = false;
   if (Array.isArray(input.itemIds)) {
@@ -197,6 +207,11 @@ export async function updateBoard(userId: string, id: string, input: Record<stri
     "update life_boards set name = $2, visibility = $3, style = $4::jsonb, item_ids = $5::jsonb, updated_at = $6 where id = $1",
     [id, name, visibility, JSON.stringify(style), JSON.stringify(itemIds), now()],
   );
+  // Opening a board shows what the others put on it too, so they hear about it.
+  if (cur.editors.length && WIDTH[visibility] > WIDTH[cur.visibility]) {
+    const day = new Date().toISOString().slice(0, 10);
+    for (const e of cur.editors) await notify(e.id, { kind: "board_item", title: `${cur.owner.name} opened ${name} to ${visibility === "public" ? "everyone" : "their friends"}`, body: "What you added to it shows too.", url: `/board?b=${id}`, dedupe: `lbopen:${id}:${visibility}:${day}` });
+  }
   // Tell the others on a shared board, at most once a day each.
   if (added) {
     const others = [cur.owner.id, ...cur.editors.map((e) => e.id)].filter((x) => x !== userId);
@@ -283,7 +298,7 @@ export async function addEditor(userId: string, boardId: string, friendId: unkno
     throw e;
   }
   const [me] = await d.query("select name from users where id = $1", [userId]);
-  await notify(friendId, { kind: "board_invite", title: `${me?.name ?? "A friend"} invited you to add to their board: ${b.name}`, url: `/board?b=${boardId}`, dedupe: `lboard:${boardId}` });
+  await notify(friendId, { kind: "board_invite", title: `${me?.name ?? "A friend"} invited you to ${b.style.album ? "a shared album" : "add to their board"}: ${b.name}`, url: `/board?b=${boardId}`, dedupe: `lboard:${boardId}` });
   return reach(userId, boardId);
 }
 
@@ -396,7 +411,7 @@ export async function boardsForViewer(ownerId: string, viewerId: string): Promis
   return boards.map((b) => {
     // Only saves of the owner and the people editing it with them.
     const people = new Set([b.owner.id, ...b.editors.map((e) => e.id)]);
-    const tiles = b.itemIds.filter((x) => !b.style.off.includes(x)).map((x) => byId.get(x)).filter((r) => r && people.has(r.b_user)).map((r) => ({
+    const tiles = b.itemIds.filter((x) => !isOff(b.style.off, x)).map((x) => byId.get(x)).filter((r) => r && people.has(r.b_user)).map((r) => ({
       id: r!.b_id,
       title: r!.b_title,
       theme: r!.b_theme,
@@ -404,7 +419,7 @@ export async function boardsForViewer(ownerId: string, viewerId: string): Promis
       activity: r!.id ? toActivity(r!) : undefined,
       photo: r!.p_kind === "image" ? r!.p_url : undefined,
     }));
-    return { id: b.id, name: b.name, visibility: b.visibility, style: publicStyle({ ...b.style, cards: b.style.cards.filter((c) => !b.style.off.includes(c.id)) }, new Set(tiles.map((t) => t.id))), tiles };
+    return { id: b.id, name: b.name, visibility: b.visibility, style: publicStyle({ ...b.style, cards: b.style.cards.filter((c) => !isOff(b.style.off, c.id)) }, new Set(tiles.map((t) => t.id))), tiles };
   });
 }
 

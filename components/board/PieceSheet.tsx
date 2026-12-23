@@ -15,6 +15,7 @@ import { call } from "@/lib/client";
 import { smallPhoto } from "@/lib/photoSize";
 import { ownFacts, type OwnGuide, type OwnKind } from "@/lib/ownKinds";
 import { BOOKING_TYPES, PIECE_KINDS, cleanPiece, newPieceRow, type BookingType, type Piece, type PieceKind } from "@/lib/boardPieces";
+import { twoBoxes } from "@/lib/ranges";
 import { FLOW_TEMPLATES, flowFromPhases, templateFor, type Flow, type FlowTemplateId } from "@/lib/flow";
 
 const BLANK: Record<PieceKind, any> = {
@@ -22,8 +23,8 @@ const BLANK: Record<PieceKind, any> = {
   booking: { type: "hotel", title: "", start: "", end: "", time: "", place: "", code: "", cost: "", link: "", note: "" },
   link: { url: "", title: "", note: "" },
   list: { title: "", items: [] },
-  budget: { title: "", target: "", items: [] },
-  tracker: { title: "", unit: "", start: "", goal: "", log: [] },
+  budget: { title: "", target: "", targetFrom: "", items: [] },
+  tracker: { title: "", unit: "", start: "", goal: "", goalTo: "", log: [] },
   note: { title: "", text: "" },
   records: BLANK_RECORDS,
   recipe: { guideId: "" },
@@ -31,6 +32,15 @@ const BLANK: Record<PieceKind, any> = {
   board: { boardId: "" },
 };
 const NAMES: Partial<Record<BookingType, string>> = { hotel: "e.g. Hotel in Lisbon", flight: "e.g. YYZ to LIS, AC 812", table: "e.g. Dinner for four", event: "e.g. Knights game" };
+
+/** One amount, or a range when the second box is filled in too. */
+function Money({ name, from, to, hint = ["$", "optional"], onFrom, onTo, onEnter }: { name: string; from: unknown; to: unknown; hint?: [string, string]; onFrom: (v: string) => void; onTo: (v: string) => void; onEnter?: () => void }) {
+  const box = (v: unknown, i: 0 | 1, on: (v: string) => void) => (
+    <input inputMode="decimal" maxLength={24} placeholder={hint[i]} aria-label={i ? `${name}, up to` : `${name}, amount`} value={v === null || v === undefined ? "" : String(v)} onFocus={(e) => e.target.select()} onChange={(e) => on(e.target.value)}
+      onKeyDown={(e) => { if (onEnter && e.key === "Enter") { e.preventDefault(); onEnter(); } }} />
+  );
+  return <span className="pc-range">{box(from, 0, onFrom)}<small>to</small>{box(to, 1, onTo)}</span>;
+}
 
 export default function PieceSheet({ kind: startKind, video, piece, section, together, items, sectionItems, photos, boards, inspo, onSave, onRemove, onClose, makeBoard }: {
   kind: PieceKind | null; /** The link form, worded for a video. */ video?: boolean; piece?: Piece; section: string; together: boolean;
@@ -43,6 +53,7 @@ export default function PieceSheet({ kind: startKind, video, piece, section, tog
   const [shared, setShared] = useState(piece?.shared ?? false);
   const [row, setRow] = useState("");
   const [amount, setAmount] = useState("");
+  const [amountMax, setAmountMax] = useState("");
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -56,7 +67,15 @@ export default function PieceSheet({ kind: startKind, video, piece, section, tog
     try {
       let data = d;
       // A row typed but not added yet still counts.
-      if ((kind === "list" || kind === "budget") && row.trim()) data = { ...d, items: [...d.items, { id: newPieceRow(), text: row.trim(), done: false, paid: false, amount }] };
+      if ((kind === "list" || kind === "budget") && row.trim()) data = { ...d, items: [...d.items, { id: newPieceRow(), text: row.trim(), done: false, paid: false, amount, amountMax }] };
+      if (kind === "budget") {
+        const odd = data.items.find((x: any) => twoBoxes(x.amount, x.amountMax) === "bad");
+        if (odd) throw new Error(`Type the cost of ${odd.text} as a number, like 250.`);
+        if (twoBoxes(data.targetFrom, data.target) === "bad") throw new Error("Type what you want to spend as a number, like 1000.");
+        // A new range means what you paid before no longer goes with it.
+        const was = new Map((piece?.kind === "budget" ? piece.data.items : []).map((x) => [x.id, x]));
+        data = { ...data, items: data.items.map((x: any) => { const o = was.get(x.id); return o && (Number(x.amount) !== o.amount || Number(x.amountMax) !== o.amountMax) ? { ...x, spent: undefined } : x; }) };
+      }
       if (kind === "records") data = withNext(d);
       if (kind === "board" && !data.boardId && name.trim()) data = { boardId: await makeBoard(name.trim()) };
       const clean = cleanPiece(kind, data);
@@ -69,9 +88,10 @@ export default function PieceSheet({ kind: startKind, video, piece, section, tog
   }
   function addRow() {
     if (!row.trim()) return;
-    set({ items: [...d.items, { id: newPieceRow(), text: row.trim(), done: false, paid: false, amount: Number(amount.replace(/[$,\s]/g, "")) || 0 }] });
+    set({ items: [...d.items, { id: newPieceRow(), text: row.trim(), done: false, paid: false, amount, amountMax }] });
     setRow("");
     setAmount("");
+    setAmountMax("");
   }
   const setItem = (id: string, p: Record<string, unknown>) => set({ items: d.items.map((x: any) => (x.id === id ? { ...x, ...p } : x)) });
   const field = (key: string, label: string, props: Record<string, unknown> = {}) => (
@@ -127,7 +147,7 @@ export default function PieceSheet({ kind: startKind, video, piece, section, tog
             {field("place", "Address or place (optional)", { maxLength: 200 })}
             <div className="pc-two">
               {field("code", "Confirmation number", { maxLength: 60, autoComplete: "off" })}
-              {field("cost", "Cost", { maxLength: 40, placeholder: "$" })}
+              {field("cost", "Cost", { maxLength: 40, placeholder: "$, or a range" })}
             </div>
             {field("link", "Link to the booking (optional)", { inputMode: "url", placeholder: "https://…" })}
             <div className="field"><label htmlFor="ps-bn">Notes</label><textarea id="ps-bn" rows={2} maxLength={1000} value={d.note} onChange={(e) => set({ note: e.target.value })} /></div>
@@ -147,20 +167,24 @@ export default function PieceSheet({ kind: startKind, video, piece, section, tog
         {(kind === "list" || kind === "budget") && (
           <>
             {field("title", "Name", { maxLength: 80, placeholder: kind === "list" ? "e.g. Packing list" : "e.g. Trip budget" })}
-            {kind === "budget" && field("target", "Most you want to spend (optional)", { inputMode: "decimal", placeholder: "$" })}
+            {kind === "budget" && (
+              <div className="field"><label>What you want to spend (optional)</label>
+                <Money name="What you want to spend" from={d.targetFrom} to={d.target} hint={["From", "Up to"]} onFrom={(targetFrom) => set({ targetFrom })} onTo={(target) => set({ target })} />
+              </div>
+            )}
             <div className="field">
               <label>{kind === "list" ? "Items" : "Costs"}</label>
               <div className="pc-rows">
                 {d.items.map((x: any) => (
-                  <div key={x.id} className="pc-row">
+                  <div key={x.id} className={`pc-row ${kind === "budget" ? "money" : ""}`}>
                     <input value={x.text} maxLength={160} aria-label="Name" onChange={(e) => setItem(x.id, { text: e.target.value })} />
-                    {kind === "budget" && <input className="pc-amt" inputMode="decimal" aria-label={`Amount for ${x.text}`} value={x.amount} onFocus={(e) => e.target.select()} onChange={(e) => setItem(x.id, { amount: e.target.value })} />}
+                    {kind === "budget" && <Money name={x.text} from={x.amount || (x.amountMax ? 0 : "")} to={x.amountMax} onFrom={(v) => setItem(x.id, { amount: v })} onTo={(v) => setItem(x.id, { amountMax: v })} />}
                     <button className="icon-btn" aria-label={`Remove ${x.text}`} onClick={() => set({ items: d.items.filter((y: any) => y.id !== x.id) })}><Icon name="x" size={14} /></button>
                   </div>
                 ))}
-                <div className="pc-row">
+                <div className={`pc-row ${kind === "budget" ? "money" : ""}`}>
                   <input value={row} maxLength={160} placeholder={kind === "list" ? "Add an item" : "e.g. Flights"} aria-label="New item" onChange={(e) => setRow(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addRow(); } }} />
-                  {kind === "budget" && <input className="pc-amt" inputMode="decimal" placeholder="$" aria-label="Amount" value={amount} onChange={(e) => setAmount(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addRow(); } }} />}
+                  {kind === "budget" && <Money name="New item" from={amount} to={amountMax} onFrom={setAmount} onTo={setAmountMax} onEnter={addRow} />}
                   <button className="btn sm" disabled={!row.trim()} onClick={addRow}>Add</button>
                 </div>
               </div>
@@ -171,10 +195,11 @@ export default function PieceSheet({ kind: startKind, video, piece, section, tog
         {kind === "tracker" && (
           <>
             {field("title", "What you're working toward", { maxLength: 80, placeholder: "e.g. Bench press, House fund, Books read" })}
-            <div className="pc-three">
+            <div className="pc-two">
               {field("start", "Starting at", { inputMode: "decimal", placeholder: "0" })}
-              {field("goal", "Goal", { inputMode: "decimal", placeholder: "100" })}
               {field("unit", "Unit", { maxLength: 16, placeholder: "lb, $, km" })}
+              {field("goal", "Goal", { inputMode: "decimal", placeholder: "100" })}
+              {field("goalTo", "To (optional)", { inputMode: "decimal", placeholder: "110" })}
             </div>
             {d.log.length > 0 && <button className="btn sm" onClick={() => set({ log: d.log.slice(0, -1) })}>Undo the last update ({d.log[d.log.length - 1].value})</button>}
           </>

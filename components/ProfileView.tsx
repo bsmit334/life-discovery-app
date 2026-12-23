@@ -273,7 +273,7 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, follows
       ) : tab === "board" && (otherBoards.length > 0 && (!board || otherBoards.some((b) => b.id === openBoard))) ? (
         <>
           {(board || otherBoards.length > 1) && <BoardTabs base={`/u/${profile.username}`} board={!!board} others={otherBoards} open={openBoard ?? otherBoards[0].id} />}
-          {isMe && <p className="muted small center" style={{ margin: "10px 0" }}>{(otherBoards.find((b) => b.id === openBoard) ?? otherBoards[0]).visibility === "public" ? "Everyone on Lively can see this board." : "Your friends can see this board."} Photos, titles and your words only. <Link href={`/board?b=${(otherBoards.find((b) => b.id === openBoard) ?? otherBoards[0]).id}`} className="linkish">Edit</Link></p>}
+          {isMe && <p className="muted small center" style={{ margin: "10px 0" }}>{(otherBoards.find((b) => b.id === openBoard) ?? otherBoards[0]).visibility === "public" ? "Everyone on Lively can see this board." : "Your friends can see this board."} Photos, titles and your words only. <Link href={`/board?b=${(otherBoards.find((b) => b.id === openBoard) ?? otherBoards[0]).id}&who=1`} className="linkish">Change who sees it</Link></p>}
           <SharedBoardView board={otherBoards.find((b) => b.id === openBoard) ?? otherBoards[0]} />
         </>
       ) : tab === "board" && board ? (
@@ -282,7 +282,7 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, follows
           {isMe && (
             <p className="muted small center" style={{ margin: "10px 0" }}>
               {boardVisibility === "public" ? "Everyone can see this." : boardVisibility === "friends" ? "Your friends can see this." : "Only you can see this."} Titles and photos only, never your notes or goals.{" "}
-              <Link href="/settings#sharing" className="linkish">Change</Link>
+              <Link href="/board?who=1" className="linkish">Change</Link>
             </p>
           )}
           {board.length === 0 ? (

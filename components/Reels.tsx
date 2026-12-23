@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { call } from "@/lib/client";
+import { announceSaved, chooseBoards, useSaveChanged } from "@/components/SaveSheet";
 import type { BoardItem, PostView } from "@/lib/types";
 import type { ReelItem } from "@/lib/reels";
 import { filterLabels, filtersToString, forTab, NO_FILTERS, REELS_COOKIE, type ReelFilters, type ReelsTab } from "@/lib/reelFilters";
@@ -109,14 +110,16 @@ export default function Reels({ items: first, tab, filters, city, friends, board
       flash((e as Error).message);
     }
   }
+  const targetOf = (it: ReelItem) => (it.kind === "post" ? { postId: it.key } : { activityId: it.idea.id });
+  useSaveChanged((t, saved) => setItems((xs) => xs.map((x) => (t.postId ? x.key === t.postId : x.kind !== "post" && x.idea.id === t.activityId) ? { ...x, saved } : x)));
   const putOnBoard = (it: ReelItem) =>
     it.kind === "post" ? call<BoardItem>(`/api/posts/${it.key}/save`) : call<BoardItem>("/api/board", { activityId: it.idea.id, state: "curious" });
   async function save(it: ReelItem) {
-    if (it.saved) return flash("Already on your Life Board");
+    if (it.saved) return chooseBoards(targetOf(it));
     change(it.key, { saved: true });
     try {
       await putOnBoard(it);
-      flash("Saved to your Life Board");
+      announceSaved(targetOf(it));
     } catch (e) {
       change(it.key, { saved: false });
       flash((e as Error).message);
@@ -204,7 +207,7 @@ export default function Reels({ items: first, tab, filters, city, friends, board
                   <button onClick={() => imIn(it)} aria-pressed={it.react.mine === "in"} className={it.react.mine === "in" ? "kept" : ""}><Icon name="people" size={30} /><span>I&apos;m in</span></button>
                 )}
                 {(it.kind === "post" || it.idea.plan) && (
-                  <button onClick={() => save(it)} aria-label={it.saved ? "On your Life Board" : "Save to Life Board"} className={it.saved ? "kept" : ""}>
+                  <button onClick={() => save(it)} aria-label={it.saved ? "Saved. Choose boards" : "Save to Life Board"} className={it.saved ? "kept" : ""}>
                     <Icon name={it.saved ? "bookmarked" : "bookmark"} size={28} /><span>{it.saved ? "Saved" : "Save"}</span>
                   </button>
                 )}

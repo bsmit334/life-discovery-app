@@ -49,7 +49,7 @@ describe("pieces", () => {
     const t = cleanPiece("tracker", { title: "Mile", start: "10", goal: 7, log: [{ at: "2027-01-02", value: 8.5 }, { at: "2027-01-01", value: 9 }] });
     expect("error" in t ? null : trackerNow(t)).toEqual({ now: 8.5, pct: 50 });
     const b = cleanPiece("budget", { target: "$1,000", items: [{ id: "a", text: "Flight", amount: "600.10", paid: true }, { id: "b", text: "Hotel", amount: 500 }] });
-    expect("error" in b ? null : budgetSum(b)).toEqual({ total: 1100.1, paid: 600.1, left: -100.1 });
+    expect("error" in b ? null : budgetSum(b)).toEqual({ total: 1100.1, totalMax: 1100.1, paid: 600.1, paidMax: 600.1, left: -100.1, leftMin: -100.1 });
   });
 });
 
