@@ -5,9 +5,10 @@
 // photos and your words only, never notes, goals, dates or your Journey.
 // Online the table arrives with supabase/020_life_boards.sql; until then boards say available: false.
 // Owners can invite friends to edit a board with them (supabase/021_board_members.sql).
+import { BOARD_ID, TITLE_ID, freeScope } from "./freeBoard";
 import { db, newId, now } from "./db";
 import { AppError, missingTable, notSwitchedOn } from "./errors";
-import { cleanStyle, DEFAULT_STYLE, SECTION_PRESETS, sectionKey, type BoardSection, type BoardStyle } from "./boardTheme";
+import { cleanStyle, DEFAULT_STYLE, SECTION_PRESETS, sectionKey, type BoardSection, type BoardStyle, sectionTileId } from "./boardTheme";
 import { boardSetup, isBoardType } from "./boardTypes";
 import { cityToday } from "./dates";
 import { getBoardStyle, saveBoardStyle } from "./boardStyle";
@@ -119,7 +120,7 @@ async function mine(userId: string, id: string): Promise<LifeBoard> {
   return b;
 }
 
-export async function createBoard(userId: string, input: { name?: unknown; visibility?: unknown; itemIds?: unknown; type?: unknown; answers?: unknown }): Promise<LifeBoard> {
+export async function createBoard(userId: string, input: { name?: unknown; visibility?: unknown; itemIds?: unknown; type?: unknown; answers?: unknown; scratch?: unknown; theme?: unknown }): Promise<LifeBoard> {
   const name = cleanName(input.name);
   if (!name) throw new AppError(400, "Give your board a name.");
   const visibility = cleanVis(input.visibility) ?? "private";
@@ -138,7 +139,7 @@ export async function createBoard(userId: string, input: { name?: unknown; visib
   const at = now();
   await d.query(
     "insert into life_boards (id, user_id, name, visibility, style, item_ids, created_at, updated_at) values ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7, $7)",
-    [id, userId, name, visibility, JSON.stringify(cleanStyle(setup?.style ?? {}, { ...DEFAULT_STYLE, title: name, tagline: "" })), JSON.stringify(itemIds), at],
+    [id, userId, name, visibility, JSON.stringify(cleanStyle(setup?.style ?? (input.scratch === true ? { layout: "free", theme: input.theme } : {}), { ...DEFAULT_STYLE, title: name, tagline: "" })), JSON.stringify(itemIds), at],
   );
   if (setup) {
     const { addPiece } = await import("./boardBlocks");
@@ -231,10 +232,13 @@ export async function foldBoard(userId: string, id: string): Promise<{ section: 
   const inner = b.style.sections.filter((x) => x.key !== key && !have.has(x.key)).map((x) => ({ ...x, parent: x.parent && x.parent !== key ? x.parent : key }));
   const keep = new Set(inner.map((x) => x.key));
   // A board that never got its own look takes on your Life Board's.
-  const look: BoardSection = { key, name: b.name.slice(0, 40), theme: b.style.theme === DEFAULT_STYLE.theme ? null : b.style.theme, layout: b.style.layout === DEFAULT_STYLE.layout ? null : b.style.layout, cover: b.style.photos.__cover ?? null, font: b.style.font === DEFAULT_STYLE.font ? null : b.style.font, bgColor: b.style.bgColor, overlap: b.style.overlap, parent: null };
+  const look: BoardSection = { key, name: b.name.slice(0, 40), theme: b.style.theme === DEFAULT_STYLE.theme ? null : b.style.theme, layout: b.style.layout === DEFAULT_STYLE.layout ? null : b.style.layout, cover: b.style.photos.__cover ?? null, font: b.style.font === DEFAULT_STYLE.font ? null : b.style.font, bgColor: b.style.bgColor, inkColor: b.style.inkColor, accentColor: b.style.accentColor, paperColor: b.style.paperColor, overlap: b.style.overlap, parent: null };
   await saveBoardStyle(userId, {
     sections: [...style.sections, ...(have.has(key) ? [] : [look]), ...inner],
     cards: [...style.cards, ...b.style.cards.filter((c) => !style.cards.some((x) => x.id === c.id)).map((c) => ({ ...c, section: c.section && keep.has(c.section) ? c.section : key }))],
+    // Its own arrangement comes along: places are kept per section.
+    free: { ...Object.fromEntries(Object.entries(b.style.free).map(([k, v]) => [k.includes(".") ? k : `${freeScope(key)}.${k}`, v])), ...style.free },
+    off: [...style.off, ...b.style.off.map((k) => (k.includes(".") ? k : `${freeScope(key)}.${k}`)), ...b.style.off.filter((k) => !k.includes("."))],
     photos: { ...Object.fromEntries(Object.entries(b.style.photos).filter(([k]) => !k.startsWith("__"))), ...style.photos },
   });
   const d = await db();
@@ -341,9 +345,14 @@ export interface SharedBoard {
 }
 
 /** The look of a board as visitors get it: the layout and your words, without anything about saves they can't see. */
+/** Where things sit on the board, for what a visitor can see: never the ids of plans or private photos. */
+function publicFree(s: BoardStyle, ids: Set<string>): BoardStyle["free"] {
+  const tiles = new Set(s.sections.map((x) => sectionTileId(x.key)));
+  return Object.fromEntries(Object.entries(s.free).filter(([k]) => ids.has(k) || k === TITLE_ID || k === BOARD_ID || tiles.has(k) || s.cards.some((c) => c.id === k)));
+}
 function publicStyle(s: BoardStyle, ids: Set<string>): BoardStyle {
   const keep = <T,>(o: Record<string, T>) => Object.fromEntries(Object.entries(o).filter(([k]) => ids.has(k) || k === "__cover"));
-  return { ...s, order: s.order.filter((x) => ids.has(x) || x.startsWith("c_")), sizes: keep(s.sizes), photos: keep(s.photos), shapes: keep(s.shapes ?? {}), coverId: s.coverId && ids.has(s.coverId) ? s.coverId : null, free: {} };
+  return { ...s, order: s.order.filter((x) => ids.has(x) || x.startsWith("c_")), sizes: keep(s.sizes), photos: keep(s.photos), off: s.off.filter((x) => x === TITLE_ID), shapes: keep(s.shapes ?? {}), coverId: s.coverId && ids.has(s.coverId) ? s.coverId : null, free: publicFree(s, ids) };
 }
 
 /** Someone's other boards that this viewer may see (never their personal board: that has its own setting). */
@@ -387,7 +396,7 @@ export async function boardsForViewer(ownerId: string, viewerId: string): Promis
   return boards.map((b) => {
     // Only saves of the owner and the people editing it with them.
     const people = new Set([b.owner.id, ...b.editors.map((e) => e.id)]);
-    const tiles = b.itemIds.map((x) => byId.get(x)).filter((r) => r && people.has(r.b_user)).map((r) => ({
+    const tiles = b.itemIds.filter((x) => !b.style.off.includes(x)).map((x) => byId.get(x)).filter((r) => r && people.has(r.b_user)).map((r) => ({
       id: r!.b_id,
       title: r!.b_title,
       theme: r!.b_theme,
@@ -395,7 +404,7 @@ export async function boardsForViewer(ownerId: string, viewerId: string): Promis
       activity: r!.id ? toActivity(r!) : undefined,
       photo: r!.p_kind === "image" ? r!.p_url : undefined,
     }));
-    return { id: b.id, name: b.name, visibility: b.visibility, style: publicStyle(b.style, new Set(tiles.map((t) => t.id))), tiles };
+    return { id: b.id, name: b.name, visibility: b.visibility, style: publicStyle({ ...b.style, cards: b.style.cards.filter((c) => !b.style.off.includes(c.id)) }, new Set(tiles.map((t) => t.id))), tiles };
   });
 }
 
