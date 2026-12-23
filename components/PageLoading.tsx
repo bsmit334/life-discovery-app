@@ -21,7 +21,7 @@ export default function PageLoading() {
       <span className="sr-only" role="status">Loading</span>
       {shape === "map" && <div className="map-page"><div className="map-canvas" /></div>}
       {shape === "reels" && <div className="skel-reel"><i /><i /></div>}
-      {shape === "home" && <div className="skel skel-home"><i /><span><i /><i /><i /><i /><i /></span><i /></div>}
+      {shape === "home" && <div className="skel skel-home"><span><i /><i /><i /><i /><i /></span><i /></div>}
       {shape === "list" && <div className="skel skel-list">{Array.from({ length: 8 }, (_, i) => <div key={i}><i /><span><i /><i /></span></div>)}</div>}
       {shape === "detail" && <div className="skel skel-detail"><i /><i /><i /><i /></div>}
       {shape === "grid" && <div className="skel skel-grid">{Array.from({ length: 8 }, (_, i) => <i key={i} />)}</div>}

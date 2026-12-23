@@ -1,15 +1,12 @@
 /* Home as one feed (components/home/HomeFeed.tsx). One column; videos and photos run edge to edge on phones. */
 .home-page.page { padding-top: var(--top-h); }
 .hf { max-width: 620px; margin: 0 auto; }
-/* With a swipe card on top: swipe card, stories, then the first video. Without one: the first video, then stories. */
-.hf { display: flex; flex-direction: column; }
-.hf > * { order: 3; min-width: 0; }
-.hf > .hf-swipe { order: 0; } .hf > .hf-first { order: 1; } .hf > .hf-top { order: 2; }
-.hf > .hf-swipe:not(:empty) ~ .hf-first { order: 2; } .hf > .hf-swipe:not(:empty) ~ .hf-top { order: 1; }
+/* Nothing left to swipe today: no gap where the card was. */
+.hf-swipe:empty { display: none; }
 .hf-card { margin: 0 -16px 26px; }
 .hf-block { margin-bottom: 26px; }
 .hf-block .section-title { margin-top: 0; }
-.hf-top { margin-bottom: 18px; }
+.hf-top { margin-bottom: 14px; }
 /* The column stays narrow on a computer, so cards stay two across. */
 .hf .masonry { column-count: 2; }
 .hf .shelf { grid-auto-columns: 44%; margin: 0 -16px; padding: 0 16px 4px; scroll-padding: 16px; }

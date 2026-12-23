@@ -1,4 +1,4 @@
-/* Swiping through things to do (/swipe, and the first card on Home). */
+/* Swiping through things to do (/swipe, and the swipe section on Home). */
 .swipe-page { padding-bottom: calc(var(--nav-h) + 8px); }
 .sw-wrap { max-width: 440px; margin: 0 auto; }
 .sw-wrap.deck { display: flex; flex-direction: column; height: calc(100dvh - var(--top-h) - var(--nav-h) - 16px); min-height: 440px; }
@@ -51,8 +51,9 @@
 .sw-home .sw-stack { flex: none; aspect-ratio: 4 / 5; max-height: 48dvh; min-height: 300px; width: 100%; }
 /* The card has nothing to scroll here, so a finger or wheel on it moves the page. */
 .sw-home .sw-scroll { overflow: visible; overscroll-behavior: auto; }
-.sw-home-box { max-width: 520px; margin: 0 auto 20px; }
-.sw-home-box .section-title { margin: 0 0 8px; }
+.sw-home-box { max-width: 520px; margin: 0 auto; }
+.sw-home-box .section-title { margin: 0; }
+.sw-home-box > .muted { margin: 2px 0 10px; }
 
 .sw-end { padding: 8px 0 24px; }
 .sw-end h1 { margin-bottom: 4px; }

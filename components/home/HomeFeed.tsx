@@ -10,15 +10,15 @@ const PostMenu = dynamic(() => import("../PostMenu"), { ssr: false });
 const SendTo = dynamic(() => import("../messages/SendTo"), { ssr: false });
 
 /**
- * Home as one feed: a video or photo first, then things to do, taking turns. It ends.
+ * Home as one feed: stories, a video or photo, then things to do and more videos, taking turns. It ends.
  * Only the video in the middle of the screen plays, without sound, and never for people who asked their
  * device for less motion or less data.
  */
 export default function HomeFeed({ media, blocks, swipe, lead, top, end, meId }: {
   media: HomeMedia[]; /** Shelves and cards between the videos. */ blocks: React.ReactNode[];
-  /** The swipe card (components/swipe). While it shows something it opens the page and the first video follows the stories. Its card carries data-media, so only one thing plays at a time. */ swipe?: React.ReactNode;
+  /** The swipe card (components/swipe): one section among the others, a little way down. Its card carries data-media, so only one thing plays at a time. */ swipe?: React.ReactNode;
   /** A big photo to open with, for a day with no videos or posts at all. */ lead: React.ReactNode;
-  /** Right under the first video: stories and sections. */ top: React.ReactNode; end: React.ReactNode; meId: string;
+  /** Opens the page: stories and sections. */ top: React.ReactNode; end: React.ReactNode; meId: string;
 }) {
   const root = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState<string | null>(null);
@@ -61,13 +61,13 @@ export default function HomeFeed({ media, blocks, swipe, lead, top, end, meId }:
   const rows: React.ReactNode[] = [];
   for (let i = 1; i < Math.max(shown.length, blocks.length + 1); i++) {
     if (blocks[i - 1]) rows.push(<div className="hf-block" key={`b${i}`}>{blocks[i - 1]}</div>);
+    if (i === 1 && swipe) rows.push(<div className="hf-block hf-swipe" key="swipe">{swipe}</div>);
     if (shown[i]) rows.push(card(shown[i], i));
   }
   return (
     <div className="hf" ref={root}>
-      <div className="hf-swipe">{swipe}</div>
-      <div className="hf-first">{shown[0] ? card(shown[0], 0) : lead}</div>
       <div className="hf-block hf-top">{top}</div>
+      {shown[0] ? card(shown[0], 0) : lead}
       {rows}
       {end}
       {sending && <SendTo share={{ kind: "post", id: sending.id }} link={`/p/${sending.id}`} onClose={() => setSending(null)} onDone={(m) => { setSending(null); flash(m); }} />}

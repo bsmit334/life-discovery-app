@@ -3493,7 +3493,7 @@ img[data-wait] { background-color: var(--soft); object-position: 0 -99999px; }
 .stk-slant { background: #164a3a; color: #d7f26b; font-style: italic; text-transform: uppercase; clip-path: polygon(10% 0, 100% 0, 90% 100%, 0 100%); padding: 18px 30px; }
 .stk-road { background: #2b2b2b; color: #fff; border-radius: 14px; border-bottom: 6px dashed #ffd23f; }
 .stk-tape { background: #ffd23f; color: #1a1a1a; transform: rotate(-3deg); text-transform: uppercase; font-size: 20px; border-block: 6px solid #1a1a1a; }
-.stk-pin { background: #ff6b4a; color: #fff; border-radius: 60px 60px 60px 6px; }
+.stk-pin { background: #d8452a; color: #fff; border-radius: 60px 60px 60px 6px; }
 .stk-serif { font-family: Georgia, serif; font-weight: 400; font-style: italic; color: #8a1c4a; background: #ffe1ea; border-radius: 6px; font-size: 28px; }
 .stk-night { background: radial-gradient(circle at 78% 24%, #ffe9a8 0 9px, transparent 10px), #1c2350; color: #fff; border-radius: 22px; font-size: 23px; }
 .stk-script { font-family: "Snell Roundhand", "Segoe Script", "Brush Script MT", cursive; font-weight: 600; background: #dff0ff; color: #12406b; border-radius: 40px; font-size: 27px; letter-spacing: 0; }

@@ -1,3 +1,4 @@
+import { matchPhrase, phrasesIn } from "@/lib/phrases";
 import { beforeEach, describe, expect, it } from "vitest";
 import { freshDB } from "./helpers";
 import { setBlock } from "@/lib/blocks";
@@ -223,5 +224,17 @@ describe("friends' plans", () => {
     await saveToBoard(sam.id, "act_002");
     await recordFeedback(me.id, "act_002", "not_for_me");
     expect((await getFeed(me.id)).some((r) => r.activity.id === "act_002")).toBe(false);
+  });
+});
+
+describe("what people type", () => {
+  const says = (typed: string, listing: string) => matchPhrase(phrasesIn(typed), listing);
+  it("reads phrases, not loose words", () => {
+    expect(says("live music", "Jack's Live Bait fishing")).toBeUndefined();
+    expect(says("live music", "Open mic night live-music")).toBe("live music");
+    expect(says("live music", "Music trivia")).toBe("music");
+    expect(says("I want to try hiking and pottery", "Pottery wheel class")).toBe("pottery");
+    expect(says("work, then the gym", "Work-friendly cafe")).toBeUndefined();
+    expect(says("", "Anything")).toBeUndefined();
   });
 });

@@ -23,6 +23,7 @@ export default function HomeStack({ initial, today }: { initial: TodayStack; tod
   return (
     <section className="sw-home-box" aria-labelledby="swipe-home">
       <h2 className="section-title" id="swipe-home">Swipe to find something to do</h2>
+      {s.left.length > 0 && <p className="muted small">Right to save it, left to skip. Ten new ones every day.</p>}
       {s.left.length ? (
         <Stack cards={s.left} at={answers.length} total={answers.length + s.left.length} onAnswer={(c, yes) => { setErr(""); s.answer(c, yes); }} onUndo={() => s.back()} onOpen={() => router.push("/swipe")} />
       ) : (
