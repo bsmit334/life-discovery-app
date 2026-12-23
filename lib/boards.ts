@@ -8,11 +8,13 @@
 import { BOARD_ID, TITLE_ID, freeScope } from "./freeBoard";
 import { db, newId, now } from "./db";
 import { AppError, missingTable, notSwitchedOn } from "./errors";
-import { cleanStyle, DEFAULT_STYLE, isOff, SECTION_PRESETS, sectionKey, type BoardSection, type BoardStyle, sectionTileId } from "./boardTheme";
+import { cleanStyle, DEFAULT_STYLE, isOff, REELS_KEY, SECTION_PRESETS, sectionKey, type BoardSection, type BoardStyle, sectionTileId } from "./boardTheme";
 import { boardSetup, isBoardType } from "./boardTypes";
 import { cityToday } from "./dates";
-import { getBoardStyle, saveBoardStyle } from "./boardStyle";
-import { BOARD_VISIBILITIES, type BoardVisibility } from "./sharing";
+import { getBoardStyle, saveBoardStyle, withShown } from "./boardStyle";
+import { hiddenSections, inHidden, isFolder, pathOf } from "./boardView";
+import type { Piece } from "./boardPieces";
+import { BOARD_VISIBILITIES, mayView, type BoardVisibility } from "./sharing";
 import { mutualSql, notBlockedSql } from "./going";
 import { toActivity } from "./repo";
 import { notify } from "./notifications";
@@ -184,7 +186,9 @@ export async function updateBoard(userId: string, id: string, input: Record<stri
   const name = input.name !== undefined ? cleanName(input.name) || cur.name : cur.name;
   const visibility = input.visibility !== undefined ? cleanVis(input.visibility) ?? cur.visibility : cur.visibility;
   const { album: _, ...look } = input.style !== undefined ? cleanStyle(input.style, cur.style) : cur.style;
-  const style: BoardStyle = cur.style.album ? { ...look, album: true } : look;
+  // Showing goals and plans is the owner's own choice, made with who can see it. Going private forgets it.
+  const plans = visibility !== "private" && (owner && typeof input.plans === "boolean" ? input.plans : !!cur.style.plans);
+  const style: BoardStyle = withShown(cur.style.album ? { ...look, album: true } : look, { plans });
   let itemIds = cur.itemIds;
   let added = false;
   if (Array.isArray(input.itemIds)) {
@@ -357,21 +361,85 @@ export interface SharedBoard {
   /** The look, with nothing private in it. */
   style: BoardStyle;
   tiles: SharedBoardTile[];
+  /** The sections that show as a photo, as they do for the owner. */
+  folders: string[];
+  /** Goals, flow charts and checklists, only when the owner chose to show them. */
+  pieces: Piece[];
 }
 
-/** The look of a board as visitors get it: the layout and your words, without anything about saves they can't see. */
-/** Where things sit on the board, for what a visitor can see: never the ids of plans or private photos. */
-function publicFree(s: BoardStyle, ids: Set<string>): BoardStyle["free"] {
-  const tiles = new Set(s.sections.map((x) => sectionTileId(x.key)));
-  return Object.fromEntries(Object.entries(s.free).filter(([k]) => ids.has(k) || k === TITLE_ID || k === BOARD_ID || tiles.has(k) || s.cards.some((c) => c.id === k)));
+/** A board as visitors get it: only what's still on it, and nothing in its look that names something they can't see. */
+export function forVisitors(b: { id: string; name: string; visibility: BoardVisibility; style: BoardStyle }, rows: Record<string, any>[], plans: Piece[]): SharedBoard {
+  const s = b.style, hidden = hiddenSections(s);
+  const seen = (id: string, theme: string | null) => !isOff(s.off, id) && !(theme && inHidden(s, theme, hidden));
+  const all = rows.map((r) => ({ theme: r.b_theme as string }));
+  const tiles: SharedBoardTile[] = rows.filter((r) => seen(r.b_id, r.b_theme)).map((r) => ({
+    id: r.b_id, title: r.b_title, theme: r.b_theme, state: r.b_state,
+    activity: r.id ? toActivity(r) : undefined,
+    photo: r.p_kind === "image" ? r.p_url : undefined,
+  }));
+  const pieces = plans.filter((p) => seen(p.id, p.section));
+  const cards = s.cards.filter((c) => seen(c.id, c.section));
+  // Only sections with something in them, and the ones those sit in: an empty one could be a private album.
+  const used = new Set([...tiles.map((t) => t.theme), ...pieces.map((p) => p.section), ...cards.flatMap((c) => c.section ?? [])].flatMap((k) => pathOf(s.sections, k)));
+  const folders = [...used].filter((k) => isFolder(s, k, all, pieces.some((p) => p.section === k)));
+  const sections = s.sections.filter((x) => used.has(x.key));
+  const ids = new Set([...tiles.map((t) => t.id), ...pieces.map((p) => p.id), ...cards.map((c) => c.id), ...folders.map(sectionTileId), sectionTileId(REELS_KEY)]);
+  const scopes = new Set(folders.map(freeScope));
+  const known = (k: string) => {
+    const at = k.indexOf("."), id = at < 0 ? k : k.slice(at + 1);
+    return (at < 0 || scopes.has(k.slice(0, at))) && (ids.has(id) || id === TITLE_ID || id === BOARD_ID);
+  };
+  const keep = <T,>(o: Record<string, T> | undefined) => Object.fromEntries(Object.entries(o ?? {}).filter(([k]) => ids.has(k) || k === "__cover"));
+  const { look: _l, plans: _p, ...rest } = s;
+  return {
+    id: b.id, name: b.name, visibility: b.visibility, tiles, folders, pieces,
+    style: {
+      ...rest, cards, sections, order: s.order.filter((x) => ids.has(x)), sizes: keep(s.sizes), photos: keep(s.photos), shapes: keep(s.shapes), flat: s.flat.filter((k) => used.has(k)),
+      off: s.off.filter((x) => x === TITLE_ID || (x.endsWith(`.${TITLE_ID}`) && known(x))), coverId: s.coverId && ids.has(s.coverId) ? s.coverId : null, free: Object.fromEntries(Object.entries(s.free).filter(([k]) => known(k))),
+    },
+  };
 }
-function publicStyle(s: BoardStyle, ids: Set<string>): BoardStyle {
-  const keep = <T,>(o: Record<string, T>) => Object.fromEntries(Object.entries(o).filter(([k]) => ids.has(k) || k === "__cover"));
-  return { ...s, order: s.order.filter((x) => ids.has(x) || x.startsWith("c_")), sizes: keep(s.sizes), photos: keep(s.photos), off: s.off.filter((x) => x === TITLE_ID), shapes: keep(s.shapes ?? {}), coverId: s.coverId && ids.has(s.coverId) ? s.coverId : null, free: publicFree(s, ids) };
+
+/** A save with its idea and, when it's a post, the post's photo. `where` picks the saves. */
+async function visitorRows(where: string, params: unknown[]): Promise<Record<string, any>[]> {
+  const sql = (posts: boolean) => `select a.*, b.id as b_id, b.user_id as b_user, b.title as b_title, b.theme as b_theme, b.state as b_state${posts ? ", p.media_url as p_url, p.media_kind as p_kind" : ""}
+       from board_items b left join activities a on a.id = b.activity_id and a.status = 'published'${posts ? " left join posts p on p.id = b.post_id and p.status = 'published'" : ""}
+      where ${where}`;
+  const d = await db();
+  return d.query(sql(true), params).catch((e) => {
+    // Older databases without posts.status: fall back to the board items alone.
+    if (!/column|does not exist/i.test(String((e as Error)?.message))) throw e;
+    return d.query(sql(false), params);
+  });
+}
+
+/**
+ * Someone's Life Board the way they designed it, if they chose to show it like that. Otherwise null,
+ * and visitors get the simple grid (boardForViewer). `trying` is the owner looking at a choice before making it.
+ */
+export async function designedBoard(ownerId: string, viewerId: string, trying?: { plans: boolean }): Promise<SharedBoard | null> {
+  if (trying ? ownerId !== viewerId : !(await mayView(viewerId, ownerId))) return null;
+  const { available, style } = await getBoardStyle(ownerId);
+  if (!trying && !style.look) return null;
+  if (!available) return null;
+  const [u] = await (await db()).query("select name, board_visibility from users where id = $1", [ownerId]);
+  if (!u) return null;
+  const rows = await visitorRows("b.user_id = $1 order by b.updated_at desc limit 300", [ownerId]);
+  const plans = (trying ? trying.plans : style.plans) ? await visitorPieces(ownerId, null, rows) : [];
+  const first = String(u.name ?? "").trim().split(/\s+/)[0];
+  return forVisitors({ id: "main", name: first ? `${first}'s Life Board` : "Life Board", visibility: cleanVis(u.board_visibility) ?? "private", style }, rows, plans);
+}
+const visitorPieces = async (ownerId: string, boardId: string | null, rows: Record<string, any>[]) => (await import("./boardBlocks")).piecesForVisitors(ownerId, boardId, new Set(rows.map((r) => r.b_id as string)));
+
+/** One of your own boards as others would see it with this choice. */
+export async function previewBoard(userId: string, id: string | null, plans: boolean): Promise<SharedBoard> {
+  const b = id ? (await mine(userId, id), (await boardsForViewer(userId, userId, { id, plans })).find((x) => x.id === id)) : await designedBoard(userId, userId, { plans });
+  if (!b) throw notSwitchedOn();
+  return b;
 }
 
 /** Someone's other boards that this viewer may see (never their personal board: that has its own setting). */
-export async function boardsForViewer(ownerId: string, viewerId: string): Promise<SharedBoard[]> {
+export async function boardsForViewer(ownerId: string, viewerId: string, trying?: { id: string; plans: boolean }): Promise<SharedBoard[]> {
   let rows;
   try {
     rows = await (await db()).query(
@@ -389,38 +457,15 @@ export async function boardsForViewer(ownerId: string, viewerId: string): Promis
   const boards = (await withEditors(rows.map((r) => toBoard(r, viewerId)))).filter((b) => ownerId === viewerId || b.visibility !== "private");
   if (!boards.length) return [];
   const all = [...new Set(boards.flatMap((b) => b.itemIds))];
-  const items = all.length
-    ? await (await db()).query(
-        `select a.*, b.id as b_id, b.user_id as b_user, b.title as b_title, b.theme as b_theme, b.state as b_state, p.media_url as p_url, p.media_kind as p_kind
-           from board_items b
-           left join activities a on a.id = b.activity_id and a.status = 'published'
-           left join posts p on p.id = b.post_id and p.status = 'published'
-          where b.id = any($1)`,
-        [all],
-      ).catch(async (e) => {
-        // Older databases without posts.status: fall back to the board items alone.
-        if (!/column|does not exist/i.test(String((e as Error)?.message))) throw e;
-        return (await db()).query(
-          `select a.*, b.id as b_id, b.user_id as b_user, b.title as b_title, b.theme as b_theme, b.state as b_state from board_items b
-             left join activities a on a.id = b.activity_id and a.status = 'published' where b.id = any($1)`,
-          [all],
-        );
-      })
-    : [];
-  const byId = new Map(items.map((r) => [r.b_id as string, r]));
-  return boards.map((b) => {
+  const byId = new Map((all.length ? await visitorRows("b.id = any($1)", [all]) : []).map((r) => [r.b_id as string, r]));
+  return Promise.all(boards.map(async (b) => {
     // Only saves of the owner and the people editing it with them.
     const people = new Set([b.owner.id, ...b.editors.map((e) => e.id)]);
-    const tiles = b.itemIds.filter((x) => !isOff(b.style.off, x)).map((x) => byId.get(x)).filter((r) => r && people.has(r.b_user)).map((r) => ({
-      id: r!.b_id,
-      title: r!.b_title,
-      theme: r!.b_theme,
-      state: r!.b_state,
-      activity: r!.id ? toActivity(r!) : undefined,
-      photo: r!.p_kind === "image" ? r!.p_url : undefined,
-    }));
-    return { id: b.id, name: b.name, visibility: b.visibility, style: publicStyle({ ...b.style, cards: b.style.cards.filter((c) => !isOff(b.style.off, c.id)) }, new Set(tiles.map((t) => t.id))), tiles };
-  });
+    const here = b.itemIds.flatMap((x) => byId.get(x) ?? []).filter((r) => people.has(r.b_user));
+    const plans = trying?.id === b.id ? trying.plans : b.style.plans;
+    // Plans are the owner's own: a friend's never show, even on a board made together.
+    return forVisitors(b, here, plans ? await visitorPieces(ownerId, b.id, here) : []);
+  }));
 }
 
 /** Your own uploads used on your other boards, so they can be removed with the account. */

@@ -20,6 +20,7 @@ import SectionView, { AddSection, NextUp } from "./PageSections";
 import Icon from "./Icon";
 import type { SharedTile } from "@/lib/sharing";
 import type { SharedBoard } from "@/lib/boards";
+import { visIcon } from "./board/WhoSees";
 import SharedBoardView from "./board/SharedBoardView";
 import Img from "./Img";
 import DesignBar from "./profile/DesignBar";
@@ -32,8 +33,9 @@ const STATE = { curious: "Curious", want_to_try: "Want to try", planning: "Plann
 type Stats = { posts: number; followers: number; following: number };
 
 /** Instagram-style profile: header with counts, bio and buttons, then a 3-column grid. */
-export default function ProfileView({ profile, stats, isMe, isFollowing, followsMe = false, posts, tab, board = null, boardVisibility, otherBoards = [], openBoard, plans = [], blockedByMe = false, links = [], disclosure = [], guest, officialFor = [], highlights = [], uploads = false, admin = false, sections = [], openSection, nextUp, storyRing = null, guides = [], design: savedDesign = null }: {
+export default function ProfileView({ profile, stats, isMe, isFollowing, followsMe = false, posts, tab, board = null, designed = null, myBoards = [], boardVisibility, otherBoards = [], openBoard, plans = [], blockedByMe = false, links = [], disclosure = [], guest, officialFor = [], highlights = [], uploads = false, admin = false, sections = [], openSection, nextUp, storyRing = null, guides = [], design: savedDesign = null }: {
   profile: Profile; stats: Stats; isMe: boolean; isFollowing: boolean; /** They follow you: following back makes you friends. */ followsMe?: boolean; posts: PostView[]; tab: Tab;
+  /** Their Life Board the way they designed it, when they chose to show it like that. */ designed?: SharedBoard | null; /** On your own profile: every board you could show here. */ myBoards?: MyBoard[];
   board?: SharedTile[] | null; boardVisibility?: "private" | "friends" | "public"; otherBoards?: SharedBoard[]; openBoard?: string; plans?: { title: string; href: string; when: string }[]; blockedByMe?: boolean;
   /** Link in bio (creator and business pages). */ links?: ProfileLink[]; disclosure?: string[];
   /** Locations this is the verified account for. */ officialFor?: { id: string; title: string }[];
@@ -274,19 +276,27 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, follows
       ) : tab === "board" && (otherBoards.length > 0 && (!board || otherBoards.some((b) => b.id === openBoard))) ? (
         <>
           {(board || otherBoards.length > 1) && <BoardTabs base={`/u/${profile.username}`} board={!!board} others={otherBoards} open={openBoard ?? otherBoards[0].id} />}
-          {isMe && <p className="muted small center" style={{ margin: "10px 0" }}>{(otherBoards.find((b) => b.id === openBoard) ?? otherBoards[0]).visibility === "public" ? "Everyone on Lively can see this board." : "Your friends can see this board."} Photos, titles and your words only. <Link href={`/board?b=${(otherBoards.find((b) => b.id === openBoard) ?? otherBoards[0]).id}&who=1`} className="linkish">Change who sees it</Link></p>}
+          {isMe && <MyBoards boards={myBoards} main={boardVisibility ?? "private"} />}
+          {isMe && <p className="muted small center" style={{ margin: "10px 0" }}>{(otherBoards.find((b) => b.id === openBoard) ?? otherBoards[0]).visibility === "public" ? "Everyone on Lively can see this board." : "Your friends can see this board."} <Link href={`/board?b=${(otherBoards.find((b) => b.id === openBoard) ?? otherBoards[0]).id}&who=1`} className="linkish">Change who sees it</Link></p>}
           <SharedBoardView board={otherBoards.find((b) => b.id === openBoard) ?? otherBoards[0]} />
         </>
       ) : tab === "board" && board ? (
         <>
           {otherBoards.length > 0 && <BoardTabs base={`/u/${profile.username}`} board others={otherBoards} open={null} />}
+          {isMe && <MyBoards boards={myBoards} main={boardVisibility ?? "private"} />}
           {isMe && (
             <p className="muted small center" style={{ margin: "10px 0" }}>
-              {boardVisibility === "public" ? "Everyone can see this." : boardVisibility === "friends" ? "Your friends can see this." : "Only you can see this."} Titles and photos only, never your notes or goals.{" "}
-              <Link href="/board?who=1" className="linkish">Change</Link>
+              {boardVisibility === "public" ? "Everyone on Lively can see this." : boardVisibility === "friends" ? "Your friends can see this." : "Only you can see this for now."}{" "}
+              <Link href="/board?who=1" className="linkish">{boardVisibility === "private" ? "Share it" : "Change who sees it"}</Link>
             </p>
           )}
-          {board.length === 0 ? (
+          {isMe && !designed && board.length > 0 && (
+            <div className="shared-nudge">
+              <p><b>People see a simple grid, not your Life Board.</b> You can show it the way you designed it instead.</p>
+              <Link href="/board?who=look" className="btn primary sm">Show my real board</Link>
+            </div>
+          )}
+          {designed ? <SharedBoardView board={designed} /> : board.length === 0 ? (
             <p className="muted center" style={{ padding: "40px 16px" }}>Nothing on this board yet.</p>
           ) : (
             <div className="shared-collage">
@@ -397,6 +407,35 @@ export function AccountRow({ p, extra }: { p: Profile; extra?: React.ReactNode }
 }
 
 /** Pick which of someone's boards to look at. */
+type MyBoard = { id: string; name: string; visibility: "private" | "friends" | "public" };
+/** Which of your boards show on your profile, and who sees each one. */
+function MyBoards({ boards, main }: { boards: MyBoard[]; main: MyBoard["visibility"] }) {
+  const [open, setOpen] = useState(false);
+  const all = [{ id: "", name: "Life Board", visibility: main }, ...boards];
+  return (
+    <>
+      <p className="center" style={{ margin: "10px 0 0" }}><button className="bswitch-chip" onClick={() => setOpen(true)}><Icon name="board" size={16} /> Choose boards to show</button></p>
+      {open && (
+        <div className="modal-back" onClick={() => setOpen(false)}>
+          <div className="modal stack" role="dialog" aria-modal="true" aria-label="Boards on your profile" onClick={(e) => e.stopPropagation()}>
+            <div className="row between"><h2 style={{ margin: 0 }}>Boards on your profile</h2><button className="icon-btn" onClick={() => setOpen(false)} aria-label="Close"><Icon name="x" size={18} /></button></div>
+            <p className="muted small" style={{ margin: 0 }}>A board shows here once friends or everyone can see it. Tap one to change that.</p>
+            <div className="shared-pick">
+              {all.map((b) => (
+                <Link key={b.id} href={`/board?${b.id ? `b=${b.id}&` : ""}who=1`}>
+                  <Icon name={visIcon(b.visibility)} size={20} />
+                  <span><b className="ellipsis">{b.name}</b><small>{b.visibility === "private" ? "Not on your profile" : b.visibility === "friends" ? "Friends see it" : "Everyone sees it"}</small></span>
+                  <Icon name="right" size={16} />
+                </Link>
+              ))}
+            </div>
+            <Link className="btn block" href="/board">Go to my boards</Link>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
 function BoardTabs({ base, board, others, open }: { base: string; board: boolean; others: SharedBoard[]; open: string | null }) {
   return (
     <nav className="bswitch center-row" aria-label="Boards">

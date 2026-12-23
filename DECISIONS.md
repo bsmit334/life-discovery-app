@@ -609,3 +609,19 @@ over a still picture, which iPhones don't always do, and there was no time limit
 - **A still is optional.** Without one, the video still opens.
 - **Everything has a limit:** 20 seconds to open, then "Try again". Cancel works at any point, while uploading too.
 - **An upload that stops moving for 30 seconds starts over,** up to three tries.
+
+## 57. Your real Life Board on your profile (Dec 23, 2026, Brenden's request)
+The board tab on profiles showed a plain grid of saves. Brenden expected the Life Board itself, and other boards by choice.
+- **The board as designed.** When someone shares their Life Board, visitors get its layout, colours, sections (tap one to look
+  inside) and the words on it. Other boards someone opens sit beside it, and now fold into sections like they do for the owner.
+- **A fresh choice, never automatic.** Boards already open were shared as "titles and photos only", so they stay a simple grid
+  until the owner picks "The way I designed it". Opening a private board starts on the designed look. Going private forgets both choices.
+- **Goals and plans are a second switch, off by default.** Flow charts, checklists and progress goals show names and what's
+  ticked off. Notes, dates, costs, people, places and links inside them are removed on the server (`pieceForVisitors`).
+  Bookings, links, budgets, records, notes and photo albums never show.
+- **"See what they'll see"** opens the exact thing visitors would get, before anything is shared.
+- **Choose boards to show** on your own profile lists every board and who sees it.
+- A section taken off the board, or one with nothing others can see in it, isn't sent or named. Its saves leave the grid,
+  the share link and the feed too.
+- `lib/boardView.ts` holds the rules both the board and the visitor's view use, so they can't drift apart. The choices are kept
+  in the board's style (`look`, `plans`) and can only be set along with who can see it. No migration.
