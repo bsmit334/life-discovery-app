@@ -8,6 +8,7 @@
 //    and you can turn it off. Anyone with the link can see it without logging in.
 //  - growth_events: shares, share-page opens, invite opens, campus page opens and signups. No IP,
 //    device or location. Link-preview robots (iMessage, WhatsApp, Instagram) are not counted.
+import { slidesOf } from "./postMedia";
 import crypto from "node:crypto";
 import { db, newId, now, type Row, type Tx } from "./db";
 import { hiddenSections, inHidden } from "./boardView";
@@ -256,7 +257,7 @@ export async function getSharedPage(token: string): Promise<PublicBoard | Public
       if (tiles.length >= 24) break;
       const a = b.activityId ? await getActivity(b.activityId).catch(() => null) : null;
       const post = !a && b.postId ? await getPost(b.postId, link.userId).catch(() => null) : null;
-      const image = a ? photoOf(a) : post && post.mediaKind === "image" ? post.mediaUrl : undefined;
+      const image = a ? photoOf(a) : post?.mediaKind === "image" ? post.mediaUrl : post ? slidesOf(post)[0].poster : undefined;
       tiles.push({
         title: a?.title ?? b.title,
         state: BOARD_STATE_LABELS[b.state as BoardState],

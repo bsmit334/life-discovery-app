@@ -731,6 +731,19 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - `color-scheme: only light`: Lively has no dark mode of its own, so phones in dark mode don't repaint it.
 - On touch screens small controls keep their size but take touches 8px around them.
 
+## 61. Friends while making a board, and short names on tiles (Dec 23, 2026, Brenden's request)
+
+- **Friends:** the New board screen lists your friends, and the ones you pick can add to the board as soon as it's made. The rules are the same as inviting later: only people who follow each other, up to 20, and they get a notification. Someone who can't be added is left out and the board is still made.
+- **Short names:** a tile shows the start of a long title and stops where the phrase does ("Old Squat PR"), never with dots. The rules are in `lib/shortName.ts`. No paid AI.
+- **Your own name for a tile:** "Name on the board" in a save's sheet. It's kept in the board's look (`style.labels`), so the save and the post keep their own words. Visitors get it only for tiles they can see.
+- **Flow chart steps** use smaller letters when a step is long, so all of it shows.
+
+## 62. Videos and hidden pieces on shared boards (Dec 23, 2026, Brenden's request)
+
+- **Saved videos show as videos for visitors too,** with the picture from the video while it loads (phones in low power mode don't play by themselves). Before, only photos were passed along, so a video turned into its title. The simple grid and the public link show it as well.
+- **Not for everyone:** a post that was archived or taken down, or whose author and the viewer blocked each other, shows its title only.
+- **No gaps:** on a board arranged by hand, the lowest photo takes the place of anything visitors can't see (`lib/closeGaps.ts`), or the empty strip closes. It happens on the server, so nothing sent to visitors says something was there. The owner's own board doesn't change.
+
 ## 71. Set your own range (Dec 23, 2026, Brenden's request)
 
 - **Every fixed choice of budget, time or distance also takes your own range.** `components/RangePick.tsx` keeps the quick answers and adds From and To boxes; either can stay empty. `RangeParam.tsx` is the same thing kept in the page address, for lists the server filters.
