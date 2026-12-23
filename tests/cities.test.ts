@@ -1,3 +1,4 @@
+import { NOT_LISTED } from "@/lib/notListed";
 import { isMainstreamEatery } from "@/lib/chains";
 import { beforeEach, describe, expect, it } from "vitest";
 import { freshDB } from "./helpers";
@@ -47,7 +48,7 @@ describe("cities: London and Toronto", () => {
     const shown = tor.filter((a) => a.id.startsWith("tor_")).length;
     // Under 100 came in from two sources and show once (lib/samePlace.ts).
     expect(shown).toBeLessThanOrEqual(seeded);
-    expect(shown).toBeGreaterThan(seeded - 100);
+    expect(shown).toBeGreaterThan(seeded - 100 - NOT_LISTED.size);
     expect(tor.some((a) => cityOfId(a.id) === "london")).toBe(false);
     expect(ldn.some((a) => a.id.startsWith("tor_"))).toBe(false);
     expect(tor.some((a) => a.id.startsWith("gd_recipe-"))).toBe(true);

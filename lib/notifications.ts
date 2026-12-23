@@ -11,6 +11,7 @@ import { AppError, missingTable, notSwitchedOn } from "./errors";
 import { appUrl, sendEmail } from "./email";
 import { getFeed } from "./services";
 import { CITIES, cityOfId, eventCitySql, type CityId } from "./cities";
+import { listedAt } from "./cityEvents";
 import { afterResponse, sendPush, type PushTopic } from "./push";
 
 export const TZ = "America/Toronto"; // London, Ontario
@@ -200,7 +201,7 @@ export async function weekendEvents(saturday: string, limit = 6, city: CityId = 
         order by (source = 'curated') desc, starts_on, title limit $3`,
       [saturday, addDays(saturday, 1), limit],
     );
-    return rows.map((r) => ({ id: r.id, title: r.title, startsOn: dateOnly(r.starts_on)!, venue: r.venue }));
+    return rows.map((r) => ({ id: r.id, startsOn: dateOnly(r.starts_on)!, ...listedAt(r.id, { title: r.title, venue: r.venue }) }));
   } catch {
     return [];
   }

@@ -6,6 +6,7 @@
 // Photos are illustrative Unsplash photos of the food (lib/eateryPhotos.ts), not of the restaurant.
 import raw from "./data/eateries.json";
 import { eateryPhoto } from "./eateryPhotos";
+import { workingLink } from "./deadSites";
 import { LOST_WEBSITES } from "./photoFilter";
 import type { Activity } from "./types";
 
@@ -29,8 +30,11 @@ export interface Eatery {
   src?: string; // "overture:<id>" for Toronto listings from Overture Maps open data
 }
 
-/** A few places lost their web address to a gambling page or a reseller: no link for those. */
-export const withoutLostSites = (list: Eatery[]): Eatery[] => list.map((e) => (LOST_WEBSITES.has(e.id) ? { ...e, website: "" } : e));
+/** Some places lost their web address, or a stranger took it over: no link for those. */
+export const withoutLostSites = (list: Eatery[]): Eatery[] => list.map((e) => {
+  const website = LOST_WEBSITES.has(e.id) ? "" : workingLink(e.website) ?? "";
+  return website === (e.website ?? "") ? e : { ...e, website };
+});
 
 export const EATERIES = withoutLostSites(raw as Eatery[]);
 export const EATERY_KINDS = ["Restaurant", "Café", "Bar & pub", "Quick bite", "Sweets & bakery"] as const;
