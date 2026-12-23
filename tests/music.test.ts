@@ -120,8 +120,8 @@ describe("releases from Apple Music", () => {
 it("saves music to the Life Board with its link", async () => {
   await freshDB();
   const u = await signup({ email: "m@test.dev", name: "M", password: "test-pass-1" });
-  await addCustomBoardItem(u.id, { title: "Listen to PUP", theme: "music", link: "https://music.apple.com/ca/album/x/1" });
-  await addCustomBoardItem(u.id, { title: "Odd", theme: "music", link: "javascript:alert(1)" });
+  await addCustomBoardItem(u.id, { title: "Listen to PUP", theme: "music", links: ["https://music.apple.com/ca/album/x/1"] });
+  await addCustomBoardItem(u.id, { title: "Odd", theme: "music", links: ["javascript:alert(1)"] });
   const board = await listBoard(u.id);
   expect(board.find((b) => b.title === "Listen to PUP")).toMatchObject({ theme: "music", isPrivate: true, links: ["https://music.apple.com/ca/album/x/1"] });
   expect(board.find((b) => b.title === "Odd")!.links).toEqual([]);

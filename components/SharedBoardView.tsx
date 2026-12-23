@@ -15,6 +15,7 @@ export default function SharedBoardView({ initial, meId, code }: { initial: Shar
   const [b, setB] = useState(initial);
   const [err, setErr] = useState("");
   const [idea, setIdea] = useState("");
+  const [where, setWhere] = useState("");
   const [inviting, setInviting] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
   const isOwner = b.ownerId === meId;
@@ -57,9 +58,10 @@ export default function SharedBoardView({ initial, meId, code }: { initial: Shar
       </div>
 
       <div className="row narrow" style={{ flexWrap: "nowrap", width: "100%" }}>
-        <input placeholder="Add an idea, e.g. Sunset at Springbank Park" value={idea} onChange={(e) => setIdea(e.target.value)} />
-        <button className="btn primary" disabled={!idea.trim()} onClick={() => run(async () => { const out = await call<SharedBoard>(`/api/shared/${b.id}`, { action: "add", title: idea }); setIdea(""); return out; })}>Add</button>
+        <input aria-label="Add an idea" maxLength={120} placeholder="Add an idea, e.g. Sunset at Springbank Park" value={idea} onChange={(e) => setIdea(e.target.value)} />
+        <button className="btn primary" disabled={!idea.trim()} onClick={() => run(async () => { const out = await call<SharedBoard>(`/api/shared/${b.id}`, { action: "add", title: idea, note: where.trim() || undefined }); setIdea(""); setWhere(""); return out; })}>Add</button>
       </div>
+      {idea.trim() && <div className="narrow" style={{ width: "100%" }}><input aria-label="Where, or anything to know" placeholder="Where, or anything to know (optional)" maxLength={280} value={where} onChange={(e) => setWhere(e.target.value)} /></div>}
       <p className="muted small center" style={{ margin: 0 }}>Or tap "Add to a shared board" on any idea in Explore.</p>
       {err && <p className="error center">{err}</p>}
 

@@ -39,7 +39,7 @@ export default function Listen({ pick: { release: r, artist: a }, today, guest, 
     setBusy(true);
     setErr("");
     try {
-      await call("/api/board", { title, theme: "music", notes: a?.why ?? "", link });
+      await call("/api/board", { title, theme: "music", notes: a?.why ?? "", links: link ? [link] : [] });
       onSaved(title);
     } catch (e) { setErr((e as Error).message); }
     setBusy(false);

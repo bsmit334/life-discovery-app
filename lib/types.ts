@@ -211,6 +211,8 @@ export interface BoardItem {
   notes: string;
   links: string[];
   planDate?: string;
+  /** Where it is, in their own words. Private like their notes. */
+  place?: import("./place").OwnPlace;
   isPrivate: true; // boards are private by default; sharing is out of MVP scope
   createdAt: string;
   updatedAt: string;

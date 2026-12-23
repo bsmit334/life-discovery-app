@@ -67,7 +67,7 @@ export default function ActionBar({ activityId, onBoard, guest, title }: { activ
     <>
       <div className="save-row">
         <button className={`btn save-main ${saved ? "dark" : "primary"}`} disabled={saved} aria-pressed={saved} onClick={() => act(activityId, "want_to_try")}>
-          <Icon name={saved ? "bookmarked" : "bookmark"} size={18} /> {saved ? "Saved to your Life Board" : "Save to your Life Board"}
+          <Icon name={saved ? "bookmarked" : "bookmark"} size={18} /> {saved ? "On your board" : "Save to your Life Board"}
         </button>
         {saved && <Link href="/board" className="btn">View board</Link>}
         {guest

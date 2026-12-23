@@ -383,12 +383,15 @@ export default function NewPost({ ideas, username, name, enabled, skill }: { /**
               </div>
               {!idea && (
                 <div>
-                  <input placeholder="Search places and ideas, e.g. Covent Garden Market" value={placeQ} onChange={(e) => setPlaceQ(e.target.value)} />
+                  <input aria-label="Search places and ideas" placeholder="Search places and ideas, e.g. Covent Garden Market" value={placeQ} onChange={(e) => setPlaceQ(e.target.value)} />
                   {placeQ.trim().length >= 2 && (
                     <div className="ce-results">
                       {ideas.filter((i) => i.title.toLowerCase().includes(placeQ.trim().toLowerCase())).slice(0, 8).map((i) => (
                         <button key={i.id} onClick={() => { setIdea(i.id); setPlaceQ(""); }}>{i.title}</button>
                       ))}
+                      {!ideas.some((i) => i.title.toLowerCase().includes(placeQ.trim().toLowerCase())) && (
+                        <p className="muted small">We don&apos;t have that one. Name it in your caption, or <a href="/add?kind=place" target="_blank" rel="noreferrer">add it to Lively</a> (opens a new tab, so your post stays here).</p>
+                      )}
                     </div>
                   )}
                   <p className="muted small" style={{ margin: "6px 0 0 4px" }}>Tagged posts show on that place&apos;s page, so people can see what it&apos;s really like.</p>
