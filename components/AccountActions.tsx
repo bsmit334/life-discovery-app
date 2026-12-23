@@ -19,7 +19,7 @@ export default function AccountActions() {
         <button className="btn block" style={{ color: "var(--bad)", background: "transparent" }} onClick={() => setConfirmDelete(true)}>Delete my account</button>
       ) : (
         <div className="notice stack" style={{ background: "#fdecee" }}>
-          <b>Delete your account and everything in it?</b> This can't be undone.
+          <b>Delete your account and everything in it?</b> This can't be undone. Trips you made go for everyone on them.
           <div className="row">
             <button className="btn danger sm" onClick={async () => { const c = await call<Changed>("/api/me/delete"); await changedAccount(c, undefined, c.to ? `Account deleted. Now using ${c.username}` : "", true); }}>Yes, delete everything</button>
             <button className="btn sm" onClick={() => setConfirmDelete(false)}>Cancel</button>

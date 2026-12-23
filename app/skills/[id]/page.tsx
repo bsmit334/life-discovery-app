@@ -21,7 +21,7 @@ type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ kind?: s
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const s = skillById((await params).id);
   if (!s) return { title: "Lively" };
-  return { title: `${s.name} videos · Lively`, description: `Learn ${s.name.toLowerCase()} from people on Lively who do it.` };
+  return { title: `Learn ${s.name} · Lively`, description: `Where to start with ${s.name}, and videos from members as they share them.` };
 }
 
 /** One skill: how it's done, and members' videos of it. */

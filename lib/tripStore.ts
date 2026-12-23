@@ -78,20 +78,21 @@ export async function listTrips(userId: string): Promise<TripCardInfo[]> {
 
 const cityOf = (id: string): CityId => { const c = cityOfId(id); return c === "any" ? DEFAULT_CITY : c; };
 /** What /trip/new shows, and what the first draft is made from. Null when it isn't a trip. */
-export async function startFrom(activityId: string, userId: string, city: CityId): Promise<{ activity: Activity; title: string; place: string; days: number; data: () => TripData } | null> {
+export async function startFrom(activityId: string, userId: string, city: CityId): Promise<{ activity: Activity; title: string; place: string; days: number; planned: boolean; data: () => TripData } | null> {
   const a = await getActivity(activityId, userId).catch(() => null);
   if (!a || a.status !== "published") return null;
   const g = guideFor(a.id);
   if (g?.kind === "bigtrip") {
     const own = localizeGuide(g, city);
-    return { activity: a, title: a.title, place: (g as { place?: string }).place ?? "", days: guideDays(own), data: () => fromGuide(own) };
+    return { activity: a, title: a.title, place: (g as { place?: string }).place ?? "", days: guideDays(own), planned: fromGuide(own).days.some((d) => d.stops.length), data: () => fromGuide(own) };
   }
   const m = tripMeta(a.id);
   if (!m) return null;
   const data = fromDayTrip(a, m, CITIES[cityOf(a.id)].name);
   // Search near the town, not at a street number.
-  const town = (a.address ?? "").split(",").map((s) => s.trim()).filter((s) => s && s !== "ON" && !/\d/.test(s)).pop();
-  return { activity: a, title: a.title.replace(/^Day trip: /, ""), place: [town || m.region, "Ontario"].join(", "), days: data.days.length, data: () => data };
+  const parts = (a.address ?? "").split(",").map((s) => s.trim());
+  const town = parts.filter((s) => s && !/^(ON|QC)$|\d|\b(Dr|Rd|St|Ave)$/.test(s)).pop();
+  return { activity: a, title: a.title.replace(/^Day trip: /, ""), place: [town || m.region, parts.includes("QC") ? "Quebec" : "Ontario"].join(", "), days: data.days.length, planned: true, data: () => data };
 }
 
 export async function createTrip(userId: string, input: { activityId?: unknown; title?: unknown; place?: unknown; startDate?: unknown; days?: unknown; people?: unknown; budget?: unknown; blank?: unknown }, city: CityId): Promise<{ id: string }> {

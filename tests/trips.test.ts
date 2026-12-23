@@ -8,7 +8,7 @@ import { setBlock } from "@/lib/blocks";
 import { EXTRA_TRIPS } from "@/lib/tripExtras";
 import { applyOp, cleanLink, cleanStop, costOf, freshIdeas, LIMITS, MAYBE, type TripData, type TripOp } from "@/lib/tripPlan";
 import { emptyTrip, fromGuide, guideDays, pieces, withChoices } from "@/lib/tripStart";
-import { changeTrip, createTrip, deleteTrip, editTrip, getTrip, ideasFor, inviteToTrip, joinTrip, leaveTrip, listTrips, peekTrip, tripsOn } from "@/lib/tripStore";
+import { changeTrip, createTrip, deleteTrip, editTrip, getTrip, ideasFor, inviteToTrip, joinTrip, leaveTrip, listTrips, peekTrip, startFrom, tripsOn } from "@/lib/tripStore";
 
 const run = (t: TripData, ...ops: TripOp[]) => ops.reduce(applyOp, t);
 const add = (to: string, id: string, more = {}): TripOp => ({ op: "addStop", to, stop: { id, title: id, ...more } });
@@ -113,6 +113,13 @@ describe("saved trips", () => {
     const ideas = await ideasFor(t, "london");
     expect(ideas.map((i) => i.activityId)).toContain("ldn_notl");
     expect(ideas.every((i) => i.link.startsWith("http"))).toBe(true);
+  });
+  it("names the town and the province, and only offers a plan when there is one", async () => {
+    expect((await startFrom("tor_trip-montreal", a.id, "toronto"))?.place).toBe("Montreal, Quebec");
+    expect((await startFrom("ldn_komoka", a.id, "london"))?.place).toBe("Komoka Provincial Park, Ontario");
+    expect((await startFrom("ldn_st-thomas-rail", a.id, "london"))?.place).toBe("St. Thomas, Ontario");
+    expect((await startFrom("gd_trip-punta-cana", a.id, "london"))?.planned).toBe(false);
+    expect((await startFrom("gd_trip-miami", a.id, "london"))?.planned).toBe(true);
   });
 
   it("is private until someone is added or joins, and closes behind them", async () => {

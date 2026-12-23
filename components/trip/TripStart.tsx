@@ -11,7 +11,7 @@ import Stepper from "./Stepper";
 export const BUDGETS = [{ v: "", l: "No budget yet" }, { v: "0-300", l: "Under $300" }, { v: "300-1000", l: "$300 to $1,000" }, { v: "1000-2000", l: "$1,000 to $2,000" }, { v: "2000+", l: "$2,000 or more" }] as const;
 
 /** A few choices before a trip starts. Everything here can be skipped and changed later. */
-export default function TripStart({ from }: { from: { id: string; title: string; place: string; days: number; photo?: string; costText: string } | null }) {
+export default function TripStart({ from }: { from: { id: string; title: string; place: string; days: number; /** Whether we have a plan for each day, or only ideas. */ planned: boolean; photo?: string; costText: string } | null }) {
   const router = useRouter();
   const [place, setPlace] = useState("");
   const [title, setTitle] = useState("");
@@ -54,11 +54,12 @@ export default function TripStart({ from }: { from: { id: string; title: string;
       <RangePick label="Budget for each person" unit="$" presets={BUDGETS} value={budget} onChange={setBudget} />
       {from && (
         <div className="tp-choice" role="group" aria-label="How to start">
-          <button type="button" className={!blank ? "on" : ""} aria-pressed={!blank} onClick={() => setBlank(false)}><b>Start with our plan</b><span className="small">Then move, swap or remove anything</span></button>
+          <button type="button" className={!blank ? "on" : ""} aria-pressed={!blank} onClick={() => setBlank(false)}><b>{from.planned ? "Start with our plan" : "Start with our ideas"}</b><span className="small">{from.planned ? "Then move, swap or remove anything" : "Put them on any day you like"}</span></button>
           <button type="button" className={blank ? "on" : ""} aria-pressed={blank} onClick={() => setBlank(true)}><b>Start empty</b><span className="small">Build every day yourself</span></button>
         </div>
       )}
-      {from && !blank && days < from.days && <p className="muted small">Our plan is {from.days} days. What doesn't fit in {days} goes to your ideas, so you can pick what to keep.</p>}
+      {from?.planned && !blank && days < from.days && <p className="muted small">Our plan is {from.days} days. What doesn't fit in {days} goes to your ideas, so you can pick what to keep.</p>}
+      {from && <p className="muted small" style={{ margin: "12px 0" }}>This also saves it to your Life Board{startDate ? ", with your first day" : ""}.</p>}
       {err && <p className="error" role="alert">{err}</p>}
       <button className="btn primary block" disabled={busy || !ready}>{busy ? "Setting it up..." : "Start planning"}</button>
     </form>

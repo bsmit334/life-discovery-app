@@ -264,7 +264,7 @@ function TripSheet({ trip, change, take, onClose }: { trip: Trip; change: (o: Tr
       </form>
       {sure ? (
         <div className="notice">
-          <p style={{ marginTop: 0 }}>{trip.owner ? `Delete ${trip.title}${trip.people.length > 1 ? " for everyone on it" : ""}? This can't be undone.` : `Leave ${trip.title}? You'll need a new invite to come back.`}</p>
+          <p style={{ marginTop: 0 }}>{trip.owner ? `Delete ${trip.title}${trip.people.length > 1 ? " for everyone on it" : ""}? This can't be undone.` : `Leave ${trip.title}? To come back you'll need its link, or a friend on it to add you.`}</p>
           <div className="row">
             <button type="button" className="btn dark sm" disabled={busy} onClick={() => run(async () => { await (trip.owner ? call(`/api/trips/${trip.id}`, undefined, "DELETE") : call(`/api/trips/${trip.id}`, { do: "leave" }, "PATCH")); router.replace("/travel"); router.refresh(); })}>{trip.owner ? "Delete it" : "Leave"}</button>
             <button type="button" className="btn sm" onClick={() => setSure(false)}>Keep it</button>
@@ -291,7 +291,7 @@ function PeopleSheet({ trip, me, take, onClose }: { trip: Trip; me: string; take
   };
   return (
     <Sheet title="Plan it with friends" onClose={onClose}>
-      <p className="muted small">Everyone here can see and change the whole trip, addresses and notes included.</p>
+      <p className="muted small">Everyone here can see and change the whole trip, addresses and notes included.{trip.owner && trip.people.length > 1 && " Taking someone off also changes the link below."}</p>
       <ul className="tp-people">
         {trip.people.map((p) => (
           <li key={p.id}>

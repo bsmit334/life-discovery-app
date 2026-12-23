@@ -15,7 +15,7 @@ export default function FriendPicker({ value, onChange, exclude = [], extra = []
   if (!all.length) {
     return (
       <p className="muted small">
-        No friends to invite yet. Friends are people you follow who follow you back. <Link href="/people" className="linkish">Find friends</Link>, or just send the invite link below.
+        {friends.length ? "All your friends are already on this." : "No friends to invite yet. Friends are people you follow who follow you back."} <Link href="/people" className="linkish">Find {friends.length ? "more people" : "friends"}</Link>{exclude.length > 0 && ", or send the invite link below"}.
       </p>
     );
   }
