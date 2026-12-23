@@ -1,4 +1,4 @@
-import { meets, minutesIn, type Range } from "../range";
+import { meets, minutesIn, type Range } from "../ownRange";
 import type { Guide } from "../guides/types";
 import { ENDURANCE_PROGRAMS } from "./endurance";
 import { EXERCISES } from "./exercises";

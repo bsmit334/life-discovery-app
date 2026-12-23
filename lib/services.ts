@@ -21,7 +21,7 @@ import { deleteJourneyPhoto, journeyPaths, listJourneyPhotos } from "./journey";
 import { cityToday } from "./dates";
 import type { Activity, BoardItem, BoardState, Category, FeedbackAction, Preferences, Reflection, User } from "./types";
 import { BOARD_STATES, CATEGORIES } from "./types";
-import { cleanBudget } from "./range";
+import { cleanBudget } from "./ownRange";
 
 import { AppError } from "./errors";
 import { cleanPlace, type OwnPlace } from "./place";

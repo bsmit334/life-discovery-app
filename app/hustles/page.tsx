@@ -2,7 +2,7 @@ import Link from "next/link";
 import Nav from "@/components/Nav";
 import StoryRow from "@/components/StoryRow";
 import RangeParam from "@/components/RangeParam";
-import { meets, moneyIn, rangeText, readRange } from "@/lib/range";
+import { meets, moneyIn, rangeText, readRange } from "@/lib/ownRange";
 import { pageViewer } from "@/lib/session";
 import { currentCity } from "@/lib/city";
 import { unsplash } from "@/lib/photos";

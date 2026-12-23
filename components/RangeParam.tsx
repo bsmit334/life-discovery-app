@@ -1,7 +1,7 @@
 "use client";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import type { Unit } from "@/lib/range";
+import type { Unit } from "@/lib/ownRange";
 import RangePick from "./RangePick";
 
 /** A range kept in the page's address, for lists the server filters. The back button and shared links keep it. */

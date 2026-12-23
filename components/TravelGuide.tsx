@@ -1,11 +1,12 @@
 "use client";
-import { daysIn, meets, moneyIn, readRange, type Range } from "@/lib/range";
+import { daysIn, meets, moneyIn, readRange, type Range } from "@/lib/ownRange";
 import RangePick from "./RangePick";
 import { cityToday, daysUntil } from "@/lib/dates";
 import { CITIES, type CityId } from "@/lib/cities";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { call } from "@/lib/client";
+import { announceSaved } from "@/components/SaveSheet";
 import { unsplash } from "@/lib/photos";
 import type { BoardItem } from "@/lib/types";
 
@@ -84,7 +85,7 @@ export default function TravelGuide({ trips, bigTrips, plans: initialPlans, city
   async function save(id: string) {
     try {
       await call("/api/feedback", { activityId: id, action: "want_to_try" });
-      say("Saved to your Life Board");
+      announceSaved({ activityId: id });
     } catch (e) {
       say((e as Error).message);
     }

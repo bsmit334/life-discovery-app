@@ -126,6 +126,7 @@ export default function AdminPanel({ initial }: { initial: { pending: Activity[]
               <b>@{r.username}</b> <span className="muted small">{r.name}</span>
               <div className="small"><b>{r.kind}</b>: {r.reason || "(no details)"} <span className="muted">· from @{r.reporter}</span></div>
             </a>
+            {/^Album photo \/api\/board\/photos\/[A-Za-z0-9_-]+\/full/.test(r.reason) && <a className="btn sm" href={r.reason.split(" ")[2]} target="_blank" rel="noreferrer">See the photo</a>}
             <div className="row" style={{ flexWrap: "nowrap" }}>
               <button className="btn danger sm" onClick={() => suspend(r.username, r.name, true)}>Suspend account</button>
               <button className="btn sm" onClick={() => resolveUser(r.id)}>Done</button>

@@ -2,8 +2,9 @@
 import Link from "next/link";
 import { useState } from "react";
 import { call } from "@/lib/client";
-import { budgetRange, sayRange } from "@/lib/range";
+import { budgetRange, sayRange } from "@/lib/ownRange";
 import RangePick from "./RangePick";
+import { announceSaved } from "@/components/SaveSheet";
 import SupportCard from "./SupportCard";
 import { dateLabel } from "./events/format";
 import type { GuideAnswers, GuideEvent, GuidePick, GuideResult, GuideWhen } from "@/lib/guide";
@@ -42,7 +43,8 @@ export default function Guide({ signedIn, initialInterests, cityName = "London" 
   const mark = (id: string, label: string) => setSaved((s) => ({ ...s, [id]: label }));
   async function savePick(p: GuidePick) {
     await call("/api/board", { activityId: p.id, state: "want_to_try" });
-    mark(p.id, "On your Life Board");
+    mark(p.id, "Saved");
+    announceSaved({ activityId: p.id });
   }
   async function saveEvent(e: GuideEvent) {
     await call(`/api/city-events/${e.id}/rsvp`, { state: "interested" });

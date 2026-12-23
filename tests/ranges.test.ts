@@ -1,104 +1,90 @@
-import { beforeEach, describe, expect, it } from "vitest";
-import { freshDB } from "./helpers";
-import { bottomLevel, cleanBudget, daysIn, meets, minutesIn, moneyIn, rangeOf, rangeText, readRange, sayRange, topLevel } from "@/lib/range";
-import { affords, parseAnswers, windowFor } from "@/lib/guide";
-import { getFeed, getPreferences, savePreferences, signup } from "@/lib/services";
-import { planNight } from "@/lib/nightOut";
-import { kmOf, NO_PICKS, picksFromParams, picksToParams } from "@/lib/mapFilters";
-import { matchPrograms, PROGRAMS } from "@/lib/programs";
-import { BIG_TRIPS } from "@/lib/guides/travel";
-import { RECIPES } from "@/lib/guides/recipes";
-import { addDays, cityToday } from "@/lib/going";
+import { describe, expect, it } from "vitest";
+import { dollarRange, readRange, readTime, sayTime, shortRange, twoBoxes } from "@/lib/ranges";
+import { budgetLeft, budgetSum, cleanPiece, trackerGoal, trackerNow, type Budget, type Tracker } from "@/lib/boardPieces";
+import { cleanFlow, flowCost, flowTime } from "@/lib/flow";
 
-describe("ranges people set", () => {
-  it("takes one box, both, or both the wrong way round", () => {
-    expect(rangeOf("20", "60")).toEqual({ min: 20, max: 60 });
-    expect(rangeOf("60", "$20")).toEqual({ min: 20, max: 60 });
-    expect(rangeOf("20", "")).toEqual({ min: 20, max: null });
-    expect(rangeOf("", "3")).toEqual({ min: 0, max: 3 });
-    expect(rangeOf("", "")).toBeNull();
-    expect(rangeOf("abc", "")).toBeNull();
-    for (const t of ["20-60", "20+", "0-3", "0.5-1.5"]) expect(rangeText(readRange(t))).toBe(t);
-    expect(readRange("lots")).toBeNull();
+const r = (from: number, to = from) => ({ from, to });
+const budget = (x: unknown) => cleanPiece("budget", x) as Budget;
+
+describe("one value or a range", () => {
+  it("reads amounts the way people write them", () => {
+    for (const [s, want] of [
+      ["250", r(250)], ["$1,250.50", r(1250.5)], ["$50 to $100", r(50, 100)], ["50-100", r(50, 100)], ["$50 – $100", r(50, 100)], ["100 or 50", r(50, 100)],
+      ["up to 80", r(0, 80)], ["Under $80", r(0, 80)], ["about 40", r(40)], ["~$40", r(40)], ["2-3k", r(2000, 3000)], ["1.5k", r(1500)], ["500 to 1k", r(500, 1000)], ["-20", r(-20)], [".5", r(0.5)],
+      ["", null], ["lots", null], ["50 to", null], ["50 100", null], ["1.2.3", null], [NaN, null], [null, null],
+    ] as const) expect([s, readRange(s)]).toEqual([s, want]);
   });
-  it("says them in plain words", () => {
-    expect(sayRange({ min: 1000, max: 2000 }, "$")).toBe("$1,000 to $2,000");
-    expect(sayRange({ min: 0, max: 3 }, "h")).toBe("Up to 3 h");
-    expect(sayRange({ min: 5, max: null }, "days")).toBe("5 days or more");
+  it("puts two boxes together", () => {
+    expect(twoBoxes("50", "100")).toEqual(r(50, 100));
+    expect(twoBoxes("100", "50")).toEqual(r(50, 100));
+    expect(twoBoxes("50-100", "")).toEqual(r(50, 100));
+    expect(twoBoxes("", "100")).toEqual(r(0, 100));
+    expect(twoBoxes(40, undefined)).toEqual(r(40));
+    expect(twoBoxes("", null)).toBeNull();
+    expect(twoBoxes("50", "lots")).toBe("bad");
   });
-  it("reads the prices and times our listings use", () => {
-    expect(moneyIn("$1,200–2,000")).toEqual({ min: 1200, max: 2000 });
-    expect(moneyIn("$0 (your phone)")).toEqual({ min: 0, max: 0 });
-    expect(moneyIn("From $30")).toEqual({ min: 30, max: null });
-    expect(moneyIn("Free, or $10 with a drink")).toEqual({ min: 0, max: 10 });
-    expect(moneyIn("Several hundred dollars")).toBeNull();
-    expect(minutesIn("30–50 min")).toEqual({ min: 30, max: 50 });
-    expect(minutesIn("45 min to 2.5 hours")).toEqual({ min: 45, max: 150 });
-    expect(minutesIn("30 min to 2+ hours")).toEqual({ min: 30, max: null });
-    expect(minutesIn("1 h 15 min")).toEqual({ min: 75, max: 75 });
-    expect(minutesIn("5 min + 12–18 h rest + 45 min bake")).toEqual({ min: 770, max: 1130 });
-    expect(daysIn("5–7 days")).toEqual({ min: 5, max: 7 });
-    for (const t of BIG_TRIPS) { expect(moneyIn(t.budget), t.budget).not.toBeNull(); expect(daysIn(t.days), t.days).not.toBeNull(); }
-    for (const p of PROGRAMS) expect(minutesIn(p.minutes), p.minutes).not.toBeNull();
-    for (const r of RECIPES) expect(minutesIn(r.timeText), r.timeText).not.toBeNull();
+  it("says them", () => {
+    expect([dollarRange(50, 100), dollarRange(50, 50), dollarRange(50), shortRange(1000, 1500.5)]).toEqual(["$50 to $100", "$50", "$50", "$1,000–$1,500.50"]);
   });
-  it("overlaps", () => {
-    expect(meets({ min: 900, max: 1500 }, { min: 1000, max: 1200 })).toBe(true);
-    expect(meets({ min: 900, max: 1500 }, { min: 1600, max: null })).toBe(false);
+  it("reads times, and leaves alone what isn't one", () => {
+    for (const [s, want] of [
+      ["1 to 2 hours", "1 to 2 hours"], ["1-2 hrs", "1 to 2 hours"], ["30 min to 1 hour", "30 to 60 minutes"], ["about a week", "1 week"], ["3 months", "3 months"], ["2 – 3 weeks", "2 to 3 weeks"], ["18 months", "18 months"], ["45 minutes", "45 minutes"], ["1 day", "1 day"],
+    ]) expect([s, sayTime(readTime(s)!)]).toEqual([s, want]);
+    for (const s of ["", undefined, "every Sunday", "1 hour a day for 3 months", "2 to 3", "soon"]) expect(readTime(s)).toBeNull();
   });
 });
 
-describe("a budget of your own", () => {
-  beforeEach(freshDB);
-  it("keeps the old answers meaning what they did", () => {
-    expect((["free", "low", "medium", "any"] as const).map(topLevel)).toEqual([0, 1, 2, 3]);
-    expect((["free", "low", "medium", "any"] as const).map(bottomLevel)).toEqual([0, 0, 0, 0]);
-    expect([topLevel("0-10"), topLevel("20-60"), topLevel("40+")]).toEqual([1, 2, 3]);
-    expect([bottomLevel("20-60"), bottomLevel("30-60"), bottomLevel("100+")]).toEqual([1, 2, 3]);
+describe("budgets with ranges", () => {
+  const b = budget({ targetFrom: "800", target: "1000", items: [
+    { id: "a", text: "Flights", amount: "300", amountMax: "500" }, { id: "b", text: "Hotel", amount: 400 }, { id: "c", text: "Food", amount: "50 to 150", paid: true, spent: 90 }, { id: "d", text: "Tips", amount: "oops" },
+  ] });
+  it("adds up both ends, and uses what a range really came to", () => {
+    expect(b).toMatchObject({ target: 1000, targetFrom: 800 });
+    expect(b.items[1]).toEqual({ id: "b", text: "Hotel", amount: 400, paid: false });
+    expect(budgetSum(b)).toEqual({ total: 790, totalMax: 990, paid: 90, paidMax: 90, left: 210, leftMin: 10 });
+    expect(cleanPiece("budget", b)).toEqual(b);
   });
-  it("is saved, checked and used for suggestions", async () => {
-    const u = await signup({ email: "bud@test.dev", name: "B", password: "test-pass-1" });
-    await savePreferences(u.id, { budget: "0-20" });
-    expect((await getPreferences(u.id)).budget).toBe("0-20");
-    const top = (await getFeed(u.id)).slice(0, 8).filter((r) => r.slot !== "surprise");
-    expect(top.every((r) => r.activity.costTier <= 1)).toBe(true);
-    await savePreferences(u.id, { budget: "x'; drop" as never });
-    expect((await getPreferences(u.id)).budget).toBe("0-20");
-    expect(cleanBudget("60-20")).toBe("20-60");
+  it("says what's left, and warns when it could go over", () => {
+    expect(budgetLeft(budgetSum(b))).toBe("$10 to $210 left");
+    expect(budgetLeft(budgetSum({ ...b, target: 900 }))).toBe("could go $90 over");
+    expect(budgetLeft(budgetSum({ ...b, target: 700 }))).toBe("$90 to $290 over");
+    expect(budgetLeft(budgetSum({ ...b, target: null }))).toBe("");
   });
-  it("matches events on their own price, and keeps the ones that don't say", () => {
-    expect(affords("20-60", "$25 to $40")).toBe(true);
-    expect(affords("20-60", "$95")).toBe(false);
-    expect(affords("20-60", "")).toBe(true);
-    expect(affords("free", "")).toBe(false);
-    expect(affords("free", "Free")).toBe(true);
-  });
-  it("shows on a night out for everyone, without a made-up price", async () => {
-    const u = await signup({ email: "bud2@test.dev", name: "B", password: "test-pass-1" });
-    const dates = [addDays(cityToday(), 3)];
-    expect((await planNight(u.id, { dates, vibe: "dinner", budget: "25-45" }, "london")).note).toBe("Budget: $25 to $45 each");
-    expect((await planNight(u.id, { dates, vibe: "dinner", budget: "nope" }, "london")).note).toBe("");
+  it("forgets what it came to when it isn't paid or isn't a range", () => {
+    const x = budget({ items: [{ id: "a", text: "A", amount: 1, amountMax: 2, spent: 2 }, { id: "b", text: "B", amount: 5, paid: true, spent: 9 }] });
+    expect(x.items.map((i) => i.spent)).toEqual([undefined, undefined]);
+    expect(x.target).toBeNull();
   });
 });
 
-describe("dates, distance and workouts", () => {
-  it("the Guide takes your own dates, in either order", () => {
-    const a = parseAnswers({ when: "dates", from: "2027-01-09", to: "2027-01-05" });
-    expect(windowFor(a.when, "2027-01-01", a)).toEqual({ from: "2027-01-05", to: "2027-01-09" });
-    expect(windowFor(a.when, "2027-01-07", a)).toEqual({ from: "2027-01-07", to: "2027-01-09" });
-    expect(parseAnswers({ when: "dates", from: "soon" }).when).toBe("any");
-    expect(parseAnswers({ when: "dates", from: "2027-01-09", to: "" })).toMatchObject({ from: "2027-01-09", to: "2027-01-09" });
+describe("progress goals with a range", () => {
+  const t = (x: object) => cleanPiece("tracker", { title: "x", log: [], ...x }) as Tracker;
+  it("gets there at the nearer end, going up or down", () => {
+    const down = t({ start: 180, goal: 150, goalTo: 155, log: [{ at: "2026-12-01", value: 155 }] });
+    expect([down.goal, down.goalTo, trackerNow(down).pct, trackerGoal(down)]).toEqual([155, 150, 100, [150, 155]]);
+    expect(t({ start: 0, goal: "10-12" })).toMatchObject({ goal: 10, goalTo: 12 });
+    expect(t({ start: 0, goal: 10 })).not.toHaveProperty("goalTo");
+    expect(cleanPiece("tracker", down)).toEqual(down);
+    expect(cleanPiece("tracker", { start: 152, goal: 150, goalTo: 155 })).toHaveProperty("error");
   });
-  it("the map keeps any distance in its address", () => {
-    const p = { ...NO_PICKS, section: "food" as const, within: 3.5 };
-    expect(picksFromParams(new URLSearchParams(picksToParams(p))).within).toBe(3.5);
-    expect([kmOf("-1"), kmOf("abc"), kmOf(undefined), kmOf(5000)]).toEqual([0, 0, 0, 0]);
+});
+
+describe("flow charts with ranges", () => {
+  const step = (id: string, parent: string | null, x: object = {}) => ({ id, parent, title: id, done: false, tasks: [], ...x });
+  const flow = (...nodes: object[]) => cleanFlow({ goal: "G", nodes });
+  it("adds up costs at both ends", () => {
+    const f = flow(step("a", null, { cost: 50, costMax: 100, done: true }), step("b", "a", { cost: 20 }), step("c", "b", { cost: 9, costMax: 5 }), step("d", "c", { costMax: 7 }));
+    expect(f.nodes.map((n) => n.costMax)).toEqual([100, undefined, undefined, undefined]);
+    expect(flowCost(f)).toEqual({ total: 79, totalMax: 129, done: 50, doneMax: 100 });
   });
-  it("programs fit a range of days and a session length", () => {
-    const best = matchPrograms({ goal: "muscle", level: "some", days: 3, daysTo: 5, kit: "gym" })[0];
-    expect(best.p.days).toBeGreaterThanOrEqual(3);
-    expect(best.p.days).toBeLessThanOrEqual(5);
-    const short = matchPrograms({ goal: "start", level: "new", session: { min: 0, max: 30 } })[0];
-    expect(minutesIn(short.p.minutes)!.min).toBeLessThanOrEqual(30);
+  it("follows the longest way through for time, and leaves out paths not picked", () => {
+    const steps = [step("a", null, { time: "1 to 2 months" }), step("b", "a", { time: "3 months" }), step("c", "a", { time: "1 week" }), step("d", "c", { time: "2-4 months" }), step("e", null, { time: "a year", state: "skipped" })];
+    expect(sayTime(flowTime(flow(...steps))!)).toBe("4 to 6 months");
+    expect(flowTime(flow(...steps))!.some).toBe(false);
+    expect(flowTime(flow(...steps, step("f", null)))!.some).toBe(true);
+    expect(flowTime(flow(step("a", null, { time: "whenever" })))).toBeNull();
+    // Waiting on another step counts too, and a loop doesn't hang.
+    expect(sayTime(flowTime(flow(step("a", null, { time: "2 days" }), step("b", null, { time: "3 days", needs: ["a"] })))!)).toBe("5 days");
+    expect(flowTime(flow(step("a", null, { time: "2 days", needs: ["b"] }), step("b", null, { time: "3 days", needs: ["a"] })))).not.toBeNull();
   });
 });

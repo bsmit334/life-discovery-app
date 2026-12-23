@@ -31,7 +31,7 @@
 .mu-listen h2, .mu-listen p { margin: 0; }
 .mu-listen h2 { font-size: 22px; line-height: 1.2; }
 .mu-top { display: flex; justify-content: space-between; gap: 12px; align-items: start; }
-.mu-player { width: 100%; height: 320px; border: 0; border-radius: 12px; background: var(--soft); }
+.mu-player { width: 100%; height: 450px; border: 0; border-radius: 12px; background: var(--soft); }
 .mu-links { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .mu-badge { display: inline-flex; align-items: center; min-height: 40px; font-weight: 600; }
 .mu-badge img { height: 40px; width: auto; display: block; }

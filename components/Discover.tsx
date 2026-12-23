@@ -9,7 +9,7 @@ import PinGrid from "./PinGrid";
 import StoryRow from "./StoryRow";
 import Avatar from "./Avatar";
 import { RatingBadge } from "./Stars";
-import { readRange } from "@/lib/range";
+import { readRange } from "@/lib/ownRange";
 import Icon from "./Icon";
 import RangePick from "./RangePick";
 import type { CardRec } from "@/lib/recommend";

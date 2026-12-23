@@ -1,14 +1,16 @@
 "use client";
 import { useState } from "react";
 import { call } from "@/lib/client";
+import { announceSaved, useSaveChanged } from "./SaveSheet";
 import type { FeedbackAction } from "@/lib/types";
 
-export type Done = FeedbackAction | "saved";
-
 export function useFeedback() {
-  const [done, setDone] = useState<Record<string, Done>>({});
+  const [done, setDone] = useState<Record<string, FeedbackAction>>({});
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [toast, setToast] = useState("");
+  useSaveChanged((t, saved) => {
+    if (t.activityId) setDone(({ [t.activityId!]: was, ...rest }) => (saved ? { ...rest, [t.activityId!]: "want_to_try" } : was === "interested" ? { ...rest, [t.activityId!]: was } : rest));
+  });
 
   function flash(msg: string) {
     setToast(msg);
@@ -21,17 +23,12 @@ export function useFeedback() {
       if (action === "not_for_me") {
         setHidden((h) => new Set(h).add(id));
         flash("Got it. We'll show less like this");
-      } else if (action === "want_to_try") flash("Saved to your Life Board");
+      } else if (action === "want_to_try") announceSaved({ activityId: id });
       else flash("Noted. More like this coming");
     } catch (e) {
       flash((e as Error).message);
     }
   }
-  async function save(id: string) {
-    await call("/api/board", { activityId: id, state: "curious" });
-    setDone((d) => ({ ...d, [id]: "saved" }));
-    flash("Saved to Curious on your Life Board");
-  }
   const Toast = () => (toast ? <div className="toast" role="status">{toast}</div> : null);
-  return { done, hidden, act, save, flash, Toast };
+  return { done, hidden, act, flash, Toast };
 }

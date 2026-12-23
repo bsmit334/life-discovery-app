@@ -1,6 +1,6 @@
 "use client";
 import { useId, useRef, useState } from "react";
-import { rangeOf, rangeText, readRange, sayRange, type Range, type Unit } from "@/lib/range";
+import { rangeOf, rangeText, readRange, sayRange, type Range, type Unit } from "@/lib/ownRange";
 
 const WORDS: Record<Unit, string> = { $: "dollars", km: "kilometres", min: "minutes", h: "hours", days: "days" };
 

@@ -9,7 +9,7 @@ import { CITIES, DEFAULT_CITY, type CityId } from "./cities";
 import { listEvents, todayInLondon, type CityEventView } from "./cityEvents";
 import { scoreActivity } from "./recommend";
 import { km } from "./geo";
-import { budgetRange, cleanBudget, meets, moneyIn } from "./range";
+import { budgetRange, cleanBudget, meets, moneyIn } from "./ownRange";
 import { CATEGORIES, CATEGORY_LABELS, type Activity, type Budget, type Category, type Energy, type Social } from "./types";
 import { addDays, weekendRange } from "@/components/events/format";
 

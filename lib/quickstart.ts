@@ -10,7 +10,7 @@ import { getActivity, getFeed, listBoard, savePreferences } from "./services";
 import { toCard, type CardActivity } from "./recommend";
 import { DEFAULT_CITY, type CityId } from "./cities";
 import type { Activity, BoardItem, Category, Preferences } from "./types";
-import { cleanBudget, topLevel } from "./range";
+import { cleanBudget, topLevel } from "./ownRange";
 
 export const STARTER_SIZE = 6;
 /** Extra picks sent along, so swapping one out is instant. */

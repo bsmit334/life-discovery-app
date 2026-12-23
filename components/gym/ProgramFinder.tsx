@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { GOALS, KITS, LEVELS, SPORTS, matchPrograms, programHref, type Answers, type GoalId, type KitId, type LevelId, type SportId } from "@/lib/programs";
 import { unsplash } from "@/lib/photos";
-import { rangeText, readRange } from "@/lib/range";
+import { rangeText, readRange } from "@/lib/ownRange";
 import RangeParam from "../RangeParam";
 
 const DAYS = [{ v: "", l: "Any" }, ...["2", "3", "4", "5", "6"].map((v) => ({ v, l: v }))];

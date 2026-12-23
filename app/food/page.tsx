@@ -6,7 +6,7 @@ import FoodGuide, { type EatCard } from "@/components/FoodGuide";
 import FoodTabs from "@/components/food/FoodTabs";
 import GuideCards from "@/components/GuideCards";
 import RangeParam from "@/components/RangeParam";
-import { meets, minutesIn, readRange } from "@/lib/range";
+import { meets, minutesIn, readRange } from "@/lib/ownRange";
 import OwnCards from "@/components/own/OwnCards";
 import { myGuides, sharedGuides } from "@/lib/ownGuides";
 import { allPublished } from "@/lib/services";

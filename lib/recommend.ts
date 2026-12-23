@@ -9,7 +9,7 @@
 import type { Activity, BoardItem, Category, Feedback, FeedbackAction, Preferences } from "./types";
 import { specificTags } from "./tags";
 import { CATEGORY_LABELS } from "./types";
-import { bottomLevel, topLevel } from "./range";
+import { bottomLevel, topLevel } from "./ownRange";
 
 export type Slot = "familiar" | "adjacent" | "surprise";
 

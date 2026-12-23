@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { DISTANCES, NO_PICKS, SECTIONS, countFilters, countPicks, kmOf, type Counted, type Picks } from "@/lib/mapFilters";
 import type { MapPin } from "@/lib/mapPins";
-import { readRange } from "@/lib/range";
+import { readRange } from "@/lib/ownRange";
 import Icon from "./Icon";
 import RangePick from "./RangePick";
 

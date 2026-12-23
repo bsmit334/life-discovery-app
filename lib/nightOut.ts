@@ -14,7 +14,7 @@ import { searchActivities } from "./search";
 import { geocode } from "./community";
 import { addNight, addOption, addStop, editOption, eventMedia, spotSub, swapIdeas, venueOf, type Ref, type TypedSpot } from "./planStops";
 import type { Pin } from "./planSpots";
-import { readRange, sayRange } from "./range";
+import { readRange, sayRange } from "./ownRange";
 import { clock, hasIdeas, hop, leads, MAX_STOPS, minutesOf, startOf, STOP_KINDS, TIMES, VIBES, type Area, type SpotIdea, type StopKind } from "./nightKinds";
 import type { Activity } from "./types";
 
