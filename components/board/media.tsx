@@ -10,7 +10,7 @@ import { PairFace } from "./Album";
 import { fmtDate } from "@/lib/dates";
 import { shortName } from "@/lib/shortName";
 
-export type Item = BoardItem & { activity: Activity | null; cover?: { kind: "image" | "video"; url: string; href: string } | null;
+export type Item = BoardItem & { activity: Activity | null; cover?: { kind: "image" | "video"; url: string; href: string; /** A picture from the video. */ still?: string } | null;
   /** The name you gave it on this board, in place of its title. */
   label?: string;
   /** On a board you share with friends: the friend who added it (their save, not yours). */
@@ -62,7 +62,7 @@ export function TileMedia({ i, photos, large, controls }: { i: Item; photos: Rec
   if (i.pair) return <PairFace a={i.pair[0]} b={i.pair[1]} />;
   if (i.piece) return <PlanFace piece={i.piece.of} photo={i.piece.photo} />;
   if (!picked && i.cover?.kind === "video") {
-    return <video ref={ref} className="tm" src={i.cover.url} muted loop playsInline preload="metadata" autoPlay={controls} controls={controls} />;
+    return <video ref={ref} className="tm" src={i.cover.still ? i.cover.url : `${i.cover.url}#t=0.1`} poster={i.cover.still} muted loop playsInline preload="metadata" autoPlay={controls} controls={controls} />;
   }
   const src = photoOf(i, photos, large);
   if (src && !failed) {

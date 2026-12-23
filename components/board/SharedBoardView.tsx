@@ -29,7 +29,7 @@ export default function SharedBoardView({ board, still }: { board: SharedBoard; 
   const s = board.style;
   const items = useMemo(() => arrange(board.tiles.map((t) => ({
     ...BLANK, id: t.id, title: t.title, label: s.labels[t.id], theme: t.theme, state: t.state, activity: t.activity ?? null, activityId: t.activity?.id ?? null,
-    cover: t.photo ? { kind: "image" as const, url: t.photo, href: "#" } : null,
+    cover: t.cover ? { ...t.cover, href: "#" } : null,
   }) as unknown as Item), s.order), [board]);
 
   const view = lookIn(s, inside);
@@ -113,7 +113,7 @@ export default function SharedBoardView({ board, still }: { board: SharedBoard; 
           {pieces.map((p) => {
             const lean = view.layout === "pinned" ? ({ "--tilt": `${tilt(p.id)}deg` } as CSSProperties) : undefined, pin = view.layout === "pinned" && <span className="bt-pin" />;
             if (p.kind === "card") return <div key={p.id} data-pid={p.id} className={`btile bcard sz-${s.sizes[p.id] ?? (p.card.kind === "photo" ? "t" : p.card.text.length > 60 ? "w" : "s")}`} style={lean}>{pin}<CardFace card={p.card} /></div>;
-            const i = p.item, sheet = sheetSize(i), named = !i.section && !sheet, note = named && !photoOf(i, photos), z = size(i, nth++);
+            const i = p.item, sheet = sheetSize(i), named = !i.section && !sheet, note = named && !photoOf(i, photos) && i.cover?.kind !== "video", z = size(i, nth++);
             return (
               <button key={p.id} data-pid={p.id} style={lean} className={`btile sz-${z} ${i.section ? "is-section" : ""} ${sheet ? "is-piece" : ""} ${note ? "is-note" : ""}`} onClick={() => open(i)} aria-label={named ? i.title : `Open ${i.title}`}>
                 {pin}
@@ -137,7 +137,7 @@ export default function SharedBoardView({ board, still }: { board: SharedBoard; 
             </div>
             {looking.piece?.of.kind === "list" ? (
               <ul className="shared-list">{looking.piece.of.data.items.map((x) => <li key={x.id} className={x.done ? "done" : ""}><i aria-hidden>{x.done && <Icon name="check" size={12} />}</i> {x.text}</li>)}</ul>
-            ) : <div className={`shared-look ${looking.piece ? looking.piece.of.kind : ""}`} style={vars as CSSProperties}><TileMedia i={looking} photos={photos} large /></div>}
+            ) : <div className={`shared-look ${looking.piece ? looking.piece.of.kind : ""}`} style={vars as CSSProperties}><TileMedia i={looking} photos={photos} large controls /></div>}
             {!looking.piece && <p className="muted small" style={{ margin: 0 }}>{BOARD_STATE_LABELS[looking.state]}</p>}
           </div>
         </div>

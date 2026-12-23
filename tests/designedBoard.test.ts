@@ -8,6 +8,7 @@ import { addPiece } from "@/lib/boardBlocks";
 import { boardForViewer, followingFeed, setBoardVisibility } from "@/lib/sharing";
 import { boardsForViewer, createBoard, designedBoard, previewBoard, updateBoard } from "@/lib/boards";
 import { cleanStyle, sectionTileId } from "@/lib/boardTheme";
+import { closeGaps } from "@/lib/closeGaps";
 import { hiddenSections, isFolder, lookIn, placesIn } from "@/lib/boardView";
 
 type U = { id: string; username: string };
@@ -131,5 +132,68 @@ describe("putting a board together", () => {
     expect(isFolder(s, "food", n(9))).toBe(true);
     expect(isFolder(s, "my ideas", n(9))).toBe(false);
     expect(isFolder({ ...s, flat: ["food"] }, "food", n(9))).toBe(false);
+  });
+});
+
+describe("saved videos on a shared board", () => {
+  beforeEach(freshDB);
+  async function withPost(kind: "image" | "video", slides: unknown[] = []) {
+    const { ann, bo, items } = await cast(), cy = await person("Cy"), d = await db();
+    await d.query("insert into posts (id, user_id, media_kind, media_url, storage_path, caption, status, created_at, slides) values ('pst_v', $1, $2, 'https://x.test/v.mp4', 'v.mp4', 'Old Squat PR', 'published', now(), $3::jsonb)", [cy.id, kind, JSON.stringify(slides)]);
+    await d.query("update board_items set post_id = 'pst_v', activity_id = null, title = 'Old Squat PR' where id = $1", [items[0].id]);
+    await setBoardVisibility(ann.id, "public", { look: true, plans: false });
+    const seen = async (who: string) => [(await designedBoard(ann.id, who))!.tiles, (await boardForViewer(ann.id, who))!].map((ts) => ts.find((t) => t.id === items[0].id)!.cover);
+    return { ann, bo, cy, d, seen };
+  }
+  it("show the video and its picture, to the owner and to visitors, on the real board and the simple grid", async () => {
+    const { ann, bo, seen } = await withPost("video", [{ kind: "video", url: "https://x.test/v.mp4", poster: "https://x.test/v.jpg" }]);
+    const want = { kind: "video", url: "https://x.test/v.mp4", still: "https://x.test/v.jpg" };
+    expect(await seen(bo.id)).toEqual([want, want]);
+    expect(await seen(ann.id)).toEqual([want, want]);
+  });
+  it("still show a video without a picture, and leave out posts that are archived or blocked", async () => {
+    const { bo, cy, d, seen } = await withPost("video");
+    expect((await seen(bo.id))[0]).toEqual({ kind: "video", url: "https://x.test/v.mp4" });
+    await d.query("update posts set archived = true where id = 'pst_v'");
+    expect(await seen(bo.id)).toEqual([undefined, undefined]);
+    await d.query("update posts set archived = false where id = 'pst_v'");
+    const { setBlock } = await import("@/lib/blocks");
+    await setBlock(cy.id, bo.username, true);
+    expect(await seen(bo.id)).toEqual([undefined, undefined]);
+  });
+});
+
+describe("closing up around what visitors don't see", () => {
+  // Career, top right, isn't shown; the lowest photo is Ice fishing.
+  const at = (x: number, y: number, w: number, h: number, z: number, more = {}) => ({ x, y, w, h, r: 0, z, ...more });
+  const places = { canoe: at(4, 4, 42, 40, 1), career: at(52, 4, 44, 36, 2), __title: at(54, 42, 40, 34, 9), golf: at(45, 92, 52, 45, 3), run: at(3, 92, 40, 52, 4), fish: at(24, 132, 38, 40, 5), pin: at(30, 136, 8, 8, 6) };
+  const photos = new Set(["canoe", "golf", "run", "fish"]);
+  it("the lowest photo takes the empty place, with what's stuck on it, and nothing else moves", () => {
+    const out = closeGaps(places, ["canoe", "__title", "golf", "run", "fish", "pin"], photos, ["career"]);
+    expect(out.fish).toMatchObject({ x: 52, y: 4, w: 44, h: 36 });
+    expect(out.pin.y).toBeLessThan(40);
+    for (const k of ["canoe", "__title", "golf", "run"] as const) expect(out[k]).toEqual(places[k]);
+    expect(out).not.toHaveProperty("career");
+  });
+  it("does nothing for something small that sat on top of other photos", () => {
+    const p = { ...places, dot: at(10, 10, 8, 8, 20) };
+    expect(closeGaps(p, Object.keys(places), photos, ["dot"])).toEqual(places);
+  });
+  it("closes the strip when no photo can fill it", () => {
+    const out = closeGaps({ a: at(5, 0, 90, 30, 1), b: at(5, 32, 90, 60, 2), c: at(5, 95, 90, 10, 3) }, ["a", "c"], new Set(), ["b"]);
+    expect(out.c.y).toBe(33);
+  });
+  it("happens before the board leaves the server, inside sections too, and never when nothing is hidden", async () => {
+    await freshDB();
+    const { ann, bo, items } = await cast();
+    const [a, b, c] = items.map((i) => i.id), free = { [a]: at(4, 4, 44, 40, 1), career: at(0, 0, 9, 9, 0), [sectionTileId("career")]: at(52, 4, 44, 40, 2), [b]: at(4, 48, 44, 40, 3), [c]: at(4, 92, 44, 40, 4) };
+    await saveBoardStyle(ann.id, { layout: "free", free, sections: [{ key: "career", name: "Career" }] });
+    await setBoardVisibility(ann.id, "public", { look: true, plans: false });
+    const seen = (await designedBoard(ann.id, bo.id))!;
+    expect(seen.style.free[c]).toMatchObject({ x: 52, y: 4 });
+    expect(seen.style.free[a]).toMatchObject({ x: 4, y: 4 });
+    expect(JSON.stringify(seen)).not.toMatch(/career/i);
+    await saveBoardStyle(ann.id, { sections: [] , free: { [a]: free[a], [b]: free[b], [c]: free[c] } });
+    expect((await designedBoard(ann.id, bo.id))!.style.free[c]).toMatchObject({ x: 4, y: 92 });
   });
 });

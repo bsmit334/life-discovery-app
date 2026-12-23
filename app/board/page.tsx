@@ -17,6 +17,7 @@ import { listBoards, othersOnBoard } from "@/lib/boards";
 import { listPieces } from "@/lib/boardBlocks";
 import { albumPeeks, listPhotos } from "@/lib/boardPhotos";
 import { REELS_KEY, sectionKey } from "@/lib/boardTheme";
+import { slidesOf } from "@/lib/postMedia";
 import { getBoardVisibility } from "@/lib/sharing";
 import BoardSwitcher, { ShareBoardPromo } from "@/components/board/BoardSwitcher";
 
@@ -29,7 +30,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
     (await listBoard(u.id)).map(async (b) => {
       const activity = b.activityId ? await getActivity(b.activityId, u.id).catch(() => null) : null;
       const post = b.postId ? await getPost(b.postId, u.id).catch(() => null) : null;
-      return { ...b, activity, cover: post ? { kind: post.mediaKind, url: post.mediaUrl, href: `/p/${post.id}` } : null };
+      return { ...b, activity, cover: post ? { kind: post.mediaKind, url: post.mediaUrl, still: slidesOf(post)[0].poster, href: `/p/${post.id}` } : null };
     }),
   );
   const [goals, style, reflections, journey, shareLink, other, vis] = await Promise.all([
@@ -48,7 +49,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
       id: r.id as string, userId: r.user_id as string, title: r.title as string, theme: r.theme as string, state: r.state, activityId: r.activity_id ?? undefined, postId: r.post_id ?? undefined,
       notes: "", links: [] as string[], isPrivate: true as const,
       createdAt: new Date(r.created_at).toISOString(), updatedAt: new Date(r.updated_at).toISOString(), addedBy: r.added_by as string,
-      activity, cover: post ? { kind: post.mediaKind, url: post.mediaUrl, href: `/p/${post.id}` } : null,
+      activity, cover: post ? { kind: post.mediaKind, url: post.mediaUrl, still: slidesOf(post)[0].poster, href: `/p/${post.id}` } : null,
     };
   })) : [];
   // Journey: everything you've tried, with your notes and your own photos.

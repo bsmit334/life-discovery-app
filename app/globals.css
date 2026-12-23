@@ -1528,8 +1528,8 @@ h3 { font-size: 15px; }
 .profile-plans { display: flex; gap: 8px; align-items: center; overflow-x: auto; padding: 0 16px 10px; }
 .shared-collage { columns: 3 160px; column-gap: 6px; padding-top: 6px; }
 .shared-tile { position: relative; display: block; break-inside: avoid; margin-bottom: 6px; border-radius: 12px; overflow: hidden; background: var(--soft); }
-.shared-tile img, .shared-tile .fallback { width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: cover; font-size: 13px; }
-.shared-tile:nth-child(3n+2) img, .shared-tile:nth-child(3n+2) .fallback { aspect-ratio: 1; }
+.shared-tile img, .shared-tile video, .shared-tile .fallback { width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: cover; font-size: 13px; }
+.shared-tile:nth-child(3n+2) img, .shared-tile:nth-child(3n+2) video, .shared-tile:nth-child(3n+2) .fallback { aspect-ratio: 1; }
 .shared-cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 18px 8px 6px; background: linear-gradient(transparent, rgba(0,0,0,.6)); color: #fff; display: grid; font-size: 12px; }
 .shared-cap span { opacity: .85; }
 .shared-tile.words .fallback { align-items: flex-start; padding: 14px; } .shared-tile.words .fallback span { color: var(--ink); text-shadow: none; overflow-wrap: anywhere; }

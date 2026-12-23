@@ -24,6 +24,7 @@ import type { SharedTile } from "@/lib/sharing";
 import type { SharedBoard } from "@/lib/boards";
 import { visIcon } from "./board/WhoSees";
 import SharedBoardView from "./board/SharedBoardView";
+import VideoStill from "./VideoStill";
 import Img from "./Img";
 import DesignBar from "./profile/DesignBar";
 import DesignedPosts from "./profile/DesignedPosts";
@@ -304,9 +305,9 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, follows
           ) : (
             <div className="shared-collage">
               {board.map((b) => (
-                <Link key={b.id} href={b.activity ? `/activity/${b.activity.id}` : "#"} className={`shared-tile ${b.activity ? "" : "words"}`}>
-                  {b.activity ? <Img media={b.activity.media} alt={b.title} /> : <div className="fallback tile-text"><span>{b.title}</span></div>}
-                  <span className="shared-cap">{b.activity && <b>{shortName(b.title)}</b>}<span>{STATE[b.state]}</span></span>
+                <Link key={b.id} href={b.activity ? `/activity/${b.activity.id}` : "#"} className={`shared-tile ${b.activity || b.cover ? "" : "words"}`}>
+                  {b.cover ? (b.cover.kind === "video" ? <VideoStill s={{ kind: "video", url: b.cover.url, poster: b.cover.still }} /> : <img src={b.cover.url} alt="" loading="lazy" />) : b.activity ? <Img media={b.activity.media} alt={b.title} /> : <div className="fallback tile-text"><span>{b.title}</span></div>}
+                  <span className="shared-cap">{(b.activity || b.cover) && <b>{shortName(b.title)}</b>}<span>{STATE[b.state]}</span></span>
                 </Link>
               ))}
             </div>
