@@ -10,7 +10,7 @@ import { LISTING_PHOTO } from "@/lib/listingPhotos";
 import { eventImage, LOST_WEBSITES, NO_WEBSITE_PHOTO, notAPhoto } from "@/lib/photoFilter";
 import { CATEGORY_PHOTOS } from "@/lib/photos";
 import { allPublished } from "@/lib/services";
-import { forgetPhotoCache, pngInfo } from "@/lib/sitephoto";
+import { forgetPhotoCache } from "@/lib/sitephoto";
 import type { Activity, Category } from "@/lib/types";
 
 const shown = (title: string, tags: string[] = [], category: Category = "movement", extra = {}) => eventPhoto({ title, venue: "", category, tags, ...extra }, []).src;
@@ -60,11 +60,6 @@ describe("website photos", () => {
     for (const u of ["https://a.ca/logo.png", "https://a.ca/logos/org_1.png", "https://a.ca/x/situs-togel-online.jpg", "https://a.ca/site-placeholder1.png"]) expect(notAPhoto(u), u).toBe(true);
     for (const u of ["https://a.ca/hillcrest-patio.jpg", "https://a.ca/phototour.jpg", "https://a.ca/iconic-burger.jpg", "https://a.ca/slotted-spoon.jpg"]) expect(notAPhoto(u), u).toBe(false);
   });
-  it("reads a PNG's size and whether it is see-through", () => {
-    const png = new Uint8Array(26); png.set([0x89, 0x50, 0x4e, 0x47]); png[18] = 4; png[22] = 2; png[25] = 6;
-    expect(pngInfo(png)).toEqual({ width: 1024, height: 512, clear: true });
-    expect(pngInfo(new Uint8Array(30))).toBeNull();
-  });
 });
 
 describe("listing photos", () => {
@@ -74,7 +69,7 @@ describe("listing photos", () => {
     await freshDB();
     const d = await db();
     for (const [id, image] of [[hidden, "https://x.test/a.jpg"], ["idea_board-games", "https://upload.wikimedia.org/sailors.jpg"], ...[...LOST_WEBSITES].map((id) => [id, "https://x.test/b.jpg"])])
-      await d.query("insert into site_photos (activity_id, image, status, credit, credit_url, fetched_at) values ($1,$2,'ok',$3,$4,now())", [id, image, id.startsWith("idea_") ? "Someone" : null, id.startsWith("idea_") ? "https://commons.wikimedia.org/x" : null]);
+      await d.query("insert into site_photos (activity_id, image, status, credit, credit_url, fetched_at) values ($1,$2,case when $3::text is null then 'photo' else 'ok' end,$3,$4,now())", [id, image, id.startsWith("idea_") ? "Someone" : null, id.startsWith("idea_") ? "https://commons.wikimedia.org/x" : null]);
     forgetPhotoCache();
     [london, toronto] = [await allPublished("london"), await allPublished("toronto")];
   });
