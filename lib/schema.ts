@@ -1113,6 +1113,53 @@ alter table messages add column if not exists event jsonb;
 alter table messages drop constraint if exists messages_one_chat_check;
 alter table messages add constraint messages_one_chat_check check (num_nonnulls(conversation_id, group_id) = 1);
 create index if not exists messages_group_idx on messages(group_id, created_at) where group_id is not null;
+-- photos, voice, polls, reactions and replies in chats (supabase/044)
+alter table messages add column if not exists reply_to text references messages(id) on delete set null;
+alter table messages add column if not exists extra jsonb;
+alter table messages add column if not exists edited_at timestamptz;
+alter table messages add column if not exists pinned_at timestamptz;
+alter table messages add column if not exists changed_at timestamptz;
+create index if not exists messages_reply_idx on messages(reply_to) where reply_to is not null;
+create table if not exists chat_files (
+  id text primary key,
+  user_id text references users(id) on delete set null,
+  message_id text references messages(id) on delete set null,
+  kind text not null check (kind in ('photo','video','voice')),
+  type text not null,
+  path text not null,
+  small_path text,
+  w int not null default 0,
+  h int not null default 0,
+  seconds int not null default 0,
+  peaks jsonb,
+  bytes int not null default 0,
+  sent boolean not null default false,
+  gone boolean not null default false,
+  position int not null default 0,
+  created_at timestamptz not null default now()
+);
+create index if not exists chat_files_message_idx on chat_files(message_id);
+create index if not exists chat_files_user_idx on chat_files(user_id);
+create index if not exists chat_files_loose_idx on chat_files(created_at) where message_id is null;
+create table if not exists message_reactions (
+  message_id text not null references messages(id) on delete cascade,
+  user_id text not null references users(id) on delete cascade,
+  kind text not null,
+  created_at timestamptz not null default now(),
+  primary key (message_id, user_id)
+);
+create index if not exists message_reactions_user_idx on message_reactions(user_id);
+create table if not exists poll_votes (
+  message_id text not null references messages(id) on delete cascade,
+  option_id text not null,
+  user_id text not null references users(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (message_id, option_id, user_id)
+);
+create index if not exists poll_votes_user_idx on poll_votes(user_id);
+alter table chat_files enable row level security;
+alter table message_reactions enable row level security;
+alter table poll_votes enable row level security;
 alter table group_chats enable row level security;
 alter table group_chat_members enable row level security;
 -- stories like Instagram's (035)

@@ -12,8 +12,11 @@
 import { db, newId, now, type Row, type Tx } from "./db";
 import { AppError, missingTable } from "./errors";
 import {
-  allowsRequests, buildShare, clean, follows, guard, iso, NEW_REQUESTS_PER_DAY, notTooFast, previewOf, toMessage, unreadMessages, userByName, type Message,
+  allowsRequests, buildShare, clean, follows, guard, iso, NEW_REQUESTS_PER_DAY, notTooFast, findCard, previewOf, previewRow, toMessage, toPinned, unreadMessages, userByName, type Message, type Pinned,
 } from "./messages";
+import { extrasOn, finish, pinnedIn, plansIn, prepare, readyFiles, withExtras } from "./chatExtras";
+import { sweepChatFiles } from "./chatFiles";
+import type { Extra, Outgoing, PlanState } from "./chatKinds";
 import { BLOCK_MESSAGE, checkText } from "./moderation";
 import { afterResponse, sendPush } from "./push";
 import { toProfile } from "./repo";
@@ -38,6 +41,10 @@ export interface GroupThread {
   muted: boolean;
   seenBy: string[]; // who has read your latest message
   messages: GroupMessage[];
+  /** Photos, voice, polls and the rest are switched on (supabase/044). */
+  extras: boolean;
+  pinned: Pinned[];
+  plans: Record<string, PlanState>;
 }
 export interface GroupRow {
   id: string;
@@ -230,23 +237,26 @@ export async function openPlanChat(userId: string, planId: string): Promise<{ ch
   }));
 }
 
-export async function sendToGroup(me: string, chatId: string, input: { text?: unknown; share?: unknown }): Promise<GroupMessage> {
+export async function sendToGroup(me: string, chatId: string, input: Outgoing): Promise<GroupMessage> {
   const body = clean(input.text);
   const c = checkText(body);
   if (c.action === "block") throw new AppError(400, BLOCK_MESSAGE[c.reason]);
   const id = newId("msg");
+  const files = await guard(() => readyFiles(me, input));
   const sent = await guard(async () => (await db()).transaction(async (tx) => {
     await membership(tx, me, chatId);
     const share = await buildShare(tx, me, input.share);
-    if (!body && !share) throw new AppError(400, "Write a message first.");
+    if (!body && !share && !files.length && !input.poll && !input.sticker) throw new AppError(400, "Write a message first.");
     await notTooFast(tx, me);
+    const more = await prepare(tx, me, { groupId: chatId }, input, files, findCard(me));
     const t = now();
     await addMessage(tx, chatId, me, { body, share }, t, id);
+    await finish(tx, me, id, more);
     await tx.query("update group_chats set last_message_at = $2 where id = $1", [chatId, t]);
     await tx.query("update group_chat_members set read_at = $3 where chat_id = $1 and user_id = $2", [chatId, me, t]);
     const [row] = await tx.query("select * from messages where id = $1", [id]);
     const [u] = await tx.query("select * from users where id = $1", [me]);
-    return { ...toMessage(row, me), sender: person(u) };
+    return (await withExtras(tx, me, [row], [{ ...toMessage(row, me), sender: person(u) }], previewRow))[0];
   }));
   await afterResponse(() => alertPhones(id));
   return sent;
@@ -308,13 +318,16 @@ export async function getGroup(me: string, chatId: string, opts: { after?: strin
       .map((r) => ({ ...person(r), isOwner: r.id === owner, pending: r.m_status === "invited", blocked: !!r.by_me }));
     let messages: GroupMessage[] = [];
     let seenBy: string[] = [];
+    let pinned: Pinned[] = [];
+    let plans: Record<string, PlanState> = {};
+    const extras = await extrasOn();
     if (!isRequest) {
       // Look back a little: with several people writing at once, an older message can land after a newer one.
       const after = opts.after && !isNaN(Date.parse(opts.after)) ? new Date(Date.parse(opts.after) - 10_000).toISOString() : null;
       const msgs = await d.query(
         `select * from (select m.*, u.username as u_username, u.name as u_name, u.avatar_url as u_avatar from messages m
             join group_chat_members me on me.chat_id = m.group_id and me.user_id = $2 join users u on u.id = m.sender_id
-           where m.group_id = $1 and ${VISIBLE} and ($3::timestamptz is null or m.created_at > $3)
+           where m.group_id = $1 and ${VISIBLE} and ($3::timestamptz is null or m.created_at > $3${extras ? " or m.changed_at > $3" : ""})
            order by m.created_at desc, m.id desc limit 300) x order by created_at, id`,
         [chatId, me, after],
       );
@@ -325,6 +338,9 @@ export async function getGroup(me: string, chatId: string, opts: { after?: strin
         const event = e && eventText(e, sender, me, names);
         return e && !event ? [] : [{ ...toMessage(r, me), sender, event }];
       });
+      messages = await withExtras(d, me, msgs, messages, previewRow);
+      pinned = (await pinnedIn(d, { groupId: chatId }, mine.visible_from, me)).map(toPinned(me));
+      plans = await plansIn(d, me, { groupId: chatId }, mine.visible_from);
       await d.query("update group_chat_members set read_at = $3 where chat_id = $1 and user_id = $2", [chatId, me, now()]);
       const [last] = await d.query("select created_at from messages where group_id = $1 and sender_id = $2 and event is null order by created_at desc limit 1", [chatId, me]);
       if (last) seenBy = rows.filter((r) => r.id !== me && r.m_status === "active" && !r.by_me && !r.by_them && r.m_read && new Date(r.m_read) >= new Date(last.created_at)).map((r) => first(person(r)));
@@ -334,7 +350,7 @@ export async function getGroup(me: string, chatId: string, opts: { after?: strin
       id: g.id, title: g.title, name: groupName(g.title, members.filter((x) => x.id !== me && !x.pending)),
       plan: g.plan_id ? { id: g.plan_id, title: g.plan_title } : undefined,
       members, isRequest, addedBy: adder && { id: adder.id, username: adder.username, name: adder.name, avatarUrl: adder.avatarUrl },
-      isOwner: owner === me, muted: !!mine.muted, seenBy, messages,
+      isOwner: owner === me, muted: !!mine.muted, seenBy, messages, extras, pinned, plans,
     };
   });
 }
@@ -346,7 +362,7 @@ export async function listGroups(me: string): Promise<GroupRow[]> {
     await syncPlanChats(d, { userId: me });
     const rows = await d.query(
       `select g.id, g.title, g.last_message_at, me.status, me.muted, me.read_at, me.joined_at,
-              l.sender_id as l_sender, l.body as l_body, l.share as l_share, l.event as l_event, l.deleted_at as l_deleted, l.created_at as l_at, l.username as l_username, l.name as l_name,
+              l.sender_id as l_sender, l.body as l_body, l.share as l_share, to_jsonb(l)->'extra' as l_extra, l.event as l_event, l.deleted_at as l_deleted, l.created_at as l_at, l.username as l_username, l.name as l_name,
               (select max(m.created_at) from messages m where m.group_id = g.id and m.event is null and m.sender_id <> me.user_id and ${VISIBLE}) as last_theirs
          from group_chat_members me join group_chats g on g.id = me.chat_id
          left join lateral (select m.*, u.username, u.name from messages m join users u on u.id = m.sender_id
@@ -369,7 +385,7 @@ export async function listGroups(me: string): Promise<GroupRow[]> {
       if (!isRequest && r.l_at) {
         const sender = person({ id: r.l_sender, username: r.l_username, name: r.l_name });
         const e = parse<Event>(r.l_event);
-        preview = e ? eventText(e, sender, me, names) ?? "" : `${sender.id === me ? "You" : first(sender)}: ${previewOf({ deleted: !!r.l_deleted, body: r.l_body, share: parse(r.l_share) })}`;
+        preview = e ? eventText(e, sender, me, names) ?? "" : `${sender.id === me ? "You" : first(sender)}: ${previewOf({ deleted: !!r.l_deleted, body: r.l_body, share: parse(r.l_share), extra: parse<Extra>(r.l_extra) })}`;
       }
       return {
         id: r.id, name: groupName(r.title, others), faces: others.slice(0, 2), count: others.length + (isRequest ? 0 : 1), isRequest, muted: !!r.muted, preview,
@@ -461,6 +477,7 @@ export async function leaveGroup(me: string, chatId: string) {
       [chatId],
     );
   }));
+  await sweepChatFiles();
 }
 
 /** Send an idea, post or plan to groups you're in, with an optional note. */

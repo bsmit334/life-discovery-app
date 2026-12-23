@@ -648,6 +648,7 @@ export async function deleteMyAccount(userId: string) {
   await (await db()).query("delete from group_chats g where not exists (select 1 from group_chat_members m where m.chat_id = g.id and m.status = 'active')").catch(() => {});
   for (const p of [...paths, ...extra]) await removeObject(p);
   await removePrivate(album);
+  await (await import("./chatFiles")).sweepChatFiles();
   // Then whatever else is in their folder: carousel photos, old profile pictures, unfinished uploads.
   await removeUserFiles(userId);
 }

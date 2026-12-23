@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { refreshSources } from "@/lib/feeds";
 import { clearExpiredLimits } from "@/lib/rateLimit";
+import { sweepChatFiles } from "@/lib/chatFiles";
 import { clearOldStrikes } from "@/lib/moderationServer";
 import { clearOldGuests } from "@/lib/planGuests";
 import { clearOldHomes } from "@/lib/planHome";
@@ -20,6 +21,7 @@ export async function GET(req: Request) {
   const results = await refreshSources();
   const images = await fillEventImages(60, 20_000).catch((e) => ({ error: (e as Error).message }));
   await clearExpiredLimits();
+  await sweepChatFiles();
   await clearOldStrikes();
   await clearOldGuests();
   await clearOldHomes();

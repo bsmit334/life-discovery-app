@@ -1,40 +1,32 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { call } from "@/lib/client";
 import type { Failed, GroupMember, GroupMessage, GroupThread } from "@/lib/groupChats";
 import Avatar from "../Avatar";
 import Icon from "../Icon";
-import { Card, dayLabel, Faces, GROUP_NOTE, ReportMessage } from "./bits";
+import { dayLabel, Faces, GROUP_NOTE, ReportMessage } from "./bits";
+import { cursorOf, merge, MessageMenu, PinnedBar, useChatKit, useStick } from "./ChatKit";
+import Composer from "./Composer";
+import MessageBody from "./MessageBody";
 import PeoplePicker, { type Person } from "./PeoplePicker";
 
 const POLL_MS = 4000;
 const HOUR = 60 * 60 * 1000;
 const MINUTES_5 = 5 * 60 * 1000;
 
-/** Newer copies win, so a message someone unsent a moment ago updates too. */
-function merge(cur: GroupMessage[], add: GroupMessage[]): GroupMessage[] {
-  if (!add.length) return cur;
-  const byId = new Map(cur.map((m) => [m.id, m]));
-  for (const m of add) byId.set(m.id, m);
-  return [...byId.values()].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
-}
-
 /** A group chat. New messages show up within a few seconds while the page is open. */
 export default function GroupChat({ initial, me }: { initial: GroupThread; me: string }) {
   const router = useRouter();
   const [t, setT] = useState(initial);
-  const [text, setText] = useState("");
-  const [sending, setSending] = useState(false);
-  const [err, setErr] = useState("");
   const [sheet, setSheet] = useState<"details" | "add" | "name" | "leave" | null>(null);
   const [msgMenu, setMsgMenu] = useState<GroupMessage | null>(null);
   const [reporting, setReporting] = useState<GroupMessage | null>(null);
   const [picked, setPicked] = useState<Person[]>([]);
   const [title, setTitle] = useState(initial.title);
   const [toast, setToast] = useState("");
-  const endRef = useRef<HTMLDivElement>(null);
+  const body = useStick(t.messages);
   const api = `/api/messages/g/${t.id}`;
   const flash = useCallback((m: string) => { setToast(m); setTimeout(() => setToast(""), m.length > 50 ? 5000 : 2000); }, []);
 
@@ -46,7 +38,7 @@ export default function GroupChat({ initial, me }: { initial: GroupThread; me: s
     flash(note);
   }, [flash]);
 
-  const last = t.messages[t.messages.length - 1]?.createdAt;
+  const last = cursorOf(t.messages);
   const refresh = useCallback(async (full = false) => {
     const res = await fetch(`${api}${!full && last ? `?after=${encodeURIComponent(last)}` : ""}`).catch(() => null);
     if (res?.status === 404) return router.push("/messages"); // taken out of the group, or it's gone
@@ -60,25 +52,6 @@ export default function GroupChat({ initial, me }: { initial: GroupThread; me: s
     document.addEventListener("visibilitychange", onShow);
     return () => { clearInterval(id); document.removeEventListener("visibilitychange", onShow); };
   }, [refresh]);
-
-  const count = t.messages.length;
-  useEffect(() => { endRef.current?.scrollIntoView({ block: "end" }); }, [count]);
-
-  async function send(e?: React.FormEvent) {
-    e?.preventDefault();
-    const body = text.trim();
-    if (!body || sending) return;
-    setSending(true);
-    setErr("");
-    try {
-      const m = await call<GroupMessage>(api, { text: body });
-      setText("");
-      setT((cur) => ({ ...cur, messages: merge(cur.messages, [m]), seenBy: [] }));
-    } catch (e) {
-      setErr((e as Error).message);
-    }
-    setSending(false);
-  }
 
   /** Run something, then show the group as it is now. Returns what it answered, or null if it failed. */
   async function act<T>(data: Record<string, unknown>, url = api): Promise<T | null> {
@@ -112,6 +85,8 @@ export default function GroupChat({ initial, me }: { initial: GroupThread; me: s
   }
 
   const others = t.members.filter((m) => m.id !== me && !m.pending);
+  const nightUrl = `/plan/new?invite=${others.filter((m) => !m.blocked).map((m) => encodeURIComponent(m.username)).join(",")}`;
+  const kit = useChatKit({ api, refresh, flash, to: { group: t.id }, nightUrl });
   const blocked = t.members.filter((m) => m.blocked);
   const lastMine = [...t.messages].reverse().find((m) => m.mine && !m.event);
   // Shown right under your latest message, wherever that is in the chat.
@@ -144,7 +119,9 @@ export default function GroupChat({ initial, me }: { initial: GroupThread; me: s
       </header>
       {t.plan && <Link href={`/plan/${t.plan.id}`} className="gc-plan"><Icon name="calendar" size={18} /><span className="ellipsis" style={{ flex: 1 }}>{t.plan.title}</span><span className="muted small">See the plan</span></Link>}
 
-      <div className="dm-body">
+      <PinnedBar pinned={t.pinned} onUnpin={(id) => kit.act({ action: "pin", on: false }, `/api/messages/m/${id}`)} />
+
+      <div className="dm-body" ref={body}>
         {blocked.length > 0 && (
           <p className="notice small">{blocked.length === 1 ? `${blocked[0].name}, who you blocked, is` : `${blocked.length} people you blocked are`} in this group. You don't see each other's messages.</p>
         )}
@@ -166,21 +143,15 @@ export default function GroupChat({ initial, me }: { initial: GroupThread; me: s
             <div key={m.id}>
               {sinceLast > HOUR && <div className="dm-stamp">{dayLabel(m.createdAt)}</div>}
               {!m.mine && starts && <div className="gc-from">{m.sender.name}</div>}
-              <div className={`dm-msg ${m.mine ? "mine" : "theirs"}`}>
+              <div id={`m-${m.id}`} className={`dm-msg ${m.mine ? "mine" : "theirs"}`}>
                 {!m.mine && <span className="gc-face">{ends && <Link href={`/u/${m.sender.username}`} aria-label={m.sender.name} style={{ display: "flex" }}><Avatar p={m.sender} size={28} /></Link>}</span>}
-                {m.deleted ? <span className="dm-bubble removed">Message removed</span> : (
-                  <span className="dm-stack">
-                    {m.share && <Card s={m.share} />}
-                    {m.body && <span className="dm-bubble">{m.body}</span>}
-                  </span>
-                )}
+                <MessageBody m={m} plans={t.plans} extras={t.extras} a={kit.actions} />
                 {!m.deleted && <button className="dm-more" onClick={() => setMsgMenu(m)} aria-label="Message options"><Icon name="dots" size={16} /></button>}
               </div>
               {seen && m.id === lastMine?.id && !m.deleted && <div className="dm-seen gc-seen">Seen by {seen}</div>}
             </div>
           );
         })}
-        <div ref={endRef} />
       </div>
 
       {t.isRequest ? (
@@ -193,20 +164,10 @@ export default function GroupChat({ initial, me }: { initial: GroupThread; me: s
           </div>
         </div>
       ) : (
-        <form className="dm-compose" onSubmit={send}>
-          <textarea
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }}
-            placeholder="Message..."
-            rows={1}
-            maxLength={2000}
-            aria-label="Message"
-          />
-          {text.trim() && <button className="dm-send" disabled={sending}>Send</button>}
-        </form>
+        <Composer<GroupMessage> api={api} extras={t.extras} replying={kit.replying} editing={kit.editing} onQuiet={kit.quiet} onEdited={refresh} onPlan={(seed) => kit.setPlan({ seed })}
+          onSent={(m) => setT((cur) => ({ ...cur, messages: merge(cur.messages, [m]), seenBy: [] }))} />
       )}
-      {err && <p className="error small" style={{ margin: "4px 12px" }}>{err}</p>}
+
 
       {sheet === "details" && (
         <div className="modal-back" onClick={() => setSheet(null)}>
@@ -215,7 +176,8 @@ export default function GroupChat({ initial, me }: { initial: GroupThread; me: s
             {!t.isRequest && (
               <div className="row">
                 {!t.plan && <button className="btn sm" onClick={() => setSheet("add")}>Add people</button>}
-                {!t.plan && <Link className="btn sm" href={`/plan/new?invite=${t.members.filter((m) => m.id !== me && !m.pending && !m.blocked).map((m) => encodeURIComponent(m.username)).join(",")}`}>Plan a night out</Link>}
+                <button className="btn sm" onClick={() => { setSheet(null); kit.setPlan({ seed: {} }); }}>Make a plan</button>
+                {!t.plan && <Link className="btn sm" href={nightUrl}>Plan a night out</Link>}
                 <button className="btn sm" onClick={() => { setTitle(t.title); setSheet("name"); }}>{t.title ? "Change name" : "Name the group"}</button>
                 <button className="btn sm" onClick={() => act({ action: t.muted ? "unmute" : "mute" })}>{t.muted ? "Unmute" : "Mute"}</button>
               </div>
@@ -255,22 +217,14 @@ export default function GroupChat({ initial, me }: { initial: GroupThread; me: s
         </div>
       )}
       {msgMenu && (
-        <div className="modal-back" onClick={() => setMsgMenu(null)}>
-          <div className="modal sheet-list" onClick={(e) => e.stopPropagation()}>
-            <div className="muted small center" style={{ padding: "4px 0 10px" }}>{msgMenu.mine ? "" : `${msgMenu.sender.name}, `}{dayLabel(msgMenu.createdAt)}</div>
-            {msgMenu.body && <button onClick={() => { navigator.clipboard?.writeText(msgMenu.body).catch(() => {}); setMsgMenu(null); flash("Copied"); }}>Copy</button>}
-            {msgMenu.mine
-              ? <button className="bad" onClick={() => { act({ action: "unsend" }, `/api/messages/m/${msgMenu.id}`); setMsgMenu(null); }}>Unsend</button>
-              : <>
-                  <Link href={`/messages/${msgMenu.sender.username}`}>Message {msgMenu.sender.name}</Link>
-                  <button className="bad" onClick={() => { setReporting(msgMenu); setMsgMenu(null); }}>Report</button>
-                  <button className="bad" onClick={() => { setBlocked(msgMenu.sender, true); setMsgMenu(null); }}>Block {msgMenu.sender.username}</button>
-                </>}
-            <button onClick={() => setMsgMenu(null)}>Cancel</button>
-          </div>
-        </div>
+        <MessageMenu m={msgMenu} name={msgMenu.sender.name} extras={t.extras} canWrite kit={kit} flash={flash} onClose={() => setMsgMenu(null)}
+          onUnsend={() => act({ action: "unsend" }, `/api/messages/m/${msgMenu.id}`)} onReport={() => setReporting(msgMenu)}>
+          {!msgMenu.mine && <Link href={`/messages/${msgMenu.sender.username}`}>Message {msgMenu.sender.name}</Link>}
+          {!msgMenu.mine && <button className="bad" onClick={() => { setBlocked(msgMenu.sender, true); setMsgMenu(null); }}>Block {msgMenu.sender.username}</button>}
+        </MessageMenu>
       )}
       {reporting && <ReportMessage m={reporting} name={reporting.sender.username} blocked={false} onClose={() => setReporting(null)} onDone={flash} onBlock={() => setBlocked(reporting.sender, true)} />}
+      {kit.sheets}
       {toast && <div className="toast" role="status">{toast}</div>}
     </div>
   );

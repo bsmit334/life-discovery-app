@@ -579,3 +579,16 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 - **Left as they were:** the poster invite and "Join me on Lively", which are for people who aren't here yet, and saving a picture (recap, first-time card, post kit).
 - **Events have two ways to go,** on your own or with friends or a group. The link for clubs and teams is now "Text a link instead" in the same list.
 - **Price says Free** when our own written description says so (`saysFree`). Imported events only say it when the source gives a price.
+
+## 54. Chats can carry what Instagram's can, and plan (Dec 23, 2026, Brenden's request)
+
+- **Same in groups and one-to-one:** photos, videos, voice messages, polls, stickers, reactions, replies, pins (3) and edits (15 minutes), next to the shared cards from before. `lib/chatExtras.ts` holds the rules, `lib/chatFiles.ts` the files, `components/messages/{Composer,MessageBody,ChatKit,sheets,Voice}.tsx` the screens. Needs `supabase/044`; until then chats keep working with text and cards.
+- **Files are private.** A separate storage bucket with no public addresses. The app checks you can see the message each time, then hands out a link that lasts an hour. Photos are redrawn on the phone first, which removes where they were taken.
+- **Room is tight, so there are limits:** 250 MB for all chats together, 80 MB a person, 25 MB a video, 2 minutes of voice, and videos leave after 30 days. The free storage is 1 GB for the whole app. Raise `CHAT_ROOM`, `PER_PERSON` and `VIDEO_DAYS` if the storage plan grows.
+- **No photos from strangers.** Photos, videos and voice wait until a message request is accepted.
+- **Blocks hold inside everything:** reactions, votes and quoted words of someone blocked either way aren't shown or counted. A reply never shows a newcomer what was said before they joined.
+- **A reported message keeps its files for the curator only,** even if it's unsent, until the report is dealt with.
+- **Reactions and votes don't alert anyone** or mark a chat unread.
+- **Reactions are a heart and plain words,** like the rest of Lively, plus any emoji from someone's own keyboard. Stickers are our own lettering. GIF search needs an outside account, so for now people can only send GIF files they have.
+- **Planning stays in the chat.** A day or place poll turns into a plan with one tap, everyone in the chat is on it, and the card takes In, Maybe or Can't right there (it uses `respondToPlan`, the same answer as the plan's own page).
+- **Left out:** calls, disappearing messages, live location, themes and scheduled messages.

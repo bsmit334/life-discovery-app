@@ -1,12 +1,15 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { call, timeAgo } from "@/lib/client";
 import type { Message, Thread } from "@/lib/messages";
 import Avatar from "../Avatar";
 import Icon from "../Icon";
-import { Card, dayLabel, ReportMessage } from "./bits";
+import { dayLabel, ReportMessage } from "./bits";
+import { cursorOf, merge, MessageMenu, PinnedBar, useChatKit, useStick } from "./ChatKit";
+import Composer from "./Composer";
+import MessageBody from "./MessageBody";
 
 const POLL_MS = 4000;
 
@@ -14,28 +17,22 @@ const POLL_MS = 4000;
 export default function Chat({ initial }: { initial: Thread }) {
   const router = useRouter();
   const [t, setT] = useState(initial);
-  const [text, setText] = useState("");
-  const [sending, setSending] = useState(false);
-  const [err, setErr] = useState("");
   const [menu, setMenu] = useState(false);
   const [msgMenu, setMsgMenu] = useState<Message | null>(null);
   const [reporting, setReporting] = useState<Message | null>(null);
   const [toast, setToast] = useState("");
-  const endRef = useRef<HTMLDivElement>(null);
+  const body = useStick(t.messages);
   const name = t.other.username;
-  const flash = (m: string) => { setToast(m); setTimeout(() => setToast(""), 2000); };
+  const api = `/api/messages/t/${encodeURIComponent(name)}`;
+  const flash = useCallback((m: string) => { setToast(m); setTimeout(() => setToast(""), m.length > 50 ? 5000 : 2000); }, []);
 
   const refresh = useCallback(async (full = false) => {
-    const last = t.messages[t.messages.length - 1]?.createdAt;
-    const r = await fetch(`/api/messages/t/${encodeURIComponent(name)}${!full && last ? `?after=${encodeURIComponent(last)}` : ""}`).then((x) => (x.ok ? x.json() : null)).catch(() => null);
+    const last = cursorOf(t.messages);
+    const r = await fetch(`${api}${!full && last ? `?after=${encodeURIComponent(last)}` : ""}`).then((x) => (x.ok ? x.json() : null)).catch(() => null);
     if (!r) return;
-    setT((cur) => {
-      if (full || !last) return r;
-      const seen = new Set(cur.messages.map((m) => m.id));
-      const add = (r.messages as Message[]).filter((m) => !seen.has(m.id));
-      return { ...r, messages: add.length ? [...cur.messages, ...add] : cur.messages };
-    });
-  }, [name, t.messages]);
+    setT((cur) => (full || !last ? r : { ...r, messages: merge(cur.messages, r.messages as Message[]) }));
+  }, [api, t.messages]);
+  const kit = useChatKit({ api, refresh, flash, to: { person: name }, nightUrl: `/plan/new?invite=${encodeURIComponent(name)}` });
 
   useEffect(() => {
     const id = setInterval(() => document.visibilityState === "visible" && refresh(), POLL_MS);
@@ -43,26 +40,6 @@ export default function Chat({ initial }: { initial: Thread }) {
     document.addEventListener("visibilitychange", onShow);
     return () => { clearInterval(id); document.removeEventListener("visibilitychange", onShow); };
   }, [refresh]);
-
-  const count = t.messages.length;
-  useEffect(() => { endRef.current?.scrollIntoView({ block: "end" }); }, [count]);
-
-  async function send(e?: React.FormEvent) {
-    e?.preventDefault();
-    const body = text.trim();
-    if (!body || sending) return;
-    setSending(true);
-    setErr("");
-    try {
-      const m = await call<Message>(`/api/messages/t/${encodeURIComponent(name)}`, { text: body });
-      setText("");
-      setT((cur) => ({ ...cur, messages: [...cur.messages, m], isRequest: false }));
-      if (t.awaitingReply || !t.conversationId) await refresh(true);
-    } catch (e) {
-      setErr((e as Error).message);
-    }
-    setSending(false);
-  }
 
   async function action(a: "accept" | "delete" | "block" | "unblock") {
     setMenu(false);
@@ -82,7 +59,8 @@ export default function Chat({ initial }: { initial: Thread }) {
     if (a === "report") return setReporting(m);
     try {
       await call(`/api/messages/m/${m.id}`, { action: "unsend" });
-      setT((cur) => ({ ...cur, messages: cur.messages.map((x) => (x.id === m.id ? { ...x, deleted: true, body: "", share: undefined } : x)) }));
+      setT((cur) => ({ ...cur, messages: cur.messages.map((x) => (x.id === m.id ? { ...x, deleted: true, body: "", share: undefined, files: undefined, poll: undefined, sticker: undefined, reactions: undefined, replyTo: undefined, edited: undefined, pinned: undefined } : x)) }));
+      await refresh();
     } catch (e) {
       flash((e as Error).message);
     }
@@ -102,7 +80,9 @@ export default function Chat({ initial }: { initial: Thread }) {
         <button className="icon-btn" onClick={() => setMenu(true)} aria-label="Chat options"><Icon name="dots" size={22} /></button>
       </header>
 
-      <div className="dm-body">
+      <PinnedBar pinned={t.pinned} onUnpin={(id) => kit.act({ action: "pin", on: false }, `/api/messages/m/${id}`)} />
+
+      <div className="dm-body" ref={body}>
         <div className="dm-intro center">
           <Avatar p={t.other} size={88} />
           <h2 style={{ margin: "10px 0 2px" }}>{t.other.name || name}</h2>
@@ -116,15 +96,8 @@ export default function Chat({ initial }: { initial: Thread }) {
           return (
             <div key={m.id}>
               {gap && <div className="dm-stamp">{dayLabel(m.createdAt)}</div>}
-              <div className={`dm-msg ${m.mine ? "mine" : "theirs"}`}>
-                {m.deleted ? (
-                  <span className="dm-bubble removed">Message removed</span>
-                ) : (
-                  <span className="dm-stack">
-                    {m.share && <Card s={m.share} />}
-                    {m.body && <span className="dm-bubble">{m.body}</span>}
-                  </span>
-                )}
+              <div id={`m-${m.id}`} className={`dm-msg ${m.mine ? "mine" : "theirs"}`}>
+                <MessageBody m={m} plans={t.plans} extras={t.extras} a={kit.actions} />
                 {!m.deleted && (
                   <button className="dm-more" onClick={() => setMsgMenu(m)} aria-label="Message options" title={timeAgo(m.createdAt)}><Icon name="dots" size={16} /></button>
                 )}
@@ -138,7 +111,6 @@ export default function Chat({ initial }: { initial: Thread }) {
             Request sent. {name} will see your messages in their requests{t.requestsLeft !== undefined ? `. You can send ${t.requestsLeft} more until they accept.` : "."}
           </p>
         )}
-        <div ref={endRef} />
       </div>
 
       {t.isRequest ? (
@@ -151,25 +123,15 @@ export default function Chat({ initial }: { initial: Thread }) {
           </div>
         </div>
       ) : t.canSend ? (
-        <form className="dm-compose" onSubmit={send}>
-          <textarea
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }}
-            placeholder="Message..."
-            rows={1}
-            maxLength={2000}
-            aria-label="Message"
-          />
-          {text.trim() && <button className="dm-send" disabled={sending}>Send</button>}
-        </form>
+        <Composer<Message> api={api} extras={t.extras} replying={kit.replying} editing={kit.editing} onQuiet={kit.quiet} onEdited={refresh} onPlan={(seed) => kit.setPlan({ seed })}
+          onSent={(m) => { setT((cur) => ({ ...cur, messages: merge(cur.messages, [m]), isRequest: false })); if (t.awaitingReply || !t.conversationId) refresh(true); }} />
       ) : (
         <div className="dm-request">
           <p className="small muted" style={{ margin: 0 }}>{t.cantReason}</p>
           {t.blockedByMe && <button className="btn sm" onClick={() => action("unblock")}>Unblock</button>}
         </div>
       )}
-      {err && <p className="error small" style={{ margin: "4px 12px" }}>{err}</p>}
+
 
       {menu && (
         <div className="modal-back" onClick={() => setMenu(false)}>
@@ -182,18 +144,13 @@ export default function Chat({ initial }: { initial: Thread }) {
         </div>
       )}
       {msgMenu && (
-        <div className="modal-back" onClick={() => setMsgMenu(null)}>
-          <div className="modal sheet-list" onClick={(e) => e.stopPropagation()}>
-            <div className="muted small center" style={{ padding: "4px 0 10px" }}>{dayLabel(msgMenu.createdAt)}</div>
-            {msgMenu.body && <button onClick={() => { navigator.clipboard?.writeText(msgMenu.body).catch(() => {}); setMsgMenu(null); flash("Copied"); }}>Copy</button>}
-            {msgMenu.mine ? <button className="bad" onClick={() => onMessage(msgMenu, "unsend")}>Unsend</button> : <button className="bad" onClick={() => onMessage(msgMenu, "report")}>Report</button>}
-            <button onClick={() => setMsgMenu(null)}>Cancel</button>
-          </div>
-        </div>
+        <MessageMenu m={msgMenu} name={t.other.name || name} extras={t.extras} canWrite={t.canSend && t.status === "active"} kit={kit} flash={flash} onClose={() => setMsgMenu(null)}
+          onUnsend={() => onMessage(msgMenu, "unsend")} onReport={() => onMessage(msgMenu, "report")} />
       )}
       {reporting && (
         <ReportMessage m={reporting} name={name} blocked={t.blockedByMe} onClose={() => setReporting(null)} onDone={flash} onBlock={() => action("block")} />
       )}
+      {kit.sheets}
       {toast && <div className="toast" role="status">{toast}</div>}
     </div>
   );
