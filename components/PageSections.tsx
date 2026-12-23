@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { call, uploadFile } from "@/lib/client";
 import { cityToday } from "@/lib/dates";
 import { KIND_INFO, SECTION_KINDS, dayLabel, parseSchedule, splitDates, timeRange, whenLabel, type PageItem, type PageSection, type SectionKind } from "@/lib/pageKinds";
-import FriendPicker from "./FriendPicker";
+import InviteSheet from "./invite/InviteSheet";
 import Icon from "./Icon";
 import SendTo from "./messages/SendTo";
 
@@ -45,28 +45,6 @@ function useBusy() {
 
 // ---------- inviting friends and sending to chats ----------
 
-/** Turn a game or event into a plan with friends. The day, time and place come from the schedule. */
-function InviteSheet({ item, owner, onClose, onSend }: { item: PageItem; owner: Owner; onClose: () => void; onSend: () => void }) {
-  const router = useRouter();
-  const [invite, setInvite] = useState<string[]>([]);
-  const [note, setNote] = useState("");
-  const { busy, err, run } = useBusy();
-  return (
-    <Modal title="Invite friends" onClose={onClose}>
-      <div className="pi-summary"><b>{owner.name}: {item.title}</b><span className="muted small">{[whenLabel(item), item.venue].filter(Boolean).join(" · ")}</span></div>
-      <FriendPicker value={invite} onChange={setInvite} />
-      <div><label htmlFor="inv-note">Note (optional)</label><input id="inv-note" placeholder="e.g. Meet at the front doors at 7" value={note} maxLength={400} onChange={(e) => setNote(e.target.value)} /></div>
-      {err && <p className="error" style={{ margin: 0 }}>{err}</p>}
-      <button className="btn primary block" disabled={busy} onClick={() => run(async () => {
-        const p = await call<{ id: string }>("/api/plans", { pageItemId: item.id, note, invite });
-        router.push(`/plan/${p.id}`);
-      })}>{busy ? "Making the plan..." : invite.length ? `Invite ${invite.length} ${invite.length === 1 ? "friend" : "friends"}` : "Make a plan and invite later"}</button>
-      <button className="btn block" onClick={onSend}>Just send it to a chat</button>
-      <p className="muted small" style={{ margin: 0 }}>A plan shows who&apos;s in, and gives you a link for anyone who isn&apos;t on Lively yet.</p>
-    </Modal>
-  );
-}
-
 /** The buttons under a single game, event, product or featured item. */
 export function ItemActions({ item, owner, guest, over, isMe, admin, linkLabel }: { item: PageItem; owner: Owner; guest: boolean; over: boolean; isMe: boolean; admin: boolean; linkLabel: string }) {
   const router = useRouter();
@@ -88,7 +66,7 @@ export function ItemActions({ item, owner, guest, over, isMe, admin, linkLabel }
       {!isMe && !guest && <button className="linkish small muted" style={{ alignSelf: "flex-start" }} onClick={() => setSheet("report")}>Report</button>}
       {admin && <SureButton label={item.status === "hidden" ? "Put it back" : "Take this down"} sure="Yes, do it" onYes={() => run(async () => { await call(`/api/page-items/${item.id}`, { hidden: item.status !== "hidden" }, "PATCH"); router.refresh(); })} />}
       {err && <p className="error">{err}</p>}
-      {sheet === "invite" && <InviteSheet item={item} owner={owner} onClose={() => setSheet(null)} onSend={() => setSheet("send")} />}
+      {sheet === "invite" && <InviteSheet title={`${owner.name}: ${item.title}`} source={{ pageItemId: item.id }} askWhen={false} onClose={() => setSheet(null)} />}
       {sheet === "send" && <SendTo share={{ kind: "event", id: item.id }} link={itemHref(owner, item.id)} onClose={() => setSheet(null)} onDone={flash} />}
       {sheet === "report" && (
         <Modal title="Report this" onClose={() => setSheet(null)}>
@@ -363,7 +341,7 @@ export default function SectionView({ section, owner, isMe, guest, uploads, firs
       {sheet === "paste" && <PasteForm section={section} onClose={close} onSaved={saved} />}
       {sheet === "send" && <SendTo share={{ kind: "schedule", id: section.id }} link={`/u/${owner.username}/s/${section.id}`} onClose={close} onDone={onMessage} />}
       {send && <SendTo share={{ kind: "event", id: send.id }} link={itemHref(owner, send.id)} onClose={() => setSend(null)} onDone={onMessage} />}
-      {invite && <InviteSheet item={invite} owner={owner} onClose={() => setInvite(null)} onSend={() => { setSend(invite); setInvite(null); }} />}
+      {invite && <InviteSheet title={`${owner.name}: ${invite.title}`} source={{ pageItemId: invite.id }} askWhen={false} onClose={() => setInvite(null)} />}
       {sheet === "calendar" && <CalendarSheet sectionId={section.id} onClose={close} />}
       {sheet === "manage" && (
         <Modal title="Section settings" onClose={close}>

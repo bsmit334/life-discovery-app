@@ -121,7 +121,7 @@ describe("what buzzes", () => {
     expect(await sendPush(a.id, "messages", { title: "x" })).toBe(1);
   });
 
-  it("messages: says who, never what; once until they look; never for requests", async () => {
+  it("messages: says who, never what; once until they look; a request only once", async () => {
     vi.useRealTimers(); // the database compares with its own clock
     const minutesPass = async (m: number) => {
       const d = await db();
@@ -131,9 +131,13 @@ describe("what buzzes", () => {
     const a = await person("Ann");
     const b = await person("Bo");
     await sendMessage(a.id, b.username, { text: "hello stranger" }); // Bo doesn't follow Ann: a request
-    expect(send).not.toHaveBeenCalled();
+    await sendMessage(a.id, b.username, { text: "anyone there?" });
+    // At night the first one waits in the app too, and the real clock decides which this is.
+    if (!isQuiet()) expect(sent()).toMatchObject([{ title: "Ann wants to send you a message", body: "" }]);
+    send.mockClear();
     await befriend(a, b);
     await minutesPass(5);
+    send.mockClear();
     await sendMessage(b.id, a.username, { text: "secret plans" });
     expect(sent()).toMatchObject([{ title: "Bo sent you a message", body: "", url: `/messages/${b.username}` }]);
     await minutesPass(5);
@@ -146,6 +150,25 @@ describe("what buzzes", () => {
     await minutesPass(1); // and leaves
     await sendMessage(b.id, a.username, { text: "later" });
     expect(send).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("friend requests", () => {
+  it("buzz with who it's from, wait at night, and stop at five a day from new people", async () => {
+    const me = await person("Mia");
+    const fans: P[] = [];
+    for (let i = 0; i < 7; i++) fans.push(await person(`Fan${i}`, false));
+    at("2026-12-23T06:00:00Z"); // 1 a.m.
+    expect((await setFollow(fans[0].id, me.username, true)).notice).toBe("Friend request sent to Mia");
+    expect(send).not.toHaveBeenCalled();
+    at("2026-12-23T17:00:00Z");
+    await (await db()).query("update notifications set created_at = now()"); // the limit counts on the database's clock
+    for (const f of fans.slice(1)) await setFollow(f.id, me.username, true);
+    expect(sent().map((m) => m.title)).toEqual([1, 2, 3, 4].map((i) => `Fan${i} sent you a friend request`));
+    expect((await listNotifications(me.id)).items).toHaveLength(7);
+    await subscribe(fans[0].id, fans[0].session, subscription());
+    expect((await setFollow(me.id, fans[0].username, true)).notice).toBe("You and Fan0 are friends now");
+    expect(sent().at(-1)!.title).toBe("You and Mia are friends now");
   });
 });
 

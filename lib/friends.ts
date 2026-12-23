@@ -218,22 +218,38 @@ export async function respondToPlan(userId: string, planId: string, status: Rsvp
 export async function inviteToPlan(userId: string, planId: string, usernames: string[]): Promise<GroupPlan> {
   return guard(async () => {
     const d = await db();
+    if (!(await memberStatus(d, planId, userId))) throw new AppError(404, "Plan not found.");
+    await addInvitees(userId, planId, await friendIds(d, userId, usernames), { invitedBy: userId });
+    return (await getPlan(planId, userId))!;
+  });
+}
+
+/**
+ * Put people on a plan as invited and tell them. The caller has checked that they may be invited. Skips anyone
+ * already on it, and anyone who has blocked, or been blocked by, someone who is. Returns the names it added.
+ */
+export async function addInvitees(userId: string, planId: string, ids: string[], opts: { invitedBy: string | null; push?: boolean }): Promise<string[]> {
+  if (!ids.length) return [];
+  return guard(async () => {
+    const d = await db();
     const res = await d.transaction(async (tx) => {
       const p = await planRow(tx, planId);
-      const mine = await memberStatus(tx, planId, userId);
-      if (!mine) throw new AppError(404, "Plan not found.");
-      const ids = await friendIds(tx, userId, usernames);
-      const added: string[] = [];
+      const added: { id: string; name: string }[] = [];
       for (const f of ids) {
-        const r = await tx.query("insert into plan_members (plan_id, user_id, status, invited_by, created_at, updated_at) values ($1,$2,'invited',$3,$4,$4) on conflict do nothing returning user_id", [planId, f, userId, now()]);
-        if (r.length) added.push(f);
+        const r = await tx.query(
+          `insert into plan_members (plan_id, user_id, status, invited_by, created_at, updated_at) select $1,$2,'invited',$3,$4,$4
+            where not exists (select 1 from plan_members m join user_blocks bk on (bk.blocker_id = m.user_id and bk.blocked_id = $2) or (bk.blocker_id = $2 and bk.blocked_id = m.user_id) where m.plan_id = $1)
+           on conflict do nothing returning user_id`,
+          [planId, f, opts.invitedBy, now()],
+        );
+        if (r.length) added.push({ id: f, name: await nameOf(tx, f) });
       }
       return { p, added, who: await nameOf(tx, userId) };
     });
     for (const f of res.added) {
-      await notify(f, { kind: "plan_invite", title: `${res.who} invited you: ${res.p.title}`, body: `Are you in for "${res.p.title}"${res.p.plan_date ? ` on ${niceDate(dateOnly(res.p.plan_date)!)}` : ""}?`, url: `/plan/${planId}`, dedupe: `invite:${planId}` });
+      await notify(f.id, { kind: "plan_invite", title: `${res.who} invited you: ${res.p.title}`, body: `Are you in for "${res.p.title}"${res.p.plan_date ? ` on ${niceDate(dateOnly(res.p.plan_date)!)}` : ""}?`, url: `/plan/${planId}`, dedupe: `invite:${planId}`, push: opts.push });
     }
-    return (await getPlan(planId, userId))!;
+    return res.added.map((f) => f.name);
   });
 }
 

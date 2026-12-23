@@ -5,6 +5,8 @@ import { call } from "@/lib/client";
 import type { FoundPerson, PeopleSuggestions, Relation } from "@/lib/people";
 import Avatar from "./Avatar";
 import Icon from "./Icon";
+import MoreInLively from "./search/MoreInLively";
+import { say } from "./live";
 
 const LABEL: Record<Relation, string> = { friends: "Friends", following: "Following", follows_you: "Follow back", none: "Follow" };
 const FLIP: Record<Relation, Relation> = { friends: "follows_you", following: "none", follows_you: "friends", none: "following" };
@@ -26,7 +28,8 @@ function Person({ p, relation, onChange }: { p: FoundPerson; relation: Relation;
     setError("");
     onChange(FLIP[relation]);
     try {
-      await call(`/api/users/${p.username}/follow`, { follow: !follows });
+      const r = await call<{ notice?: string }>(`/api/users/${p.username}/follow`, { follow: !follows });
+      if (r.notice) say(r.notice);
     } catch (e) {
       onChange(relation);
       setError((e as Error).message);
@@ -106,6 +109,7 @@ export default function FindFriends({ initialQ, initialFound, suggestions, child
           {mayKnow.length > 0 && <section><h2 className="section-title">People you may know</h2>{list(mayKnow)}</section>}
         </>
       )}
+      {term && !waiting && <MoreInLively q={term} skip="people" />}
       {(!term || (!waiting && found.people.length < 5)) && children}
       <p className="muted small center" style={{ margin: 0 }}>
         When you follow each other, you&apos;re friends. Friends can invite each other to plans and share boards. <Link href="/settings#sharing" className="linkish">Who can find you</Link>

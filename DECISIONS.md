@@ -513,6 +513,14 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 - **The quick way stays the default.** "Choose the stops myself" opens the list; until then it's still a night, a mood and who's coming.
 - **Names and notes can change after the night is locked in** ("booked for 8 under Sam"). Times and order can't until it's opened up again.
 
+## 55. One search for the whole app (Dec 22, 2026, Brenden's request)
+
+- Every main search box (top bar, Explore, and the menu under the Lively name on phones) searches everything: Lively's own pages and settings, people, places and ideas, events, skills, careers, side hustles and programs, posts, boards, guides and recipes, plus your own saves, boards, plans and chats. Matches show while you type.
+- `lib/searchAll.ts` does the searching, `lib/appPages.ts` lists the app's own pages with the words people use for them. **A new page or setting belongs in that list**; a test checks that every link opens.
+- A search never shows more than the page it links to. Private boards, plans and chats are only found by the people in them. Posts, boards and guides by someone you've blocked, someone who left search, or a new account a curator hasn't looked at stay out. Chat messages are not searched. What people type is never stored.
+- Boxes that search one section (Food, What's on, Skills, exercises, Find friends) still do only that, and offer matches from the rest of Lively when they come up short.
+- An exact name beats a name that starts with the words, which beats words in a description. There's no spelling correction yet.
+
 ## 46. Type your own, anywhere (Dec 23, 2026, Brenden's request)
 
 - **Every "where" takes any answer.** `components/PlaceField.tsx` suggests our places while someone types, keeps whatever they write, and always has an address and a unit box. It's on Life Board saves, events and watch parties. Pick-only lists got an own answer: kind of place, type of activity, school, sports bar or cinema, and first interests.
@@ -562,6 +570,36 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 - **Blocking someone takes each of you off the other's boards.** In a third person's album you both stay, but don't see each other's photos.
 - **New photos are announced once a day per person,** not once per photo.
 - **Room:** 300 photos a person and 600 MB in total, the same as before.
+
+## 52. Friend requests and messages you can't miss (Dec 23, 2026, Brenden's request)
+Before this, a message or follow only changed a number in the top bar the next time you moved to another page, and
+friend requests and first messages from new people never reached a phone.
+- **In the app:** a banner slides in within about 20 seconds, on any signed-in page, for messages and every kind
+  of notification. Three or more at once become one ("5 new notifications"). Comments and story answers show who, not their words. Tap it to open. `/api/live` gives the two unread numbers and what's new in one request (components/live.ts).
+  In Reels on a phone, which has no top bar, the number sits on the Home tab.
+- **On phones with alerts on:** friend requests and the first message of a message request now buzz too, under the
+  "Messages and friend requests" switch. This replaces "message requests never buzz" in #25. Limits: at most 5 a day from people you don't
+  know yet, none from 11 p.m. to 8 a.m. The words of a message stay out of phone alerts; a request's words stay out of the banner too.
+- **Following a person is the friend request.** They see "Sam sent you a friend request" with a Follow back button on Notifications.
+  Creators and businesses still don't get one per follower.
+- **For the sender:** "Friend request sent to Sam" (only when it really was), and "Sent" under your latest message until it's seen.
+
+## 53. Inviting friends in one go (Dec 23, 2026, Brenden's request)
+
+- **One button, one sheet.** "Invite friends" sits under Save at the top of every place and idea. The sheet asks when (or decide later) and who, and never leaves the page. Tapping it again adds people to the same plan. Events, business pages, the night planner, watch parties and the plan page use the same list (`components/invite/WhoPicker.tsx`).
+- **A whole group chat counts as one pick.** Everyone who has joined it goes on the plan and the plan is posted in the chat (`lib/planInvites.ts`). They needn't all be your friends, because you already share a chat. People only asked to join aren't added.
+- **Friends still means you follow each other.** Anyone else can be picked too, but gets the plan as a message under the usual message request rules, not a place on it.
+- **Blocks hold.** Two people who blocked each other never end up on the same plan through an invite, and nobody is told why.
+- **A home address still waits** for the host's yes when someone came in through a chat and isn't the host's friend.
+- **There's always a link.** "Text a link instead" works with no friends on Lively at all, and people answer with just a first name.
+
+## 54. Share inside Lively first (Dec 23, 2026, Brenden's request)
+
+- **Share opens "Send to"**: friends and group chats, and it arrives as a message with a card. "Copy link" and "Text or other apps" are underneath. Events, places, reels, profiles, creators' guides and your Life Board all work this way. Visitors who aren't signed in still get the phone's own share sheet.
+- **A card never opens more than its page does.** Your Life Board goes by its public link, so turning the link off closes the card too. An event photo that needs a credit stays on the event's page.
+- **Left as they were:** the poster invite and "Join me on Lively", which are for people who aren't here yet, and saving a picture (recap, first-time card, post kit).
+- **Events have two ways to go,** on your own or with friends or a group. The link for clubs and teams is now "Text a link instead" in the same list.
+- **Price says Free** when our own written description says so (`saysFree`). Imported events only say it when the source gives a price.
 
 ## 60. Saved places, usual spots and who's going (Dec 23, 2026, Brenden's request)
 - **Saved places (`/saved`) is the Life Board as a list of places,** with who's going soon on each. Nothing new is stored. `lib/saved.ts`.

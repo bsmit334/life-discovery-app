@@ -1,4 +1,5 @@
 "use client";
+import MoreInLively from "../search/MoreInLively";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import type { CityEventView } from "@/lib/cityEvents";
@@ -52,6 +53,7 @@ export default function WhatsOn({ events, photos = {}, today, cityName = "London
         {cats.map((c) => <button key={c} className={`chip ${cat === c ? "on" : ""}`} onClick={() => setCat(c)}>{CATEGORY_LABELS[c]}</button>)}
       </div>
       {shown.length === 0 && <p className="muted">Nothing matches yet. Try another filter, or post something yourself.</p>}
+      {shown.length === 0 && <MoreInLively q={q} skip="events" />}
       <ul className="ev-list">
         {shown.map((e) => {
           const m = e.startsOn < today ? "On now" : monthLabel(e.startsOn);
