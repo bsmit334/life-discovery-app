@@ -26,6 +26,7 @@ import SharedBoardView from "./board/SharedBoardView";
 import Img from "./Img";
 import DesignBar from "./profile/DesignBar";
 import DesignedPosts from "./profile/DesignedPosts";
+import BarTint from "./BarTint";
 import { coloursOf, fontOf, plainDesign, type ProfileDesign } from "@/lib/profileDesign";
 import { REPORT_KINDS } from "@/lib/reportKinds";
 
@@ -154,7 +155,7 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, follows
   return (
     <div className={`profile ${colours ? "pd-themed" : ""} ${font ? "pd-font" : ""}`}
       style={{ ...(colours && { "--pd-bg": colours.bg, "--pd-ink": colours.ink, "--pd-sub": colours.sub, "--pd-accent": colours.accent, "--pd-on-accent": colours.onAccent }), ...(font && { "--pd-font": font }) } as React.CSSProperties}>
-      {colours && <div className="pd-back" aria-hidden />}
+      {colours && <><BarTint bg={colours.bg} /><div className="pd-back" aria-hidden /></>}
       {watching && storyRing && <StoryViewer rings={[storyRing]} start={{ ring: 0, story: firstUnseen(storyRing) }} onClose={() => { setWatching(false); router.refresh(); }} />}
       {(banner || isMe) && (
         <div className={`pbanner ${banner ? "" : "empty"}`}>
