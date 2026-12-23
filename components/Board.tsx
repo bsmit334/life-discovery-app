@@ -741,7 +741,7 @@ export default function Board({
                 </div>
   );
   // An album shows its own year (Trip 2027, My 2026), not the one you're planning for.
-  const lookYear = collection && here.length > 0 ? (/\b20\d\d\b/.exec(secLabel(collection))?.[0] ?? cityToday().slice(0, 4)) : String(new Date().getMonth() >= 10 ? new Date().getFullYear() + 1 : new Date().getFullYear());
+  const lookYear = sharedAlbum && album.length ? photoDay(album[0]).slice(0, 4) : collection && here.length > 0 ? (/\b20\d\d\b/.exec(secLabel(collection))?.[0] ?? cityToday().slice(0, 4)) : String(new Date().getMonth() >= 10 ? new Date().getFullYear() + 1 : new Date().getFullYear());
   const badge = (i: Item) => (done(i.state) ? <Stamp date={triedAt(i)} small /> : i.planDate && daysUntil(i.planDate) >= 0 ? <span className="bt-date"><Icon name="calendar" size={12} /> {countdown(i.planDate)}</span> : null);
   const lookOf = (s: BoardStyle): BoardLookId | null => (Object.keys(BOARD_LOOKS) as BoardLookId[]).find((k) => BOARD_LOOKS[k].theme === s.theme && BOARD_LOOKS[k].layout === s.layout) ?? null;
   const didYouGo = scoped.filter((i) => i.planDate && !done(i.state) && !i.addedBy && daysUntil(i.planDate) < 0 && daysUntil(i.planDate) > -30).slice(0, 6);
