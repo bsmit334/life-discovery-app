@@ -3,6 +3,7 @@ import Nav from "@/components/Nav";
 import Notifications from "@/components/Notifications";
 import { AlertsTip } from "@/components/PhoneAlerts";
 import { requirePageUser } from "@/lib/session";
+import { followsAmong } from "@/lib/social";
 import { listNotifications, remindersFor } from "@/lib/notifications";
 
 export const dynamic = "force-dynamic";
@@ -23,8 +24,8 @@ export default async function Page() {
           <p className="notice">Notifications switch on after a quick database update. Nothing is lost in the meantime.</p>
         ) : (
           <>
-            <AlertsTip text="Want to hear about plans and messages without opening the app?" />
-            <Notifications initial={items} />
+            <AlertsTip text="Want to hear about messages, friend requests and plans without opening the app?" />
+            <Notifications initial={items} following={await followsAmong(u.id, items.filter((n) => n.kind === "new_follower" && n.url?.startsWith("/u/")).map((n) => n.url!.slice(3)))} />
           </>
         )}
       </div>

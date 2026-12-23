@@ -510,3 +510,15 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 - **Public forms say so.** Events, added places and a watch party "somewhere else" are seen by others, so they tell people not to put a home address there. "My place" on a watch party still goes to `plan_homes` only.
 - **What you post, you can fix.** Events, places, activities, skills and Journey entries can be edited and removed. Moving an event tells the people going.
 - **Undo instead of "are you sure?"** for taking a save off the board: the server puts the same save back, id and all.
+
+## 47. Friend requests and messages you can't miss (Dec 23, 2026, Brenden's request)
+Before this, a message or follow only changed a number in the top bar the next time you moved to another page, and
+friend requests and first messages from new people never reached a phone.
+- **In the app:** a banner slides in within about 20 seconds, on any signed-in page, for messages, friend requests, plan invites and
+  answers. Tap it to open. `/api/live` gives the two unread numbers and what's new in one request (components/live.ts).
+- **On phones with alerts on:** friend requests and the first message of a message request now buzz too, under the
+  "Messages and friend requests" switch. This replaces "message requests never buzz" in #25. Limits: at most 5 a day from people you don't
+  know yet, none from 11 p.m. to 8 a.m. The words of a message stay out of phone alerts; a request's words stay out of the banner too.
+- **Following a person is the friend request.** They see "Sam sent you a friend request" with a Follow back button on Notifications.
+  Creators and businesses still don't get one per follower.
+- **For the sender:** "Friend request sent to Sam" (only when it really was), and "Sent" under your latest message until it's seen.

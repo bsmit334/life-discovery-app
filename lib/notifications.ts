@@ -90,6 +90,7 @@ const PROMOTIONAL = new Set<NotifyKind>(["weekly_picks", "recap"]);
 /** The few kinds that also go to phones with alerts turned on (lib/push.ts). The rest wait in the app. */
 const PUSH_FOR: Partial<Record<NotifyKind, PushTopic>> = {
   plan_invite: "plans", plan_rsvp: "plans", plan_change: "plans", plan_reminder: "plans", schedule_change: "plans", friend_going: "plans",
+  new_follower: "messages",
   weekly_picks: "weekend",
 };
 
@@ -133,7 +134,7 @@ export async function notify(
     const topic = PUSH_FOR[n.kind];
     if (topic && n.push !== false) {
       const body = n.body && n.body !== n.title ? n.body : "";
-      await afterResponse(() => sendPush(userId, topic, { title: n.title, body, url: n.url, tag: n.dedupe }));
+      await afterResponse(() => sendPush(userId, topic, { title: n.title, body, url: n.url, tag: n.dedupe, quiet: true }));
     }
     // Weekend picks and recaps are the closest thing we send to marketing. They wait until a mailing
     // address is set, because Canada's anti-spam law wants one in every such email.

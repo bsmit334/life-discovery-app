@@ -6,6 +6,7 @@ import { call, timeAgo } from "@/lib/client";
 import type { PostView } from "@/lib/types";
 import Avatar from "./Avatar";
 import Icon from "./Icon";
+import { say } from "./live";
 import PostMedia from "./PostMedia";
 import PostMenu from "./PostMenu";
 import SendTo from "./messages/SendTo";
@@ -53,7 +54,8 @@ export default function PostCard({ initial, meId, isFollowing, guest, extra, chi
             <button className={`btn sm ${following ? "" : "primary"}`} onClick={async () => {
               if (guest) return join();
               setFollowing(!following);
-              await call(`/api/users/${p.author.username}/follow`, { follow: !following }).catch(() => setFollowing(following));
+              const r = await call<{ notice?: string }>(`/api/users/${p.author.username}/follow`, { follow: !following }).catch(() => setFollowing(following));
+              if (r?.notice) say(r.notice);
             }}>{following ? "Following" : "Follow"}</button>
           )}
           <button className="icon-btn" onClick={() => (guest ? join() : setMenu(true))} aria-label="More"><Icon name="dots" size={22} /></button>
