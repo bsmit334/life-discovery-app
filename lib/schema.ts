@@ -1402,4 +1402,28 @@ alter table swipe_seen enable row level security;
 alter table swipe_stacks enable row level security;
 alter table swipe_people enable row level security;
 alter table swipe_answers enable row level security;
+-- trips you can shape yourself (supabase/046)
+create table if not exists trips (
+  id text primary key,
+  user_id text not null references users(id) on delete cascade,
+  activity_id text references activities(id) on delete set null,
+  title text not null,
+  place text not null default '',
+  start_date date,
+  data jsonb not null,
+  version int not null default 1,
+  invite_code text not null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists trips_user_idx on trips(user_id);
+create table if not exists trip_members (
+  trip_id text not null references trips(id) on delete cascade,
+  user_id text not null references users(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (trip_id, user_id)
+);
+create index if not exists trip_members_user_idx on trip_members(user_id);
+alter table trips enable row level security;
+alter table trip_members enable row level security;
 `;

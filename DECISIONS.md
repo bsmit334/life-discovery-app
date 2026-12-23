@@ -791,3 +791,13 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - **Photos first, lists folded away.** Members' newest videos, then a wall of picks, then one photo per kind of skill. The long lists live one tap in (`/skills?area=music`), and gym moves are folded by group.
 - **The picks are ours and say so.** "Good ones to start with", not "Popular": nobody has used enough skills yet to know what's popular.
 - **A photo has to show that skill.** `lib/skillPhotos.ts` is hand-checked. A skill without a good match is listed by name; it never borrows a photo of something near it.
+
+## 87. Trips you shape yourself (Dec 23, 2026)
+
+- **"Plan it" on a trip opens a planner, `/trip/[id]`,** instead of only a date. It starts from our guide, taken apart into stops you can move, swap, change or remove, or it starts empty. Any place at all works, not just our trips.
+- **Extras stay out of the way.** Days first; Ideas, Lists and Budget are one tap away, and link, notes and address sit inside a stop.
+- **Nothing gets lost.** Taking off a day, swapping a stop or picking fewer days than our guide puts what's left in Ideas.
+- **Extra options are real places with their own page** (`lib/tripExtras.ts`, every link opened and read on Dec 23) or our own listings within 40 km. We never show their prices or hours.
+- **One change at a time.** The browser and the server run the same small steps (`lib/tripPlan.ts`), so friends can edit together without undoing each other.
+- **Private to the people on it.** A link shows only the name, place and dates until someone joins. Taking someone off or blocking them changes the link.
+- **Costs are what people type.** We add them up and compare with their own range, and never guess a price.
