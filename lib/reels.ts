@@ -9,6 +9,7 @@ import type { PostTopic } from "./postTopics";
 import { forTab, type ReelFilters, type ReelsTab } from "./reelFilters";
 import { activitiesByIds } from "./services";
 import { followingFeed, type FeedWhere } from "./sharing";
+import { teasersFor } from "./postMore";
 import { rankPosts, watchedPosts } from "./rankPosts";
 import { followingIds, followsAmong, getPost, reelsFeed } from "./social";
 import { videosForSkill, skillsOfPosts, type SkillTag } from "./skillVideos";
@@ -90,11 +91,13 @@ async function onMyBoard(userId: string, activityIds: string[], postIds: string[
 
 export async function postCards(viewerId: string, posts: PostView[]): Promise<ReelItem[]> {
   const ids = [...new Set(posts.flatMap((p) => (p.activityId && p.activityTitle ? [p.activityId] : [])))];
-  const [acts, mine, skills, follows] = await Promise.all([
+  const [acts, mine, skills, follows, more] = await Promise.all([
     activitiesByIds(ids), onMyBoard(viewerId, ids, posts.map((p) => p.id)), skillsOfPosts(posts.map((p) => p.id)),
     followsAmong(viewerId, [...new Set(posts.map((p) => p.author.username))]).then((names) => new Set(names)),
+    teasersFor(posts.map((p) => p.id)),
   ]);
-  return posts.map((post) => {
+  return posts.map((p) => {
+    const post = more[p.id] ? { ...p, more: more[p.id] } : p;
     const a = post.activityId ? acts.get(post.activityId) : undefined;
     return { kind: "post", key: post.id, post, idea: a && ideaOf(a), skills: (skills[post.id] ?? []).map(({ id, name }) => ({ id, name })), saved: mine.posts.has(post.id) || (!!a && mine.ideas.has(a.id)), following: follows.has(post.author.username) };
   });

@@ -866,7 +866,27 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - **What you type about someone stays with you.** Tastes are in the page address, not saved, and never go into the plan: the birthday person can open the plan too.
 - **A plan is an ordinary plan** with stops and votes (`planOccasion` uses `createPlan` and `addNight`), so invites, reminders and texting a link all work.
 
-## 96. Connect your calendar (Dec 23, 2026, Brenden's request)
+## 96. "See more" on reels and posts (Dec 23, 2026, Brenden's request)
+
+- **Notes, a recipe, and products or links, in a sheet you pull up** from the button on the side of a reel. It's also on the post's page and on Home. Everyone can add one, when posting or later; businesses can fill it from the products on their page.
+- **One table** (`post_more`, supabase/049) with the content as one piece. `lib/moreKinds.ts` has the rules, `lib/postMore.ts` saves and reads. Until the update runs, nothing about it shows.
+- **Links open exactly as pasted.** They don't go through `/go`, so Lively's referral IDs are never added to someone else's link. The site's address always shows beside it, and only https links are allowed.
+- **"I earn from these links" is shown to everyone.** It's separate from Paid partnership, because someone can earn from links without being paid for the post.
+- **Businesses see totals, never people:** how often it was opened and each link tapped, once per person a day.
+- **A recipe can be saved** to someone's own recipes, privately, with credit and a link back.
+- **Not here:** selling inside Lively, and checking other shops' prices or stock.
+
+## 97. Section cards as you scroll Home (Dec 23, 2026, Brenden's request)
+
+- **What.** "Explore new hobbies", "Try a new place to eat" and five more (`lib/homeSections.ts`). Each opens a section from the round buttons at the top, because people scroll past those without finding what's inside.
+- **In the feed, not a pop-up.** Nothing covers the page and there's nothing to close.
+- **One real example each,** picked by the same taste rules as everything else, with the reason. The photo and button open the section; the line below opens the example. "Explore new hobbies" opens the kind of hobby in the example, so the first tap already fits.
+- **Hobbies and food come first for everyone;** the rest follow by interest. Side hustles only show for people into work and money ideas.
+- **No example with a real photo, no card.** Places to eat need a photo from their own website, and chains are left out.
+- **Spacing:** three on the page, then every other batch as you scroll, taking turns with events. Big days (New Year's Eve, birthdays) have their own spot higher up.
+- **Fixed on the way:** `hasRealPhoto` called every mapped place photo-less, even with a photo from its own website, so local places hardly showed on Home, in swiping or in Reels. Its own photo now counts.
+
+## 98. Connect your calendar (Dec 23, 2026, Brenden's request)
 
 - **Connect once, and your calendar follows.** `/calendar` gives each person one private address that Apple, Google and Outlook keep reading (`supabase/050`). It needs no developer account, app review or sign-in with those companies, so it worked the day it was built.
 - **What it can't do.** The calendar app decides how often it looks, and Google can take a day. Google's phone apps can't add one, only a computer can, and the page says so. Instant changes, and seeing when someone is free, need Google's and Microsoft's own sign-in and review.

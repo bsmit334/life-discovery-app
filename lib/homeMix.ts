@@ -1,5 +1,6 @@
 // The order of videos and photos on Home. Pure, so it can be tested without a database.
 import type { VideoCard } from "./officialVideos";
+import type { SectionPick } from "./homeSections";
 import type { CardRec } from "./recommend";
 import type { ReelItem } from "./reels";
 
@@ -9,7 +10,7 @@ export type HomeMedia = ({ kind: "post"; key: string } & { item: HomePost }) | {
 /** An event in one of Home's sideways rows. */
 export interface HomeEvent { id: string; title: string; startsOn: string; endsOn?: string; venue: string; priceText?: string; photo: string }
 /** What loads as you keep scrolling (lib/homeMore.ts). `done`: that was the last of it. */
-export interface HomeMore { cards: CardRec[]; media: HomeMedia | null; events: HomeEvent[]; done: boolean }
+export interface HomeMore { cards: CardRec[]; media: HomeMedia | null; events: HomeEvent[]; section: SectionPick | null; done: boolean }
 
 /** Home opens with about this many videos and photos while members' posts are few. */
 export const MEDIA_SLOTS = 8;

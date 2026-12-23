@@ -1,0 +1,41 @@
+/* "See more" on reels and posts: the button, the sheet you pull up, and its form */
+.reel-rail .rail-more .more-dot { width: 40px; height: 40px; border-radius: 50%; background: #c5dc58; color: #164a3a; display: flex; align-items: center; justify-content: center; }
+.reel-more { align-self: flex-start; max-width: 100%; display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 6px 12px; border: 0; border-radius: 999px; background: rgba(0,0,0,.5); color: #fff; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; text-shadow: none; }
+.reel-more svg, .post-more svg { flex: none; }
+.post-more { display: flex; align-items: center; gap: 10px; width: 100%; margin: 10px 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--soft); color: var(--ink); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.post-more > span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.modal.more-sheet { display: flex; flex-direction: column; height: 66dvh; max-height: 92dvh; padding: 0; overflow: hidden; transition: height .22s ease, transform .22s ease; animation: more-up .24s ease-out; }
+.modal.more-sheet.tall { height: 92dvh; }
+@keyframes more-up { from { transform: translateY(60%); } }
+@media (prefers-reduced-motion: reduce) { .modal.more-sheet { animation: none; transition: none; } }
+.more-grab { flex: none; padding: 8px 16px 12px; border-bottom: 1px solid var(--line); touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+.more-bar { display: block; width: 40px; height: 5px; margin: 2px auto 10px; border-radius: 5px; background: #c9c9c4; }
+.more-head { display: flex; align-items: center; gap: 10px; }
+.more-head > div { flex: 1; min-width: 0; }
+.more-head h2 { margin: 0; font-size: 18px; overflow-wrap: anywhere; }
+.more-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px 18px calc(28px + var(--safe-bottom)); display: flex; flex-direction: column; gap: 16px; }
+.more-body > * { margin: 0; flex: none; }
+.more-body .paid-tag { align-self: flex-start; }
+.more-body h3 { margin: 0 0 4px; font-size: 17px; }
+.more-body h4 { margin: 14px 0 6px; font-size: 14px; }
+.more-body section > p { margin: 0 0 8px; }
+.more-body section > .btn { margin-top: 14px; }
+.more-notes { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; font-size: 15px; }
+.more-ing, .more-steps { margin: 0; padding-left: 22px; display: grid; gap: 6px; font-size: 15px; line-height: 1.45; overflow-wrap: anywhere; }
+.more-saved { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-top: 10px; font-size: 14px; }
+.more-items { list-style: none; margin: 8px 0 10px; padding: 0; display: grid; gap: 10px; }
+.more-items li { display: flex; align-items: center; gap: 12px; padding: 10px; border: 1px solid var(--line); border-radius: var(--radius); }
+.more-items img { width: 64px; height: 64px; flex: none; object-fit: cover; border-radius: 12px; }
+.more-item { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; font-size: 14px; overflow-wrap: anywhere; }
+.more-items .btn { flex: none; min-height: 40px; }
+.more-mine { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: var(--radius); background: var(--soft); font-size: 14px; }
+.hf-see { width: calc(100% - 32px); margin: 8px 16px 6px; }
+.more-mine .muted { display: block; }
+.more-form { display: grid; gap: 14px; }
+.more-form > *, .more-form .field { margin: 0; min-width: 0; }
+.more-form textarea { min-height: 60px; line-height: 1.45; }
+.more-part { position: relative; border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; display: grid; gap: 12px; }
+.more-part legend { font-size: 14px; font-weight: 700; padding: 0 6px; }
+.more-part .more-drop { justify-self: end; margin: -6px 0 -34px; z-index: 1; }
+.more-earns { display: flex; align-items: flex-start; gap: 10px; font-weight: 400; }
+.more-earns input { width: 20px; height: 20px; flex: none; margin: 1px 0 0; accent-color: var(--accent); }

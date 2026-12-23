@@ -7,12 +7,15 @@ import { cityToday } from "./dates";
 import { eventPhoto } from "./eventPhoto";
 import { memberPosts, officialVideos } from "./homeFeed";
 import type { HomeEvent, HomeMedia, HomeMore } from "./homeMix";
+import { sectionPicks } from "./homeSections";
 import { hasRealPhoto, toCard, type Recommendation } from "./recommend";
 import { allPublished, getFeed, getPreferences } from "./services";
 import { friendPicks } from "./sharing";
 import { rankEvents } from "./taste";
 import type { Activity } from "./types";
 
+/** Section cards on the page to begin with (app/home/page.tsx). The ones after it come here, taking turns with events. */
+export const FIRST_SECTIONS = 3;
 /** Cards in one go, and how many of them are places nearby rather than ideas. */
 const CARDS = 8, PLACES = 2, EVENTS = 8;
 const MAX_SEEN = 5000;
@@ -23,20 +26,24 @@ export const homeIdea = (a: Activity) => a.category !== "career" && hasRealPhoto
 
 /**
  * The next piece of Home: eight cards, one video or photo while there are any left, and every other time a row of
- * events. `seen` is everything already on the page, so nothing shows twice. Best matches first, then every other
+ * events or a section card. `seen` is everything already on the page, so nothing shows twice. Best matches first, then every other
  * place in the city with a photo, in a new order each day, the ones they haven't been shown lately first.
  */
 export async function homeMore(userId: string, city: CityId, o: { seen?: unknown; step?: unknown; /** When they last pulled down to refresh. */ since?: number }): Promise<HomeMore> {
   const seen = new Set((Array.isArray(o.seen) ? o.seen : []).slice(0, MAX_SEEN).filter((x): x is string => typeof x === "string"));
   const wantEvents = Number(o.step) % 2 === 1;
-  const [feed, all, off, media, events, shown] = await Promise.all([
+  const [feed, all, off, media, events, shown, prefs] = await Promise.all([
     getFeed(userId, city, o.since), allPublished(city), setAside(userId), nextMedia(userId, city, seen),
     wantEvents ? nextEvents(userId, city, seen) : [],
-    shownBefore(userId, o.since),
+    shownBefore(userId, o.since), getPreferences(userId),
   ]);
+  const seed = userId + cityToday();
+  const step = Math.max(0, Math.floor(Number(o.step)) || 0);
+  const sections = wantEvents ? [] : sectionPicks({ feed, all, prefs, skip: seen, off, shown, seed, month: Number(cityToday().slice(5, 7)) - 1 });
+  const section = sections.length ? sections[(FIRST_SECTIONS + step / 2) % sections.length] : null;
+  if (section) seen.add(section.example.activity.id);
   const inFeed = new Set(feed.map((r) => r.activity.id));
   const ideas = feed.filter((r) => !seen.has(r.activity.id) && homeIdea(r.activity));
-  const seed = userId + cityToday();
   const places = all
     .filter((a) => !seen.has(a.id) && !inFeed.has(a.id) && !off.has(a.id) && homeIdea(a) && !/^(tor_)?lg_/.test(a.id))
     .map((a) => ({ a, at: shown[a.id] ?? 0, h: hash(seed + a.id) })).sort((x, y) => x.at - y.at || x.h - y.h)
@@ -46,11 +53,11 @@ export async function homeMore(userId: string, city: CityId, o: { seen?: unknown
   // Spread the places among the ideas instead of leaving them at the end.
   const cards = [...picked];
   near.forEach((r, i) => cards.splice(Math.min(cards.length, 2 + i * 4), 0, r));
-  return { cards: cards.map(toCard), media, events, done: cards.length < CARDS };
+  return { cards: cards.map(toCard), media, events, section, done: cards.length < CARDS };
 }
 
 /** Said "not for me", or already on a board. (getFeed leaves these out by itself.) */
-async function setAside(userId: string): Promise<Set<string>> {
+export async function setAside(userId: string): Promise<Set<string>> {
   const rows = await (await db()).query("select activity_id from feedback where user_id = $1 and action = 'not_for_me' union select activity_id from board_items where user_id = $1 and activity_id is not null", [userId]);
   return new Set(rows.map((r) => r.activity_id as string));
 }

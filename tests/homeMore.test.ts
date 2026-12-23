@@ -6,7 +6,7 @@ import type { HomeMore } from "@/lib/homeMix";
 import type { CardRec } from "@/lib/recommend";
 import { recordFeedback, signup } from "@/lib/services";
 
-const ids = (m: HomeMore) => [...m.cards.map((c) => c.activity.id), ...m.events.map((e) => e.id), ...(m.media ? [m.media.key] : [])];
+const ids = (m: HomeMore) => [...m.cards.map((c) => c.activity.id), ...m.events.map((e) => e.id), ...(m.media ? [m.media.key] : []), ...(m.section ? [m.section.example.activity.id] : [])];
 
 describe("Home keeps going", () => {
   let me = "";
