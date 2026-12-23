@@ -3,6 +3,7 @@ import Nav from "@/components/Nav";
 import FriendsTabs from "@/components/FriendsTabs";
 import Avatar from "@/components/Avatar";
 import Img from "@/components/Img";
+import VideoStill from "@/components/VideoStill";
 import { requirePageUser } from "@/lib/session";
 import { followingFeed, type FeedItem } from "@/lib/sharing";
 import { slidesOf } from "@/lib/postMedia";
@@ -46,7 +47,7 @@ function Row({ it, mine }: { it: FeedItem; mine: Mine }) {
           </span>
         </div>
         <Link prefetch={false} href={`/p/${p.id}`} className="feed-thumb" aria-label="Open post">
-          {p.mediaKind === "video" ? <video src={`${p.mediaUrl}#t=${s.start ?? 0.1}`} muted playsInline preload="metadata" /> : <img src={p.mediaUrl.replace(/w=\d+/, "w=200")} alt="" loading="lazy" />}
+          {p.mediaKind === "video" ? <VideoStill s={s} /> : <img src={p.mediaUrl.replace(/w=\d+/, "w=200")} alt="" loading="lazy" />}
         </Link>
       </div>
     );

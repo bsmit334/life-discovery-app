@@ -12,7 +12,9 @@ import { CATEGORY_LABELS, type PostView } from "@/lib/types";
 import { unpackPins, type MapPin, type MapPinDetails } from "@/lib/mapPins";
 import { countPicks, filterPins, picksFromParams, picksToParams, NO_PICKS, type Picks } from "@/lib/mapFilters";
 import { smallPhoto } from "@/lib/photoSize";
+import { slidesOf } from "@/lib/postMedia";
 import Icon from "./Icon";
+import VideoStill from "./VideoStill";
 import MapFilters from "./MapFilters";
 import GoingButton from "./GoingButton";
 import type { GoingSummary, PlaceCrowd } from "@/lib/going";
@@ -319,7 +321,8 @@ export default function MapView({ city, places: given, posts, initialPlace, init
       const place = byId.get(placeId)!;
       list.slice(0, 6).forEach((post, i) => {
         const pt = postPoint(post, place, i, Math.min(list.length, 6));
-        const thumb = post.mediaKind === "video"
+        const still = slidesOf(post)[0].poster;
+        const thumb = still ? `<img src="${still}" alt="" /><b>▶︎</b>` : post.mediaKind === "video"
           ? `<video src="${post.mediaUrl}#t=0.1" muted playsinline preload="metadata"></video><b>▶︎</b>`
           : `<img src="${post.mediaUrl.replace(/w=\d+/, "w=120")}" alt="" />`;
         const icon = lib.divIcon({ className: "", html: `<div class="map-post">${thumb}</div>`, iconSize: [44, 44], iconAnchor: [22, 22] });
@@ -458,7 +461,7 @@ export default function MapView({ city, places: given, posts, initialPlace, init
               <div className="post-strip" style={{ margin: "6px 0 10px" }}>
                 {selPosts.map((p) => (
                   <Link prefetch={false} key={p.id} href={`/p/${p.id}`} className="tile">
-                    {p.mediaKind === "video" ? <video src={`${p.mediaUrl}#t=0.1`} muted playsInline preload="metadata" /> : <img src={p.mediaUrl.replace(/w=\d+/, "w=300")} alt="" />}
+                    {p.mediaKind === "video" ? <VideoStill s={slidesOf(p)[0]} /> : <img src={p.mediaUrl.replace(/w=\d+/, "w=300")} alt="" />}
                   </Link>
                 ))}
               </div>
