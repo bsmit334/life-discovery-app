@@ -13,6 +13,9 @@ const TAKEN_OVER = [
   "lsfrench.com", // gambling advert
   "lehc.ca", // blank new WordPress site
   "fastphoto.ca", // "coming soon" page
+  "makkahrestaurant.com", "kiza.ca", // gambling
+  "thenookcoffeehouse.com", // a café in Houston, Texas
+  "placeweb.site", "placestars.com", // closed page builders that now send people to spam
 ];
 
 /** Addresses that don't exist any more, or whose page is gone. */
@@ -29,6 +32,8 @@ const GONE = [
   "brusorchards.com", "fergusonproduce.com", "mundajiujitsu.ca", "bikramyogalondoncentre.com", "soulshineyogastudio.ca",
   "tulayogawellness.ca", "londonrowingclub.on.ca", "azoresculturalcentre.com", "forestofflowerswharncliffe.com",
   "canoewater.ca", "imperialhobbies.com", "mylosrestaurant.com", "plazasushilondon.com", "flowx.bigcartel.com", "mstartkd.com", "avfrc.com",
+  "jyugoyasushi.ca", "pizzanorth.ca", "andreatella.com", "foxandjohnspub.ca", "jrsweets.ca", "saborpacifico.ca",
+  "thegrandtrunkto.com", "paninipit.ca", "backdoorchicken.ca", "greenbeltgallery.com", "bukvastore.ca", "beadworksjo.com",
   "neotokyo.ca", // shows a database error
   "business.site", // Google closed every free business.site page
 ];
@@ -53,13 +58,25 @@ const MOVED: Record<string, string> = {
 
 const BAD_HOSTS = new Set([...TAKEN_OVER, ...GONE]);
 
+// What the background website check found (lib/lostSites.ts), on top of the hand-checked lists above.
+let found = { hosts: new Set<string>(), pages: new Set<string>() };
+const hostOf = (u: URL) => u.hostname.toLowerCase().replace(/^www\./, "");
+const pageOf = (u: URL) => `${hostOf(u)}${u.pathname}`.replace(/\/+$/, "").toLowerCase();
+const parse = (url: string): URL | null => { try { return new URL(/^https?:/i.test(url) ? url : `https://${url}`); } catch { return null; } };
+
+/** `gone`: sites whose address no longer exists. `taken`: pages now showing gambling or a "for sale" sign. */
+export function rememberLost(gone: string[], taken: string[]): void {
+  const urls = (list: string[]) => list.map(parse).filter((u): u is URL => !!u);
+  found = { hosts: new Set(urls(gone).map(hostOf)), pages: new Set(urls(taken).map(pageOf)) };
+}
+
 /** The link to show: the new address when a page moved, nothing when the site is gone or was taken over. */
 export function workingLink(url?: string): string | undefined {
   if (!url || url.startsWith("/")) return url;
-  let u: URL;
-  try { u = new URL(/^https?:/i.test(url) ? url : `https://${url}`); } catch { return undefined; }
-  const host = u.hostname.toLowerCase().replace(/^www\./, "");
-  if (!host.includes(".")) return undefined;
+  const u = parse(url);
+  if (!u) return undefined;
+  const host = hostOf(u), page = pageOf(u);
+  if (!host.includes(".") || found.hosts.has(host) || found.pages.has(page)) return undefined;
   for (let h = host; h.includes("."); h = h.slice(h.indexOf(".") + 1)) if (BAD_HOSTS.has(h)) return undefined;
-  return MOVED[`${host}${u.pathname}`.replace(/\/+$/, "").toLowerCase()] ?? url;
+  return MOVED[page] ?? url;
 }

@@ -1,3 +1,4 @@
+import { workingLink } from "@/lib/deadSites";
 import { everydayRank, isMainstreamEatery } from "@/lib/chains";
 import { currentCityId } from "@/lib/city";
 import { TORONTO_EATERIES } from "@/lib/toronto";
@@ -63,7 +64,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
   const tried = board.filter((b) => isEat(b.activityId) && b.state === "tried").map((b) => b.activityId!);
   const photos = await sitePhotoMap();
   after(() => warmSitePhotos());
-  const places: EatCard[] = list.filter((e) => !isMainstreamEatery(e)).map((e) => ({
+  const places: EatCard[] = list.filter((e) => !isMainstreamEatery(e)).map((e) => ({ ...e, website: workingLink(e.website) ?? "" })).map((e) => ({
     id: e.id, name: e.name, kind: e.kind, cuisine: e.cuisine, area: e.area, address: e.address, lat: e.lat, lng: e.lng,
     website: e.website, hours: e.hours, chain: e.chain, diet: e.diet, patio: e.patio,
     ...(e.website && photos.has(e.id) ? { sitePhoto: photos.get(e.id), siteLabel: siteLabel(e.website) } : {}),

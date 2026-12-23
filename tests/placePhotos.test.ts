@@ -11,7 +11,7 @@ import { buildShare } from "@/lib/messages";
 import { activitiesByIds, allPublished, saveToBoard } from "@/lib/services";
 import { previewBoard } from "@/lib/boards";
 import { boardForViewer } from "@/lib/sharing";
-import { forgetPhotoCache, isRealPlace, isTheirSite, pagePhotos, sitePhotoMap, withSitePhoto } from "@/lib/sitephoto";
+import { forgetPhotoCache, isGone, isRealPlace, isTakenOver, isTheirSite, pagePhotos, savePhoto, sitePhotoMap, withSitePhoto } from "@/lib/sitephoto";
 import { freshDB } from "./helpers";
 
 const DELILAHS = "eat_n10837028818";
@@ -44,6 +44,16 @@ describe("finding a photo on a place's own page", () => {
     expect(isTheirSite("<title>delilahs.com</title><p>Premium domain for sale. Delilahs</p>", "Delilah's")).toBe(false);
     expect(isTheirSite(`<title>Delilah's Gym</title><div slot="a"></div><div slot="b"></div><i slot="c"></i><p>Book class slots. Slots go fast, more slots soon.</p>`, "Delilah's")).toBe(true);
   });
+  it("knows a taken-over address from a site that's only being built", () => {
+    expect(isTakenOver("<title>Situs slot gacor</title>")).toBe(true);
+    expect(isTakenOver("<title>Delilah's, coming soon</title>")).toBe(false);
+  });
+  it("calls an address gone only when it doesn't exist, twice in a row", async () => {
+    const fails = (...codes: (string | null)[]) => async () => { const code = codes.shift(); if (code) throw Object.assign(new Error(), { code }); };
+    expect(await isGone("x.ca", fails("ENOTFOUND", "ENOTFOUND"), 1)).toBe(true);
+    expect(await isGone("x.ca", fails("ENOTFOUND", null), 1)).toBe(false);
+    expect(await isGone("x.ca", fails("EAI_AGAIN", "EAI_AGAIN"), 1)).toBe(false);
+  });
   it("tells a photo from a logo, a text card and a tiny picture", async () => {
     // Looks like a photo to the check: many shades everywhere.
     const px = Buffer.alloc(800 * 600 * 3);
@@ -51,7 +61,9 @@ describe("finding a photo on a place's own page", () => {
     const photo = await sharp(px, { raw: { width: 800, height: 600, channels: 3 } }).jpeg().toBuffer();
     const logo = await sharp(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600"><rect width="800" height="600" fill="#123a2d"/><circle cx="400" cy="300" r="150" fill="#fff"/></svg>')).jpeg().toBuffer();
     const clear = await sharp({ create: { width: 800, height: 600, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).png().toBuffer();
+    const evening = await sharp(px.map((v) => v * 0.3), { raw: { width: 800, height: 600, channels: 3 } }).jpeg().toBuffer();
     const place = { photo: true, minWidth: 400 };
+    expect(await checkPicture(evening, place)).toBe(true); // Delilah's at dusk
     expect(await checkPicture(photo, place)).toBe(true);
     expect(await checkPicture(logo, place)).toBe(false);
     expect(await checkPicture(logo, { photo: false, minWidth: 400 })).toBe(true); // an event's poster may be flat
@@ -91,6 +103,31 @@ describe("no stock photo stands in for a real place", () => {
     await put("2026-12-23T02:00:00Z", "ok"); expect(await shown()).toBe(false);
     await put("2026-12-21T02:00:00Z", "ok"); expect(await shown()).toBe(true); // looked at by eye
     await put("2026-12-23T02:00:00Z", "photo"); expect(await shown()).toBe(true);
+  });
+  it("keeps a photo when the website doesn't answer, and drops it when the site no longer has one", async () => {
+    const d = await db();
+    const row = async () => (await d.query("select status, image, fetched_at < now() - interval '20 days' as soon from site_photos where activity_id = $1", [DELILAHS]))[0];
+    const check = (image: string | null, answered: boolean) => d.transaction((tx) => savePhoto(tx, DELILAHS, { image, answered }));
+    await check("https://delilahslondon.com/outside.jpg", true);
+    await check(null, false);
+    expect(await row()).toMatchObject({ status: "photo", image: "https://delilahslondon.com/outside.jpg", soon: true });
+    await check(null, true);
+    expect(await row()).toMatchObject({ status: "nothing", image: null, soon: false });
+    await d.transaction((tx) => savePhoto(tx, DELILAHS, { image: null, answered: true, taken: true }));
+    expect(await row()).toMatchObject({ status: "taken", image: null });
+    await d.transaction((tx) => savePhoto(tx, DELILAHS, { image: null, answered: true, gone: true }));
+    expect(await row()).toMatchObject({ status: "gone", image: null });
+    await check("https://delilahslondon.com/outside.jpg", true);
+  });
+  it("doesn't show one advert as the photo of several places", async () => {
+    const d = await db();
+    const [other] = await d.query("select id from activities where id like 'eat_%' and id <> $1 limit 1", [DELILAHS]);
+    await d.transaction((tx) => savePhoto(tx, other.id as string, { image: "https://delilahslondon.com/outside.jpg", answered: true }));
+    forgetPhotoCache();
+    expect((await sitePhotoMap()).has(DELILAHS)).toBe(false);
+    await d.query("delete from site_photos where activity_id = $1", [other.id]);
+    forgetPhotoCache();
+    expect((await sitePhotoMap()).has(DELILAHS)).toBe(true);
   });
   it("puts the verified owner's own photo first, and nobody else's", async () => {
     const d = await db();

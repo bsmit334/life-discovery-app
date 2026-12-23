@@ -9,8 +9,9 @@ const READABLE = 4.5;
 const themes = Object.entries(BOARD_THEMES);
 
 // Every rule in every stylesheet, as { selector, body }. Comments and @media wrappers are dropped.
-const rules = readdirSync("app").filter((f) => f.endsWith(".css")).flatMap((file) => {
-  const css = readFileSync(`app/${file}`, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+const sheets = ["app", "components"].flatMap((dir) => (readdirSync(dir, { recursive: true }) as string[]).filter((f) => f.endsWith(".css")).map((f) => `${dir}/${f}`));
+const rules = sheets.flatMap((file) => {
+  const css = readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
   return [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ file, selector: m[1].trim(), body: m[2] }));
 });
 const last = (body: string, name: string) => [...body.matchAll(new RegExp(`(?:^|[;\\s])${name}:\\s*([^;]+)`, "g"))].pop()?.[1].trim();
@@ -29,6 +30,15 @@ describe("words stay readable", () => {
     expect(contrast(c.ink, c.bg)).toBeGreaterThanOrEqual(READABLE);
     expect(contrast(c.sub, c.bg)).toBeGreaterThanOrEqual(READABLE);
     expect(contrast(c.onAccent, c.accent)).toBeGreaterThanOrEqual(READABLE);
+    for (const words of [c.ink, c.sub]) expect(contrast(words, c.soft)).toBeGreaterThanOrEqual(READABLE);
+  });
+
+  it("any background colour someone picks for a profile gets words and buttons that show", () => {
+    for (let r = 0; r < 256; r += 51) for (let g = 0; g < 256; g += 51) for (let b = 0; b < 256; b += 51) {
+      const bg = `#${[r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+      const c = coloursOf({ bg })!;
+      for (const words of [c.ink, c.sub]) for (const on of [c.bg, c.soft]) expect(contrast(words, on), `${words} on ${on}`).toBeGreaterThanOrEqual(READABLE);
+    }
   });
 
   it("any background colour someone picks for a board gets words that show", () => {
