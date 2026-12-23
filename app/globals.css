@@ -439,6 +439,10 @@ th, td { text-align: left; padding: 10px 6px; border-bottom: 1px solid var(--lin
 .ce-next:disabled { opacity: .4; cursor: default; }
 .ce-drop { min-height: min(560px, 62vh); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 32px 20px; text-align: center; color: var(--ink); }
 .ce-drop.over { background: var(--soft); }
+.ce-wait { display: flex; flex-direction: column; align-items: center; gap: 12px; max-width: 340px; }
+.ce-wait p { margin: 0; }
+.ce-spin { width: 32px; height: 32px; border-radius: 50%; border: 3px solid var(--soft); border-top-color: var(--accent); animation: ce-spin .8s linear infinite; }
+@keyframes ce-spin { to { transform: rotate(360deg); } }
 .ce-drop-title { font-size: 20px; margin: 0; }
 .ce-modes { display: flex; justify-content: center; gap: 4px; border-top: 1px solid var(--line); padding: 10px; }
 .ce-modes button { border: 0; background: none; font-weight: 600; font-size: 14px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding: 8px 18px; border-radius: 999px; cursor: pointer; }
