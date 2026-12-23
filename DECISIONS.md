@@ -601,3 +601,14 @@ friend requests and first messages from new people never reached a phone.
 - **YouTube's player rules:** nothing over the player (so the install tip no longer floats on Home), one playing at a time, only while it's on screen, and it's told which site it's on.
 - **It ends.** About 8 videos and 12 ideas plus a few shelves, then "That's it for today". The old Home ran to 180 ideas; those are in Explore.
 - **Light on phones:** one still loads first. The player starts only after a video has been on screen for a moment, without sound, and never by itself with Reduce Motion or Data Saver on.
+
+## 53. Swiping through things to do (Dec 23, 2026, Brenden's request)
+- **Right saves, left skips, up and down reads more.** Buttons, a mouse and the arrow keys do the same, and the last swipe can be taken back.
+- **Ten cards a day, then it ends** with one thing to do this week. No streaks and no endless pile.
+- **A skip counts a little** when we pick what to show, much less than a save. Taking it back undoes that too.
+- **A right swipe saves to the Life Board at once.** "Choose boards" is on the message, in the card's details and in the list at the end, so swiping stays quick.
+- **It's the first big card on Home** and opens full screen. Reels keeps its up and down scroll.
+- **With friends, only matches show.** Nobody sees what someone else skipped, and the page never says who hasn't said yes. Friends can join from a link with just a first name.
+- **A match becomes a plan** with the people who said yes. The first person to pick a night makes it; everyone else gets the link.
+- **Certificates, careers, promotions and paid spots are never cards,** and neither is anything without a real photo or out of season.
+- **Database: `supabase/043_swipe.sql`.** Until it runs, swiping alone works and the device remembers today's cards; swiping with friends stays hidden.

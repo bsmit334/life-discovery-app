@@ -121,7 +121,7 @@ async function planView(tx: Tx, p: Record<string, any>, viewerId: string): Promi
 
 export async function createPlan(
   userId: string,
-  input: { activityId?: string; title?: string; planDate?: string; timeText?: string; note?: string; invite?: string[]; fromBoardId?: string; pageItemId?: string },
+  input: { activityId?: string; title?: string; planDate?: string; timeText?: string; note?: string; invite?: string[]; fromBoardId?: string; pageItemId?: string; /** People who swiped a stack together already agreed to plan with each other. */ fromStackId?: string },
 ): Promise<GroupPlan> {
   return guard(() => (async () => {
     const d = await db();
@@ -152,6 +152,11 @@ export async function createPlan(
         const ms = await tx.query("select user_id from shared_board_members where board_id = $1", [input.fromBoardId]);
         if (!ms.some((m) => m.user_id === userId)) throw new AppError(404, "Board not found.");
         boardMembers = new Set(ms.map((m) => m.user_id));
+      }
+      if (input.fromStackId) {
+        const ms = await tx.query("select user_id from swipe_people where stack_id = $1 and user_id is not null", [input.fromStackId]);
+        if (!ms.some((m) => m.user_id === userId)) throw new AppError(404, "That stack isn't available.");
+        for (const m of ms) boardMembers.add(m.user_id);
       }
       const invitees = await friendIds(tx, userId, input.invite, boardMembers);
       const id = newId("gpl");

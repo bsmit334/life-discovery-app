@@ -101,18 +101,19 @@ export function learnFromFeedback(prefs: Preferences, activity: Activity, action
 }
 
 /** Lighter, implicit signals from what people do (not just what they tap). */
-export type Signal = "view" | "save" | "plan" | "outbound";
+export type Signal = "view" | "save" | "plan" | "outbound" | "skip";
 const SIGNAL_WEIGHTS: Record<Signal, { cat: number; tag: number }> = {
   view: { cat: 0.1, tag: 0.05 }, // opened the details
   save: { cat: 0.3, tag: 0.2 }, // saved to Curious
   plan: { cat: 0.6, tag: 0.4 }, // moved to Planning
   outbound: { cat: 0.3, tag: 0.2 }, // tapped the website, booking or directions link
+  skip: { cat: -0.1, tag: -0.08 }, // swiped past it (/swipe): far milder than "Not for me"
 };
 
-export function learnFromSignal(prefs: Preferences, activity: Activity, signal: Signal) {
-  const w = SIGNAL_WEIGHTS[signal];
-  bump(prefs, `cat:${activity.category}`, w.cat);
-  for (const t of activity.tags) bump(prefs, `tag:${t}`, w.tag);
+export function learnFromSignal(prefs: Preferences, activity: Activity, signal: Signal, undo = false) {
+  const w = SIGNAL_WEIGHTS[signal], way = undo ? -1 : 1;
+  bump(prefs, `cat:${activity.category}`, w.cat * way);
+  for (const t of activity.tags) bump(prefs, `tag:${t}`, w.tag * way);
 }
 
 /** Reflections after trying something are the strongest signal we have. */

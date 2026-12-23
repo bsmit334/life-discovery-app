@@ -204,13 +204,13 @@ export async function getFeed(userId: string, city: CityId = DEFAULT_CITY) {
   return buildFeed({ activities: feedPool(activities, userId + day), prefs, feedback, board, ...history, seed: userId + day, nowMs });
 }
 
-/** Teach the recommender from an implicit signal (opened, saved, planned, tapped a link). */
-async function learnSignal(userId: string, activityId: string, signal: Signal) {
+/** Teach the recommender from an implicit signal (opened, saved, planned, tapped a link, swiped past). `undo` takes one back. */
+export async function learnSignal(userId: string, activityId: string, signal: Signal, undo = false) {
   await (await db()).transaction(async (tx) => {
     const [row] = await tx.query("select * from activities where id = $1", [activityId]);
     if (!row) return;
     const p = await prefsFor(tx, userId);
-    learnFromSignal(p, toActivity(row), signal);
+    learnFromSignal(p, toActivity(row), signal, undo);
     await savePrefsRow(tx, p);
   });
 }
@@ -615,6 +615,7 @@ export async function exportMyData(userId: string) {
     ...(await (await import("./messages")).exportMessages(userId)),
     ...(await (await import("./pages")).exportPages(userId)),
     ...(await (await import("./groupChats")).exportGroups(userId)),
+    swiping: await (await import("./swipe")).exportSwipes(userId),
     phoneAlerts: await (await import("./push")).exportPush(userId),
     goingOut: await (await import("./going")).exportGoing(userId),
     social: await (await import("./interact")).exportInteractions(userId),

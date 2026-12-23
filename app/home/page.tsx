@@ -8,6 +8,7 @@ import Img from "@/components/Img";
 import PinGrid from "@/components/PinGrid";
 import PlanButton from "@/components/PlanButton";
 import HomeFeed from "@/components/home/HomeFeed";
+import SwipeHome from "@/components/swipe/SwipeHome";
 import StoryRow, { SectionCircles } from "@/components/StoryRow";
 import { requirePageUser } from "@/lib/session";
 import { trustStatus } from "@/lib/trust";
@@ -161,6 +162,7 @@ export default async function Home() {
         meId={u.id}
         media={media}
         blocks={blocks}
+        swipe={<SwipeHome userId={u.id} city={city} feed={feed} />}
         lead={weekly && (
           <Link prefetch={false} href={`/activity/${weekly.activity.id}`} className="hf-lead"><Img media={weekly.activity.media} large alt="" /><b>{weekly.activity.title}</b></Link>
         )}
