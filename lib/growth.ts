@@ -10,6 +10,8 @@
 //    device or location. Link-preview robots (iMessage, WhatsApp, Instagram) are not counted.
 import crypto from "node:crypto";
 import { db, newId, now, type Row, type Tx } from "./db";
+import { getBoardStyle } from "./boardStyle";
+import { isOff } from "./boardTheme";
 import { AppError, missingTable, notSwitchedOn } from "./errors";
 import { COMMUNITIES, communityBySlug, INVITE_CODE_RE, isCommunity } from "./communities";
 import { BOARD_STATE_LABELS, type BoardState, type Media } from "./types";
@@ -246,7 +248,8 @@ export async function getSharedPage(token: string): Promise<PublicBoard | Public
   if (!u) return null;
   const owner = { id: u.id, name: u.name, username: u.username ?? "", avatarUrl: u.avatar_url ?? undefined, inviteCode: u.invite_code ?? (await ensureInviteCode(u.id)) };
   if (link.kind === "board") {
-    const items = await listBoard(link.userId);
+    const { off } = (await getBoardStyle(link.userId)).style;
+    const items = (await listBoard(link.userId)).filter((b) => !isOff(off, b.id));
     const tiles: PublicTile[] = [];
     for (const b of items.slice(0, 60)) {
       if (tiles.length >= 24) break;

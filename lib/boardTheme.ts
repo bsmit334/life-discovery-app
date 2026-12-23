@@ -204,6 +204,9 @@ export interface BoardStyle {
   off: string[];
 }
 
+/** Taken off the board, or off the section it sits in ("section.id"). Others never see these. */
+export const isOff = (off: string[], id: string) => off.some((x) => x === id || x.endsWith(`.${id}`));
+
 export const DEFAULT_STYLE: BoardStyle = { title: "", tagline: "", theme: "lively", layout: "collage", coverId: null, order: [], sizes: {}, photos: {}, font: "clean", bgColor: null, bgPhoto: null, inkColor: null, accentColor: null, paperColor: null, free: {}, sections: [], cards: [], shapes: {}, overlap: 1, showAll: false, flat: [], off: [] };
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/;

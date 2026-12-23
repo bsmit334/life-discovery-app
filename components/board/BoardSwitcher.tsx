@@ -1,6 +1,6 @@
 "use client";
 // Your boards: the personal one (every save) and any others you've made, each private, for friends or public.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Icon from "../Icon";
@@ -10,14 +10,24 @@ import { BOARD_THEMES, type BoardThemeId } from "@/lib/boardTheme";
 import { themeVars } from "./vars";
 import { readRecord } from "@/lib/records";
 import { cityToday } from "@/lib/dates";
+import { askWhoSees, visIcon, visName, type Vis } from "./WhoSees";
 
-type Vis = "private" | "friends" | "public";
 const NEW_BOARD = "lively:new-board";
 const IDEAS = ["2027 vision board", "Summer plans", "Glow up"];
 const LIFTS = ["Bench press", "Squat", "Deadlift"].map((name) => ({ name, now: "" }));
 
-export default function BoardSwitcher({ boards, current }: { boards: { id: string; name: string; visibility: Vis; ownerName?: string | null; editors?: number }[]; current: string | null }) {
+export default function BoardSwitcher({ boards, current, main }: { boards: { id: string; name: string; visibility: Vis; ownerName?: string | null; editors?: number }[]; current: string | null; /** Who sees your main Life Board. */ main: Vis }) {
   const router = useRouter();
+  const row = useRef<HTMLElement>(null);
+  // With many boards, the one you're on may sit past the edge.
+  useEffect(() => {
+    const el = row.current, on = el?.querySelector<HTMLElement>(".on");
+    if (!el || !on || on.offsetLeft + on.offsetWidth <= el.clientWidth) return;
+    // It lands just after the "who can see it" button, which stays put.
+    el.scrollLeft = on.offsetLeft - (el.querySelector<HTMLElement>(".who-chip")?.offsetWidth ?? 0) - 22;
+  }, [current, boards.length]);
+  const here = boards.find((b) => b.id === current);
+  const seen = here ? here.visibility : main;
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [vis, setVis] = useState<Vis>("private");
@@ -61,11 +71,16 @@ export default function BoardSwitcher({ boards, current }: { boards: { id: strin
   }
   return (
     <>
-      <nav className="bswitch" aria-label="Your boards">
-        <Link href="/board" className={`bswitch-chip ${!current ? "on" : ""}`} aria-current={!current ? "page" : undefined}><Icon name="lock" size={12} /> Personal</Link>
+      <nav ref={row} className="bswitch" aria-label="Your boards">
+        {!here?.ownerName && (
+          <button className="bswitch-chip who-chip" onClick={askWhoSees} aria-label={`Who can see this board: ${visName(seen, here?.editors)}. Change`}>
+            <Icon name={visIcon(seen, here?.editors)} size={14} /> {visName(seen, here?.editors)} <Icon name="right" size={12} />
+          </button>
+        )}
+        <Link href="/board" className={`bswitch-chip ${!current ? "on" : ""}`} aria-current={!current ? "page" : undefined}><Icon name={visIcon(main)} size={12} /> Life Board</Link>
         {boards.map((b) => (
           <Link key={b.id} href={`/board?b=${b.id}`} className={`bswitch-chip ${current === b.id ? "on" : ""}`} aria-current={current === b.id ? "page" : undefined}>
-            <Icon name={b.ownerName || b.editors ? "people" : b.visibility === "private" ? "lock" : "people"} size={12} /> {b.ownerName ? `${b.ownerName.split(" ")[0]}'s ${b.name}` : b.name}
+            <Icon name={b.ownerName ? "people" : visIcon(b.visibility, b.editors)} size={12} /> {b.ownerName ? `${b.ownerName.split(" ")[0]}'s ${b.name}` : b.name}
             {(b.ownerName || (b.editors ?? 0) > 0) && <span className="bswitch-together">Together</span>}
           </Link>
         ))}

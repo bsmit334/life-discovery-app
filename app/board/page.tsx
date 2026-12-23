@@ -22,7 +22,7 @@ import BoardSwitcher, { ShareBoardPromo } from "@/components/board/BoardSwitcher
 
 export const dynamic = "force-dynamic";
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ s?: string; tab?: string; welcome?: string; b?: string; invite?: string; design?: string }> }) {
+export default async function Page({ searchParams }: { searchParams: Promise<{ s?: string; tab?: string; welcome?: string; b?: string; invite?: string; design?: string; who?: string }> }) {
   const sp = await searchParams;
   const u = await requirePageUser();
   const items = await Promise.all(
@@ -67,7 +67,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
   return (
     <main className="page board-page">
       <Nav admin={u.role === "admin"} name={u.name} />
-      {other.available && <BoardSwitcher boards={other.boards.map((b) => ({ id: b.id, name: b.name, visibility: b.visibility, ownerName: b.role === "editor" ? b.owner.name : null, editors: b.editors.length }))} current={current?.id ?? null} />}
+      {other.available && <BoardSwitcher boards={other.boards.map((b) => ({ id: b.id, name: b.name, visibility: b.visibility, ownerName: b.role === "editor" ? b.owner.name : null, editors: b.editors.length }))} current={current?.id ?? null} main={vis.visibility} />}
       <Board
         key={current?.id ?? "personal"}
         boards={other.boards.map((b) => ({ id: b.id, name: b.name, visibility: b.visibility, itemIds: b.itemIds, role: b.role, owner: b.owner, editors: b.editors }))}
@@ -78,11 +78,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
         albumOn={album.available}
         askInvite={sp.invite === "1" && current?.role === "owner"}
         askDesign={sp.design === "1" && !!current}
+        askWho={sp.who === "1"}
         initialSection={section}
         me={u.id}
         current={current?.id ?? null}
         boardsOn={other.available}
         personalVisibility={vis.visibility}
+        username={u.username}
         initial={items}
         name={u.name}
         style={current ? current.style : style.style}
@@ -93,7 +95,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
         initialTab={(current || section) && tab !== "plan" ? "board" : tab}
         journey={<Journey embedded reflections={journeyRows} photos={journey.photos} photosOn={journey.available && storageMode() !== "off"} />}
         starter={starter.length ? <BoardStarter recs={starter} have={items.length} welcome={sp.welcome === "1"} /> : undefined}
-        share={<div className="board-share"><ShareLinkPanel kind="board" token={shareLink?.token} title={`${u.name}'s Life Board`} />{other.available && other.boards.length === 0 && <ShareBoardPromo />}</div>}
+        share={<div className="board-share"><ShareLinkPanel key={shareLink?.token ?? "off"} kind="board" token={shareLink?.token} title={`${u.name}'s Life Board`} />{other.available && other.boards.length === 0 && <ShareBoardPromo />}</div>}
         design={<LifeDesign initial={goals.goals} available={goals.available} areas={LIFE_AREAS.map((a) => ({ ...a }))} />}
       />
     </main>

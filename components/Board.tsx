@@ -25,6 +25,8 @@ import { albums, comparesPhotos, photoDay, photoSrc, thenAndNow, type AlbumPhoto
 import { pieceTitle } from "./board/PlanFace";
 import { isVideo, PIECE_KINDS, type Piece as PlanPiece, type PieceKind } from "@/lib/boardPieces";
 import PlanIt, { niceDay } from "./board/PlanIt";
+import { isOff as takenOffBoard } from "@/lib/boardTheme";
+import WhoSees, { useWhoSees, visIcon, visName } from "./board/WhoSees";
 import { boardVars, themeVars } from "./board/vars";
 import { TileMedia, photoOf, themeLabel, openHref, fmtDate, countdown, daysUntil, tilt, type Item, sheetSize, spokenTitle } from "./board/media";
 import type { JourneyPhoto } from "@/lib/journey";
@@ -66,7 +68,7 @@ function Stamp({ date, small }: { date: string; small?: boolean }) {
 
 export default function Board({
   initial, name, style: savedStyle, styleSaved, reflections: initialReflections, journeyPhotos = {}, uploads, design, journey, starter, share, initialTab = "board",
-  boards: initialBoards = [], current = null, boardsOn = false, personalVisibility = "private", others: initialOthers = [], me = "", pieces: initialPieces = [], piecesOn = false, album: initialAlbum = [], albumOn = false, initialSection = null, askInvite = false, askDesign = false,
+  boards: initialBoards = [], current = null, boardsOn = false, personalVisibility = "private", username = "", others: initialOthers = [], me = "", pieces: initialPieces = [], piecesOn = false, album: initialAlbum = [], albumOn = false, initialSection = null, askInvite = false, askDesign = false, askWho = false,
 }: {
   /** Plan pieces (flow charts, bookings, links...) you can see on this board. Off until their table exists. */
   pieces?: PlanPiece[];
@@ -76,6 +78,8 @@ export default function Board({
   albumOn?: boolean;
   /** A new couple or friends board opens on inviting the others. */
   askInvite?: boolean;
+  /** Opens on who can see it (from your profile). */
+  askWho?: boolean;
   /** Opens ready to arrange: a board you're starting from scratch. */
   askDesign?: boolean;
   /** The section to open first (from a link like /board?s=travel). */
@@ -89,6 +93,8 @@ export default function Board({
   current?: string | null;
   boardsOn?: boolean;
   personalVisibility?: OtherBoard["visibility"];
+  /** For the link to how others see your board. */
+  username?: string;
   /** Share my board: a public link anyone can open. */
   share?: ReactNode;
   /** Your Journey (things you've tried, with your own photos), shown as a tab of the board. */
@@ -111,6 +117,11 @@ export default function Board({
   const board = current ? boards.find((b) => b.id === current) ?? null : null;
   const items = board ? [...allItems, ...initialOthers].filter((i) => board.itemIds.includes(i.id)) : allItems;
   const isOwner = !board || board.role !== "editor";
+  const [mainVis, setMainVis] = useState(personalVisibility);
+  const [who, setWho] = useState(askWho);
+  useWhoSees(() => setWho(true));
+  const vis = board ? board.visibility : mainVis;
+  const invited = board?.editors?.length ?? 0;
   const together = !!board && (board.role === "editor" || (board.editors?.length ?? 0) > 0);
   const [invite, setInvite] = useState<BoardPerson[] | null>(null);
   const [composing, setComposing] = useState<BoardCard | "new" | null>(null);
@@ -627,10 +638,20 @@ export default function Board({
     const b = await call<OtherBoard>(`/api/boards/${boardId}`, on ? { add: itemId } : { remove: itemId }, "PATCH");
     setBoards((xs) => xs.map((x) => (x.id === boardId ? { ...x, itemIds: b.itemIds } : x)));
   }
-  async function saveBoardInfo(p: { name?: string; visibility?: OtherBoard["visibility"] }) {
+  async function saveBoardInfo(p: { name?: string }) {
     if (!board) return;
     const b = await call<OtherBoard>(`/api/boards/${board.id}`, p, "PATCH");
     setBoards((xs) => xs.map((x) => (x.id === board.id ? { ...x, name: b.name, visibility: b.visibility } : x)));
+  }
+  async function saveVisibility(v: OtherBoard["visibility"], alone: boolean) {
+    if (board) {
+      const b = await call<OtherBoard>(`/api/boards/${board.id}`, { visibility: v, alone }, "PATCH");
+      setBoards((xs) => xs.map((x) => (x.id === board.id ? { ...x, visibility: b.visibility, editors: b.editors, itemIds: b.itemIds } : x)));
+    } else {
+      await call("/api/me/board-visibility", { visibility: v });
+      setMainVis(v);
+    }
+    router.refresh(); // the board names above and the share link
   }
   async function deleteThisBoard() {
     if (!board) return;
@@ -1259,7 +1280,7 @@ export default function Board({
               <h2 style={{ margin: 0 }}>{collection ? secLabel(collection) : title}</h2>
               <button className="icon-btn" aria-label="Close" onClick={() => setSheet(null)}><Icon name="x" size={18} /></button>
             </div>
-            <p className="muted small" style={{ margin: "2px 0 0" }}>{scoped.length} saved, {counts.planning} planning, {triedCount} tried. {board ? (isOwner ? VIS_LABEL[board.visibility] : `${board.owner?.name.split(" ")[0]}'s board, you can add to it`) : personalVisibility === "private" ? "Private to you" : VIS_LABEL[personalVisibility]}.</p>
+            <p className="muted small" style={{ margin: "2px 0 0" }}>{scoped.length} saved, {counts.planning} planning, {triedCount} tried. {board ? (isOwner ? (vis === "private" && invited ? "You and the people you picked" : VIS_LABEL[vis]) : `${board.owner?.name.split(" ")[0]}'s board, you can add to it`) : VIS_LABEL[mainVis]}.</p>
             {items.length > 0 && view.layout !== "reels" && (
               <div className="field"><label>Show</label>
                 <div className="pills ps-wrap">
@@ -1272,10 +1293,10 @@ export default function Board({
               <label className="tick"><input type="checkbox" checked={style.showAll} onChange={(e) => saveStyle({ showAll: e.target.checked })} /> Also show the saves inside each section here</label>
             )}
             {!plain && !free && pieces.length > 1 && <button className="btn" style={{ justifySelf: "start" }} onClick={() => { setSheet(null); setArranging(true); }}><Icon name="grid" size={16} /> Change the order and sizes</button>}
-            {board && isOwner && (
+            {isOwner && !collection && (
               <div className="row">
-                <button className="btn" onClick={() => { setSheet(null); setCustomizing(true); }}><Icon name={board.visibility === "private" ? "lock" : "people"} size={16} /> Who can see it</button>
-                <button className="btn" onClick={() => { setSheet(null); void openInvite(); }}><Icon name="plus" size={16} /> Invite friends</button>
+                <button className="btn" onClick={() => { setSheet(null); setWho(true); }}><Icon name={visIcon(vis, invited)} size={16} /> Who can see it</button>
+                {board && <button className="btn" onClick={() => { setSheet(null); void openInvite(); }}><Icon name="plus" size={16} /> Invite friends</button>}
               </div>
             )}
             {!board && (
@@ -1398,17 +1419,10 @@ export default function Board({
                 <p className="muted small" style={{ margin: "6px 0 0" }}>Everyone editing can add their own saves, words and photos, and change the look. Each person's notes and dates stay private to them.</p>
               </div>
             )}
-            {board && isOwner && (
+            {isOwner && (
               <div className="field">
-                <label>Who can see this board</label>
-                <div className="pills">
-                  {(["private", "friends", "public"] as const).map((v) => (
-                    <button key={v} className={`pill ${board.visibility === v ? "on" : ""}`} onClick={() => saveBoardInfo({ visibility: v })} aria-pressed={board.visibility === v}>
-                      {v === "private" ? "Only me" : v === "friends" ? "Friends" : "Everyone"}
-                    </button>
-                  ))}
-                </div>
-                <p className="muted small" style={{ margin: "6px 0 0" }}>{board.visibility === "private" ? "Private. Nobody else can see it." : "It shows on your profile. Visitors see photos, titles and your words, never your notes, dates or Journey."}</p>
+                <label>Who can see it</label>
+                <button className="btn" onClick={() => { setCustomizing(false); setWho(true); }}><Icon name={visIcon(vis, invited)} size={16} /> {visName(vis, invited)} <span className="who-change">Change</span></button>
               </div>
             )}
             <div className="field" hidden={!isOwner}><label>Board name</label><input defaultValue={board ? board.name : style.title} placeholder={title} maxLength={60} onBlur={(e) => { saveStyle({ title: e.target.value }); if (board && e.target.value.trim()) saveBoardInfo({ name: e.target.value }); }} /></div>
@@ -1466,6 +1480,12 @@ export default function Board({
             {board && !isOwner && <button className="btn block" style={{ color: "var(--bad)", background: "transparent" }} onClick={() => removeEditor(null)}>Leave this board</button>}
           </div>
         </div>
+      )}
+
+      {/* ---------- who can see it ---------- */}
+      {who && isOwner && (
+        <WhoSees board={board ? { ...board, editors: board.editors ?? [] } : null} main={mainVis} saves={Math.min(items.filter((i) => !takenOffBoard(style.off, i.id)).length, board ? Infinity : 120)} username={username}
+          onSave={saveVisibility} onInvite={() => void openInvite()} onClose={() => setWho(false)} />
       )}
 
       {/* ---------- invite friends to edit ---------- */}

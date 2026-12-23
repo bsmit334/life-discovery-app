@@ -3123,3 +3123,15 @@ html:has(.lboard.on-canvas) { overflow: hidden; overscroll-behavior: none; }
 .post-strip.skill-strip { grid-auto-columns: 128px; gap: 10px; margin-bottom: 14px; }
 .reel-skills { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 0; }
 .reel-skills a { background: rgba(255,255,255,.2); color: #fff; border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 600; text-decoration: none; }
+
+/* Who can see a board: the button beside your board names, and its sheet. */
+.who-chip { position: sticky; left: 0; z-index: 1; background: #fff; font-weight: 700; cursor: pointer; } .who-chip svg:last-child { transform: rotate(90deg); opacity: .6; }
+.who-change { margin-left: 6px; color: var(--ink-2); font-weight: 500; }
+.who-opts { display: grid; gap: 8px; }
+.who-opts button { display: grid; grid-template-columns: 24px 1fr 20px; align-items: center; gap: 12px; min-height: 60px; padding: 10px 14px; text-align: left; border: 1.5px solid var(--line); border-radius: 14px; background: #fff; color: var(--ink); font: inherit; cursor: pointer; }
+.who-opts button.on { border-color: #164a3a; background: #f3f8f5; }
+.who-opts b { display: block; font-size: 15px; } .who-opts small { display: block; margin-top: 2px; font-size: 13px; color: var(--ink-2); overflow-wrap: anywhere; }
+.who-opts i { width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid #b9b9b9; } .who-opts .on i { border: 6px solid #164a3a; }
+.who-note { background: #f5f5f3; border-radius: 14px; padding: 12px 14px; display: grid; gap: 6px; } .who-note p { margin: 0; font-size: 14px; line-height: 1.45; }
+.who-note.warn { background: #fdf3dc; }
+.who-done { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 600; color: #164a3a; }

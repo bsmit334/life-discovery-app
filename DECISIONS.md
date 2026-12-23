@@ -483,3 +483,12 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 - **Words stay text**, so the word check still reads them. Photos, shapes and filters are painted into one picture on the phone, so there's no new table and stories look the same to everyone.
 - **Life Board albums can fill a template.** Only photos you added yourself are offered, never a friend's from a shared board, and an album photo stays private unless you share the story. "Then and now" puts them in date order and works out the time between.
 - **Photos only.** A video in a template would have to be re-made on the phone, which is slow and often fails.
+
+## 44. Changing who can see a board (Dec 23, 2026, Brenden's request)
+- **One switch on every board**, the main Life Board included: Only me, People I pick (separate boards), Friends, Everyone, in any direction. It sits first in the row of board names, and in More and Style. `components/board/WhoSees.tsx`.
+- **It says what others will see before anything opens.** Notes, dates, plans, bookings, albums, records, goals and Journey never show, whatever you pick.
+- **The main Life Board opens as a simple grid of saves**, without its design or your own words. People already sharing it were promised that, so showing more needs its own yes.
+- **"Only me" means only you.** On the main board it also turns off the public link. On a board made together, the people invited come off it with their saves, after a warning.
+- **Taking something off the board hides it from everyone else too**, in every place the board shows (profile, feed, share link, friend matches).
+- **People who added to a board hear about it** when its owner opens it wider, because their saves show too.
+- **No picked people on the main board yet:** that needs a new table. A separate board with invites does it today.
