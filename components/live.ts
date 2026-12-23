@@ -21,6 +21,17 @@ const listeners = new Set<() => void>();
 const changed = () => listeners.forEach((l) => l());
 const listen = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 
+/** A burst (ten likes at once) becomes one banner with the number, so it never turns into a slideshow. */
+export function fold(items: LiveItem[]): LiveItem[] {
+  return (["message", "alert"] as const).flatMap((kind) => {
+    const of = items.filter((i) => i.kind === kind);
+    if (of.length < 3) return of;
+    const last = of[of.length - 1];
+    const [what, url] = kind === "message" ? ["messages", "/messages"] : ["notifications", "/notifications"];
+    return [{ ...last, id: `all:${last.id}`, icon: kind === "message" ? "chat" as const : "bell" as const, title: `${of.length} new ${what}`, body: `Latest: ${last.title}`, url }];
+  });
+}
+
 /** Ask the server now. Called on a timer, when the app comes back to the front, and after something is read. */
 export function refreshLive(): Promise<void> {
   asking ??= (async () => {
@@ -33,8 +44,8 @@ export function refreshLive(): Promise<void> {
       if (live.messages !== counts.messages || live.alerts !== counts.alerts) counts = { messages: live.messages, alerts: live.alerts };
       const add = live.fresh.filter((f) => !shown.has(f.id) && decodeURIComponent(location.pathname) !== f.url);
       live.fresh.forEach((f) => shown.add(f.id));
-      // Three at most: after a while away, the numbers say the rest.
-      if (add.length) queue = [...queue, ...add].slice(-3);
+      // A few at most: after a while away, the numbers say the rest.
+      if (add.length) queue = [...queue, ...fold(add)].slice(-4);
       changed();
     } catch {} finally { asking = null; }
   })();

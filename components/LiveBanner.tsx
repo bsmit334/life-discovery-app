@@ -7,7 +7,7 @@ import { nextBanner, unsay, useBanner, useSaid } from "./live";
 const BANNER_MS = 6000;
 const SAID_MS = 2600;
 
-/** Slides in at the top when a message or friend request arrives while the app is open, plus short confirmations. On every page. */
+/** Slides in at the top when a message or any notification arrives while the app is open, plus short confirmations. On every page. */
 export default function LiveBanner() {
   const item = useBanner();
   const said = useSaid();

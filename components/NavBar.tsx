@@ -137,6 +137,8 @@ export default function NavBar({ admin, name = "", username = "", avatarUrl, imm
   const onProfile = /^\/(u\/|profile|settings)/.test(path) ? "active" : "";
   const inChat = path.startsWith("/messages/");
   const create = <Link href="/new" className={`icon-btn ${active("/new")}`} aria-label="Create a post or reel" title="Create"><Icon name="create" size={24} /></Link>;
+  // Full-screen pages (Reels) have no top bar on phones, so the number sits on Home, where the bell is.
+  const hidden = immersive ? messages + alerts : 0;
   const chats = <CountButton href="/messages" label="Messages" icon="chat" n={messages} active={active("/messages")} />;
   const bell = <CountButton href="/notifications" label="Notifications" icon="bell" n={alerts} active={active("/notifications")} />;
   const signIn = <div className="row" style={{ gap: 6, flexWrap: "nowrap" }}><Link href={`/login?next=${encodeURIComponent(path)}`} className="btn sm">Log in</Link><Link href={`/signup?next=${encodeURIComponent(path)}`} className="btn primary sm">Sign up</Link></div>;
@@ -177,7 +179,7 @@ export default function NavBar({ admin, name = "", username = "", avatarUrl, imm
                 <Link href={`/signup?next=${encodeURIComponent(path)}`}><Icon name="user" size={24} /><span>Sign up</span></Link>
               </>
             : <>
-                {TABS.map((l) => <Link key={l.href} href={l.href} className={tabActive(l.href)} aria-current={tabActive(l.href) ? "page" : undefined} aria-label={l.label}><Icon name={l.icon} size={26} /></Link>)}
+                {TABS.map((l) => <Link key={l.href} href={l.href} className={tabActive(l.href)} aria-current={tabActive(l.href) ? "page" : undefined} aria-label={l.href === "/home" && hidden ? `Home, ${hidden} new` : l.label}><Icon name={l.icon} size={26} />{l.href === "/home" && hidden > 0 && <span className="bell-count">{hidden > 9 ? "9+" : hidden}</span>}</Link>)}
                 <Link href="/profile" className={onProfile} aria-current={onProfile ? "page" : undefined} aria-label="Your profile"><Avatar p={{ name, username, avatarUrl }} size={28} /></Link>
               </>}
         </nav>
