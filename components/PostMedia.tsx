@@ -9,6 +9,7 @@ export function TrimmedVideo({ s, style, ...rest }: { s: Slide; style?: CSSPrope
   return (
     <video
       {...rest}
+      poster={s.poster}
       src={s.url + (start ? `#t=${start}` : "")}
       style={{ filter: filterCss(s.filter), objectPosition: objectPosition(s), ...style }}
       onLoadedMetadata={(e) => { if (start) e.currentTarget.currentTime = start; }}

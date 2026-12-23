@@ -14,11 +14,18 @@ import { hasListingPhoto, withListingPhoto } from "./listingPhotos";
 import { LOST_WEBSITES, NO_WEBSITE_PHOTO, notAPhoto } from "./photoFilter";
 
 const STALE_DAYS = 30;
-const FETCH_TIMEOUT_MS = 10_000; // the page, then the start of its pictures
-/** Sites where we found nothing before this moment are looked at again: until then we only read their sharing picture. */
-const BETTER_FINDER = "2026-12-25T00:00:00Z";
-const DUE = `(s.activity_id is null or s.fetched_at < now() - interval '${STALE_DAYS} days' or (s.status = 'none' and s.fetched_at < '${BETTER_FINDER}'))`
+const FETCH_TIMEOUT_MS = 15_000; // the page, then a few of its pictures
+/**
+ * What a check found: "photo" is a website picture that passed lib/pictureCheck.ts and "empty" is nothing usable.
+ * "ok" is a Wikimedia photo, or a website picture from before that check existed. Those were looked at by eye up
+ * to REVIEWED; later ones held logos and gambling ads, so they stay hidden until they've been checked again.
+ */
+const REVIEWED = "2026-12-23T01:00:00Z";
+const SHOWN = `(status = 'photo' or (status = 'ok' and (credit is not null or fetched_at < '${REVIEWED}')))`;
+const OLD_CHECK = `(s.status = 'none' or (s.status = 'ok' and s.credit is null and s.fetched_at >= '${REVIEWED}'))`;
+const DUE = `(s.activity_id is null or s.fetched_at < now() - interval '${STALE_DAYS} days' or ${OLD_CHECK})`;
 const MAX_HTML_BYTES = 400_000;
+const MAX_IMAGE_BYTES = 6_000_000;
 
 export interface SitePhoto { activityId: string; image: string; hidden: boolean }
 
@@ -119,11 +126,15 @@ export function pagePhotos(html: string, pageUrl: string): string[] {
 /** Words that say what a business is, not which one it is. */
 const COMMON = new Set("the and restaurant cafe coffee bar grill pizza kitchen house shop store bakery sushi thai indian chinese food foods family gym fitness studio club centre center toronto london ontario canada".split(" "));
 const plain = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/&#0?39;|&rsquo;|&#8217;|['’]/g, "");
+const GAMBLING = /(?<![a-z])(casino|slot (?:gacor|online|resmi|deposit)|slot\d+|gacor|togel|maxwin|rtp|judi|situs|jackpot|scatter|sportsbook|bookmakers?|betting|scommesse|aams|freebet|bandar|pragmatic play|pg soft)(?![a-z])/g;
+const DOMAIN_SELLER = /premium domain|domain (name )?(is |may be )?(available )?for sale|buy this domain|hugedomains|afternic|sedo domain/;
 /** Is this still the business's own site? Old web addresses get taken over by gambling pages and domain sellers. */
 export function isTheirSite(html: string, name: string): boolean {
   const title = plain(/<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1] ?? "");
   if (/casino|betting|togel|gacor|jackpot|judi|domain (is )?for sale|buy this domain|parked|coming soon|account suspended|under construction/.test(title)) return false;
   const text = plain(html.replace(/https?:\/\/[^\s"'<>]+/g, " "));
+  const seen = plain(html.replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, " ").replace(/<(?!meta)[^>]*>/gi, " "));
+  if ((seen.match(GAMBLING) ?? []).length >= 3 || DOMAIN_SELLER.test(seen)) return false;
   const words = plain(name).split(/[^a-z0-9]+/).filter((w) => w.length > 2);
   const own = words.filter((w) => !COMMON.has(w));
   const need = own.length ? own : words;
@@ -186,8 +197,8 @@ export async function fetchPreviewImage(website: string, name = ""): Promise<str
     if (name && !isTheirSite(html, name)) return null;
     const page = res.url || u.toString();
     const shared = extractPreviewImage(html, page);
-    if (shared && (await looksLikeAPhoto(shared, ctl.signal))) return shared;
-    if (name) for (const image of pagePhotos(html, page).filter((x) => x !== shared).slice(0, 4)) if (await looksLikeAPhoto(image, ctl.signal, 600)) return image;
+    if (shared && (await goodPicture(shared, ctl.signal, !!name, 400))) return shared;
+    if (name) for (const image of pagePhotos(html, page).filter((x) => x !== shared).slice(0, 4)) if (await goodPicture(image, ctl.signal, true, 600)) return image;
     return null;
   } catch {
     return null;
@@ -196,56 +207,21 @@ export async function fetchPreviewImage(website: string, name = ""): Promise<str
   }
 }
 
-/** Width, height and "has see-through parts" from the first bytes of a PNG, or null for anything else. */
-export function pngInfo(b: Uint8Array): { width: number; height: number; clear: boolean } | null {
-  if (b.length < 26 || b[0] !== 0x89 || b[1] !== 0x50 || b[2] !== 0x4e || b[3] !== 0x47) return null;
-  const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
-  return { width: v.getUint32(16), height: v.getUint32(20), clear: b[25] === 4 || b[25] === 6 || b[25] === 3 };
-}
-
-/** Width and height from the first bytes of a JPEG or WebP, or null when they aren't there. */
-export function photoSize(b: Uint8Array): { width: number; height: number } | null {
-  const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
-  if (b[0] === 0xff && b[1] === 0xd8) {
-    let i = 2;
-    while (i + 9 < b.length && b[i] === 0xff) {
-      const kind = b[i + 1];
-      if (kind >= 0xc0 && kind <= 0xcf && kind !== 0xc4 && kind !== 0xc8 && kind !== 0xcc) return { width: v.getUint16(i + 7), height: v.getUint16(i + 5) };
-      i += 2 + v.getUint16(i + 2);
-    }
-    return null;
-  }
-  if (b.length > 30 && Buffer.from(b.subarray(8, 12)).toString() === "WEBP") {
-    const kind = Buffer.from(b.subarray(12, 16)).toString();
-    if (kind === "VP8X") return { width: 1 + (b[24] | (b[25] << 8) | (b[26] << 16)), height: 1 + (b[27] | (b[28] << 8) | (b[29] << 16)) };
-    if (kind === "VP8 ") return { width: v.getUint16(26, true) & 0x3fff, height: v.getUint16(28, true) & 0x3fff };
-    if (kind === "VP8L") { const n = v.getUint32(21, true); return { width: 1 + (n & 0x3fff), height: 1 + ((n >> 14) & 0x3fff) }; }
-  }
-  return null;
-}
-
-/**
- * Look at the start of the picture: a small, very wide or see-through PNG is a logo or a banner, not a photo.
- * With minWidth, it must also be a JPEG or WebP we can measure that is at least that wide.
- */
-async function looksLikeAPhoto(image: string, signal: AbortSignal, minWidth = 0): Promise<boolean> {
+/** Download a picture and check it. For a place it has to be a real photo; an event may use its poster. */
+async function goodPicture(image: string, signal: AbortSignal, forPlace: boolean, minWidth: number): Promise<boolean> {
   const u = safeUrl(image);
   if (!u) return false;
   const res = await fetchPublic(u, { signal, headers: { "user-agent": UA, accept: "image/*" } });
   if (!res?.ok || !res.body || !(res.headers.get("content-type") ?? "").startsWith("image/")) { await res?.body?.cancel().catch(() => {}); return false; }
-  const start = await readStart(res, minWidth ? 64_000 : 1000);
-  const png = pngInfo(start);
-  const odd = (p: { width: number; height: number }) => p.width / p.height > 3 || p.height / p.width > 2;
-  if (!minWidth) return !png || !(png.clear || png.width < 400 || odd(png));
-  const size = photoSize(start);
-  return !!size && size.width >= minWidth && size.height >= 350 && !odd(size);
+  const bytes = await readStart(res, MAX_IMAGE_BYTES);
+  return bytes.length < MAX_IMAGE_BYTES && (await (await import("./pictureCheck")).checkPicture(bytes, { photo: forPlace, minWidth }));
 }
 
 async function save(tx: Tx, activityId: string, image: string | null) {
   await tx.query(
     `insert into site_photos (activity_id, image, status, fetched_at) values ($1,$2,$3,now())
      on conflict (activity_id) do update set image = excluded.image, status = excluded.status, fetched_at = excluded.fetched_at`,
-    [activityId, image, image ? "ok" : "none"],
+    [activityId, image, image ? "photo" : "empty"],
   );
 }
 
@@ -270,7 +246,7 @@ let reading: Promise<Map<string, string>> | null = null;
 async function readPhotoMap(): Promise<Map<string, string>> {
   const d = await db();
   // credit columns arrive with supabase/012; before that, only website photos exist.
-  const rows = await d.query("select activity_id, image, credit, credit_url from site_photos where status = 'ok' and not hidden")
+  const rows = await d.query(`select activity_id, image, credit, credit_url from site_photos where ${SHOWN} and not hidden`)
     .catch(() => d.query("select activity_id, image from site_photos where status = 'ok' and not hidden"))
     .catch(() => []);
   const credits = new Map<string, { label: string; url: string }>();
@@ -327,10 +303,10 @@ export async function ensureSitePhoto(a: Pick<Activity, "id" | "website" | "titl
   if (!a.website || WIKI_TITLES[a.id]) return; // public places use their Wikimedia photo
   if (!(await websitePhotosOn())) return;
   const d = await db();
-  const [row] = await d.query("select fetched_at, status from site_photos where activity_id = $1", [a.id]);
+  const [row] = await d.query(`select ${DUE} as due from site_photos s where s.activity_id = $1`, [a.id]);
   const [{ n }] = await d.query("select count(*)::int as n from activities where website = $1", [a.website]);
   if (n > 1) return;
-  if (row && Date.now() - new Date(row.fetched_at).getTime() < STALE_DAYS * 864e5 && !(row.status === "none" && new Date(row.fetched_at) < new Date(BETTER_FINDER))) return;
+  if (row && !row.due) return;
   const image = await fetchPreviewImage(a.website, a.title);
   await d.transaction((tx) => save(tx, a.id, image));
   cache = null;
@@ -349,11 +325,11 @@ export async function adminRefreshSitePhotos(adminId: string, batch = 40) {
 }
 
 let lastWarm = 0;
-/** Quietly check a few more websites in the background (at most every 5 minutes per server). */
-export async function warmSitePhotos(batch = 15) {
-  if (Date.now() - lastWarm < 5 * 60_000) return;
+/** Quietly check a few more websites in the background (at most every 2 minutes per server, after the page has been sent). */
+export async function warmSitePhotos(batch = 60) {
+  if (Date.now() - lastWarm < 2 * 60_000) return;
   lastWarm = Date.now();
-  await refreshBatch(batch).catch(() => {});
+  await refreshBatch(batch, 30_000).catch(() => {});
 }
 
 async function refreshBatch(batch: number, forMs = Infinity): Promise<number> {
@@ -362,7 +338,7 @@ async function refreshBatch(batch: number, forMs = Infinity): Promise<number> {
   const todo = !(await websitePhotosOn()) ? [] : await d.query(
     `select a.id, a.title, a.website from ${UNIQUE_SITES} a left join site_photos s on s.activity_id = a.id
      where ${DUE} and not (a.id = any($2::text[]))
-     order by s.fetched_at nulls first, a.id limit $1`,
+     order by s.fetched_at is not null, random() limit $1`,
     [batch, Object.keys(WIKI_TITLES)],
   );
   let i = 0;
@@ -382,7 +358,7 @@ async function refreshBatch(batch: number, forMs = Infinity): Promise<number> {
 /** The scheduled check: as many websites as fit in the time, and how many are still waiting. */
 export async function checkSitePhotos(forMs: number): Promise<{ checked: number; left: number }> {
   const checked = await refreshBatch(400, forMs);
-  const [{ n }] = await (await db()).query(`select count(*)::int as n from ${UNIQUE_SITES} a left join site_photos s on s.activity_id = a.id where s.activity_id is null or s.fetched_at < now() - interval '${STALE_DAYS} days'`);
+  const [{ n }] = await (await db()).query(`select count(*)::int as n from ${UNIQUE_SITES} a left join site_photos s on s.activity_id = a.id where ${DUE} and not (a.id = any($1::text[]))`, [Object.keys(WIKI_TITLES)]);
   return { checked, left: (await websitePhotosOn()) ? n : 0 };
 }
 
@@ -424,13 +400,14 @@ export async function adminSitePhotos(adminId: string) {
   const d = await db();
   const photos = await d.query(
     `select s.activity_id, s.image, s.hidden, a.title, a.website from site_photos s join activities a on a.id = s.activity_id
-     where s.status = 'ok' order by s.hidden desc, a.title`,
+     where s.status in ('ok','photo') order by s.hidden desc, a.title`,
   );
   const [{ left }] = await d.query(
     `select count(*)::int as left from ${UNIQUE_SITES} a left join site_photos s on s.activity_id = a.id
-     where s.activity_id is null`,
+     where ${DUE} and not (a.id = any($1::text[]))`,
+    [Object.keys(WIKI_TITLES)],
   );
-  const [{ none }] = await d.query("select count(*)::int as none from site_photos where status = 'none'");
+  const [{ none }] = await d.query("select count(*)::int as none from site_photos where status in ('none','empty')");
   return {
     left, none,
     photos: photos.map((r) => ({ activityId: r.activity_id, title: r.title, image: r.image, hidden: r.hidden, site: siteLabel(r.website ?? "") })),
