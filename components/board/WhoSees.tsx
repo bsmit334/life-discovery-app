@@ -11,6 +11,14 @@ type Choice = "only" | "people" | "friends" | "public";
 const ASK = "lively:who-sees";
 /** Opens the sheet for the board you're looking at (the button sits with the board names, outside the board itself). */
 export const askWhoSees = () => window.dispatchEvent(new Event(ASK));
+const ASK_INVITE = "lively:invite-to-board";
+export const askInvite = () => window.dispatchEvent(new Event(ASK_INVITE));
+export function useAskInvite(open: () => void) {
+  useEffect(() => {
+    window.addEventListener(ASK_INVITE, open);
+    return () => window.removeEventListener(ASK_INVITE, open);
+  });
+}
 export function useWhoSees(open: () => void) {
   useEffect(() => {
     window.addEventListener(ASK, open);
@@ -26,13 +34,15 @@ const names = (xs: string[]) => {
   return first.length < 3 ? first.join(" and ") : `${first.slice(0, 2).join(", ")} and ${first.length - 2} more`;
 };
 
-export default function WhoSees({ board, main, saves, username, onSave, onInvite, onClose }: {
+export default function WhoSees({ board, main, saves, username, album, onSave, onInvite, onClose }: {
   /** One of your other boards, or null for your main Life Board. */
   board: { id: string; name: string; visibility: Vis; editors: { id: string; name: string }[] } | null;
   main: Vis;
   /** How many saves others would see. */
   saves: number;
   username: string;
+  /** A shared album is only ever for the people in it. */
+  album?: boolean;
   onSave: (v: Vis, alone: boolean) => Promise<void>;
   onInvite: () => void;
   onClose: () => void;
@@ -53,8 +63,10 @@ export default function WhoSees({ board, main, saves, username, onSave, onInvite
   const options: { id: Choice; icon: "lock" | "adduser" | "people" | "globe"; label: string; hint: string }[] = [
     { id: "only", icon: "lock", label: "Only me", hint: "Nobody else can see it." },
     ...(board ? [{ id: "people" as const, icon: "adduser" as const, label: "People I pick", hint: people.length ? `${names(people.map((p) => p.name))} can see it and add to it.` : "Friends you invite can see it and add to it." }] : []),
-    { id: "friends", icon: "people", label: "Friends", hint: "People you follow who follow you back." },
-    { id: "public", icon: "globe", label: "Everyone", hint: "Anyone with a Lively account." },
+    ...(album ? [] : [
+      { id: "friends" as const, icon: "people" as const, label: "Friends", hint: "People you follow who follow you back." },
+      { id: "public" as const, icon: "globe" as const, label: "Everyone", hint: "Anyone with a Lively account." },
+    ]),
   ];
   const open = pick === "friends" || pick === "public";
   const losing = pick === "only" && people.length > 0;
@@ -104,7 +116,7 @@ export default function WhoSees({ board, main, saves, username, onSave, onInvite
           </div>
         )}
         {pick === "people" && board && people.length > 0 && now !== "people" && <div className="who-note"><p>It comes off your profile. {names(people.map((p) => p.name))} can still see it and add to it.</p></div>}
-        {losing && <div className="who-note warn"><p>{names(people.map((p) => p.name))} will lose this board, and what they added comes off it. Their own saves stay with them.</p></div>}
+        {losing && <div className="who-note warn"><p>{names(people.map((p) => p.name))} will lose this {album ? "album" : "board"}, and what they added comes off it. {album ? "Their photos go back to them." : "Their own saves stay with them."}</p></div>}
         {linkEnds && <div className="who-note warn"><p>Your public share link is on, so anyone who has it can see the board. Choosing this turns the link off.</p></div>}
         {link && open && !saved && <div className="who-note"><p>Your public share link is on too, so anyone who has it can look without an account.</p></div>}
         {!board && !saved && <p className="muted small" style={{ margin: 0 }}>To share with only certain people, make a new board and invite them to it.</p>}

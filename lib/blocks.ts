@@ -49,9 +49,22 @@ export async function setBlock(userId: string, username: string, block: boolean)
         await tx.query("insert into user_blocks (blocker_id, blocked_id) values ($1,$2) on conflict do nothing", [userId, other]);
         await tx.query("delete from follows where (follower_id = $1 and followee_id = $2) or (follower_id = $2 and followee_id = $1)", [userId, other]);
       });
+      await leaveSharedBoards(userId, other);
     } else await d.query("delete from user_blocks where blocker_id = $1 and blocked_id = $2", [userId, other]);
   });
   return { blocked: block };
+}
+
+/** Neither stays on a board the other made. What each of them added goes back to them. */
+async function leaveSharedBoards(a: string, b: string) {
+  try {
+    const rows = await (await db()).query(
+      "select m.board_id, m.user_id from life_board_members m join life_boards lb on lb.id = m.board_id where (lb.user_id = $1 and m.user_id = $2) or (lb.user_id = $2 and m.user_id = $1)", [a, b]);
+    const { removeEditor } = await import("./boards");
+    for (const r of rows) await removeEditor(r.user_id, r.board_id, r.user_id);
+  } catch (e) {
+    if (!missingTable(e)) throw e;
+  }
 }
 
 export async function listBlocked(userId: string): Promise<Profile[]> {
@@ -108,6 +121,8 @@ export async function adminSuspend(adminId: string, username: string, suspend: b
     await tx.query("update stories set expires_at = now() where user_id = $1 and expires_at > now()", [id]);
     await tx.query("update share_links set active = false where user_id = $1", [id]);
     await tx.query("delete from night_plans where user_id = $1", [id]);
+    // Out of every shared album and board made together. The photos themselves stay with the account.
+    if ((await tx.query("select to_regclass('board_photos') as t"))[0]?.t) await tx.query("update board_photos set board_id = null, shared = false where user_id = $1 and shared", [id]);
     await tx.query("update comment_reports set status = 'resolved' where author_id = $1", [id]);
     await tx.query("update user_reports set status = 'resolved' where user_id = $1", [id]);
   }));

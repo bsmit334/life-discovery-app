@@ -123,7 +123,8 @@ async function mine(userId: string, id: string): Promise<LifeBoard> {
 export async function createBoard(userId: string, input: { name?: unknown; visibility?: unknown; itemIds?: unknown; type?: unknown; answers?: unknown; scratch?: unknown; theme?: unknown }): Promise<LifeBoard> {
   const name = cleanName(input.name);
   if (!name) throw new AppError(400, "Give your board a name.");
-  const visibility = cleanVis(input.visibility) ?? "private";
+  // Photos in an album are only for the people invited to it.
+  const visibility = input.type === "album" ? "private" : cleanVis(input.visibility) ?? "private";
   const d = await db();
   try {
     const [{ n }] = await d.query("select count(*)::int as n from life_boards where user_id = $1", [userId]);
@@ -174,6 +175,7 @@ export async function updateBoard(userId: string, id: string, input: Record<stri
   let cur = await reach(userId, id);
   const owner = cur.role === "owner";
   if (!owner && (input.name !== undefined || input.visibility !== undefined)) throw new AppError(403, "Only the person who made this board can rename it or change who sees it.");
+  if (cur.style.album && input.visibility !== undefined && input.visibility !== "private") throw new AppError(400, "A shared album is only for the people you invite, so it can't be opened to anyone else.");
   // "Only me" on a board made together: everyone you invited comes off it, with their saves.
   if (input.alone === true && input.visibility === "private" && cur.editors.length) {
     for (const e of cur.editors) await removeEditor(userId, id, e.id);
@@ -181,7 +183,8 @@ export async function updateBoard(userId: string, id: string, input: Record<stri
   }
   const name = input.name !== undefined ? cleanName(input.name) || cur.name : cur.name;
   const visibility = input.visibility !== undefined ? cleanVis(input.visibility) ?? cur.visibility : cur.visibility;
-  const style = input.style !== undefined ? cleanStyle(input.style, cur.style) : cur.style;
+  const { album: _, ...look } = input.style !== undefined ? cleanStyle(input.style, cur.style) : cur.style;
+  const style: BoardStyle = cur.style.album ? { ...look, album: true } : look;
   let itemIds = cur.itemIds;
   let added = false;
   if (Array.isArray(input.itemIds)) {
@@ -295,7 +298,7 @@ export async function addEditor(userId: string, boardId: string, friendId: unkno
     throw e;
   }
   const [me] = await d.query("select name from users where id = $1", [userId]);
-  await notify(friendId, { kind: "board_invite", title: `${me?.name ?? "A friend"} invited you to add to their board: ${b.name}`, url: `/board?b=${boardId}`, dedupe: `lboard:${boardId}` });
+  await notify(friendId, { kind: "board_invite", title: `${me?.name ?? "A friend"} invited you to ${b.style.album ? "a shared album" : "add to their board"}: ${b.name}`, url: `/board?b=${boardId}`, dedupe: `lboard:${boardId}` });
   return reach(userId, boardId);
 }
 

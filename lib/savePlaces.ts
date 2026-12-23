@@ -66,7 +66,8 @@ export async function savePlaces(userId: string, target: SaveTarget): Promise<Sa
     main: item ? !isOff(style.off, item.id) : true,
     section: item && sections.some((s) => s.key === item.theme) ? item.theme : null,
     sections,
-    boards: other.boards.map((b) => ({
+    // Shared albums hold photos, not saves.
+    boards: other.boards.filter((b) => !b.style.album).map((b) => ({
       id: b.id, name: b.name, on: !!item && b.itemIds.includes(item.id), owner: b.role === "editor" ? b.owner.name : null, people: b.editors.length, visibility: b.visibility, full: b.itemIds.length >= MAX_BOARD_ITEMS,
     })),
     canMake: other.available && other.boards.filter((b) => b.role === "owner").length < MAX_BOARDS,
@@ -77,7 +78,7 @@ export async function savePlaces(userId: string, target: SaveTarget): Promise<Sa
 export async function setSavePlaces(userId: string, target: SaveTarget, want: { main?: unknown; section?: unknown; boards?: unknown }): Promise<{ itemId: string | null; main: boolean; boards: string[] }> {
   const items = await listBoard(userId);
   let item = await find(items, target);
-  const { boards } = await listBoards(userId);
+  const boards = (await listBoards(userId)).boards.filter((b) => !b.style.album);
   const picked = new Set((Array.isArray(want.boards) ? want.boards : []).filter((x): x is string => typeof x === "string"));
   for (const id of picked) if (!boards.some((b) => b.id === id)) throw new AppError(404, "One of those boards is gone, or you can't add to it any more. Close this and try again.");
   const main = want.main === true;

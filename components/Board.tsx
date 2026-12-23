@@ -28,7 +28,8 @@ import { pieceTitle } from "./board/PlanFace";
 import { isVideo, PIECE_KINDS, type Piece as PlanPiece, type PieceKind } from "@/lib/boardPieces";
 import PlanIt, { niceDay } from "./board/PlanIt";
 import { isOff as takenOffBoard } from "@/lib/boardTheme";
-import WhoSees, { useWhoSees, visIcon, visName } from "./board/WhoSees";
+import ShareAlbum from "./board/ShareAlbum";
+import WhoSees, { useAskInvite, useWhoSees, visIcon, visName } from "./board/WhoSees";
 import { boardVars, themeVars } from "./board/vars";
 import { TileMedia, photoOf, themeLabel, openHref, fmtDate, countdown, daysUntil, tilt, type Item, sheetSize, spokenTitle } from "./board/media";
 import type { JourneyPhoto } from "@/lib/journey";
@@ -55,6 +56,10 @@ export interface OtherBoard {
   id: string; name: string; visibility: "private" | "friends" | "public"; itemIds: string[];
   /** "editor" when a friend invited you to edit their board. */
   role?: "owner" | "editor"; owner?: BoardPerson; editors?: BoardPerson[];
+  /** A shared album: only photos, only for the people in it. */
+  album?: boolean;
+  /** Its newest photo and how many there are. */
+  peek?: { id: string; count: number } | null;
 }
 const VIS_LABEL: Record<OtherBoard["visibility"], string> = { private: "Only you", friends: "Friends can see this", public: "Anyone on Lively can see this" };
 type Picking = { kind: "item"; item: Item } | { kind: "cover" } | { kind: "draft" } | { kind: "bg" } | { kind: "section" } | null;
@@ -131,6 +136,8 @@ export default function Board({
   const invited = board?.editors?.length ?? 0;
   const together = !!board && (board.role === "editor" || (board.editors?.length ?? 0) > 0);
   const [invite, setInvite] = useState<BoardPerson[] | null>(null);
+  /** Starting a shared album: from one of your own, or an empty one. */
+  const [sharing, setSharing] = useState<{ key: string; name: string; photos: number } | "new" | null>(null);
   const [composing, setComposing] = useState<BoardCard | "new" | null>(null);
   const [boardSettings, setBoardSettings] = useState(false);
   /** The kind of plan piece you're making, the one you have open, and the one to move the board to. */
@@ -259,7 +266,11 @@ export default function Board({
   const ordered = useMemo(() => arrange(items, style.order), [items, style.order]);
   const firstName = name.trim().split(/\s+/)[0] || "My";
   const title = style.title || `${firstName === "My" ? "My" : `${firstName}'s`} Life Board`;
-  const tagline = style.tagline || "Everything I want to try, plan and remember.";
+  const sharedAlbum = !!board?.album;
+  /** Everyone else in it, by first name. */
+  const others = board ? [board.owner, ...(board.editors ?? [])].filter((p): p is BoardPerson => !!p && p.id !== me).map((p) => p.name.split(" ")[0]) : [];
+  const inIt = others.length < 4 ? others.join(", ").replace(/, ([^,]*)$/, " and $1") : `${others.slice(0, 2).join(", ")} and ${others.length - 2} more`;
+  const tagline = sharedAlbum ? [album.length ? `${album.length} ${album.length === 1 ? "photo" : "photos"}` : "", inIt ? `You, ${inIt}`.replace(/^You, ([^,]*)$/, others.length === 1 ? "You and $1" : "You, $1") : "Just you so far"].filter(Boolean).join(" · ") : style.tagline || "Everything I want to try, plan and remember.";
   const triedAt = (i: Item) => reflections.find((r) => r.boardItemId === i.id)?.createdAt ?? i.updatedAt;
 
   // ---------- sections ----------
@@ -436,8 +447,8 @@ export default function Board({
   const linkTiles = plan.pieces.flatMap((p) => {
     const to = p.kind === "board" && p.section === (collection ?? "") ? boards.find((b) => b.id === p.data.boardId) : undefined;
     if (!to) return [];
-    const photo = firstPhoto(allItems.filter((i) => to.itemIds.includes(i.id))) ?? sectionPhoto("", to.name);
-    return [tileFor(sectionTileId(`board ${to.id}`), to.name, photo, { key: "", href: `/board?b=${to.id}`, count: to.itemIds.length, plan: false })];
+    const photo = to.peek ? photoSrc(to.peek.id, "full") : firstPhoto(allItems.filter((i) => to.itemIds.includes(i.id))) ?? sectionPhoto(to.album ? "memories" : "", to.name);
+    return [tileFor(sectionTileId(`board ${to.id}`), to.name, photo, { key: "", href: `/board?b=${to.id}`, count: to.itemIds.length, plan: false, photos: to.peek?.count })];
   });
   const folders = state === "all" && collection !== REELS_KEY ? [...folderKeys.map(sectionTile), ...linkTiles] : [];
   const tucked = new Set(state === "all" && !style.showAll ? folderKeys.flatMap((k) => (k === REELS_KEY ? [] : [...familyOf(k)])) : []);
@@ -686,6 +697,7 @@ export default function Board({
       setBusyDelete(false);
     }
   }
+  useAskInvite(() => void openInvite());
   async function openInvite() {
     if (!board) return;
     setInvite([]);
@@ -705,7 +717,7 @@ export default function Board({
   }
   async function removeEditor(p: BoardPerson | null) {
     if (!board) return;
-    if (!p && !window.confirm(`Leave "${board.name}"? Your saves come off it, and you can be invited again.`)) return;
+    if (!p && !window.confirm(`Leave "${board.name}"? ${board.album ? "Your photos leave with you and go back to your own board." : "Your saves come off it, and you can be invited again."}`)) return;
     await call(`/api/boards/${board.id}/editors`, p ? { userId: p.id } : {}, "DELETE");
     if (!p) { window.location.href = "/board"; return; }
     setBoards((xs) => xs.map((x) => (x.id === board.id ? { ...x, editors: (x.editors ?? []).filter((e) => e.id !== p.id) } : x)));
@@ -934,6 +946,8 @@ export default function Board({
   const coverSections = sections.filter(([, xs]) => xs.length > 0).map(([k, xs]) => ({ key: k, label: secLabel(k), count: xs.length, item: xs.find((x) => photoOf(x, style.photos)) ?? xs[0] }));
 
   const isAlbum = !!collection && albumOn && ALBUMS.some((x) => x.key === collection);
+  // Your own album on your Life Board can become one your friends add to.
+  const canShare = !board && !!collection && boardsOn && piecesOn && (isAlbum || here.length > 0);
   const { vars, dark } = boardVars(view);
 
   // Boards that aren't a surface to move around: saved reels, and boards with nothing (or almost nothing) on them yet.
@@ -949,7 +963,7 @@ export default function Board({
           {free && !plain && (
             <FreeBoard
               pieces={pieces} photos={photos} free={scopedFree} handle={freeRef} scale={() => canvas.current?.scale() ?? 1}
-              title={isOff(TITLE_ID) ? undefined : collection ? secLabel(collection) : title} tagline={collection ? photoCount : board ? style.tagline : tagline}
+              title={isOff(TITLE_ID) ? undefined : collection ? secLabel(collection) : title} tagline={collection ? photoCount : board && !sharedAlbum ? style.tagline : tagline}
               arranging={arranging} picked={picked} onPick={setPicked} onChange={arranging ? (next) => { remember(); saveFree(next); } : undefined}
               onOpen={openPiece} onCard={setComposing} onTitle={() => (collection ? setSectionModal("edit") : setCustomizing(true))} badge={badge}
             />
@@ -1159,7 +1173,17 @@ export default function Board({
 
           {starter && !board && !collection && items.length < 3 && starter}
 
-          {board && !collection && items.length === 0 && scopedCards.length === 0 && (
+          {sharedAlbum && !collection && pieces.length === 0 && (
+            <div className="bempty">
+              <h2>Add the first photos</h2>
+              <p>{others.length ? `Everyone in ${board!.name} sees what you add, and can add their own.` : "Invite the people who were there, and everyone adds their own."} Nobody else can see it.</p>
+              <div className="row" style={{ justifyContent: "center" }}>
+                <button className="btn primary" onClick={() => setAddPhotos("")}>Add photos</button>
+                {isOwner && <button className="btn" onClick={() => void openInvite()}>Invite friends</button>}
+              </div>
+            </div>
+          )}
+          {board && !sharedAlbum && !collection && items.length === 0 && scopedCards.length === 0 && (
             <div className="bempty">
               <h2>Fill {board.name}</h2>
               <p>Pick saves from your personal board, then add your own words and photos. {board.visibility === "private" ? "Only you can see this board." : "Only photos, titles and your words show to others: never your notes, dates or Journey."}</p>
@@ -1184,10 +1208,11 @@ export default function Board({
           {collection && collection !== REELS_KEY && pieces.length === 0 && state === "all" && (
             <div className="bempty">
               <h2>{isAlbum ? `Fill ${secLabel(collection)} with your photos` : `Nothing in ${secLabel(collection)} yet`}</h2>
-              <p>{isAlbum ? "Add as many as you like at once. Only you can see them." : "Move things in from your board, or find new ideas to save straight into it."}</p>
+              <p>{isAlbum ? `Add as many as you like at once. ${board ? "You choose whether the others see them." : "Only you can see them, unless you share the album."}` : "Move things in from your board, or find new ideas to save straight into it."}</p>
               <div className="row" style={{ justifyContent: "center" }}>
                 {piecesOn && collection === "videos" && <button className="btn primary" onClick={() => setNewPiece("video")}><Icon name="play" size={16} /> Add a video</button>}
                 {albumOn && <button className={`btn ${isAlbum ? "primary" : ""}`} onClick={() => setAddPhotos(collection)}>Add photos</button>}
+                {canShare && <button className="btn" onClick={() => setSharing({ key: collection!, name: secLabel(collection!), photos: 0 })}>Share with friends</button>}
                 {items.length > 0 && <button className={`btn ${isAlbum ? "" : "primary"}`} onClick={() => setFilling(true)}>Add from my board</button>}
                 {!isAlbum && <Link href={SECTION_PRESETS.find((x) => x.key === collection)?.hub ?? "/discover"} className="btn">Find ideas</Link>}
               </div>
@@ -1227,7 +1252,11 @@ export default function Board({
               }} />
           ); })()}
           {!arranging && !tools && (
-            <button className="bc-open" aria-expanded={false} onClick={() => setTools(true)}><Icon name="brush" size={16} /> Customize</button>
+            <div className="bc-two">
+              {sharedAlbum && pieces.length > 0 && <button className="bc-open strong" onClick={() => setAddPhotos(collection ?? "")}><Icon name="plus" size={16} /> Add photos</button>}
+              {canShare && here.length > 0 && <button className="bc-open strong" onClick={() => setSharing({ key: collection!, name: secLabel(collection!), photos: here.length })}><Icon name="adduser" size={16} /> Share album</button>}
+              <button className="bc-open" aria-expanded={false} onClick={() => setTools(true)}><Icon name="brush" size={16} /> Customize</button>
+            </div>
           )}
           {!arranging && tools && (
             <nav className="bc-bar" aria-label="Board tools">
@@ -1277,7 +1306,8 @@ export default function Board({
               </>
             )}
             <div className="ps-kinds">
-              {albumOn && <button onClick={() => { setSheet(null); setAddPhotos(collection ?? ""); }}><span><Icon name="image" size={18} /></span><b>My photos</b><small>Add a batch at once, private to you</small></button>}
+              {albumOn && <button onClick={() => { setSheet(null); setAddPhotos(collection ?? ""); }}><span><Icon name="image" size={18} /></span><b>{sharedAlbum ? "Photos" : "My photos"}</b><small>{sharedAlbum ? "Add a batch at once, for everyone in it" : together ? "Add a batch at once" : "Add a batch at once, private to you"}</small></button>}
+              {albumOn && !board && boardsOn && <button onClick={() => { setSheet(null); setSharing(canShare ? { key: collection!, name: secLabel(collection!), photos: here.length } : "new"); }}><span><Icon name="people" size={18} /></span><b>{canShare ? "Share this album" : "A shared album"}</b><small>Friends add their photos too</small></button>}
               {here.some((p) => p.mine) && <Link href={`/stories/new?album=${encodeURIComponent(collection ?? "")}`}><span><Icon name="stack" size={18} /></span><b>Make a story</b><small>A collage or template with these photos</small></Link>}
               {albumOn && (!collection || pathOf(collection).length < MAX_SECTION_DEPTH) && <button onClick={() => { setSheet(null); openNewSection(undefined, !!collection); }}><span><Icon name="stack" size={18} /></span><b>A photo album</b><small>Memories, a trip, progress photos</small></button>}
               {(!collection || pathOf(collection).length < MAX_SECTION_DEPTH) && <button onClick={() => { setSheet(null); openNewSection(undefined, !!collection); }}><span><Icon name="board" size={18} /></span><b>A board inside this one</b><small>{collection ? "Its own photo, opens its own board" : "Career, Travel, Gym or your own, behind one photo"}</small></button>}
@@ -1309,15 +1339,16 @@ export default function Board({
 
       {/* ---------- your own photos ---------- */}
       {addPhotos !== null && (
-        <AddPhotos section={addPhotos} name={addPhotos ? secLabel(addPhotos) : board ? board.name : "your board"} boardId={current} together={together}
+        <AddPhotos section={addPhotos} name={addPhotos ? secLabel(addPhotos) : board ? board.name : "your board"} boardId={current} together={together} album={sharedAlbum ? inIt || "the people you invite" : null}
           onAdded={(p) => { setAlbum((xs) => sortPhotos([p, ...xs])); setState("all"); setTools(false); }} onClose={() => setAddPhotos(null)} />
       )}
       {seen && (
-        <PhotoView photo={seen} all={album.filter((p) => p.section === seen.section)} together={together}
+        <PhotoView photo={seen} all={album.filter((p) => p.section === seen.section)} together={together} album={sharedAlbum} owner={!!board && isOwner}
           places={[{ key: "", name: board ? board.name : "The board itself" }, ...sections.map(([k]) => ({ key: k, name: pathLabel(k) }))]}
           onGo={setOpenPhoto} onChange={(p) => setAlbum((xs) => sortPhotos(xs.map((x) => (x.id === p.id ? p : x))))}
           onRemove={(id) => { setOpenPhoto(null); setAlbum((xs) => xs.filter((x) => x.id !== id)); }} onClose={() => setOpenPhoto(null)} />
       )}
+      {sharing && <ShareAlbum from={sharing === "new" ? null : sharing} at={sharing === "new" && collection !== REELS_KEY ? collection ?? "" : ""} onClose={() => setSharing(null)} />}
       {comparing && pair && <CompareView photos={here.filter((p) => p.mine)} first={pair} onClose={() => setComparing(false)} />}
 
       {/* ---------- a plan piece, opened from the board ---------- */}
@@ -1343,7 +1374,7 @@ export default function Board({
               <h2 style={{ margin: 0 }}>{collection ? secLabel(collection) : title}</h2>
               <button className="icon-btn" aria-label="Close" onClick={() => setSheet(null)}><Icon name="x" size={18} /></button>
             </div>
-            <p className="muted small" style={{ margin: "2px 0 0" }}>{scoped.length} saved, {counts.planning} planning, {triedCount} tried. {board ? (isOwner ? (vis === "private" && invited ? "You and the people you picked" : VIS_LABEL[vis]) : `${board.owner?.name.split(" ")[0]}'s board, you can add to it`) : VIS_LABEL[mainVis]}.</p>
+            <p className="muted small" style={{ margin: "2px 0 0" }}>{sharedAlbum ? tagline : <>{scoped.length} saved, {counts.planning} planning, {triedCount} tried. {board ? (isOwner ? (vis === "private" && invited ? "You and the people you picked" : VIS_LABEL[vis]) : `${board.owner?.name.split(" ")[0]}'s board, you can add to it`) : VIS_LABEL[mainVis]}.</>}</p>
             {items.length > 0 && view.layout !== "reels" && (
               <div className="field"><label>Show</label>
                 <div className="pills ps-wrap">
@@ -1372,14 +1403,14 @@ export default function Board({
             {collection && collection !== REELS_KEY && <button className="btn block bdel" onClick={() => askDelete(collection)}><Icon name="trash" size={16} /> Delete {secLabel(collection)}</button>}
             {!collection && board && isOwner && !(board.editors ?? []).length && (
               <div className="bfold">
-                <b>Make it part of my Life Board</b>
-                <span>It becomes a photo on your main board that you zoom into. Its saves, words, plans and look move with it.</span>
+                <b>{sharedAlbum ? "Make it private again" : "Make it part of my Life Board"}</b>
+                <span>{sharedAlbum ? "It becomes one of your own albums on your Life Board, and only you see it." : "It becomes a photo on your main board that you zoom into. Its saves, words, plans and look move with it."}</span>
                 {deleteError && <span className="error">{deleteError}</span>}
                 <button className="btn primary" disabled={busyDelete} onClick={foldIn}>{busyDelete ? "Moving..." : "Move it in"}</button>
               </div>
             )}
             {!collection && board && isOwner && <button className="btn block bdel" onClick={() => askDelete(null)}><Icon name="trash" size={16} /> Delete this board</button>}
-            {!collection && board && !isOwner && <button className="btn block bdel" onClick={() => removeEditor(null)}>Leave this board</button>}
+            {!collection && board && !isOwner && <button className="btn block bdel" onClick={() => removeEditor(null)}>Leave this {sharedAlbum ? "album" : "board"}</button>}
           </div>
         </div>
       )}
@@ -1540,7 +1571,7 @@ export default function Board({
             {!styleSaved && <p className="muted small">Your look is saved on this device for now.</p>}
             <button className="btn primary block" onClick={() => setCustomizing(false)}>Done</button>
             {board && isOwner && <button className="btn block" style={{ color: "var(--bad)", background: "transparent" }} onClick={() => askDelete(null)}>Delete this board</button>}
-            {board && !isOwner && <button className="btn block" style={{ color: "var(--bad)", background: "transparent" }} onClick={() => removeEditor(null)}>Leave this board</button>}
+            {board && !isOwner && <button className="btn block" style={{ color: "var(--bad)", background: "transparent" }} onClick={() => removeEditor(null)}>Leave this {sharedAlbum ? "album" : "board"}</button>}
           </div>
         </div>
       )}
@@ -1548,7 +1579,7 @@ export default function Board({
       {/* ---------- who can see it ---------- */}
       {who && isOwner && (
         <WhoSees board={board ? { ...board, editors: board.editors ?? [] } : null} main={mainVis} saves={Math.min(items.filter((i) => !takenOffBoard(style.off, i.id)).length, board ? Infinity : 120)} username={username}
-          onSave={saveVisibility} onInvite={() => void openInvite()} onClose={() => setWho(false)} />
+          album={sharedAlbum} onSave={saveVisibility} onInvite={() => void openInvite()} onClose={() => setWho(false)} />
       )}
 
       {/* ---------- invite friends to edit ---------- */}
@@ -1556,10 +1587,11 @@ export default function Board({
         <div className="modal-back" onClick={() => setInvite(null)}>
           <div className="modal stack" onClick={(e) => e.stopPropagation()}>
             <div className="row between" style={{ flexWrap: "nowrap" }}>
-              <h2 style={{ margin: 0 }}>Invite friends to add to it</h2>
+              <h2 style={{ margin: 0 }}>{sharedAlbum ? "Who's in this album?" : "Invite friends to add to it"}</h2>
               <button className="icon-btn" aria-label="Close" onClick={() => setInvite(null)}><Icon name="x" size={18} /></button>
             </div>
-            <p className="muted small" style={{ margin: 0 }}>Friends you add can put their own saves, words and photos on "{board.name}" and change its look. Only you can rename it, delete it or change who sees it.</p>
+            <p className="muted small" style={{ margin: 0 }}>{sharedAlbum ? `Friends you add see every photo in "${board.name}" and can add their own. Only you can add or remove people.` : `Friends you add can put their own saves, words and photos on "${board.name}" and change its look. Only you can rename it, delete it or change who sees it.`}</p>
+            {others.length > 0 && <p className="small" style={{ margin: 0 }}><b>In it now:</b> you, {inIt}</p>}
             {invite.length === 0 ? (
               <p className="muted small">{(board.editors?.length ?? 0) > 0 ? "All your friends are already on it." : <>No friends to invite yet. Friends are people you follow who follow you back. Once you are, invite them here from Customize.</>} <Link href="/friends" className="btn" style={{ display: "flex", width: "fit-content", marginTop: 12 }}><Icon name="people" size={16} /> Find or invite friends</Link></p>
             ) : (

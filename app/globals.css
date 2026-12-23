@@ -3264,3 +3264,11 @@ body:has(.modal-back) .toast-row { top: calc(14px + var(--safe-top)); bottom: au
 
 /* Activity page: save and choose boards side by side, then send (and anything else about people) below. */
 .save-row > .btn { min-width: 0; white-space: nowrap; } .save-row .save-pick { padding: 14px 16px; } .save-row.more { margin-top: -4px; } .save-row.more > * { flex: 1; justify-content: center; }
+
+/* Shared albums: two buttons under the board, and the report form beside a photo. */
+.bc-two { position: absolute; left: 50%; transform: translateX(-50%); bottom: var(--bc-b); z-index: 4; display: flex; gap: 8px; } .bc-two .bc-open { position: static; transform: none; white-space: nowrap; } .bc-open.strong { background: #164a3a; color: #fff; }
+.al-why { display: grid; gap: 6px; margin-top: 10px; } .bt b .bswitch-together { font-style: normal; vertical-align: 2px; }
+
+/* Shared albums: two buttons under the board, and the report form beside a photo. */
+.bc-two { position: absolute; left: 50%; transform: translateX(-50%); bottom: var(--bc-b); z-index: 4; display: flex; gap: 8px; } .bc-two .bc-open { position: static; transform: none; white-space: nowrap; } .bc-open.strong { background: #164a3a; color: #fff; }
+.al-why { display: grid; gap: 6px; margin-top: 10px; } .bt b .bswitch-together { font-style: normal; vertical-align: 2px; }

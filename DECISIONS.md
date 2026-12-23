@@ -542,3 +542,13 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 - **Paying for something with a range asks what it came to,** and the total uses that from then on.
 - **Times stay in your own words,** and ones like "1 to 2 months" add up. Steps side by side run at the same time, so the total follows the longest way through.
 - **No database change.** The low end keeps the old field, so older budgets and charts read the same.
+
+## 51. Shared albums (Dec 23, 2026, Brenden's request)
+- **An album friends add to together,** made empty or from one of your own albums. It's a separate board with `style.album` set, so inviting and leaving work like any board made together. `lib/sharedAlbums.ts`. No database change.
+- **Only the people in it see it.** It can't be opened to friends or everyone, by anyone. Your own albums stay private until you share them, and your photos only go in when that box is ticked.
+- **A normal board can't be turned into an album,** because every photo in an album is seen by everyone in it.
+- **Your photos stay yours.** You can delete them any time, and they leave with you. The person who made the album can hand someone's photo back to them, but not delete it.
+- **Reporting a photo lets a curator open that one photo** until the report is closed. Nothing else in private storage opens for curators.
+- **Blocking someone takes each of you off the other's boards.** In a third person's album you both stay, but don't see each other's photos.
+- **New photos are announced once a day per person,** not once per photo.
+- **Room:** 300 photos a person and 600 MB in total, the same as before.
