@@ -49,7 +49,8 @@
 .swipe-page .toast, body:has(.swipe-page) .toast-row { top: calc(var(--top-h) + 8px); bottom: auto; }
 
 .sw-home .sw-stack { flex: none; aspect-ratio: 4 / 5; max-height: 48dvh; min-height: 300px; width: 100%; }
-.sw-home .sw-scroll { overflow: hidden; }
+/* The card has nothing to scroll here, so a finger or wheel on it moves the page. */
+.sw-home .sw-scroll { overflow: visible; overscroll-behavior: auto; }
 .sw-home-box { max-width: 520px; margin: 0 auto 20px; }
 .sw-home-box .section-title { margin: 0 0 8px; }
 
