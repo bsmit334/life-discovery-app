@@ -23,6 +23,8 @@ type Point = { lat: number; lng: number };
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_DAYS = 120;
 const IDEAS = 3;
+/** How far to look, in km, for something somebody asked for by name. */
+const ASKED_REACH = 10;
 
 // ---------- what kind of stop a place is ----------
 
@@ -96,7 +98,7 @@ function eventsFor(events: CityEventView[], date: string, places: Activity[], ne
 
 export interface IdeaContext { city: CityId; places: Activity[]; events: CityEventView[]; date?: string; previews: boolean; saved: Set<string> }
 
-async function context(userId: string, city: CityId, date?: string): Promise<IdeaContext> {
+export async function context(userId: string, city: CityId, date?: string): Promise<IdeaContext> {
   const [places, events, previews, rows] = await Promise.all([
     allPublished(city),
     date ? listEvents(userId, { city, from: date, to: date, limit: 200 }).catch(() => []) : Promise.resolve([]),
@@ -106,18 +108,26 @@ async function context(userId: string, city: CityId, date?: string): Promise<Ide
   return { city, places, events, date, previews, saved: new Set(rows.map((r) => String(r.activity_id))) };
 }
 
-const placeIdea = (a: Activity, near: Point | null): SpotIdea => ({ kind: "place", id: a.id, title: a.title, sub: spotSub(a), media: a.media, near: near && a.lat != null ? hop(km(near, { lat: a.lat, lng: a.lng! })) : undefined });
+export const placeIdea = (a: Activity, near: Point | null): SpotIdea => ({ kind: "place", id: a.id, title: a.title, sub: spotSub(a), media: a.media, near: near && a.lat != null ? hop(km(near, { lat: a.lat, lng: a.lng! })) : undefined });
 
 /**
  * Up to `n` spots for one kind of stop, near a point, no two alike. Close beats good, good beats
  * random, and something a person already saved gets a nudge. On a set night, events come first for
  * "Something to do".
  */
-export function ideasFor(ctx: IdeaContext, kind: StopKind, near: Point, o: { skip?: Set<string>; seed?: string; n?: number } = {}): SpotIdea[] {
+export function ideasFor(ctx: IdeaContext, kind: StopKind, near: Point, o: {
+  skip?: Set<string>; seed?: string; n?: number;
+  /** Adds to a place's score. Anything given a boost over 1 was asked for by name ("sushi"), so it's looked for further away and can repeat. */
+  boost?: (a: Activity) => number;
+  /** Leaves places out altogether. */
+  only?: (a: Activity) => boolean;
+  /** Leave events out: the page shows them somewhere else. */
+  noEvents?: true;
+} = {}): SpotIdea[] {
   const { skip = new Set<string>(), seed = "", n = IDEAS } = o;
   if (!hasIdeas(kind)) return [];
   const out: SpotIdea[] = [];
-  if (kind === "activity" && ctx.date) {
+  if (kind === "activity" && ctx.date && !o.noEvents) {
     for (const x of eventsFor(ctx.events, ctx.date, ctx.places, near, seed)) {
       if (out.length >= Math.ceil(n / 2) || skip.has(x.e.id)) continue;
       out.push({ kind: "event", id: x.e.id, title: x.e.title, sub: ["That night", x.e.venue, x.e.timeText].filter(Boolean).join(" · "), media: eventMedia(x.e, ctx.places, ctx.previews), near: hop(km(near, x.at)) });
@@ -127,17 +137,17 @@ export function ideasFor(ctx: IdeaContext, kind: StopKind, near: Point, o: { ski
   // There are far fewer places to bowl than to eat, so look further for them.
   const reach = kind === "activity" ? 3 : kind === "dance" ? 2.5 : 1.2;
   const pool = ctx.places
-    .filter((a) => !skip.has(a.id) && stopKindsOf(a, month).includes(kind))
-    .map((a) => ({ a, d: km(near, { lat: a.lat!, lng: a.lng! }) }));
+    .filter((a) => !skip.has(a.id) && stopKindsOf(a, month).includes(kind) && (!o.only || o.only(a)))
+    .map((a) => ({ a, d: km(near, { lat: a.lat!, lng: a.lng! }), boost: o.boost?.(a) ?? 0 }));
   let r = reach;
   while (r < 12 && pool.filter((x) => x.d <= r).length < n * 2) r *= 1.6;
   const ranked = pool
-    .filter((x) => x.d <= r)
-    .map(({ a, d }) => {
+    .filter((x) => x.d <= (x.boost > 1 ? Math.max(r, ASKED_REACH) : r))
+    .map(({ a, d, boost }) => {
       const main = spotSub(a).split(" · ")[0].toLowerCase();
       const checked = a.permission !== "listing" || a.tags.includes("verified") || !!a.website;
-      const score = a.quality * 0.6 + (checked ? 0.35 : 0) + (ctx.saved.has(a.id) ? 0.4 : 0) - (d / r) * 0.5 - (kind === "food" && everydayRank(main) ? 0.2 : 0) - (kind === "drinks" && !a.tags.includes("drinks") ? 0.05 : 0) + hash(seed + a.id) * 0.45;
-      return { a, main, score };
+      const score = a.quality * 0.6 + (checked ? 0.35 : 0) + (ctx.saved.has(a.id) ? 0.4 : 0) - (d / r) * 0.5 - (kind === "food" && everydayRank(main) ? 0.2 : 0) - (kind === "drinks" && !a.tags.includes("drinks") ? 0.05 : 0) + hash(seed + a.id) * 0.45 + boost;
+      return { a, main, score, asked: boost > 1 };
     })
     .sort((x, y) => y.score - x.score);
   const seen = new Set<string>();
@@ -146,7 +156,7 @@ export function ideasFor(ctx: IdeaContext, kind: StopKind, near: Point, o: { ski
     for (const x of ranked) {
       if (out.length >= n) break;
       const name = x.a.title.toLowerCase();
-      if (names.has(name) || (strict && kind !== "drinks" && kind !== "dance" && seen.has(x.main))) continue;
+      if (names.has(name) || (strict && kind !== "drinks" && kind !== "dance" && !x.asked && seen.has(x.main))) continue;
       names.add(name);
       seen.add(x.main);
       out.push(placeIdea(x.a, near));

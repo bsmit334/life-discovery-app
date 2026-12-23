@@ -18,6 +18,13 @@ export interface AppPage {
 export const APP_PAGES: AppPage[] = [
   // Sections
   { title: "What's on", about: "Events in your city", href: "/events", icon: "calendar", also: ["events", "concerts", "shows", "calendar", "things to do", "tonight", "whats on"] },
+  { title: "Plan something", about: "Birthdays, holidays, dates and nights out: ideas, then a plan", href: "/occasions", icon: "calendar", also: ["occasions", "big days", "plan an event", "holidays", "special occasion", "party ideas", "celebrate"] },
+  { title: "Plan a birthday", about: "Places and ideas for the birthday person", href: "/occasions/birthday", icon: "star", also: ["birthday", "birthday party", "birthday dinner", "birthday ideas"] },
+  { title: "Plan a date night", about: "Dinner and something to do together", href: "/occasions/date", icon: "heartline", also: ["date night", "date ideas", "anniversary", "romantic dinner"] },
+  { title: "Find a restaurant", about: "Say what you like, how much and where", href: "/occasions/restaurant", icon: "store", also: ["restaurant finder", "where to eat", "dinner reservation"] },
+  { title: "New Year's Eve", about: "Parties, dinners and who's open", href: "/occasions/new-years-eve", icon: "spark", also: ["nye", "new years", "new years eve", "countdown"] },
+  { title: "Super Bowl", about: "Where to watch, or host it", href: "/occasions/super-bowl", icon: "play", also: ["superbowl", "super bowl party", "big game"] },
+  { title: "Valentine's Day", about: "Plans for two, or for friends", href: "/occasions/valentines-day", icon: "heartline", also: ["valentines", "valentine", "galentines"] },
   { title: "Going out", about: "See where people are going tonight and this weekend", href: "/going", icon: "people", also: ["nightlife", "nights out", "tonight", "bars", "clubs", "im going"] },
   { title: "Watch", about: "Games on TV, new movies and watch parties", href: "/watch", icon: "play", also: ["watch party", "sports on tv", "movies", "game tonight", "hockey game"] },
   { title: "Food", about: "Places to eat and recipes to cook", href: "/food", icon: "store", also: ["restaurants", "eat", "cafes", "places to eat", "dinner", "lunch"] },

@@ -38,6 +38,8 @@ import { homeMedia } from "@/lib/homeFeed";
 import { readiness } from "@/lib/quickstart";
 import { weeklyPick } from "@/lib/weeklyPick";
 import { partnerEventsFor } from "@/lib/eventPromo";
+import HomeDays from "@/components/occasions/HomeDays";
+import { comingUp, LEAD_DAYS } from "@/lib/occasions";
 import PartnerShelf from "@/components/events/PartnerShelf";
 
 export const dynamic = "force-dynamic";
@@ -102,6 +104,8 @@ export default async function Home() {
 
   // What goes between the videos, most time-sensitive first. Empty ones drop out.
   const blocks: React.ReactNode[] = [
+    // Big days about a month away, so there's time to plan them. Only here: never a notification.
+    <HomeDays days={comingUp(todayInLondon(), LEAD_DAYS)} />,
     thisWeekend.length > 0 && (
         <>
           <div className="row between"><h2 className="section-title">This weekend in {CITIES[city].name}</h2><Link href="/events?when=weekend" className="btn sm">See all</Link></div>

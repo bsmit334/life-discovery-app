@@ -845,3 +845,13 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - **One link takes one yes.** After that, anyone else who opens it sees only that it's been answered. The link's preview picture never shows the ideas, the day or the answer.
 - **A no is easy.** It needs no name, never buzzes the sender's phone, and can't be answered with new days. "Another day" can.
 - **No typed addresses.** The link can reach anyone, so your own ideas and notes can't hold street addresses, phone numbers or links.
+
+## 94. Planning big days (Dec 23, 2026, Brenden's request)
+
+- **One place for every occasion.** `/occasions` takes a sentence ("birthday dinner for 8, she loves sushi, under $50") or a tap. Details are always optional. `lib/occasions.ts` has the days, the words and the reading of a sentence, with no AI service and no database.
+- **Big days come up by themselves.** From 31 days before (`LEAD_DAYS`) each one shows on Home, soonest first, and anyone can hide one. It's never a notification. Brenden: "That's not a good thing to send notifications about."
+- **Dates are worked out or looked up, never guessed.** The Super Bowl and Lunar New Year have a small table by year. A year that isn't in it doesn't come up.
+- **Offers are only ones somebody posted:** promotions in What's on and deals on a business's own listing. When there are none, the section isn't there.
+- **Opening hours for a holiday** come from a named source in `lib/data/holiday-hours.json`, matched by hand, and the page says to call.
+- **What you type about someone stays with you.** Tastes are in the page address, not saved, and never go into the plan: the birthday person can open the plan too.
+- **A plan is an ordinary plan** with stops and votes (`planOccasion` uses `createPlan` and `addNight`), so invites, reminders and texting a link all work.
