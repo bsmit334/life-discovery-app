@@ -112,18 +112,25 @@ export function fillSections<P extends { id: string; mediaKind: string }>(d: Pro
 
 const mix = (a: string, b: string, t: number) => "#" + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * t + parseInt(b.slice(i, i + 2), 16) * (1 - t)).toString(16).padStart(2, "0")).join("");
 
-export interface ProfileColours { bg: string; ink: string; sub: string; accent: string; onAccent: string }
+export interface ProfileColours { bg: string; ink: string; sub: string; accent: string; onAccent: string; soft: string }
 /** The profile's colours, or null for Lively's plain white. Words always stay readable, whatever background they choose. */
 export function coloursOf(d: Pick<ProfileDesign, "theme" | "bg">): ProfileColours | null {
   const readable = (bg: string) => ["#111111", "#ffffff"].sort((a, b) => contrast(bg, b) - contrast(bg, a)).find((c) => contrast(bg, c) >= 4.5) ?? "#000000"; // black always passes where those two don't
+  // Buttons are a touch of the word colour. On mid-tones that drowns the words, so they go the other way.
+  const softFor = (bg: string, ink: string, sub: string) => {
+    const s = mix(ink, bg, 0.1);
+    return Math.min(contrast(ink, s), contrast(sub, s)) >= 4.5 ? s : mix(contrast("#ffffff", ink) > contrast("#000000", ink) ? "#ffffff" : "#000000", bg, 0.25);
+  };
   if (d.bg) {
     const ink = readable(d.bg);
     const soft = mix(ink, d.bg, 0.75);
-    return { bg: d.bg, ink, sub: contrast(soft, d.bg) >= 4.5 ? soft : ink, accent: ink, onAccent: d.bg };
+    const sub = contrast(soft, d.bg) >= 4.5 ? soft : ink;
+    return { bg: d.bg, ink, sub, accent: ink, onAccent: d.bg, soft: softFor(d.bg, ink, sub) };
   }
   if (!d.theme) return null;
   const t = BOARD_THEMES[d.theme];
-  return { bg: t.bg, ink: t.ink, sub: contrast(t.sub, t.bg) >= 4.5 ? t.sub : t.ink, accent: t.accent, onAccent: readable(t.accent) };
+  const sub = contrast(t.sub, t.bg) >= 4.5 ? t.sub : t.ink;
+  return { bg: t.bg, ink: t.ink, sub, accent: t.accent, onAccent: readable(t.accent), soft: softFor(t.bg, t.ink, sub) };
 }
 export const fontOf = (d: Pick<ProfileDesign, "font">): string | undefined => (d.font && d.font !== "clean" ? BOARD_FONTS[d.font].family : undefined);
 
