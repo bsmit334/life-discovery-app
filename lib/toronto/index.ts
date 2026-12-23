@@ -14,7 +14,7 @@ import classesRaw from "../data/toronto/classes.json";
 import venuesRaw from "../data/toronto/venues.json";
 import festivalsRaw from "../data/toronto/festivals.json";
 import type { Database } from "../db";
-import { eateryActivities, type Eatery } from "../eateries";
+import { eateryActivities, withoutLostSites, type Eatery } from "../eateries";
 import { gymActivities, type Gym } from "../gyms";
 import { styleActivities, type StyleShop } from "../style";
 import { guideActivities, HOOD_GUIDES } from "../guides";
@@ -28,7 +28,7 @@ import { IDEAS, ideaActivity } from "../master";
 import { LONDON_ONLY_IDEAS, TORONTO_STARTS, TORONTO_SUMMARIES } from "./ideas";
 
 export const TORONTO_PLACES = curated as unknown as LondonPlace[];
-export const TORONTO_EATERIES = eateriesRaw as unknown as Eatery[];
+export const TORONTO_EATERIES = withoutLostSites(eateriesRaw as unknown as Eatery[]);
 /** Gyms, pools and rinks, then class studios (boxing, BJJ, martial arts, dance and pole, spin and pilates). */
 export const TORONTO_STYLE = styleRaw as unknown as StyleShop[];
 export const TORONTO_GYMS = [...(gymsRaw as unknown as Gym[]), ...(classesRaw as unknown as Gym[])];

@@ -15,6 +15,8 @@ import PhotoCredit from "@/components/PhotoCredit";
 import NearbyPlaces from "@/components/NearbyPlaces";
 import SafetyNote from "@/components/SafetyNote";
 import Img from "@/components/Img";
+import VideoStill from "@/components/VideoStill";
+import { slidesOf } from "@/lib/postMedia";
 import Icon from "@/components/Icon";
 import ActionBar, { MinorActions } from "@/components/ActionBar";
 import OutLink from "@/components/OutLink";
@@ -69,7 +71,7 @@ const SOCIAL = { solo: "Solo", social: "Social", either: "Solo or social" };
 function PostTile({ p }: { p: PostView }) {
   return (
     <Link prefetch={false} href={`/p/${p.id}`} className="tile" aria-label={`Post by ${p.author.username}`}>
-      {p.mediaKind === "video" ? <video src={`${p.mediaUrl}#t=0.1`} muted playsInline preload="metadata" /> : <img src={p.mediaUrl.replace(/w=\d+/, "w=300")} alt="" loading="lazy" />}
+      {p.mediaKind === "video" ? <VideoStill s={slidesOf(p)[0]} /> : <img src={p.mediaUrl.replace(/w=\d+/, "w=300")} alt="" loading="lazy" />}
       {p.mediaKind === "video" && <span className="tile-play">▶︎</span>}
     </Link>
   );
@@ -185,6 +187,7 @@ export default async function Page({ params, searchParams }: Props) {
           <div className="closeup-media">
             <Img media={a.media} large alt={a.title} />
             {a.media.site && <PhotoCredit {...a.media.site} page={`/activity/${a.id}`} />}
+            {a.media.mapTile && !a.media.site && <span className="photo-credit">Map of the area. No photo of this place yet.</span>}
           </div>
           <div className="closeup-body">
             <span className="muted small">

@@ -610,7 +610,20 @@ over a still picture, which iPhones don't always do, and there was no time limit
 - **Everything has a limit:** 20 seconds to open, then "Try again". Cancel works at any point, while uploading too.
 - **An upload that stops moving for 30 seconds starts over,** up to three tries.
 
-## 55. Rec leagues (Dec 23, 2026, from Aaron's feedback)
+## 57. Videos are made smaller before they upload (Dec 23, 2026, Brenden's request)
+Why videos were slow: phones sent the original file, and nothing showed until enough of it had arrived.
+- **The phone makes a 720p H.264 copy while you write the caption,** so it's often done by the time you tap Share. A 46 MB
+  4K test clip became 3 MB. No paid video service. `lib/videoFile.ts`, with the rules in `lib/videoPlan.ts`.
+- **Bigger originals are fine now:** up to 5 minutes, where the browser can do this. What gets stored still has to be under 50 MB.
+- **The copy leaves out the location** phones write inside videos. Any video sent as it was filmed (Journey, reflections, business posts, or when a copy can't be made)
+  has it blanked out first: `lib/videoPrivacy.ts`, inside `uploadFile`, so no page can forget. The picture and sound aren't touched.
+  A video we can't read isn't uploaded.
+- **If a copy stalls, comes out without its picture or would lose the sound, the original goes up instead,** if it's under 50 MB.
+- **Each new video has a still** (`poster` on the slide, no database change). Tiles show the still instead of loading the video.
+- **Reels loads the next video ahead,** and shows a play button when a phone in low power mode won't start one by itself.
+- **Phones may keep a photo or video for an hour.** Not longer, so something deleted or taken down doesn't linger.
+
+## 60. Rec leagues (Dec 23, 2026, from Aaron's feedback)
 
 - **One page for leagues, `/leagues`,** by sport, by area and "I don't have a team", because the question is "which one can I join near me". Linked from Gym & sports, the rec league communities, and the idea pages for team sports. Not a new circle at the top: there are already eleven.
 - **`lib/leagues.ts` is the source of truth.** Rows are seeded so a league can be saved, planned and searched, and `refineLeague` lays the file over them when they're read. Editing the file updates the live site with no database change.

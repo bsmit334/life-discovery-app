@@ -14,7 +14,7 @@ import { cityToday } from "./dates";
 import { getBoardStyle, saveBoardStyle } from "./boardStyle";
 import { BOARD_VISIBILITIES, type BoardVisibility } from "./sharing";
 import { mutualSql, notBlockedSql } from "./going";
-import { toActivity } from "./repo";
+import { listed } from "./listed";
 import { notify } from "./notifications";
 import type { Activity, BoardState } from "./types";
 
@@ -408,6 +408,7 @@ export async function boardsForViewer(ownerId: string, viewerId: string): Promis
       })
     : [];
   const byId = new Map(items.map((r) => [r.b_id as string, r]));
+  const show = await listed();
   return boards.map((b) => {
     // Only saves of the owner and the people editing it with them.
     const people = new Set([b.owner.id, ...b.editors.map((e) => e.id)]);
@@ -416,7 +417,7 @@ export async function boardsForViewer(ownerId: string, viewerId: string): Promis
       title: r!.b_title,
       theme: r!.b_theme,
       state: r!.b_state,
-      activity: r!.id ? toActivity(r!) : undefined,
+      activity: r!.id ? show(r!) : undefined,
       photo: r!.p_kind === "image" ? r!.p_url : undefined,
     }));
     return { id: b.id, name: b.name, visibility: b.visibility, style: publicStyle({ ...b.style, cards: b.style.cards.filter((c) => !isOff(b.style.off, c.id)) }, new Set(tiles.map((t) => t.id))), tiles };

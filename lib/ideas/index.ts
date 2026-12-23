@@ -6,6 +6,7 @@
 import { IDEAS, type Idea } from "../master";
 import { LONDON_ONLY_IDEAS, TORONTO_STARTS, TORONTO_SUMMARIES } from "../toronto/ideas";
 import type { Activity, Category } from "../types";
+import { IDEA_PHOTO } from "../listingPhotos";
 import { WRONG_STOCK_PHOTO } from "../stockFixes";
 import { IDEA_TEXT_1, type IdeaText } from "./content1";
 import { IDEA_TEXT_2 } from "./content2";
@@ -15,103 +16,11 @@ import { IDEA_TEXT_4 } from "./content4";
 export const IDEA_TEXT: Record<string, IdeaText> = { ...IDEA_TEXT_1, ...IDEA_TEXT_2, ...IDEA_TEXT_3, ...IDEA_TEXT_4 };
 const BY_KEY = new Map<string, Idea>(IDEAS.map((i) => [i.key, i]));
 
-/**
- * Checked by eye Dec 21, 2026: these articles' lead photos don't show the activity as people
- * do it today (old paintings, diagrams, a military drone for drone photography...). They keep
- * the plain tile until someone picks a better photo.
- */
-const NO_WIKI_PHOTO = new Set([
-  "acrylic-painting",
-  "alumni-groups",
-  "animal-shelter-volunteering",
-  "basic-car-maintenance",
-  "calligraphy-and-hand-lettering",
-  "card-grading-psa-bgs-cgc",
-  "card-shows-and-expos",
-  "carpentry-basics",
-  "city-council-and-civic-engagement",
-  "cocktail-bars-and-speakeasies",
-  "contemporary-and-ballet-adult-beginner",
-  "cooking-basics",
-  "crisis-and-peer-support-lines",
-  "debate",
-  "dive-bars-and-indie-venues",
-  "drag-brunch-and-drag-shows",
-  "drawing-and-sketching",
-  "drone-photography",
-  "epoxy-resin-river-tables-and-art",
-  "etiquette-and-hosting",
-  "felting-needle-and-wet",
-  "fermentation-kimchi-kombucha",
-  "fighting-game-locals",
-  "flower-arranging-and-dried-flowers",
-  "foraging-mushrooms-wild-leeks",
-  "fossils-and-meteorites",
-  "fostering-pets",
-  "genealogy",
-  "graphic-design-figma-canva",
-  "gratitude-practice",
-  "home-brewing-beer",
-  "hosting-a-supper-club",
-  "indie-cinema",
-  "jewellery-making-silversmithing",
-  "join-a-band",
-  "journaling",
-  "karate-taekwondo-judo",
-  "laser-cutting",
-  "lectures-and-talks",
-  "life-drawing-figure-drawing",
-  "manga-collecting",
-  "movie-nights",
-  "mural-and-street-art",
-  "musical-theatre",
-  "negotiation",
-  "oil-painting",
-  "outdoor-skating",
-  "paint-your-own-pottery",
-  "philosophy-discussion-groups",
-  "photo-walks",
-  "pins-and-enamel-pins",
-  "podcasting",
-  "political-campaign-volunteering",
-  "pottery-wheel-throwing",
-  "rage-rooms",
-  "reading-challenge",
-  "rec-ice-hockey-and-shinny",
-  "screenwriting",
-  "self-defence-classes",
-  "sell-something-you-made",
-  "selling-at-a-market",
-  "seniors-visiting-programs",
-  "sewing-and-garment-making",
-  "sewing-repairs",
-  "short-film-making",
-  "snow-tubing",
-  "social-media-content-creation",
-  "songwriting",
-  "spinning-yarn",
-  "sports-cards-hockey-basketball-baseball-football",
-  "starting-a-side-hustle",
-  "surfing-great-lakes",
-  "terrarium-building",
-  "theatre-nights",
-  "theatre-ushering",
-  "themed-dance-parties-emo-2000s-taylor-swift",
-  "time-management-and-productivity",
-  "tobogganing",
-  "tutoring-and-mentoring",
-  "typing-speed",
-  "voice-acting",
-  "weaving",
-  "welding-basics",
-  "wine-tasting",
-  "woodworking",
-]);
-
+// Ideas with a hand-picked photo (lib/listingPhotos.ts) don't need one from Wikipedia: those lead photos were old paintings, diagrams or the wrong thing.
 /** Activity id -> Wikipedia article whose free lead photo shows the subject (see lib/wikiphotos.ts). */
 export const IDEA_WIKI: Record<string, string> = {};
 for (const [key, [, wiki]] of Object.entries(IDEA_TEXT)) {
-  if (!wiki || NO_WIKI_PHOTO.has(key)) continue;
+  if (!wiki || key in IDEA_PHOTO) continue;
   IDEA_WIKI[`idea_${key}`] = wiki;
   if (!LONDON_ONLY_IDEAS.has(key)) IDEA_WIKI[`tor_idea_${key}`] = wiki;
 }
@@ -259,7 +168,8 @@ const GRADIENTS: Record<Category, string> = {
 /**
  * Applied when ideas are read: real description, next steps and links, and no stock photo that
  * doesn't match. Until the subject's own Wikimedia photo is stored, the card is a plain colour
- * tile with the title (Img draws it), never an unrelated picture.
+ * tile with the title (Img draws it), never an unrelated picture. Hand-picked photos go on in
+ * withSitePhoto (lib/listingPhotos.ts).
  */
 // Energy by kind of idea: the import gave every "Outdoors" idea "high", so bonsai was high energy.
 const LOW = new Set(["Garden", "Mind", "Body", "Classic", "Media", "Toys", "Trading cards", "Writing", "Visual", "Clay", "Fibre", "Glass & paper", "Home", "Tabletop", "Puzzles", "Languages", "Science", "Listen", "Create", "Business", "Digital", "Life", "Photo & video", "Cook", "Drink"]);
