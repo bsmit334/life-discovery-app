@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { call } from "@/lib/client";
 import { inviteTo } from "@/lib/inviteTo";
-import type { Who } from "@/lib/planInvites";
+import type { Invitees } from "@/lib/textInvite";
 import { clock, fromTimeInput, MAX_STOPS, minutesOf, STOP_KINDS, STOP_LABELS, TIMES, toTimeInput, VIBES, type StopKind, type VibeId } from "@/lib/nightKinds";
 import { withUnit, type OwnSpot } from "@/lib/ownPlace";
 import type { Media } from "@/lib/types";
@@ -32,7 +32,7 @@ export default function NightPlanner({ today, nights, areas, city, invited, arou
   const [rows, setRows] = useState<Row[] | null>(null);
   const [typing, setTyping] = useState<Row | null>(null);
   const [dry, setDry] = useState(false);
-  const [who, setWho] = useState<Who>({ people: invited, groups: [] });
+  const [who, setWho] = useState<Invitees>({ people: invited, groups: [] });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const toggle = (d: string) => setDates((x) => (x.includes(d) ? x.filter((y) => y !== d) : x.length >= MAX_NIGHTS ? x : [...x, d].sort()));

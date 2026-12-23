@@ -638,3 +638,11 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
   the share link and the feed too.
 - `lib/boardView.ts` holds the rules both the board and the visitor's view use, so they can't drift apart. The choices are kept
   in the board's style (`look`, `plans`) and can only be set along with who can see it. No migration.
+
+## 59. Invite anyone, by name or by phone number (Dec 23, 2026, Brenden's request)
+
+- **"Make it happen" has the same invite list as everywhere else:** friends, group chats, and a search for anyone on Lively. Someone you don't follow each other with gets the plan as a message, under the usual message request rules and blocks.
+- **A phone number opens your own Messages app** with the plan's name, day, time and link written out. You press send, so the text comes from you, it costs Lively nothing, and it isn't us texting someone who never agreed to it. They answer with a first name.
+- **The number never reaches Lively.** It isn't sent, saved, or matched to an account (`lib/textInvite.ts`, `forServer`). It's only held in the open page, so a reload forgets it.
+- **One text per number, not one group text,** so people's numbers aren't shown to each other.
+- **Date and time boxes** drop the iPhone's own drawing, which adds padding on top of the width and ran off the screen. One rule in `globals.css` covers all of them.

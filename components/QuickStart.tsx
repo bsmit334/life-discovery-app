@@ -2,6 +2,7 @@
 // The first two minutes: tap a few interests, get a filled Life Board, make one plan.
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { call } from "@/lib/client";
+import type { GroupPlan } from "@/lib/friends";
 import { CATEGORY_PHOTOS } from "@/lib/photos";
 import { BOARD_LOOKS, DEFAULT_STYLE, isCollageLayout, type BoardLookId } from "@/lib/boardTheme";
 import { CITIES, CITY_IDS, type CityId } from "@/lib/cities";
@@ -51,7 +52,7 @@ export default function QuickStart({ name, initial, city: initialCity, next }: {
   const [chosen, setChosen] = useState("");
   const [date, setDate] = useState("");
   const [inviting, setInviting] = useState(false);
-  const [shared, setShared] = useState<{ id: string; people: string[] } | null>(null);
+  const [shared, setShared] = useState<GroupPlan | null>(null);
   const [swapped, setSwapped] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -239,7 +240,7 @@ export default function QuickStart({ name, initial, city: initialCity, next }: {
             <a className="btn block" href={calendarHref(pick.activity.title, date)} download={`${pick.activity.title.slice(0, 40)}.ics`}><Icon name="calendar" size={16} /> Add to calendar</a>
             <a className="btn block" href={`/activity/${pick.activity.id}`}>How to do it</a>
           </div>
-          {inviting && <InviteSheet title={pick.activity.title} source={{ activityId: chosen, planDate: date }} askWhen={false} plan={shared ?? undefined} exclude={shared?.people} onPlan={(p) => setShared({ id: p.id, people: p.members.map((m) => m.username) })} onClose={() => setInviting(false)} />}
+          {inviting && <InviteSheet title={pick.activity.title} source={{ activityId: chosen, planDate: date }} askWhen={false} plan={shared ?? undefined} exclude={shared?.members.map((m) => m.username)} onPlan={setShared} onClose={() => setInviting(false)} />}
         </>
       )}
 
