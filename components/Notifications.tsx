@@ -21,7 +21,7 @@ export default function Notifications({ initial, following }: { initial: Notific
     return (
       <div className="center muted" style={{ padding: "40px 12px" }}>
         <p><b style={{ color: "var(--ink)" }}>Nothing yet.</b></p>
-        <p>Friend requests, plan invites and nights out from friends, a reminder the day before something you planned, and your weekend picks on Fridays show up here. That's it, no nagging.</p>
+        <p>Friend requests, plan invites and nights out from friends, a reminder the day before something you planned, and your weekend picks on Fridays show up here. So do replies and likes. No nagging.</p>
         <div className="row" style={{ justifyContent: "center" }}><Link href="/events?when=weekend" className="btn primary">See this weekend</Link><Link href="/invite" className="btn">Invite friends</Link></div>
       </div>
     );

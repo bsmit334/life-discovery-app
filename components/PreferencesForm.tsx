@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { call } from "@/lib/client";
 import { CATEGORY_PHOTOS } from "@/lib/photos";
+import RangePick from "./RangePick";
 import { CATEGORIES, CATEGORY_LABELS, type Category, type Preferences } from "@/lib/types";
 
 type Opt<T extends string> = { v: T; l: string }[];
@@ -65,7 +66,7 @@ export default function PreferencesForm({ initial }: { initial: Preferences }) {
     <div key="p">
       <h2 className="center">The practical stuff</h2>
       <p className="muted center">So ideas actually fit your life.</p>
-      <Choice label="Budget for trying something new" opts={BUDGET} value={p.budget} onChange={(v) => set("budget", v)} />
+      <div className="field"><RangePick label="Budget for trying something new" unit="$" own="My own budget" presets={BUDGET} value={p.budget} onChange={(v) => set("budget", v as Preferences["budget"])} /></div>
       <Choice label="Energy level" opts={ENERGY} value={p.energy} onChange={(v) => set("energy", v)} />
       <Choice label="Solo or social?" opts={SOCIAL} value={p.social} onChange={(v) => set("social", v)} />
       <Choice label="When are you usually free?" opts={TIME} value={p.time} onChange={(v) => set("time", v)} />

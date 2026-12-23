@@ -1,8 +1,10 @@
 "use client";
 import { useEffect, useMemo, useRef } from "react";
-import { DISTANCES, NO_PICKS, SECTIONS, countFilters, countPicks, type Counted, type Picks } from "@/lib/mapFilters";
+import { DISTANCES, NO_PICKS, SECTIONS, countFilters, countPicks, kmOf, type Counted, type Picks } from "@/lib/mapFilters";
 import type { MapPin } from "@/lib/mapPins";
+import { readRange } from "@/lib/ownRange";
 import Icon from "./Icon";
+import RangePick from "./RangePick";
 
 interface Props {
   pins: MapPin[];
@@ -91,21 +93,19 @@ export default function MapFilters({ pins, picks, onPicks, from, fromLabel, loca
                 <div className="mf-pills">{g.options.map(pill)}</div>
               </fieldset>
             ))}
-            <div className="mf-group mf-two">
-              {(counts.areas.length > 1 || picks.area) && (
+            {(counts.areas.length > 1 || picks.area) && (
+              <div className="mf-group mf-two">
                 <label>Area
                   <select value={picks.area} onChange={(e) => set({ area: e.target.value })}>
                     <option value="">Anywhere</option>
                     {counts.areas.map((a) => <option key={a.name} value={a.name}>{a.name} ({a.n})</option>)}
                   </select>
                 </label>
-              )}
-              <label>Distance
-                <select value={picks.within} onChange={(e) => { const within = Number(e.target.value); set({ within }); if (within) onLocate(); }}>
-                  <option value={0}>Any distance</option>
-                  {DISTANCES.map((d) => <option key={d} value={d}>Within {d} km</option>)}
-                </select>
-              </label>
+              </div>
+            )}
+            <div className="mf-group">
+              <RangePick label="Distance" unit="km" upTo own="My own" presets={[{ v: "", l: "Any" }, ...DISTANCES.map((d) => ({ v: `0-${d}`, l: `${d} km` }))]} value={picks.within ? `0-${picks.within}` : ""}
+                onChange={(v) => { const within = kmOf(readRange(v)?.max); if (within && !picks.within) onLocate(); set({ within }); }} />
             </div>
             {picks.within > 0 && <p className="muted small mf-from">Measured from {fromLabel}.{located ? "" : " Turn on location to measure from where you are."}</p>}
             <div className="mf-group">

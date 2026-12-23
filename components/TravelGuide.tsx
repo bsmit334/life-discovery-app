@@ -1,4 +1,6 @@
 "use client";
+import { daysIn, meets, moneyIn, readRange, type Range } from "@/lib/ownRange";
+import RangePick from "./RangePick";
 import { cityToday, daysUntil } from "@/lib/dates";
 import { CITIES, type CityId } from "@/lib/cities";
 import Link from "next/link";
@@ -36,13 +38,21 @@ export interface BigTripCard {
   flight: string;
 }
 
+const DRIVES = [{ v: "", l: "Any" }, { v: "0-1", l: "Under 1 h" }, { v: "0-2", l: "Under 2 h" }, { v: "0-3", l: "Under 3 h" }];
+const BUDGETS = [{ v: "", l: "Any" }, { v: "0-1000", l: "Under $1,000" }, { v: "1000-2000", l: "$1,000 to $2,000" }, { v: "2000+", l: "$2,000 or more" }];
+const DAYS = [{ v: "", l: "Any" }, { v: "0-4", l: "Up to 4 days" }, { v: "5-7", l: "5 to 7 days" }, { v: "8+", l: "8 or more" }];
+/** No filter fits everything; a trip that doesn't say fits no filter. */
+const fits = (want: string, has: Range | null) => { const w = readRange(want); return !w || (!!has && meets(w, has)); };
+
 const seasonNow = () => ["winter", "winter", "spring", "spring", "spring", "summer", "summer", "summer", "fall", "fall", "fall", "winter"][new Date().getMonth()];
 const fmtDrive = (m: number) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60}` : ""}`);
 
 export default function TravelGuide({ trips, bigTrips, plans: initialPlans, city = "london" }: { trips: TripCard[]; bigTrips: BigTripCard[]; plans: (BoardItem & { photo?: string })[]; city?: CityId }) {
   const [tab, setTab] = useState<"near" | "far">(bigTrips.length ? "far" : "near");
   const [season, setSeason] = useState<string>("");
-  const [maxDrive, setMaxDrive] = useState(0);
+  const [drive, setDrive] = useState("");
+  const [budget, setBudget] = useState("");
+  const [days, setDays] = useState("");
   const [length, setLength] = useState("");
   const [plans, setPlans] = useState(initialPlans);
   const [planning, setPlanning] = useState<string | null>(null);
@@ -52,10 +62,11 @@ export default function TravelGuide({ trips, bigTrips, plans: initialPlans, city
 
   const shown = useMemo(
     () => trips
-      .filter((t) => (!season || t.seasons.includes(season)) && (!maxDrive || t.driveMins <= maxDrive) && (!length || t.length === length))
+      .filter((t) => (!season || t.seasons.includes(season)) && fits(drive, { min: t.driveMins / 60, max: t.driveMins / 60 }) && (!length || t.length === length))
       .sort((a, b) => a.driveMins - b.driveMins),
-    [trips, season, maxDrive, length],
+    [trips, season, drive, length],
   );
+  const far = useMemo(() => bigTrips.filter((t) => fits(budget, moneyIn(t.budget)) && fits(days, daysIn(t.days))), [bigTrips, budget, days]);
   const now = seasonNow();
   const upcoming = plans.filter((p) => p.planDate && daysUntil(p.planDate) >= 0).sort((a, b) => a.planDate!.localeCompare(b.planDate!));
 
@@ -138,13 +149,11 @@ export default function TravelGuide({ trips, bigTrips, plans: initialPlans, city
             ))}
           </div>
           <div className="pills">
-            {[[0, "Any distance"], [60, "Under 1 h"], [120, "Under 2 h"], [180, "Under 3 h"]].map(([m, l]) => (
-              <button key={m} className={`pill ${maxDrive === m ? "on" : ""}`} onClick={() => setMaxDrive(m as number)}>{l}</button>
-            ))}
             {["", "Half day", "Full day", "Weekend"].map((l) => (
               <button key={l} className={`pill ${length === l ? "on" : ""}`} onClick={() => setLength(l)}>{l || "Any length"}</button>
             ))}
           </div>
+          <div className="range-set"><RangePick label="How long to get there" unit="h" own="My own" presets={DRIVES} value={drive} onChange={setDrive} /></div>
           <div className="trip-grid">
             {shown.map((t) => (
               <article key={t.id} className="trip-card">
@@ -168,8 +177,14 @@ export default function TravelGuide({ trips, bigTrips, plans: initialPlans, city
       )}
 
       {tab === "far" && (
+        <>
+        <div className="range-set">
+          <RangePick label="Rough budget" unit="$" presets={BUDGETS} value={budget} onChange={setBudget} />
+          <RangePick label="Days away" unit="days" presets={DAYS} value={days} onChange={setDays} />
+        </div>
+        {!far.length && <p className="muted center" style={{ padding: 30 }}>No trips match. Try a wider budget or more days.</p>}
         <div className="trip-grid">
-          {bigTrips.map((t) => (
+          {far.map((t) => (
             <article key={t.id} className="trip-card big">
               <Link prefetch={false} href={`/activity/${t.id}`} className="trip-photo" style={{ backgroundImage: `url(${t.photo})` }}>
                 <span className="trip-badge">{t.flight}</span>
@@ -185,6 +200,7 @@ export default function TravelGuide({ trips, bigTrips, plans: initialPlans, city
             </article>
           ))}
         </div>
+        </>
       )}
       <p className="muted small center" style={{ margin: "24px 8px" }}>Drive times are rough, from {CITIES[city].centerLabel}. Prices, hours and entry rules change, so check each official site before you go.</p>
       {toast && <div className="toast" role="status">{toast}</div>}

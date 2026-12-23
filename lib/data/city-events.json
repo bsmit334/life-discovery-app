@@ -9,7 +9,8 @@
 "address": "550 Wellington St",
 "url": "https://centennialhall.london.ca/",
 "source": "Centennial Hall site",
-"verification": "Verified Dec 20 2026"
+"verification": "Verified Dec 20 2026",
+"time": "3 pm"
 },
 {
 "id": "cev_21756ff6e5",
@@ -81,7 +82,8 @@
 "address": "580 Clarence St",
 "url": "",
 "source": "todocanada winter guide",
-"verification": "Listed by secondary source"
+"verification": "Listed by secondary source",
+"price": "Free to walk through"
 },
 {
 "id": "cev_83b910fb38",
@@ -105,7 +107,8 @@
 "address": "",
 "url": "https://www.londontourism.ca/events/downtown-london-trail-winter-window-walk-2026",
 "source": "todocanada winter guide",
-"verification": "Listed by secondary source"
+"verification": "Listed by secondary source",
+"price": "Free"
 },
 {
 "id": "cev_1a9a51463f",
@@ -129,7 +132,8 @@
 "address": "",
 "url": "https://www.yukyuks.com/london",
 "source": "Yuk Yuk's site",
-"verification": "Verified Dec 20 2026"
+"verification": "Verified Dec 20 2026",
+"time": "7:30 pm"
 },
 {
 "id": "cev_e00d3481d5",
@@ -141,7 +145,8 @@
 "address": "",
 "url": "https://www.yukyuks.com/london",
 "source": "Yuk Yuk's site",
-"verification": "Verified Dec 20 2026"
+"verification": "Verified Dec 20 2026",
+"time": "10 pm"
 },
 {
 "id": "cev_4c704911ec",
@@ -190,7 +195,8 @@
 "address": "550 Wellington St",
 "url": "https://centennialhall.london.ca/",
 "source": "Centennial Hall site",
-"verification": "Verified Dec 20 2026"
+"verification": "Verified Dec 20 2026",
+"time": "9:30 am to 2:30 pm"
 },
 {
 "id": "cev_dcbbe36c22",
@@ -975,7 +981,8 @@
 "address": "99 Dundas St",
 "url": "https://www.canadalifeplace.com/events/detail/forest-city-sips-2027",
 "source": "todocanada winter guide",
-"verification": "Listed by secondary source"
+"verification": "Listed by secondary source",
+"time": "4 to 11 pm"
 },
 {
 "id": "cev_27391b71eb",

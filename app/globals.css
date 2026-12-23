@@ -906,7 +906,7 @@ h3 { font-size: 15px; }
 .lp-photo { border-radius: var(--radius-lg); overflow: hidden; aspect-ratio: 4 / 5; background: var(--soft) center / cover no-repeat; display: flex; align-items: flex-end; padding: 16px; color: #fff; font-weight: 700; font-size: 16px; text-shadow: 0 1px 8px rgba(0,0,0,.4); }
 .lp-numbers { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); margin-top: 24px; }
 .lp-numbers div { background: #fff; border-radius: var(--radius); padding: 16px; }
-.lp-numbers b { display: block; font-size: 28px; color: var(--accent); }
+.lp-numbers b { display: block; font-size: 28px; line-height: 1.25; color: var(--accent); }
 .lp-numbers span { font-size: 13px; color: var(--ink-2); }
 .lp-cta { text-align: center; }
 .lp-cta .btn { min-width: 160px; }
@@ -2616,7 +2616,7 @@ label.pill.night-date { margin: 0; }
 .finder-goal.on span { color: rgba(255,255,255,.85); }
 .finder-q { margin-top: 14px; }
 .finder-q > b { display: block; margin-bottom: 7px; }
-.finder-rows { display: grid; grid-template-columns: repeat(3, auto); justify-content: start; gap: 0 32px; }
+.finder-rows { display: grid; grid-template-columns: repeat(2, auto); justify-content: start; gap: 0 32px; }
 .finder-out { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 18px; }
 .finder-match { display: flex; flex-direction: column; background: #fff; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; color: var(--ink); }
 .finder-match.best { border: 2px solid var(--accent); }
@@ -3293,6 +3293,28 @@ img[data-wait] { background-color: var(--soft); object-position: 0 -99999px; }
 /* Shared albums: two buttons under the board, and the report form beside a photo. */
 .bc-two { position: absolute; left: 50%; transform: translateX(-50%); bottom: var(--bc-b); z-index: 4; display: flex; gap: 8px; } .bc-two .bc-open { position: static; transform: none; white-space: nowrap; } .bc-open.strong { background: #164a3a; color: #fff; }
 .al-why { display: grid; gap: 6px; margin-top: 10px; } .bt b .bswitch-together { font-style: normal; vertical-align: 2px; }
+
+/* Your own range (Dec 23): quick answers, then From and To */
+.range { display: grid; gap: 8px; min-width: 0; }
+.range-label { font-size: 14px; font-weight: 600; }
+.range-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.range-own { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
+.range .range-own { scroll-margin: 90px 0 120px; }
+.range-own > label { margin: 0; display: grid; gap: 4px; font-size: 13px; font-weight: 600; flex: 0 1 150px; min-width: 0; }
+.range-own > label input { width: 100%; min-width: 0; }
+.range-own > .small { flex: 1 1 100%; }
+.range-box { position: relative; display: block; }
+.range-box i { position: absolute; top: 50%; right: 14px; transform: translateY(-50%); font-style: normal; font-weight: 500; color: var(--muted); pointer-events: none; }
+.range-box i:first-child { right: auto; left: 14px; }
+.range-box i:first-child + input { padding-left: 28px; }
+.range-box input:not(:last-child) { padding-right: 48px; }
+.range-set { display: grid; gap: 14px; margin: 4px 4px 18px; }
+.qs-budget { margin-top: 14px; }
+.night-each { margin: -8px 0 0; }
+.we-own { margin-top: 8px; }
+.mf-group .range-label { font-size: 13px; }
+.finder-q .range { gap: 7px; }
+
 /* a message or friend request that arrives while the app is open */
 .bottomnav a { position: relative; }
 .bottomnav a > .bell-count { top: 4px; right: calc(50% - 22px); font-weight: 700; box-shadow: none; }
@@ -3339,6 +3361,22 @@ img[data-wait] { background-color: var(--soft); object-position: 0 -99999px; }
 .who-phone ~ p { margin: 6px 0 0; }
 .inv-texts { display: flex; flex-direction: column; gap: 8px; } .inv-texts p { margin: 0; }
 .planit .who-list { max-height: 32dvh; }
+
+/* Rec leagues (/leagues) */
+.lg-filters { display: grid; gap: 2px; margin-top: 12px; }
+.lg-count { margin: 4px 4px 12px; }
+.lg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+.lg-card { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: #fff; }
+.lg-photo { display: block; aspect-ratio: 16 / 9; background: var(--soft); }
+.lg-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.lg-body { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px 14px; flex: 1; }
+.lg-body h2 { margin: 0; font-size: 16px; line-height: 1.25; }
+.lg-body p { margin: 0; }
+.lg-sports { font-weight: 600; }
+.lg-solo { background: #eef5d6; color: var(--accent); }
+.lg-actions { display: flex; gap: 8px; margin-top: auto; padding-top: 8px; }
+.lg-actions .btn { flex: 1; justify-content: center; text-align: center; }
+.clamp3 { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 
 /* Boards as others see them, and choosing how much they see */
 .shared-lboard { overflow: clip; } .shared-up { margin-bottom: 10px; } .shared-lboard .bc-title { margin: 0; }

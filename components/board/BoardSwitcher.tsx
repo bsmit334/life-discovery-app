@@ -137,7 +137,7 @@ export default function BoardSwitcher({ boards, current, main, albumsOn = false 
                 ))}
               </div>
               <p className="muted small" style={{ margin: "6px 0 0" }}>
-                {vis === "private" ? (t?.together ? "Just you and the people you invite. You pick them next." : "Private. You can share it later.") : vis === "friends" ? "People you follow who follow you back see it on your profile." : "Any member can see it on your profile."} Others only ever see photos, titles and your words.
+                {vis === "private" ? (t?.together ? "Just you and the people you invite. You pick them next." : "Private. You can share it later.") : vis === "friends" ? "People you follow who follow you back see it on your profile." : "Any member can see it on your profile."} Others see photos, titles and your words, never your notes or dates.
               </p>
             </div>}
             {error && <p className="error small">{error}</p>}

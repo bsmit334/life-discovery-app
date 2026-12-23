@@ -68,7 +68,7 @@ export default async function Page() {
         </div>
         <div className="panel">
           <h2>Run a business or club?</h2>
-          <p className="muted">Claim your listing, post deals and clips, and see how many people view and save it. Free during the London pilot.</p>
+          <p className="muted">Claim your listing, post deals and clips, and see how many people view and save it. Free during the pilot.</p>
           <Link href="/business" className="btn dark">Business dashboard</Link>
         </div>
         <div className="panel stack">
