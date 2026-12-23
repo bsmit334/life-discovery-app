@@ -526,3 +526,11 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 - **Detail stays out of the way.** The form shows the basics, and each extra appears when you tap it. "Show details" writes everything out on the chart. "Dates" puts the steps in order of time.
 - **The next step respects it all:** it skips paths you didn't pick, waits for what a step needs, and prefers something you can do now over something you're waiting on.
 - **No database change.** It's optional fields in the same JSON, so older charts are untouched. The lines still make a tree; "waits for" shows as words, because crossing lines get hard to read on a phone.
+
+## 49. Saving to the boards you pick (Dec 23, 2026, Brenden's request)
+- **One tap still saves,** to the Life Board. The message that follows has "Choose boards", and tapping a saved bookmark opens the same list. `components/SaveSheet.tsx`, `lib/savePlaces.ts`.
+- **Tick as many as you like:** the Life Board, a board inside it, your separate boards, and boards you were invited to. Each line says who can see that board.
+- **Make a new board right there,** on its own or inside the Life Board. It's ticked straight away.
+- **It's one save, shown in several places,** so notes and dates stay together. No database change.
+- **Unticking the Life Board** takes it off there and hides it from others there. It stays on the other boards. Unticking everything removes the save, after saying what goes with it.
+- **A plan, a program or a roadmap you start still goes on the Life Board,** because that's where tracking lives. You can add it to other boards from its message.

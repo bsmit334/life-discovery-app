@@ -308,6 +308,8 @@ export default function Board({
   }, [ordered, style.sections, plan.pieces, album]);
   const inSection = (i: Item) => !collection || (collection === REELS_KEY ? !!i.cover : scopeKeys!.has(i.theme));
   const countIn = (k: string) => { const f = familyOf(k); return ordered.filter((i) => f.has(i.theme)); };
+  /** The same, without what was taken off that section: what you'd see on opening it. */
+  const seenIn = (k: string) => countIn(k).filter((i) => !style.off.includes(`${freeScope(k)}.${i.id}`));
   const topSections = sections.filter(([k]) => !secConf(k)?.parent);
   const sec = secConf(collection);
   const scopeItems = ordered.filter(inSection);
@@ -422,7 +424,7 @@ export default function Board({
     return { id, userId: me, title, theme: section.key, state: "curious", notes: "", links: [], isPrivate: true, createdAt: "", updatedAt: "", activity: null, cover: null, section } as Item;
   };
   const sectionTile = (k: string): Item => {
-    const xs = k === REELS_KEY ? savedReels : countIn(k);
+    const xs = k === REELS_KEY ? savedReels : seenIn(k);
     const inside = familyOf(k), mineIn = album.filter((p) => inside.has(p.section));
     const photo = secConf(k)?.cover ?? (mineIn[0] ? photoSrc(mineIn[0].id, "full") : null) ?? SECTION_PHOTOS[k] ?? firstPhoto(xs) ?? sectionPhoto(k, secLabel(k));
     return tileFor(sectionTileId(k), secLabel(k), photo, { key: k, count: xs.length, plan: plan.pieces.some((p) => inside.has(p.section)), photos: mineIn.length });
@@ -596,7 +598,7 @@ export default function Board({
   }
   function putBack(id: string) {
     if (arranging) remember();
-    saveStyle({ off: style.off.filter((x) => x !== offKey(id)) });
+    saveStyle({ off: style.off.filter((x) => x !== offKey(id) && x !== id) });
     setSheet(null);
   }
   function addShape(shape: ShapeId) {
@@ -1098,7 +1100,7 @@ export default function Board({
                   <b>Everything</b><span>{items.length} saved</span>
                 </button>
                 {topSections.map(([t]) => {
-                  const xs = countIn(t);
+                  const xs = seenIn(t);
                   const conf = secConf(t);
                   const subs = childrenOf(t).length;
                   return (
@@ -1132,7 +1134,7 @@ export default function Board({
               </div>
               <div className="folders">
                 {childrenOf(collection).map((k) => {
-                  const xs = countIn(k);
+                  const xs = seenIn(k);
                   const conf = secConf(k);
                   const look = conf?.theme ? themeVars(conf.theme) : undefined;
                   return (

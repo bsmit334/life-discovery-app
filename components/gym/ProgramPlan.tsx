@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { call } from "@/lib/client";
+import { announceSaved } from "@/components/SaveSheet";
 import { usePlans } from "@/components/careers/usePlans";
 import { flowFromPhases } from "@/lib/flow";
 import type { SkillVideo } from "@/lib/skillVideos";
@@ -46,7 +47,8 @@ export default function ProgramPlan({ planId, activityId, notYours, weeks, sessi
     await start(planId);
     // Also pin it to the Life Board so it shows with everything else you're planning.
     if (activityId) await call("/api/board", { activityId, state: "planning" }).catch(() => {});
-    flash(activityId ? "Program saved to your Life Board" : "Tracking on. It's on your Life Board under Training");
+    if (activityId) announceSaved({ activityId }, "Program saved");
+    else flash("Tracking on. It's on your Life Board under Training");
   }
   const [charted, setCharted] = useState(false);
   const [busy, setBusy] = useState(false);
