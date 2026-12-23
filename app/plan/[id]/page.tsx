@@ -1,4 +1,8 @@
 import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import DateSent from "@/components/date/DateSent";
+import { askLink, loadAsk } from "@/lib/dateAsk";
+import { cityToday, nightOptions } from "@/lib/going";
 import Nav from "@/components/Nav";
 import PlanView from "@/components/PlanView";
 import { AlertsTip } from "@/components/PhoneAlerts";
@@ -21,6 +25,24 @@ export default async function Page({ params, searchParams }: Props) {
   const { id } = await params;
   const { code } = await searchParams;
   const u = await userOrLogin(`/plan/${id}${code ? `?code=${encodeURIComponent(code)}` : ""}`);
+  const ask = await loadAsk(id, { userId: u.id });
+  if (ask) {
+    const link = await askLink(id);
+    // The person who was asked has one page for it: the invite.
+    if (ask.viewer !== "host") {
+      if (ask.viewer === "answered" && link) redirect(`/s/${link}`);
+      notFound();
+    }
+    return (
+      <main className="page">
+        <Nav admin={u.role === "admin"} name={u.name} />
+        <div className="narrow">
+          <Link href="/friends" className="muted small">Back to friends and plans</Link>
+          <DateSent initial={ask} token={link} today={cityToday()} nights={nightOptions()} />
+        </div>
+      </main>
+    );
+  }
   let plan = null;
   let off = false;
   try {

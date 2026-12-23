@@ -8,6 +8,7 @@
 // Group chats are in lib/groupChats.ts and share the messages table. Photos, voice, polls, replies and reactions
 // for both are in lib/chatExtras.ts.
 // Messages are delivered by the open page checking every few seconds; no paid realtime service.
+import { askRow } from "./dateAskStore";
 import { hiddenDemo, notDemoSql } from "./demo";
 import { listedAt } from "./cityEvents";
 import { db, newId, now, type Row, type Tx } from "./db";
@@ -145,6 +146,12 @@ export async function buildShare(tx: Tx, me: string, share: unknown, to?: string
       [id, me],
     );
     if (!g) throw new AppError(404, "Plan not found.");
+    // Asking someone out opens the invite itself, where only they can answer.
+    if (await askRow(tx, id)) {
+      const [l] = await tx.query("select token from share_links where kind = 'plan' and target_id = $1 and user_id = $2 and active", [id, me]);
+      if (!l) throw new AppError(404, "Plan not found.");
+      return { kind, id, title: g.title, url: `/s/${l.token}`, subtitle: "Open it to answer" };
+    }
     const date = g.plan_date ? new Date(g.plan_date).toISOString().slice(0, 10) : "";
     const when = [date && new Date(date + "T12:00:00Z").toLocaleDateString("en-CA", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }), g.time_text].filter(Boolean).join(", ");
     return { kind, id, title: g.title, url: `/plan/${g.id}?code=${g.invite_code}`, subtitle: when ? `Plan · ${when}` : "Plan · date to be decided" };

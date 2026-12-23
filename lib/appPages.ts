@@ -53,6 +53,7 @@ export const APP_PAGES: AppPage[] = [
   { title: "Schools and communities", about: "Pages for your campus or group", href: "/c", icon: "people", also: ["school", "campus", "western", "fanshawe", "university", "college", "community"] },
   // Friends and plans
   { title: "Plan a night out", about: "Pick stops, invite friends and vote", href: "/plan/new", icon: "calendar", member: true, also: ["plan", "make a plan", "new plan", "invite friends to a bar", "group plan", "night out", "hang out", "invite to event"] },
+  { title: "Ask someone out", about: "Pick a few ideas and send one link they can answer", href: "/plan/date", icon: "heartline", member: true, also: ["date", "plan a date", "date night", "ask out", "dating", "first date"] },
   { title: "Friends and plans", about: "Your friends, invites and plans together", href: "/friends", icon: "people", member: true, also: ["friends", "my plans", "plans", "invites", "invitations", "shared boards"] },
   { title: "Find friends", about: "Search people by name or username", href: "/people", icon: "adduser", member: true, also: ["add friends", "people", "find people", "search people", "suggestions", "follow people"] },
   { title: "Invite friends", about: "Your link for friends who aren't on Lively", href: "/invite", icon: "share", member: true, also: ["invite", "invite link", "referral", "share lively"] },

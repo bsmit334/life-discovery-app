@@ -836,3 +836,12 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - **"Free" means always free.** The map and "Free places" used the price level alone, so places marked "Usually free", "By donation" or "Low-cost or free" counted. They now use `isFree` in `lib/price.ts`.
 - **No promise of videos until there are some.** The skills page mentions members' videos only when at least one skill has them.
 - **Trips start in the right place** (Montreal was "QC, Ontario"), and a guide with ideas but no day-by-day plan says so.
+
+## 93. Ask someone out (Dec 23, 2026, Brenden's request)
+
+- **It's for someone you already know or are talking to.** You pick up to four ideas and five days, send one link, and they pick one of each and say yes without an account. There's no browsing or matching with people.
+- **It stays quiet.** The way in is one line on "Plan a night out", plus search. It has no tab and no place on Home. Brenden: "don't make it the focus of the app".
+- **It sits on an ordinary plan** with a row in `date_asks` (supabase/047), so calendars, reminders and the plans list work. `lib/dateAsk.ts` has the rules, `lib/dateAskStore.ts` the small reads other files need.
+- **One link takes one yes.** After that, anyone else who opens it sees only that it's been answered. The link's preview picture never shows the ideas, the day or the answer.
+- **A no is easy.** It needs no name, never buzzes the sender's phone, and can't be answered with new days. "Another day" can.
+- **No typed addresses.** The link can reach anyone, so your own ideas and notes can't hold street addresses, phone numbers or links.

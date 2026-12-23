@@ -1,3 +1,4 @@
+import { forgetAnswers } from "./dateAskStore";
 import { everydayRank, isMainstreamEatery } from "./chains";
 // Domain operations. Every function that touches user data takes the acting
 // userId and enforces ownership here, so API routes and pages can't forget to.
@@ -677,6 +678,7 @@ export async function deleteMyAccount(userId: string) {
     // Places, skills and events they added go too (business listings stay, without their name).
     await tx.query("delete from activities where submitted_by = $1 and business_id is null", [userId]);
     await tx.query("delete from city_events where submitted_by = $1 and source = 'member'", [userId]);
+    await forgetAnswers(tx, userId);
     // Everything the user owns (posts, follows, likes, board, reflections) cascades from the users row.
     await tx.query("delete from users where id = $1", [userId]);
   });
