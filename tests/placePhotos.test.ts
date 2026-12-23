@@ -1,13 +1,16 @@
 // Brenden (Dec 2026): a photo on a place has to be of that place, on the map and on its page.
 import { describe, expect, it } from "vitest";
+import sharp from "sharp";
 import { db } from "@/lib/db";
 import { toPin } from "@/lib/mapPins";
+import { checkPicture } from "@/lib/pictureCheck";
 import { photoLayers, smallPhoto } from "@/lib/photoSize";
 import { thumbOf } from "@/lib/listed";
 import { buildShare } from "@/lib/messages";
 import { activitiesByIds, allPublished, saveToBoard } from "@/lib/services";
+import { previewBoard } from "@/lib/boards";
 import { boardForViewer } from "@/lib/sharing";
-import { forgetPhotoCache, isRealPlace, isTheirSite, pagePhotos, photoSize, sitePhotoMap, withSitePhoto } from "@/lib/sitephoto";
+import { forgetPhotoCache, isRealPlace, isTheirSite, pagePhotos, sitePhotoMap, withSitePhoto } from "@/lib/sitephoto";
 import { freshDB } from "./helpers";
 
 const DELILAHS = "eat_n10837028818";
@@ -35,13 +38,25 @@ describe("finding a photo on a place's own page", () => {
     expect(isTheirSite("<title>Welcome</title> <a href='https://delilahslondon.com'>home</a>", "Delilah's")).toBe(false);
     expect(isTheirSite("<title>Café Zoë</title>", "Cafe Zoe")).toBe(true);
   });
-  it("measures JPEGs and WebPs", () => {
-    const jpg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 4, 0, 0, 0xff, 0xc0, 0, 17, 8, 2, 0x58, 3, 0x20, 3, 0, 0, 0, 0]);
-    expect(photoSize(jpg)).toEqual({ width: 800, height: 600 });
-    const webp = new Uint8Array(40);
-    webp.set(Buffer.from("RIFF0000WEBPVP8X"), 0); webp.set([0x1f, 3, 0, 0x57, 2, 0], 24);
-    expect(photoSize(webp)).toEqual({ width: 800, height: 600 });
-    expect(photoSize(new Uint8Array(40))).toBeNull();
+  it("skips gambling pages and domains for sale that kept the business's name", () => {
+    expect(isTheirSite("<title>Delilah's</title><p>Situs slot gacor. Bonus maxwin, RTP hari ini.</p>", "Delilah's")).toBe(false);
+    expect(isTheirSite("<title>delilahs.com</title><p>Premium domain for sale. Delilahs</p>", "Delilah's")).toBe(false);
+    expect(isTheirSite(`<title>Delilah's Gym</title><div slot="a"></div><div slot="b"></div><i slot="c"></i><p>Book class slots. Slots go fast, more slots soon.</p>`, "Delilah's")).toBe(true);
+  });
+  it("tells a photo from a logo, a text card and a tiny picture", async () => {
+    // Looks like a photo to the check: many shades everywhere.
+    const px = Buffer.alloc(800 * 600 * 3);
+    for (let y = 0; y < 600; y++) for (let x = 0; x < 800; x++) { const i = (y * 800 + x) * 3; px[i] = (x / 800) * 255; px[i + 1] = (y / 600) * 255; px[i + 2] = 128 + 100 * Math.sin(x / 90) * Math.cos(y / 70); }
+    const photo = await sharp(px, { raw: { width: 800, height: 600, channels: 3 } }).jpeg().toBuffer();
+    const logo = await sharp(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600"><rect width="800" height="600" fill="#123a2d"/><circle cx="400" cy="300" r="150" fill="#fff"/></svg>')).jpeg().toBuffer();
+    const clear = await sharp({ create: { width: 800, height: 600, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).png().toBuffer();
+    const place = { photo: true, minWidth: 400 };
+    expect(await checkPicture(photo, place)).toBe(true);
+    expect(await checkPicture(logo, place)).toBe(false);
+    expect(await checkPicture(logo, { photo: false, minWidth: 400 })).toBe(true); // an event's poster may be flat
+    expect(await checkPicture(clear, place)).toBe(false);
+    expect(await checkPicture(await sharp(photo).resize(200).toBuffer(), place)).toBe(false);
+    expect(await checkPicture(Buffer.from("not a picture"), place)).toBe(false);
   });
 });
 
@@ -60,12 +75,20 @@ describe("no stock photo stands in for a real place", () => {
   }, 120_000);
   it("shows a found photo with its credit, on the map too", async () => {
     const d = await db();
-    await d.query("insert into site_photos (activity_id, image, status, fetched_at) values ($1,'https://delilahslondon.com/outside.jpg','ok',now()) on conflict (activity_id) do update set image = excluded.image, status = 'ok'", [DELILAHS]);
+    await d.query("insert into site_photos (activity_id, image, status, fetched_at) values ($1,'https://delilahslondon.com/outside.jpg','photo',now()) on conflict (activity_id) do update set image = excluded.image, status = 'photo'", [DELILAHS]);
     forgetPhotoCache();
     const a = (await allPublished("london")).find((x) => x.id === DELILAHS)!;
     const now = withSitePhoto(a, await sitePhotoMap());
     expect(now.media.site).toMatchObject({ image: "https://delilahslondon.com/outside.jpg", label: "delilahslondon.com" });
     expect(toPin(now, true)).toMatchObject({ photo: "https://delilahslondon.com/outside.jpg", more: { photoBy: "delilahslondon.com" } });
+  });
+  it("hides website pictures saved before the logo check until they're checked again", async () => {
+    const d = await db();
+    const put = (at: string, status: string) => d.query("update site_photos set status = $2, fetched_at = $3 where activity_id = $1", [DELILAHS, status, at]);
+    const shown = async () => { forgetPhotoCache(); return (await sitePhotoMap()).has(DELILAHS); };
+    await put("2026-12-23T02:00:00Z", "ok"); expect(await shown()).toBe(false);
+    await put("2026-12-21T02:00:00Z", "ok"); expect(await shown()).toBe(true); // looked at by eye
+    await put("2026-12-23T02:00:00Z", "photo"); expect(await shown()).toBe(true);
   });
   it("puts the verified owner's own photo first, and nobody else's", async () => {
     const d = await db();
@@ -93,6 +116,9 @@ describe("every page shows the same photo for a listing", () => {
     const tiles = (await boardForViewer("u_ow", "u_ow"))!;
     expect(tiles).toHaveLength(5);
     for (const t of tiles) expect(t.activity!.media).toEqual(own.get(t.activity!.id)!.media);
+    const designed = (await previewBoard("u_ow", null, false)).tiles;
+    expect(designed).toHaveLength(5);
+    for (const t of designed) expect(t.activity!.media).toEqual(own.get(t.activity!.id)!.media);
     const golf = picks.find((a) => a.title === "Golf")!;
     await sitePhotoMap();
     const card = await d.transaction((tx) => buildShare(tx, "u_ow", { kind: "activity", id: golf.id }));

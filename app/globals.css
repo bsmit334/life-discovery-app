@@ -3319,3 +3319,19 @@ img[data-wait] { background-color: var(--soft); object-position: 0 -99999px; }
 .learned li span { color: var(--muted); font-size: 13px; }
 .learned button { display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; }
 .learned button:hover { background: var(--soft); }
+
+/* Boards as others see them, and choosing how much they see */
+.shared-lboard { overflow: clip; } .shared-up { margin-bottom: 10px; } .shared-lboard .bc-title { margin: 0; }
+.shared-nudge { display: grid; justify-items: center; gap: 10px; margin: 0 0 12px; padding: 14px 16px; border-radius: 14px; background: #f3f8f5; text-align: center; }
+.shared-nudge p { margin: 0; font-size: 14px; line-height: 1.45; }
+.shared-look { position: relative; aspect-ratio: 1; border-radius: 14px; overflow: hidden; display: grid; } .shared-look > * { width: 100%; height: 100%; object-fit: cover; }
+.shared-look.flow { aspect-ratio: 4 / 5; }
+.shared-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; } .shared-list li { display: flex; gap: 10px; align-items: center; overflow-wrap: anywhere; }
+.shared-list i { flex: none; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 6px; border: 1.5px solid #b9b9b9; } .shared-list .done { color: var(--ink-2); } .shared-list .done i { background: #164a3a; border-color: #164a3a; color: #fff; }
+.shared-pick { display: grid; } .shared-pick a { display: grid; grid-template-columns: 24px minmax(0, 1fr) 16px; gap: 12px; align-items: center; min-height: 58px; border-bottom: 1px solid var(--line); color: inherit; text-decoration: none; }
+.shared-pick b { display: block; font-size: 15px; } .shared-pick small { font-size: 13px; color: var(--ink-2); }
+.who-how { display: grid; gap: 8px; } .who-how h3 { margin: 4px 0 0; font-size: 15px; }
+.who-plans { margin: 0; font-weight: 400; display: flex; align-items: center; gap: 14px; padding: 12px 14px; border: 1.5px solid var(--line); border-radius: 14px; cursor: pointer; }
+.who-plans span { flex: 1; } .who-plans b { display: block; font-size: 15px; } .who-plans small { display: block; margin-top: 2px; font-size: 13px; color: var(--ink-2); } .who-plans input { flex: none; width: 22px; height: 22px; accent-color: #164a3a; }
+.modal.who-preview .lboard { isolation: isolate; } .modal.who-preview { padding: 0 12px 16px; width: min(760px, 100%); max-width: 760px; }
+.who-preview-top { position: sticky; top: 0; z-index: 60; display: flex; align-items: center; justify-content: space-between; margin: 0 -12px; padding: 12px 16px; background: #fff; border-bottom: 1px solid var(--line); }

@@ -5,6 +5,9 @@ import { eventImage } from "./photoFilter";
 import { db } from "./db";
 import { previewPhotosOn } from "./cityEvents";
 import { AppError, missingTable, notSwitchedOn } from "./errors";
+import { getBoardStyle, setShown, type Shown } from "./boardStyle";
+import { cleanStyle } from "./boardTheme";
+import { hiddenSections, inHidden } from "./boardView";
 import { cityToday, mutualSql, notBlockedSql, nightLabel } from "./going";
 import { listed } from "./listed";
 import { toProfile } from "./repo";
@@ -42,9 +45,14 @@ export async function boardLinkOn(userId: string): Promise<boolean> {
   }
 }
 
-export async function setBoardVisibility(userId: string, visibility: unknown): Promise<{ visibility: BoardVisibility }> {
+/** `shown` is what the person picked in the same step. Left out, what others see doesn't change. */
+export async function setBoardVisibility(userId: string, visibility: unknown, shown?: Shown): Promise<{ visibility: BoardVisibility }> {
   if (!BOARD_VISIBILITIES.includes(visibility as BoardVisibility)) throw new AppError(400, "Pick who can see your board.");
   try {
+    // Going private forgets it, so opening the board again always starts with a fresh choice.
+    const show = visibility === "private" ? { look: false, plans: false } : shown;
+    // What shows is settled before the board opens, so nobody gets a glimpse of more than was picked.
+    if (show) await setShown(userId, show);
     await (await db()).query("update users set board_visibility = $2 where id = $1", [userId, visibility]);
     // "Only me" means only you: the public link stops working too. You can turn it back on.
     if (visibility === "private" && (await boardLinkOn(userId))) await (await db()).query("update share_links set active = false where user_id = $1 and kind = 'board'", [userId]);
@@ -64,22 +72,32 @@ export const stillOnSql = (b: string) =>
   `not exists (select 1 from board_styles bs, jsonb_array_elements_text(coalesce(bs.style->'off', '[]'::jsonb)) o
      where bs.user_id = ${b}.user_id and (o = ${b}.id or right(o, length(${b}.id) + 1) = '.' || ${b}.id))`;
 
-export interface SharedTile { id: string; title: string; state: BoardState; activity?: Activity; planDate?: string }
+export interface SharedTile { id: string; title: string; state: BoardState; activity?: Activity }
 
-/** Someone's Life Board as this viewer may see it, or null if it isn't shared with them. */
+/** May this viewer see this person's Life Board at all? */
+export async function mayView(viewerId: string, ownerId: string): Promise<boolean> {
+  try {
+    const [r] = await (await db()).query(`select ${boardVisibleSql("u.id", "u.board_visibility")} as ok from users u where u.id = $2`, [viewerId, ownerId]);
+    return !!r?.ok;
+  } catch (e) {
+    if (columnMissing(e)) return false;
+    throw e;
+  }
+}
+
+/** Someone's Life Board as a simple grid, or null if it isn't shared with this viewer. */
 export async function boardForViewer(ownerId: string, viewerId: string): Promise<SharedTile[] | null> {
   try {
-    const d = await db();
-    const [ok] = await d.query(`select ${boardVisibleSql("u.id", "u.board_visibility")} as ok from users u where u.id = $2`, [viewerId, ownerId]);
-    if (!ok?.ok) return null;
-    const rows = await d.query(
-      `select a.*, b.id as b_id, b.title as b_title, b.state as b_state, b.plan_date as b_plan
+    if (!(await mayView(viewerId, ownerId))) return null;
+    const { style } = await getBoardStyle(ownerId), hidden = hiddenSections(style);
+    const rows = await (await db()).query(
+      `select a.*, b.id as b_id, b.title as b_title, b.theme as b_theme, b.state as b_state
          from board_items b left join activities a on a.id = b.activity_id and a.status = 'published'
         where b.user_id = $1 and ${stillOnSql("b")} order by b.updated_at desc limit 120`,
       [ownerId],
     );
     const show = await listed();
-    return rows.map((r) => ({ id: r.b_id, title: r.b_title, state: r.b_state, planDate: r.b_plan ?? undefined, activity: r.id ? show(r) : undefined }));
+    return rows.filter((r) => !inHidden(style, r.b_theme, hidden)).map((r) => ({ id: r.b_id, title: r.b_title, state: r.b_state, activity: r.id ? show(r) : undefined }));
   } catch (e) {
     if (columnMissing(e)) return null;
     throw e;
@@ -200,7 +218,7 @@ export async function followingFeed(
       items.push({ kind: "going", at: iso(r.r_at), user: personFrom(r), title: r.e_title, href: `/events/${r.e_id}`, night, nightText: nightLabel(night, today), image: r.image_credit && !previews ? undefined : eventImage(r.image_url), event: { cost: r.price_text, time: r.time_text, where: r.venue } });
     }
     const saves = await d.query(
-      `select a.*, b.id as b_id, b.state as b_state, b.updated_at as b_at, ${USER_COLS}
+      `select a.*, b.id as b_id, b.theme as b_theme, b.state as b_state, b.updated_at as b_at, ${USER_COLS}
          from board_items b join follows f on f.follower_id = $1 and f.followee_id = b.user_id
          join users u on u.id = b.user_id join activities a on a.id = b.activity_id and a.status = 'published'
         where b.updated_at >= $2 and ${boardVisibleSql("u.id", "u.board_visibility")} and ${stillOnSql("b")}
@@ -208,7 +226,12 @@ export async function followingFeed(
         order by b.updated_at desc limit 40`,
       [viewerId, since, ...activity.params],
     );
+    // Saves inside a section someone took off their board stay off the feed too.
+    const looks = new Map((saves.length ? await d.query("select user_id, style from board_styles where user_id = any($1)", [[...new Set(saves.map((r) => r.u_id as string))]]) : [])
+      .map((r) => { const style = cleanStyle(typeof r.style === "string" ? JSON.parse(r.style) : r.style); return [r.user_id as string, { style, hidden: hiddenSections(style) }]; }));
     for (const r of saves) {
+      const look = looks.get(r.u_id);
+      if (look && inHidden(look.style, r.b_theme, look.hidden)) continue;
       const a = show(r);
       items.push({ kind: "board", at: iso(r.b_at), user: personFrom(r), title: a.title, href: `/activity/${a.id}`, state: r.b_state, activity: a, itemId: r.b_id });
     }

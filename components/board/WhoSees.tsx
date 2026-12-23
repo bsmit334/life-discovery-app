@@ -3,7 +3,12 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import Icon from "../Icon";
+import SharedBoardView from "./SharedBoardView";
 import { call } from "@/lib/client";
+import type { SharedBoard } from "@/lib/boards";
+
+/** What visitors get beyond photos and names. */
+export interface Shown { look: boolean; plans: boolean }
 
 export type Vis = "private" | "friends" | "public";
 /** "people": private, plus the friends you invited to add to it. */
@@ -34,7 +39,7 @@ const names = (xs: string[]) => {
   return first.length < 3 ? first.join(" and ") : `${first.slice(0, 2).join(", ")} and ${first.length - 2} more`;
 };
 
-export default function WhoSees({ board, main, saves, username, album, onSave, onInvite, onClose }: {
+export default function WhoSees({ board, main, saves, username, album, shown, askLook, plansOn, onSave, onInvite, onClose }: {
   /** One of your other boards, or null for your main Life Board. */
   board: { id: string; name: string; visibility: Vis; editors: { id: string; name: string }[] } | null;
   main: Vis;
@@ -43,7 +48,13 @@ export default function WhoSees({ board, main, saves, username, album, onSave, o
   username: string;
   /** A shared album is only ever for the people in it. */
   album?: boolean;
-  onSave: (v: Vis, alone: boolean) => Promise<void>;
+  /** What others see of it now: its design (your Life Board only), and your goals and plans. */
+  shown: Shown;
+  /** Opened to switch to the designed look (from your profile). */
+  askLook?: boolean;
+  /** How many flow charts, checklists and progress goals of yours are on it. */
+  plansOn: number;
+  onSave: (v: Vis, alone: boolean, shown: Shown) => Promise<void>;
   onInvite: () => void;
   onClose: () => void;
 }) {
@@ -51,6 +62,12 @@ export default function WhoSees({ board, main, saves, username, album, onSave, o
   const vis = board ? board.visibility : main;
   const now: Choice = vis === "private" ? (people.length ? "people" : "only") : vis;
   const [pick, setPick] = useState<Choice>(now);
+  const wasOpen = vis !== "private";
+  // Someone opening their Life Board now most likely means the one they made. One that's already open stays as it was until they say so.
+  const [look, setLook] = useState(shown.look || !wasOpen || !!askLook);
+  const [plans, setPlans] = useState(shown.plans);
+  const [preview, setPreview] = useState<SharedBoard | null>(null);
+  const [peeking, setPeeking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
@@ -71,14 +88,27 @@ export default function WhoSees({ board, main, saves, username, album, onSave, o
   const open = pick === "friends" || pick === "public";
   const losing = pick === "only" && people.length > 0;
   const linkEnds = pick === "only" && link;
-  const same = pick === now && !linkEnds;
+  const show: Shown = { look, plans: (!!board || look) && plans && plansOn > 0 };
+  const reshown = open && ((!board && look !== shown.look) || show.plans !== (shown.plans && plansOn > 0));
+  const same = pick === now && !linkEnds && !reshown;
 
+  async function peek() {
+    setPeeking(true);
+    setError("");
+    try {
+      setPreview(await call<SharedBoard>(`/api/board/preview?${board ? `board=${board.id}&` : ""}plans=${show.plans ? 1 : 0}`, undefined, "GET"));
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setPeeking(false);
+    }
+  }
   async function save() {
     if (pick === "people" && now === "people") { onClose(); return onInvite(); }
     setBusy(true);
     setError("");
     try {
-      await onSave(open ? (pick as Vis) : "private", pick === "only");
+      await onSave(open ? (pick as Vis) : "private", pick === "only", show);
       if (pick === "people" && !people.length) { onClose(); return onInvite(); }
       if (pick === "only") setLink(false);
       setSaved(true);
@@ -89,6 +119,16 @@ export default function WhoSees({ board, main, saves, username, album, onSave, o
     }
   }
 
+  if (preview) {
+    return (
+      <div key="preview" className="modal-back" onClick={() => setPreview(null)}>
+        <div className="modal who-preview" role="dialog" aria-modal="true" aria-label="What they'll see" onClick={(e) => e.stopPropagation()}>
+          <div className="who-preview-top"><b>What they&apos;ll see</b><button className="btn sm" onClick={() => setPreview(null)}>Back</button></div>
+          <SharedBoardView board={preview} still />
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="modal-back" onClick={() => !busy && onClose()}>
       <div className="modal stack who" role="dialog" aria-modal="true" aria-label="Who can see this board" onClick={(e) => e.stopPropagation()}>
@@ -106,15 +146,35 @@ export default function WhoSees({ board, main, saves, username, album, onSave, o
           ))}
         </div>
 
+        {open && !saved && !board && (
+          <div className="who-how">
+            <h3>How it looks to them</h3>
+            <div className="who-opts" role="radiogroup" aria-label="How it looks to them">
+              {([[true, "board", "The way I designed it", "Your layout, colours, sections and the words you added."], [false, "grid", "Simple grid", "Just photos and names, in rows."]] as const).map(([v, icon, label, hint]) => (
+                <button key={label} role="radio" aria-checked={look === v} className={look === v ? "on" : ""} disabled={busy} onClick={() => setLook(v)}>
+                  <Icon name={icon} size={20} /><span><b>{label}</b><small>{hint}</small></span><i aria-hidden />
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        {open && !saved && (board || look) && plansOn > 0 && (
+          <label className="who-plans">
+            <span><b>Show my goals and plans too</b><small>{`${plansOn === 1 ? "The flow chart, checklist or progress goal" : `The ${plansOn} flow charts, checklists and progress goals`} on this board: names and what's ticked off, never the notes, dates or costs inside.`}</small></span>
+            <input type="checkbox" role="switch" checked={plans} disabled={busy} onChange={(e) => setPlans(e.target.checked)} />
+          </label>
+        )}
         {open && !saved && (
           <div className="who-note">
             <p><b>They&apos;ll see:</b> {board
               ? <>the board as you designed it, with its {saves === 1 ? "one save" : `${saves} saves`}, your photos and words{people.length ? `, and what ${names(people.map((p) => p.name))} added` : ""}. It shows on your profile.</>
+              : look ? <>your Life Board on your profile, with {saves === 1 ? "the one thing" : `all ${saves} things`} you&apos;ve saved, your sections and words, and which ones you&apos;ve done.</>
               : <>the photo and name of {saves === 1 ? "the one thing" : `all ${saves} things`} you&apos;ve saved, including what&apos;s on your other boards, and which ones you&apos;ve done. It shows on your profile as a simple grid.</>}</p>
-            <p><b>They won&apos;t see:</b> notes, dates, plans, bookings, photo albums, records, goals or your Journey{board ? "" : ", or words you've added to the board"}.</p>
+            <p><b>They won&apos;t see:</b> notes, dates, addresses, bookings, links, budgets, photo albums, records{(board || look) && plans && plansOn > 0 ? "" : ", goals, plans"} or your Journey{board || look ? "" : ", or words you've added to the board"}.</p>
             <p>To keep one thing to yourself, take it off the board first.</p>
           </div>
         )}
+        {open && !saved && (board || look) && <button className="btn block" disabled={peeking} onClick={peek}><Icon name="user" size={16} /> {peeking ? "Opening..." : "See what they'll see"}</button>}
         {pick === "people" && board && people.length > 0 && now !== "people" && <div className="who-note"><p>It comes off your profile. {names(people.map((p) => p.name))} can still see it and add to it.</p></div>}
         {losing && <div className="who-note warn"><p>{names(people.map((p) => p.name))} will lose this {album ? "album" : "board"}, and what they added comes off it. {album ? "Their photos go back to them." : "Their own saves stay with them."}</p></div>}
         {linkEnds && <div className="who-note warn"><p>Your public share link is on, so anyone who has it can see the board. Choosing this turns the link off.</p></div>}
@@ -130,7 +190,7 @@ export default function WhoSees({ board, main, saves, username, album, onSave, o
           </>
         ) : (
           <button className="btn primary block" disabled={busy || (same && pick !== "people")} onClick={save}>
-            {busy ? "Saving..." : pick === "people" ? (now === "people" || !people.length ? "Invite people" : "Only the people I picked") : same ? `It's set to ${visName(vis).toLowerCase()}` : pick === "only" ? "Make it only mine" : pick === "friends" ? "Share with friends" : "Open to everyone"}
+            {busy ? "Saving..." : pick === "people" ? (now === "people" || !people.length ? "Invite people" : "Only the people I picked") : same ? `It's set to ${visName(vis).toLowerCase()}` : pick === "only" ? "Make it only mine" : pick === now ? "Save" : pick === "friends" ? "Share with friends" : "Open to everyone"}
           </button>
         )}
       </div>

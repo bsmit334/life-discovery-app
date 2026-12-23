@@ -7,6 +7,7 @@ import { db, newId, now } from "./db";
 import { AppError, missingTable, notSwitchedOn } from "./errors";
 import { sectionKey } from "./boardTheme";
 import { cleanPiece, PIECE_KINDS, type Piece, type PieceKind } from "./boardPieces";
+import { pieceForVisitors, SHOWN_PIECES } from "./boardView";
 import { reach } from "./boards";
 import { ownPiece } from "./ownGuides";
 
@@ -41,6 +42,20 @@ export async function listPieces(userId: string, boardId: string | null): Promis
 }
 
 /** Whether something with this address is already on your board, so buttons can say so. */
+/** The goals, flow charts and checklists on one of someone's boards, cut down to what a visitor may see. Only for boards whose owner chose to show them. */
+export async function piecesForVisitors(ownerId: string, boardId: string | null, saves: Set<string>): Promise<Piece[]> {
+  try {
+    const rows = await (await db()).query(
+      `select * from board_blocks where user_id = $1 and ${boardId ? "board_id = $3" : "board_id is null"} and kind = any($2) order by position, created_at`,
+      [ownerId, [...SHOWN_PIECES], ...(boardId ? [boardId] : [])],
+    );
+    return rows.flatMap((r) => pieceForVisitors(toPiece(r, ownerId), saves) ?? []);
+  } catch (e) {
+    if (missingTable(e)) return [];
+    throw e;
+  }
+}
+
 export async function onMyBoard(userId: string, path: string): Promise<boolean> {
   try {
     const rows = await (await db()).query("select 1 from board_blocks where user_id = $1 and kind = 'booking' and right(data->>'link', length($2)) = $2 limit 1", [userId, path]);
