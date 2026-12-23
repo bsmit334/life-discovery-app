@@ -1,6 +1,7 @@
 import "./globals.css";
 import "./stories.css";
 import "./own.css";
+import "./music.css";
 import "./profile-design.css";
 import type { Metadata, Viewport } from "next";
 import PwaSetup from "@/components/PwaSetup";
