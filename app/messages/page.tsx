@@ -1,4 +1,5 @@
 import Nav from "@/components/Nav";
+import { AlertsTip } from "@/components/PhoneAlerts";
 import Inbox from "@/components/messages/Inbox";
 import { requirePageUser } from "@/lib/session";
 import { listGroups } from "@/lib/groupChats";
@@ -17,7 +18,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
       <div className="narrow">
         {!data.available
           ? <p className="notice" style={{ marginTop: 16 }}>Messages switch on after a quick database update. Nothing is lost in the meantime.</p>
-          : <Inbox initial={data} tab={tab === "requests" ? "requests" : "chats"} />}
+          : <><AlertsTip text="Get an alert on your phone when someone messages you." /><Inbox initial={data} tab={tab === "requests" ? "requests" : "chats"} /></>}
       </div>
     </main>
   );

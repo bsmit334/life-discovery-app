@@ -110,8 +110,9 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, follows
     setFollowing(next);
     setFollowers((n) => n + (next ? 1 : -1));
     try {
-      const r = await call<{ followers: number }>(`/api/users/${profile.username}/follow`, { follow: next });
+      const r = await call<{ followers: number; notice?: string }>(`/api/users/${profile.username}/follow`, { follow: next });
       setFollowers(r.followers);
+      if (r.notice) flash(r.notice);
     } catch {
       setFollowing(!next);
     }

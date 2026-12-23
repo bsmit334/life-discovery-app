@@ -12,7 +12,7 @@ import { AppError, missingTable, notSwitchedOn } from "./errors";
 import { toProfile } from "./repo";
 import type { Profile } from "./types";
 import { setBlock as setAccountBlock } from "./blocks";
-import { afterResponse, sendPush } from "./push";
+import { afterResponse, sendPush, strangerMayBuzz } from "./push";
 import { canSeeStorySql } from "./storyAccess";
 import { itemPath, pageItem, pageSection, sectionPath } from "./pages";
 import { KIND_INFO, whenLabel } from "./pageKinds";
@@ -228,9 +228,10 @@ export async function sendMessage(me: string, username: string, input: { text?: 
 }
 
 /**
- * Tell the other person's phone about a new message: who it's from, never what it says. Skipped for
- * requests, when they have the chat open (it checks in every few seconds), and when they already got
- * an alert for this chat in the last 10 minutes and haven't looked yet.
+ * Tell the other person's phone about a new message: who it's from, never what it says. Skipped when
+ * they have the chat open (it checks in every few seconds), and when they already got an alert for this
+ * chat in the last 10 minutes and haven't looked yet. A request from someone new buzzes for its first
+ * message only, not at night, and only a few times a day.
  */
 async function alertPhone(messageId: string) {
   const [m] = await (await db()).query(
@@ -240,12 +241,16 @@ async function alertPhone(messageId: string) {
               case when c.user_a = m.sender_id then c.b_read_at else c.a_read_at end as read_at
          from messages m join conversations c on c.id = m.conversation_id where m.id = $1) x
        join users u on u.id = x.sender_id
-      where x.status = 'active' and (x.read_at is null or x.read_at < x.created_at - interval '15 seconds')
-        and not exists (select 1 from messages e where e.conversation_id = x.conversation_id and e.sender_id = x.sender_id and e.id <> x.id
-          and e.created_at <= x.created_at and e.created_at > x.created_at - interval '10 minutes' and (x.read_at is null or e.created_at > x.read_at))`,
+      where (x.read_at is null or x.read_at < x.created_at - interval '15 seconds')
+        and not exists (select 1 from messages e where e.conversation_id = x.conversation_id and e.sender_id = x.sender_id and e.id <> x.id and e.created_at <= x.created_at
+          and (x.status = 'request' or (e.created_at > x.created_at - interval '10 minutes' and (x.read_at is null or e.created_at > x.read_at))))`,
     [messageId],
   );
-  if (m) await sendPush(m.to_id, "messages", { title: `${m.name} sent you a message`, url: `/messages/${m.username}`, tag: `chat:${m.conversation_id}` });
+  if (!m) return;
+  const who = m.name || m.username;
+  const request = m.status === "request";
+  if (request && !(await strangerMayBuzz(m.to_id, m.conversation_id))) return;
+  await sendPush(m.to_id, "messages", { title: request ? `${who} wants to send you a message` : `${who} sent you a message`, url: `/messages/${m.username}`, tag: `chat:${m.conversation_id}`, quiet: request });
 }
 
 /** Send the same idea, post or plan to a few people at once, with an optional note. */
