@@ -6,6 +6,7 @@ import { mapPlaces } from "@/lib/services";
 import { cityOfId, inCity } from "@/lib/cities";
 import { festivalActivities, TORONTO_COUNT, TORONTO_EATERIES, TORONTO_GYMS, TORONTO_IDEAS, TORONTO_PLACES, TORONTO_STYLE, TORONTO_VENUES } from "@/lib/toronto";
 import { SPOTS } from "@/lib/spots";
+import { NEW_LEAGUES } from "@/lib/leagues";
 import { TORONTO_TRIPS } from "@/lib/toronto/trips";
 import { HOOD_GUIDES } from "@/lib/guides";
 import { tripMeta } from "@/lib/trips";
@@ -42,7 +43,7 @@ describe("cities: London and Toronto", () => {
     const tor = await allPublished("toronto");
     const ldn = await allPublished("london");
     // Chain eateries are seeded but kept out of discovery.
-    const seeded = TORONTO_COUNT + SPOTS.filter((s) => s.id.startsWith("tor_")).length - TORONTO_EATERIES.filter((e) => isMainstreamEatery(e)).length;
+    const seeded = TORONTO_COUNT + SPOTS.filter((s) => s.id.startsWith("tor_")).length + NEW_LEAGUES.filter((l) => l.id.startsWith("tor_")).length - TORONTO_EATERIES.filter((e) => isMainstreamEatery(e)).length;
     const shown = tor.filter((a) => a.id.startsWith("tor_")).length;
     // Under 100 came in from two sources and show once (lib/samePlace.ts).
     expect(shown).toBeLessThanOrEqual(seeded);

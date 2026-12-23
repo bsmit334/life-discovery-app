@@ -1,4 +1,5 @@
 // Brenden (Dec 2026): a photo on a place has to be of that place, on the map and on its page.
+import { leagueById } from "@/lib/leagues";
 import { describe, expect, it } from "vitest";
 import sharp from "sharp";
 import { db } from "@/lib/db";
@@ -66,7 +67,8 @@ describe("no stock photo stands in for a real place", () => {
       const all = await allPublished(city);
       const places = all.filter(isRealPlace);
       expect(places.length).toBeGreaterThan(500);
-      const stock = places.filter((a) => !a.media.site && a.media.url && !a.media.mapTile).map((a) => a.id);
+      // A league isn't a spot: it shows its sport, and its page says so (lib/leagues.ts).
+      const stock = places.filter((a) => !leagueById(a.id) && !a.media.site && a.media.url && !a.media.mapTile).map((a) => a.id);
       expect(stock.filter((id) => !/^ldn_(kensington-market|st-lawrence-market|casa-loma|rom|ago|blue-jays)$/.test(id))).toEqual([]);
       expect(places.filter((a) => a.media.mapTile && !a.media.site && toPin(a).photo)).toEqual([]);
       expect(all.some((a) => a.id.includes("idea_") && a.media.url?.includes("unsplash"))).toBe(true); // ideas keep theirs

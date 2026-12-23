@@ -3,6 +3,7 @@
 // come through here. The bare toActivity(row) is only for reading facts such as the title or category.
 import { refineGuide } from "./guides";
 import { refineIdea } from "./ideas";
+import { refineLeague } from "./leagues";
 import { refineListing } from "./listingText";
 import { refinePlace } from "./placeInfo";
 import { refineCost } from "./price";
@@ -12,7 +13,7 @@ import type { Activity, Media } from "./types";
 
 type Row = Record<string, unknown>;
 
-export const present = (r: Row, photos: Map<string, string>): Activity => withSitePhoto(refineCost(refineGuide(refineIdea(refineListing(refinePlace(toActivity(r)))))), photos);
+export const present = (r: Row, photos: Map<string, string>): Activity => refineLeague(withSitePhoto(refineCost(refineGuide(refineIdea(refineListing(refinePlace(toActivity(r)))))), photos));
 
 /** Ready to use on many rows: `const show = await listed(); rows.map(show)`. */
 export async function listed(): Promise<(r: Row) => Activity> {

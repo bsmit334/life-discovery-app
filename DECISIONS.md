@@ -615,7 +615,9 @@ Why videos were slow: phones sent the original file, and nothing showed until en
 - **The phone makes a 720p H.264 copy while you write the caption,** so it's often done by the time you tap Share. A 46 MB
   4K test clip became 3 MB. No paid video service. `lib/videoFile.ts`, with the rules in `lib/videoPlan.ts`.
 - **Bigger originals are fine now:** up to 5 minutes, where the browser can do this. What gets stored still has to be under 50 MB.
-- **The copy leaves out the location** phones write inside videos. The original keeps it, so it's only sent when a copy can't be made.
+- **The copy leaves out the location** phones write inside videos. Any video sent as it was filmed (Journey, reflections, business posts, or when a copy can't be made)
+  has it blanked out first: `lib/videoPrivacy.ts`, inside `uploadFile`, so no page can forget. The picture and sound aren't touched.
+  A video we can't read isn't uploaded.
 - **If a copy stalls, comes out without its picture or would lose the sound, the original goes up instead,** if it's under 50 MB.
 - **Each new video has a still** (`poster` on the slide, no database change). Tiles show the still instead of loading the video.
 - **Reels loads the next video ahead,** and shows a play button when a phone in low power mode won't start one by itself.
@@ -638,3 +640,12 @@ Why videos were slow: phones sent the original file, and nothing showed until en
 - **Both cities are named** wherever the app describes itself. Friday picks follow the city most of someone's latest saves and events are in (`homeCity`): they were London for everyone.
 - **"Private" says until when.** Boards can be shared now, so the front page, profile settings and privacy policy say "unless you share it". The policy also names board photo albums, Apple Music and YouTube. That counts as a real change, so members are asked to agree again.
 - **"Download my data" includes everything a member made:** events, event notes and answers, creator guides, saved guides and offer codes were missing.
+
+## 60. Rec leagues (Dec 23, 2026, from Aaron's feedback)
+
+- **One page for leagues, `/leagues`,** by sport, by area and "I don't have a team", because the question is "which one can I join near me". Linked from Gym & sports, the rec league communities, and the idea pages for team sports. Not a new circle at the top: there are already eleven.
+- **`lib/leagues.ts` is the source of truth.** Rows are seeded so a league can be saved, planned and searched, and `refineLeague` lays the file over them when they're read. Editing the file updates the live site with no database change.
+- **No fees or deadlines.** They change every season and a wrong one costs someone money. "Sign up" goes straight to the league's page, and we say the date we checked it.
+- **"Join on your own" only where the league says so.** Everywhere else we say to ask.
+- **Photos show the sport and were each looked at.** A league's own preview picture is not used: it's often a logo, and nobody has checked it.
+- **Toronto Sport & Social Club is now JAM Sports,** and tssc.ca belongs to an IT company, so the old listing was corrected in place (people's saves are kept).

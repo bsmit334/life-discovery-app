@@ -100,6 +100,7 @@ export const GROUPS: Record<Section, Group[]> = {
       Skating & arenas: arena-and-rink skating
       Racquet sports: tennis-club tennis-courts tennis tennis-and-pickleball pickleball squash-club badminton-club table-tennis-club
       Golf: golf golf-course mini-golf driving-range indoor-golf golf-simulator disc-golf
+      Rec leagues: rec-league sport-and-social-club
       Rec centres: rec-centre community-centre ymca campus-rec-centre youth-club
       Parks: park dog-park garden
       Trails & nature: hiking-trail trail hiking conservation-area nature-reserve nature-area nature

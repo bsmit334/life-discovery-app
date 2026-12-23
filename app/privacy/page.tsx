@@ -49,7 +49,7 @@ export default function Page() {
       </table>
 
       <h3>Photo and video details</h3>
-      <p>Phones often save the exact place a photo was taken inside the file. We remove that from JPEG, PNG and WebP photos on your device before they upload. Most videos are made smaller on your device first, and that copy leaves the place out too. When a video or GIF has to go up as it is, the place can stay in the file, so turn off location in your camera app first if that matters to you.</p>
+      <p>Phones often save the exact place a photo was taken inside the file. We remove that from videos and from JPEG, PNG and WebP photos on your device before they upload. We can't do this for GIFs.</p>
 
       <h3>Cookies and storage on your device</h3>
       <p>We use only what the app needs: a cookie that keeps you logged in (30 days), one that remembers your city, one that lets you change your answer to an invite if you don't have an account (180 days), and one that lasts a day if a sign-up is refused because of age. Your browser also stores small things like tips you closed, who invited you and draft plans. There are no advertising or tracking cookies.</p>
