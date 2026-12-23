@@ -40,7 +40,7 @@ export const toBusiness = (r: Row): Business => ({ id: r.id, name: r.name, conta
 export const toFeedback = (r: Row): Feedback => ({ id: r.id, userId: r.user_id, activityId: r.activity_id, action: r.action, createdAt: iso(r.created_at) });
 export const toBoard = (r: Row): BoardItem => ({
   id: r.id, userId: r.user_id, activityId: opt(r.activity_id), postId: opt(r.post_id), title: r.title, state: r.state, theme: r.theme, notes: r.notes, links: r.links ?? [],
-  planDate: opt(r.plan_date), isPrivate: true, createdAt: iso(r.created_at), updatedAt: iso(r.updated_at),
+  planDate: opt(r.plan_date), ...(r.place ? { place: r.place } : {}), isPrivate: true, createdAt: iso(r.created_at), updatedAt: iso(r.updated_at),
 });
 export const toReflection = (r: Row): Reflection => ({
   id: r.id, userId: r.user_id, boardItemId: opt(r.board_item_id), activityId: opt(r.activity_id), enjoyment: Number(r.enjoyment) as Reflection["enjoyment"],

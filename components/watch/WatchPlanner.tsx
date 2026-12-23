@@ -5,6 +5,8 @@ import { call } from "@/lib/client";
 import { clock } from "@/lib/nightKinds";
 import { minutes, movieTitle, partyTitle, startLine, trailerUrl, type Game, type Movie, type WatchPlace } from "@/lib/watchKinds";
 import { addDays } from "../events/format";
+import { NO_PLACE, type OwnPlace } from "@/lib/place";
+import PlaceField from "../PlaceField";
 import FriendPicker from "../FriendPicker";
 import Icon from "../Icon";
 import Poster from "../invite/Poster";
@@ -17,6 +19,7 @@ const PLACES: Record<WatchPlace, { label: string; hint: string }> = {
   home: { label: "My place", hint: "Friends come to you" },
   bar: { label: "A sports bar", hint: "Vote on one downtown" },
   cinema: { label: "The cinema", hint: "Vote on a night and a theatre" },
+  other: { label: "Somewhere else", hint: "Type any place" },
 };
 
 /** A game or a movie, where, when and who. Your address only goes to people you invite. */
@@ -29,6 +32,9 @@ export default function WatchPlanner({ game, movie, today, cityName, homes, invi
   const [early, setEarly] = useState(30);
   const [at, setAt] = useState(19 * 60);
   const [bring, setBring] = useState("");
+  const [somewhere, setSomewhere] = useState<OwnPlace>(NO_PLACE);
+  const [own, setOwn] = useState("");
+  const [unit, setUnit] = useState("");
   const [address, setAddress] = useState("");
   const [detail, setDetail] = useState("");
   const [invite, setInvite] = useState<string[]>(invited);
@@ -44,7 +50,7 @@ export default function WatchPlanner({ game, movie, today, cityName, homes, invi
   const what = game?.title ?? movie?.title ?? title.trim();
   const name = what && (place === "cinema" ? movieTitle(what) : partyTitle(what));
   const day = game?.date ?? (chosen.length === 1 ? chosen[0] : undefined);
-  const missing = !what ? "Say what you're watching" : !game && !chosen.length ? "Pick a day first" : "";
+  const missing = !what ? "Say what you're watching" : !game && !chosen.length ? "Pick a day first" : place === "other" && !somewhere.name.trim() && !somewhere.address.trim() ? "Say where you're watching" : "";
 
   async function go() {
     setBusy(true);
@@ -52,7 +58,7 @@ export default function WatchPlanner({ game, movie, today, cityName, homes, invi
     try {
       const p = await call<{ id: string }>("/api/plans/watch", {
         gameId: game?.id, movieId: movie?.id, title: title.trim(), dates: chosen, place, arrive, invite,
-        ...(place === "home" ? { bring, address, detail } : {}),
+        ...(place === "home" ? { bring, address, unit, detail } : place === "other" ? { bring, somewhere } : { own }),
       });
       router.push(`/plan/${p.id}`);
     } catch (e) {
@@ -84,12 +90,20 @@ export default function WatchPlanner({ game, movie, today, cityName, homes, invi
         <fieldset>
           <legend>Where</legend>
           <div className="night-vibes">
-            {(["home", "bar", ...(game ? [] : ["cinema" as const])] as WatchPlace[]).map((k) => (
+            {(["home", "bar", ...(game ? [] : ["cinema" as const]), "other"] as WatchPlace[]).map((k) => (
               <button type="button" key={k} className={place === k ? "on" : ""} aria-pressed={place === k} onClick={() => setPlace(k)}><b>{PLACES[k].label}</b><span>{PLACES[k].hint}</span></button>
             ))}
           </div>
           {place === "bar" && <p className="muted small" style={{ margin: "8px 0 0" }}>We suggest sports bars in {cityName}. We don't know what each one is showing, so call ahead.</p>}
+          {place === "other" && <div style={{ marginTop: 12 }}><PlaceField label="Where" value={somewhere} onChange={setSomewhere} placeholder="A pub, a rec room, a drive-in" note="This shows on the invite. If it's someone's home, put only their first name here and send the address in the plan's chat." /></div>}
         </fieldset>
+      )}
+
+      {(place === "bar" || place === "cinema") && (
+        <div>
+          <label htmlFor="wo">{place === "bar" ? "Got a bar in mind?" : "Got a theatre in mind?"} (optional)</label>
+          <input id="wo" value={own} maxLength={80} onChange={(e) => setOwn(e.target.value)} placeholder="Type its name and it goes in the vote" />
+        </div>
       )}
 
       {!game && (
@@ -119,30 +133,31 @@ export default function WatchPlanner({ game, movie, today, cityName, homes, invi
           ) : (
             <>
               <label htmlFor="wa">{place === "cinema" ? "Show around" : "Friends arrive"}</label>
-              <select id="wa" value={at} onChange={(e) => setAt(Number(e.target.value))}>
-                {Array.from({ length: 27 }, (_, i) => 10 * 60 + i * 30).map((t) => <option key={t} value={t}>{clock(t)}</option>)}
-              </select>
+              <input id="wa" type="time" value={`${String(Math.floor(at / 60)).padStart(2, "0")}:${String(at % 60).padStart(2, "0")}`} onChange={(e) => e.target.value && setAt(minutes(e.target.value))} />
             </>
           )}
         </div>
       </div>
 
-      {place === "home" && (
+      {(place === "home" || place === "other") && (
         <>
           <div>
             <label htmlFor="wb">Anything to bring (optional)</label>
             <input id="wb" value={bring} maxLength={120} onChange={(e) => setBring(e.target.value)} placeholder="Wings, chips, your own drinks" />
           </div>
-          {homes ? (
+          {place === "home" && (homes ? (
             <fieldset className="watch-home">
               <legend>Your address (optional)</legend>
-              <input value={address} maxLength={160} onChange={(e) => setAddress(e.target.value)} placeholder="Street, unit and city" aria-label="Your address" autoComplete="street-address" />
+              <div className="placef-pair">
+                <input value={address} maxLength={160} onChange={(e) => setAddress(e.target.value)} placeholder="Street and city" aria-label="Your address" autoComplete="street-address" />
+                <input className="placef-unit" value={unit} maxLength={40} onChange={(e) => setUnit(e.target.value)} placeholder="Unit" aria-label="Unit or apartment" autoComplete="off" />
+              </div>
               <input value={detail} maxLength={200} onChange={(e) => setDetail(e.target.value)} placeholder="Buzzer, parking, which door" aria-label="How to get in" />
               <p className="muted small"><Icon name="lock" size={14} /> Only the friends you invite here can see this. It's never on the link or the poster, and it's deleted a week after.</p>
             </fieldset>
           ) : (
             <p className="muted small" style={{ margin: 0 }}>Send your address in the plan's group chat. Leave it out of the box above, because that shows on the invite.</p>
-          )}
+          ))}
         </>
       )}
 

@@ -8,6 +8,7 @@ import FirstCardMaker from "./FirstCardMaker";
 import { defaultLabel } from "@/lib/firstLabel";
 import type { Media, Reflection } from "@/lib/types";
 import type { JourneyPhoto } from "@/lib/journey";
+import { cityToday } from "@/lib/dates";
 
 type Row = Reflection & { title: string; media?: Media };
 
@@ -22,6 +23,7 @@ export default function Journey({ reflections, photos: initialPhotos, photosOn, 
   const [title, setTitle] = useState("");
   const [card, setCard] = useState<Row | null>(null);
   const [photos, setPhotos] = useState(initialPhotos);
+  const [editing, setEditing] = useState<Row | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<{ id: string; text: string } | null>(null);
   const [viewing, setViewing] = useState<{ list: JourneyPhoto[]; n: number } | null>(null);
@@ -52,12 +54,23 @@ export default function Journey({ reflections, photos: initialPhotos, photosOn, 
     setViewing(null);
   }
 
+  async function removeEntry(r: Row) {
+    const n = (photos[r.id] ?? []).length;
+    if (!window.confirm(`Delete "${r.title}" from your Journey${n ? ` and its ${n === 1 ? "photo" : `${n} photos`}` : ""}? This can't be undone.`)) return;
+    try {
+      await call(`/api/reflections/${r.id}`, undefined, "DELETE");
+      window.location.reload();
+    } catch (e) {
+      setError({ id: r.id, text: (e as Error).message });
+    }
+  }
+
   return (
     <div className="journey">
       <header className={`journey-head ${embedded ? "embedded" : ""}`}>
-        {embedded ? <h2>My Journey</h2> : <h1>My Journey</h1>}
+        <h1>My Journey</h1>
         <p>{reflections.length ? `${reflections.length} first${reflections.length === 1 ? "" : "s"} logged · ${loved} you loved · ${total} photos` : "Things you've tried, what you thought, and the photos to prove it."}</p>
-        <button className="btn primary" onClick={() => setLogging(true)}><Icon name="plus" size={18} /> Log something you did</button>
+        <button className="btn primary" onClick={() => { setTitle(""); setLogging(true); }}><Icon name="plus" size={18} /> Log something you did</button>
       </header>
 
       {reflections.length === 0 && (
@@ -87,7 +100,7 @@ export default function Journey({ reflections, photos: initialPhotos, photosOn, 
                 ) : null}
                 <div className="jbody">
                   <h3>{r.title}</h3>
-                  <div className="jrating" aria-label={`${r.enjoyment} of 5`}>
+                  <div className="jrating" role="img" aria-label={`${r.enjoyment} of 5`}>
                     {[1, 2, 3, 4, 5].map((n) => <span key={n} className={n <= r.enjoyment ? "on" : ""}><Icon name="star" size={15} /></span>)}
                     {r.wouldDoAgain && <em>Would do again</em>}
                   </div>
@@ -101,7 +114,11 @@ export default function Journey({ reflections, photos: initialPhotos, photosOn, 
                     <p className="muted small" style={{ margin: "10px 0 0" }}>Adding your own photos switches on soon.</p>
                   )}
                   {error?.id === r.id && <p className="error">{error.text}</p>}
-                  <button className="linkish small" style={{ marginTop: 8, display: "block" }} onClick={() => setCard(r)}>Make a "My first" card</button>
+                  <div className="jacts">
+                    <button className="linkish small" onClick={() => setCard(r)}>Make a "My first" card</button>
+                    <button className="linkish small" aria-label={`Edit ${r.title}`} onClick={() => { setTitle(r.title); setEditing(r); }}>Edit</button>
+                    <button className="linkish small" aria-label={`Delete ${r.title}`} onClick={() => removeEntry(r)}>Delete</button>
+                  </div>
                 </div>
               </article>
             </li>
@@ -137,9 +154,20 @@ export default function Journey({ reflections, photos: initialPhotos, photosOn, 
         <div className="modal-back" onClick={() => setLogging(false)}>
           <div className="modal stack" onClick={(e) => e.stopPropagation()}>
             <h2>Log a first</h2>
-            <div className="field"><label htmlFor="what">What did you do?</label><input id="what" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Went to my first open mic" /></div>
-            <ReflectionForm title={title} onDone={() => window.location.reload()} />
-            {photosOn && <p className="muted small">After you save, add your photos to it right here on your Journey.</p>}
+            <div className="field"><label htmlFor="what">What did you do?</label><input id="what" maxLength={120} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Went to my first open mic" /></div>
+            <ReflectionForm title={title} needTitle photosOn={photosOn} onDone={() => window.location.reload()} />
+          </div>
+        </div>
+      )}
+      {editing && (
+        <div className="modal-back" onClick={() => setEditing(null)}>
+          <div className="modal stack" onClick={(e) => e.stopPropagation()}>
+            <h2>Edit your entry</h2>
+            {editing.boardItemId || editing.activityId
+              ? <p className="muted" style={{ margin: 0 }}>{editing.title}</p>
+              : <div className="field"><label htmlFor="what2">What did you do?</label><input id="what2" value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} /></div>}
+            <ReflectionForm title={title} needTitle={!editing.boardItemId && !editing.activityId} photosOn={photosOn && (photos[editing.id] ?? []).length < 12}
+              entry={{ id: editing.id, enjoyment: editing.enjoyment, wouldDoAgain: editing.wouldDoAgain, text: editing.text, day: cityToday(new Date(editing.createdAt)) }} onDone={() => window.location.reload()} />
           </div>
         </div>
       )}

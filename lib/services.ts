@@ -17,11 +17,13 @@ import {
   toPrefs, toReflection, toReport, toUser, updateBoardRow,
 } from "./repo";
 import { getBoardStyle, ownUploadsIn } from "./boardStyle";
-import { journeyPaths, listJourneyPhotos } from "./journey";
+import { deleteJourneyPhoto, journeyPaths, listJourneyPhotos } from "./journey";
+import { cityToday } from "./dates";
 import type { Activity, BoardItem, BoardState, Category, FeedbackAction, Preferences, Reflection, User } from "./types";
 import { BOARD_STATES, CATEGORIES } from "./types";
 
 import { AppError } from "./errors";
+import { cleanPlace, type OwnPlace } from "./place";
 import { screenProfileText } from "./moderationServer";
 import { removeObject, removePrivate, removeUserFiles } from "./storage";
 import { exportPlansAndGoals } from "./plans";
@@ -370,16 +372,35 @@ export async function saveToBoard(userId: string, activityId: string, state: Boa
   return item;
 }
 
-export async function addCustomBoardItem(userId: string, input: { title: string; theme?: string; notes?: string; state?: BoardState }) {
+/** Whether a save can carry its own place yet (migration 042). */
+export async function boardPlacesOn(): Promise<boolean> {
+  return (await (await db()).query("select 1 from information_schema.columns where table_schema = 'public' and table_name = 'board_items' and column_name = 'place'")).length > 0;
+}
+
+export async function addCustomBoardItem(userId: string, input: { title: string; theme?: string; notes?: string; state?: BoardState; place?: unknown; planDate?: unknown; links?: unknown }) {
   const title = (input.title || "").trim().slice(0, 120);
   if (!title) throw new AppError(400, "Give it a name.");
   const state = input.state && BOARD_STATES.includes(input.state) ? input.state : "curious";
   const item: BoardItem = {
     id: newId("brd"), userId, title, state, theme: (input.theme || "my ideas").slice(0, 40), notes: (input.notes || "").slice(0, 2000),
-    links: [], isPrivate: true, createdAt: now(), updatedAt: now(),
+    links: cleanLinks(input.links), planDate: isDate(input.planDate) ? input.planDate : undefined, isPrivate: true, createdAt: now(), updatedAt: now(),
   };
+  if (item.planDate && state === "curious") item.state = "planning";
+  const place = cleanPlace(input.place);
   await insertBoard(await db(), item);
-  return item;
+  return place && (await boardPlacesOn()) ? savePlace(item, place) : item;
+}
+
+const isDate = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
+/** Links as people type them: "lively.ca/x" works as well as the full address. */
+const cleanLinks = (v: unknown): string[] =>
+  (Array.isArray(v) ? v : []).filter((l): l is string => typeof l === "string").map((l) => l.trim()).filter(Boolean)
+    .map((l) => (/^https?:\/\//i.test(l) ? l : `https://${l}`)).filter((l) => URL.canParse(l) && new URL(l).hostname.includes(".")).slice(0, 10);
+
+async function savePlace(item: BoardItem, place: OwnPlace | null): Promise<BoardItem> {
+  if (!(await boardPlacesOn())) throw new AppError(503, "Saving a place needs a quick database update. Try again soon.");
+  await (await db()).query("update board_items set place = $2::jsonb where id = $1", [item.id, place ? JSON.stringify(place) : null]);
+  return { ...item, place: place ?? undefined };
 }
 
 /** Only ever returns the caller's own items. Boards are private by default. */
@@ -397,7 +418,7 @@ async function ownedItem(tx: Tx, userId: string, itemId: string): Promise<BoardI
 export async function updateBoardItem(
   userId: string,
   itemId: string,
-  patch: Partial<Pick<BoardItem, "state" | "theme" | "notes" | "links" | "planDate" | "title">>,
+  patch: Partial<Pick<BoardItem, "state" | "theme" | "notes" | "links" | "planDate" | "title">> & { place?: unknown },
 ) {
   let changed: BoardState | undefined;
   const updated = await (await db()).transaction(async (tx) => {
@@ -410,7 +431,7 @@ export async function updateBoardItem(
     if (typeof patch.title === "string" && patch.title.trim()) item.title = patch.title.trim().slice(0, 120);
     if (typeof patch.theme === "string") item.theme = patch.theme.slice(0, 40);
     if (typeof patch.notes === "string") item.notes = patch.notes.slice(0, 2000);
-    if (Array.isArray(patch.links)) item.links = patch.links.filter((l) => /^https?:\/\//.test(l)).slice(0, 10);
+    if (Array.isArray(patch.links)) item.links = cleanLinks(patch.links);
     if (typeof patch.planDate === "string") item.planDate = patch.planDate.slice(0, 10) || undefined;
     item.updatedAt = now();
     await updateBoardRow(tx, item);
@@ -421,6 +442,8 @@ export async function updateBoardItem(
     if (signal && signal !== "save") await learnSignal(userId, updated.activityId, signal);
     await track(userId, { type: event, activityId: updated.activityId });
   }
+  // Null clears it. The item was read above as this member's own.
+  if (patch.place !== undefined) return savePlace(updated, cleanPlace(patch.place));
   return updated;
 }
 
@@ -432,18 +455,55 @@ export async function deleteBoardItem(userId: string, itemId: string) {
   await (await import("./boards")).dropFromBoards(userId, itemId);
 }
 
+/** Undo a removal: the save comes back as it was, with the same id, so its Journey entry and look still match. */
+export async function restoreBoardItem(userId: string, raw: unknown): Promise<BoardItem> {
+  const r = (raw ?? {}) as Partial<Record<keyof BoardItem, unknown>>;
+  const id = String(r.id ?? "");
+  if (!/^brd_[a-z0-9]{6,40}$/i.test(id)) throw new AppError(400, "That can't be put back.");
+  const d = await db();
+  const [there] = await d.query("select * from board_items where id = $1", [id]);
+  if (there) {
+    if (there.user_id !== userId) throw new AppError(404, "Board item not found.");
+    return toBoard(there);
+  }
+  const text = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");
+  const when = (v: unknown) => (typeof v === "string" && !Number.isNaN(Date.parse(v)) ? new Date(v).toISOString() : now());
+  // An idea or post taken down in the meantime leaves just the save.
+  const [a] = r.activityId ? await d.query("select id from activities where id = $1", [String(r.activityId)]) : [];
+  const [p] = r.postId ? await d.query("select id from posts where id = $1", [String(r.postId)]) : [];
+  const item: BoardItem = {
+    id, userId, activityId: a?.id, postId: p?.id, title: text(r.title, 120) || "My idea", state: BOARD_STATES.includes(r.state as BoardState) ? (r.state as BoardState) : "curious",
+    theme: text(r.theme, 40) || "my ideas", notes: text(r.notes, 2000), links: cleanLinks(r.links), planDate: isDate(r.planDate) ? r.planDate : undefined,
+    isPrivate: true, createdAt: when(r.createdAt), updatedAt: when(r.updatedAt),
+  };
+  await insertBoard(d, item);
+  const place = cleanPlace(r.place);
+  return place && (await boardPlacesOn()) ? savePlace(item, place) : item;
+}
+
 // ---------- journey / reflections ----------
 
 // Not a diagnostic. If someone writes something that suggests serious distress,
 // we show support resources alongside saving their entry.
 export const DISTRESS = /\b(suicid\w*|kill myself|end it all|self[- ]?harm|hurt myself|don'?t want to (be here|live)|no reason to live|hopeless)\b/i;
 
+/** Something you did that was never on your board keeps its name at the front of the note, as "name: note". */
+const ownTitle = (v: unknown) => String(v ?? "").replace(/\s+/g, " ").replace(/: /g, " - ").trim().slice(0, 120);
+/** The day it happened, at noon so no time zone moves it. Today keeps the real time. Nothing in the future. */
+function dayDone(v: unknown): string | undefined {
+  if (!isDate(v) || v === cityToday()) return undefined;
+  if (v > cityToday() || v < "1950-01-01") throw new AppError(400, "Pick a day that's already happened.");
+  return `${v}T17:00:00.000Z`;
+}
+
 export async function addReflection(
   userId: string,
-  input: { boardItemId?: string; enjoyment: number; wouldDoAgain: boolean; text: string },
+  input: { boardItemId?: string; enjoyment: number; wouldDoAgain: boolean; text: string; title?: string; date?: string },
 ): Promise<{ reflection: Reflection; showSupport: boolean; title?: string }> {
   const enjoyment = Math.round(Number(input.enjoyment));
   if (!(enjoyment >= 1 && enjoyment <= 5)) throw new AppError(400, "Enjoyment must be 1 to 5.");
+  const own = input.boardItemId ? "" : ownTitle(input.title);
+  const createdAt = dayDone(input.date) ?? now();
   const out = await (await db()).transaction(async (tx) => {
     let activityId: string | undefined;
     let title: string | undefined;
@@ -457,7 +517,7 @@ export async function addReflection(
     }
     const reflection: Reflection = {
       id: newId("rfl"), userId, boardItemId: input.boardItemId, activityId, enjoyment: enjoyment as Reflection["enjoyment"],
-      wouldDoAgain: !!input.wouldDoAgain, text: String(input.text || "").slice(0, 4000), createdAt: now(),
+      wouldDoAgain: !!input.wouldDoAgain, text: `${own ? `${own}: ` : ""}${String(input.text || "")}`.slice(0, 4000), createdAt,
     };
     await tx.query(
       "insert into reflections (id,user_id,board_item_id,activity_id,enjoyment,would_do_again,text,created_at) values ($1,$2,$3,$4,$5,$6,$7,$8)",
@@ -471,10 +531,37 @@ export async function addReflection(
         await savePrefsRow(tx, p);
       }
     }
-    return { reflection, showSupport: DISTRESS.test(reflection.text), title };
+    return { reflection, showSupport: DISTRESS.test(reflection.text), title: title ?? (own || undefined) };
   });
   if (out.reflection.activityId) await track(userId, { type: "reflect", activityId: out.reflection.activityId });
   return out;
+}
+
+/** Change your own entry: the rating, the note, the day, or the name when it was never a save. */
+export async function updateReflection(userId: string, id: string, input: { enjoyment?: number; wouldDoAgain?: boolean; text?: string; title?: string; date?: string }): Promise<{ reflection: Reflection; showSupport: boolean }> {
+  const d = await db();
+  const [row] = await d.query("select * from reflections where id = $1 and user_id = $2", [id, userId]);
+  if (!row) throw new AppError(404, "Entry not found.");
+  const r = toReflection(row);
+  const enjoyment = input.enjoyment === undefined ? r.enjoyment : Math.round(Number(input.enjoyment));
+  if (!(enjoyment >= 1 && enjoyment <= 5)) throw new AppError(400, "Enjoyment must be 1 to 5.");
+  const own = r.boardItemId || r.activityId ? "" : ownTitle(input.title);
+  const text = input.text === undefined ? r.text : `${own ? `${own}: ` : ""}${String(input.text)}`.slice(0, 4000);
+  // Leaving the day alone keeps the exact time it was saved.
+  const sameDay = !input.date || input.date === cityToday(new Date(r.createdAt));
+  const createdAt = sameDay ? r.createdAt : dayDone(input.date) ?? now();
+  const next: Reflection = { ...r, enjoyment: enjoyment as Reflection["enjoyment"], wouldDoAgain: input.wouldDoAgain ?? r.wouldDoAgain, text, createdAt };
+  await d.query("update reflections set enjoyment=$3, would_do_again=$4, text=$5, created_at=$6 where id=$1 and user_id=$2", [id, userId, next.enjoyment, next.wouldDoAgain, next.text, next.createdAt]);
+  return { reflection: next, showSupport: DISTRESS.test(text) };
+}
+
+/** Delete your own entry and the photos on it. The save on your board stays. */
+export async function deleteReflection(userId: string, id: string) {
+  const d = await db();
+  const [row] = await d.query("select 1 from reflections where id = $1 and user_id = $2", [id, userId]);
+  if (!row) throw new AppError(404, "Entry not found.");
+  for (const p of (await listJourneyPhotos(userId)).photos[id] ?? []) await deleteJourneyPhoto(userId, p.id);
+  await d.query("delete from reflections where id = $1 and user_id = $2", [id, userId]);
 }
 
 export async function listReflections(userId: string): Promise<Reflection[]> {

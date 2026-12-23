@@ -187,6 +187,7 @@ export default function EventDetail({ initial, photo, related, sameVenue, notes:
       </form>
 
       <div className="row" style={{ marginTop: 12 }}>
+        {isMine && <Link prefetch={false} className="btn sm" href={`/events/new?edit=${e.id}`}>Edit my event</Link>}
         {isMine && <button className="btn sm danger" onClick={remove}>Delete my event</button>}
         {isAdmin && <button className="btn sm" onClick={hide}>{e.status === "hidden" ? "Unhide" : "Hide (admin)"}</button>}
         {isAdmin && e.imageCredit && <button className="btn sm" onClick={removePhoto}>Remove photo (admin)</button>}
