@@ -562,3 +562,13 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 - **Blocking someone takes each of you off the other's boards.** In a third person's album you both stay, but don't see each other's photos.
 - **New photos are announced once a day per person,** not once per photo.
 - **Room:** 300 photos a person and 600 MB in total, the same as before.
+
+## 60. Saved places, usual spots and who's going (Dec 23, 2026, Brenden's request)
+- **Saved places (`/saved`) is the Life Board as a list of places,** with who's going soon on each. Nothing new is stored. `lib/saved.ts`.
+- **A number never points at one person.** People whose names you can't see are counted only once 3 of them are going on the same night, on places,
+  events, Going out and the map. Before this, a stranger could read "1 going". Lively-hosted events show their real count, because spots run out. `lib/nameRules.ts`.
+- **"Most popular" needs 3 people too.** With fewer, the page says nobody has shared a plan yet. No made-up or padded numbers.
+- **The map has Saved, Going tonight and Going this weekend.** They work together with the sections and filters. Pins get a friend's face or a number.
+  This layer is fetched per person and never kept by the hosting network; the big list of pins still is.
+- **Your usual spots come from your own plans, never from location:** places you said you'd be on 2 or more past nights, shown only to you. `lib/usual.ts`.
+  Plans are still deleted after the night. Only a tally per place is kept (`supabase/045_usual_spots.sql`), and removing a spot wipes it and stops the count.

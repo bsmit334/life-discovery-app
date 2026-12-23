@@ -3,11 +3,15 @@ import { useEffect, useMemo, useRef } from "react";
 import { DISTANCES, NO_PICKS, SECTIONS, countFilters, countPicks, type Counted, type Picks } from "@/lib/mapFilters";
 import type { MapPin } from "@/lib/mapPins";
 import Icon from "./Icon";
+import type { Mine } from "./MapView";
 
 interface Props {
   pins: MapPin[];
   picks: Picks;
   onPicks: (p: Picks) => void;
+  /** Only your saved places, or only places with someone going. */
+  mine: Mine;
+  onMine: (m: Mine) => void;
   /** Where distances are measured from, and what to call it. */
   from: { lat: number; lng: number };
   fromLabel: string;
@@ -24,7 +28,7 @@ interface Props {
 export const sectionLabel = (p: Picks) => (p.section === "all" ? "everything" : SECTIONS.find((s) => s.id === p.section)!.label.toLowerCase());
 
 /** The section buttons, the quick row inside the chosen section, and the panel with every filter for it. */
-export default function MapFilters({ pins, picks, onPicks, from, fromLabel, located, onLocate, found, open, setOpen, loading, showPosts, setShowPosts }: Props) {
+export default function MapFilters({ pins, picks, onPicks, mine, onMine, from, fromLabel, located, onLocate, found, open, setOpen, loading, showPosts, setShowPosts }: Props) {
   const counts = useMemo(() => countFilters(pins, picks, from), [pins, picks, from]);
   const n = countPicks(picks);
   const quick = (counts.groups[0]?.options ?? []).filter((o) => o.n || o.on);
@@ -67,6 +71,7 @@ export default function MapFilters({ pins, picks, onPicks, from, fromLabel, loca
             <Icon name="filter" size={16} /> {n ? `Filters (${n})` : "Search and filter"}
           </button>
           {n > 0 && <button className="pill" onClick={clear}>Clear</button>}
+          {MINE.map((m) => <button key={m.id} type="button" className={`pill ${mine === m.id ? "on" : ""}`} aria-pressed={mine === m.id} onClick={() => onMine(mine === m.id ? "" : m.id)}><Icon name={m.icon} size={14} /> {m.label}</button>)}
           {picks.q.trim() && <button className="pill on" onClick={() => set({ q: "" })} aria-label={`Remove search ${picks.q}`}><span className="mf-q ellipsis">{picks.q.trim()}</span> <Icon name="x" size={12} /></button>}
           {picks.area && <button className="pill on" onClick={() => set({ area: "" })} aria-label={`Remove area ${picks.area}`}>{picks.area} <Icon name="x" size={12} /></button>}
           {others.map((o) => <button key={o.id} className="pill on" onClick={() => toggle(o.id)} aria-label={`Remove ${o.label}`}>{o.label} <Icon name="x" size={12} /></button>)}
@@ -124,6 +129,9 @@ export default function MapFilters({ pins, picks, onPicks, from, fromLabel, loca
   );
 }
 
+const MINE: { id: Exclude<Mine, "">; label: string; icon: string }[] = [
+  { id: "saved", label: "Saved", icon: "bookmarked" }, { id: "tonight", label: "Going tonight", icon: "people" }, { id: "weekend", label: "Going this weekend", icon: "people" },
+];
 const PLACEHOLDER: Record<Picks["section"], string> = {
   all: "Search every place", food: "Try ramen, halal or a name", active: "Try karate, trail or a name", courts: "Search courts", nightlife: "Try karaoke, jazz or a name",
   style: "Try vintage or a shop's name", creative: "Try pottery, film or a name", learning: "Try library, museum or a name", community: "Try comics, records or a name", career: "Search career places", travel: "Try beach, wine or a town",

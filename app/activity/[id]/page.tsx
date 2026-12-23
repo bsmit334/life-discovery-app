@@ -28,6 +28,7 @@ import { stopKindsOf } from "@/lib/nightOut";
 import RemoveAddition from "@/components/RemoveAddition";
 import GoingButton from "@/components/GoingButton";
 import { goingFor, nightOptions } from "@/lib/going";
+import { isBar } from "@/lib/saved";
 import RatingSection from "@/components/RatingSection";
 import CreatorGuideCards from "@/components/CreatorGuideCards";
 import { guidesWithPlace } from "@/lib/creatorGuides";
@@ -164,6 +165,9 @@ export default async function Page({ params, searchParams }: Props) {
     ...(!g && a.bookingUrl && !a.address ? [{ label: "Booking & details", url: a.bookingUrl }] : []),
     ...(idea?.links ?? []),
   ], city).slice(0, 6);
+  // Who's going sits right under Save for bars, and anywhere someone is going.
+  const goingButton = going && <GoingButton activityId={a.id} initial={going} nights={nightOptions()} signedIn={!!u} />;
+  const goingFirst = !!going && (isBar(a) || going.total > 0 || going.mine.length > 0);
   const jumps = [
     a.status === "published" && { id: "ratings", label: ratings.count ? `Ratings (${ratings.count})` : "Rate it" },
     learn.on && { id: "learn", label: "Learn it" },
@@ -206,6 +210,7 @@ export default async function Page({ params, searchParams }: Props) {
             )}
             <p className="closeup-summary">{a.summary}</p>
             {a.status === "published" && <ActionBar activityId={a.id} onBoard={!!item} guest={!u} title={a.title} />}
+            {goingFirst && goingButton}
             <RefCapture source={`activity:${a.id}`} />
             {idea && (
               <div className="cta-box">
@@ -301,7 +306,7 @@ export default async function Page({ params, searchParams }: Props) {
             <SafetyNote title={a.title} category={a.category} tags={a.tags} />
             <StarterKit src="kit" item={a} />
             <div style={{ flex: 1 }} />
-            {going && <GoingButton activityId={a.id} initial={going} nights={nightOptions()} signedIn={!!u} />}
+            {!goingFirst && goingButton}
             {(a.category === "travel" || g?.kind === "team" || g?.kind === "recipe" || a.placeKind) && <PlanButton activityId={a.id} planDate={item?.planDate} label={g?.kind === "recipe" ? "Pick a night to cook it" : "Plan a date"} />}
             {u && a.status === "published" && <Together activityId={a.id} title={a.title} night={stopKindsOf(a).length > 0} extra={<ShareButton kind="activity" id={a.id} title={a.title} text={`${a.title}. Want to try it with me?`} label="Share link" />} />}
             {g?.kind === "recipe" && <Link className="btn" href={`/food/recipes/new?from=${a.id}`}>Make my own version</Link>}
