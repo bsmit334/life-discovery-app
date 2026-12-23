@@ -494,7 +494,7 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 - Sections only point at posts, so hidden, archived and deleted posts disappear from them by themselves. Section names get the same word check
   as bios, and a curator can reset a layout. Saved in `users.profile_style.design`, so there is no database update.
 
-## 45. Changing who can see a board (Dec 23, 2026, Brenden's request)
+## 47. Changing who can see a board (Dec 23, 2026, Brenden's request)
 - **One switch on every board**, the main Life Board included: Only me, People I pick (separate boards), Friends, Everyone, in any direction. It sits first in the row of board names, and in More and Style. `components/board/WhoSees.tsx`.
 - **It says what others will see before anything opens.** Notes, dates, plans, bookings, albums, records, goals and Journey never show, whatever you pick.
 - **The main Life Board opens as a simple grid of saves**, without its design or your own words. People already sharing it were promised that, so showing more needs its own yes.
