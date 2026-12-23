@@ -11,6 +11,8 @@
 import { db, newId, now, type Row, type Tx } from "./db";
 import { AppError, missingTable, notSwitchedOn } from "./errors";
 import { toProfile } from "./repo";
+import { present, thumbOf } from "./listed";
+import { photosInMemory, sitePhotoMap } from "./sitephoto";
 import type { Profile } from "./types";
 import { setBlock as setAccountBlock } from "./blocks";
 import { afterResponse, sendPush, strangerMayBuzz } from "./push";
@@ -121,10 +123,9 @@ export async function buildShare(tx: Tx, me: string, share: unknown, to?: string
   const { kind, id } = share as { kind?: string; id?: string };
   if (typeof id !== "string" || !id) return null;
   if (kind === "activity") {
-    const [a] = await tx.query("select id, title, media, location from activities where id = $1 and status = 'published'", [id]);
+    const [a] = await tx.query("select * from activities where id = $1 and status = 'published'", [id]);
     if (!a) throw new AppError(404, "That idea isn't available.");
-    const media = typeof a.media === "string" ? JSON.parse(a.media) : a.media;
-    return { kind, id, title: a.title, image: media?.url || undefined, url: `/activity/${a.id}`, subtitle: a.location || undefined };
+    return { kind, id, title: a.title, image: thumbOf(present(a, photosInMemory()).media), url: `/activity/${a.id}`, subtitle: a.location || undefined };
   }
   if (kind === "post") {
     const [p] = await tx.query(
@@ -209,6 +210,7 @@ export async function notTooFast(tx: Tx, me: string) {
 
 /** Send a message (words, a shared card, photos, a poll and so on) to someone by username. */
 export async function sendMessage(me: string, username: string, input: Outgoing): Promise<Message> {
+  if (input.share) await sitePhotoMap(); // read before the transaction, for the card's photo
   const sent = await guard(async () => {
     const files = await readyFiles(me, input);
     const d = await db();

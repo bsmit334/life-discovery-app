@@ -10,12 +10,14 @@ type Props = {
   categories: Record<string, string>;
   teer: Record<number, { short: string; what: string }>;
   city: { id: "london" | "toronto"; name: string };
+  /** A search elsewhere in the app opens the list on one job. */
+  initialQ?: string;
 };
 const q = encodeURIComponent;
 const PAGE = 60;
 
-export default function CatalogBrowser({ occupations, categories, teer, city }: Props) {
-  const [text, setText] = useState("");
+export default function CatalogBrowser({ occupations, categories, teer, city, initialQ = "" }: Props) {
+  const [text, setText] = useState(initialQ);
   const [cat, setCat] = useState<string>("all");
   const [level, setLevel] = useState<number | "all">("all");
   const [open, setOpen] = useState<string | null>(null);

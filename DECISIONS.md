@@ -513,6 +513,14 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 - **The quick way stays the default.** "Choose the stops myself" opens the list; until then it's still a night, a mood and who's coming.
 - **Names and notes can change after the night is locked in** ("booked for 8 under Sam"). Times and order can't until it's opened up again.
 
+## 55. One search for the whole app (Dec 22, 2026, Brenden's request)
+
+- Every main search box (top bar, Explore, and the menu under the Lively name on phones) searches everything: Lively's own pages and settings, people, places and ideas, events, skills, careers, side hustles and programs, posts, boards, guides and recipes, plus your own saves, boards, plans and chats. Matches show while you type.
+- `lib/searchAll.ts` does the searching, `lib/appPages.ts` lists the app's own pages with the words people use for them. **A new page or setting belongs in that list**; a test checks that every link opens.
+- A search never shows more than the page it links to. Private boards, plans and chats are only found by the people in them. Posts, boards and guides by someone you've blocked, someone who left search, or a new account a curator hasn't looked at stay out. Chat messages are not searched. What people type is never stored.
+- Boxes that search one section (Food, What's on, Skills, exercises, Find friends) still do only that, and offer matches from the rest of Lively when they come up short.
+- An exact name beats a name that starts with the words, which beats words in a description. There's no spelling correction yet.
+
 ## 46. Type your own, anywhere (Dec 23, 2026, Brenden's request)
 
 - **Every "where" takes any answer.** `components/PlaceField.tsx` suggests our places while someone types, keeps whatever they write, and always has an address and a unit box. It's on Life Board saves, events and watch parties. Pick-only lists got an own answer: kind of place, type of activity, school, sports bar or cinema, and first interests.
@@ -598,6 +606,7 @@ friend requests and first messages from new people never reached a phone.
 - **Same in groups and one-to-one:** photos, videos, voice messages, polls, stickers, reactions, replies, pins (3) and edits (15 minutes), next to the shared cards from before. `lib/chatExtras.ts` holds the rules, `lib/chatFiles.ts` the files, `components/messages/{Composer,MessageBody,ChatKit,sheets,Voice}.tsx` the screens. Needs `supabase/044`; until then chats keep working with text and cards.
 - **Files are private.** A separate storage bucket with no public addresses. The app checks you can see the message each time, then hands out a link that lasts an hour. Photos are redrawn on the phone first, which removes where they were taken.
 - **Room is tight, so there are limits:** 250 MB for all chats together, 80 MB a person, 25 MB a video, 2 minutes of voice, and videos leave after 30 days. The free storage is 1 GB for the whole app. Raise `CHAT_ROOM`, `PER_PERSON` and `VIDEO_DAYS` if the storage plan grows.
+- **Videos are made smaller on the phone first,** with the same code as posts (`lib/videoFile.ts`), so bigger originals and up to 3 minutes fit, and the location comes out. Cancel works while that runs.
 - **No photos from strangers.** Photos, videos and voice wait until a message request is accepted.
 - **Blocks hold inside everything:** reactions, votes and quoted words of someone blocked either way aren't shown or counted. A reply never shows a newcomer what was said before they joined.
 - **A reported message keeps its files for the curator only,** even if it's unsent, until the report is dealt with.
@@ -605,3 +614,23 @@ friend requests and first messages from new people never reached a phone.
 - **Reactions are a heart and plain words,** like the rest of Lively, plus any emoji from someone's own keyboard. Stickers are our own lettering. GIF search needs an outside account, so for now people can only send GIF files they have.
 - **Planning stays in the chat.** A day or place poll turns into a plan with one tap, everyone in the chat is on it, and the card takes In, Maybe or Can't right there (it uses `respondToPlan`, the same answer as the plan's own page).
 - **Left out:** calls, disappearing messages, live location, themes and scheduled messages.
+
+## 56. Opening a video never waits forever (Dec 23, 2026, Brenden's report)
+Picking a video on an iPhone stayed on "Opening..." with no way out. The page waited for the phone's video player to hand
+over a still picture, which iPhones don't always do, and there was no time limit.
+- **We read the file ourselves** (the mediabunny library, only downloaded when someone picks a video) at the same time as
+  asking the player. The first answer wins. `lib/videoFile.ts`, used by posts and stories.
+- **A still is optional.** Without one, the video still opens.
+- **Everything has a limit:** 20 seconds to open, then "Try again". Cancel works at any point, while uploading too.
+- **An upload that stops moving for 30 seconds starts over,** up to three tries.
+
+## 57. Videos are made smaller before they upload (Dec 23, 2026, Brenden's request)
+Why videos were slow: phones sent the original file, and nothing showed until enough of it had arrived.
+- **The phone makes a 720p H.264 copy while you write the caption,** so it's often done by the time you tap Share. A 46 MB
+  4K test clip became 3 MB. No paid video service. `lib/videoFile.ts`, with the rules in `lib/videoPlan.ts`.
+- **Bigger originals are fine now:** up to 5 minutes, where the browser can do this. What gets stored still has to be under 50 MB.
+- **The copy leaves out the location** phones write inside videos. The original keeps it, so it's only sent when a copy can't be made.
+- **If a copy stalls, comes out without its picture or would lose the sound, the original goes up instead,** if it's under 50 MB.
+- **Each new video has a still** (`poster` on the slide, no database change). Tiles show the still instead of loading the video.
+- **Reels loads the next video ahead,** and shows a play button when a phone in low power mode won't start one by itself.
+- **Phones may keep a photo or video for an hour.** Not longer, so something deleted or taken down doesn't linger.

@@ -1,4 +1,5 @@
 "use client";
+import MoreInLively from "../search/MoreInLively";
 import Link from "next/link";
 import { useState } from "react";
 import { AREAS } from "@/lib/skillLabels";
@@ -18,7 +19,7 @@ export default function SkillSearch({ options, counts }: { options: SkillOption[
   return (
     <>
       <input type="search" aria-label="Search skills" placeholder="Search, like bench press or guitar" value={q} onChange={(e) => setQ(e.target.value)} />
-      {q.trim() ? (hits.length ? row(hits) : <p className="muted small skill-note">No skill matches that. Try a wider word.</p>) : (Object.keys(AREAS) as SkillArea[]).map((a) => {
+      {q.trim() ? (hits.length ? row(hits) : <><p className="muted small skill-note">No skill matches that. Try a wider word.</p><MoreInLively q={q} /></>) : (Object.keys(AREAS) as SkillArea[]).map((a) => {
         const all = options.filter((s) => s.area === a).sort((x, y) => (counts[y.id] ?? 0) - (counts[x.id] ?? 0));
         const list = open.includes(a) ? all : all.slice(0, 12);
         return (

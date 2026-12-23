@@ -24,6 +24,7 @@ export default function Composer<M extends Message>({ api, extras, replying, edi
   const box = useRef<HTMLTextAreaElement>(null);
   const pick = useRef<HTMLInputElement>(null);
   const draft = useRef("");
+  const stop = useRef<AbortController | null>(null);
 
   useEffect(() => { if (replying) box.current?.focus(); }, [replying]);
   // Editing borrows the box, and gives back whatever was being written.
@@ -37,7 +38,7 @@ export default function Composer<M extends Message>({ api, extras, replying, edi
   useEffect(() => { const b = box.current; if (b) { b.style.height = "auto"; b.style.height = `${Math.min(120, b.scrollHeight)}px`; } }, [text]);
   const shown = useRef(files);
   shown.current = files;
-  useEffect(() => () => shown.current.forEach((f) => f.preview && URL.revokeObjectURL(f.preview)), []);
+  useEffect(() => () => { stop.current?.abort(); shown.current.forEach((f) => f.preview && URL.revokeObjectURL(f.preview)); }, []);
 
   const post = async (data: Record<string, unknown>) => { onSent(await call<M>(api, { ...data, replyTo: replying?.id })); onQuiet(); };
   /** Run something, showing what went wrong under the bar. */
@@ -53,7 +54,17 @@ export default function Composer<M extends Message>({ api, extras, replying, edi
     if (!some.length) return;
     await run("Getting it ready...", async () => {
       const room = MAX_FILES - files.length;
-      for (const f of some.slice(0, room)) { const r = await prepareFile(f); setFiles((x) => [...x, r]); }
+      const { signal } = (stop.current = new AbortController());
+      try {
+        for (const f of some.slice(0, room)) {
+          const r = await prepareFile(f, { signal, onProgress: (n) => setBusy(`Making it smaller ${n}%`) });
+          setFiles((x) => [...x, r]);
+          setBusy("Getting it ready...");
+        }
+      } catch (e) {
+        if (signal.aborted) return;
+        throw e;
+      } finally { stop.current = null; }
       if (some.length > room) throw new Error(`You can send up to ${MAX_FILES} at a time.`);
     });
   }
@@ -92,7 +103,7 @@ export default function Composer<M extends Message>({ api, extras, replying, edi
             onChange={(e) => setText(e.target.value)}
             onPaste={(e) => { if (extras && !editing && e.clipboardData.files.length) { e.preventDefault(); add(e.clipboardData.files); } }}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } if (e.key === "Escape") onQuiet(); }} />
-          {busy ? <span className="muted small cx-busy" role="status">{busy}</span>
+          {busy ? <span className="muted small cx-busy" role="status">{busy}{stop.current && <button type="button" className="linkish" style={{ marginLeft: 8 }} onClick={() => stop.current?.abort()}>Cancel</button>}</span>
             : text.trim() || files.length || editing ? <button className="dm-send" disabled={!!editing && !text.trim()}>{editing ? "Save" : "Send"}</button>
             : extras && <>
               <button type="button" className="cx-btn" onClick={() => { setErr(""); setRec(true); }} aria-label="Record a voice message"><Icon name="mic" size={22} /></button>

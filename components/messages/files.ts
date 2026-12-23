@@ -3,6 +3,7 @@
 import { call } from "@/lib/client";
 import { FILE_TYPES } from "@/lib/chatKinds";
 import type { FileStart } from "@/lib/chatFiles";
+import { openVideo, prepareVideo, stillFile, Stopped } from "@/lib/videoFile";
 
 /** A file picked for the next message. `preview` is an object URL: revoke it when it's no longer shown. */
 export interface Ready { key: string; kind: "photo" | "video" | "voice"; full: Blob; type: string; small?: Blob; preview: string; w: number; h: number; seconds: number; peaks?: number[] }
@@ -36,34 +37,28 @@ async function photo(file: File): Promise<Ready> {
   return { key: key(), kind: "photo", full, type: still ? "image/jpeg" : "image/gif", small: small ?? undefined, preview: URL.createObjectURL(small ?? full), w, h, seconds: 0 };
 }
 
-/** The first frame and length of a video. Some phones can't draw a frame, and then it goes without one. */
-async function video(file: File): Promise<Ready> {
-  const t = FILE_TYPES[file.type];
-  if (!t) throw new Error("That video can't be sent. Use an MP4, MOV or WebM.");
-  if (file.size > t.max) throw new Error(`Videos can be up to ${Math.round(t.max / 1024 / 1024)} MB. Trim it, or send a shorter one.`);
+export interface Getting { signal?: AbortSignal; onProgress?: (pct: number) => void }
+const LONGEST = 180; // seconds: longer than this looks poor squeezed under the size for chats
+
+/** A video is made smaller on the phone first (lib/videoFile.ts), which also leaves out where it was filmed. */
+async function video(file: File, { signal, onProgress }: Getting): Promise<Ready> {
+  const max = FILE_TYPES["video/mp4"].max;
   const url = URL.createObjectURL(file);
-  const v = document.createElement("video");
-  v.muted = true;
-  v.playsInline = true;
-  v.preload = "auto";
-  const got = (name: string) => new Promise<void>((r) => { v.addEventListener(name, () => r(), { once: true }); setTimeout(r, 4000); });
-  const loaded = got("loadeddata");
-  v.src = url;
-  await loaded;
-  let small: Blob | null = null;
-  if (v.videoWidth) {
-    const there = got("seeked");
-    v.currentTime = Math.min(0.1, (v.duration || 1) / 2);
-    await there;
-    small = await drawn(v, v.videoWidth, v.videoHeight, SMALL_SIDE, 0.72).catch(() => null);
+  try {
+    const { w, h, duration, thumb } = await openVideo(file, url, signal).catch((e: Error) => { throw e instanceof Stopped ? e : new Error(`That video ${e.message}`); });
+    if (duration > LONGEST && file.size > max) throw new Error(`Videos in chats can be up to ${LONGEST / 60} minutes. Trim it, or send a shorter one.`);
+    const full = await prepareVideo(file, { signal, onProgress, max });
+    if (!FILE_TYPES[full.type]) throw new Error("That video can't be sent. Use an MP4, MOV or WebM.");
+    const still = await stillFile(thumb).then((f) => f && createImageBitmap(f)).catch(() => null);
+    const small = still && (await drawn(still, still.width, still.height, SMALL_SIDE, 0.72));
+    still?.close();
+    return { key: key(), kind: "video", full, type: full.type, small: small ?? undefined, preview: small ? URL.createObjectURL(small) : "", w, h, seconds: Math.round(duration) };
+  } finally {
+    URL.revokeObjectURL(url);
   }
-  const out: Ready = { key: key(), kind: "video", full: file, type: file.type, small: small ?? undefined, preview: small ? URL.createObjectURL(small) : "", w: v.videoWidth || 0, h: v.videoHeight || 0, seconds: Number.isFinite(v.duration) ? Math.round(v.duration) : 0 };
-  v.removeAttribute("src");
-  URL.revokeObjectURL(url);
-  return out;
 }
 
-export const prepareFile = (f: File) => (f.type.startsWith("video/") ? video(f) : photo(f));
+export const prepareFile = (f: File, how: Getting = {}) => (f.type.startsWith("video/") ? video(f, how) : photo(f));
 
 function put(url: string, blob: Blob, type: string, onLoaded: (n: number) => void) {
   return new Promise<void>((resolve, reject) => {

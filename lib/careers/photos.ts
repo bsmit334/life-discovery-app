@@ -1,6 +1,5 @@
 // Photos for the career explorer, from Unsplash (free to use under the Unsplash License,
 // https://unsplash.com/license). Each id was checked to load and to show the right kind of work (Dec 21, 2026).
-// Careers without a matching photo yet (police, firefighter, paramedic, Armed Forces) fall back to the field's colour.
 import { unsplash } from "../photos";
 
 export const FIELD_PHOTOS: Record<string, string> = {
@@ -13,6 +12,7 @@ export const FIELD_PHOTOS: Record<string, string> = {
   "hospitality": "1556909114-f6e7ad7d3136",
   "transport": "1519003722824-194d4455a60c",
   "engineering": "1581091226825-a6a2a5aee158",
+  "public": "1779799881748-4b04ace37190",
 };
 
 export const CAREER_PHOTOS: Record<string, string> = {
@@ -62,6 +62,10 @@ export const CAREER_PHOTOS: Record<string, string> = {
   "management-consultant": "1517048676732-d65bc937f952",
   "architect": "1503387762-592deb58ef4e",
   "pilot": "1569154941061-e231b4725ef1",
+  "police-officer": "1526666361175-e3595627c376",
+  "firefighter": "1576707995936-a6cffe26ef7b",
+  "paramedic": "1579037005241-a79202c7e9fd",
+  "armed-forces": "1588450248442-1c8357368dba",
 };
 
 export const careerPhoto = (id: string, w = 600, ratio = 0.55) => (CAREER_PHOTOS[id] ? unsplash(CAREER_PHOTOS[id], w, ratio) : null);

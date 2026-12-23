@@ -195,19 +195,19 @@ export async function updateOwnAddition(userId: string, activityId: string, inpu
 
 /** Everything a member has added, newest first (for their own "Added by you" list). */
 export async function myAdditions(userId: string): Promise<Activity[]> {
-  const { toActivity } = await import("./repo");
+  const show = await (await import("./listed")).listed();
   const rows = await (await db()).query("select * from activities where submitted_by = $1 and business_id is null order by created_at desc", [userId]);
-  return rows.map(toActivity);
+  return rows.map(show);
 }
 
 /** Skills members added, for the skills hub. */
 export async function memberSkills(city: CityId, limit = 12): Promise<Activity[]> {
-  const { toActivity } = await import("./repo");
+  const show = await (await import("./listed")).listed();
   const rows = await (await db()).query(
     `select * from activities where status = 'published' and submitted_by is not null and business_id is null and tags ? 'skill' and ${citySql(city)} order by created_at desc limit $1`,
     [limit],
   );
-  return rows.map(toActivity);
+  return rows.map(show);
 }
 
 export async function deleteOwnAddition(userId: string, activityId: string) {
@@ -309,7 +309,7 @@ export async function ratingSummaries(ids: string[]): Promise<Record<string, { a
  * towards the middle), so one 5-star rating doesn't beat twenty 4.8s.
  */
 export async function topRated(city: CityId, limit = 12, minCount = 1): Promise<{ activity: Activity; avg: number; count: number }[]> {
-  const { toActivity } = await import("./repo");
+  const show = await (await import("./listed")).listed();
   const rows = await (await db()).query(
     `select a.*, s.avg, s.n from (
         select activity_id, avg(stars)::float as avg, count(*)::int as n from activity_ratings where status = 'published' group by activity_id having count(*) >= $2
@@ -318,7 +318,7 @@ export async function topRated(city: CityId, limit = 12, minCount = 1): Promise<
       order by (s.avg * s.n + 3.5 * 3) / (s.n + 3) desc, s.n desc limit $1`,
     [limit, minCount],
   );
-  return rows.map((r) => ({ activity: toActivity(r), avg: Math.round(Number(r.avg) * 10) / 10, count: r.n }));
+  return rows.map((r) => ({ activity: show(r), avg: Math.round(Number(r.avg) * 10) / 10, count: r.n }));
 }
 
 export async function reportRating(userId: string, activityId: string, authorUsername: string, reason: string) {

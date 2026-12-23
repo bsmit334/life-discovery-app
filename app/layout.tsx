@@ -1,9 +1,11 @@
 import "./globals.css";
+import "./search.css";
 import "./stories.css";
 import "./own.css";
 import "./music.css";
 import "./profile-design.css";
 import type { Metadata, Viewport } from "next";
+import PhotoGuard from "@/components/PhotoGuard";
 import PwaSetup from "@/components/PwaSetup";
 import PageChrome from "@/components/PageChrome";
 import SaveSheet from "@/components/SaveSheet";
@@ -45,6 +47,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <PageChrome />
         {children}
+        <PhotoGuard />
         <SaveSheet />
         <LiveBanner />
         <InstallTip />
