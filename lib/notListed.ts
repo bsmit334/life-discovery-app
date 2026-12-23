@@ -142,4 +142,19 @@ export const NOT_LISTED = new Set([
   "tor_eat_dd8dc5ef66304c99", // A - Z Housing Solutions
   "tor_eat_dd7e9e7dc6124bb0", // abbeyWood Moving & Storage, Inc.
   "tor_eat_40b387a5e7664ccd", // Tradition Fine Foods Ltd
+  "tor_osm_fd168dc679f64ba9", // Pie in the Sky: rents studios to film crews, not a live music venue
+  "tor_osm_535dcc69ed0c49a2", // Moe's Tavern: no such venue at that address, and the pin is elsewhere
+  "tor_eat_38cea5cec44043ba", // Pardon Services Canada
+  "tor_eat_e8fe29cb563d4399", // Dc Electrical Services
+  "tor_eat_977c44b87bae45a8", // CMS Ontario Ltd
+  "tor_eat_30d9c321998b4af8", // American Express Lounge, Lake Shore: a cardholder perk inside a venue
+  "tor_eat_9be12f2e208c4344", // American Express Lounge, Simcoe St: the same
+  "tor_eat_9f831c0a8d254d25", // Imperial Coffee and Services: supplies offices
+  "tor_eat_27a173b52b4446e9", // Weston Bakeries Ltd: factory
+  "tor_eat_5045d600fa1d42f5", // Wholesome Harvest Baking Ltd: factory
+  "tor_eat_87c33e4019f94fad", // Canbe Foods Inc: food manufacturer
+  "tor_eat_d6ba18b8bbfe44fb", // Joriki Inc: drinks factory
+  "tor_eat_2791643b766c4252", // Tokyo Smoke, Queen St W: cannabis shop
+  "tor_eat_3ba6c36933b0447c", // BellHopCigars.com: tobacco shop
+  "tor_eat_5b278a881bc2488b", // Flash on Church: strip club
 ]);

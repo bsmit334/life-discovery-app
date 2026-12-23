@@ -228,7 +228,10 @@ export async function searchEverything(q: string, who: Searcher, city: CityId, o
     at || !want("places") || !terms.length ? [] : allPublished(city),
   ]);
   const places = searchActivities(listings, terms, 120).filter((a) => !ownPage.has(a.id)).map((a) => placeHit(a, asked.from ? terms : all));
-  const code = at ? [] : [...appHits(all, who), ...(asked.todo ? [] : learnHits(terms).map((h) => (asked.from ? { ...h, score: Math.min(h.score, 55) } : h)))];
+  const code = at ? [] : [...appHits(all, who),
+    // "Things to do tonight" on a quiet night still leads somewhere: swiping, free places, ideas.
+    ...(asked.todo && !terms.length ? appHits(searchTerms("things"), who).map((h) => ({ ...h, score: Math.min(h.score, 60) })) : []),
+    ...(asked.todo ? [] : learnHits(terms).map((h) => (asked.from ? { ...h, score: Math.min(h.score, 55) } : h)))];
   // A day with nothing else to go on is answered by What's on, whatever else is found.
   if (!at && asked.from) code.unshift({ key: "app:/events", group: "app", title: "What's on", sub: events.some((h) => h.score >= 90) || !terms.length ? "Everything coming up in your city" : "No matching event listed for then. See everything coming up", href: "/events", icon: "calendar", score: 88 });
   const seen = new Set<string>();

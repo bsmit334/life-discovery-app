@@ -18,6 +18,9 @@ const PREFIX = [
   "real fruit bubble tea", "red lobster", "sbarro", "second cup", "shoeless joes", "smokes poutinerie", "south street burger", "st hubert", "starbucks",
   "state and main", "subway", "sunset grill", "sushi shop", "swiss chalet", "taco bell", "tahinis", "thai express", "the keg", "the works", "tim hortons",
   "twistee treat", "villa madina", "wahlburgers", "wendys", "williams fresh cafe", "wild wing", "wingstop", "wimpys", "241 pizza",
+  // Found by counting repeated names in both cities, Dec 23, 2026.
+  "baton rouge", "bourbon street grill", "california thai", "crabby joes", "fox and fiddle", "la diperie", "noodlebox", "panera bread", "stacked pancake",
+  "sugar marmalade", "the great canadian bagel", "timothys world coffee", "turtle jacks", "twice the deal", "wetzels pretzels", "wok box",
 ];
 // Short or generic names that only count as the chain when they are the whole name.
 const EXACT = new Set(["coco", "cora", "mandarin", "big orange", "wimpy", "the alley", "freshly squeezed", "keg"]);
