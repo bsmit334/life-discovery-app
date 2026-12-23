@@ -484,7 +484,17 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 - **Life Board albums can fill a template.** Only photos you added yourself are offered, never a friend's from a shared board, and an album photo stays private unless you share the story. "Then and now" puts them in date order and works out the time between.
 - **Photos only.** A video in a template would have to be re-made on the phone, which is slow and often fails.
 
-## 44. Changing who can see a board (Dec 23, 2026, Brenden's request)
+## 44. Designing your own profile (Dec 22, 2026, Brenden's request)
+- **The standard grid stays the default.** Nobody has to design anything, and "Standard" goes back to it in one tap.
+- **A profile is a stack of sections**: named ones people fill with their own posts ("Trip 2027"), all videos, and all posts. Each has a layout
+  (grid, collage, scrapbook, row, large) and a photo shape. Free placing of single pieces stays on the Life Board.
+- **All posts can be moved but not removed**, so a new post can never go missing from someone's profile.
+- **Words stay readable.** Any background colour is allowed; the text colour is worked out from it (`coloursOf`, tested at 4.5 to 1).
+- **The page itself is the preview.** Nobody else sees a change until Save.
+- Sections only point at posts, so hidden, archived and deleted posts disappear from them by themselves. Section names get the same word check
+  as bios, and a curator can reset a layout. Saved in `users.profile_style.design`, so there is no database update.
+
+## 45. Changing who can see a board (Dec 23, 2026, Brenden's request)
 - **One switch on every board**, the main Life Board included: Only me, People I pick (separate boards), Friends, Everyone, in any direction. It sits first in the row of board names, and in More and Style. `components/board/WhoSees.tsx`.
 - **It says what others will see before anything opens.** Notes, dates, plans, bookings, albums, records, goals and Journey never show, whatever you pick.
 - **The main Life Board opens as a simple grid of saves**, without its design or your own words. People already sharing it were promised that, so showing more needs its own yes.
