@@ -1,7 +1,7 @@
 import Board from "@/components/Board";
 import Nav from "@/components/Nav";
 import { requirePageUser } from "@/lib/session";
-import { listBoard, getActivity, listReflections, getFeed } from "@/lib/services";
+import { boardPlacesOn, listBoard, getActivity, listReflections, getFeed } from "@/lib/services";
 import { getPost } from "@/lib/social";
 import LifeDesign from "@/components/LifeDesign";
 import { LIFE_AREAS, listGoals } from "@/lib/plans";
@@ -74,6 +74,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
         others={others}
         pieces={plan.pieces}
         piecesOn={plan.available}
+        placesOn={await boardPlacesOn()}
         album={album.photos}
         albumOn={album.available}
         askInvite={sp.invite === "1" && current?.role === "owner"}

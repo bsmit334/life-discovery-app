@@ -9,6 +9,8 @@ import torontoCurated from "./data/toronto/city-events.json";
 import descriptions from "./data/event-descriptions.json";
 import { db, newId, now, type Row, type Tx } from "./db";
 import { AppError } from "./errors";
+import { addressLine } from "./place";
+import { kindOfPath, objectExists, ownsPath, publicUrl } from "./storage";
 import { flagOn } from "./flags";
 import { CATEGORIES, type Category } from "./types";
 
@@ -240,36 +242,82 @@ export function cleanUrl(u: unknown): string | undefined {
   }
 }
 
-export interface EventInput { title: string; summary?: string; kind?: string; category?: string; startsOn: string; endsOn?: string; timeText?: string; venue: string; address?: string; url?: string; priceText?: string; activityId?: string; imageUrl?: string }
+export interface EventInput { title: string; summary?: string; kind?: string; category?: string; startsOn: string; endsOn?: string; timeText?: string; venue: string; address?: string; url?: string; priceText?: string; activityId?: string; imageUrl?: string;
+  /** Unit, suite or floor. Joined onto the address. */ unit?: string;
+  /** A photo they just uploaded. An empty string takes the current one off when editing. */ photoPath?: string }
 
-/** Members' posts go live right away (Brenden's call, Dec 20 2026); anyone can report them. */
-export async function createEvent(userId: string, input: EventInput, city: CityId = DEFAULT_CITY): Promise<CityEvent> {
+/** The parts of an event a member writes, checked. `before` is the event being edited. */
+async function readEvent(userId: string, input: EventInput, before?: CityEvent) {
   const title = String(input.title ?? "").trim().slice(0, 120);
   const venue = String(input.venue ?? "").trim().slice(0, 120);
   if (title.length < 3) throw new AppError(400, "Give it a title.");
   if (!venue) throw new AppError(400, "Where is it? Add a venue or 'Online'.");
   if (!isDay(input.startsOn)) throw new AppError(400, "Pick a date.");
   if (input.endsOn && (!isDay(input.endsOn) || input.endsOn < input.startsOn)) throw new AppError(400, "The end date must be on or after the start date.");
-  if (input.startsOn < todayInLondon()) throw new AppError(400, "That date has already passed.");
+  if (input.startsOn < todayInLondon() && input.startsOn !== before?.startsOn) throw new AppError(400, "That date has already passed.");
   const kind = (KINDS as string[]).includes(input.kind ?? "") ? (input.kind as EventKind) : "event";
   const summary = String(input.summary ?? "").trim().slice(0, 2000);
   const category = (CATEGORIES as readonly string[]).includes(input.category ?? "") ? (input.category as Category) : guessCategory(`${title} ${summary}`);
   const d = await db();
-  const recent = await d.query<{ n: number }>("select count(*)::int as n from city_events where submitted_by = $1 and created_at > now() - interval '1 day'", [userId]);
-  if (recent[0].n >= 10) throw new AppError(429, "That's a lot of posts for one day. Try again tomorrow.");
   let activityId: string | undefined;
   if (input.activityId) {
     const [a] = await d.query("select id from activities where id = $1 and status = 'published'", [input.activityId]);
     activityId = a?.id;
   }
+  let imageUrl = before?.imageUrl;
+  if (input.photoPath === "") imageUrl = undefined;
+  else if (input.photoPath) {
+    if (!ownsPath(userId, input.photoPath) || kindOfPath(input.photoPath) !== "image" || !(await objectExists(input.photoPath))) throw new AppError(400, "That photo didn't upload. Try again.");
+    imageUrl = publicUrl(input.photoPath);
+  } else if (input.imageUrl?.startsWith("/api/media/")) imageUrl = input.imageUrl;
+  return {
+    title, summary, kind, category, tags: [kind], startsOn: input.startsOn, endsOn: input.endsOn || undefined,
+    timeText: String(input.timeText ?? "").trim().slice(0, 80), venue, address: addressLine({ address: String(input.address ?? ""), unit: String(input.unit ?? "") }).slice(0, 200) || undefined,
+    url: cleanUrl(input.url), imageUrl, priceText: String(input.priceText ?? "").trim().slice(0, 60), activityId,
+  };
+}
+
+/** Members' posts go live right away (Brenden's call, Dec 20 2026); anyone can report them. */
+export async function createEvent(userId: string, input: EventInput, city: CityId = DEFAULT_CITY): Promise<CityEvent> {
+  const written = await readEvent(userId, input);
+  const d = await db();
+  const recent = await d.query<{ n: number }>("select count(*)::int as n from city_events where submitted_by = $1 and created_at > now() - interval '1 day'", [userId]);
+  if (recent[0].n >= 10) throw new AppError(429, "That's a lot of posts for one day. Try again tomorrow.");
   const e: CityEvent = {
-    id: city === "toronto" ? `${TORONTO_PREFIX}${newId("cev")}` : newId("cev"), title, summary, kind, category, tags: [kind], startsOn: input.startsOn, endsOn: input.endsOn || undefined,
-    timeText: String(input.timeText ?? "").trim().slice(0, 80), venue, address: String(input.address ?? "").trim().slice(0, 160) || undefined,
-    url: cleanUrl(input.url), imageUrl: input.imageUrl?.startsWith("/api/media/") ? input.imageUrl : undefined, priceText: String(input.priceText ?? "").trim().slice(0, 60),
-    source: "member", verification: "Posted by a member", activityId, submittedBy: userId, status: "published", createdAt: now(),
+    id: city === "toronto" ? `${TORONTO_PREFIX}${newId("cev")}` : newId("cev"), ...written,
+    source: "member", verification: "Posted by a member", submittedBy: userId, status: "published", createdAt: now(),
   };
   await d.transaction((tx) => upsertEvent(tx, e, false));
   await d.query("insert into city_event_rsvps (user_id,event_id,state) values ($1,$2,'going') on conflict do nothing", [userId, e.id]);
+  return e;
+}
+
+/** Fix or move your own event. People who said they're going hear about a new day, time or place. */
+export async function updateOwnEvent(userId: string, eventId: string, input: EventInput): Promise<CityEvent> {
+  const d = await db();
+  const [row] = await d.query("select * from city_events where id = $1", [eventId]);
+  if (!row || row.submitted_by !== userId) throw new AppError(404, "Not found.");
+  const before = toCityEvent(row);
+  const e: CityEvent = { ...before, ...(await readEvent(userId, input, before)) };
+  await d.query(
+    `update city_events set title=$2, summary=$3, kind=$4, category=$5, tags=$6::jsonb, starts_on=$7, ends_on=$8, time_text=$9, venue=$10, address=$11, url=$12, image_url=$13, image_credit=$14, price_text=$15, activity_id=$16, updated_at=now() where id=$1`,
+    [eventId, e.title, e.summary, e.kind, e.category, JSON.stringify(e.tags), e.startsOn, e.endsOn ?? null, e.timeText, e.venue, e.address ?? null, e.url ?? null, e.imageUrl ?? null,
+      e.imageUrl === before.imageUrl ? before.imageCredit ?? null : null, e.priceText, e.activityId ?? null],
+  );
+  const what = [
+    (e.startsOn !== before.startsOn || e.endsOn !== before.endsOn) && "day", e.timeText !== before.timeText && "time",
+    (e.venue !== before.venue || e.address !== before.address) && "place",
+  ].filter(Boolean).join(" and ");
+  if (what && e.status === "published" && (e.endsOn ?? e.startsOn) >= todayInLondon()) {
+    const { notify } = await import("./notifications");
+    const going = await d.query("select user_id from city_event_rsvps where event_id = $1 and user_id <> $2 limit 500", [eventId, userId]);
+    for (const g of going) {
+      await notify(g.user_id, {
+        kind: "schedule_change", title: `New ${what}: ${e.title}`, body: [`${e.startsOn}${e.timeText ? `, ${e.timeText}` : ""}`, e.venue].join(" · "),
+        url: `/events/${eventId}`, dedupe: `event_change:${eventId}:${e.startsOn}:${e.timeText}:${e.venue}:${e.address ?? ""}`,
+      }).catch(() => false);
+    }
+  }
   return e;
 }
 

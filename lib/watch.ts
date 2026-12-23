@@ -5,12 +5,14 @@
 import raw from "./data/watch.json";
 import kindsRaw from "./data/place-kinds.json";
 import { AppError } from "./errors";
+import { addressLine, cleanPlace, placeLine } from "./place";
 import { CITIES, type CityId } from "./cities";
 import { km } from "./geo";
 import { addDays, cityToday } from "./going";
+import { db } from "./db";
 import { createPlan, getPlan, listFriends, type GroupPlan } from "./friends";
 import { clock } from "./nightKinds";
-import { addNight, type Ref } from "./planStops";
+import { addNight, addOption, type Ref } from "./planStops";
 import { saveHome } from "./planHome";
 import { allPublished } from "./services";
 import { minutes, movieTitle, partyTitle, startLine, type Game, type Movie, type WatchPlace } from "./watchKinds";
@@ -63,7 +65,11 @@ export interface WatchInput {
   dates?: unknown;
   /** When people should arrive, in minutes from midnight. */
   arrive?: unknown;
-  bring?: unknown; address?: unknown; detail?: unknown; invite?: unknown;
+  /** Somewhere of their own, when it isn't home, a bar we suggest or a cinema. It shows on the invite. */
+  somewhere?: unknown;
+  /** A bar or cinema of their own to put in the vote. */
+  own?: unknown;
+  bring?: unknown; address?: unknown; unit?: unknown; detail?: unknown; invite?: unknown;
 }
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const day = (v: unknown): v is string => typeof v === "string" && DATE.test(v) && !Number.isNaN(Date.parse(v));
@@ -77,7 +83,7 @@ export async function createWatchParty(userId: string, input: WatchInput, city: 
   if ((input.gameId && !game) || (input.movieId && !movie)) throw new AppError(404, "That isn't on the list any more.");
   const own = text(input.title, 80);
   if (!game && !movie && own.length < 2) throw new AppError(400, "What are you watching?");
-  const place: WatchPlace = movie ? "cinema" : input.place === "bar" || (input.place === "cinema" && !game) ? input.place : "home";
+  const place: WatchPlace = movie ? "cinema" : input.place === "bar" || input.place === "other" || (input.place === "cinema" && !game) ? input.place : "home";
 
   const picked = game ? [game.date] : [...new Set((Array.isArray(input.dates) ? input.dates : [input.date]).filter(day))].sort();
   const last = addDays(today, 370);
@@ -87,15 +93,19 @@ export async function createWatchParty(userId: string, input: WatchInput, city: 
   if (picked[0] < today || picked.at(-1)! > last) throw new AppError(400, "Pick a day that's coming up.");
   if (movie && picked[0] < movie.date) throw new AppError(400, `${movie.title} isn't out until later. Pick a day after it opens.`);
 
-  const address = place === "home" ? text(input.address, 160) : "";
-  if (address && address.length < 5) throw new AppError(400, "Add the full address, or leave it for later.");
+  const street = place === "home" ? text(input.address, 160) : "";
+  const address = street && addressLine({ address: street, unit: text(input.unit, 40) }).slice(0, 160);
+  const somewhere = place === "other" ? cleanPlace(input.somewhere) : null;
+  if (place === "other" && !somewhere) throw new AppError(400, "Where are you watching?");
+  if (street && street.length < 5) throw new AppError(400, "Add the full address, or leave it for later.");
   const arrive = Number(input.arrive);
   const timeText = Number.isInteger(arrive) && arrive >= 0 && arrive < 24 * 60 ? clock(arrive) : "";
   const bring = sentence(text(input.bring, 120));
   // The note shows on the public invite, so nothing private goes in it.
   const note = [
     game && sentence(startLine(game)),
-    place === "home" && bring && `Bring: ${bring}`,
+    somewhere && sentence(`At ${placeLine(somewhere)}`),
+    (place === "home" || place === "other") && bring && `Bring: ${bring}`,
     place === "bar" && "Call ahead to check they're showing it.",
     place === "cinema" && "Check showtimes before you book.",
   ].filter(Boolean).join(" ");
@@ -108,10 +118,15 @@ export async function createWatchParty(userId: string, input: WatchInput, city: 
 
   if (place === "home") {
     // Before the table exists the page asks the host to send the address themselves.
-    if (address) await saveHome(userId, plan.id, input).catch((e) => { if (!(e instanceof AppError)) throw e; });
-  } else {
+    if (address) await saveHome(userId, plan.id, { address, detail: input.detail }).catch((e) => { if (!(e instanceof AppError)) throw e; });
+  } else if (place !== "other") {
     const ideas = place === "bar" ? await sportsBarsIn(city) : await cinemasIn(city);
     await addNight(userId, plan.id, { nights: picked, stops: [{ kind: place === "bar" ? "drinks" : "activity", timeText, ideas }] });
+    const own = text(input.own, 80);
+    if (own) {
+      const [stop] = await (await db()).query("select id from plan_stops where plan_id = $1 and kind <> 'when' order by position limit 1", [plan.id]);
+      if (stop) await addOption(userId, plan.id, { stopId: stop.id, title: own });
+    }
   }
   return (await getPlan(plan.id, userId))!;
 }

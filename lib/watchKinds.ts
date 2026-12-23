@@ -27,7 +27,7 @@ export interface Game {
 }
 export interface Movie { id: string; title: string; date: string; kind: string }
 
-export type WatchPlace = "home" | "bar" | "cinema";
+export type WatchPlace = "other" | "home" | "bar" | "cinema";
 
 /** "16:30" as "4:30 pm". */
 export function at12(time: string): string {
@@ -46,3 +46,6 @@ export const partyTitle = (what: string) => (/watch party/i.test(what) ? what : 
 export const movieTitle = (what: string) => (/movie night/i.test(what) ? what : `${what} movie night`);
 /** A YouTube search, so there's always a trailer to find and never a dead link. */
 export const trailerUrl = (title: string) => `https://www.youtube.com/results?search_query=${encodeURIComponent(`${title} official trailer`)}`;
+
+/** "At Rec room, 55 Oak Ave." in the note: the party is somewhere they typed in, not at the host's home. */
+export const saysWhere = (note: string): boolean => /(^|[.!?] )At \S/.test(note);
