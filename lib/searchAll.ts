@@ -20,9 +20,11 @@ import { FINDABLE, searchAccounts } from "./people";
 import { smallPhoto } from "./photoSize";
 import { unsplash } from "./photos";
 import { levelText, PROGRAMS, programHref, programActivityId } from "./programs";
-import { keyTerms, matchScore, searchActivities, searchTerms, withoutCity } from "./search";
+import { keyTerms, matchScore, searchActivities, searchTerms } from "./search";
+import { askedFor, type Asked } from "./searchWhen";
 import { SEARCH_GROUPS, type SearchGroup, type SearchGroupId, type SearchHit } from "./searchKinds";
 import { allPublished } from "./services";
+import { skillPhoto } from "./skillPhotos";
 import { SKILLS, skillHref } from "./skills";
 import { CATEGORY_LABELS, type Activity } from "./types";
 
@@ -50,7 +52,7 @@ export const hasOwnPage = (activityId: string) => ownPage.has(activityId);
 function learnHits(terms: string[]): SearchHit[] {
   const out: SearchHit[] = [];
   const add = (h: Omit<SearchHit, "group">) => { if (h.score) out.push({ ...h, group: "learn" }); };
-  for (const s of SKILLS) add({ key: `skill:${s.id}`, title: s.name, sub: "Skill", href: skillHref(s.id), icon: "star", score: matchScore(terms, { title: s.name, also: s.also }) });
+  for (const s of SKILLS) add({ key: `skill:${s.id}`, title: s.name, sub: "Skill", href: skillHref(s.id), image: skillPhoto(s.id, 160, 1), icon: "star", score: matchScore(terms, { title: s.name, also: s.also }) });
   for (const c of CAREERS) add({ key: `career:${c.id}`, title: c.title, sub: join("Career", c.oneLiner), href: `/careers/${c.id}`, image: thumb(careerPhoto(c.id, 160, 1)), icon: "trend", score: matchScore(terms, { title: c.title, also: [c.jobBank], rest: `${c.oneLiner} ${c.skills.join(" ")}` }) });
   for (const h of HUSTLES) add({ key: `hustle:${h.id}`, title: h.title, sub: join(h.kind === "skill" ? "Skill that can pay" : "Side hustle", h.summary), href: `/hustles/${h.id}`, image: unsplash(h.photo, 160, 1), icon: "money", score: matchScore(terms, { title: h.title, kind: h.tags.join(" "), rest: h.summary }) });
   for (const p of PROGRAMS) add({ key: `program:${p.id}`, title: p.title, sub: join("Training program", levelText(p), `${p.days} days a week`), href: programHref(p), image: unsplash(p.photo, 160, 1), icon: "trend", score: matchScore(terms, { title: p.title, also: [p.sport ?? ""], kind: `${p.goals.join(" ")} ${p.kitText} training program workout`, rest: p.summary }) });
@@ -129,6 +131,7 @@ async function yourHits(terms: string[], who: Searcher): Promise<SearchHit[]> {
 
 /** What other people have shared, and what's coming up. */
 async function sharedHits(terms: string[], who: Searcher, city: CityId): Promise<SearchHit[]> {
+  if (!terms.length) return [];
   const author = `${REAL_ACCOUNT} and ${FINDABLE} and u.username is not null and u.suspended_at is null and ${notBlockedSql("$1", "u.id")}`;
   const guestSafe = "($1 <> 'guest' or u.is_demo or u.account_type in ('creator','business'))";
   // One read per kind, so none can crowd out another. Newest first within each.
@@ -148,10 +151,8 @@ async function sharedHits(terms: string[], who: Searcher, city: CityId): Promise
     ...(who.guest ? [] : [`select 'board', lb.id, lb.name, '', u.username, u.name, null::text, '', null::date, lb.updated_at
        from life_boards lb join users u on u.id = lb.user_id
       where lb.user_id <> $1 and (lb.visibility = 'public' or (lb.visibility = 'friends' and ${mutualSql("$1", "lb.user_id")})) and ${author} and ${hasTerms("lb.name")}`]),
-    `select 'event', e.id, e.title, e.venue || ' ' || e.summary, null::text, null::text, null::text, e.venue, e.starts_on::date, null::timestamptz
-       from city_events e where e.status = 'published' and coalesce(e.ends_on, e.starts_on)::date >= $3::date and ${eventCitySql(city)} and ${hasTerms("e.title || ' ' || e.venue || ' ' || e.summary")}`,
   ];
-  const found = await rows(kinds.map((sql, i) => `(select * from (${sql}) k${i} order by ${sql.startsWith("select 'event'") ? "9" : "10 desc"} limit 40)`).join(" union all "), [who.id, terms, todayIn(city)]);
+  const found = await rows(kinds.map((sql, i) => `(select * from (${sql}) k${i} order by 10 desc limit 40)`).join(" union all "), [who.id, terms, todayIn(city)]);
   return found.map((r): SearchHit => {
     const score = matchScore(terms, { title: r.title, rest: r.words });
     const by = r.username ? `@${r.username}` : "";
@@ -163,9 +164,35 @@ async function sharedHits(terms: string[], who: Searcher, city: CityId): Promise
       case "recipe": return { ...base, group: "shared", sub: join("Recipe", by), href: `/food/recipes/${r.id}`, icon: "note" };
       case "program": return { ...base, group: "shared", sub: join("Fitness plan", by), href: `/gym/plans/${r.id}`, icon: "trend" };
       case "board": return { ...base, group: "shared", sub: join("Board", by), href: `/u/${r.username}?tab=board&board=${r.id}`, icon: "board" };
-      case "item": return { ...base, group: "events", sub: join(nice(day(r.on_day)), r.by_name), href: `/u/${r.username}/i/${r.id}`, icon: r.on_day ? "calendar" : "store" };
-      default: return { ...base, title: listedAt(r.id, { title: r.title, venue: r.extra }).title, group: "events", sub: join(nice(day(r.on_day)), listedAt(r.id, { title: r.title, venue: r.extra }).venue), href: `/events/${r.id}`, icon: "calendar" };
+      default: return { ...base, group: "events", sub: join(nice(day(r.on_day)), r.by_name), href: `/u/${r.username}/i/${r.id}`, icon: r.on_day ? "calendar" : "store" };
     }
+  });
+}
+
+/** What people call each type of event, beyond its own title. */
+const EVENT_WORDS = `case when e.tags ? 'music' then 'live music concert gig show' when e.tags ? 'comedy' then 'comedy stand up standup show' when e.tags ? 'theatre' then 'theatre theater play musical show'
+  when e.tags ? 'sports' then 'sport game match' when e.tags ? 'nightlife' then 'nightlife party club night out' when e.tags ? 'market' then 'market' else '' end || ' ' || (e.tags)::text`;
+
+/** Something already running shows how long it's still on, not the day it began. */
+const eventDay = (r: Row, today: string) => {
+  const start = day(r.on_day), end = day(r.last_day);
+  return end && start < today ? (end === today ? "Last day today" : `On now until ${nice(end)}`) : nice(start);
+};
+
+/** Events in the city, soonest first. With a day, only what's on then, and those lead the results. */
+async function eventHits({ terms, from, to }: Asked, city: CityId): Promise<SearchHit[]> {
+  const find = (start: string, end: string | null) => rows(
+    `select e.id, e.title, e.venue, e.venue || ' ' || e.summary as words, ${EVENT_WORDS} as kind, e.starts_on::date as on_day, e.ends_on::date as last_day from city_events e
+      where e.status = 'published' and coalesce(e.ends_on, e.starts_on)::date >= $1::date and ($3::date is null or e.starts_on::date <= $3::date) and ${eventCitySql(city)}
+        and (cardinality($2::text[]) = 0 or ${hasTerms(`e.title || ' ' || e.venue || ' ' || e.summary || ' ' || ${EVENT_WORDS}`)})
+      order by e.starts_on, e.id limit 40`, [start, terms, end]);
+  const that = from ? await find(from, to ?? from) : [];
+  // Nothing that day: the next ones still help, and each shows its date.
+  const found = that.length ? that : from && !terms.length ? [] : await find(todayIn(city), null);
+  return found.map((r): SearchHit => {
+    const at = listedAt(r.id, { title: r.title, venue: r.venue });
+    const score = matchScore(terms, { title: r.title, kind: r.kind, rest: r.words });
+    return { key: `event:${r.id}`, group: "events", title: at.title, sub: join(eventDay(r, todayIn(city)), at.venue), href: `/events/${r.id}`, icon: "calendar", score: that.length ? Math.max(90, score) : from ? Math.max(62, score) : score };
   });
 }
 
@@ -189,19 +216,26 @@ export async function searchEverything(q: string, who: Searcher, city: CityId, o
   const typed = q.trim().slice(0, 100);
   const all = keyTerms(searchTerms(typed));
   if (!all.length) return [];
-  const terms = withoutCity(all, CITIES[city].name);
+  const at = typed.startsWith("@"); // "@sam" asks for a person
+  const asked = askedFor(typed, todayIn(city), CITIES[city].name);
+  const { terms } = asked;
   const want = (g: SearchGroupId) => !opts.skip?.includes(g);
-  const [people, yours, shared, listings] = await Promise.all([
+  const [people, yours, shared, events, listings] = await Promise.all([
     want("people") ? peopleHits(typed, all, who) : [],
-    typed.startsWith("@") || !want("yours") ? [] : yourHits(all, who),
-    typed.startsWith("@") ? [] : sharedHits(terms, who, city),
-    typed.startsWith("@") || !want("places") ? [] : allPublished(city),
+    at || !want("yours") ? [] : yourHits(all, who),
+    at ? [] : sharedHits(terms, who, city),
+    at || !want("events") ? [] : eventHits(asked, city),
+    at || !want("places") || !terms.length ? [] : allPublished(city),
   ]);
-  // "@sam" asks for a person.
-  const places = searchActivities(listings, terms, 120).filter((a) => !ownPage.has(a.id)).map((a) => placeHit(a, all));
-  const code = typed.startsWith("@") ? [] : [...appHits(all, who), ...learnHits(terms)];
+  const places = searchActivities(listings, terms, 120).filter((a) => !ownPage.has(a.id)).map((a) => placeHit(a, asked.from ? terms : all));
+  const code = at ? [] : [...appHits(all, who),
+    // "Things to do tonight" on a quiet night still leads somewhere: swiping, free places, ideas.
+    ...(asked.todo && !terms.length ? appHits(searchTerms("things"), who).map((h) => ({ ...h, score: Math.min(h.score, 60) })) : []),
+    ...(asked.todo ? [] : learnHits(terms).map((h) => (asked.from ? { ...h, score: Math.min(h.score, 55) } : h)))];
+  // A day with nothing else to go on is answered by What's on, whatever else is found.
+  if (!at && asked.from) code.unshift({ key: "app:/events", group: "app", title: "What's on", sub: events.some((h) => h.score >= 90) || !terms.length ? "Everything coming up in your city" : "No matching event listed for then. See everything coming up", href: "/events", icon: "calendar", score: 88 });
   const seen = new Set<string>();
-  const hits = [...yours, ...code, ...people, ...places, ...shared].filter((h) => want(h.group) && !seen.has(h.key) && !!seen.add(h.key));
+  const hits = [...yours, ...code, ...people, ...places, ...events, ...shared].filter((h) => want(h.group) && !seen.has(h.key) && !!seen.add(h.key));
   return SEARCH_GROUPS
     .map((g) => ({ ...g, hits: best(hits.filter((h) => h.group === g.id)).slice(0, opts.perGroup ?? 60) }))
     .filter((g) => g.hits.length)

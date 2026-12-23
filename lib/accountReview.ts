@@ -1,6 +1,7 @@
 // Real people and real businesses. New accounts can post right away, and their followers see it, but their
 // posts reach Reels, the map and suggestions only after a curator has looked once. Meme pages, clip accounts
 // and repost accounts are kept out for good (or until they change).
+import { notDemoSql } from "./demo";
 import { db } from "./db";
 import { AppError } from "./errors";
 import { farmSignals } from "./moderation";
@@ -11,9 +12,9 @@ import type { AccountType } from "./types";
 export type ReviewStatus = "new" | "ok" | "limited";
 
 /** SQL: may posts by author `u` be shown to viewer $1 beyond the author's own page? */
-export const REAL_ACCOUNT = `(u.is_demo or u.role = 'admin' or u.review_status = 'ok' or u.id = $1
+export const REAL_ACCOUNT = `(${notDemoSql("u.id")} and (u.is_demo or u.role = 'admin' or u.review_status = 'ok' or u.id = $1
   or (u.review_status = 'new' and (exists (select 1 from follows rf where rf.follower_id = $1 and rf.followee_id = u.id)
-      or exists (select 1 from app_flags rg where rg.key = 'open_reels' and rg.enabled))))`;
+      or exists (select 1 from app_flags rg where rg.key = 'open_reels' and rg.enabled)))))`;
 
 export interface AccountToReview {
   username: string; name: string; bio: string; website?: string; accountType: AccountType; joined: string; status: ReviewStatus;

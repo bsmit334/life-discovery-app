@@ -1,6 +1,7 @@
 // Creators: anyone who makes content about trying things in London (local creators and everyday
 // people). The studio shows how their posts are doing and which places they've featured.
 // Totals only: a creator never sees who viewed or saved a post.
+import { hiddenDemo, notDemoSql } from "./demo";
 import { db } from "./db";
 import { AppError, missingTable } from "./errors";
 import { applyCreatorId, cleanEarningIds, cleanLinks, type EarningIds } from "./creatorEarn";
@@ -52,10 +53,10 @@ export interface Studio {
 export async function creatorStudio(userId: string): Promise<Studio> {
   const d = await db();
   const profile = await getOwnProfile(userId);
-  const [{ n: followers }] = await d.query("select count(*)::int as n from follows where followee_id = $1", [userId]);
+  const [{ n: followers }] = await d.query("select count(*)::int as n from follows where followee_id = $1 and " + notDemoSql("follower_id"), [userId]);
   const base = await d.query(
     `select p.*, a.title as activity_title,
-            (select count(*)::int from post_likes l where l.post_id = p.id) as likes,
+            (select count(*)::int from post_likes l where l.post_id = p.id and ${notDemoSql("l.user_id")}) as likes,
             (select count(*)::int from board_items b where b.post_id = p.id) as saves,
             (select count(*)::int from board_items b where b.post_id = p.id and b.state in ('planning','tried','ongoing')) as plans
        from posts p left join activities a on a.id = p.activity_id and a.status = 'published'
@@ -152,7 +153,7 @@ export async function saveCreatorLinks(userId: string, input: { links?: unknown;
 /** Where a creator's link-in-bio link goes, with their own ID added for referral sites. */
 export async function creatorLinkTarget(username: string, index: number): Promise<{ url: string; creatorId: string; program?: string; affiliated: boolean } | null> {
   const [r] = await (await db()).query("select id, account_type, links, earning_ids from users where username = $1", [username.toLowerCase()]);
-  if (!r || !hasPublicPage({ accountType: r.account_type })) return null;
+  if (!r || hiddenDemo(r.id) || !hasPublicPage({ accountType: r.account_type })) return null;
   const link = (Array.isArray(r.links) ? r.links : [])[index] as ProfileLink | undefined;
   if (!link?.url) return null;
   const out = r.account_type === "creator" ? applyCreatorId(link.url, r.earning_ids ?? {}) : { url: link.url, affiliated: false, program: undefined };

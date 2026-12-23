@@ -1,3 +1,4 @@
+import { hiddenDemo, notDemoSql } from "./demo";
 import { specificTags } from "./tags";
 // Social layer: public profiles (Instagram-style), photo/video posts, Reels feed,
 // follows, likes, account search and post reports. Life Boards stay private: saving
@@ -24,7 +25,7 @@ import type { About } from "./topics";
 import { blockState, isBlockedEitherWay } from "./blocks";
 
 // Posts from accounts you blocked, or that blocked you, never show up ($1 is the viewer).
-const HIDE_BLOCKED = `not exists (select 1 from user_blocks bk where (bk.blocker_id = $1 and bk.blocked_id = p.user_id) or (bk.blocker_id = p.user_id and bk.blocked_id = $1))`;
+const HIDE_BLOCKED = `${notDemoSql("p.user_id")} and not exists (select 1 from user_blocks bk where (bk.blocker_id = $1 and bk.blocked_id = p.user_id) or (bk.blocker_id = p.user_id and bk.blocked_id = $1))`;
 
 // What this viewer may see on shared pages: nothing from blocked accounts, and signed-out visitors
 // only see posts from public accounts (creators, businesses and our own demo accounts).
@@ -72,7 +73,7 @@ async function profileRow(tx: Tx, username: string) {
 export async function getProfile(username: string, viewerId: string) {
   const d = await db();
   const row = await profileRow(d, username);
-  if (!row || row.suspended_at) return null;
+  if (!row || row.suspended_at || hiddenDemo(row.id)) return null;
   const profile = toProfile(row);
   const isMe = profile.id === viewerId;
   const block = isMe ? { byMe: false, byThem: false } : await blockState(viewerId, profile.id);
@@ -80,8 +81,8 @@ export async function getProfile(username: string, viewerId: string) {
   if (block.byThem) return null;
   const [c] = await d.query(
     `select (select count(*)::int from posts where user_id = $1 and not archived and status = 'published') as posts,
-            (select count(*)::int from follows where followee_id = $1) as followers,
-            (select count(*)::int from follows where follower_id = $1) as following,
+            (select count(*)::int from follows where followee_id = $1 and ${notDemoSql("follower_id")}) as followers,
+            (select count(*)::int from follows where follower_id = $1 and ${notDemoSql("followee_id")}) as following,
             exists(select 1 from follows where follower_id = $2 and followee_id = $1) as is_following,
             exists(select 1 from follows where follower_id = $1 and followee_id = $2) as follows_me`,
     [profile.id, viewerId],
@@ -254,7 +255,7 @@ export async function suggestedAccounts(viewerId: string, limit = 8): Promise<Pr
         and exists (select 1 from posts p where p.user_id = u.id and p.status = 'published' and not p.archived)
         and not exists (select 1 from follows f where f.follower_id = $1 and f.followee_id = u.id)
         and not exists (select 1 from user_blocks b where (b.blocker_id = $1 and b.blocked_id = u.id) or (b.blocker_id = u.id and b.blocked_id = $1))
-      order by (select count(*) from follows f where f.followee_id = u.id) desc, u.username
+      order by (select count(*) from follows f where f.followee_id = u.id and ${notDemoSql("f.follower_id")}) desc, u.username
       limit $2`,
     [viewerId, limit],
   );
@@ -297,7 +298,7 @@ export async function setFollow(userId: string, username: string, follow: boolea
     if (added.length) notice = await tellFollowed(userId, row as Parameters<typeof tellFollowed>[1]);
   }
   else await d.query("delete from follows where follower_id = $1 and followee_id = $2", [userId, row.id]);
-  const [{ n }] = await d.query("select count(*)::int as n from follows where followee_id = $1", [row.id]);
+  const [{ n }] = await d.query(`select count(*)::int as n from follows where followee_id = $1 and ${notDemoSql("follower_id")}`, [row.id]);
   return { following: follow, followers: n, notice };
 }
 
@@ -313,7 +314,7 @@ export async function listFollows(username: string, type: "followers" | "followi
   if (!row || row.suspended_at || (row.id !== viewerId && (await blockState(viewerId, row.id)).byThem)) throw new AppError(404, "Account not found.");
   const [them, me] = type === "followers" ? ["follower_id", "followee_id"] : ["followee_id", "follower_id"];
   return (await d.query(
-    `select u.* from follows f join users u on u.id = f.${them} where f.${me} = $1 and to_jsonb(u)->>'suspended_at' is null
+    `select u.* from follows f join users u on u.id = f.${them} where f.${me} = $1 and ${notDemoSql("u.id")} and to_jsonb(u)->>'suspended_at' is null
         and not exists (select 1 from user_blocks bk where bk.blocker_id = u.id and bk.blocked_id = $2) order by f.created_at desc limit 200`,
     [row.id, viewerId],
   )).map(toProfile);
@@ -324,7 +325,7 @@ export async function listFollows(username: string, type: "followers" | "followi
 export const POST_VIEW_SQL = `
   select p.*, a.title as activity_title, u.id as a_id, u.username as a_username, u.name as a_name, u.bio as a_bio,
          u.avatar_url as a_avatar_url, u.website as a_website, u.account_type as a_account_type, u.is_demo as a_is_demo,
-         (select count(*)::int from post_likes l where l.post_id = p.id) as likes,
+         (select count(*)::int from post_likes l where l.post_id = p.id and ${notDemoSql("l.user_id")}) as likes,
          exists(select 1 from post_likes l where l.post_id = p.id and l.user_id = $1) as liked
     from posts p
     join users u on u.id = p.user_id
@@ -344,7 +345,7 @@ export function toView(r: Record<string, any>): PostView {
 export async function profilePosts(username: string, viewerId: string, tab: "posts" | "videos" | "archive" = "posts"): Promise<PostView[]> {
   const d = await db();
   const row = await profileRow(d, username);
-  if (!row) return [];
+  if (!row || hiddenDemo(row.id)) return [];
   const isMe = row.id === viewerId;
   if (tab === "archive" && !isMe) throw new AppError(403, "Only you can see your archive.");
   const where = [
@@ -401,7 +402,7 @@ async function isAdmin(tx: Tx, userId: string) {
 export async function getPost(postId: string, viewerId: string): Promise<PostView | null> {
   const d = await db();
   const [row] = await d.query(`${POST_VIEW_SQL} where p.id = $2`, [viewerId, postId]);
-  if (!row) return null;
+  if (!row || hiddenDemo(row.user_id)) return null;
   const v = toView(row);
   if (v.userId === viewerId) {
     const [me] = await d.query("select * from users where id = $1", [viewerId]);
@@ -554,7 +555,7 @@ export async function setLike(userId: string, postId: string, like: boolean) {
     ? await d.query("insert into post_likes (user_id, post_id) values ($1,$2) on conflict do nothing returning 1 as ok", [userId, postId])
     : await d.query("delete from post_likes where user_id = $1 and post_id = $2 returning 1 as ok", [userId, postId]);
   if (changed.length) await learnFromPost(userId, post, "like", !like);
-  const [{ n }] = await d.query("select count(*)::int as n from post_likes where post_id = $1", [postId]);
+  const [{ n }] = await d.query(`select count(*)::int as n from post_likes where post_id = $1 and ${notDemoSql("user_id")}`, [postId]);
   return { liked: like, likes: n };
 }
 

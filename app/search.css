@@ -23,3 +23,58 @@
 .top-hit .hit { max-width: 520px; border: 1px solid var(--line); padding: 12px; }
 .more-lively { text-align: left; margin: 12px 0; }
 .more-lively > .linkish { display: inline-block; padding: 10px 8px; }
+
+/* Before you type: recent searches. */
+.search-lately { display: flex; align-items: center; justify-content: space-between; padding: 6px 8px 2px; font-size: 14px; }
+.search-lately .linkish { min-height: 40px; }
+.hit.slim { grid-template-columns: 24px minmax(0, 1fr); min-height: 46px; color: var(--ink); }
+
+/* The search page: ways to start, then everything there is to browse. */
+.explore { max-width: 1000px; margin: 0 auto; }
+.explore .section-title { margin: 26px 0 10px; }
+.explore .row.between { margin-top: 26px; }
+.explore .row.between .section-title { margin: 0; }
+.explore .explore-end { justify-content: center; margin-top: 30px; }
+.all-title { margin: 4px 4px 12px; }
+.xstart { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+.xstart a { display: grid; justify-items: center; align-content: center; gap: 6px; min-height: 76px; padding: 10px 4px; border-radius: 16px; background: #eef5d6; color: var(--accent); font-size: 13.5px; font-weight: 600; text-align: center; }
+.xstart a:hover { background: #e4eec2; }
+.near-box { display: flex; gap: 8px; }
+.near-box .search-field { flex: 1; min-width: 0; }
+.near-box .near-me { flex: none; }
+.near-box .hit { width: 100%; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
+.near-box .hit:hover, .near-box .hit.on { background: var(--soft); }
+.near-areas { margin-top: 10px; }
+.browse { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.kinds { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.ptile { position: relative; display: block; aspect-ratio: 1; border-radius: 16px; overflow: hidden; background: #2b3a33; color: #fff; }
+.ptile.wide { aspect-ratio: 5 / 3; }
+.ptile img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ptile::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 35%, rgba(0,0,0,.72)); }
+.ptile b { position: absolute; z-index: 1; left: 10px; right: 10px; bottom: 9px; display: flex; justify-content: space-between; align-items: baseline; gap: 6px; font-size: 14px; line-height: 1.2; }
+.ptile.wide b { font-size: 15px; }
+.ptile small { font-weight: 600; font-size: 13px; }
+.dotmap { position: relative; display: block; height: 170px; margin-top: 8px; border-radius: 16px; overflow: hidden; background: #164a3a; color: #fff; }
+.dotmap > svg { width: 100%; height: 100%; display: block; }
+.dotmap > svg path { stroke: #cfe37a; stroke-width: 1.7; stroke-linecap: round; fill: none; }
+.dotmap span { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: space-between; padding: 30px 14px 13px; background: linear-gradient(transparent, #164a3a 55%); }
+.who-row { display: flex; gap: 14px; overflow-x: auto; scrollbar-width: none; }
+.who-row::-webkit-scrollbar { display: none; }
+.who-row a { flex: none; width: 84px; display: grid; justify-items: center; gap: 2px; font-size: 13px; text-align: center; }
+.who-row a > .ellipsis { max-width: 100%; }
+@media (min-width: 700px) { .xstart, .browse { grid-template-columns: repeat(6, 1fr); } .kinds { grid-template-columns: repeat(4, 1fr); } .dotmap { height: 220px; } }
+
+/* A list of places, measured from somewhere. */
+.find { max-width: 1000px; margin: 0 auto; }
+.find-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin: 14px 0 10px; }
+.find-head h1 { font-size: 22px; margin: 0; overflow-wrap: anywhere; }
+.find-head .btn { flex: none; }
+.find .pills { margin-top: 8px; padding-bottom: 6px; }
+.find .range { margin-top: 10px; }
+.find-kinds .pill { padding: 8px 13px; font-size: 13px; }
+.find-count { margin: 12px 0 4px; }
+.find-row { grid-template-columns: 64px minmax(0, 1fr); padding: 8px 4px; }
+.find-row .hit-pic { width: 64px; height: 64px; border-radius: 14px; }
+.find-none { padding: 48px 16px; }
+.find-wait { display: grid; gap: 12px; margin-top: 16px; }
+.find-wait i { height: 64px; border-radius: 14px; background: var(--soft); }

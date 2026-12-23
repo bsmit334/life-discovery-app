@@ -8,6 +8,7 @@
 // Group chats are in lib/groupChats.ts and share the messages table. Photos, voice, polls, replies and reactions
 // for both are in lib/chatExtras.ts.
 // Messages are delivered by the open page checking every few seconds; no paid realtime service.
+import { hiddenDemo, notDemoSql } from "./demo";
 import { listedAt } from "./cityEvents";
 import { db, newId, now, type Row, type Tx } from "./db";
 import { AppError, missingTable, notSwitchedOn } from "./errors";
@@ -87,6 +88,7 @@ export async function userByName(tx: Tx, username: string): Promise<Row> {
 
 /** Who blocked whom, read inside the current transaction (same user_blocks table as lib/blocks.ts). */
 async function blockState(tx: Tx, me: string, other: string) {
+  if (hiddenDemo(other)) return { byMe: false, byThem: true };
   const rows = await tx.query("select blocker_id from user_blocks where (blocker_id = $1 and blocked_id = $2) or (blocker_id = $2 and blocked_id = $1)", [me, other]);
   return { byMe: rows.some((r) => r.blocker_id === me), byThem: rows.some((r) => r.blocker_id === other) };
 }
@@ -130,7 +132,7 @@ export async function buildShare(tx: Tx, me: string, share: unknown, to?: string
   }
   if (kind === "post") {
     const [p] = await tx.query(
-      "select p.id, p.caption, p.media_url, p.media_kind, u.username from posts p join users u on u.id = p.user_id where p.id = $1 and p.status = 'published' and (not p.archived or p.user_id = $2)",
+      `select p.id, p.caption, p.media_url, p.media_kind, u.username from posts p join users u on u.id = p.user_id where p.id = $1 and ${notDemoSql("p.user_id")} and p.status = 'published' and (not p.archived or p.user_id = $2)`,
       [id, me],
     );
     if (!p) throw new AppError(404, "That post isn't available.");
@@ -356,7 +358,7 @@ export async function inbox(me: string): Promise<{ available: boolean; chats: In
          from conversations c
          join users u on u.id = case when c.user_a = $1 then c.user_b else c.user_a end
          left join lateral (select * from messages x where x.conversation_id = c.id order by x.created_at desc limit 1) m on true
-        where (c.user_a = $1 or c.user_b = $1)
+        where (c.user_a = $1 or c.user_b = $1) and ${notDemoSql("u.id")}
           and not exists (select 1 from user_blocks b where b.blocker_id = $1 and b.blocked_id = u.id)
         order by c.last_message_at desc limit 200`,
       [me],

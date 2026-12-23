@@ -785,3 +785,46 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - **"Ideas for tonight" and "for the weekend" are things you can finish then:** no 30-day programs, no bread that rests overnight.
 - **At most six rec leagues in the mix.** They all live on `/leagues`; as new listings they were filling "Picked for you".
 - **With friends, "You only see what you agree on"** replaces "what you both said yes to", because a stack can hold more than two people.
+
+## 86. "Learn a skill" leads with photos (Dec 23, 2026, Brenden's request)
+
+- **Photos first, lists folded away.** Members' newest videos, then a wall of picks, then one photo per kind of skill. The long lists live one tap in (`/skills?area=music`), and gym moves are folded by group.
+- **The picks are ours and say so.** "Good ones to start with", not "Popular": nobody has used enough skills yet to know what's popular.
+- **A photo has to show that skill.** `lib/skillPhotos.ts` is hand-checked. A skill without a good match is listed by name; it never borrows a photo of something near it.
+
+## 87. Trips you shape yourself (Dec 23, 2026)
+
+- **"Plan it" on a trip opens a planner, `/trip/[id]`,** instead of only a date. It starts from our guide, taken apart into stops you can move, swap, change or remove, or it starts empty. Any place at all works, not just our trips.
+- **Extras stay out of the way.** Days first; Ideas, Lists and Budget are one tap away, and link, notes and address sit inside a stop.
+- **Nothing gets lost.** Taking off a day, swapping a stop or picking fewer days than our guide puts what's left in Ideas.
+- **Extra options are real places with their own page** (`lib/tripExtras.ts`, every link opened and read on Dec 23) or our own listings within 40 km. We never show their prices or hours.
+- **One change at a time.** The browser and the server run the same small steps (`lib/tripPlan.ts`), so friends can edit together without undoing each other.
+- **Private to the people on it.** A link shows only the name, place and dates until someone joins. Taking someone off or blocking them changes the link.
+- **Costs are what people type.** We add them up and compare with their own range, and never guess a price.
+
+## 88. The search page is for when you have something in mind (Dec 23, 2026, Brenden's request)
+
+- **Home brings things to you, Explore is where you go looking.** Explore used to open on the same circles and "for you" cards as Home. It now opens on ways to start: tonight, this weekend, free, near me, with friends, then "find something near", sections and kinds of places by photo, the map, and people. The old cards are one tap away (`/discover?all=1`), which is also where Sponsored and Lively Pick cards for Explore show.
+- **"Coffee near Wortley" works.** `lib/spotKinds.ts` splits what from where, and `lib/searchSpots.ts` knows neighbourhoods, landmarks (checked on OpenStreetMap) and every place on Lively. "In" and "around" only count with the start of a neighbourhood or landmark name, because titles are full of them.
+- **The list uses the map's own places and filters** (`components/search/FindPlaces.tsx`), so the two always agree, and every count on the page is exactly what its button opens (tested).
+- **Your location never leaves the browser,** and recent searches are kept only on the device, one list per account.
+- **Left out on purpose:** "open now" (we know opening hours for about 1 in 5 London food places and none in Toronto) and trending or popular lists (nothing real behind them yet).
+
+## 89. Search understands "tonight" and "this weekend" (Dec 23, 2026)
+
+- **"Live music tonight" and "concerts this weekend" found nothing useful,** because every word had to appear in the listing. `lib/searchWhen.ts` now reads the day, drops phrases like "things to do", and searches for what's left.
+- **Events on those days lead.** With none, the next ones show with their real dates and the first row says nothing is listed for then, so nobody turns up on the wrong night.
+- **Events also match by type** ("concert", "comedy", "game"), and something already running says "On now until" instead of the day it began.
+
+## 90. Sample accounts are hidden (Dec 23, 2026)
+
+- **31 of the 34 posts people could see were made up,** from 8 sample accounts, and outside the profile page nothing said so. Some offered things that don't exist ("Friday class has 4 spots left"). Lively is for real people and businesses, so they're hidden from every list, search, count, suggestion and direct link.
+- **Nothing is deleted.** `lib/demo.ts` holds the rule. Set `SHOW_DEMO_ACCOUNTS` to `1` in Vercel and redeploy to bring them back.
+- **Hidden works like a block** (`lib/nameRules.ts`), so new features that respect blocks leave them out too.
+- **Reels is short for now,** so while it has fewer than eight cards it ends by inviting people to post first or swipe through ideas.
+
+## 91. Pins, chains and things that aren't things to do (Dec 23, 2026)
+
+- **Pins match addresses.** Every pin was compared with other listings on the same street. 16 of about 10,000 were kilometres off: 13 moved to their address (`PLACE_FIXES`), 3 lost their pin because the address isn't on the map (`NO_PIN`, both in `lib/placeInfo.ts`).
+- **A repeated name is usually a chain.** 16 brands were described as "independent" and are now in `lib/chains.ts`.
+- **15 more businesses are hidden** (`lib/notListed.ts`). Do the pin, chain and name checks before adding a city: the scripts are in project files, overnight-checks.

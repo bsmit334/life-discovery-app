@@ -18,20 +18,23 @@ const TAKEN_OVER = [
   "placeweb.site", "placestars.com", // closed page builders that now send people to spam
 ];
 
-/** Addresses that don't exist any more, or whose page is gone. */
+/**
+ * Addresses that don't exist any more, or whose page is gone. Only add one when the public name servers say
+ * "no such name" or the page itself is missing. A site that is slow or refuses is left to the background check.
+ */
 const GONE = [
   "londonfringe.ca", "dolcettoristo.com", "eightcuisine.com", "mansontattoo2.ca", "fuhresturant.ca", "iriebiteslondon.com",
-  "kingsbbq.ca", "dragonflybistro.ca", "novalisboarestaurant.ca", "santafelatingrill.com", "needswantsboutique.ca",
-  "e3yogacollective.com", "swanstudiodance.com", "julianrmunds.com", "anthonysbodypiercing.com", "mcinnisflowers.ca",
+  "kingsbbq.ca", "dragonflybistro.ca", "novalisboarestaurant.ca", "santafelatingrill.com",
+  "e3yogacollective.com", "swanstudiodance.com", "anthonysbodypiercing.com", "mcinnisflowers.ca",
   "argyleflowers.com", "sandysflowers.ca", "murreeflowers.com", "sewingsuperstore.com", "solclaypottery.ca",
   "thewoolboutique.com", "artfulstamper.com", "davidgguthrie.com", "thelondonvocalstudio.ca", "redguitar.ca",
-  "titancustomguitars.com", "progressionbjj.com", "sutherlandstudioofdance.com", "hardcoretats.com", "thetasteofink.ca",
-  "evonasflowers.com", "jockshieldsdrivingschool.com", "londonacademyofdriving.com", "flagswipepaintball.com",
-  "londonconcerttheatre.com", "themockingbird.ca", "scoresoriginal.com", "twinstreamsequestrian.com",
+  "titancustomguitars.com", "progressionbjj.com", "sutherlandstudioofdance.com", "hardcoretats.com",
+  "evonasflowers.com", "jockshieldsdrivingschool.com", "londonacademyofdriving.com",
+  "londonconcerttheatre.com", "scoresoriginal.com", "twinstreamsequestrian.com",
   "prospecthillcampground.com", "habitat.london.on.ca", "trembleysantiques.ca", "nuclearwinter.ca", "stmaryswinemaking.ca",
-  "brusorchards.com", "fergusonproduce.com", "mundajiujitsu.ca", "bikramyogalondoncentre.com", "soulshineyogastudio.ca",
+  "mundajiujitsu.ca", "bikramyogalondoncentre.com", "soulshineyogastudio.ca",
   "tulayogawellness.ca", "londonrowingclub.on.ca", "azoresculturalcentre.com", "forestofflowerswharncliffe.com",
-  "canoewater.ca", "imperialhobbies.com", "mylosrestaurant.com", "plazasushilondon.com", "flowx.bigcartel.com", "mstartkd.com", "avfrc.com",
+  "canoewater.ca", "mylosrestaurant.com", "flowx.bigcartel.com", "mstartkd.com", "avfrc.com",
   "jyugoyasushi.ca", "pizzanorth.ca", "andreatella.com", "foxandjohnspub.ca", "jrsweets.ca", "saborpacifico.ca",
   "thegrandtrunkto.com", "paninipit.ca", "backdoorchicken.ca", "greenbeltgallery.com", "bukvastore.ca", "beadworksjo.com",
   "neotokyo.ca", // shows a database error
@@ -40,6 +43,8 @@ const GONE = [
 
 /** Pages that moved. Written without "www." and without a slash at the end. */
 const MOVED: Record<string, string> = {
+  "themockingbird.ca": "https://themockingbird.ca/", // the "www." version doesn't exist
+  "imperialhobbies.com": "https://imperialhobbies.com/", // same
   "goderich.ca/en/stay-and-play/beaches.aspx": "https://www.goderich.ca/recreation-culture/beaches-and-waterfront/",
   "grandriver.ca/elora-gorge": "https://www.grandriver.ca/outdoor-recreation/conservation-areas/elora-gorge/",
   "cntower.ca/plan-your-visit/attractions/edgewalk": "https://www.cntower.ca/edgewalk",

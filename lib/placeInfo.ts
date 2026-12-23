@@ -12,11 +12,32 @@ import type { Activity } from "./types";
 
 export interface PlaceFix { website?: string; phone?: string; address?: string; lat?: number; lng?: number }
 
+/** The pin is far from the address and the address can't be found on the map: better no pin than a wrong one. */
+const NO_PIN = new Set([
+  "spot_4c9b6c8dca8644e8", // Level Up Driving School, London: pin was downtown
+  "tor_spot_da40d69e5b2c4f02", // Cygnus Tattoo, 256 Kingston Rd
+  "tor_eat_e583e0278f2a40b7", // Distillery District Brew Pub, 3 York Gate Blvd: pin was at the airport
+]);
+
 /**
  * Checked by hand against each place's own site, or a directory that names it, Dec 21, 2026.
  * Only add a phone number that a source actually lists for that location.
  */
 export const PLACE_FIXES: Record<string, PlaceFix> = {
+  // Map pins that were kilometres from the listing's own address. Moved to that address on OpenStreetMap, Dec 23, 2026.
+  spot_e0972b69492a4898: { lat: 42.9459, lng: -81.25765 }, // Just Golf
+  spot_99afae5b438447fd: { lat: 42.95566, lng: -81.22942 }, // Exodus Escape Rooms
+  tor_osm_8d414d8a3d2d4373: { lat: 43.72446, lng: -79.46392 }, // CTRL Acrobatic Dance Co.
+  tor_eat_c220548e66974626: { lat: 43.73625, lng: -79.56199 }, // Asé Juicery & Café
+  tor_osm_f9dc18ef604b4f75: { lat: 43.77952, lng: -79.34589 }, // Ismailova Theatre of Dance
+  tor_eat_9de78582d82848ff: { lat: 43.64809, lng: -79.39015 }, // Town Crier Pub
+  tor_cls_26d587f3939d4431: { lat: 43.70097, lng: -79.45211 }, // Nova Uniao Jiu Jitsu
+  tor_sty_f9139c3baf294808: { lat: 43.72562, lng: -79.45231 }, // Canali, Yorkdale
+  tor_eat_665582a17bde4377: { lat: 43.72562, lng: -79.45231 }, // La Paloma, Yorkdale
+  tor_cls_db0aee5c21e8407c: { lat: 43.69448, lng: -79.27514 }, // Toronto JKA Karate
+  tor_eat_1e56a429f734405f: { lat: 43.67097, lng: -79.46476 }, // Coast to Coast Coffee
+  tor_eat_dc71b6d31c1a4e7a: { lat: 43.66958, lng: -79.39178 }, // HighNote
+  tor_eat_41da094750f54920: { lat: 43.64303, lng: -79.42578 }, // Ice Creamonology, Queen St W
   // teebly.io venue page: 1790 Dundas St, website extremeindoorgolf.com (aboutGOLF simulators, Putter's Pub)
   gym_n6673021420: { website: "https://extremeindoorgolf.com", address: "1790 Dundas Street, London, ON" },
   // forestcityvelodrome.ca: open for 2026/27 at 2809 Roxburgh Road (moved from Castleton Road)
@@ -181,6 +202,7 @@ export function refinePlace(row: Activity): Activity {
     out = { ...out, website: fix.website ?? out.website, bookingUrl: out.bookingUrl ?? fix.website, phone: fix.phone ?? out.phone,
       address: fix.address ?? out.address, location: fix.address ?? out.location, lat: fix.lat ?? out.lat, lng: fix.lng ?? out.lng };
   }
+  if (NO_PIN.has(a.id)) out = { ...out, lat: undefined, lng: undefined };
   if (LOST_WEBSITES.has(a.id)) {
     const old = a.website;
     out = { ...out, website: undefined, bookingUrl: out.bookingUrl === old ? undefined : out.bookingUrl,

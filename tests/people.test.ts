@@ -49,7 +49,8 @@ describe("finding friends", () => {
     await (await db()).query("update users set suspended_at = now() where id = $1", [cat.id]);
     expect(await searchPeople("pal", me.id)).toEqual([]);
     expect(await searchAccounts("mia", "guest")).toEqual([]);
-    expect((await searchAccounts("clay", "guest")).length).toBeGreaterThan(0);
+    await updateProfile((await join("Clay Shed")).id, { accountType: "business" });
+    expect((await searchAccounts("clay", "guest")).map((p) => p.name)).toEqual(["Clay Shed"]);
   });
 
   it("lets someone stay out of search, except for people they follow", async () => {

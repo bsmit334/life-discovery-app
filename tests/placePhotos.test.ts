@@ -45,13 +45,22 @@ describe("finding a photo on a place's own page", () => {
     expect(isTheirSite(`<title>Delilah's Gym</title><div slot="a"></div><div slot="b"></div><i slot="c"></i><p>Book class slots. Slots go fast, more slots soon.</p>`, "Delilah's")).toBe(true);
   });
   it("knows a taken-over address from a site that's only being built", () => {
+    const spam = "<p>Situs slot gacor. Bonus maxwin, RTP hari ini.</p>";
     expect(isTakenOver("<title>Situs slot gacor</title>")).toBe(true);
+    expect(isTakenOver("<title>Gym</title><p>slot1 slot2 slot3 slot4</p>")).toBe(false); // names in a page's code
+    expect(isTakenOver("<title>Gym</title><p>slot88 slot777 slot88</p>")).toBe(true);
+    expect(isTakenOver("<title>Welcome</title>" + spam)).toBe(true);
+    expect(isTakenOver("<title>Delilah's</title><p>This premium domain is for sale</p>")).toBe(true);
+    expect(isTakenOver("<title>Bootcamp</title><p>phim sex, xvideos, xnxx</p>")).toBe(true);
+    expect(isTakenOver("<title>Clinic</title><p>Sex education for teens. XXX Olympiad.</p>")).toBe(false);
     expect(isTakenOver("<title>Delilah's, coming soon</title>")).toBe(false);
+    expect(isTakenOver("<title>Wafels and More</title>" + spam)).toBe(true); // their own site, full of a hacker's casino links
   });
   it("calls an address gone only when it doesn't exist, twice in a row", async () => {
     const fails = (...codes: (string | null)[]) => async () => { const code = codes.shift(); if (code) throw Object.assign(new Error(), { code }); };
-    expect(await isGone("x.ca", fails("ENOTFOUND", "ENOTFOUND"), 1)).toBe(true);
-    expect(await isGone("x.ca", fails("ENOTFOUND", null), 1)).toBe(false);
+    expect(await isGone("x.ca", fails("ENOTFOUND", "ENOTFOUND", "ENOTFOUND", "ENOTFOUND"), 1)).toBe(true);
+    expect(await isGone("x.ca", fails("ENOTFOUND", null), 1)).toBe(false); // only "www." works
+    expect(await isGone("x.ca", fails("ENOTFOUND", "ENOTFOUND", null), 1)).toBe(false);
     expect(await isGone("x.ca", fails("EAI_AGAIN", "EAI_AGAIN"), 1)).toBe(false);
   });
   it("tells a photo from a logo, a text card and a tiny picture", async () => {
