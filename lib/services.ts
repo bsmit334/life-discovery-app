@@ -370,13 +370,13 @@ export async function saveToBoard(userId: string, activityId: string, state: Boa
   return item;
 }
 
-export async function addCustomBoardItem(userId: string, input: { title: string; theme?: string; notes?: string; state?: BoardState }) {
+export async function addCustomBoardItem(userId: string, input: { title: string; theme?: string; notes?: string; state?: BoardState; link?: string }) {
   const title = (input.title || "").trim().slice(0, 120);
   if (!title) throw new AppError(400, "Give it a name.");
   const state = input.state && BOARD_STATES.includes(input.state) ? input.state : "curious";
   const item: BoardItem = {
     id: newId("brd"), userId, title, state, theme: (input.theme || "my ideas").slice(0, 40), notes: (input.notes || "").slice(0, 2000),
-    links: [], isPrivate: true, createdAt: now(), updatedAt: now(),
+    links: input.link && /^https:\/\//.test(input.link) && input.link.length <= 500 ? [input.link] : [], isPrivate: true, createdAt: now(), updatedAt: now(),
   };
   await insertBoard(await db(), item);
   return item;
