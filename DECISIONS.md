@@ -623,6 +623,16 @@ Why videos were slow: phones sent the original file, and nothing showed until en
 - **Reels loads the next video ahead,** and shows a play button when a phone in low power mode won't start one by itself.
 - **Phones may keep a photo or video for an hour.** Not longer, so something deleted or taken down doesn't linger.
 
+## 70. Several accounts on one device (Dec 23, 2026, Brenden's request)
+Brenden asked to log out or have multiple accounts. Log out was at the bottom of Settings; now it's also at the top, and under
+your username on your own profile, next to the accounts you can switch to.
+- **Like Instagram:** up to 5 accounts stay signed in and switching needs no password. Logging out of one moves to the next.
+  "Log out of all accounts" ends every one.
+- **No link between accounts is stored.** The waiting logins sit in a second http-only cookie, so there's no migration.
+- **Phone alerts follow the account in use.** A phone has one address, so the others stay quiet and reconnect when you switch back.
+- **What the browser keeps is kept per account** (`PERSONAL` in `components/accounts.ts`: add a key there when a page stores
+  personal choices), and every other open tab reloads after a switch, so nobody posts from the wrong account.
+
 ## 58. Your real Life Board on your profile (Dec 23, 2026, Brenden's request)
 The board tab on profiles showed a plain grid of saves. Brenden expected the Life Board itself, and other boards by choice.
 - **The board as designed.** When someone shares their Life Board, visitors get its layout, colours, sections (tap one to look

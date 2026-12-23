@@ -9,6 +9,7 @@
 import { generateVAPIDKeys, sendNotification } from "web-push";
 import { db, newId, now } from "./db";
 import { AppError, missingTable, notSwitchedOn } from "./errors";
+import { sessionKeys } from "./password";
 import { siteUrl } from "./siteUrl";
 
 export interface PushSettings { messages: boolean; plans: boolean; weekend: boolean }
@@ -107,6 +108,15 @@ export async function subscribe(userId: string, session: string, subscription: u
 /** Turn alerts off for this device. */
 export async function unsubscribe(userId: string, session: string) {
   await guard(async () => (await db()).query("delete from push_subscriptions where user_id = $1 and session_token = $2", [userId, session]));
+}
+
+/** Another account is in use on this device now. The browser reconnects this one's alerts when it's back. */
+export async function pauseAlerts(token: string) {
+  try {
+    await (await db()).query("delete from push_subscriptions where session_token = any($1::text[])", [sessionKeys(token)]);
+  } catch (e) {
+    if (!missingTable(e)) throw e;
+  }
 }
 
 export async function savePushSettings(userId: string, patch: Partial<Record<PushTopic, unknown>>): Promise<PushSettings> {
