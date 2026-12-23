@@ -5,7 +5,8 @@
 // - Blocking (lib/blocks.ts, shared with profiles) stops messages both ways.
 // - A message can carry a shared idea, post or plan (a small snapshot card that links back).
 // - Curators see a message only when someone reports it, never whole chats.
-// Group chats are in lib/groupChats.ts and share the messages table.
+// Group chats are in lib/groupChats.ts and share the messages table. Photos, voice, polls, replies and reactions
+// for both are in lib/chatExtras.ts.
 // Messages are delivered by the open page checking every few seconds; no paid realtime service.
 import { listedAt } from "./cityEvents";
 import { db, newId, now, type Row, type Tx } from "./db";
@@ -20,15 +21,20 @@ import { canSeeStorySql } from "./storyAccess";
 import { itemPath, pageItem, pageSection, sectionPath } from "./pages";
 import { KIND_INFO, dayLabel, whenLabel } from "./pageKinds";
 import { notBlockedSql } from "./going";
+import { describeExtra, type Extra, type Extras, type Outgoing, type PlanState } from "./chatKinds";
+import { clearExtras, editMessage as editWords, exportExtras, extrasOn, finish, pinnedIn, plansIn, prepare, readyFiles, releaseFiles, withExtras, type FindCard } from "./chatExtras";
+import { sweepChatFiles } from "./chatFiles";
 
 export const MAX_LENGTH = 2000;
 export const REQUEST_LIMIT = 3; // messages someone can send before you accept their request
 const PER_MINUTE = 30; // messages one person can send in a minute
 export const NEW_REQUESTS_PER_DAY = 20; // new people someone can message who don't follow them
 
-export type ShareKind = "activity" | "post" | "plan" | "story" | "schedule" | "event" /* something on a page */ | "cityEvent" | "profile" | "guide" | "board";
-export interface SharedCard { kind: ShareKind; id: string; title: string; image?: string; url: string; subtitle?: string; /** Stories: the picture goes once the 24 hours are up. */ expires?: string }
-export interface Message { id: string; senderId: string; mine: boolean; body: string; share?: SharedCard; deleted: boolean; createdAt: string }
+export type ShareKind = "activity" | "post" | "plan" | "story" | "schedule" | "event" /* something on a page */ | "cityEvent" | "profile" | "guide" | "board" | "swipe";
+export interface SharedCard { kind: ShareKind; id: string; title: string; image?: string; url: string; subtitle?: string; /** Stories: the picture goes once the 24 hours are up. */ expires?: string; /** An event on one day only, for planning around it. */ date?: string }
+export interface Message extends Extras { id: string; senderId: string; mine: boolean; body: string; share?: SharedCard; deleted: boolean; createdAt: string }
+/** A pinned message, in one line. */
+export interface Pinned { id: string; name: string; mine: boolean; preview: string }
 export interface InboxRow {
   id: string;
   other: Profile;
@@ -53,6 +59,10 @@ export interface Thread {
   cantReason?: string;
   seenAt?: string; // when they last read the chat (only for accepted chats)
   messages: Message[];
+  /** Photos, voice, polls and the rest are switched on (supabase/044). */
+  extras: boolean;
+  pinned: Pinned[];
+  plans: Record<string, PlanState>;
 }
 
 export const iso = (v: unknown) => (v ? new Date(v as string).toISOString() : undefined);
@@ -103,7 +113,7 @@ function currentShare(s: SharedCard): SharedCard {
 export function toMessage(r: Row, me: string): Message {
   const deleted = !!r.deleted_at;
   const share = !deleted && r.share ? (typeof r.share === "string" ? JSON.parse(r.share) : r.share) : undefined;
-  return { id: r.id, senderId: r.sender_id, mine: r.sender_id === me, body: deleted ? "" : r.body, share: share && currentShare(share), deleted, createdAt: iso(r.created_at)! };
+  return { id: r.id, senderId: r.sender_id, mine: r.sender_id === me, body: deleted ? "" : r.body, share: share && currentShare(share), deleted, createdAt: iso(r.created_at)!, changedAt: iso(r.changed_at) };
 }
 
 // ---------- shared cards ----------
@@ -146,6 +156,12 @@ export async function buildShare(tx: Tx, me: string, share: unknown, to?: string
     const reply = to === s.user_id;
     return { kind, id, title: reply ? "Replied to a story" : `Story by @${s.username}`, image: to && s.media_kind === "image" ? s.media_url : undefined, url: `/stories/${s.username}?s=${s.id}`, subtitle: reply ? undefined : "Up for 24 hours", expires: new Date(s.expires_at).toISOString() };
   }
+  if (kind === "swipe") {
+    // The card carries the way in, so only someone in the stack can send it on.
+    const [s] = await tx.query("select s.id, s.title, s.code, jsonb_array_length(s.cards) as n from swipe_stacks s join swipe_people p on p.stack_id = s.id and p.user_id = $2 where s.id = $1 and s.ends_at > now()", [id, me]);
+    if (!s) throw new AppError(404, "That stack isn't open any more.");
+    return { kind, id, title: s.title, url: `/swipe/${s.id}?code=${s.code}`, subtitle: `${s.n} things to do. Swipe, and see what you both picked.` };
+  }
   if (kind === "schedule") {
     const s = await pageSection(id, me, tx);
     if (!s) throw new AppError(404, "That schedule isn't available.");
@@ -167,7 +183,7 @@ export async function buildShare(tx: Tx, me: string, share: unknown, to?: string
     const day = (v: unknown) => (v ? new Date(v as string).toISOString().slice(0, 10) : "");
     const days = [...new Set([day(e.starts_on), day(e.ends_on)].filter(Boolean))].map(dayLabel).join(" to ");
     // A photo that needs a credit stays on the event's own page, where there's room for one.
-    return { kind, id, title: now.title, image: e.image_credit ? undefined : e.image_url || undefined, url: `/events/${e.id}`, subtitle: [days, e.time_text, now.venue].filter(Boolean).join(" · ") };
+    return { kind, id, title: now.title, image: e.image_credit ? undefined : e.image_url || undefined, url: `/events/${e.id}`, subtitle: [days, e.time_text, now.venue].filter(Boolean).join(" · "), date: !e.ends_on || day(e.ends_on) === day(e.starts_on) ? day(e.starts_on) || undefined : undefined };
   }
   if (kind === "profile") {
     const [u] = await tx.query(`select u.* from users u where u.username = $1 and u.suspended_at is null and ${notBlockedSql("$2", "u.id")}`, [id, me]);
@@ -189,6 +205,9 @@ export async function buildShare(tx: Tx, me: string, share: unknown, to?: string
   throw new AppError(400, "That can't be shared in a message.");
 }
 
+/** A listed place or event for a poll, checked the same way as a shared card. */
+export const findCard = (me: string): FindCard => (tx, ref) => buildShare(tx, me, ref);
+
 // ---------- sending ----------
 
 /** One limit across every chat, one-to-one and group. */
@@ -197,17 +216,18 @@ export async function notTooFast(tx: Tx, me: string) {
   if (n >= PER_MINUTE) throw new AppError(429, "You're sending messages very fast. Wait a minute and try again.");
 }
 
-/** Send a message (text, a shared card, or both) to someone by username. */
-export async function sendMessage(me: string, username: string, input: { text?: unknown; share?: unknown }): Promise<Message> {
+/** Send a message (words, a shared card, photos, a poll and so on) to someone by username. */
+export async function sendMessage(me: string, username: string, input: Outgoing): Promise<Message> {
   if (input.share) await sitePhotoMap(); // read before the transaction, for the card's photo
   const sent = await guard(async () => {
+    const files = await readyFiles(me, input);
     const d = await db();
     return d.transaction(async (tx) => {
       const other = await userByName(tx, username);
       if (other.id === me) throw new AppError(400, "You can't message yourself.");
       const body = clean(input.text);
       const share = await buildShare(tx, me, input.share, other.id);
-      if (!body && !share) throw new AppError(400, "Write a message first.");
+      if (!body && !share && !files.length && !input.poll && !input.sticker) throw new AppError(400, "Write a message first.");
 
       const b = await blockState(tx, me, other.id);
       if (b.byMe) throw new AppError(403, "You blocked this account. Unblock them to send a message.");
@@ -246,11 +266,16 @@ export async function sendMessage(me: string, username: string, input: { text?: 
           await tx.query("update conversations set status = 'active' where id = $1", [c.id]);
         }
       }
+      // Nobody gets a photo or a recording from someone they haven't said yes to.
+      const [{ status }] = await tx.query("select status from conversations where id = $1", [c.id]);
+      if (files.length && status !== "active") throw new AppError(403, `You can send photos, videos and voice messages once @${other.username} accepts your request.`);
+      const more = await prepare(tx, me, { conversationId: c.id }, input, files, findCard(me));
       const id = newId("msg");
       await tx.query("insert into messages (id, conversation_id, sender_id, body, share, created_at) values ($1,$2,$3,$4,$5,$6)", [id, c.id, me, body, share ? JSON.stringify(share) : null, t]);
       await tx.query(`update conversations set last_message_at = $2, ${side(c, me)}_read_at = $2 where id = $1`, [c.id, t]);
+      await finish(tx, me, id, more);
       const [row] = await tx.query("select * from messages where id = $1", [id]);
-      return toMessage(row, me);
+      return (await withExtras(tx, me, [row], [toMessage(row, me)], previewRow))[0];
     });
   });
   await afterResponse(() => alertPhone(sent.id));
@@ -304,22 +329,28 @@ export async function shareToPeople(me: string, usernames: unknown, share: unkno
 // ---------- reading ----------
 
 const SENT: Record<ShareKind, string> = {
-  activity: "an idea", post: "a post", plan: "a plan", story: "a story", schedule: "a page section", event: "something from a page", cityEvent: "an event", profile: "a profile", guide: "a guide", board: "a Life Board",
+  activity: "an idea", post: "a post", plan: "a plan", story: "a story", schedule: "a page section", event: "something from a page", cityEvent: "an event", profile: "a profile", guide: "a guide", board: "a Life Board", swipe: "a stack to swipe",
 };
 
 /** The one-line version of a message, for the list of chats. */
-export function previewOf(m: { deleted: boolean; body: string; share?: SharedCard | null }): string {
+export function previewOf(m: { deleted: boolean; body: string; share?: SharedCard | null; extra?: Extra | null }): string {
   if (m.deleted) return "Message removed";
   if (m.body) return m.body.split("\n")[0].slice(0, 90);
+  const extra = describeExtra(m.extra);
+  if (extra) return extra;
   return m.share ? `Sent ${SENT[m.share.kind] ?? "an idea"}: ${m.share.title}` : "";
 }
+
+const json = <T,>(v: unknown) => (v ? ((typeof v === "string" ? JSON.parse(v) : v) as T) : null);
+export const previewRow = (r: Row) => previewOf({ deleted: !!r.deleted_at, body: r.body, share: json(r.share), extra: json(r.extra) });
+export const toPinned = (me: string) => (r: Row): Pinned => ({ id: r.id, name: r.u_name || r.u_username, mine: r.sender_id === me, preview: previewRow(r) });
 
 /** Your chats and your message requests, newest first. */
 export async function inbox(me: string): Promise<{ available: boolean; chats: InboxRow[]; requests: InboxRow[] }> {
   try {
     const rows = await (await db()).query(
       `select c.*, u.id as o_id, u.username as o_username, u.name as o_name, u.bio as o_bio, u.avatar_url as o_avatar_url, u.account_type as o_account_type, u.is_demo as o_is_demo,
-              m.body as m_body, m.share as m_share, m.sender_id as m_sender, m.deleted_at as m_deleted, m.created_at as m_at,
+              m.body as m_body, m.share as m_share, to_jsonb(m)->'extra' as m_extra, m.sender_id as m_sender, m.deleted_at as m_deleted, m.created_at as m_at,
               case when c.user_a = $1 then c.a_read_at else c.b_read_at end as my_read,
               case when c.user_a = $1 then c.a_cleared_at else c.b_cleared_at end as my_cleared
          from conversations c
@@ -338,7 +369,7 @@ export async function inbox(me: string): Promise<{ available: boolean; chats: In
       if (r.my_cleared && new Date(r.m_at) <= new Date(r.my_cleared)) continue;
       const share = r.m_share ? (typeof r.m_share === "string" ? JSON.parse(r.m_share) : r.m_share) : null;
       const fromMe = r.m_sender === me;
-      const preview = previewOf({ deleted: !!r.m_deleted, body: r.m_body, share });
+      const preview = previewOf({ deleted: !!r.m_deleted, body: r.m_body, share, extra: json(r.m_extra) });
       const row: InboxRow = {
         id: r.id, status: r.status,
         other: toProfile({ id: r.o_id, username: r.o_username, name: r.o_name, bio: r.o_bio, avatar_url: r.o_avatar_url, account_type: r.o_account_type, is_demo: r.o_is_demo }),
@@ -374,10 +405,12 @@ export async function getThread(me: string, username: string, opts: { after?: st
     const s = c ? side(c, me) : "a";
     const theirSide = s === "a" ? "b" : "a";
     const cleared = c?.[`${s}_cleared_at`];
-    const after = opts.after && !isNaN(Date.parse(opts.after)) ? opts.after : null;
+    // Look back a little, as in a group: something can land just after a newer message was handed over.
+    const after = opts.after && !isNaN(Date.parse(opts.after)) ? new Date(Date.parse(opts.after) - 10_000).toISOString() : null;
+    const extras = await extrasOn();
     const msgs = c
       ? await d.query(
-          `select * from (select * from messages where conversation_id = $1 and ($2::timestamptz is null or created_at > $2) and ($3::timestamptz is null or created_at > $3)
+          `select * from (select * from messages where conversation_id = $1 and ($2::timestamptz is null or created_at > $2) and ($3::timestamptz is null or created_at > $3${extras ? " or changed_at > $3" : ""})
              order by created_at desc limit 300) x order by created_at`,
           [c.id, cleared ?? null, after],
         )
@@ -401,10 +434,13 @@ export async function getThread(me: string, username: string, opts: { after?: st
       canSend: !cantReason, blockedByMe: b.byMe, cantReason,
       // "Seen" only shows in accepted chats, so a request never tells the sender it was read.
       seenAt: c && c.status === "active" && !b.byThem ? iso(c[`${theirSide}_read_at`]) : undefined,
-      messages: b.byThem ? [] : msgs.map((m) => toMessage(m, me)),
+      messages: b.byThem ? [] : await withExtras(d, me, msgs, msgs.map((m) => toMessage(m, me)), previewRow),
+      extras,
+      pinned: c && !b.byThem ? (await pinnedIn(d, { conversationId: c.id }, cleared ?? null, me)).map(toPinned(me)) : [],
+      plans: c && !b.byThem ? await plansIn(d, me, { conversationId: c.id }, cleared ?? null) : {},
     };
   } catch (e) {
-    if (missingTable(e)) return { available: false, other: profile, isRequest: false, awaitingReply: false, canSend: false, blockedByMe: false, messages: [] };
+    if (missingTable(e)) return { available: false, other: profile, isRequest: false, awaitingReply: false, canSend: false, blockedByMe: false, messages: [], extras: false, pinned: [], plans: {} };
     throw e;
   }
 }
@@ -432,7 +468,10 @@ export async function deleteConversation(me: string, username: string) {
   await guard(async () => {
     const d = await db();
     const { c } = await myConversation(d, me, username);
-    if (c.status === "request" && c.started_by !== me) await d.query("delete from conversations where id = $1", [c.id]);
+    if (c.status === "request" && c.started_by !== me) {
+      await d.query("delete from conversations where id = $1", [c.id]);
+      await sweepChatFiles();
+    }
     else await d.query(`update conversations set ${side(c, me)}_cleared_at = now() where id = $1`, [c.id]);
   });
 }
@@ -443,13 +482,27 @@ export async function unsendMessage(me: string, messageId: string) {
     const d = await db();
     const [m] = await d.query("select * from messages where id = $1", [messageId]);
     if (!m || m.sender_id !== me || m.event) throw new AppError(404, "Message not found.");
-    await d.query("update messages set deleted_at = now(), body = '', share = null where id = $1", [messageId]);
+    await d.transaction(async (tx) => {
+      await tx.query("update messages set deleted_at = now(), body = '', share = null where id = $1", [messageId]);
+      await clearExtras(tx, messageId);
+    });
+    await sweepChatFiles();
   });
 }
+
+/** Change the words of a message you sent a moment ago. */
+export const editMessage = (me: string, messageId: string, text: unknown) => editWords(me, messageId, clean(text));
 
 /** Block or unblock someone from a chat. Same block list as profiles (lib/blocks.ts): it also removes follows both ways. */
 export async function setBlock(me: string, username: string, block: boolean) {
   await setAccountBlock(me, username, block);
+}
+
+/** What a reported message held, in words: its text, then anything else on it. A poll keeps its choices too. */
+function evidence(m: Row): string {
+  const extra = json<Extra>(m.extra);
+  const share = json<SharedCard>(m.share);
+  return [m.body, share && `Shared: ${share.title}`, describeExtra(extra), extra?.poll?.options.map((o) => o.text).join(", ")].filter(Boolean).join("\n");
 }
 
 /** Report a message someone sent you. Curators see only that message. */
@@ -466,9 +519,8 @@ export async function reportMessage(me: string, messageId: string, reason: unkno
       [newId("mrp"), messageId, me, clean(reason).slice(0, 500), now()],
     );
     // Keep what it said, so unsending it afterwards doesn't erase the evidence.
-    const share = typeof m.share === "string" ? JSON.parse(m.share) : m.share;
     await d.query("update message_reports set snapshot = coalesce(snapshot, $3) where message_id = $1 and reporter_id = $2", [
-      messageId, me, m.body || (share ? `Shared: ${share.title}` : ""),
+      messageId, me, evidence(m),
     ]).catch(() => {});
   });
 }
@@ -498,7 +550,7 @@ async function requireAdmin(tx: Tx, userId: string) {
   if (u?.role !== "admin") throw new AppError(403, "Admins only.");
 }
 
-export interface MessageReport { id: string; messageId: string; reason: string; body: string; share?: SharedCard; sender: string; reporter: string; inGroup: boolean; createdAt: string }
+export interface MessageReport { id: string; messageId: string; reason: string; body: string; share?: SharedCard; sender: string; reporter: string; inGroup: boolean; createdAt: string; files: { id: string; kind: string }[] }
 
 export async function adminMessageReports(adminId: string): Promise<MessageReport[]> {
   const d = await db();
@@ -509,8 +561,10 @@ export async function adminMessageReports(adminId: string): Promise<MessageRepor
          from message_reports r join messages m on m.id = r.message_id join users s on s.id = m.sender_id join users p on p.id = r.reporter_id
         where r.status = 'open' order by r.created_at limit 200`,
     );
+    const files = rows.length && (await extrasOn()) ? await d.query("select id, kind, message_id from chat_files where message_id = any($1::text[]) and not gone order by position", [rows.map((r) => r.message_id)]) : [];
     return rows.map((r) => ({
-      id: r.id, messageId: r.message_id, reason: r.reason, body: r.body || r.snapshot || "", share: r.share ? (typeof r.share === "string" ? JSON.parse(r.share) : r.share) : undefined,
+      files: files.filter((f) => f.message_id === r.message_id).map((f) => ({ id: f.id, kind: f.kind })),
+      id: r.id, messageId: r.message_id, reason: r.reason, body: r.snapshot || r.body || "", share: r.share ? (typeof r.share === "string" ? JSON.parse(r.share) : r.share) : undefined,
       sender: r.sender, reporter: r.reporter, inGroup: !!r.in_group, createdAt: iso(r.created_at)!,
     }));
   } catch (e) {
@@ -529,9 +583,11 @@ export async function adminResolveMessageReport(adminId: string, reportId: strin
     if (remove) {
       await d.query("update messages set deleted_at = now(), body = '', share = null where id = $1", [r.message_id]);
       await d.query("update message_reports set status = 'removed' where message_id = $1 and status = 'open'", [r.message_id]);
+      await clearExtras(d, r.message_id);
     } else {
       await d.query("update message_reports set status = 'dismissed' where id = $1", [reportId]);
     }
+    await releaseFiles(d, r.message_id);
   });
 }
 
@@ -547,6 +603,7 @@ export async function exportMessages(me: string) {
     }
   };
   return {
+    ...(await exportExtras(me)),
     messagesSent: await q(
       `select u.username as to_username, m.body, m.share, m.deleted_at, m.created_at from messages m join conversations c on c.id = m.conversation_id
          join users u on u.id = case when c.user_a = $1 then c.user_b else c.user_a end where m.sender_id = $1 order by m.created_at`,

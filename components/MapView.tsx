@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import type * as Leaflet from "leaflet";
 import { call } from "@/lib/client";
-import { announceSaved } from "@/components/SaveSheet";
+import { announceSaved, useSaveChanged } from "@/components/SaveSheet";
 import { fmtKm, km, locate } from "@/lib/geo";
 import type { City } from "@/lib/cities";
 import { CATEGORY_LABELS, type PostView } from "@/lib/types";
@@ -16,6 +16,9 @@ import { slidesOf } from "@/lib/postMedia";
 import Icon from "./Icon";
 import VideoStill from "./VideoStill";
 import MapFilters from "./MapFilters";
+import { cleanMine, isDay, type Mine } from "@/lib/mapMine";
+import GoingButton from "./GoingButton";
+import type { GoingSummary, Night, PlaceCrowd } from "@/lib/going";
 import { outHref, outRel } from "@/lib/affiliate";
 
 const COLOR: Record<string, string> = { food: "#e8553f", movement: "#16a34a", creative: "#a855f7", collecting: "#b45309", learning: "#2563eb", community: "#db2777", career: "#0f766e", travel: "#0891b2", nightlife: "#4c1d95" };
@@ -34,6 +37,31 @@ const pinIcon = (lib: typeof Leaflet, p: MapPin, on: boolean) => lib.divIcon({
   className: "", html: `<div class="map-pin ${on ? "sel" : ""}"><span style="background:${pinColor(p)}"></span></div>`, iconSize: [28, 28], iconAnchor: [14, 14],
 });
 
+/** The viewer's own layer: only their saved places, or only places with someone going. */
+export type { Mine };
+interface MineData { saved: string[]; tonight: PlaceCrowd[]; weekend: PlaceCrowd[]; day?: { date: string; places: PlaceCrowd[] } }
+
+/** A pin with a friend's face, or the number going. Built from elements, so nothing a member typed is read as HTML. */
+function crowdIcon(lib: typeof Leaflet, c: PlaceCrowd) {
+  const box = document.createElement("div");
+  box.className = "map-crowd";
+  const p = c.people[0];
+  if (p) {
+    const face = document.createElement(p.avatarUrl ? "img" : "span");
+    face.className = "map-crowd-face";
+    if (p.avatarUrl) { (face as HTMLImageElement).src = p.avatarUrl; (face as HTMLImageElement).alt = ""; } else face.textContent = (p.name || p.username || "?").slice(0, 1).toUpperCase();
+    box.append(face);
+  }
+  const rest = p ? c.count - 1 : c.count;
+  if (rest > 0 || !p) {
+    const n = document.createElement("b");
+    n.textContent = p ? `+${rest}` : rest > 0 ? String(rest) : "You";
+    box.append(n);
+  }
+  return lib.divIcon({ className: "", html: box, iconSize: [44, 28], iconAnchor: [22, 36] });
+}
+const crowdText = (c: PlaceCrowd) => { const names = c.people.slice(0, 2).map((p) => p.username).join(", "); return names ? `${names}${c.count > c.people.slice(0, 2).length ? ` and ${c.count - c.people.slice(0, 2).length} more` : ""} going` : c.count ? `${c.count} going` : "You're going"; };
+
 /** More pins than this on screen are drawn as light dots: thousands of real pins make phones stutter. */
 const MAX_PINS = 120;
 
@@ -44,7 +72,7 @@ function postPoint(p: PostView, place: MapPin, i: number, n: number) {
   return { lat: place.lat! + 0.0005 * Math.sin(ang), lng: place.lng! + 0.0007 * Math.cos(ang) };
 }
 
-export default function MapView({ city, places: given, posts, initialPlace, initialPicks, focus: idea }: { city: City; /** Left out for the whole city: the map fetches those itself. */ places: MapPin[] | null; posts: PostView[]; initialPlace?: MapPin; initialPicks: Picks; /** Set when the map shows only the places for one idea. */ focus?: { id: string; title: string } }) {
+export default function MapView({ city, places: given, posts, initialPlace, initialPicks, initialMine = "", signedIn, nights, focus: idea }: { city: City; /** Left out for the whole city: the map fetches those itself. */ places: MapPin[] | null; posts: PostView[]; initialPlace?: MapPin; initialPicks: Picks; initialMine?: Mine; signedIn: boolean; nights: Night[]; /** Set when the map shows only the places for one idea. */ focus?: { id: string; title: string } }) {
   const DOWNTOWN = city.center;
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<Leaflet.Map | null>(null);
@@ -64,7 +92,10 @@ export default function MapView({ city, places: given, posts, initialPlace, init
   const [picks, setPicks] = useState<Picks>(initialPicks);
   const [filtersOpen, setFiltersOpen] = useState(false);
   /** True after someone changes a filter, so the map moves to the matches if none are on screen. */
-  const moveTo = useRef(false);
+  const moveTo = useRef(!!initialMine);
+  const [mine, setMine] = useState<Mine>(initialMine);
+  const [data, setData] = useState<MineData | null>(null);
+  const crowdLayer = useRef<Leaflet.LayerGroup | null>(null);
   const [showPosts, setShowPosts] = useState(true);
   const [selected, setSelected] = useState<MapPin | null>(null);
   const [me, setMe] = useState<{ lat: number; lng: number } | null>(null);
@@ -92,11 +123,35 @@ export default function MapView({ city, places: given, posts, initialPlace, init
     return () => { live = false; };
   }, [city.id, attempt]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Saved places and who's going: different for each person, so they come on their own after the pins.
+  const [mineFailed, setMineFailed] = useState(false);
+  const dayShown = isDay(mine) ? mine : "";
+  const loadMine = useCallback(async () => {
+    try {
+      const r = await fetch(`/api/map/mine?city=${city.id}${dayShown && `&day=${dayShown}`}`);
+      if (!r.ok) throw new Error("mine");
+      setData(await r.json());
+      setMineFailed(false);
+    } catch { setMineFailed(true); }
+  }, [city.id, dayShown]);
+  useEffect(() => { void loadMine(); }, [loadMine]);
+  useSaveChanged(() => void loadMine());
+  const crowds = useMemo(() => new Map((mine === "weekend" ? data?.weekend : dayShown ? (data?.day?.date === dayShown ? data.day.places : []) : data?.tonight)?.map((c) => [c.id, c]) ?? []), [data, mine, dayShown]);
+  const dayLoaded = !dayShown || data?.day?.date === dayShown;
+  const night = nights.find((n) => n.date === dayShown);
+  const whenText = mine === "weekend" ? "this weekend" : dayShown ? (night?.label === "Tomorrow" ? "tomorrow" : night?.label ?? dayShown) : "tonight";
+
   const byId = useMemo(() => new Map(places.map((p) => [p.id, p])), [places]);
+  /** Everything the filters work on: the whole city, or just the saved places or the ones with someone going. */
+  const base = useMemo(() => {
+    if (!mine || idea) return places;
+    const ids = mine === "saved" ? new Set(data?.saved) : new Set(crowds.keys());
+    return places.filter((p) => ids.has(p.id));
+  }, [places, mine, data, crowds, idea]);
   // Typing stays smooth with 10,000 places: the box updates first, then the map.
   const applied = useDeferredValue(picks);
   const from = me ?? DOWNTOWN;
-  const shownPlaces = useMemo(() => (idea ? places : filterPins(places, applied, from)), [places, applied, from, idea]);
+  const shownPlaces = useMemo(() => (idea ? places : filterPins(base, applied, from)), [places, base, applied, from, idea]);
   const shownPosts = useMemo(
     () => { if (!showPosts) return []; const shown = new Set(shownPlaces.map((p) => p.id)); return posts.filter((p) => p.activityId && shown.has(p.activityId)); },
     [posts, showPosts, shownPlaces],
@@ -130,6 +185,7 @@ export default function MapView({ city, places: given, posts, initialPlace, init
       layer.current = lib.layerGroup().addTo(m);
       postLayer.current = lib.layerGroup().addTo(m);
       picked.current = lib.layerGroup().addTo(m);
+      crowdLayer.current = lib.layerGroup().addTo(m);
       map.current = m;
       setReady(true);
     })();
@@ -162,32 +218,41 @@ export default function MapView({ city, places: given, posts, initialPlace, init
     if (!ready || idea) return;
     const kept = picksFromParams(new URLSearchParams(location.search));
     setPicks(kept);
+    setMine(cleanMine(new URLSearchParams(location.search).get("mine")));
     if (kept.within) void locateForDistance();
   }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const changePicks = useCallback((next: Picks) => {
+  const change = useCallback((next: Picks, show: Mine) => {
     setPicks(next);
+    setMine(show);
     setSelected(null);
     moveTo.current = true;
-    const query = picksToParams(next);
+    const query = [picksToParams(next), show && `mine=${show}`].filter(Boolean).join("&");
     history.replaceState(null, "", query ? `/map?${query}` : "/map");
   }, []);
+  const changePicks = useCallback((next: Picks) => change(next, mine), [change, mine]);
+  const changeMine = (show: Mine) => {
+    if (show === "saved" && !signedIn) { window.location.href = `/signup?next=${encodeURIComponent("/map?mine=saved")}`; return; }
+    change(picks, show);
+  };
 
   // Nothing that matches is on screen: move to the closest matches, once the typing stops.
   useEffect(() => {
     if (!ready || !moveTo.current || loading) return;
     const t = setTimeout(() => {
       const m = map.current;
-      if (!m || !moveTo.current) return;
+      if (!m || !moveTo.current || (mine && (!data || !dayLoaded))) return;
       moveTo.current = false;
-      if (!countPicks(applied) && applied.section === "all") return;
+      if (!countPicks(applied) && applied.section === "all" && !mine) return;
       const box = m.getBounds(), c = m.getCenter();
-      if (!shownPlaces.length || shownPlaces.some((p) => box.contains([p.lat, p.lng]))) return;
+      const onScreen = (p: MapPin) => box.contains([p.lat, p.lng]);
+      // A short list of your own is worth seeing whole; with thousands of places, one on screen is enough.
+      if (!shownPlaces.length || (mine ? shownPlaces.every(onScreen) : shownPlaces.some(onScreen))) return;
       const close = shownPlaces.map((p) => ({ p, d: km(c, p) })).sort((a, b) => a.d - b.d).slice(0, 12);
       m.fitBounds(L.current!.latLngBounds(close.map(({ p }) => [p.lat, p.lng] as [number, number])), { padding: [60, 60], maxZoom: 15 });
     }, 450);
     return () => clearTimeout(t);
-  }, [ready, loading, shownPlaces, applied]);
+  }, [ready, loading, shownPlaces, applied, mine, data, dayLoaded]);
 
   // Opened from an idea: show all of its places at once.
   useEffect(() => {
@@ -218,6 +283,28 @@ export default function MapView({ city, places: given, posts, initialPlace, init
     m.on("moveend", draw);
     return () => { m.off("moveend", draw); };
   }, [ready, shownPlaces]);
+
+  // Who's going, above the pins of the places that are showing.
+  useEffect(() => {
+    const lib = L.current, g = crowdLayer.current;
+    if (!ready || !lib || !g) return;
+    g.clearLayers();
+    if (idea) return;
+    for (const p of shownPlaces) {
+      const c = crowds.get(p.id);
+      if (c) lib.marker([p.lat, p.lng], { icon: crowdIcon(lib, c), title: `${p.title}: ${crowdText(c)}`, zIndexOffset: 800 }).on("click", (e) => { lib.DomEvent.stopPropagation(e); setSelected(p); setListOpen(false); }).addTo(g);
+    }
+  }, [ready, shownPlaces, crowds, idea]);
+
+  // The card for a place says who's going, whichever night.
+  const [going, setGoing] = useState<{ id: string; g: GoingSummary } | null>(null);
+  useEffect(() => {
+    const id = selected?.id;
+    if (!id) return;
+    let live = true;
+    fetch(`/api/going?activityId=${encodeURIComponent(id)}`).then((r) => (r.ok ? r.json() : null)).then((g) => { if (live && g) setGoing({ id, g }); }).catch(() => {});
+    return () => { live = false; };
+  }, [selected?.id]);
 
   // The chosen place gets its own bigger pin on top, so tapping doesn't redraw everything else.
   useEffect(() => {
@@ -292,12 +379,15 @@ export default function MapView({ city, places: given, posts, initialPlace, init
     try {
       await call("/api/feedback", { activityId: p.id, action: "want_to_try" });
       announceSaved({ activityId: p.id });
+      void loadMine();
     } catch (e) {
       setToast((e as Error).message);
     }
     setTimeout(() => setToast(""), 1800);
   }
 
+  /** Said when the viewer's own layer is empty, before any filter. */
+  const emptyMine = !mine || base.length ? null : mineFailed ? "That didn't load." : !data || !dayLoaded ? "Loading…" : mine === "saved" ? `No saved places in ${city.name} yet.` : `Nobody has shared a plan for ${whenText} yet.`;
   const sel = selected;
   const more = sel ? sel.more ?? details[sel.id] : undefined;
   const selPosts = sel ? postsAt(sel.id) : [];
@@ -313,7 +403,7 @@ export default function MapView({ city, places: given, posts, initialPlace, init
           </div>
         </div>
       ) : (
-        <MapFilters pins={places} picks={picks} onPicks={changePicks} from={from} fromLabel={me ? "where you are" : city.centerLabel} located={!!me} onLocate={locateForDistance} found={shownPlaces.length}
+        <MapFilters pins={base} mine={mine} dayLabel={dayShown ? night?.big ?? night?.label ?? dayShown : undefined} onMine={changeMine} picks={picks} onPicks={changePicks} from={from} fromLabel={me ? "where you are" : city.centerLabel} located={!!me} onLocate={locateForDistance} found={shownPlaces.length}
           open={filtersOpen} setOpen={(o) => { setFiltersOpen(o); if (o) { setListOpen(false); setSelected(null); } }} loading={loading} showPosts={showPosts} setShowPosts={setShowPosts} />
       )}
 
@@ -325,7 +415,7 @@ export default function MapView({ city, places: given, posts, initialPlace, init
         </div>
         <div className="map-list-body">
           {!loading && !failed && !shownPlaces.length && (
-            <div className="mf-none"><p className="muted small">No places match all of that.</p><button className="btn sm" onClick={() => changePicks({ ...NO_PICKS, section: picks.section })}>Clear filters</button>{picks.q.trim().length > 1 && <Link className="linkish small" href={searchHref(picks.q.trim())}>Search all of Lively for “{picks.q.trim()}”</Link>}</div>
+            <div className="mf-none"><p className="muted small">{emptyMine ?? "No places match all of that."}</p><button className="btn sm" onClick={() => (emptyMine ? change(picks, "") : changePicks({ ...NO_PICKS, section: picks.section }))}>{emptyMine ? "Show all places" : "Clear filters"}</button>{picks.q.trim().length > 1 && <Link className="linkish small" href={searchHref(picks.q.trim())}>Search all of Lively for “{picks.q.trim()}”</Link>}</div>
           )}
           {nearby.map(({ p, d }) => (
             <button key={p.id} className={`map-row ${sel?.id === p.id ? "on" : ""}`} onClick={() => focus(p)}>
@@ -333,7 +423,7 @@ export default function MapView({ city, places: given, posts, initialPlace, init
               <span style={{ minWidth: 0 }}>
                 <b className="ellipsis">{p.title}</b>
                 <span className="muted small ellipsis"><Dot a={p} /> {CATEGORY_LABELS[p.category]} · {fmtKm(d)}</span>
-                <span className="muted small ellipsis">{p.address}</span>
+                {crowds.has(p.id) ? <span className="small ellipsis map-row-going">{crowdText(crowds.get(p.id)!)} {whenText}</span> : <span className="muted small ellipsis">{p.address}</span>}
               </span>
             </button>
           ))}
@@ -345,7 +435,7 @@ export default function MapView({ city, places: given, posts, initialPlace, init
         <div className="map-wait" role="status">{failed ? <>The places didn&apos;t load. <button className="linkish" onClick={() => setAttempt((n) => n + 1)}>Try again</button></> : "Loading places…"}</div>
       )}
 
-      {!loading && !failed && !shownPlaces.length && !filtersOpen && !idea && <div className="map-wait" role="status">No places match. <button className="linkish" onClick={() => changePicks({ ...NO_PICKS, section: picks.section })}>Clear filters</button></div>}
+      {!loading && !failed && !shownPlaces.length && !filtersOpen && !idea && <div className="map-wait" role="status">{emptyMine ? <>{emptyMine} <button className="linkish" onClick={() => change(picks, "")}>Show all places</button></> : <>No places match. <button className="linkish" onClick={() => changePicks({ ...NO_PICKS, section: picks.section })}>Clear filters</button></>}</div>}
 
       <div className={`map-fabs ${sel ? "behind-card" : ""}`}>
         <button className="map-fab" onClick={nearMe}>Near me</button>
@@ -368,6 +458,7 @@ export default function MapView({ city, places: given, posts, initialPlace, init
             </div>
           </div>
           <p className="small" style={{ margin: "10px 0" }}>{more?.summary ?? "\u00a0"}</p>
+          {going?.id === sel.id && <GoingButton key={sel.id} small activityId={sel.id} initial={going.g} nights={nights} day={dayShown || undefined} signedIn={signedIn} onChange={loadMine} />}
           {selPosts.length > 0 && (
             <>
               <b className="small">Posts here ({selPosts.length})</b>

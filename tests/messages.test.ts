@@ -42,6 +42,8 @@ describe("direct messages", () => {
     expect(mine.seenAt).toBeTruthy();
     expect(new Date(mine.seenAt!) >= new Date(mine.messages[0].createdAt)).toBe(true);
 
+    // Asking for what's new looks back ten seconds (the page drops repeats), and no further.
+    await (await db()).query("update messages set created_at = created_at - interval '1 minute' where id = $1", [mine.messages[0].id]);
     await sendMessage(b.id, a.username, { text: "Yes!" });
     const after = await getThread(a.id, b.username, { after: mine.messages[0].createdAt });
     expect(after.messages.map((m) => m.body)).toEqual(["Yes!"]);

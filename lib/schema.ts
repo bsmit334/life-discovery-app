@@ -1113,6 +1113,53 @@ alter table messages add column if not exists event jsonb;
 alter table messages drop constraint if exists messages_one_chat_check;
 alter table messages add constraint messages_one_chat_check check (num_nonnulls(conversation_id, group_id) = 1);
 create index if not exists messages_group_idx on messages(group_id, created_at) where group_id is not null;
+-- photos, voice, polls, reactions and replies in chats (supabase/044)
+alter table messages add column if not exists reply_to text references messages(id) on delete set null;
+alter table messages add column if not exists extra jsonb;
+alter table messages add column if not exists edited_at timestamptz;
+alter table messages add column if not exists pinned_at timestamptz;
+alter table messages add column if not exists changed_at timestamptz;
+create index if not exists messages_reply_idx on messages(reply_to) where reply_to is not null;
+create table if not exists chat_files (
+  id text primary key,
+  user_id text references users(id) on delete set null,
+  message_id text references messages(id) on delete set null,
+  kind text not null check (kind in ('photo','video','voice')),
+  type text not null,
+  path text not null,
+  small_path text,
+  w int not null default 0,
+  h int not null default 0,
+  seconds int not null default 0,
+  peaks jsonb,
+  bytes int not null default 0,
+  sent boolean not null default false,
+  gone boolean not null default false,
+  position int not null default 0,
+  created_at timestamptz not null default now()
+);
+create index if not exists chat_files_message_idx on chat_files(message_id);
+create index if not exists chat_files_user_idx on chat_files(user_id);
+create index if not exists chat_files_loose_idx on chat_files(created_at) where message_id is null;
+create table if not exists message_reactions (
+  message_id text not null references messages(id) on delete cascade,
+  user_id text not null references users(id) on delete cascade,
+  kind text not null,
+  created_at timestamptz not null default now(),
+  primary key (message_id, user_id)
+);
+create index if not exists message_reactions_user_idx on message_reactions(user_id);
+create table if not exists poll_votes (
+  message_id text not null references messages(id) on delete cascade,
+  option_id text not null,
+  user_id text not null references users(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (message_id, option_id, user_id)
+);
+create index if not exists poll_votes_user_idx on poll_votes(user_id);
+alter table chat_files enable row level security;
+alter table message_reactions enable row level security;
+alter table poll_votes enable row level security;
 alter table group_chats enable row level security;
 alter table group_chat_members enable row level security;
 -- stories like Instagram's (035)
@@ -1298,6 +1345,63 @@ create table if not exists plan_spots (
 );
 create index if not exists plan_spots_user_idx on plan_spots(user_id);
 alter table plan_spots enable row level security;
+-- your usual spots: a private tally kept after a night's plan is deleted (supabase/045)
+create table if not exists usual_spots (
+  user_id text not null references users(id) on delete cascade,
+  activity_id text not null references activities(id) on delete cascade,
+  times int not null default 0,
+  last_night date,
+  hidden boolean not null default false,
+  primary key (user_id, activity_id)
+);
+alter table usual_spots enable row level security;
+-- swiping through things to do (supabase/043)
+create table if not exists swipe_seen (
+  user_id text not null references users(id) on delete cascade,
+  card text not null,
+  mix text not null default 'all',
+  yes boolean not null,
+  created_at timestamptz not null default now(),
+  primary key (user_id, card)
+);
+create index if not exists swipe_seen_day_idx on swipe_seen(user_id, created_at desc);
+create table if not exists swipe_stacks (
+  id text primary key,
+  owner_id text not null references users(id) on delete cascade,
+  title text not null default '',
+  code text not null,
+  cards jsonb not null,
+  plans jsonb not null default '{}',
+  created_at timestamptz not null default now(),
+  ends_at timestamptz not null
+);
+create index if not exists swipe_stacks_owner_idx on swipe_stacks(owner_id, created_at desc);
+create table if not exists swipe_people (
+  id text primary key,
+  stack_id text not null references swipe_stacks(id) on delete cascade,
+  user_id text references users(id) on delete cascade,
+  guest_key text,
+  guest_name text not null default '',
+  done_at timestamptz,
+  created_at timestamptz not null default now(),
+  check ((user_id is null) <> (guest_key is null)),
+  unique (stack_id, user_id),
+  unique (stack_id, guest_key)
+);
+create index if not exists swipe_people_user_idx on swipe_people(user_id);
+create table if not exists swipe_answers (
+  person_id text not null references swipe_people(id) on delete cascade,
+  stack_id text not null references swipe_stacks(id) on delete cascade,
+  card text not null,
+  yes boolean not null,
+  created_at timestamptz not null default now(),
+  primary key (person_id, card)
+);
+create index if not exists swipe_answers_stack_idx on swipe_answers(stack_id, card);
+alter table swipe_seen enable row level security;
+alter table swipe_stacks enable row level security;
+alter table swipe_people enable row level security;
+alter table swipe_answers enable row level security;
 -- trips you can shape yourself (supabase/046)
 create table if not exists trips (
   id text primary key,

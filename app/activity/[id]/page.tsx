@@ -29,7 +29,8 @@ import Together from "@/components/Together";
 import { stopKindsOf } from "@/lib/nightOut";
 import RemoveAddition from "@/components/RemoveAddition";
 import GoingButton from "@/components/GoingButton";
-import { goingFor, nightOptions } from "@/lib/going";
+import { goingFor, goingNights } from "@/lib/going";
+import { isBar } from "@/lib/saved";
 import RatingSection from "@/components/RatingSection";
 import CreatorGuideCards from "@/components/CreatorGuideCards";
 import { guidesWithPlace } from "@/lib/creatorGuides";
@@ -172,6 +173,9 @@ export default async function Page({ params, searchParams }: Props) {
     ...(!g && a.bookingUrl && !a.address && !league ? [{ label: "Booking & details", url: a.bookingUrl }] : []),
     ...(idea?.links ?? []),
   ], city).slice(0, 6);
+  // Who's going sits right under Save for bars, and anywhere someone is going.
+  const goingButton = going && <GoingButton activityId={a.id} initial={going} nights={goingNights()} signedIn={!!u} />;
+  const goingFirst = !!going && (isBar(a) || going.total > 0 || going.mine.length > 0);
   const jumps = [
     a.status === "published" && { id: "ratings", label: ratings.count ? `Ratings (${ratings.count})` : "Rate it" },
     learn.on && { id: "learn", label: "Learn it" },
@@ -215,6 +219,7 @@ export default async function Page({ params, searchParams }: Props) {
             )}
             <p className="closeup-summary">{a.summary}</p>
             {a.status === "published" && <ActionBar activityId={a.id} onBoard={!!item} guest={!u} title={a.title} />}
+            {goingFirst && goingButton}
             <RefCapture source={`activity:${a.id}`} />
             {idea && (
               <div className="cta-box">
@@ -319,7 +324,7 @@ export default async function Page({ params, searchParams }: Props) {
             <SafetyNote title={a.title} category={a.category} tags={a.tags} />
             <StarterKit src="kit" item={a} />
             <div style={{ flex: 1 }} />
-            {going && <GoingButton activityId={a.id} initial={going} nights={nightOptions()} signedIn={!!u} />}
+            {!goingFirst && goingButton}
             {canPlan && (myTrip ? <Link className="btn primary" href={`/trip/${myTrip.id}`}>Open your trip plan</Link> : <Link prefetch={false} className="btn primary" href={`/trip/new?from=${a.id}`}>Plan this trip your way</Link>)}
             {(a.category === "travel" || g?.kind === "team" || g?.kind === "recipe" || a.placeKind) && <PlanButton activityId={a.id} planDate={item?.planDate} label={g?.kind === "recipe" ? "Pick a night to cook it" : "Put a date on my board"} />}
             {u && a.status === "published" && <Together activityId={a.id} night={stopKindsOf(a).length > 0} />}

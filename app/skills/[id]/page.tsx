@@ -10,6 +10,8 @@ import { PROGRAMS, programHref } from "@/lib/programs";
 import { pageViewer } from "@/lib/session";
 import { activitiesByIds } from "@/lib/services";
 import { exerciseOf, kindsFor, lessonSearch, SKILLS, skillById, skillHref } from "@/lib/skills";
+import { hasSkillPhoto, skillPhoto } from "@/lib/skillPhotos";
+import SkillPhoto from "@/components/skills/SkillPhoto";
 import { AREAS, HEADING } from "@/lib/skillLabels";
 import { videosForSkill } from "@/lib/skillVideos";
 
@@ -37,18 +39,18 @@ export default async function Page({ params, searchParams }: Props) {
   const shown = kind ? videos.filter((v) => v.kind === kind) : videos;
   const move = exerciseOf(s);
   const programs = move ? PROGRAMS.filter((p) => p.sessions.some((x) => x.moves.some((m) => `gym-${m.ex}` === s.id))).slice(0, 8) : [];
-  const near = SKILLS.filter((x) => x.id !== s.id && x.area === s.area && x.group === s.group).slice(0, 12);
+  const near = SKILLS.filter((x) => x.id !== s.id && x.area === s.area && x.group === s.group).slice(0, 16);
+  const pics = near.filter((x) => hasSkillPhoto(x.id)).slice(0, 4), nearPhotos = pics.length > 1 ? pics : [], nearNames = near.filter((x) => !nearPhotos.includes(x));
+  const cover = skillPhoto(s.id, 1000, 0.6), where = `${AREAS[s.area]}${s.group ? ` · ${s.group}` : ""}`;
   const share = `/new?skill=${s.id}`;
   return (
     <main className="page">
       <Nav admin={u?.role === "admin"} name={u?.name} guest={!u} />
       <div className="mid">
-        <Link href={move ? "/gym?tab=moves" : "/skills"} className="icon-btn" aria-label={move ? "Back to the exercise guide" : "All skills"}><Icon name="back" /></Link>
+        <Link href={`/skills?area=${s.area}`} className="icon-btn" aria-label={`More ${AREAS[s.area].toLowerCase()} skills`}><Icon name="back" /></Link>
+        {cover && <div className="skill-pic skill-cover"><img src={cover} alt="" /><div>{where}<h1>{s.name}</h1></div></div>}
         <div className="row between skill-head">
-          <div>
-            <span className="muted small">{AREAS[s.area]}{s.group ? ` · ${s.group}` : ""}</span>
-            <h1>{s.name}</h1>
-          </div>
+          {cover ? <span className="muted small">{on && videos.length > 0 ? `${videos.length} video${videos.length === 1 ? "" : "s"} from members` : ""}</span> : <div><span className="muted small">{where}</span><h1>{s.name}</h1></div>}
           {on && videos.length > 0 && <Link href={u ? share : `/signup?next=${encodeURIComponent(share)}`} className="btn sm">Share yours</Link>}
         </div>
         {move && (
@@ -79,7 +81,10 @@ export default async function Page({ params, searchParams }: Props) {
           <section className="cblock"><h2>Programs that use it</h2><div className="clinks">{programs.map((p) => <Link key={p.id} className="link" href={programHref(p)}>{p.title}</Link>)}</div></section>
         )}
         {near.length > 0 && (
-          <section className="cblock"><h2>More {(s.group ?? AREAS[s.area]).toLowerCase()}</h2><div className="skill-list">{near.map((x) => <Link key={x.id} prefetch={false} className="chip" href={skillHref(x.id)}>{x.name}</Link>)}</div></section>
+          <section className="cblock"><h2>More {(s.group ?? AREAS[s.area]).toLowerCase()}</h2>
+            {nearPhotos.length > 0 && <div className="skill-photos">{nearPhotos.map((x) => <SkillPhoto key={x.id} skill={x} />)}</div>}
+            {nearNames.length > 0 && <div className="skill-list">{nearNames.map((x) => <Link key={x.id} prefetch={false} className="chip" href={skillHref(x.id)}>{x.name}</Link>)}</div>}
+          </section>
         )}
       </div>
     </main>

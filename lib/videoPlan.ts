@@ -15,12 +15,13 @@ export type VideoPlan =
 
 const even = (n: number) => Math.max(2, Math.round(n / 2) * 2);
 
-export function planVideo(v: VideoFacts): VideoPlan {
+/** `max`: the biggest file allowed. Chats keep it smaller than posts. */
+export function planVideo(v: VideoFacts, max = MAX_UPLOAD): VideoPlan {
   const short = Math.min(v.w, v.h);
   const rate = v.duration > 0 ? (v.size * 8) / v.duration : Infinity;
-  if (v.codec === "avc" && short <= 1080 && rate <= GOOD_BITS * 1.5 && v.size <= MAX_UPLOAD * 0.95) return { way: "tidy" };
+  if (v.codec === "avc" && short <= 1080 && rate <= GOOD_BITS * 1.5 && v.size <= max * 0.95) return { way: "tidy" };
   const s = Math.min(1, SHORT_SIDE / Math.max(1, short));
   // Leave room under the limit for sound, and for encoders that overshoot.
-  const room = v.duration > 0 ? (MAX_UPLOAD * 8 * 0.8) / v.duration - AUDIO_BITS : GOOD_BITS;
+  const room = v.duration > 0 ? (max * 8 * 0.8) / v.duration - AUDIO_BITS : GOOD_BITS;
   return { way: "shrink", w: even(v.w * s), h: even(v.h * s), bits: Math.round(Math.max(300_000, Math.min(GOOD_BITS, room))), ...(v.fps > 33 ? { fps: 30 } : {}) };
 }
