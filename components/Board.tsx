@@ -31,6 +31,7 @@ import PlanIt, { niceDay } from "./board/PlanIt";
 import { isOff as takenOffBoard } from "@/lib/boardTheme";
 import { isFolder as folds, lookIn, placesIn, SHOWN_PIECES } from "@/lib/boardView";
 import ShareAlbum from "./board/ShareAlbum";
+import RenameBoard, { useAskRename } from "./board/RenameBoard";
 import WhoSees, { type Shown, useAskInvite, useWhoSees, visIcon, visName } from "./board/WhoSees";
 import { boardVars, themeVars } from "./board/vars";
 import { labelOf, TileMedia, photoOf, themeLabel, openHref, fmtDate, countdown, daysUntil, tilt, type Item, sheetSize, spokenTitle } from "./board/media";
@@ -46,6 +47,8 @@ import { SECTION_PHOTOS, sectionPhoto } from "@/lib/photos";
 /** The then-and-now tile's place on the board. */
 const PAIR_ID = "then-and-now";
 const sortPhotos = (xs: AlbumPhoto[]) => [...xs].sort((a, b) => photoDay(b).localeCompare(photoDay(a)) || b.createdAt.localeCompare(a.createdAt));
+/** The board's name as each layout draws it: tapping it renames the board. */
+const TITLES = `[data-pid="${TITLE_ID}"], .mc-title, .bc-name`;
 const LOCAL_KEY = "lively.boardStyle";
 const STEPS: BoardState[] = ["curious", "want_to_try", "planning", "tried"];
 const done = (s: BoardState) => s === "tried" || s === "ongoing";
@@ -222,6 +225,7 @@ export default function Board({
   const lastChange = useRef(0);
   const freeRef = useRef<FreeHandle>(null);
   const [customizing, setCustomizing] = useState(false);
+  const [renaming, setRenaming] = useState(false);
   const [editing, setEditing] = useState<Item | null>(null);
   const [reflecting, setReflecting] = useState<Item | null>(null);
   const [planning, setPlanning] = useState<Item | null>(null);
@@ -255,6 +259,15 @@ export default function Board({
     } catch {}
   }, [styleSaved]);
 
+  const sendStyle = (next: BoardStyle) => (board ? call(`/api/boards/${board.id}`, { style: next }, "PATCH") : call("/api/board/style", next, "PUT"));
+  /** Saves right away and says so if it didn't work, unlike saveStyle. */
+  async function saveStyleNow(patch: Partial<BoardStyle>) {
+    const next = cleanStyle(patch, style);
+    if (!styleSaved) return saveStyle(patch);
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    await sendStyle(next);
+    setStyle((cur) => cleanStyle(patch, cur));
+  }
   function saveStyle(patch: Partial<BoardStyle>) {
     setStyle((cur) => {
       const next = cleanStyle(patch, cur);
@@ -262,7 +275,7 @@ export default function Board({
         try { localStorage.setItem(LOCAL_KEY, JSON.stringify(next)); } catch {}
       } else {
         if (saveTimer.current) clearTimeout(saveTimer.current);
-        saveTimer.current = setTimeout(() => (board ? call(`/api/boards/${board.id}`, { style: next }, "PATCH") : call("/api/board/style", next, "PUT")).catch(() => {}), 350);
+        saveTimer.current = setTimeout(() => sendStyle(next).catch(() => {}), 350);
       }
       return next;
     });
@@ -270,7 +283,8 @@ export default function Board({
 
   const ordered = useMemo(() => arrange(items, style.order), [items, style.order]);
   const firstName = name.trim().split(/\s+/)[0] || "My";
-  const title = style.title || `${firstName === "My" ? "My" : `${firstName}'s`} Life Board`;
+  const usualTitle = `${firstName === "My" ? "My" : `${firstName}'s`} Life Board`;
+  const title = (board ? board.name : style.title) || usualTitle;
   const sharedAlbum = !!board?.album;
   /** Everyone else in it, by first name. */
   const others = board ? [board.owner, ...(board.editors ?? [])].filter((p): p is BoardPerson => !!p && p.id !== me).map((p) => p.name.split(" ")[0]) : [];
@@ -358,13 +372,13 @@ export default function Board({
     if (kind?.checklist && piecesOn && !plan.pieces.some((p) => p.section === key)) void plan.add("list", key, { title: kind.checklist, items: [] }).catch(() => {});
     if (kind && albumOn) setAddPhotos(key);
   }
-  function updateSection(p: Partial<BoardSection>) {
-    if (!collection || collection === REELS_KEY) return;
+  function sectionsWith(p: Partial<BoardSection>): BoardSection[] {
+    if (!collection || collection === REELS_KEY) return style.sections;
     const cur = secConf(collection) ?? { key: collection, name: secLabel(collection), theme: null, layout: null, cover: null };
     const next = { ...cur, ...p };
-    const list = style.sections.some((x) => x.key === collection) ? style.sections.map((x) => (x.key === collection ? next : x)) : [...style.sections, next];
-    saveStyle({ sections: list });
+    return style.sections.some((x) => x.key === collection) ? style.sections.map((x) => (x.key === collection ? next : x)) : [...style.sections, next];
   }
+  const updateSection = (p: Partial<BoardSection>) => saveStyle({ sections: sectionsWith(p) });
   // Deleting a board inside this one. Its saves either stay (moved out onto the board above) or go with it.
   function askDelete(key: string | null) {
     setSheet(null);
@@ -629,7 +643,7 @@ export default function Board({
   }
   function editPicked(p: Picked) {
     if (p.card) return setComposing(p.card);
-    if (p.kind === "title") return collection ? setSectionModal("edit") : setCustomizing(true);
+    if (p.kind === "title") return canRename ? askName() : setCustomizing(true);
     const x = pieces.find((q) => q.id === p.id);
     if (x?.kind === "item") { tapped.current = null; if (x.item.section) doneArranging(); openPiece(x.item); }
   }
@@ -654,10 +668,19 @@ export default function Board({
     const b = await call<OtherBoard>(`/api/boards/${boardId}`, on ? { add: itemId } : { remove: itemId }, "PATCH");
     setBoards((xs) => xs.map((x) => (x.id === boardId ? { ...x, itemIds: b.itemIds } : x)));
   }
-  async function saveBoardInfo(p: { name?: string }) {
-    if (!board) return;
-    const b = await call<OtherBoard>(`/api/boards/${board.id}`, p, "PATCH");
-    setBoards((xs) => xs.map((x) => (x.id === board.id ? { ...x, name: b.name, visibility: b.visibility } : x)));
+  // Renaming the board you're on, or the one inside it that's open. Only its owner renames a separate board.
+  const canRename = collection ? collection !== REELS_KEY : isOwner;
+  const askName = () => { if (canRename) { setSheet(null); setRenaming(true); } };
+  useAskRename(askName);
+  async function rename(name: string) {
+    if (collection) await saveStyleNow({ sections: sectionsWith({ name }) });
+    else if (!board) await saveStyleNow({ title: name });
+    else {
+      const b = await call<OtherBoard>(`/api/boards/${board.id}`, { name }, "PATCH");
+      setBoards((xs) => xs.map((x) => (x.id === board.id ? { ...x, name: b.name } : x)));
+    }
+    setToast({ text: "Name saved" });
+    router.refresh(); // the board names above
   }
   async function saveVisibility(v: OtherBoard["visibility"], alone: boolean, shown: Shown) {
     if (board) {
@@ -960,7 +983,7 @@ export default function Board({
               pieces={pieces} photos={photos} free={scopedFree} handle={freeRef} scale={() => canvas.current?.scale() ?? 1}
               title={isOff(TITLE_ID) ? undefined : collection ? secLabel(collection) : title} tagline={collection ? photoCount : board && !sharedAlbum ? style.tagline : tagline}
               arranging={arranging} picked={picked} onPick={setPicked} onChange={arranging ? (next) => { remember(); saveFree(next); } : undefined}
-              onOpen={openPiece} onCard={setComposing} onTitle={() => (collection ? setSectionModal("edit") : setCustomizing(true))} badge={badge}
+              onOpen={openPiece} onCard={setComposing} onTitle={() => (canRename ? askName() : setCustomizing(true))} badge={badge}
             />
           )}
           {pieces.length > 0 && looksLayout && !arranging && view.layout === "vision" && (
@@ -1081,7 +1104,8 @@ export default function Board({
 
       {/* ---------- board: fills the screen, moves in every direction ---------- */}
       {tab === "board" && (
-        <div onClickCapture={(e) => { tapped.current = (e.target as Element).closest(".bc-world button"); }} className={`bc-shell ${plain ? "plain" : ""} ${collection ? "in-section" : ""} ${free ? "is-free" : ""}`}>
+        <div onClickCapture={(e) => { tapped.current = (e.target as Element).closest(".bc-world button"); }}
+          onClick={(e) => { if (canRename && !arranging && !free && (e.target as Element).closest(TITLES)) askName(); }} className={`bc-shell ${canRename && !arranging ? "can-rename" : ""} ${plain ? "plain" : ""} ${collection ? "in-section" : ""} ${free ? "is-free" : ""}`}>
           {collection && (
             <button className="bc-back" onClick={stepOut}>
               <Icon name="back" size={16} /> <span>{collection !== REELS_KEY && secConf(collection)?.parent ? pathLabel(secConf(collection)!.parent!) : title}</span>
@@ -1367,7 +1391,7 @@ export default function Board({
         <div className="modal-back" onClick={() => setSheet(null)}>
           <div className="modal stack" role="dialog" aria-modal="true" aria-label="More" onClick={(e) => e.stopPropagation()}>
             <div className="row between" style={{ flexWrap: "nowrap" }}>
-              <h2 style={{ margin: 0 }}>{collection ? secLabel(collection) : title}</h2>
+              <h2 style={{ margin: 0 }}>{collection ? secLabel(collection) : title}{canRename && <> <button className="icon-btn isheet-rename" aria-label="Rename" onClick={askName}><Icon name="edit" size={16} /></button></>}</h2>
               <button className="icon-btn" aria-label="Close" onClick={() => setSheet(null)}><Icon name="x" size={18} /></button>
             </div>
             <p className="muted small" style={{ margin: "2px 0 0" }}>{sharedAlbum ? tagline : <>{scoped.length} saved, {counts.planning} planning, {triedCount} tried. {board ? (isOwner ? (vis === "private" && invited ? "You and the people you picked" : VIS_LABEL[vis]) : `${board.owner?.name.split(" ")[0]}'s board, you can add to it`) : VIS_LABEL[mainVis]}.</>}</p>
@@ -1515,7 +1539,7 @@ export default function Board({
                 <button className="btn" onClick={() => { setCustomizing(false); setWho(true); }}><Icon name={visIcon(vis, invited)} size={16} /> {visName(vis, invited)} <span className="who-change">Change</span></button>
               </div>
             )}
-            <div className="field" hidden={!isOwner}><label>Board name</label><input defaultValue={board ? board.name : style.title} placeholder={title} maxLength={60} onBlur={(e) => { saveStyle({ title: e.target.value }); if (board && e.target.value.trim()) saveBoardInfo({ name: e.target.value }); }} /></div>
+            <div className="field" hidden={!isOwner}><label>Board name</label><button className="btn" onClick={() => { setCustomizing(false); askName(); }}><Icon name="edit" size={16} /> {title} <span className="who-change">Change</span></button></div>
             <div className="field"><label>Tagline</label><input defaultValue={style.tagline} placeholder={tagline} maxLength={140} onBlur={(e) => saveStyle({ tagline: e.target.value })} /></div>
             <div className="field">
               <label>Cover</label>
@@ -1570,6 +1594,12 @@ export default function Board({
             {board && !isOwner && <button className="btn block" style={{ color: "var(--bad)", background: "transparent" }} onClick={() => removeEditor(null)}>Leave this {sharedAlbum ? "album" : "board"}</button>}
           </div>
         </div>
+      )}
+
+      {/* ---------- rename ---------- */}
+      {renaming && canRename && (
+        <RenameBoard name={collection ? secLabel(collection) : board ? board.name : style.title} usual={collection || board ? undefined : usualTitle} what={sharedAlbum && !collection ? "album" : "board"} max={collection ? 40 : 60}
+          onSave={rename} onClose={() => setRenaming(false)} />
       )}
 
       {/* ---------- who can see it ---------- */}

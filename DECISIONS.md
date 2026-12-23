@@ -886,7 +886,13 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - **Spacing:** three on the page, then every other batch as you scroll, taking turns with events. Big days (New Year's Eve, birthdays) have their own spot higher up.
 - **Fixed on the way:** `hasRealPhoto` called every mapped place photo-less, even with a photo from its own website, so local places hardly showed on Home, in swiping or in Reels. Its own photo now counts.
 
-## 98. Connect your calendar (Dec 23, 2026, Brenden's request)
+## 98. Renaming a board (Dec 23, 2026, Brenden's request)
+
+- **Tap the name to change it.** It was a box partway down Customize, then Style. Now the name of the board you're on (top row, with a pencil), its title on the board, and the pencil in More all open one small sheet (`components/board/RenameBoard.tsx`). Boards inside a board work the same way from their title and More.
+- **One name.** A separate board's title is always its name (`toBoard` in `lib/boards.ts`), so the two can't drift apart. Your Life Board's own name now shows in the top row too, and leaving it empty brings back the usual one.
+- **Only the owner renames a separate board**, as before. Friends who can edit it don't see the pencil.
+
+## 99. Connect your calendar (Dec 23, 2026, Brenden's request)
 
 - **Connect once, and your calendar follows.** `/calendar` gives each person one private address that Apple, Google and Outlook keep reading (`supabase/050`). It needs no developer account, app review or sign-in with those companies, so it worked the day it was built.
 - **What it can't do.** The calendar app decides how often it looks, and Google can take a day. Google's phone apps can't add one, only a computer can, and the page says so. Instant changes, and seeing when someone is free, need Google's and Microsoft's own sign-in and review.
