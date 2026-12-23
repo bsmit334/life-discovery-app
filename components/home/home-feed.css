@@ -67,4 +67,4 @@
 @media (min-width: 660px) { .hf-card { margin-left: 0; margin-right: 0; } .hf-frame, .hf-media { border-radius: 16px; overflow: hidden; } .hf .shelf { margin: 0; padding: 0 0 4px; } }
 @media (min-width: 800px) { .home-page.page { padding-top: calc(var(--top-h) + 12px); } }
 /* On a computer a 4:5 video would run off the bottom of the screen. */
-@media (min-width: 800px) { .hf-media.video { aspect-ratio: auto; height: min(72vh, 775px); } }
+@media (min-width: 800px) { .hf-media.video:not(.shaped) { aspect-ratio: auto; height: min(72vh, 775px); } }

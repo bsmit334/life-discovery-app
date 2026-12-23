@@ -43,7 +43,7 @@ export default function PostMedia({ post, video, imgProps, fit = "contain" }: {
   const ratio = post.aspect ? post.aspect.replace(":", " / ") : undefined;
   const [aw, ah] = (post.aspect ?? "4:5").split(":").map(Number);
   // Fit inside 82% of the screen height without losing the chosen shape.
-  const boxStyle: CSSProperties = { aspectRatio: ratio ?? (slides.length > 1 ? "4 / 5" : undefined), width: ratio || slides.length > 1 ? `min(100%, calc(82vh * ${aw / ah}))` : undefined };
+  const boxStyle = { "--pm-shape": ratio ?? "4 / 5", aspectRatio: ratio ?? (slides.length > 1 ? "4 / 5" : undefined), width: ratio || slides.length > 1 ? `min(100%, calc(82vh * ${aw / ah}))` : undefined } as CSSProperties;
   const style: CSSProperties = { objectFit: post.aspect || fit === "cover" ? "cover" : "contain" };
   if (slides.length === 1) {
     return <div className="pm-one" style={boxStyle}><SlideMedia s={slides[0]} video={video} imgProps={imgProps} style={style} /></div>;

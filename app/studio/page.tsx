@@ -1,3 +1,4 @@
+import VideoStill from "@/components/VideoStill";
 import Link from "next/link";
 import Nav from "@/components/Nav";
 import MakeCreator from "@/components/MakeCreator";
@@ -95,7 +96,7 @@ export default async function Page() {
           {s.posts.length === 0 && <p className="muted">Nothing yet. Post a short clip of something you tried, and tag where it was.</p>}
           {s.posts.map((p) => (
             <Link key={p.id} href={`/p/${p.id}`} className="list-row" style={{ borderBottom: "1px solid var(--line)", alignItems: "flex-start" }}>
-              {p.kind === "video" ? <video src={`${p.url}#t=0.1`} muted playsInline preload="metadata" className="thumb" style={{ width: 64, height: 80 }} /> : <img src={p.url} alt="" className="thumb" style={{ width: 64, height: 80 }} loading="lazy" />}
+              {p.kind === "video" ? <VideoStill s={p.slide} className="thumb" style={{ width: 64, height: 80 }} /> : <img src={p.slide.url} alt="" className="thumb" style={{ width: 64, height: 80 }} loading="lazy" />}
               <span style={{ flex: 1, minWidth: 0 }}>
                 <span className="ellipsis" style={{ fontWeight: 600 }}>{p.caption.split("\n")[0] || "(no caption)"}</span>
                 <span className="muted small ellipsis">

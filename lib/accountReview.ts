@@ -1,6 +1,7 @@
 // Real people and real businesses. New accounts can post right away, and their followers see it, but their
 // posts reach Reels, the map and suggestions only after a curator has looked once. Meme pages, clip accounts
 // and repost accounts are kept out for good (or until they change).
+import { slidesOf, type Slide } from "./postMedia";
 import { notDemoSql } from "./demo";
 import { db } from "./db";
 import { AppError } from "./errors";
@@ -19,7 +20,7 @@ export const REAL_ACCOUNT = `(${notDemoSql("u.id")} and (u.is_demo or u.role = '
 export interface AccountToReview {
   username: string; name: string; bio: string; website?: string; accountType: AccountType; joined: string; status: ReviewStatus;
   signals: string[];
-  posts: { id: string; mediaUrl: string; mediaKind: string; caption: string; topic?: string }[];
+  posts: { id: string; slide: Slide; caption: string; topic?: string }[];
   postCount: number;
 }
 
@@ -49,7 +50,7 @@ export async function adminAccounts(adminId: string): Promise<AccountToReview[]>
     return {
       username: p.username, name: p.name, bio: p.bio, website: p.website, accountType: p.accountType, joined: new Date(u.created_at).toISOString(), status: u.review_status,
       signals: farmSignals(p.username, p.name, p.bio, ...mine.map((x) => String(x.caption))),
-      posts: mine.map((x) => { const v = toPost(x); return { id: v.id, mediaUrl: v.mediaUrl, mediaKind: v.mediaKind, caption: v.caption, topic: x.topic ?? undefined }; }),
+      posts: mine.map((x) => { const v = toPost(x); return { id: v.id, slide: slidesOf(v)[0], caption: v.caption, topic: x.topic ?? undefined }; }),
       postCount: u.post_count,
     };
   });

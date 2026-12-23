@@ -1,4 +1,5 @@
 "use client";
+import VideoStill from "./VideoStill";
 import Link from "next/link";
 import { useState } from "react";
 import type { AccountToReview } from "@/lib/accountReview";
@@ -32,7 +33,7 @@ export default function AccountsPanel({ initial }: { initial: AccountToReview[] 
         <div className="review-media">
           {a.posts.map((p) => (
             <Link key={p.id} href={`/p/${p.id}`} title={p.caption}>
-              {p.mediaKind === "video" ? <video src={`${p.mediaUrl}#t=0.1`} muted preload="metadata" /> : <img src={p.mediaUrl} alt={p.caption || "Post"} />}
+              {p.slide.kind === "video" ? <VideoStill s={p.slide} /> : <img src={p.slide.url} alt={p.caption || "Post"} />}
               {isPostTopic(p.topic) && <span className="muted small">{POST_TOPICS[p.topic]}</span>}
             </Link>
           ))}

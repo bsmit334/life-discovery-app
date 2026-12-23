@@ -4,6 +4,7 @@
 // Privacy: a search never shows more than the page it links to. Your own things are only read for you.
 // Other people's posts, boards and guides leave out anyone blocked either way, suspended or kept out, and
 // anyone who took themselves out of search (unless they follow you). What people type is never stored.
+import { pictureSql } from "./postMedia";
 import { REAL_ACCOUNT } from "./accountReview";
 import { APP_PAGES } from "./appPages";
 import { CAREERS } from "./careers/data";
@@ -136,7 +137,7 @@ async function sharedHits(terms: string[], who: Searcher, city: CityId): Promise
   const guestSafe = "($1 <> 'guest' or u.is_demo or u.account_type in ('creator','business'))";
   // One read per kind, so none can crowd out another. Newest first within each.
   const kinds = [
-    `select 'post' as kind, p.id, p.caption as title, coalesce(a.title, '') as words, u.username, u.name as by_name, case when p.media_kind = 'image' then p.media_url end as image, p.media_kind as extra, null::date as on_day, p.created_at as at
+    `select 'post' as kind, p.id, p.caption as title, coalesce(a.title, '') as words, u.username, u.name as by_name, ${pictureSql("p")} as image, p.media_kind as extra, null::date as on_day, p.created_at as at
        from posts p join users u on u.id = p.user_id left join activities a on a.id = p.activity_id and a.status = 'published'
       where p.status = 'published' and not p.archived and ${guestSafe} and ${author} and ${hasTerms("p.caption || ' ' || coalesce(a.title, '')")}`,
     `select 'guide', g.id, g.title, g.intro, u.username, u.name, null::text, g.kind, null::date, g.updated_at
