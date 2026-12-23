@@ -271,7 +271,7 @@ export function refineIdea(a: Activity): Activity {
   if (a.id.startsWith("act_")) {
     const fake = /\bdemo\b/i.test(a.location ?? "");
     const placeholder = (a.bookingUrl ?? "").includes("example.com");
-    const howToBegin = a.howToBegin.map((x) => x.replace(/ via the link$/, " (button above)"));
+    const howToBegin = a.howToBegin.map((x) => x.replace(/ via the link$/, ""));
     const summary = a.summary.replace("session on folding pleated dumplings, run by a family-owned demo kitchen.", "class on folding pleated dumplings, then eating them together.");
     return { ...a, summary, howToBegin, location: fake ? undefined : a.location, bookingUrl: placeholder ? undefined : a.bookingUrl, businessId: placeholder ? undefined : a.businessId };
   }
@@ -286,7 +286,7 @@ export function refineIdea(a: Activity): Activity {
   const desc = (city === "Toronto" && TORONTO_SUMMARIES[idea.key]) ? `${sentence(text[0])} In Toronto: ${sentence(TORONTO_SUMMARIES[idea.key])}` : sentence(text[0]);
   const whereText = where && !/^see /i.test(where) ? ` Where to start in ${city}: ${sentence(where)}` : "";
   const steps = [
-    where ? (/^see /i.test(where) ? `${where.replace(/^see /i, "Look in ")} for dates` : `Start with: ${where}`) : x.local ? "Find a place to try it (button above)" : `${x.cta.label} (button above)`,
+    where ? (/^see /i.test(where) ? `${where.replace(/^see /i, "Look in ")} for dates` : `Start with: ${where}`) : x.local ? "Find a place near you to try it" : `${x.cta.label} (button above)`,
     /class|course|lesson|workshop|school|studio/i.test(text[2] ?? "") ? "Book a beginner or intro session first; most supply the gear" : "Try it once before buying any gear",
     "Save it to your Life Board and pick a date, or invite a friend",
   ];

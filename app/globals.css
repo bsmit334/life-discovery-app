@@ -897,7 +897,7 @@ h3 { font-size: 15px; }
 .lp-photo { border-radius: var(--radius-lg); overflow: hidden; aspect-ratio: 4 / 5; background: var(--soft) center / cover no-repeat; display: flex; align-items: flex-end; padding: 16px; color: #fff; font-weight: 700; font-size: 16px; text-shadow: 0 1px 8px rgba(0,0,0,.4); }
 .lp-numbers { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); margin-top: 24px; }
 .lp-numbers div { background: #fff; border-radius: var(--radius); padding: 16px; }
-.lp-numbers b { display: block; font-size: 28px; color: var(--accent); }
+.lp-numbers b { display: block; font-size: 28px; line-height: 1.25; color: var(--accent); }
 .lp-numbers span { font-size: 13px; color: var(--ink-2); }
 .lp-cta { text-align: center; }
 .lp-cta .btn { min-width: 160px; }

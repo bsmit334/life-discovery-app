@@ -138,7 +138,7 @@ export default function AuthForm({ mode, notice }: { mode: "login" | "signup"; n
         <p className="muted small center">Make travel or food content? <Link href="/creators" style={linkStyle}>Lively for creators</Link></p>
       )}
       {mode === "signup" && (
-        <p className="muted small center">We only collect your name, email and the preferences you choose to share. You can download or delete everything from Settings.</p>
+        <p className="muted small center">We ask for your name, email and what you like, and keep what you save and do in the app so your picks fit you. You can download or delete everything from Settings.</p>
       )}
     </AuthShell>
   );

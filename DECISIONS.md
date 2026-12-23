@@ -570,3 +570,13 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 - **We never suggest prices we don't have.** Most places only have a price level guessed from their type, so a range moves suggestions up or down and hides nothing. Lists that do name a price (big trips, side hustle startup costs) filter on it. A night out's budget is shown to friends as what the host said, with a reminder to check prices.
 - **What doesn't say, we say.** Events without a start time and hustles without a startup cost are named or offered beside the results instead of quietly vanishing.
 - The map and restaurants still have no price filter, for the reason in 37.
+
+## 53. What the site says has to match (Dec 23, 2026, Brenden's request for a full audit)
+
+- **A listing's price, text and first steps come from one place.** `lib/price.ts` (parks and libraries are free, conservation areas aren't), `lib/festivalCosts.ts` (each festival's cost, only after reading it on a listing). What we can't confirm says "Check the price". "Free" is never a guess.
+- **Our own events are read from the code, not the database,** so a corrected price, time or description shows without re-seeding (`corrected()` in `lib/cityEvents.ts`).
+- **One place, one card.** A place that came in from two sources shows once (`lib/samePlace.ts`). The hidden page still opens, so saved links keep working.
+- **Research notes never show to members.** "Details not fully confirmed" is written as what to check before going.
+- **Both cities are named** wherever the app describes itself. Friday picks follow the city most of someone's latest saves and events are in (`homeCity`): they were London for everyone.
+- **"Private" says until when.** Boards can be shared now, so the front page, profile settings and privacy policy say "unless you share it". The policy also names board photo albums, Apple Music and YouTube. That counts as a real change, so members are asked to agree again.
+- **"Download my data" includes everything a member made:** events, event notes and answers, creator guides, saved guides and offer codes were missing.

@@ -10,7 +10,7 @@ import { db, newId, now } from "./db";
 import { AppError, missingTable, notSwitchedOn } from "./errors";
 import { appUrl, sendEmail } from "./email";
 import { getFeed } from "./services";
-import { eventCitySql, type CityId } from "./cities";
+import { CITIES, cityOfId, eventCitySql, type CityId } from "./cities";
 import { afterResponse, sendPush, type PushTopic } from "./push";
 
 export const TZ = "America/Toronto"; // London, Ontario
@@ -205,6 +205,24 @@ export async function weekendEvents(saturday: string, limit = 6, city: CityId = 
   }
 }
 
+/**
+ * The city someone lives their life in, for messages sent when they aren't here (the city they browse is
+ * only a cookie): whichever most of their latest saves, taps and events are in. London if they have none.
+ */
+export async function homeCity(userId: string): Promise<CityId> {
+  const rows = await (await db()).query(
+    `select id, event from (
+       select activity_id as id, false as event, created_at from board_items where user_id = $1 and activity_id is not null
+       union all select activity_id, false, created_at from feedback where user_id = $1
+       union all select event_id, true, created_at from city_event_rsvps where user_id = $1
+     ) x order by created_at desc limit 60`,
+    [userId],
+  ).catch(() => []);
+  let toronto = 0;
+  for (const r of rows) toronto += r.id.startsWith("tor_") ? 1 : r.event || cityOfId(r.id) === "london" ? -1 : 0;
+  return toronto > 0 ? "toronto" : "london";
+}
+
 const listWords = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
 
 /**
@@ -250,14 +268,15 @@ export async function remindersFor(userId: string, today = localDate(), push = f
     const exists = await d.query("select 1 from notifications where user_id = $1 and dedupe_key = $2", [userId, key]);
     const [p] = await d.query("select onboarded from preferences where user_id = $1", [userId]);
     if (!exists.length && p?.onboarded) {
-      const picks = (await getFeed(userId)).slice(0, 3).map((r) => r.activity.title);
-      const events = await weekendEvents(saturday, 2);
+      const city = await homeCity(userId);
+      const picks = (await getFeed(userId, city)).slice(0, 3).map((r) => r.activity.title);
+      const events = await weekendEvents(saturday, 2, city);
       const social = await weekendSocial(userId, today);
       if (picks.length || social.lines.length) {
         const body = [
           ...social.lines,
           picks.length ? `Three ideas for this weekend: ${listWords(picks)}.` : "",
-          events.length ? `Also on in London: ${listWords(events.map((e) => e.title))}.` : "",
+          events.length ? `Also on in ${CITIES[city].name}: ${listWords(events.map((e) => e.title))}.` : "",
           "No pressure, just ideas.",
         ].filter(Boolean).join(" ");
         if (await notify(userId, { kind: "weekly_picks", title: "Your weekend", body, url: social.friendsOut ? "/going?when=weekend" : "/weekend", dedupe: key, push })) sent++;

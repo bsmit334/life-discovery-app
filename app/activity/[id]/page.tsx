@@ -55,6 +55,7 @@ import { webSearchUrl } from "@/lib/placeInfo";
 
 import { GENERIC_TAGS } from "@/lib/tags";
 import { demoExtras, ideaExtras } from "@/lib/ideas";
+import { freeNote } from "@/lib/price";
 import { localizeActivity, localizeGuide, localLinks } from "@/lib/localize";
 import { tripMeta } from "@/lib/trips";
 import { photosFirst } from "@/lib/recommend";
@@ -187,7 +188,7 @@ export default async function Page({ params, searchParams }: Props) {
           <div className="closeup-body">
             <span className="muted small">
               {CATEGORY_LABELS[a.category]}
-              {a.isDemo ? " · Idea" : a.permission === "listing" ? ` · Real place in ${CITIES[city].name}` : g ? ` · ${{ recipe: "Recipe", bigtrip: "Trip guide", skill: "Skill path", cert: "Certification", business: "Side business", workout: "Workout", team: "Local team", class: "Class guide", style: "Style guide", hobby: "Passion guide", hood: "Neighbourhood guide" }[g.kind]}` : ""}
+              {a.isDemo ? " · Idea" : trip ? ` · Trip from ${CITIES[city].name}` : a.tags.includes("festival") ? ` · Yearly event in ${CITIES[city].name}` : a.permission === "listing" ? ` · Real place in ${CITIES[city].name}` : g ? ` · ${{ recipe: "Recipe", bigtrip: "Trip guide", skill: "Skill path", cert: "Certification", business: "Side business", workout: "Workout", team: "Local team", class: "Class guide", style: "Style guide", hobby: "Passion guide", hood: "Neighbourhood guide" }[g.kind]}` : ""}
               {a.status !== "published" ? ` · ${a.status}` : ""}
             </span>
             <h1 className="closeup-title">{a.title}</h1>
@@ -272,6 +273,7 @@ export default async function Page({ params, searchParams }: Props) {
             ) : (
               <div className="facts">
                 <span className="fact">{a.costText}</span>
+                {freeNote(a) && <span className="fact">{freeNote(a)}</span>}
                 <span className="fact">{a.timeText}</span>
                 {trip && <span className="fact">{trip.driveMins < 60 ? `${trip.driveMins} min` : `${Math.floor(trip.driveMins / 60)} h ${trip.driveMins % 60 || ""}`.trim()} from {CITIES[city].name}</span>}
                 {!isEatery && <span className="fact">{ENERGY[a.energy]}</span>}
@@ -291,7 +293,7 @@ export default async function Page({ params, searchParams }: Props) {
                   {a.lat != null && <OutLink activityId={a.id} className="btn sm" href={`https://www.google.com/maps/dir/?api=1&destination=${a.lat},${a.lng}`}>Directions ↗︎</OutLink>}
                   {a.lat != null && <Link className="btn sm" href={`/map?place=${a.id}`}>See on map</Link>}
                 </div>
-                <p className="muted small" style={{ margin: 0 }}>{a.website ? "Check the website for current hours and prices." : "We don't have their website yet, so check hours before you go."}</p>
+                <p className="muted small" style={{ margin: 0 }}>{a.tags.includes("festival") ? `Check this year's dates${a.website ? " and prices on the website" : ""} before you go.` : a.website ? "Check the website for current hours and prices." : "We don't have their website yet, so check hours before you go."}</p>
               </div>
             )}
             {(a.category === "travel" || trip || g?.kind === "bigtrip") && (

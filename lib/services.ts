@@ -11,6 +11,9 @@ import { refinePlace } from "./placeInfo";
 import { refineListing } from "./listingText";
 import { refineIdea } from "./ideas";
 import { refineGuide } from "./guides";
+import { localizeActivity } from "./localize";
+import { oncePerPlace } from "./samePlace";
+import { refineCost } from "./price";
 import { feedHistory, track, trackFromClient, viewedBefore, type EventType } from "./analytics";
 import {
   insertActivity, insertBoard, insertBusiness, insertUser, savePrefsRow, toActivity, toBoard, toBusiness, toFeedback,
@@ -139,7 +142,7 @@ export async function resetLearning(userId: string) {
 // ---------- feed & feedback ----------
 
 /** A listing as pages show it: the row plus every read-time fix. */
-const present = (r: Record<string, unknown>, photos: Map<string, string>) => withSitePhoto(refineGuide(refineIdea(refineListing(refinePlace(toActivity(r))))), photos);
+const present = (r: Record<string, unknown>, photos: Map<string, string>) => withSitePhoto(refineCost(refineGuide(refineIdea(refineListing(refinePlace(toActivity(r)))))), photos);
 
 const LISTINGS_FRESH_MS = 2 * 60_000;
 const LISTINGS_MAX_MS = 15 * 60_000;
@@ -178,7 +181,8 @@ function loadOnce(city: CityId, v: number): Promise<Activity[]> {
 async function loadPublished(city: CityId, v: number): Promise<Activity[]> {
   const [rows, photos] = await Promise.all([(await db()).query(`select * from activities where status = 'published' and ${citySql(city)}`), sitePhotoMap()]);
   // Chains and fast-food brands stay out of discovery (feed, Guide, search, related places).
-  const list = rows.map((r) => present(r, photos)).filter((a) => !(a.placeKind === "eatery" && isMainstreamEatery(a)));
+  // Shared guides read for the city being browsed, here as on their own pages, and a place two sources both list shows once.
+  const list = oncePerPlace(rows.map((r) => localizeActivity(present(r, photos), city)).filter((a) => !(a.placeKind === "eatery" && isMainstreamEatery(a))));
   keptListings.set(city, { at: Date.now(), v, list });
   return list;
 }
@@ -294,7 +298,7 @@ export async function getPublishedActivities(ids: string[]): Promise<Map<string,
   const rows = await (await db()).query("select * from activities where id = any($1::text[]) and status = 'published'", [want]);
   const photos = await sitePhotoMap();
   return new Map(rows.map((r) => {
-    const a = withSitePhoto(refineGuide(refineIdea(refineListing(refinePlace(toActivity(r))))), photos);
+    const a = present(r, photos);
     return [a.id, a] as const;
   }));
 }
@@ -309,7 +313,7 @@ export async function searchActivities(q: string, limit = 12): Promise<Activity[
     [`%${term.replace(/[%_\\]/g, "")}%`, `${term.replace(/[%_\\]/g, "")}%`, limit],
   );
   const photos = await sitePhotoMap();
-  return rows.map((r) => withSitePhoto(refineGuide(refineIdea(refineListing(refinePlace(toActivity(r))))), photos));
+  return rows.map((r) => present(r, photos));
 }
 
 /** Published listings by id, with the same read-time fixes as their own pages. */
@@ -620,6 +624,12 @@ export async function exportMyData(userId: string) {
     social: await (await import("./interact")).exportInteractions(userId),
     ratings: (await q("activity_ratings")).map((r) => ({ activityId: r.activity_id, stars: r.stars, text: r.text, at: r.updated_at })),
     added: (await d.query("select id, title, status, created_at from activities where submitted_by = $1 and business_id is null", [userId])),
+    events: await d.query("select id, title, starts_on, status, created_at from city_events where submitted_by = $1 and source = 'member'", [userId]),
+    eventAnswers: (await q("city_event_rsvps")).map((r) => ({ eventId: r.event_id, answer: r.state, at: r.created_at })),
+    eventNotes: (await q("city_event_notes")).map((r) => ({ eventId: r.event_id, kind: r.kind, text: r.text, url: r.url, at: r.created_at })),
+    guides: await d.query("select id, title, intro, kind, stops, status, created_at from creator_guides where user_id = $1", [userId]).catch(() => []),
+    savedGuides: await q("guide_saves").then((rows) => rows.map((r) => r.guide_id)).catch(() => []),
+    offers: await d.query("select deal_id, code, created_at, redeemed_at from offer_claims where user_id = $1", [userId]).catch(() => []),
     activityLog: await q("events").then((rows) => rows.map((r) => ({ type: r.type, activityId: r.activity_id, slot: r.slot, at: r.created_at }))).catch(() => []),
   };
 }

@@ -19,7 +19,7 @@ const SPLASH: [w: number, h: number, ratio: number][] = [
 
 export const metadata: Metadata = {
   title: "Lively · Discover what makes you excited to live",
-  description: "Find hobbies, places, events and goals worth trying in London, Ontario.",
+  description: "Find hobbies, places, events and goals worth trying in London and Toronto, Ontario.",
   applicationName: "Lively",
   appleWebApp: {
     capable: true,
