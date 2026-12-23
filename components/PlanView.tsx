@@ -31,7 +31,7 @@ export default function PlanView({ initial, me, code, activity, invite, home = n
   const [editing, setEditing] = useState(false);
   const [sending, setSending] = useState(false);
   const [toast, setToast] = useState("");
-  const [draft, setDraft] = useState({ planDate: p.planDate ?? "", timeText: p.timeText, note: p.note });
+  const [draft, setDraft] = useState({ title: p.title, planDate: p.planDate ?? "", timeText: p.timeText, note: p.note });
   const isOwner = p.members.some((m) => m.isOwner && m.username === me);
   const night = p.night.stops.length > 0;
   const going = p.members.filter((m) => m.status === "in").length + guests.filter((g) => g.status === "in").length;
@@ -159,6 +159,7 @@ export default function PlanView({ initial, me, code, activity, invite, home = n
           {editing ? (
             <>
               <h2>Change the plan</h2>
+              <div><label htmlFor="ep">Name</label><input id="ep" value={draft.title} maxLength={120} onChange={(e) => setDraft({ ...draft, title: e.target.value })} /></div>
               <div className="row" style={{ flexWrap: "nowrap" }}>
                 <div style={{ flex: 1 }}><label htmlFor="ed">Day</label><input id="ed" type="date" value={draft.planDate} onChange={(e) => setDraft({ ...draft, planDate: e.target.value })} /></div>
                 <div style={{ flex: 1 }}><label htmlFor="et">Time</label><input id="et" value={draft.timeText} onChange={(e) => setDraft({ ...draft, timeText: e.target.value })} /></div>
@@ -172,7 +173,7 @@ export default function PlanView({ initial, me, code, activity, invite, home = n
             </>
           ) : (
             <div className="row">
-              <button className="btn" onClick={() => setEditing(true)}>Change day or details</button>
+              <button className="btn" onClick={() => { setDraft({ title: p.title, planDate: p.planDate ?? "", timeText: p.timeText, note: p.note }); setEditing(true); }}>Change name, day or details</button>
               <button className="btn" onClick={() => run(async () => { if (!window.confirm("Delete this plan for everyone?")) return; await call(`/api/plans/${p.id}`, undefined, "DELETE"); router.push("/friends"); })}>Delete plan</button>
             </div>
           )}

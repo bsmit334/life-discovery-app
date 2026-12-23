@@ -4,6 +4,7 @@ import { clearExpiredLimits } from "@/lib/rateLimit";
 import { clearOldStrikes } from "@/lib/moderationServer";
 import { clearOldGuests } from "@/lib/planGuests";
 import { clearOldHomes } from "@/lib/planHome";
+import { clearOldSpots } from "@/lib/planSpots";
 import { fillEventImages } from "@/lib/eventImages";
 
 export const maxDuration = 60;
@@ -22,5 +23,6 @@ export async function GET(req: Request) {
   await clearOldStrikes();
   await clearOldGuests();
   await clearOldHomes();
+  await clearOldSpots();
   return NextResponse.json({ results, images });
 }

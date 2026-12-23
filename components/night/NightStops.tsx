@@ -4,13 +4,16 @@ import Link from "next/link";
 import type { GroupPlan } from "@/lib/friends";
 import { call } from "@/lib/client";
 import { km } from "@/lib/geo";
-import { clock, hasIdeas, hop, leads, nightCalendar, STOP_KINDS, STOP_LABELS, TIMES, type NightStop, type StopKind, type StopOption } from "@/lib/nightKinds";
+import { hasIdeas, hop, leads, MAX_STOPS, nightCalendar, STOP_KINDS, STOP_LABELS, type NightStop, type StopKind, type StopOption } from "@/lib/nightKinds";
+import { looksLikeHome } from "@/lib/ownPlace";
 import type { Profile } from "@/lib/types";
 import Avatar from "../Avatar";
 import Icon from "../Icon";
 import Img from "../Img";
+import OwnSpotSheet from "./OwnSpotSheet";
 import RouteMap from "./RouteMap";
 import SpotSheet from "./SpotSheet";
+import StopSheet from "./StopSheet";
 
 const day = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
 const Voters = ({ people, votes }: { people: Profile[]; votes: number }) => votes > 0 ? (
@@ -21,27 +24,59 @@ const Voters = ({ people, votes }: { people: Profile[]; votes: number }) => vote
 ) : null;
 const between = (a?: StopOption, b?: StopOption) => (a?.lat != null && b?.lat != null ? hop(km({ lat: a.lat, lng: a.lng! }, { lat: b.lat, lng: b.lng! })) : "");
 
+/** The address of a spot somebody typed in, and for whoever added a home, who can see it. */
+function Address({ o, busy, run, onEdit }: { o: StopOption; busy: boolean; run: (data: Record<string, unknown>) => void; onEdit?: () => void }) {
+  const [who, setWho] = useState(false);
+  if (o.kind !== "custom" || (!o.own && !onEdit)) return null;
+  const hidden = o.own?.others.filter((x) => !x.shown).length ?? 0;
+  return (
+    <div className="spot-own small">
+      {o.own && !o.own.address && <p className="muted"><Icon name="lock" size={14} /> {o.addedBy ? `${o.addedBy} can share the address with you here.` : "The address is private."}</p>}
+      {o.address && <p>{o.own?.home && <Icon name="lock" size={14} />} {o.address}</p>}
+      {o.own?.detail && <p className="muted">{o.own.detail}</p>}
+      <div className="night-meta">
+        {o.own?.address && <a className="linkish" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(o.own.address)}`} target="_blank" rel="noreferrer">Directions</a>}
+        {onEdit && <button type="button" className="linkish" disabled={busy} onClick={onEdit}>{o.own ? "Edit" : "Add an address"}</button>}
+        {o.own && o.own.others.length > 0 && <button type="button" className="linkish" aria-expanded={who} onClick={() => setWho(!who)}>{hidden ? `${hidden} can't see the address` : "Who sees it"}</button>}
+      </div>
+      {who && o.own && (
+        <div className="home-others">
+          {hidden > 1 && <button type="button" className="btn sm" disabled={busy} onClick={() => run({ action: "show_spot", optionId: o.id, who: "everyone" })}>Show all {hidden} of them</button>}
+          {o.own.others.map((x) => (
+            <div key={x.username} className="row">
+              <span className="ellipsis"><b>{x.name}</b> <span className="muted">@{x.username}</span></span>
+              <button type="button" className={`btn sm ${x.shown ? "" : "primary"}`} disabled={busy} onClick={() => run({ action: "show_spot", optionId: o.id, who: x.username, on: !x.shown })}>{x.shown ? "Hide address" : "Show address"}</button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** The stops of a night out: vote on spots, then the settled night with a map. */
 export default function NightStops({ p, setP, isOwner }: { p: GroupPlan; setP: (p: GroupPlan) => void; isOwner: boolean }) {
   const [adding, setAdding] = useState<NightStop | null>(null);
+  const [changing, setChanging] = useState<NightStop | null>(null);
+  const [spot, setSpot] = useState<StopOption | null>(null);
   const [newStop, setNewStop] = useState(false);
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
-  const { stops, nights, settled } = p.night;
+  const { stops, nights, settled, custom } = p.night;
   const member = !!p.myStatus;
   const canVote = member && p.myStatus !== "out" && !settled;
   const live = member && !settled && stops.length > 0;
 
   // Votes from friends show up while everyone is looking at the page together.
   useEffect(() => {
-    if (!live || busy || adding) return;
+    if (!live || busy || adding || changing || spot) return;
     const t = setInterval(async () => {
       if (document.visibilityState !== "visible") return;
       const r = await fetch(`/api/plans/${p.id}`).catch(() => null);
       if (r?.ok) setP(await r.json());
     }, 12000);
     return () => clearInterval(t);
-  }, [live, busy, adding, p.id, setP]);
+  }, [live, busy, adding, changing, spot, p.id, setP]);
 
   const send = async (data: Record<string, unknown>) => setP(await call<GroupPlan>(`/api/plans/${p.id}/night`, data));
   async function run(key: string, data: Record<string, unknown>) {
@@ -58,7 +93,7 @@ export default function NightStops({ p, setP, isOwner }: { p: GroupPlan; setP: (
     }
   }
 
-  const addStop = isOwner && !settled && stops.length < 6 && (newStop ? (
+  const addStop = isOwner && !settled && stops.length < MAX_STOPS && (newStop ? (
     <div className="night-kinds">
       {STOP_KINDS.map((k: StopKind) => <button type="button" key={k} className="pill" disabled={!!busy} onClick={async () => { if (await run("stop", { action: "add_stop", kind: k })) setNewStop(false); }}>{STOP_LABELS[k]}</button>)}
       <button type="button" className="linkish small" onClick={() => setNewStop(false)}>Cancel</button>
@@ -79,6 +114,14 @@ export default function NightStops({ p, setP, isOwner }: { p: GroupPlan; setP: (
     );
   }
 
+  const canEditSpot = (o: StopOption) => (custom && member && p.myStatus !== "out" && o.kind === "custom" && o.addedBy === "you" ? () => setSpot(o) : undefined);
+  const sheets = (
+    <>
+      {adding && <SpotSheet planId={p.id} stop={adding} custom={custom} onClose={() => setAdding(null)} onAdd={(a) => send({ action: "add_spot", stopId: adding.id, ...a })} />}
+      {changing && <StopSheet stop={changing} custom={custom} settled={settled} first={stops[0].id === changing.id} last={stops.at(-1)!.id === changing.id} send={send} onClose={() => setChanging(null)} />}
+      {spot && <OwnSpotSheet title="Change this spot" cta="Save" addressOn initial={{ title: spot.title, address: spot.own?.address ?? "", unit: spot.own?.unit ?? "", detail: spot.own?.detail ?? "", home: spot.own?.home ?? looksLikeHome(spot.title) }} onClose={() => setSpot(null)} onSave={async (s) => { await send({ action: "edit_spot", optionId: spot.id, ...s }); setSpot(null); }} />}
+    </>
+  );
   const route = leads(p.night);
   const pins = route.flatMap((x, i) => (x.option?.lat != null ? [{ n: i + 1, title: x.option.title, lat: x.option.lat, lng: x.option.lng! }] : []));
 
@@ -92,13 +135,18 @@ export default function NightStops({ p, setP, isOwner }: { p: GroupPlan; setP: (
             const body = (
               <>
                 <span className="night-photo">{o!.media ? <Img media={o!.media} /> : <span className="night-blank"><Icon name="pin" size={20} /></span>}</span>
-                <span><span className="plan-date">{stop.timeText || stop.label}</span><b className="ellipsis">{o!.title}</b><span className="muted small ellipsis">{o!.address ?? o!.sub}</span></span>
+                <span><span className="plan-date">{[stop.timeText, stop.timeText && stop.label === STOP_LABELS[stop.kind] ? "" : stop.label].filter(Boolean).join(" · ")}</span><b className="ellipsis">{o!.title}</b>{o!.kind !== "custom" && <span className="muted small ellipsis">{o!.address ?? o!.sub}</span>}</span>
               </>
             );
             return (
               <li key={stop.id}>
                 {walk && <span className="night-walk muted small">{walk}</span>}
                 {o!.href ? <Link href={o!.href} className="night-row">{body}</Link> : <span className="night-row">{body}</span>}
+                <div className="route-more">
+                  <Address o={o!} busy={!!busy} run={(d) => run(o!.id, d)} onEdit={canEditSpot(o!)} />
+                  {stop.note && <p className="small">{stop.note}</p>}
+                  {isOwner && custom && <button type="button" className="linkish small" onClick={() => setChanging(stop)}>{stop.note ? "Change the note" : "Add a note"}</button>}
+                </div>
               </li>
             );
           })}
@@ -112,6 +160,7 @@ export default function NightStops({ p, setP, isOwner }: { p: GroupPlan; setP: (
             {isOwner && <button type="button" className="btn" disabled={!!busy} onClick={() => run("reopen", { action: "reopen" })}>Change the spots</button>}
           </div>
         )}
+        {sheets}
       </div>
     );
   }
@@ -141,15 +190,10 @@ export default function NightStops({ p, setP, isOwner }: { p: GroupPlan; setP: (
               <div className="night-head">
                 <span className="night-num">{i + 1}</span>
                 <h3>{s.label}</h3>
-                {isOwner ? (
-                  <select aria-label={`Time for ${s.label}`} value={s.timeText} disabled={!!busy} onChange={(e) => run(s.id, { action: "time", stopId: s.id, timeText: e.target.value })}>
-                    <option value="">Any time</option>
-                    {s.timeText && !TIMES.some((t) => clock(t) === s.timeText) && <option value={s.timeText}>{s.timeText}</option>}
-                    {TIMES.map((t) => <option key={t} value={clock(t)}>{clock(t)}</option>)}
-                  </select>
-                ) : <span className="muted small">{s.timeText}</span>}
-                {isOwner && <button type="button" className="icon-btn" aria-label={`Remove ${s.label}`} disabled={!!busy} onClick={() => window.confirm(`Take ${s.label.toLowerCase()} off the plan?`) && run(s.id, { action: "remove_stop", stopId: s.id })}><Icon name="x" size={16} /></button>}
+                {s.timeText && <span className="small">{s.timeText}</span>}
+                {isOwner && <button type="button" className="btn sm" aria-label={`Change ${s.label}`} disabled={!!busy} onClick={() => setChanging(s)}>Edit</button>}
               </div>
+              {s.note && <p className="small">{s.note}</p>}
               {walk && <p className="muted small night-from">{walk} from the stop before</p>}
               {s.options.length === 0 && <p className="muted small">No spots yet. Add the first one.</p>}
               {s.options.map((o) => {
@@ -168,6 +212,7 @@ export default function NightStops({ p, setP, isOwner }: { p: GroupPlan; setP: (
                       </span>
                     </span>
                     {canVote && <button type="button" className={`night-vote ${o.mine ? "on" : ""}`} aria-pressed={o.mine} aria-label={`${o.mine ? "Take back your vote for" : "Vote for"} ${o.title}`} disabled={!!busy} onClick={() => run(o.id, { action: "vote", optionId: o.id, on: !o.mine })}><Icon name={o.mine ? "check" : "plus"} size={18} /></button>}
+                    <Address o={o} busy={!!busy} run={(d) => run(o.id, d)} onEdit={canEditSpot(o)} />
                   </div>
                 );
               })}
@@ -191,7 +236,7 @@ export default function NightStops({ p, setP, isOwner }: { p: GroupPlan; setP: (
           </div>
         )}
       </div>
-      {adding && <SpotSheet planId={p.id} stop={adding} onClose={() => setAdding(null)} onAdd={(a) => send({ action: "add_spot", stopId: adding.id, ...a })} />}
+      {sheets}
     </>
   );
 }
