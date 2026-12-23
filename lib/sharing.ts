@@ -12,6 +12,7 @@ import { cityToday, mutualSql, notBlockedSql, nightLabel } from "./going";
 import { listed } from "./listed";
 import { toProfile } from "./repo";
 import { POST_VIEW_SQL, toView } from "./social";
+import type { SharedCover } from "./boards";
 import type { Activity, BoardState, PostView, Profile } from "./types";
 
 export const BOARD_VISIBILITIES = ["private", "friends", "public"] as const;
@@ -72,7 +73,7 @@ export const stillOnSql = (b: string) =>
   `not exists (select 1 from board_styles bs, jsonb_array_elements_text(coalesce(bs.style->'off', '[]'::jsonb)) o
      where bs.user_id = ${b}.user_id and (o = ${b}.id or right(o, length(${b}.id) + 1) = '.' || ${b}.id))`;
 
-export interface SharedTile { id: string; title: string; state: BoardState; activity?: Activity }
+export interface SharedTile { id: string; title: string; state: BoardState; activity?: Activity; cover?: SharedCover }
 
 /** May this viewer see this person's Life Board at all? */
 export async function mayView(viewerId: string, ownerId: string): Promise<boolean> {
@@ -90,14 +91,15 @@ export async function boardForViewer(ownerId: string, viewerId: string): Promise
   try {
     if (!(await mayView(viewerId, ownerId))) return null;
     const { style } = await getBoardStyle(ownerId), hidden = hiddenSections(style);
+    const { COVER_SQL, coverFrom, coverJoin } = await import("./boards");
     const rows = await (await db()).query(
-      `select a.*, b.id as b_id, b.title as b_title, b.theme as b_theme, b.state as b_state
-         from board_items b left join activities a on a.id = b.activity_id and a.status = 'published'
+      `select a.*, b.id as b_id, b.title as b_title, b.theme as b_theme, b.state as b_state${COVER_SQL}
+         from board_items b left join activities a on a.id = b.activity_id and a.status = 'published'${coverJoin("$2")}
         where b.user_id = $1 and ${stillOnSql("b")} order by b.updated_at desc limit 120`,
-      [ownerId],
+      [ownerId, viewerId],
     );
     const show = await listed();
-    return rows.filter((r) => !inHidden(style, r.b_theme, hidden)).map((r) => ({ id: r.b_id, title: r.b_title, state: r.b_state, activity: r.id ? show(r) : undefined }));
+    return rows.filter((r) => !inHidden(style, r.b_theme, hidden)).map((r) => ({ id: r.b_id, title: r.b_title, state: r.b_state, activity: r.id ? show(r) : undefined, cover: coverFrom(r) }));
   } catch (e) {
     if (columnMissing(e)) return null;
     throw e;
