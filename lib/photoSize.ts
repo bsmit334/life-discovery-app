@@ -16,3 +16,6 @@ export function smallPhoto(url: string, width = 500): string {
     return url;
   }
 }
+
+/** A CSS background with the first photo on top and the next one behind it, in case the first doesn't load. */
+export const photoLayers = (...photos: (string | undefined)[]) => photos.filter(Boolean).map((p) => `url("${smallPhoto(p!)}")`).join(", ") || undefined;

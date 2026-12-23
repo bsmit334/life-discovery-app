@@ -6,16 +6,18 @@ import { lookup } from "node:dns/promises";
 import { db, type Tx } from "./db";
 import { AppError } from "./errors";
 import { flagOn } from "./flags";
-import type { Activity, Media } from "./types";
+import type { Activity } from "./types";
 import { fetchWikiPhotos, WIKI_TITLES } from "./wikiphotos";
 import { WRONG_STOCK_PHOTO } from "./stockFixes";
-import { isMapListing } from "./placeInfo";
 import { eateryPhoto } from "./eateryPhotos";
 import { hasListingPhoto, withListingPhoto } from "./listingPhotos";
 import { LOST_WEBSITES, NO_WEBSITE_PHOTO, notAPhoto } from "./photoFilter";
 
 const STALE_DAYS = 30;
-const FETCH_TIMEOUT_MS = 8000; // the page, then the start of its picture
+const FETCH_TIMEOUT_MS = 10_000; // the page, then the start of its pictures
+/** Sites where we found nothing before this moment are looked at again: until then we only read their sharing picture. */
+const BETTER_FINDER = "2026-12-25T00:00:00Z";
+const DUE = `(s.activity_id is null or s.fetched_at < now() - interval '${STALE_DAYS} days' or (s.status = 'none' and s.fetched_at < '${BETTER_FINDER}'))`
 const MAX_HTML_BYTES = 400_000;
 
 export interface SitePhoto { activityId: string; image: string; hidden: boolean }
@@ -47,19 +49,11 @@ export function safeUrl(raw: string): URL | null {
   }
 }
 
-/** Pull og:image (or twitter:image) out of a page's <head>. */
-export function extractPreviewImage(html: string, pageUrl: string): string | null {
-  const metas = html.match(/<meta\b[^>]*>/gi) ?? [];
-  const found: Record<string, string> = {};
-  for (const m of metas) {
-    const key = /\b(?:property|name)\s*=\s*["']([^"']+)["']/i.exec(m)?.[1]?.toLowerCase();
-    const content = /\bcontent\s*=\s*["']([^"']+)["']/i.exec(m)?.[1];
-    if (key && content && !found[key]) found[key] = content.trim();
-  }
-  const raw = found["og:image:secure_url"] || found["og:image"] || found["og:image:url"] || found["twitter:image"] || found["twitter:image:src"];
+/** A picture's full https address, or null when it's plainly a logo, an icon or not a web picture. */
+function pictureUrl(raw: string | undefined, pageUrl: string): string | null {
   if (!raw) return null;
   try {
-    const abs = new URL(raw.replace(/&amp;/g, "&"), pageUrl);
+    const abs = new URL(raw.trim().replace(/&amp;/g, "&").replace(/&#0?38;/g, "&"), pageUrl);
     if (abs.protocol === "http:") abs.protocol = "https:"; // the app is served over https
     if (abs.protocol !== "https:") return null;
     if (notAPhoto(abs.toString()) || /icon/i.test(abs.pathname.split("/").pop() ?? "")) return null; // logos look bad as a cover photo
@@ -67,6 +61,73 @@ export function extractPreviewImage(html: string, pageUrl: string): string | nul
   } catch {
     return null;
   }
+}
+const attr = (tag: string, name: string) => new RegExp(`(?:^|\\s)${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, "i").exec(tag)?.slice(1).find((x) => x !== undefined);
+
+/** Pull og:image (or twitter:image) out of a page's <head>. */
+export function extractPreviewImage(html: string, pageUrl: string): string | null {
+  const metas = html.match(/<meta\b[^>]*>/gi) ?? [];
+  const found: Record<string, string> = {};
+  for (const m of metas) {
+    const key = (attr(m, "property") ?? attr(m, "name"))?.toLowerCase();
+    const content = attr(m, "content");
+    if (key && content && !found[key]) found[key] = content.trim();
+  }
+  return pictureUrl(found["og:image:secure_url"] || found["og:image"] || found["og:image:url"] || found["twitter:image"] || found["twitter:image:src"], pageUrl);
+}
+
+/** Widgets and shop badges that sit on many websites and show someone else's picture. */
+const OTHER_PEOPLES = /tripadvisor|doordash|ubereats|skipthedishes|opentable|yelp|google|gstatic|facebook|fbcdn|instagram|gravatar|paypal|visa|mastercard|youtube|ytimg|vimeo|unsplash|shutterstock|istock|pexels|pixabay|adobe-?stock|gettyimages/i;
+const NOT_THE_PLACE = /banner|button|(^|[^a-z])(btn|bg|pattern|texture|sprite|avatar|headshot|award|partner|sponsor|coupon|flyer|poster|menu|map|arrow|spacer|blank|loading|loader|gift-?card|app-?store|staff|team)([^a-z]|$)/i;
+const THE_PLACE = /outside|exterior|store-?front|building|facade|inside|interior|dining|patio|front|location|studio|shop|room|bar/i;
+
+/**
+ * Photos on a business's own page, best first, for the many small sites that never set a sharing picture:
+ * what the page tells search engines is its picture, then the photos on the page itself.
+ */
+export function pagePhotos(html: string, pageUrl: string): string[] {
+  const said: string[] = [];
+  for (const m of html.matchAll(/<script[^>]+application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) {
+    try {
+      const data = JSON.parse(m[1]);
+      const things = [data].flat().flatMap((d) => (d && Array.isArray(d["@graph"]) ? d["@graph"] : [d]));
+      for (const t of things) if (t && !/^(WebSite|WebPage|Person|Product|Article|ImageObject)$/.test(String(t["@type"]))) for (const p of [t.image].flat()) said.push(typeof p === "string" ? p : p?.url);
+    } catch { /* many sites have broken data here */ }
+  }
+  for (const m of html.match(/<link\b[^>]*>/gi) ?? []) if (/image_src/i.test(attr(m, "rel") ?? "")) said.push(attr(m, "href") ?? "");
+  const seen: { src: string; score: number }[] = [];
+  const add = (src: string | undefined, words = "", at = 0) => {
+    if (!src || !/\.(jpe?g|webp)(?![a-z])/i.test(src)) return; // photos are JPEG or WebP; PNGs on small sites are drawings and logos
+    if (OTHER_PEOPLES.test(src) || NOT_THE_PLACE.test(`${src.split("/").pop()} ${words}`)) return;
+    const small = /[-_](\d{2,4})x(\d{2,4})\.(jpe?g|webp)/i.exec(src);
+    if (small && Number(small[1]) < 500) return;
+    seen.push({ src, score: (THE_PLACE.test(`${src.split("/").pop()} ${words}`) ? 100 : 0) - at });
+  };
+  let at = 0;
+  for (const m of html.match(/<img\b[^>]*>/gi) ?? []) {
+    at++;
+    const w = Number(attr(m, "width"));
+    if (w && w < 300) continue;
+    const biggest = (attr(m, "srcset") ?? attr(m, "data-srcset"))?.split(/,\s+/).map((x) => x.trim().split(/\s+/)).filter((x) => parseInt(x[1]) <= 1600).sort((a, b) => parseInt(b[1]) - parseInt(a[1]))[0]?.[0];
+    add(biggest ?? attr(m, "data-src") ?? attr(m, "data-lazy-src") ?? attr(m, "src"), attr(m, "alt"), at);
+  }
+  for (const m of html.matchAll(/background(?:-image)?\s*:[^;"'}]*url\((?:&quot;|["'])?([^)"']+?)(?:&quot;|["'])?\)/gi)) add(m[1], "", ++at);
+  const all = [...said, ...seen.sort((a, b) => b.score - a.score).map((x) => x.src)];
+  return [...new Set(all.map((x) => pictureUrl(x, pageUrl)).filter((x): x is string => !!x))];
+}
+
+/** Words that say what a business is, not which one it is. */
+const COMMON = new Set("the and restaurant cafe coffee bar grill pizza kitchen house shop store bakery sushi thai indian chinese food foods family gym fitness studio club centre center toronto london ontario canada".split(" "));
+const plain = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/&#0?39;|&rsquo;|&#8217;|['’]/g, "");
+/** Is this still the business's own site? Old web addresses get taken over by gambling pages and domain sellers. */
+export function isTheirSite(html: string, name: string): boolean {
+  const title = plain(/<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1] ?? "");
+  if (/casino|betting|togel|gacor|jackpot|judi|domain (is )?for sale|buy this domain|parked|coming soon|account suspended|under construction/.test(title)) return false;
+  const text = plain(html.replace(/https?:\/\/[^\s"'<>]+/g, " "));
+  const words = plain(name).split(/[^a-z0-9]+/).filter((w) => w.length > 2);
+  const own = words.filter((w) => !COMMON.has(w));
+  const need = own.length ? own : words;
+  return !need.length || need.some((w) => text.includes(w));
 }
 
 /** Addresses inside a private network or on this machine, which a public web address should never point to. */
@@ -92,29 +153,42 @@ export async function fetchPublic(start: URL, init: RequestInit, hops = 4): Prom
   return null;
 }
 
-export async function fetchPreviewImage(website: string): Promise<string | null> {
+const UA = "Mozilla/5.0 (compatible; LivelyLinkPreview/1.0)";
+
+/** Read the start of a response, up to a limit. */
+async function readStart(res: Response, max: number): Promise<Buffer> {
+  const reader = res.body!.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  while (size < max) {
+    const { done, value } = await reader.read();
+    if (done || !value) break;
+    chunks.push(value);
+    size += value.length;
+  }
+  reader.cancel().catch(() => {});
+  return Buffer.concat(chunks);
+}
+
+/**
+ * The best photo on a place's own website: the picture it picked for sharing, else a real photo from its home page.
+ * Without a name (an event's page), only the sharing picture counts, since other photos there could be of anything.
+ */
+export async function fetchPreviewImage(website: string, name = ""): Promise<string | null> {
   const u = safeUrl(website);
   if (!u) return null;
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), FETCH_TIMEOUT_MS);
   try {
-    const res = await fetchPublic(u, { signal: ctl.signal, headers: { "user-agent": "Mozilla/5.0 (compatible; LivelyLinkPreview/1.0)", accept: "text/html" } });
+    const res = await fetchPublic(u, { signal: ctl.signal, headers: { "user-agent": UA, accept: "text/html" } });
     if (!res?.ok || !(res.headers.get("content-type") ?? "").includes("html") || !res.body) return null;
-    // Read only the start of the page; the preview tags live in <head>.
-    const reader = res.body.getReader();
-    const chunks: Uint8Array[] = [];
-    let size = 0;
-    while (size < MAX_HTML_BYTES) {
-      const { done, value } = await reader.read();
-      if (done || !value) break;
-      chunks.push(value);
-      size += value.length;
-      if (new TextDecoder().decode(value).includes("</head>")) break;
-    }
-    reader.cancel().catch(() => {});
-    const html = new TextDecoder().decode(Buffer.concat(chunks));
-    const image = extractPreviewImage(html, res.url || u.toString());
-    return image && (await looksLikeAPhoto(image, ctl.signal)) ? image : null;
+    const html = (await readStart(res, MAX_HTML_BYTES)).toString("utf8");
+    if (name && !isTheirSite(html, name)) return null;
+    const page = res.url || u.toString();
+    const shared = extractPreviewImage(html, page);
+    if (shared && (await looksLikeAPhoto(shared, ctl.signal))) return shared;
+    if (name) for (const image of pagePhotos(html, page).filter((x) => x !== shared).slice(0, 4)) if (await looksLikeAPhoto(image, ctl.signal, 600)) return image;
+    return null;
   } catch {
     return null;
   } finally {
@@ -129,17 +203,42 @@ export function pngInfo(b: Uint8Array): { width: number; height: number; clear: 
   return { width: v.getUint32(16), height: v.getUint32(20), clear: b[25] === 4 || b[25] === 6 || b[25] === 3 };
 }
 
-/** Look at the start of the picture: a small, very wide or see-through PNG is a logo or a banner, not a photo. */
-async function looksLikeAPhoto(image: string, signal: AbortSignal): Promise<boolean> {
+/** Width and height from the first bytes of a JPEG or WebP, or null when they aren't there. */
+export function photoSize(b: Uint8Array): { width: number; height: number } | null {
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  if (b[0] === 0xff && b[1] === 0xd8) {
+    let i = 2;
+    while (i + 9 < b.length && b[i] === 0xff) {
+      const kind = b[i + 1];
+      if (kind >= 0xc0 && kind <= 0xcf && kind !== 0xc4 && kind !== 0xc8 && kind !== 0xcc) return { width: v.getUint16(i + 7), height: v.getUint16(i + 5) };
+      i += 2 + v.getUint16(i + 2);
+    }
+    return null;
+  }
+  if (b.length > 30 && Buffer.from(b.subarray(8, 12)).toString() === "WEBP") {
+    const kind = Buffer.from(b.subarray(12, 16)).toString();
+    if (kind === "VP8X") return { width: 1 + (b[24] | (b[25] << 8) | (b[26] << 16)), height: 1 + (b[27] | (b[28] << 8) | (b[29] << 16)) };
+    if (kind === "VP8 ") return { width: v.getUint16(26, true) & 0x3fff, height: v.getUint16(28, true) & 0x3fff };
+    if (kind === "VP8L") { const n = v.getUint32(21, true); return { width: 1 + (n & 0x3fff), height: 1 + ((n >> 14) & 0x3fff) }; }
+  }
+  return null;
+}
+
+/**
+ * Look at the start of the picture: a small, very wide or see-through PNG is a logo or a banner, not a photo.
+ * With minWidth, it must also be a JPEG or WebP we can measure that is at least that wide.
+ */
+async function looksLikeAPhoto(image: string, signal: AbortSignal, minWidth = 0): Promise<boolean> {
   const u = safeUrl(image);
   if (!u) return false;
-  const res = await fetchPublic(u, { signal, headers: { "user-agent": "Mozilla/5.0 (compatible; LivelyLinkPreview/1.0)", accept: "image/*" } });
+  const res = await fetchPublic(u, { signal, headers: { "user-agent": UA, accept: "image/*" } });
   if (!res?.ok || !res.body || !(res.headers.get("content-type") ?? "").startsWith("image/")) { await res?.body?.cancel().catch(() => {}); return false; }
-  const reader = res.body.getReader();
-  const { value } = await reader.read();
-  reader.cancel().catch(() => {});
-  const png = value ? pngInfo(value) : null;
-  return !png || !(png.clear || png.width < 400 || png.width / png.height > 3 || png.height / png.width > 2);
+  const start = await readStart(res, minWidth ? 64_000 : 1000);
+  const png = pngInfo(start);
+  const odd = (p: { width: number; height: number }) => p.width / p.height > 3 || p.height / p.width > 2;
+  if (!minWidth) return !png || !(png.clear || png.width < 400 || odd(png));
+  const size = photoSize(start);
+  return !!size && size.width >= minWidth && size.height >= 350 && !odd(size);
 }
 
 async function save(tx: Tx, activityId: string, image: string | null) {
@@ -177,6 +276,18 @@ async function readPhotoMap(): Promise<Map<string, string>> {
   // Businesses' own photos can be switched off everywhere in Admin; free Wikimedia photos stay.
   const show = await websitePhotosOn();
   cache = { at: Date.now(), map: new Map(rows.filter((r) => (show || r.credit) && !NO_WEBSITE_PHOTO.has(r.activity_id) && !LOST_WEBSITES.has(r.activity_id) && !notAPhoto(r.image)).map((r) => [r.activity_id as string, r.image as string])), credits };
+  // An owner who claimed the place and posted a photo of it knows best, so theirs goes first.
+  const own = await d.query(
+    `select distinct on (p.activity_id) p.id, p.activity_id, p.media_url, u.username from posts p
+     join listing_claims c on c.activity_id = p.activity_id and c.user_id = p.user_id and c.status = 'approved'
+     join users u on u.id = p.user_id
+     where p.media_kind = 'image' and p.status = 'published' and not p.archived and not p.is_demo and u.username is not null and u.suspended_at is null and p.media_url like 'https://%'
+     order by p.activity_id, p.created_at desc`,
+  ).catch(() => []);
+  for (const p of own) {
+    cache.map.set(p.activity_id as string, p.media_url as string);
+    credits.set(p.activity_id as string, { label: `@${p.username}`, url: `/p/${p.id}` });
+  }
   return cache.map;
 }
 
@@ -187,30 +298,38 @@ function withStockPhoto(a: Activity): Activity {
   return { ...a, media: { ...a.media, ...eateryPhoto({ id: a.id, name: a.title, cuisine }) } };
 }
 
-/** Media with the real photo of the place in front; the usual photo stays as the fallback. */
+/** Hand-picked Unsplash photos that really are of the place itself, checked by eye. */
+const PHOTO_OF_THE_PLACE = new Set(["ldn_kensington-market", "ldn_st-lawrence-market", "ldn_casa-loma", "ldn_rom", "ldn_ago", "ldn_blue-jays"]);
+
+/** A place you can walk into, as opposed to an idea, a guide or a festival. Its photo has to be of that place. */
+export const isRealPlace = (a: Pick<Activity, "id" | "permission" | "isDemo">) => a.permission === "listing" && !a.isDemo && !/^(tor_)?(idea|fest|gd)_/.test(a.id);
+
+/**
+ * Media with the real photo of the place in front. A real place never shows a stock photo, because people
+ * take it for the place itself: without a real photo it shows a map of the spot, or a plain tile with its name.
+ */
 export function withSitePhoto(listing: Activity, map: Map<string, string>): Activity {
-  const a = withStockPhoto(listing);
-  if (/^(tor_)?idea_/.test(a.id) && hasListingPhoto(a.id)) return a;
+  const stock = withStockPhoto(listing);
+  if (/^(tor_)?idea_/.test(stock.id) && hasListingPhoto(stock.id)) return stock;
+  const a = isRealPlace(stock) && !PHOTO_OF_THE_PLACE.has(stock.id) ? withoutStockPhoto(stock) : stock;
+  const image = map.get(a.id);
   const credit = cache?.credits.get(a.id);
-  const wiki = credit ? map.get(a.id) : undefined;
-  if (wiki && credit) return { ...a, media: { ...a.media, site: { image: wiki, label: credit.label, url: credit.url } } };
-  const image = a.website ? map.get(a.id) : undefined;
-  if (!image || !a.website) return !hasListingPhoto(a.id) && (a.placeKind === "park" || isMapListing(a) || WRONG_STOCK_PHOTO.has(a.id) || a.id.startsWith("mst_")) ? withMapTile(a) : a;
-  const media: Media = { ...a.media, site: { image, label: siteLabel(a.website), url: a.website } };
-  return { ...a, media };
+  if (image && credit) return { ...a, media: { ...a.media, site: { image, label: credit.label, url: credit.url } } };
+  if (image && a.website) return { ...a, media: { ...a.media, site: { image, label: siteLabel(a.website), url: a.website } } };
+  return !isRealPlace(a) && !hasListingPhoto(a.id) && WRONG_STOCK_PHOTO.has(a.id) ? withoutStockPhoto(a) : a;
 }
 
 // ---------- fetching ----------
 /** Fetch one place's preview image if we never have, or it's over a month old. */
-export async function ensureSitePhoto(a: Pick<Activity, "id" | "website">) {
+export async function ensureSitePhoto(a: Pick<Activity, "id" | "website" | "title">) {
   if (!a.website || WIKI_TITLES[a.id]) return; // public places use their Wikimedia photo
   if (!(await websitePhotosOn())) return;
   const d = await db();
-  const [row] = await d.query("select fetched_at from site_photos where activity_id = $1", [a.id]);
+  const [row] = await d.query("select fetched_at, status from site_photos where activity_id = $1", [a.id]);
   const [{ n }] = await d.query("select count(*)::int as n from activities where website = $1", [a.website]);
   if (n > 1) return;
-  if (row && Date.now() - new Date(row.fetched_at).getTime() < STALE_DAYS * 864e5) return;
-  const image = await fetchPreviewImage(a.website);
+  if (row && Date.now() - new Date(row.fetched_at).getTime() < STALE_DAYS * 864e5 && !(row.status === "none" && new Date(row.fetched_at) < new Date(BETTER_FINDER))) return;
+  const image = await fetchPreviewImage(a.website, a.title);
   await d.transaction((tx) => save(tx, a.id, image));
   cache = null;
 }
@@ -235,26 +354,34 @@ export async function warmSitePhotos(batch = 15) {
   await refreshBatch(batch).catch(() => {});
 }
 
-async function refreshBatch(batch: number) {
+async function refreshBatch(batch: number, forMs = Infinity): Promise<number> {
+  const until = Date.now() + forMs;
   const d = await db();
   const todo = !(await websitePhotosOn()) ? [] : await d.query(
-    `select a.id, a.website from ${UNIQUE_SITES} a left join site_photos s on s.activity_id = a.id
-     where (s.activity_id is null or s.fetched_at < now() - interval '${STALE_DAYS} days')
-       and not (a.id = any($2::text[]))
-     order by a.id limit $1`,
+    `select a.id, a.title, a.website from ${UNIQUE_SITES} a left join site_photos s on s.activity_id = a.id
+     where ${DUE} and not (a.id = any($2::text[]))
+     order by s.fetched_at nulls first, a.id limit $1`,
     [batch, Object.keys(WIKI_TITLES)],
   );
   let i = 0;
   const worker = async () => {
-    while (i < todo.length) {
+    while (i < todo.length && Date.now() < until) {
       const r = todo[i++];
-      const image = await fetchPreviewImage(r.website);
+      const image = await fetchPreviewImage(r.website, r.title);
       await d.transaction((tx) => save(tx, r.id, image));
     }
   };
-  await Promise.all(Array.from({ length: 10 }, worker));
+  await Promise.all(Array.from({ length: 12 }, worker));
   await refreshWikiPhotos().catch(() => {});
   cache = null;
+  return i;
+}
+
+/** The scheduled check: as many websites as fit in the time, and how many are still waiting. */
+export async function checkSitePhotos(forMs: number): Promise<{ checked: number; left: number }> {
+  const checked = await refreshBatch(400, forMs);
+  const [{ n }] = await (await db()).query(`select count(*)::int as n from ${UNIQUE_SITES} a left join site_photos s on s.activity_id = a.id where s.activity_id is null or s.fetched_at < now() - interval '${STALE_DAYS} days'`);
+  return { checked, left: (await websitePhotosOn()) ? n : 0 };
 }
 
 /** Fetch one public place's Wikimedia photo when its page is viewed (if never checked, or stale). */
@@ -325,9 +452,9 @@ export function osmTile(lat: number, lng: number, z = 16) {
   return `https://tile.openstreetmap.org/${z}/${x}/${y}.png`;
 }
 
-/** A park or map-data listing with no real photo shows a map of where it is, not a scenic stock photo of somewhere else. */
-function withMapTile(a: Activity): Activity {
-  if (a.lat == null || a.lng == null || a.isDemo) return a;
-  const tile = osmTile(a.lat, a.lng);
-  return { ...a, media: { ...a.media, url: tile, large: tile, mapTile: true } };
+/** A map of where the place is, or a plain tile with its name when we don't know exactly. */
+function withoutStockPhoto(a: Activity): Activity {
+  const tile = a.lat != null && a.lng != null && !a.isDemo ? osmTile(a.lat, a.lng) : undefined;
+  if (!tile && a.isDemo) return a;
+  return { ...a, media: { ...a.media, url: tile, large: tile, mapTile: !!tile || undefined } };
 }

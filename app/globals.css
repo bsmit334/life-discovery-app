@@ -3204,3 +3204,10 @@ body:has(.modal-back) .toast-row { top: calc(14px + var(--safe-top)); bottom: au
 
 /* A photo still arriving shows a soft grey space, never the half that has come so far (components/PhotoGuard.tsx). */
 img[data-wait] { background-color: var(--soft); object-position: 0 -99999px; }
+
+/* a real place with no real photo yet: its name on a plain tile, never a stock photo */
+.place-tile { position: absolute; inset: 0; display: flex; align-items: flex-start; padding: 14px; background: linear-gradient(150deg, #1d5a45, #123a2d); }
+.place-tile span { color: #fff; font-size: 18px; font-weight: 600; line-height: 1.2; letter-spacing: -.01em; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.map-card-pic { width: 84px; flex-shrink: 0; display: flex; flex-direction: column; gap: 4px; }
+.map-card-pic .muted { font-size: 11px; line-height: 1.25; overflow-wrap: anywhere; }
+.map-card-pic .map-row-ph { width: 84px; height: 84px; border-radius: 12px; }

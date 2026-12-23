@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { call } from "@/lib/client";
 import { fmtKm, km, locate } from "@/lib/geo";
 import { CITIES, type CityId } from "@/lib/cities";
-import { eateryPhotoId } from "@/lib/eateryPhotos";
+import PlacePhoto from "./PlacePhoto";
 import { unsplash } from "@/lib/photos";
 import { outHref, outRel } from "@/lib/affiliate";
 
@@ -146,14 +146,7 @@ export default function FoodGuide({ places, saved: savedIds, tried: triedIds, cu
         {shown.slice(0, limit).map(({ p, d }) => (
           <article key={p.id} className="eat-card">
             <Link prefetch={false} href={`/activity/${p.id}`} className="eat-photo">
-              <img
-                src={p.sitePhoto ?? unsplash(eateryPhotoId(p), 400, 0.7)}
-                alt=""
-                loading="lazy"
-                referrerPolicy="no-referrer"
-                onError={(e) => { const t = e.currentTarget; if (p.sitePhoto && t.dataset.fallback !== "1") { t.dataset.fallback = "1"; t.src = unsplash(eateryPhotoId(p), 400, 0.7); } }}
-              />
-              {p.sitePhoto && <span className="eat-credit">Photo: {p.siteLabel}</span>}
+              <PlacePhoto src={p.sitePhoto} by={p.siteLabel} name={p.name} />
               <span className="eat-tag">{p.cuisine}</span>
             </Link>
             <div className="eat-body">

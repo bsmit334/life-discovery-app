@@ -1,6 +1,7 @@
 // Pins for the map. A city has up to 10,000 places, so the page itself never carries them: the browser asks
 // for this small list once (kept by the hosting network for a couple of minutes, since it's the same for
 // everyone), and the rest of a place's details when someone taps it.
+import { smallPhoto } from "./photoSize";
 import type { Activity, Category } from "./types";
 
 export interface MapPin {
@@ -15,13 +16,15 @@ export interface MapPin {
   /** Filled in when someone taps the pin. */
   more?: MapPinDetails;
 }
-export interface MapPinDetails { summary: string; costText: string; timeText: string; website?: string }
+export interface MapPinDetails { summary: string; costText: string; timeText: string; website?: string; photoBy?: string }
 type Place = Pick<Activity, "id" | "title" | "summary" | "category" | "tags" | "costText" | "timeText" | "media" | "address" | "lat" | "lng" | "website" | "placeKind">;
 
-export const pinDetails = (a: Place): MapPinDetails => ({ summary: a.summary, costText: a.costText, timeText: a.timeText, website: a.website });
+export const pinDetails = (a: Place): MapPinDetails => ({ summary: a.summary, costText: a.costText, timeText: a.timeText, website: a.website, photoBy: a.media.site?.label });
+/** Only a real photo of the place. A stock photo or a picture of a map says nothing on a pin. */
+const pinPhoto = ({ site, url, mapTile }: Activity["media"]) => (site ? smallPhoto(site.image, 260) : mapTile ? undefined : url || undefined);
 export const toPin = (a: Place, more = false, facts: Pick<MapPin, "kinds" | "area"> = {}): MapPin => ({
   id: a.id, title: a.title, category: a.category, placeKind: a.placeKind, address: a.address, lat: a.lat!, lng: a.lng!,
-  photo: a.media.url || undefined, fashion: a.tags.includes("fashion") || undefined, site: !!a.website || undefined, ...facts, ...(more ? { more: pinDetails(a) } : {}),
+  photo: pinPhoto(a.media), fashion: a.tags.includes("fashion") || undefined, site: !!a.website || undefined, ...facts, ...(more ? { more: pinDetails(a) } : {}),
 });
 
 /** Words that repeat on thousands of pins (kinds, stock photos) are sent once and pointed at by number. */

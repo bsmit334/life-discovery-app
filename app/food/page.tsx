@@ -65,7 +65,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
   // cuisines come first, in a different order each day so the top of the list isn't always "A".
   const day = new Date().toISOString().slice(0, 10);
   const h = (s: string) => { let x = 2166136261; for (let i = 0; i < s.length; i++) x = Math.imul(x ^ s.charCodeAt(i), 16777619); return x >>> 0; };
-  places.sort((a, b) => everydayRank(a.cuisine) - everydayRank(b.cuisine) || h(day + a.id) - h(day + b.id));
+  // Places with a real photo lead, because a wall of name tiles is hard to browse.
+  places.sort((a, b) => Number(!a.sitePhoto) - Number(!b.sitePhoto) || everydayRank(a.cuisine) - everydayRank(b.cuisine) || h(day + a.id) - h(day + b.id));
   const counts = new Map<string, number>();
   for (const p of places) counts.set(p.cuisine, (counts.get(p.cuisine) ?? 0) + 1);
   const generic = new Set(["Restaurant", "Quick bite", "Drinks"]);
