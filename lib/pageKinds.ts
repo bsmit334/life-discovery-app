@@ -168,10 +168,10 @@ export function cityTimeToUtc(date: string, time: string, tz = "America/Toronto"
   return new Date(guess.getTime() - offset(first));
 }
 
-const stamp = (d: Date) => `${d.toISOString().replace(/[-:]/g, "").slice(0, 15)}Z`;
-const esc = (t: string) => t.replace(/\\/g, "\\\\").replace(/([,;])/g, "\\$1").replace(/\r?\n/g, "\\n");
+export const stamp = (d: Date) => `${d.toISOString().replace(/[-:]/g, "").slice(0, 15)}Z`;
+export const esc = (t: string) => t.replace(/\\/g, "\\\\").replace(/([,;])/g, "\\$1").replace(/\r?\n/g, "\\n");
 /** Calendar lines may be 75 bytes at most; longer ones continue on the next line. */
-function fold(line: string): string {
+export function fold(line: string): string {
   const out: string[] = [];
   let cur = "";
   let n = 0;

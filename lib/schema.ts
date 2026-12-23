@@ -1453,4 +1453,13 @@ create table if not exists post_more (
   updated_at timestamptz not null default now()
 );
 alter table post_more enable row level security;
+-- calendar connection (supabase/050)
+create table if not exists calendar_feeds (
+  user_id text primary key references users(id) on delete cascade,
+  token text not null unique,
+  include jsonb not null default '{}',
+  readers jsonb not null default '{}',
+  created_at timestamptz not null default now()
+);
+alter table calendar_feeds enable row level security;
 `;

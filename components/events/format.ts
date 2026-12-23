@@ -36,19 +36,3 @@ export function factualDescription(e: { title: string; venue: string; startsOn: 
   const when = e.endsOn && e.endsOn !== e.startsOn ? `runs ${longDateLabel(e.startsOn, e.endsOn)}` : `is on ${longDateLabel(e.startsOn)}${e.timeText ? ` at ${e.timeText}` : ""}`;
   return `${e.title}${where} in ${city} ${when}. Open the official page for the full lineup, prices and tickets.`;
 }
-
-/** An .ics calendar file for one event (all-day, since most listings don't give a reliable time). */
-export function icsFor(e: { id: string; title: string; venue: string; address?: string; startsOn: string; endsOn?: string; url?: string; timeText: string }, city: string): string {
-  const d = (day: string) => day.replace(/-/g, "");
-  const end = addDays(e.endsOn ?? e.startsOn, 1);
-  const esc = (t: string) => t.replace(/\\/g, "\\\\").replace(/([,;])/g, "\\$1").replace(/\n/g, "\\n");
-  const desc = [e.timeText && `Time: ${e.timeText}`, e.url].filter(Boolean).join("\n");
-  return [
-    "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Lively//What's on//EN", "BEGIN:VEVENT",
-    `UID:${e.id}@lively`, `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, "").slice(0, 15)}Z`,
-    `DTSTART;VALUE=DATE:${d(e.startsOn)}`, `DTEND;VALUE=DATE:${d(end)}`,
-    `SUMMARY:${esc(e.title)}`, `LOCATION:${esc([e.venue, e.address, /, ON\b/.test(e.address ?? "") ? "" : city].filter(Boolean).join(", "))}`,
-    desc && `DESCRIPTION:${esc(desc)}`, e.url && `URL:${e.url}`,
-    "END:VEVENT", "END:VCALENDAR",
-  ].filter(Boolean).join("\r\n");
-}
