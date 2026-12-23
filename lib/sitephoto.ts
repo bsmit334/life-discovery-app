@@ -210,12 +210,14 @@ export async function fetchPreviewImage(website: string, name = ""): Promise<str
 
 /**
  * Does this web address no longer exist? Asked twice, and only the name server's own "no such name" (ENOTFOUND) counts.
+ * Both with and without "www.", since often only one of them was ever set up.
  * It asks the name server directly (resolve4): on the live servers lookup() never gave that answer.
  */
 export async function isGone(host: string, ask: (h: string) => Promise<unknown> = resolve4, waitMs = 1500): Promise<boolean> {
+  const bare = host.replace(/^www\./, "");
   for (let i = 0; i < 2; i++) {
     if (i) await new Promise((r) => setTimeout(r, waitMs));
-    try { await ask(host); return false; } catch (e) { if ((e as { code?: string }).code !== "ENOTFOUND") return false; }
+    for (const h of [bare, `www.${bare}`]) try { await ask(h); return false; } catch (e) { if ((e as { code?: string }).code !== "ENOTFOUND") return false; }
   }
   return true;
 }

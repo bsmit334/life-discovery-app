@@ -54,8 +54,9 @@ describe("finding a photo on a place's own page", () => {
   });
   it("calls an address gone only when it doesn't exist, twice in a row", async () => {
     const fails = (...codes: (string | null)[]) => async () => { const code = codes.shift(); if (code) throw Object.assign(new Error(), { code }); };
-    expect(await isGone("x.ca", fails("ENOTFOUND", "ENOTFOUND"), 1)).toBe(true);
-    expect(await isGone("x.ca", fails("ENOTFOUND", null), 1)).toBe(false);
+    expect(await isGone("x.ca", fails("ENOTFOUND", "ENOTFOUND", "ENOTFOUND", "ENOTFOUND"), 1)).toBe(true);
+    expect(await isGone("x.ca", fails("ENOTFOUND", null), 1)).toBe(false); // only "www." works
+    expect(await isGone("x.ca", fails("ENOTFOUND", "ENOTFOUND", null), 1)).toBe(false);
     expect(await isGone("x.ca", fails("EAI_AGAIN", "EAI_AGAIN"), 1)).toBe(false);
   });
   it("tells a photo from a logo, a text card and a tiny picture", async () => {
