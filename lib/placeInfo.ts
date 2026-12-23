@@ -84,7 +84,27 @@ const NAME_TYPES: TypeRule[] = [
     summary: (c) => `An arena in ${c} with public skating, shinny or leagues depending on the season.` },
   { re: /community cent|recreation cent|rec cent|optimist|kinsmen|lions club|legion|community hall/i, type: "Community centre",
     summary: (c) => `A community or recreation centre in ${c}. Check the City's program guide for drop-in sports, swims and classes.` },
+  // Clubs and studios that map data files as a gym or a rec centre
+  { re: /gymnast|nastics\b|\bacro\b|\bcheer\b|flip and tumble/i, type: "Gymnastics club", tags: ["gymnastics"],
+    summary: (c) => `A gymnastics or cheer club in ${c}. Many classes are for kids, so ask about adult or drop-in sessions.`,
+    begin: ["Ask if they run adult or drop-in classes", "Book a trial class before you commit to a session", "Wear fitted clothes and bring water"] },
+  { re: /\byoga/i, type: "Yoga studio", tags: ["yoga"],
+    summary: (c) => `A yoga studio in ${c}. Look for an intro pass or a beginner class; most rent mats, so you only need to bring water.`,
+    begin: ["Look for an intro offer or beginner class on their site", "Arrive 10 minutes early and tell the teacher it's your first class", "Bring water; most studios rent mats"] },
+  { re: /pilates|lagree/i, type: "Pilates studio", tags: ["pilates"],
+    summary: (c) => `A Pilates studio in ${c}. Look for an intro offer or a beginner class.`,
+    begin: ["Look for an intro offer or beginner class on their site", "Bring grip socks, or buy a pair there", "Tell the teacher it's your first class"] },
+  { re: /\bdance|dansation/i, type: "Dance studio", tags: ["dance"],
+    summary: (c) => `A dance studio in ${c}. Ask about adult beginner classes or a drop-in.`,
+    begin: ["Ask about adult beginner or drop-in classes", "Wear comfortable clothes", "Tell the teacher it's your first class"] },
+  { re: /axe throwing/i, type: "Axe throwing", tags: ["axe throwing"],
+    summary: (c) => `Axe throwing in ${c}. A coach shows you how, then you throw at wooden targets with your group.`,
+    begin: ["Book a lane for a group", "Wear closed-toe shoes", "Listen to the coach before your first throw"] },
 ];
+/** "Rec centre" listings that are really a gym, going by the name. */
+const GYM_NAME = /fitness|\bgym\b|train(ing|er)\b/i;
+/** Names that do sound like a City rec centre, where "check the City's program guide" is good advice. */
+const CITY_CENTRE = /communit|recreation|\brec\b|civic|arena|pool|park\b|comm ctr|\bc\.?c\.?\b/i;
 
 /** Vague types from map data that a name can safely override. Specific types stay as they are. */
 const VAGUE = new Set(["Rec centre", "Gym", "Attraction", "Sports centre", "Leisure", "Community centre", "Golf course", "Mini golf"]);
@@ -161,6 +181,12 @@ export function refinePlace(a: Activity): Activity {
         tags: [...new Set([...out.tags.filter((t) => t !== "rec centre"), ...(rule.tags ?? [])])] };
     } else if (m && KIND_SUMMARY[m[1]]) {
       out = { ...out, summary: `${KIND_SUMMARY[m[1]](m[2])} Details come from open map data, so check before you go.` };
+    } else if (OLD_GYM_BLURB.test(out.summary) && GYM_NAME.test(out.title)) {
+      out = { ...out, costText: "Gym", summary: `A gym or training studio in ${city}. Most offer a free trial or intro session, so try one before you sign up.`,
+        howToBegin: ["Ask for a free trial or intro session", "Tell the coach it's your first time", "Bring a lock, water and a towel"], tags: out.tags.filter((t) => t !== "rec centre") };
+    } else if (OLD_GYM_BLURB.test(out.summary) && !CITY_CENTRE.test(out.title)) {
+      out = { ...out, costText: "Club or centre", summary: `A club or centre in ${city} for sports, classes or community programs. Look at their site to see what they run and who it's for.`,
+        howToBegin: ["Look at their site to see what they run", "Ask if adults and beginners can join", "Go once before you sign up for a season"], tags: out.tags.filter((t) => t !== "rec centre") };
     } else if (OLD_GYM_BLURB.test(out.summary)) {
       out = { ...out, summary: KIND_SUMMARY["Community centre"](city) };
     }
