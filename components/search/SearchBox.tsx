@@ -53,7 +53,7 @@ export default function SearchBox({ className = "search", onGo }: { className?: 
             {hits.map((h, i) => <HitRow key={h.key} hit={h} onGo={leave} option={{ id: `${list}-${i}`, on: i === at }} />)}
           </div>
           {ready && !hits.length && <p className="muted small search-none" role="status">{failed ?? `Nothing in Lively for “${term}” yet.`}</p>}
-          {hits.length > 0 && <button type="submit" className="search-all" onClick={() => setAt(-1)}>See all results for “{term}”</button>}
+          {hits.length > 0 && <button type="button" className="search-all" onClick={() => go(searchHref(term))}>See all results for “{term}”</button>}
         </div>
       )}
     </form>
