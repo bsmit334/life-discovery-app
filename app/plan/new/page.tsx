@@ -31,6 +31,7 @@ export default async function Page({ searchParams }: Props) {
       <Nav admin={u.role === "admin"} name={u.name} />
       <div className="narrow">
         <Link href="/friends" className="muted small">Back to friends and plans</Link>
+        {!around && <Link href="/occasions" className="plan-from" style={{ marginTop: 12 }}><Icon name="star" size={20} /><span><b>A birthday or a big day?</b><span className="muted small">Get ideas for it first</span></span></Link>}
         {!around && <Link href="/watch" className="plan-from" style={{ marginTop: 12 }}><Icon name="play" size={20} /><span><b>Watching a game or a movie?</b><span className="muted small">Plan a watch party instead</span></span></Link>}
         {asks && <p className="muted small" style={{ margin: "12px 0 0" }}>Just the two of you? <Link href={`/plan/date${around ? `?${around.ref.kind === "event" ? "event" : "activity"}=${encodeURIComponent(around.ref.id)}` : ""}`} className="linkish">Ask someone out</Link></p>}
         <NightPlanner

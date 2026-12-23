@@ -525,8 +525,9 @@ export async function deletePost(userId: string, postId: string) {
   const d = await db();
   const [row] = await d.query("select * from posts where id = $1", [postId]);
   if (!row || (row.user_id !== userId && !(await isAdmin(d, userId)))) throw new AppError(404, "Post not found.");
+  const extra = await (await import("./postMore")).morePhotos(postId); // loaded here because that file uses this one
   await d.query("delete from posts where id = $1", [postId]);
-  const paths = new Set<string>([row.storage_path, ...(Array.isArray(row.slides) ? row.slides.flatMap((x: Slide) => [x.path, x.posterPath]) : [])].filter(Boolean));
+  const paths = new Set<string>([...extra, row.storage_path, ...(Array.isArray(row.slides) ? row.slides.flatMap((x: Slide) => [x.path, x.posterPath]) : [])].filter(Boolean));
   for (const p of paths) await removeObject(p);
 }
 

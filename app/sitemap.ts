@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 /** Public pages search engines may list: places and ideas, creator and business pages, and their posts. */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = siteUrl();
-  const pages: MetadataRoute.Sitemap = ["/", "/creators", "/discover", "/events", "/watch", "/music", "/guide", "/leagues"].map((p) => ({ url: `${base}${p}`, changeFrequency: "weekly", priority: p === "/" ? 1 : 0.7 }));
+  const pages: MetadataRoute.Sitemap = ["/", "/creators", "/discover", "/events", "/occasions", "/watch", "/music", "/guide", "/leagues"].map((p) => ({ url: `${base}${p}`, changeFrequency: "weekly", priority: p === "/" ? 1 : 0.7 }));
   try {
     const d = await db();
     const [acts, people, posts] = await Promise.all([
