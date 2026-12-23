@@ -9,8 +9,9 @@ import { NO_FILTERS } from "@/lib/reelFilters";
 import { reelsPage } from "@/lib/reels";
 import { exportMyData, signup } from "@/lib/services";
 import { guessSkills, searchSkills } from "@/lib/skillSearch";
+import { AREA_PHOTO, hasSkillPhoto, SKILL_PHOTO_IDS, STARTERS } from "@/lib/skillPhotos";
 import { cleanSkills, SKILLS, skillById, skillForActivity, skillOptions } from "@/lib/skills";
-import { skillCounts, skillsOfPosts, skillTagsOn, tagSkills, videosForSkill, videosForSkills } from "@/lib/skillVideos";
+import { newestSkillVideos, skillCounts, skillsOfPosts, skillTagsOn, tagSkills, videosForSkill, videosForSkills } from "@/lib/skillVideos";
 import { adminPostReports, adminResolvePostReport, reportPost } from "@/lib/social";
 
 const guitar = skillById("guitar")!, bench = skillById("gym-bench")!;
@@ -49,6 +50,20 @@ describe("the list of skills", () => {
   });
 });
 
+describe("photos of skills", () => {
+  it("only names skills that exist, never uses one photo for two skills, and covers what the page leads with", () => {
+    const known = new Set(SKILLS.map((s) => s.id)), photos = Object.values(SKILL_PHOTO_IDS);
+    expect(Object.keys(SKILL_PHOTO_IDS).filter((id) => !known.has(id))).toEqual([]);
+    expect(new Set(photos).size).toBe(photos.length);
+    for (const id of STARTERS) expect(hasSkillPhoto(id), id).toBe(true);
+    // The wall and the kinds sit on one page: no photo twice there.
+    const shown = [...STARTERS.map((id) => SKILL_PHOTO_IDS[id]), ...Object.values(AREA_PHOTO)];
+    expect(new Set(shown).size).toBe(shown.length);
+    // Every kind opens on photos, not a wall of names.
+    for (const a of Object.keys(AREA_PHOTO)) expect(SKILLS.filter((s) => s.area === a && hasSkillPhoto(s.id)).length, a).toBeGreaterThanOrEqual(4);
+  });
+});
+
 describe("members' videos for a skill", () => {
   beforeEach(freshDB);
   type P = { id: string; username: string };
@@ -68,6 +83,8 @@ describe("members' videos for a skill", () => {
     await tagSkills(ann.id, "v_lesson", { skills: ["guitar", "singing"], kind: "lesson" });
     expect(await ids(me.id)).toEqual(["v_lesson", "v_play", "v_idea"]);
     expect(await skillCounts(me.id)).toEqual({ guitar: 3, singing: 1 });
+    // The front page shows a video once, however many skills it has.
+    expect((await newestSkillVideos(me.id)).map((v) => v.post.id)).toEqual(["v_play", "v_lesson"]);
     expect((await skillsOfPosts(["v_lesson"])).v_lesson.map((s) => s.name).sort()).toEqual(["Guitar", "Singing"]);
     // Changing the tags replaces them.
     await tagSkills(ann.id, "v_lesson", { skills: [] });

@@ -101,6 +101,27 @@ export async function videosForSkills(ids: string[], viewerId: string, each = 4)
   return out;
 }
 
+/** The newest tagged videos, whatever the skill, each with the skill it opens in. */
+export async function newestSkillVideos(viewerId: string, limit = 12): Promise<(SkillVideo & { skill: SkillTag })[]> {
+  try {
+    const rows = await (await db()).query(
+      `select * from (
+         select distinct on (v.id) v.*, ps.skill, ps.kind as skill_kind
+           from post_skills ps join (${POST_VIEW_SQL} where p.id in (select post_id from post_skills) and ${SHOWN}) v on v.id = ps.post_id
+          order by v.id, ps.created_at, ps.skill) x
+        order by x.created_at desc limit $2`,
+      [viewerId, limit],
+    );
+    return rows.flatMap((r) => {
+      const s = skillById(r.skill);
+      return s ? [{ post: toView(r), kind: r.skill_kind as VideoKind, skill: { id: s.id, name: s.name } }] : [];
+    });
+  } catch (e) {
+    if (missingTable(e)) return [];
+    throw e;
+  }
+}
+
 /** How many videos each skill has, for the list of skills. */
 export async function skillCounts(viewerId: string): Promise<Record<string, number>> {
   const out: Record<string, number> = {};

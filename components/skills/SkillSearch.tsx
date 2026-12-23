@@ -1,35 +1,23 @@
 "use client";
+import { useState, type ReactNode } from "react";
+import HitRow from "../search/HitRow";
 import MoreInLively from "../search/MoreInLively";
-import Link from "next/link";
-import { useState } from "react";
 import { AREAS } from "@/lib/skillLabels";
+import { skillPhoto } from "@/lib/skillPhotos";
 import { searchSkills } from "@/lib/skillSearch";
-import type { SkillArea, SkillOption } from "@/lib/skills";
+import type { SkillOption } from "@/lib/skills";
 
-/** Every skill, by area. The ones with videos come first and say how many. */
-export default function SkillSearch({ options, counts }: { options: SkillOption[]; counts: Record<string, number> }) {
+/** The search box, and the page under it until someone types. */
+export default function SkillSearch({ options, counts, children }: { options: SkillOption[]; counts: Record<string, number>; children: ReactNode }) {
   const [q, setQ] = useState("");
-  const [open, setOpen] = useState<SkillArea[]>([]);
-  const row = (list: SkillOption[]) => (
-    <div className="skill-list">
-      {list.map((s) => <Link key={s.id} prefetch={false} className="chip" href={`/skills/${s.id}`}>{s.name}{counts[s.id] ? <span className="skill-n"> {counts[s.id]}</span> : null}</Link>)}
-    </div>
-  );
   const hits = searchSkills(options, q, 40);
+  const sub = (s: SkillOption) => [AREAS[s.area], s.group, counts[s.id] && `${counts[s.id]} video${counts[s.id] === 1 ? "" : "s"}`].filter(Boolean).join(" · ");
   return (
     <>
       <input type="search" aria-label="Search skills" placeholder="Search, like bench press or guitar" value={q} onChange={(e) => setQ(e.target.value)} />
-      {q.trim() ? (hits.length ? row(hits) : <><p className="muted small skill-note">No skill matches that. Try a wider word.</p><MoreInLively q={q} /></>) : (Object.keys(AREAS) as SkillArea[]).map((a) => {
-        const all = options.filter((s) => s.area === a).sort((x, y) => (counts[y.id] ?? 0) - (counts[x.id] ?? 0));
-        const list = open.includes(a) ? all : all.slice(0, 12);
-        return (
-          <section key={a} aria-label={AREAS[a]}>
-            <h2 className="section-title">{AREAS[a]}</h2>
-            {row(list)}
-            {list.length < all.length && <button type="button" className="linkish small" onClick={() => setOpen([...open, a])}>Show all {all.length}</button>}
-          </section>
-        );
-      })}
+      {!q.trim() ? children : hits.length ? (
+        <div className="hit-list">{hits.map((s) => <HitRow key={s.id} hit={{ key: s.id, title: s.name, sub: sub(s), href: `/skills/${s.id}`, image: skillPhoto(s.id, 160, 1), icon: "star", group: "learn", score: 1 }} />)}</div>
+      ) : <><p className="muted small skill-note">No skill matches that. Try a wider word.</p><MoreInLively q={q} /></>}
     </>
   );
 }
