@@ -9,6 +9,7 @@ import { getBoardStyle, saveBoardStyle } from "./boardStyle";
 import { getActivity, getFeed, listBoard, savePreferences } from "./services";
 import { toCard, type CardActivity } from "./recommend";
 import { DEFAULT_CITY, type CityId } from "./cities";
+import { inSeason } from "./season";
 import type { Activity, BoardItem, Category, Preferences } from "./types";
 import { cleanBudget, topLevel } from "./ownRange";
 
@@ -27,25 +28,7 @@ export interface StarterPick {
 }
 export interface Starter { board: StarterPick[]; spares: StarterPick[] }
 
-const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
-const SEASONS: Record<string, number[]> = { spring: [2, 3, 4, 5], summer: [5, 6, 7, 8], fall: [8, 9, 10], winter: [11, 0, 1, 2] };
-
-/** False when a listing says it runs at another time of year ("Late Aug–Nov", "summer evenings"). Month is 0 to 11. */
-export function inSeason(a: Pick<Activity, "timeText" | "tags"> & Partial<Pick<Activity, "title" | "placeKind">>, month: number): boolean {
-  const t = a.timeText.toLowerCase();
-  const range = t.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s*(?:-|–|to)\s*(?:early |mid |late )?(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/);
-  if (range) {
-    const from = MONTHS.indexOf(range[1]), to = MONTHS.indexOf(range[2]);
-    return from <= to ? month >= from && month <= to : month >= from || month <= to;
-  }
-  const named = Object.keys(SEASONS).filter((s) => new RegExp(`\\b${s}\\b`).test(t));
-  if (named.length) return named.some((s) => SEASONS[s].includes(month));
-  if (a.tags.some((x) => ["winter", "skiing", "snowboarding"].includes(x))) return SEASONS.winter.includes(month);
-  // Nobody wants a canoe or an outdoor court as their first plan in January.
-  const warm = a.placeKind === "court" || /\b(fishing|kayak|canoe|paddle|paddling|paddleboard|beach|splash pad|disc golf|outdoor pool)/i.test(`${a.title ?? ""} ${a.tags.join(" ")}`);
-  if (warm && !a.tags.includes("indoor")) return month >= 4 && month <= 9;
-  return true;
-}
+export { inSeason };
 
 const PLACES = new Set(["venue", "court", "park", "club", "eatery", "gym", "shop", "studio"]);
 /**

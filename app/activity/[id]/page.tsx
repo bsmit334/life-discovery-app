@@ -29,7 +29,8 @@ import Together from "@/components/Together";
 import { stopKindsOf } from "@/lib/nightOut";
 import RemoveAddition from "@/components/RemoveAddition";
 import GoingButton from "@/components/GoingButton";
-import { goingFor, nightOptions } from "@/lib/going";
+import { goingFor, goingNights } from "@/lib/going";
+import { isBar } from "@/lib/saved";
 import RatingSection from "@/components/RatingSection";
 import CreatorGuideCards from "@/components/CreatorGuideCards";
 import { guidesWithPlace } from "@/lib/creatorGuides";
@@ -162,13 +163,16 @@ export default async function Page({ params, searchParams }: Props) {
   // Everything related, up top, so nobody has to scroll to find it.
   // Only accounts that posted about it or about the same kind of thing (not every "movement" post).
   const byId = new Map(all.map((x) => [x.id, x]));
-  const relevant = shownRelated.filter((p) => { const o = p.activityId ? byId.get(p.activityId) : undefined; return !!o && o.category === a.category && o.tags.some((t) => specific.includes(t)); });
+  const relevant = shownRelated.filter((p) => { const o = p.activityId ? byId.get(p.activityId) : undefined; return !!o && !(a.permission === "listing" && p.isDemo) && o.category === a.category && o.tags.some((t) => specific.includes(t)); });
   const accounts = [...new Map([...learn.videos.map((v) => v.post), ...memberPosts, ...relevant].map((p) => [p.author.username, p.author])).values()].slice(0, 10);
   const links = localLinks(a.id, [
     ...(g?.links ?? []).map((l) => ({ label: l.label, url: l.url })),
     ...(!g && a.bookingUrl && !a.address && !league ? [{ label: "Booking & details", url: a.bookingUrl }] : []),
     ...(idea?.links ?? []),
   ], city).slice(0, 6);
+  // Who's going sits right under Save for bars, and anywhere someone is going.
+  const goingButton = going && <GoingButton activityId={a.id} initial={going} nights={goingNights()} signedIn={!!u} />;
+  const goingFirst = !!going && (isBar(a) || going.total > 0 || going.mine.length > 0);
   const jumps = [
     a.status === "published" && { id: "ratings", label: ratings.count ? `Ratings (${ratings.count})` : "Rate it" },
     learn.on && { id: "learn", label: "Learn it" },
@@ -193,7 +197,7 @@ export default async function Page({ params, searchParams }: Props) {
           <div className="closeup-body">
             <span className="muted small">
               {CATEGORY_LABELS[a.category]}
-              {a.isDemo ? " · Idea" : trip ? ` · Trip from ${CITIES[city].name}` : a.tags.includes("festival") ? ` · Yearly event in ${CITIES[city].name}` : a.permission === "listing" ? ` · Real place in ${CITIES[city].name}` : g ? ` · ${{ recipe: "Recipe", bigtrip: "Trip guide", skill: "Skill path", cert: "Certification", business: "Side business", workout: "Workout", team: "Local team", class: "Class guide", style: "Style guide", hobby: "Passion guide", hood: "Neighbourhood guide" }[g.kind]}` : ""}
+              {a.isDemo ? " · Idea" : trip ? ` · Trip from ${CITIES[city].name}` : a.tags.includes("festival") ? ` · Yearly event in ${CITIES[city].name}` : a.permission === "listing" ? ` · Real place in ${CITIES[city].name}` : g ? ` · ${{ recipe: "Recipe", bigtrip: "Trip guide", skill: "Skill path", cert: "Certification", business: "Side business", workout: "Workout", outdoor: "Outdoors", team: "Local team", class: "Class guide", style: "Style guide", hobby: "Passion guide", hood: "Neighbourhood guide" }[g.id.startsWith("gd_outdoor-") ? "outdoor" : g.kind]}` : ""}
               {a.status !== "published" ? ` · ${a.status}` : ""}
             </span>
             <h1 className="closeup-title">{a.title}</h1>
@@ -212,6 +216,7 @@ export default async function Page({ params, searchParams }: Props) {
             )}
             <p className="closeup-summary">{a.summary}</p>
             {a.status === "published" && <ActionBar activityId={a.id} onBoard={!!item} guest={!u} title={a.title} />}
+            {goingFirst && goingButton}
             <RefCapture source={`activity:${a.id}`} />
             {idea && (
               <div className="cta-box">
@@ -316,7 +321,7 @@ export default async function Page({ params, searchParams }: Props) {
             <SafetyNote title={a.title} category={a.category} tags={a.tags} />
             <StarterKit src="kit" item={a} />
             <div style={{ flex: 1 }} />
-            {going && <GoingButton activityId={a.id} initial={going} nights={nightOptions()} signedIn={!!u} />}
+            {!goingFirst && goingButton}
             {(a.category === "travel" || g?.kind === "team" || g?.kind === "recipe" || a.placeKind) && <PlanButton activityId={a.id} planDate={item?.planDate} label={g?.kind === "recipe" ? "Pick a night to cook it" : "Put a date on my board"} />}
             {u && a.status === "published" && <Together activityId={a.id} night={stopKindsOf(a).length > 0} />}
             {g?.kind === "recipe" && <Link className="btn" href={`/food/recipes/new?from=${a.id}`}>Make my own version</Link>}

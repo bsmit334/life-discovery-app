@@ -11,6 +11,7 @@ import { AppError, missingTable, notSwitchedOn } from "./errors";
 import { appUrl, sendEmail } from "./email";
 import { getFeed } from "./services";
 import { CITIES, cityOfId, eventCitySql, type CityId } from "./cities";
+import { isSoldOut, toCityEvent } from "./cityEvents";
 import { afterResponse, sendPush, type PushTopic } from "./push";
 
 export const TZ = "America/Toronto"; // London, Ontario
@@ -195,12 +196,12 @@ export function weekendFor(today: string): string | null {
 export async function weekendEvents(saturday: string, limit = 6, city: CityId = "london"): Promise<{ id: string; title: string; startsOn: string; venue: string }[]> {
   try {
     const rows = await (await db()).query(
-      `select id, title, starts_on, venue from city_events
+      `select * from city_events
         where status = 'published' and ${eventCitySql(city, "id")} and starts_on <= $2 and coalesce(ends_on, starts_on) >= $1
         order by (source = 'curated') desc, starts_on, title limit $3`,
-      [saturday, addDays(saturday, 1), limit],
+      [saturday, addDays(saturday, 1), limit + 20],
     );
-    return rows.map((r) => ({ id: r.id, title: r.title, startsOn: dateOnly(r.starts_on)!, venue: r.venue }));
+    return rows.map(toCityEvent).filter((e) => !isSoldOut(e)).slice(0, limit).map((e) => ({ id: e.id, startsOn: e.startsOn, title: e.title, venue: e.venue }));
   } catch {
     return [];
   }

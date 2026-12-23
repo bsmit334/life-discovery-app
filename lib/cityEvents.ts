@@ -13,6 +13,7 @@ import { AppError } from "./errors";
 import { addressLine } from "./place";
 import { kindOfPath, objectExists, ownsPath, publicUrl } from "./storage";
 import { flagOn } from "./flags";
+import { eventGoingSql } from "./nameRules";
 import { CATEGORIES, type Category } from "./types";
 
 export type EventKind = "event" | "promotion" | "class";
@@ -70,15 +71,26 @@ const opt = <T>(v: T | null | undefined) => (v === null ? undefined : v);
 export const saysFree = (summary: string) => /(?:^|[.!?] )Free(?:,|\.| to (?:walk|attend|enter|visit|watch|join)\b| entry\b| admission\b)|(?:\b[Aa]n?|'s) free [^.,]*?(?:festival|event|concert|show|market|New Year's Eve)\b/.test(summary);
 
 /**
- * Events from our own researched list are read with the list's current wording, price and time, so a
- * correction there shows at once. (The database copy was made once and is never refreshed.)
+ * Events from our own researched list are read as the list has them now (wording, price, dates, place and
+ * link), so a correction there shows at once. (The database copy was made once and is never refreshed.)
  */
 function corrected(r: Row): Row {
   if (r.source !== "curated") return r;
   const c = curatedById().get(r.id);
-  return c ? { ...r, summary: c.summary || r.summary, time_text: c.timeText || r.time_text, price_text: c.priceText || r.price_text } : r;
+  return c ? {
+    ...r, title: c.title, summary: c.summary || r.summary, time_text: c.timeText || r.time_text, price_text: c.priceText || r.price_text,
+    starts_on: c.startsOn, ends_on: c.endsOn ?? null, venue: c.venue, address: c.address ?? null, url: c.url ?? r.url, verification: c.verification,
+  } : r;
 }
 
+/** The same correction for screens that only read an event's name and place: a chat card, a search result, a friend's plan. */
+export function listedAt(id: string, r: { title: string; venue: string }): { title: string; venue: string } {
+  const c = curatedById().get(id);
+  return { title: c?.title ?? r.title, venue: c?.venue ?? r.venue };
+}
+
+/** Still listed, with "Sold out" on it, but never suggested to someone. */
+export const isSoldOut = (e: Pick<CityEvent, "title" | "priceText">) => /\bsold[ -]out\b/i.test(`${e.title} ${e.priceText}`);
 export const toCityEvent = (row: Row): CityEvent => rowToEvent(corrected(row));
 const rowToEvent = (r: Row): CityEvent => ({
   id: r.id, title: r.title, summary: r.summary, kind: r.kind, category: r.category, tags: r.tags ?? [], startsOn: day(r.starts_on)!, endsOn: day(r.ends_on),
@@ -159,6 +171,17 @@ export async function seedCityEvents(database: Awaited<ReturnType<typeof db>>): 
         for (const e of timed) await tx.query("update city_events set time_text = $2 where id = $1 and source = 'curated' and time_text = ''", [e.id, e.timeText]);
       });
     }
+    // An event found to run longer than first listed stays on the list to its real last day.
+    const longer = list.filter((e) => e.endsOn);
+    const [{ short }] = await database.query<{ short: number }>(
+      "select count(*)::int as short from city_events e join unnest($1::text[], $2::text[]) as l(id, last) on l.id = e.id where e.source = 'curated' and coalesce(e.ends_on, e.starts_on) < l.last::date",
+      [longer.map((e) => e.id), longer.map((e) => e.endsOn)],
+    );
+    if (short > 0) {
+      await database.transaction(async (tx) => {
+        for (const e of longer) await tx.query("update city_events set ends_on = $2 where id = $1 and source = 'curated' and coalesce(ends_on, starts_on) < $2::date", [e.id, e.endsOn]);
+      });
+    }
     for (const s of DEFAULT_SOURCES) {
       await database.query("insert into event_sources (id,name,kind,url,category) values ($1,$2,$3,$4,$5) on conflict (id) do nothing", [s.id, s.name, s.kind, s.url, s.category]);
     }
@@ -199,7 +222,7 @@ export async function listEvents(viewerId: string, o: ListOpts = {}): Promise<Ci
   params.push(Math.min(o.limit ?? 300, 500));
   const rows = await d.query(
     `select e.*, u.username as a_username, u.name as a_name,
-       (select count(*)::int from city_event_rsvps r where r.event_id = e.id and r.state = 'going' and r.visibility <> 'private') as going,
+       ${eventGoingSql("$2")} as going,
        (select count(*)::int from city_event_rsvps r where r.event_id = e.id and r.state = 'interested') as interested,
        (select r.state from city_event_rsvps r where r.event_id = e.id and r.user_id = $2) as my_rsvp
      from city_events e left join users u on u.id = e.submitted_by
@@ -221,7 +244,7 @@ export async function getEvent(id: string, viewerId: string): Promise<CityEventV
   const d = await db();
   const [r] = await d.query(
     `select e.*, u.username as a_username, u.name as a_name,
-       (select count(*)::int from city_event_rsvps r where r.event_id = e.id and r.state = 'going' and r.visibility <> 'private') as going,
+       ${eventGoingSql("$2")} as going,
        (select count(*)::int from city_event_rsvps r where r.event_id = e.id and r.state = 'interested') as interested,
        (select r.state from city_event_rsvps r where r.event_id = e.id and r.user_id = $2) as my_rsvp
      from city_events e left join users u on u.id = e.submitted_by where e.id = $1`,
@@ -358,10 +381,18 @@ export async function setRsvp(userId: string, eventId: string, state: "going" | 
     );
     if (!c?.mine && (c?.going ?? 0) >= Number(e.capacity)) throw new AppError(409, "This one's full. Tap Interested and we'll keep you posted on the next one.");
   }
+  const [had] = await d.query("select state from city_event_rsvps where user_id = $1 and event_id = $2", [userId, eventId]);
   if (state === null) await d.query("delete from city_event_rsvps where user_id = $1 and event_id = $2", [userId, eventId]);
   else if (state === "going" || state === "interested")
     await d.query("insert into city_event_rsvps (user_id,event_id,state) values ($1,$2,$3) on conflict (user_id,event_id) do update set state = excluded.state", [userId, eventId, state]);
   else throw new AppError(400, "Pick going or interested.");
+  if ((had?.state ?? null) !== state) {
+    // Going to a comedy night says as much as planning one from the ideas. Changing your mind takes it back.
+    const { learnAbout } = await import("./services");
+    const about = { category: e.category as string, tags: (e.tags ?? []) as string[], title: e.title as string };
+    if (had) await learnAbout(userId, about, had.state === "going" ? "plan" : "interested", true);
+    if (state) await learnAbout(userId, about, state === "going" ? "plan" : "interested");
+  }
   return getEvent(eventId, userId);
 }
 

@@ -84,7 +84,7 @@ export default function SharingSettings({ initial, available, blocked: initialBl
         <label>Going out</label>
         <p className="muted small" style={{ margin: 0 }}>
           When you tap I'm going, you choose who sees it each time: friends (the default), everyone, or only you. Everyone else only sees a number.
-          Plans disappear after the night. Lively never tracks your location.
+          Nobody sees a plan after the night. Your usual spots are a private count of your own plans, and you can remove any of them on Saved places. Lively never tracks your location.
         </p>
       </div>
       <div>
