@@ -28,9 +28,11 @@ const FETCH_TIMEOUT_MS = 15_000; // the page, then a few of its pictures
 const REVIEWED = "2026-12-23T01:00:00Z";
 const SHOWN = `(status = 'photo' or (status = 'ok' and (credit is not null or fetched_at < '${REVIEWED}')))`;
 const OLD_CHECK = `(s.status in ('none', 'empty') or (s.status = 'ok' and s.credit is null and s.fetched_at >= '${REVIEWED}'))`;
-/** Hidden photos first, because those places had one a day ago. Then websites nobody has looked at, then the rest. */
-const HIDDEN_FIRST = `coalesce(s.status = 'ok', false) desc, s.fetched_at is not null`;
-const DUE = `(s.activity_id is null or s.fetched_at < now() - interval '${STALE_DAYS} days' or ${OLD_CHECK})`;
+/** Hidden photos and links first, because those places had one a day ago. Then websites nobody has looked at, then the rest. */
+const HIDDEN_FIRST = `coalesce(s.status in ('ok', 'taken'), false) desc, s.fetched_at is not null`;
+// "taken" hides a place's link, so those are asked again every 3 days in case the site was cleaned up.
+const TAKEN_AGAIN = `(s.status = 'taken' and s.fetched_at < now() - interval '3 days')`;
+const DUE = `(s.activity_id is null or ${TAKEN_AGAIN} or s.fetched_at < now() - interval '${STALE_DAYS} days' or ${OLD_CHECK})`;
 const MAX_HTML_BYTES = 400_000;
 const MAX_IMAGE_BYTES = 6_000_000;
 
@@ -136,20 +138,26 @@ const plain = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\
 const GAMBLING = /(?<![a-z])(casino|slot (?:gacor|online|resmi|deposit)|slot\d+|gacor|togel|maxwin|rtp|judi|situs|jackpot|scatter|sportsbook|bookmakers?|betting|scommesse|aams|freebet|bandar|pragmatic play|pg soft|ufabet|baccarat|บาคาร่า)(?![a-z])/g;
 const DOMAIN_SELLER = /premium domain|domain (name )?(is |may be )?(available )?for sale|buy this domain|hugedomains|afternic|sedo domain/;
 const titleOf = (html: string) => plain(/<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1] ?? "");
-/** Old web addresses get taken over by gambling pages and domain sellers. */
-export function isTakenOver(html: string): boolean {
-  if (/casino|betting|togel|gacor|jackpot|judi|domain (is )?for sale|buy this domain/.test(titleOf(html))) return true;
-  const seen = plain(html.replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, " ").replace(/<(?!meta)[^>]*>/gi, " "));
-  return (seen.match(GAMBLING) ?? []).length >= 3 || DOMAIN_SELLER.test(seen);
-}
-/** Is this still the business's own site? */
-export function isTheirSite(html: string, name: string): boolean {
-  if (isTakenOver(html) || /parked|coming soon|account suspended|under construction/.test(titleOf(html))) return false;
-  const text = plain(html.replace(/https?:\/\/[^\s"'<>]+/g, " "));
+const seenIn = (html: string) => plain(html.replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, " ").replace(/<(?!meta)[^>]*>/gi, " "));
+/** Does this text say which business it is? Words such as "pizza" or "Toronto" don't count when there's anything else. */
+function names(text: string, name: string): boolean {
   const words = plain(name).split(/[^a-z0-9]+/).filter((w) => w.length > 2);
   const own = words.filter((w) => !COMMON.has(w));
   const need = own.length ? own : words;
   return !need.length || need.some((w) => text.includes(w));
+}
+/**
+ * Is this address a gambling page or for sale? Then nothing should link to it. That includes a business's own site
+ * that hackers filled with gambling links (Wafels and More), because members would land on those.
+ */
+export function isTakenOver(html: string): boolean {
+  const seen = seenIn(html);
+  return /casino|betting|togel|gacor|jackpot|judi|domain (is )?for sale|buy this domain/.test(titleOf(html)) || (seen.match(GAMBLING) ?? []).length >= 3 || DOMAIN_SELLER.test(seen);
+}
+/** Is this still the business's own site? */
+export function isTheirSite(html: string, name: string): boolean {
+  if (isTakenOver(html) || /parked|coming soon|account suspended|under construction/.test(titleOf(html))) return false;
+  return names(plain(html.replace(/https?:\/\/[^\s"'<>]+/g, " ")), name);
 }
 
 /** Addresses inside a private network or on this machine, which a public web address should never point to. */
@@ -361,11 +369,11 @@ export async function adminRefreshSitePhotos(adminId: string, batch = 40) {
 }
 
 let lastWarm = 0;
-/** Quietly check a few more websites in the background (at most every 2 minutes per server, after the page has been sent). */
-export async function warmSitePhotos(batch = 60) {
-  if (Date.now() - lastWarm < 2 * 60_000) return;
+/** Quietly check more websites in the background, after the page has been sent: for 3 minutes, once every 5 per server. */
+export async function warmSitePhotos(batch = 300) {
+  if (Date.now() - lastWarm < 5 * 60_000) return;
   lastWarm = Date.now();
-  await refreshBatch(batch, 30_000).catch(() => {});
+  await refreshBatch(batch, 180_000).catch(() => {});
 }
 
 async function refreshBatch(batch: number, forMs = Infinity): Promise<number> {
