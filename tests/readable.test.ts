@@ -29,6 +29,15 @@ describe("words stay readable", () => {
     expect(contrast(c.ink, c.bg)).toBeGreaterThanOrEqual(READABLE);
     expect(contrast(c.sub, c.bg)).toBeGreaterThanOrEqual(READABLE);
     expect(contrast(c.onAccent, c.accent)).toBeGreaterThanOrEqual(READABLE);
+    for (const words of [c.ink, c.sub]) expect(contrast(words, c.soft)).toBeGreaterThanOrEqual(READABLE);
+  });
+
+  it("any background colour someone picks for a profile gets words and buttons that show", () => {
+    for (let r = 0; r < 256; r += 51) for (let g = 0; g < 256; g += 51) for (let b = 0; b < 256; b += 51) {
+      const bg = `#${[r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+      const c = coloursOf({ bg })!;
+      for (const words of [c.ink, c.sub]) for (const on of [c.bg, c.soft]) expect(contrast(words, on), `${words} on ${on}`).toBeGreaterThanOrEqual(READABLE);
+    }
   });
 
   it("any background colour someone picks for a board gets words that show", () => {

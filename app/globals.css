@@ -980,10 +980,17 @@ h3 { font-size: 15px; }
 .guide-cta svg { flex: none; color: #164A3A; }
 /* Lively Guide */
 .gd { max-width: 640px; }
-.gd-bubble { max-width: 85%; padding: 10px 14px; border-radius: 18px; line-height: 1.4; }
-.gd-bubble.guide { background: var(--soft); align-self: flex-start; border-bottom-left-radius: 6px; }
-.gd-bubble.you { background: #164A3A; color: #fff; align-self: flex-end; border-bottom-right-radius: 6px; }
+.gd-bubble { width: fit-content; max-width: 85%; padding: 10px 14px; border-radius: 18px; line-height: 1.4; }
+.gd-bubble.guide { background: var(--soft); border-bottom-left-radius: 6px; }
+.gd-bubble.you { background: #164A3A; color: #fff; margin-left: auto; border-bottom-right-radius: 6px; }
 .gd-answer { display: flex; flex-direction: column; gap: 10px; }
+.gd-answer > .range + .range { margin-top: 8px; }
+.gd-go { display: flex; gap: 8px; margin-top: 10px; }
+.gd-go > * { flex: 1; min-height: 48px; }
+.gd-odd { padding: 12px; border: 1px solid var(--line); border-radius: var(--radius); }
+.gd-odd-link { display: grid; gap: 4px; color: inherit; text-decoration: none; }
+.gd-odd-link img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 14px; background: var(--soft); margin-bottom: 6px; }
+.gd-odd-link b { font-size: 18px; line-height: 1.25; }
 .gd-picks { display: flex; flex-direction: column; gap: 10px; }
 .gd-card { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 10px; border: 1px solid var(--line, #e6e6e6); border-radius: var(--radius); }
 .gd-card-link { display: flex; gap: 12px; align-items: center; color: inherit; text-decoration: none; min-width: 0; flex: 1; }

@@ -691,3 +691,8 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - **"Join on your own" only where the league says so.** Everywhere else we say to ask.
 - **Photos show the sport and were each looked at.** A league's own preview picture is not used: it's often a logo, and nobody has checked it.
 - **Toronto Sport & Social Club is now JAM Sports,** and tssc.ca belongs to an IT company, so the old listing was corrected in place (people's saves are kept).
+
+## 74. The Guide: Surprise me does something (Dec 23, 2026, Brenden's report)
+
+- **"Surprise me" is a button, not an answer.** It was the "any" choice under energy, so tapping it looked broken. That choice now says "Any". The button shows one real listing straight away, mostly from an area the person didn't pick, and never repeats one until they've all been shown. It keeps to their budget, company and energy.
+- **What someone types is read as a phrase** (`fits()` in `lib/guide.ts`). "Live music" used to match a bait shop with "Live" in its name.

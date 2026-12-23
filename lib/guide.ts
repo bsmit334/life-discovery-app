@@ -7,9 +7,10 @@ import { db } from "./db";
 import { allPublished, DISTRESS, getPreferences } from "./services";
 import { CITIES, DEFAULT_CITY, type CityId } from "./cities";
 import { listEvents, todayInLondon, type CityEventView } from "./cityEvents";
-import { scoreActivity } from "./recommend";
+import { hasRealPhoto, scoreActivity } from "./recommend";
+import { isFree } from "./price";
 import { km } from "./geo";
-import { budgetRange, cleanBudget, meets, moneyIn } from "./ownRange";
+import { budgetRange, cleanBudget, meets, moneyIn, topLevel } from "./ownRange";
 import { CATEGORIES, CATEGORY_LABELS, type Activity, type Budget, type Category, type Energy, type Social } from "./types";
 import { addDays, weekendRange } from "@/components/events/format";
 
@@ -112,8 +113,33 @@ export function affords(budget: Budget, priceText: string): boolean {
   return price ? meets(price, budgetRange(budget)) : budgetRange(budget).max !== 0;
 }
 
-/** The core of the Guide: three real picks, a few dated events, and (when a day is chosen) a plan. */
-export async function guide(viewerId: string, answers: GuideAnswers, city: CityId = DEFAULT_CITY): Promise<GuideResult> {
+const FILLER = new Set("the and for you your with from that this some something anything things stuff more lots very really just like love want try new good fun being doing making going getting learning into out about when was were are not all any".split(" "));
+const stem = (w: string) => (w.length > 3 && /[^s]s$/.test(w) ? w.slice(0, -1) : w);
+const stems = (s: string) => s.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).map(stem);
+
+/**
+ * How well a listing fits what someone typed: 2 for everything they said, 1 for the main word, 0 for neither.
+ * "Live music" is about music. A bait shop called Live Bait shares a word with it and nothing else.
+ */
+export function fits(curious: string, text: string): { level: 0 | 1 | 2; said: string } {
+  const have = new Set(stems(text));
+  let best: { level: 0 | 1 | 2; said: string } = { level: 0, said: "" };
+  for (const part of curious.split(/[,.;!?\n/&]+|\b(?:and|or)\b/i)) {
+    const words = part.toLowerCase().split(/[^a-z0-9]+/).map((w) => [w, stem(w)] as const).filter(([w]) => w.length > 2 && !FILLER.has(w));
+    if (!words.length) continue;
+    const hit = words.filter(([, w]) => have.has(w));
+    const all = hit.length === words.length;
+    // The last word is the main one in a short phrase. In a whole sentence any two words will do.
+    const some = words.length > 3 ? hit.length > 1 : have.has(words.at(-1)![1]);
+    const level = all ? 2 : some ? 1 : 0;
+    if (level > best.level) best = { level, said: (all ? words : hit).map(([w]) => w).slice(0, 3).join(" ") };
+  }
+  return best;
+}
+const about = (a: Activity) => `${a.title} ${a.tags.join(" ")}`;
+
+/** What the Guide may suggest to this person, and everything they've told us, today's answers first. */
+async function forViewer(viewerId: string, answers: GuideAnswers, city: CityId) {
   const d = await db();
   const [all, saved, board, rejected] = await Promise.all([
     allPublished(city),
@@ -121,18 +147,58 @@ export async function guide(viewerId: string, answers: GuideAnswers, city: CityI
     d.query("select activity_id from board_items where user_id = $1 and activity_id is not null", [viewerId]).then((r) => new Set(r.map((x) => String(x.activity_id)))),
     d.query("select activity_id from feedback where user_id = $1 and action = 'not_for_me'", [viewerId]).then((r) => new Set(r.map((x) => String(x.activity_id)))),
   ]);
-  // Today's answers lead; what the person has taught the app before still counts.
   const prefs = {
     ...saved,
     interests: answers.interests.length ? answers.interests : saved.interests,
-    curiousAbout: [answers.curious, saved.curiousAbout].filter(Boolean).join(" "),
+    curiousAbout: "", // matched by fits(), which reads whole phrases
     budget: answers.budget,
     energy: answers.energy,
     social: answers.social,
     time: answers.when === "tonight" ? ("evening" as const) : answers.when === "weekend" ? ("weekend" as const) : ("flexible" as const),
   };
-  const pool = all.filter((a) => !board.has(a.id) && !rejected.has(a.id) && a.placeKind !== "eatery");
-  const ranked = pool.map((a) => ({ a, ...scoreActivity(a, prefs) })).sort((x, y) => y.score - x.score);
+  const curious = answers.curious.trim() || saved.curiousAbout;
+  const ranked = all
+    .filter((a) => !board.has(a.id) && !rejected.has(a.id) && a.placeKind !== "eatery")
+    .map((a) => {
+      const s = scoreActivity(a, prefs);
+      const f = fits(curious, about(a));
+      return { a, score: s.score + f.level * 1.5, reasons: f.level ? [`You said "${f.said}"`, ...s.reasons] : s.reasons };
+    })
+    .sort((x, y) => y.score - x.score);
+  return { all, prefs, rejected, ranked };
+}
+
+/**
+ * "Surprise me": one thing, different every time, from anywhere in Lively. It keeps to the practical
+ * answers (budget, company, energy) and leans away from what they picked, or it wouldn't be a surprise.
+ */
+export async function surprise(viewerId: string, answers: GuideAnswers, seen: string[] = [], city: CityId = DEFAULT_CITY, random = Math.random): Promise<GuidePick | null> {
+  const { prefs, ranked } = await forViewer(viewerId, answers, city);
+  const last = new Set(seen);
+  const any = <T,>(list: T[]) => list[Math.floor(random() * list.length)];
+  const { max } = budgetRange(answers.budget);
+  const priceOk = (a: Activity) => (max === 0 ? isFree(a) : affords(answers.budget, isFree(a) ? "Free" : a.costText) && a.costTier <= topLevel(answers.budget));
+  const can = ranked.filter(({ a }) => priceOk(a)
+    && !(answers.social !== "either" && a.social !== "either" && a.social !== answers.social)
+    && !(answers.energy === "low" && a.energy === "high") && !(answers.energy === "high" && a.energy === "low"));
+  // Seen them all: start again, but never the same one twice in a row.
+  const left = can.filter(({ a }) => !last.has(a.id));
+  const pool = left.length ? left : can.filter(({ a }) => a.id !== seen.at(-1));
+  const pictured = pool.filter(({ a }) => hasRealPhoto(a.media));
+  const from = pictured.length ? pictured : pool;
+  if (!from.length) return null;
+  const areas = [...new Set(from.map(({ a }) => a.category))];
+  const unpicked = areas.filter((c) => !prefs.interests.includes(c));
+  // Mostly somewhere they didn't pick. The area is drawn first, so the biggest one doesn't win every time.
+  const area = any(unpicked.length && random() < 0.75 ? unpicked : areas);
+  const { a } = any(from.filter((r) => r.a.category === area).slice(0, 40));
+  const fresh = !prefs.interests.includes(a.category);
+  return toPick(a, [fresh && prefs.interests.length ? `Something new: ${CATEGORY_LABELS[a.category].toLowerCase()}` : CATEGORY_LABELS[a.category]], fresh && prefs.interests.length > 0);
+}
+
+/** The core of the Guide: three real picks, a few dated events, and (when a day is chosen) a plan. */
+export async function guide(viewerId: string, answers: GuideAnswers, city: CityId = DEFAULT_CITY): Promise<GuideResult> {
+  const { all, prefs, rejected, ranked } = await forViewer(viewerId, answers, city);
 
   // Two best fits from different categories, plus one from somewhere they didn't pick.
   const picks: GuidePick[] = [];
@@ -149,14 +215,12 @@ export async function guide(viewerId: string, answers: GuideAnswers, city: CityI
 
   // Dated events in the chosen window, matched to their interests and words.
   const win = windowFor(answers.when, undefined, answers);
-  const words = answers.curious.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 3);
   const evs = (await listEvents(viewerId, { city, from: win?.from, to: win?.to ?? addDays(todayInLondon(), 30), limit: 300 }).catch(() => [] as CityEventView[]))
     .filter((e) => e.kind !== "promotion" && affords(answers.budget, e.priceText))
     .map((e) => {
-      const hay = `${e.title} ${e.summary} ${e.tags.join(" ")}`.toLowerCase();
-      const hits = words.filter((w) => hay.includes(w));
-      const s = (prefs.interests.includes(e.category) ? 2 : 0) + hits.length * 1.5 + (e.going > 0 ? 0.3 : 0);
-      const why = hits.length ? `Mentions ${hits.slice(0, 2).join(" and ")}` : prefs.interests.includes(e.category) ? `${CATEGORY_LABELS[e.category]}, which you picked` : `On in ${CITIES[city].name}`;
+      const hit = fits(answers.curious, `${e.title} ${e.summary} ${e.tags.join(" ")}`);
+      const s = (prefs.interests.includes(e.category) ? 2 : 0) + hit.level * 1.5 + (e.going > 0 ? 0.3 : 0);
+      const why = hit.level ? `You said "${hit.said}"` : prefs.interests.includes(e.category) ? `${CATEGORY_LABELS[e.category]}, which you picked` : `On in ${CITIES[city].name}`;
       return { e, s, why };
     })
     .sort((x, y) => y.s - x.s || x.e.startsOn.localeCompare(y.e.startsOn));

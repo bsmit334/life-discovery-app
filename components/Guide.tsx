@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { call } from "@/lib/client";
 import { budgetRange, sayRange } from "@/lib/ownRange";
 import RangePick from "./RangePick";
@@ -15,10 +15,15 @@ const WHEN: Opt<GuideWhen> = [["tonight", "Tonight"], ["weekend", "This weekend"
 const BUDGET: { v: Budget; l: string }[] = [{ v: "free", l: "Free" }, { v: "low", l: "Under $25" }, { v: "medium", l: "Up to ~$75" }, { v: "any", l: "Doesn't matter" }];
 const sayBudget = (b: Budget) => BUDGET.find((o) => o.v === b)?.l ?? sayRange(budgetRange(b), "$");
 const SOCIAL: Opt<Social> = [["solo", "On my own"], ["social", "With people"], ["either", "Either"]];
-const ENERGY: Opt<GuideAnswers["energy"]> = [["low", "Chill"], ["medium", "In between"], ["high", "Get me moving"], ["any", "Surprise me"]];
+const ENERGY: Opt<GuideAnswers["energy"]> = [["low", "Chill"], ["medium", "In between"], ["high", "Get me moving"], ["any", "Any"]];
 
-function Pills<T extends string>({ opts, value, onPick }: { opts: Opt<T>; value?: T; onPick: (v: T) => void }) {
-  return <div className="row">{opts.map(([v, l]) => <button key={v} type="button" className={`pill ${value === v ? "on" : ""}`} onClick={() => onPick(v)}>{l}</button>)}</div>;
+function Pills<T extends string>({ label, showLabel = false, opts, value, onPick }: { label: string; showLabel?: boolean; opts: Opt<T>; value?: T; onPick: (v: T) => void }) {
+  return (
+    <div className="range" role="group" aria-label={label}>
+      {showLabel && <b className="range-label">{label}</b>}
+      <div className="range-row">{opts.map(([v, l]) => <button key={v} type="button" className={`pill ${value === v ? "on" : ""}`} aria-pressed={value === v} onClick={() => onPick(v)}>{l}</button>)}</div>
+    </div>
+  );
 }
 
 function Bubble({ from, children }: { from: "guide" | "you"; children: React.ReactNode }) {
@@ -33,10 +38,29 @@ export default function Guide({ signedIn, initialInterests, cityName = "London" 
   const [err, setErr] = useState("");
   const [saved, setSaved] = useState<Record<string, string>>({});
 
-  const next = () => setStep((s) => s + 1);
+  const [odd, setOdd] = useState<GuidePick | null>(null);
+  const [looking, setLooking] = useState(false);
+  const seen = useRef<string[]>([]);
+  const oddCard = useRef<HTMLDivElement>(null);
+
+  const next = () => { setOdd(null); setErr(""); setStep((s) => s + 1); };
+  /** One thing they'd never have searched for, straight away. Every tap brings a different one. */
+  async function surpriseMe() {
+    setLooking(true);
+    setErr("");
+    try {
+      const { pick } = await call<{ pick: GuidePick | null }>("/api/guide", { ...a, surprise: true, seen: seen.current });
+      if (!pick) throw new Error("Nothing fits those answers. Try a wider budget, or change who's coming.");
+      seen.current = [...seen.current, pick.id].slice(-100);
+      setOdd(pick);
+      requestAnimationFrame(() => oddCard.current?.scrollIntoView({ block: "center", behavior: "smooth" }));
+    } catch (e) { setErr((e as Error).message); }
+    setLooking(false);
+  }
   async function run(final: GuideAnswers) {
     setBusy(true);
     setErr("");
+    setOdd(null);
     try { setRes(await call<GuideResult>("/api/guide", final)); setStep(99); } catch (e) { setErr((e as Error).message); }
     setBusy(false);
   }
@@ -77,8 +101,8 @@ export default function Guide({ signedIn, initialInterests, cityName = "London" 
       <Bubble from="guide">What's made you feel most alive lately, or what are you curious about? A word or two is plenty.</Bubble>
       {step === 0 ? (
         <form className="gd-answer" onSubmit={(e) => { e.preventDefault(); next(); }}>
-          <input autoFocus value={a.curious} onChange={(e) => setA({ ...a, curious: e.target.value })} placeholder="e.g. live music, being outside, making something" aria-label="What are you curious about" maxLength={300} />
-          <div className="row"><button className="btn primary sm">Next</button><button type="button" className="btn sm" onClick={next}>Skip</button></div>
+          <input autoFocus value={a.curious} onChange={(e) => setA({ ...a, curious: e.target.value })} placeholder="e.g. live music, being outside" aria-label="What are you curious about" maxLength={300} />
+          <div className="row"><button className="btn primary sm">Next</button><button type="button" className="btn sm" onClick={next}>Skip</button><button type="button" className="btn sm" disabled={looking} onClick={surpriseMe}>{looking ? "Looking..." : "Surprise me"}</button></div>
         </form>
       ) : a.curious ? <Bubble from="you">{a.curious}</Bubble> : null}
 
@@ -94,7 +118,7 @@ export default function Guide({ signedIn, initialInterests, cityName = "London" 
       {step >= 2 && <Bubble from="guide">When are you free?</Bubble>}
       {step === 2 && (
         <div className="gd-answer">
-          <Pills opts={WHEN} value={a.when} onPick={(when) => { setA({ ...a, when }); if (when !== "dates") next(); }} />
+          <Pills label="When" opts={WHEN} value={a.when} onPick={(when) => { setA({ ...a, when }); if (when !== "dates") next(); }} />
           {a.when === "dates" && (
             <form className="range-own" onSubmit={(e) => { e.preventDefault(); next(); }}>
               <label><span>From</span><input type="date" required value={a.from ?? ""} onChange={(e) => setA({ ...a, from: e.target.value })} /></label>
@@ -106,17 +130,19 @@ export default function Guide({ signedIn, initialInterests, cityName = "London" 
       )}
       {step > 2 && <Bubble from="you">{a.when === "dates" && a.from ? dateLabel(a.from, a.to || undefined) : WHEN.find(([v]) => v === a.when)?.[1]}</Bubble>}
 
-      {step >= 3 && <Bubble from="guide">Budget, and who's coming?</Bubble>}
+      {step >= 3 && <Bubble from="guide">Last one. What suits you?</Bubble>}
       {step === 3 && (
         <div className="gd-answer">
-          <RangePick label="Budget" hideLabel unit="$" own="My own budget" presets={BUDGET} value={a.budget} onChange={(budget) => setA({ ...a, budget: budget as Budget })} />
-          <Pills opts={SOCIAL} value={a.social} onPick={(social) => setA({ ...a, social })} />
-          <Pills opts={ENERGY} value={a.energy} onPick={(energy) => setA({ ...a, energy })} />
-          <div className="row"><button className="btn primary sm" disabled={busy} onClick={() => run(a)}>{busy ? "Finding things..." : "Show me"}</button></div>
-          {err && <p className="error">{err}</p>}
+          <RangePick label="Budget" unit="$" own="My own budget" presets={BUDGET} value={a.budget} onChange={(budget) => setA({ ...a, budget: budget as Budget })} />
+          <Pills label="Who's coming" showLabel opts={SOCIAL} value={a.social} onPick={(social) => setA({ ...a, social })} />
+          <Pills label="Energy" showLabel opts={ENERGY} value={a.energy} onPick={(energy) => setA({ ...a, energy })} />
+          <div className="gd-go">
+            <button className="btn primary" disabled={busy} onClick={() => run(a)}>{busy ? "Finding things..." : "Show me"}</button>
+            <button type="button" className="btn" disabled={looking} onClick={surpriseMe}>{looking ? "Looking..." : "Surprise me"}</button>
+          </div>
         </div>
       )}
-      {step > 3 && <Bubble from="you">{[sayBudget(a.budget), SOCIAL.find(([v]) => v === a.social)?.[1], ENERGY.find(([v]) => v === a.energy)?.[1]].join(" · ")}</Bubble>}
+      {step > 3 && <Bubble from="you">{[a.budget === "any" ? "Any budget" : sayBudget(a.budget), a.social === "either" ? "Alone or with people" : SOCIAL.find(([v]) => v === a.social)?.[1], a.energy === "any" ? "Any energy" : ENERGY.find(([v]) => v === a.energy)?.[1]].join(" · ")}</Bubble>}
 
       {res && step === 99 && (
         <>
@@ -180,13 +206,29 @@ export default function Guide({ signedIn, initialInterests, cityName = "London" 
             </>
           )}
 
-          {err && <p className="error">{err}</p>}
           <p className="muted small">Prices, dates and times come from each listing. Check the venue's own site before you go.</p>
           <div className="row">
-            <button className="btn sm" onClick={() => { setRes(null); setStep(0); setSaved({}); }}>Start over</button>
+            <button className="btn sm" onClick={() => { setRes(null); setOdd(null); setErr(""); setStep(0); setSaved({}); }}>Start over</button>
+            <button type="button" className="btn sm" disabled={looking} onClick={surpriseMe}>{looking ? "Looking..." : "Surprise me"}</button>
             {signedIn && (saved.prefs ? <span className="small muted">{saved.prefs}</span> : <button className="btn sm" onClick={() => saveAnswers().catch((e) => setErr(e.message))}>Use these answers for my feed</button>)}
           </div>
         </>
+      )}
+
+      {err && <p className="error" role="alert">{err}</p>}
+      {odd && (
+        <div className="gd-odd" ref={oddCard} aria-live="polite">
+          <Link prefetch={false} href={`/activity/${odd.id}`} className="gd-odd-link">
+            {odd.photo && <img key={odd.id} src={odd.photo} alt="" />}
+            <span className="muted small">{odd.why.join(" · ")}</span>
+            <b>{odd.title}</b>
+            <span className="muted small">{[odd.costText, odd.timeText].filter(Boolean).join(" · ")}</span>
+          </Link>
+          <div className="gd-go">
+            {saved[odd.id] ? <span className="btn" role="status">{saved[odd.id]}</span> : <button type="button" className="btn primary" onClick={() => savePick(odd).catch((e) => setErr(e.message))}>Want to try</button>}
+            <button type="button" className="btn" disabled={looking} onClick={surpriseMe}>{looking ? "Looking..." : "Another one"}</button>
+          </div>
+        </div>
       )}
     </div>
   );
