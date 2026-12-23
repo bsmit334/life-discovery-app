@@ -12,6 +12,9 @@ const GENERIC = new Set([
   "arts", "crafts", "collectibles", "music", "outdoors", "performing", "wellness", "games", "food-and-drink", "firsts", "skills",
   "gym-and-sport", "gym", "classes", "rec centre", "eat-out", "restaurant", "quick bite", "shopping", "festival", "annual",
   "downtown", "style", "fashion", "home",
+  // where it is, and words that fit almost anything
+  "toronto", "map-listing", "program", "beginner", "explore", "life", "classic", "friends", "milestones", "online", "play", "listen", "create",
+  "events", "active", "passive", "flexible", "project", "weeknight", "quick-win",
 ]);
 
 export const isSpecificTag = (t: string) => !GENERIC.has(t);
