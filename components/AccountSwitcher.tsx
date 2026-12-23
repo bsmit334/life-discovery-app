@@ -57,7 +57,7 @@ export function AccountName({ username }: { username: string }) {
   return (
     <>
       <h1><button type="button" className="acc-name" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-label={`${username}. Switch account or log out`}>
-        <span className="ellipsis">{username}</span>
+        <span>{username}</span>
         <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
       </button></h1>
       {open && <AccountSheet onClose={() => setOpen(false)} />}
