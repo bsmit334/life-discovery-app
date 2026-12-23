@@ -23,6 +23,9 @@ import { getCommunity } from "@/lib/growth";
 
 export const dynamic = "force-dynamic";
 
+/** Shortcuts at the top, because the page is long. */
+const SECTIONS = [["profile", "Profile"], ["interests", "Interests"], ["privacy", "Privacy"], ["alerts", "Alerts"], ["messages", "Messages"], ["school", "School"], ["work", "Creator and business"], ["account", "Account"]] as const;
+
 export default async function Page() {
   const u = await requirePageUser({ next: "/settings" });
   const saved = (await listBoard(u.id)).length;
@@ -37,23 +40,26 @@ export default async function Page() {
           <h1 style={{ fontSize: 24, margin: 0 }}>Settings</h1>
           <span className="muted small">{saved} saved · {tried} tried</span>
         </div>
-        <EditProfile initial={own} uploads={storageMode() !== "off"} />
+        <nav className="set-jump" aria-label="Settings sections">
+          {SECTIONS.map(([id, label]) => <a key={id} href={`#${id}`} className="pill">{label}</a>)}
+        </nav>
+        <section id="profile" className="set-sec"><EditProfile initial={own} uploads={storageMode() !== "off"} /></section>
         <div className="row">
           <Link href="/board" className="btn">Life Board</Link>
           <Link href="/board?tab=journey" className="btn">Journey</Link>
           <Link href="/stories/settings" className="btn">Stories</Link>
           <Link href="/invite" className="btn">Invite friends</Link>
         </div>
-        <CommunitySettings initial={await getCommunity(u.id)} />
-        <h2 className="section-title center">Discover yourself</h2>
+        <section id="school" className="set-sec"><CommunitySettings initial={await getCommunity(u.id)} /></section>
+        <h2 id="interests" className="section-title center set-sec">Your interests</h2>
         <p className="muted center">Your feed uses these answers plus your Interested / Want to try / Not for me taps. It never locks you into a type: about 1 in 4 ideas is deliberately something different.</p>
         <PreferencesForm initial={await getPreferences(u.id)} />
-        <SharingSettings initial={boardVis.visibility} available={boardVis.available} blocked={blocked} username={own.username} findable={findable} />
-        <PhoneAlerts />
-        <RemindersForm initial={reminders} available={available} emailReady={emailConfigured()} />
-        <MessageSettings initial={await getMessageSettings(u.id)} />
+        <section id="privacy" className="set-sec"><SharingSettings initial={boardVis.visibility} available={boardVis.available} blocked={blocked} username={own.username} findable={findable} /></section>
+        <section id="alerts" className="set-sec stack"><PhoneAlerts />
+        <RemindersForm initial={reminders} available={available} emailReady={emailConfigured()} /></section>
+        <section id="messages" className="set-sec"><MessageSettings initial={await getMessageSettings(u.id)} /></section>
         <GetAppPanel />
-        <div className="panel">
+        <div className="panel set-sec" id="work">
           <h2>Make content?</h2>
           <p className="muted">Local creators and everyday people: see how your posts are doing (views, saves, plans) and which places you've featured.</p>
           <Link href="/studio" className="btn dark">Creator studio</Link>
@@ -68,7 +74,7 @@ export default async function Page() {
           <p className="muted" style={{ margin: 0 }}>Three quick questions about the pilot. Answer any time things change.</p>
           <Link href="/feedback" className="btn dark">Give pilot feedback</Link>
         </div>
-        <AccountActions />
+        <section id="account" className="set-sec"><AccountActions /></section>
         <p className="muted small center">Signed in as {u.email}</p>
         <p className="small center" style={{ display: "flex", flexWrap: "wrap", gap: "8px 16px", justifyContent: "center", fontWeight: 600 }}>
           <Link href="/privacy">Privacy Policy</Link>

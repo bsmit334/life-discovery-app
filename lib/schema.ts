@@ -1279,4 +1279,6 @@ create table if not exists post_skills (
 );
 create index if not exists post_skills_skill_idx on post_skills(skill, created_at desc);
 alter table post_skills enable row level security;
+-- where a save is, in the member's own words (supabase/042)
+alter table board_items add column if not exists place jsonb;
 `;

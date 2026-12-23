@@ -1,4 +1,5 @@
 "use client";
+import { saysWhere } from "@/lib/watchKinds";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -46,7 +47,7 @@ export default function PlanView({ initial, me, code, activity, invite, home = n
   }
   // A watch party with no spots to vote on is at the host's own place.
   const watching = invite.motif === "screen" || invite.motif === "film";
-  const atHome = invite.motif === "screen" && !night && !activity && !p.pageItem;
+  const atHome = invite.motif === "screen" && !night && !activity && !p.pageItem && !saysWhere(p.note);
   const host = p.members.find((m) => m.isOwner);
   const [boarded, setBoarded] = useState(onBoard);
   const say = (m: string) => { setToast(m); setTimeout(() => setToast(""), 2500); };

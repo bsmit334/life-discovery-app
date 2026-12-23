@@ -110,9 +110,10 @@ export default function AuthForm({ mode, notice }: { mode: "login" | "signup"; n
                   <optgroup label="Toronto">
                     {COMMUNITIES.filter((c) => c.city === "toronto").map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
                   </optgroup>
+                  <option value="other">Mine isn't listed</option>
                 </select>
                 {form.community && (
-                  <input aria-label="Club, team or program (optional)" placeholder="Club, team or program (optional)" maxLength={60} value={form.communityNote} onChange={(e) => setForm({ ...form, communityNote: e.target.value })} style={{ marginTop: 8 }} />
+                  <input aria-label={form.community === "other" ? "Your school or community" : "Club, team or program (optional)"} placeholder={form.community === "other" ? "Type your school, club or community" : "Club, team or program (optional)"} maxLength={60} value={form.communityNote} onChange={(e) => setForm({ ...form, communityNote: e.target.value })} style={{ marginTop: 8 }} />
                 )}
                 <p className="muted small" style={{ marginTop: 6 }}>Helps us show what's popular with people like you. Nobody else sees it.</p>
               </div>

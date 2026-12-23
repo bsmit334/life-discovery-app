@@ -39,6 +39,9 @@ export default function QuickStart({ name, initial, city: initialCity, next }: {
 }) {
   const [step, setStep] = useState<Step>("pick");
   const [interests, setInterests] = useState(initial.interests);
+  // Things they typed in themselves. They go on the board next to our picks.
+  const [mine, setMine] = useState<string[]>([]);
+  const [typed, setTyped] = useState("");
   const [budget, setBudget] = useState(initial.budget);
   const [city, setCity] = useState(initialCity);
   const [picks, setPicks] = useState<StarterPick[]>([]);
@@ -70,7 +73,21 @@ export default function QuickStart({ name, initial, city: initialCity, next }: {
     try { await fn(); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
 
+  const add = () => {
+    const t = typed.trim();
+    if (t && !mine.some((m) => m.toLowerCase() === t.toLowerCase())) setMine([...mine, t].slice(0, 6));
+    setTyped("");
+  };
+  /** Saves what they typed. Runs once: the list empties as each one is kept. */
+  async function keepMine() {
+    for (const title of typed.trim() ? [...mine, typed.trim()] : mine) {
+      await call("/api/board", { title });
+      setMine((xs) => xs.filter((x) => x !== title));
+    }
+    setTyped("");
+  }
   const build = () => run(async () => {
+    add();
     await switchCity(city);
     const first = next?.match(/^\/activity\/([A-Za-z0-9_-]+)/)?.[1];
     const s = await call<Starter>("/api/quickstart", { interests, budget, first });
@@ -82,6 +99,7 @@ export default function QuickStart({ name, initial, city: initialCity, next }: {
     setStep("board");
   });
   async function skip() {
+    await keepMine();
     await call("/api/preferences", { interests, budget, onboarded: true });
     window.location.href = next ?? "/board?welcome=1";
   }
@@ -96,6 +114,7 @@ export default function QuickStart({ name, initial, city: initialCity, next }: {
     setSwapped(`Swapped in: ${incoming.activity.title}`);
   }
   const keep = () => run(async () => {
+    await keepMine();
     setSaved(await call<BoardItem[]>("/api/quickstart", { ids: picks.map((p) => p.activity.id), look }, "PUT"));
     const ready = plannable(picks);
     // Something to go out for, when there is one, rather than a recipe.
@@ -156,6 +175,14 @@ export default function QuickStart({ name, initial, city: initialCity, next }: {
               );
             })}
           </div>
+          <form className="qs-own" onSubmit={(e) => { e.preventDefault(); add(); }}>
+            <label htmlFor="qs-own">Something of your own?</label>
+            <div className="row" style={{ flexWrap: "nowrap" }}>
+              <input id="qs-own" value={typed} maxLength={80} onChange={(e) => setTyped(e.target.value)} placeholder="e.g. Learn to surf, see Japan" />
+              <button className="btn" disabled={!typed.trim() || mine.length >= 6}>Add</button>
+            </div>
+            {mine.length > 0 && <div className="pills">{mine.map((m) => <button type="button" key={m} className="pill on" aria-label={`Take off ${m}`} onClick={() => setMine(mine.filter((x) => x !== m))}>{m} <Icon name="x" size={12} /></button>)}</div>}
+          </form>
           <div className="qs-row" role="group" aria-label="City">
             <b>City</b>
             {CITY_IDS.map((c) => <button type="button" key={c} className={`pill ${city === c ? "on" : ""}`} aria-pressed={city === c} onClick={() => setCity(c)}>{CITIES[c].name}</button>)}
@@ -170,7 +197,7 @@ export default function QuickStart({ name, initial, city: initialCity, next }: {
       {step === "board" && (
         <>
           <h1 ref={head} tabIndex={-1}>Here's your first board</h1>
-          <p className="muted qs-live" aria-live="polite">{swapped || "Tap anything to swap it for something else."}</p>
+          <p className="muted qs-live" aria-live="polite">{swapped || (mine.length ? "Tap to swap. Your own ideas go on it too." : "Tap anything to swap it for something else.")}</p>
           <div className="qs-looks" role="group" aria-label="Board look">
             {LOOKS.map((k) => <button type="button" key={k} className={`pill ${look === k ? "on" : ""}`} aria-pressed={look === k} onClick={() => setLook(k)}>{BOARD_LOOKS[k].label}</button>)}
           </div>
