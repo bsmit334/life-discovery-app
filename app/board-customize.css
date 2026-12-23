@@ -1,0 +1,60 @@
+/* Customizing a board in place: a low panel (cz-) with the board in view above it. */
+.lboard.cz-open { --panel: calc(300px + var(--safe-bottom)); --bc-b: var(--panel); }
+.lboard.cz-open .bc-port { padding-bottom: calc(var(--panel) + 14px); }
+.lboard.cz-open .bc-zoom { display: none; }
+.cz { position: fixed; left: 0; right: 0; bottom: 0; z-index: 70; height: var(--panel); margin: 0 auto; max-width: 640px; display: flex; flex-direction: column; background: #fff; color: var(--ink); border-radius: 24px 24px 0 0; box-shadow: 0 -6px 30px rgba(0,0,0,.2); padding-bottom: var(--safe-bottom); animation: cz-up .22s ease-out; --b-ink: var(--ink); --b-sub: var(--ink-2); --b-bg: #fff; --b-card: #fff; }
+@keyframes cz-up { from { transform: translateY(40%); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .cz { animation: none; } }
+.cz-head { flex: none; display: flex; align-items: center; gap: 8px; padding: 10px 12px 6px 18px; }
+.cz-head > b { flex: 1; min-width: 0; font-size: 16px; font-weight: 700; }
+.cz-head button { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; border: 0; border-radius: 999px; background: none; color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; padding: 0 12px; }
+.cz-head .cz-ico { width: 40px; padding: 0; margin-left: -10px; }
+.cz-head button:disabled { opacity: .35; cursor: default; }
+.cz-head .cz-done { background: #164a3a; color: #fff; padding: 0 18px; }
+.cz-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 16px 10px; display: flex; flex-direction: column; gap: 10px; }
+.cz-body > * { flex: none; }
+.cz-row { display: flex; gap: 8px; overflow-x: auto; margin: 0 -16px; padding: 2px 16px 4px; scrollbar-width: none; }
+.cz-row::-webkit-scrollbar { display: none; }
+.cz-card { flex: 0 0 108px; display: flex; flex-direction: column; gap: 0; padding: 7px; border: 1.5px solid var(--line); border-radius: 16px; background: #fff; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.cz-card.on { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.cz-card b { margin-top: 7px; font-size: 12.5px; font-weight: 600; line-height: 1.2; }
+.cz-art { display: grid; place-items: center; height: 54px; border-radius: 10px; background: var(--soft); color: #164a3a; }
+.cz-font { font-size: 30px; font-weight: 700; color: var(--ink); }
+.cz-card :is(.layout-icon, .look-art) { height: 54px; }
+.cz-hint { margin: 0; font-size: 13px; color: var(--ink-2); }
+.cz-line { display: flex; flex-wrap: wrap; gap: 8px; }
+.lboard .cz .chip { min-height: 38px; color: var(--ink); background: #fff; border-color: var(--soft-2); }
+.lboard .cz .chip.on { background: #164a3a; border-color: #164a3a; color: #fff; }
+.cz .field { margin: 0; }
+.cz .theme-swatches { grid-template-columns: none; grid-auto-flow: column; grid-template-rows: repeat(2, auto); grid-auto-columns: 128px; overflow-x: auto; margin: 0 -16px; padding: 2px 16px 4px; scrollbar-width: none; }
+.cz .theme-swatches::-webkit-scrollbar { display: none; }
+.cz .swatch { padding: 5px 8px 5px 5px; gap: 8px; border-radius: 12px; } .cz .swatch-chip { width: 30px; height: 30px; }
+.cz .fb-shapes { margin: 0 -16px; padding: 0 16px 4px; scrollbar-width: none; }
+.cz-mix { border-radius: 6px; }
+.fb-shapes .sp-ico.cz-mix { background: repeating-linear-gradient(45deg, #164a3a 0 5px, #c5dc58 5px 10px); }
+.cz-tabs { flex: none; display: flex; padding: 4px 8px 8px; border-top: 1px solid var(--line); }
+.cz-tabs button { flex: 1; min-width: 0; min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border: 0; border-radius: 14px; background: none; color: var(--ink-2); font: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer; }
+.cz-tabs button.on { background: var(--soft); color: #164a3a; }
+.cz-acts { display: flex; gap: 4px; overflow-x: auto; margin: 0 -16px; padding: 2px 12px; scrollbar-width: none; }
+.cz-acts::-webkit-scrollbar { display: none; }
+.cz-acts button { flex: 1 0 54px; min-height: 58px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; border: 0; border-radius: 14px; background: none; color: var(--ink); font: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.cz-acts button:hover { background: var(--soft); }
+.cz-acts button:disabled { opacity: .35; cursor: default; }
+.cz-list { display: grid; gap: 8px; }
+.cz-list > div { display: flex; align-items: center; gap: 8px; }
+.cz-item { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 0; border-radius: 16px; background: var(--soft); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.cz-item span { display: grid; } .cz-item b { font-size: 14.5px; font-weight: 600; } .cz-item small { font-size: 12.5px; color: var(--ink-2); }
+/* The row of buttons a board rests with. */
+.bc-two .bc-open.round { width: 44px; padding: 0; justify-content: center; }
+.bc-two .bc-open { height: 44px; }
+@media (max-width: 380px) { .bc-two { gap: 6px; } .bc-two .bc-open:not(.round) { padding: 0 12px; } }
+/* On a computer there's room beside the board. */
+@media (min-width: 800px) {
+  .lboard.cz-open { --bc-b: 20px; }
+  .lboard.cz-open .bc-port { padding-right: 384px; padding-bottom: 20px; }
+  .cz { left: auto; right: 16px; top: calc(var(--top-h) + 60px); bottom: 16px; width: 352px; height: auto; max-height: 620px; border-radius: 24px; animation: none; }
+  .cz-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; }
+  .cz .theme-swatches { grid-auto-flow: row; grid-template-rows: none; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-columns: auto; max-height: none; overflow: visible; }
+  .cz .fb-shapes { flex-wrap: wrap; overflow: visible; }
+  .cz-acts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); overflow: visible; }
+}
