@@ -31,6 +31,8 @@ export default function Reels({ items: first, tab, filters, city, friends, board
   const [items, setItems] = useState(first);
   const [active, setActive] = useState(0);
   const [muted, setMuted] = useState(true);
+  // Phones in low power mode refuse to start a video by themselves.
+  const [blocked, setBlocked] = useState(false);
   const [toast, setToast] = useState("");
   const [sending, setSending] = useState<PostView | null>(null);
   const [menu, setMenu] = useState<PostView | null>(null);
@@ -65,7 +67,7 @@ export default function Reels({ items: first, tab, filters, city, friends, board
   useEffect(() => {
     root.current?.querySelectorAll("video").forEach((v) => {
       const i = Number(v.closest<HTMLElement>("[data-i]")?.dataset.i);
-      if (i === active) v.play().catch(() => {});
+      if (i === active) v.play().then(() => setBlocked(false), (e: Error) => e.name === "NotAllowedError" && setBlocked(true));
       else v.pause();
     });
   }, [active, items.length]);
@@ -191,7 +193,7 @@ export default function Reels({ items: first, tab, filters, city, friends, board
           <section className="reel" data-i={i} key={it.key} aria-label={it.kind === "post" ? `Post by ${it.post.author.username}` : `${it.user.username} ${it.line}: ${it.idea.title}`}>
             <div className={`reel-frame ${it.kind === "post" ? "" : "is-pick"}`}>
               {it.kind === "post" ? (
-                <Media p={it.post} active={i === active} near={Math.abs(i - active) <= 2} muted={muted} onTap={() => setMuted((m) => !m)} onDoubleTap={() => !it.post.liked && like(it.post, true)} />
+                <Media p={it.post} active={i === active} next={i === active + 1} near={Math.abs(i - active) <= 2} muted={muted} blocked={blocked} onPlay={() => setBlocked(false)} onTap={() => setMuted((m) => !m)} onDoubleTap={() => !it.post.liked && like(it.post, true)} />
               ) : <PickMedia it={it} near={Math.abs(i - active) <= 2} />}
               {it.kind === "post" && it.post.mediaKind === "video" && (
                 <button className="reel-mute" onClick={() => setMuted((m) => !m)} aria-label={muted ? "Unmute" : "Mute"}><Icon name={muted ? "muted" : "sound"} size={18} /></button>
@@ -366,11 +368,13 @@ function EndCard({ skill, tab, empty, filtered, friends, onClear, onFilter }: { 
   );
 }
 
-function Media({ p, active, near, muted, onTap, onDoubleTap }: { p: PostView; active: boolean; near: boolean; muted: boolean; onTap: () => void; onDoubleTap: () => void }) {
+function Media({ p, active, next, near, muted, blocked, onPlay, onTap, onDoubleTap }: { p: PostView; active: boolean; next: boolean; near: boolean; muted: boolean; blocked: boolean; onPlay: () => void; onTap: () => void; onDoubleTap: () => void }) {
   const [burst, setBurst] = useState(0);
   const last = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const box = useRef<HTMLDivElement>(null);
   const tap = () => {
+    if (blocked && active && p.mediaKind === "video") return void box.current?.querySelector("video")?.play().then(onPlay, () => {});
     const t = Date.now();
     if (t - last.current < 300) {
       clearTimeout(timer.current);
@@ -380,14 +384,15 @@ function Media({ p, active, near, muted, onTap, onDoubleTap }: { p: PostView; ac
     last.current = t;
   };
   return (
-    <div className="reel-media" onClick={tap}>
+    <div className="reel-media" ref={box} onClick={tap}>
       {p.mediaKind === "video" ? (
-        near ? <TrimmedVideo s={slidesOf(p)[0]} muted={muted} loop playsInline preload={active ? "auto" : "metadata"} /> : null
+        near ? <TrimmedVideo s={slidesOf(p)[0]} muted={muted} loop playsInline preload={active || next ? "auto" : "metadata"} /> : null
       ) : slidesOf(p).length > 1 ? (
         <PostMedia post={{ ...p, aspect: undefined }} fit="cover" imgProps={{ loading: near ? "eager" : "lazy" }} />
       ) : (
         <SlideMedia s={slidesOf(p)[0]} imgProps={{ className: active ? "kb" : "", loading: near ? "eager" : "lazy" }} />
       )}
+      {blocked && active && p.mediaKind === "video" && <button className="reel-play" aria-label="Play video"><Icon name="play" size={34} /></button>}
       {burst > 0 && <span key={burst} className="burst"><Icon name="heart" size={96} /></span>}
     </div>
   );
