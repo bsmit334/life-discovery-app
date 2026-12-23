@@ -6,7 +6,7 @@ export const BOARD_THEMES = {
   lively: { label: "Lively", bg: "#fbf5e5", ink: "#164a3a", sub: "#5b6b60", accent: "#c5dc58", card: "#ffffff", dark: false },
   paper: { label: "Paper", bg: "#ffffff", ink: "#111111", sub: "#717171", accent: "#164a3a", card: "#ffffff", dark: false },
   sage: { label: "Sage", bg: "#e7eedf", ink: "#1f3b2f", sub: "#5a6c5f", accent: "#164a3a", card: "#ffffff", dark: false },
-  cork: { label: "Cork", bg: "#c89f74", ink: "#2b1d10", sub: "#4a3623", accent: "#164a3a", card: "#fffdf7", dark: false },
+  cork: { label: "Cork", bg: "#c89f74", ink: "#2b1d10", sub: "#3a2817", accent: "#164a3a", card: "#fffdf7", dark: false },
   forest: { label: "Forest", bg: "#164a3a", ink: "#ffffff", sub: "#b9cbbf", accent: "#c5dc58", card: "#1e5a48", dark: true },
   night: { label: "Night", bg: "#121212", ink: "#ffffff", sub: "#a3a3a3", accent: "#c5dc58", card: "#1e1e1e", dark: true },
   studio: { label: "Studio", bg: "#2b2724", ink: "#efe9e1", sub: "#bdb3a6", accent: "#c5dc58", card: "#3a3430", dark: true },
