@@ -2,6 +2,7 @@
 // who follow each other. We only suggest someone when there's a real link (they follow you, one of you
 // invited the other, or you have friends in common). Nobody is searchable by email, phone, school or
 // location, and anyone can take themselves out of search and suggestions in Settings.
+import { notDemoSql } from "./demo";
 import { db } from "./db";
 import { notBlockedSql } from "./going";
 import { toProfile } from "./repo";
@@ -36,7 +37,7 @@ async function search(q: string, viewerId: string, limit: number, extra: string)
   // A bio is only searched for creators and businesses: people should be found by name, not by what they wrote about themselves.
   const match = words.map((_, i) => `(u.username ilike $${i + 5} or u.name ilike $${i + 5} or (u.account_type <> 'person' and u.bio ilike $${i + 5}))`).join(" and ");
   return (await db()).query(
-    `select x.*, (select count(*)::int from follows where followee_id = x.id) as followers from (
+    `select x.*, (select count(*)::int from follows where followee_id = x.id and ${notDemoSql("follower_id")}) as followers from (
        select ${COLUMNS} from users u where ${OPEN} and ${FINDABLE} and ${extra} and ${match}
      ) x
      order by (x.username = $3) desc, (x.i_follow and x.follows_me) desc, x.follows_me desc, x.i_follow desc, x.mutuals desc,

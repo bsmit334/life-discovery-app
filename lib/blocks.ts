@@ -1,5 +1,6 @@
 // Blocking and reporting accounts. Blocking is two-way invisible: neither of you sees the other's
 // profile, posts in Reels, plans, Life Board or activity, and any follows between you are removed.
+import { hiddenDemo } from "./demo";
 import { db, newId, now } from "./db";
 import { AppError, missingTable, notSwitchedOn } from "./errors";
 import { REPORT_KINDS } from "./reportKinds";
@@ -19,6 +20,7 @@ async function guard<T>(fn: () => Promise<T>, fallback?: T): Promise<T> {
 }
 
 export async function blockState(viewerId: string, otherId: string): Promise<{ byMe: boolean; byThem: boolean }> {
+  if (hiddenDemo(otherId)) return { byMe: false, byThem: true }; // simply not there
   return guard(async () => {
     const rows = await (await db()).query(
       "select blocker_id from user_blocks where (blocker_id = $1 and blocked_id = $2) or (blocker_id = $2 and blocked_id = $1)",

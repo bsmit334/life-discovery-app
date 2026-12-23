@@ -2,6 +2,7 @@
 // and star ratings with short recommendations on anything in the app.
 // Like member events (lib/cityEvents.ts), additions go live right away with the
 // member's username on them; anyone can report one and an admin can hide it.
+import { hiddenDemo, notDemoSql } from "./demo";
 import { screenText } from "./moderationServer";
 import { CITIES, TORONTO_PREFIX, DEFAULT_CITY, citySql, type CityId } from "./cities";
 import { db, newId, now, type Row } from "./db";
@@ -272,7 +273,7 @@ export async function ratingsFor(activityId: string, viewerId?: string, limit = 
   const rows = await d.query(
     `select r.*, u.id as a_id, u.username as a_username, u.name as a_name, u.bio as a_bio, u.avatar_url as a_avatar_url, u.website as a_website, u.account_type as a_account_type, u.is_demo as a_is_demo
        from activity_ratings r join users u on u.id = r.user_id
-      where r.activity_id = $1 and r.status = 'published' and to_jsonb(u)->>'suspended_at' is null
+      where r.activity_id = $1 and r.status = 'published' and ${notDemoSql("u.id")} and to_jsonb(u)->>'suspended_at' is null
         and not exists (select 1 from user_blocks bk where (bk.blocker_id = $2 and bk.blocked_id = r.user_id) or (bk.blocker_id = r.user_id and bk.blocked_id = $2))
       order by (r.user_id = $2) desc, (length(r.text) > 0) desc, r.updated_at desc`,
     [activityId, viewerId ?? ""],
@@ -365,7 +366,7 @@ export async function adminResolveRatingReport(adminId: string, reportId: string
 
 /** Who added a member item, for the "Added by" line. */
 export async function addedBy(a: Pick<Activity, "id" | "submittedBy" | "businessId">): Promise<Profile | null> {
-  if (!a.submittedBy || a.businessId || !isMemberItem(a.id)) return null;
+  if (!a.submittedBy || hiddenDemo(a.submittedBy) || a.businessId || !isMemberItem(a.id)) return null;
   const [r] = await (await db()).query("select id, username, name, bio, avatar_url, website, account_type, is_demo from users where id = $1", [a.submittedBy]);
   return r ? toProfile(r) : null;
 }

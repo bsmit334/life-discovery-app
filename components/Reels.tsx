@@ -261,7 +261,7 @@ export default function Reels({ items: first, tab, filters, city, friends, board
           </section>
         ))}
         <section className="reel" data-i={items.length} aria-label="End of the feed">
-          <div className="reel-frame reel-end"><EndCard skill={skill} tab={tab} empty={items.length === 0} filtered={on.length > 0} friends={friends} onClear={clear} onFilter={() => setChoosing(true)} /></div>
+          <div className="reel-frame reel-end"><EndCard skill={skill} tab={tab} empty={items.length === 0} thin={items.length < 8} filtered={on.length > 0} friends={friends} onClear={clear} onFilter={() => setChoosing(true)} /></div>
         </section>
       </div>
       {choosing && <ReelFilterSheet value={filters} tab={tab} city={city} boardCount={boardCount} busy={loading} onApply={apply} onClose={() => setChoosing(false)} />}
@@ -318,7 +318,7 @@ function PickMedia({ it, near }: { it: FriendItem; near: boolean }) {
   );
 }
 
-function EndCard({ skill, tab, empty, filtered, friends, onClear, onFilter }: { skill?: { id: string; name: string }; tab: ReelsTab; empty: boolean; filtered: boolean; friends: number; onClear: () => void; onFilter: () => void }) {
+function EndCard({ skill, tab, empty, thin, filtered, friends, onClear, onFilter }: { skill?: { id: string; name: string }; tab: ReelsTab; empty: boolean; thin: boolean; filtered: boolean; friends: number; onClear: () => void; onFilter: () => void }) {
   if (skill) return (
     <div>
       <h2>{empty ? `No ${skill.name.toLowerCase()} videos yet` : "That's all of them so far"}</h2>
@@ -351,11 +351,13 @@ function EndCard({ skill, tab, empty, filtered, friends, onClear, onFilter }: { 
       <Link className="btn end-alt" href="/settings#sharing">Share my Life Board</Link>
     </div>
   );
-  if (empty) return (
+  // Early days: every post here is from a real person, so there are only a few. An invitation, not an apology.
+  if (tab === "reels" && (empty || thin)) return (
     <div>
-      <h2>No reels yet</h2>
-      <p>Be the first to post something you did.</p>
-      <Link className="btn end-go" href="/new">New post</Link>
+      <h2>{empty ? "Be the first to post" : "You're early, so go first"}</h2>
+      <p>Everything here comes from real people. Share a photo or video of something you tried and you&apos;ll be what others see next.</p>
+      <Link className="btn end-go" href="/new">Post something</Link>
+      <Link className="btn end-alt" href="/swipe">Swipe things to do</Link>
     </div>
   );
   return (

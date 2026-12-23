@@ -9,6 +9,7 @@
 // - A plan's chat follows the plan: everyone in, maybe or invited is in it, and "can't make it" leaves it.
 // - The worst abuse (lib/moderation.ts "block") is refused. Nothing is kept or shown to curators when that happens:
 //   they still only ever see a message someone reported.
+import { hiddenDemo, notDemoSql } from "./demo";
 import { sitePhotoMap } from "./sitephoto";
 import { db, newId, now, type Row, type Tx } from "./db";
 import { AppError, missingTable } from "./errors";
@@ -75,7 +76,7 @@ const groupName = (title: string, others: Person[]) => {
 };
 /** SQL: neither of these two people has blocked the other. */
 const notBlocked = (a: string, b: string) =>
-  `not exists (select 1 from user_blocks bk where (bk.blocker_id = ${a} and bk.blocked_id = ${b}) or (bk.blocker_id = ${b} and bk.blocked_id = ${a}))`;
+  `${notDemoSql(b)} and not exists (select 1 from user_blocks bk where (bk.blocker_id = ${a} and bk.blocked_id = ${b}) or (bk.blocker_id = ${b} and bk.blocked_id = ${a}))`;
 
 function cleanTitle(v: unknown): string {
   const t = typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, TITLE_MAX) : "";
@@ -166,7 +167,7 @@ async function addPeople(tx: Tx, me: string, chatId: string, usernames: string[]
     const cant = `@${u.username} can't be added to this group.`;
     const blocks = await tx.query("select blocker_id from user_blocks where (blocker_id = $1 and blocked_id = $2) or (blocker_id = $2 and blocked_id = $1)", [me, u.id]);
     if (blocks.some((b) => b.blocker_id === me)) { refuse(`You blocked @${u.username}. Unblock them to add them.`); continue; }
-    if (blocks.length || u.suspended_at || m?.status === "declined") { refuse(cant); continue; }
+    if (blocks.length || hiddenDemo(u.id) || u.suspended_at || m?.status === "declined") { refuse(cant); continue; }
     if (room <= 0) { refuse(`A group can have up to ${MAX_MEMBERS} people.`); continue; }
     const [clash] = await tx.query(
       `select 1 from group_chat_members x where x.chat_id = $1 and x.status in ('active','invited') and x.user_id <> $2 and not (${notBlocked("x.user_id", "$2")}) limit 1`,

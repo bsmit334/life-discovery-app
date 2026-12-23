@@ -11,10 +11,11 @@ import { allPublished, getFeed } from "@/lib/services";
 import { withFeatured } from "@/lib/placements";
 import { withPicks } from "@/lib/picks";
 import { photosFirst, toCard, type Recommendation } from "@/lib/recommend";
-import { keyTerms, searchActivities, searchTerms, matchesTerms, withoutCity } from "@/lib/search";
+import { searchActivities } from "@/lib/search";
+import { askedFor } from "@/lib/searchWhen";
 import { hasOwnPage, searchEverything } from "@/lib/searchAll";
 import { isSearchGroup, type SearchGroupId } from "@/lib/searchKinds";
-import { CITIES, type CityId } from "@/lib/cities";
+import { CITIES, todayIn, type CityId } from "@/lib/cities";
 import { listEvents, todayInLondon } from "@/lib/cityEvents";
 import { exploreStart } from "@/lib/exploreStart";
 import { suggestPeople } from "@/lib/people";
@@ -76,19 +77,17 @@ export default async function Page({ searchParams }: { searchParams: Promise<Par
       </main>
     );
   }
-  const terms = withoutCity(keyTerms(searchTerms(q)), CITIES[city].name);
+  const { terms } = askedFor(q, todayIn(city), CITIES[city].name);
   // A search goes through the whole app: every listing and event in the city, people, skills, your own things.
   const found = q ? await searchEverything(q, { id: viewer, guest: !u, admin: u?.role === "admin" }, city, { perGroup: 120 }) : [];
   // Places get their photo grid when they're picked, or when nothing else matched.
   const kind: SearchGroupId | null = !q ? null : isSearchGroup(sp.in) ? sp.in : cat !== "all" || (found.length === 1 && found[0].id === "places") ? "places" : null;
   const everything = kind === "places" || kind === "events" ? await allPublished(city) : [];
   const usedPhotos = new Set<string>();
-  const longest = [...terms].sort((x, y) => y.length - x.length)[0];
-  const events = kind === "events" && longest
-    ? (await listEvents(viewer, { city, q: longest, limit: 300 }).catch(() => []))
-      .filter((e) => matchesTerms(`${e.title} ${e.venue} ${e.summary}`, terms)).slice(0, 40)
-      .map((e) => ({ id: e.id, title: e.title, when: dateLabel(e.startsOn, e.endsOn), venue: e.venue, photo: eventPhoto(e, everything, usedPhotos).src }))
-    : [];
+  const eventIds = kind === "events" ? (found.find((g) => g.id === "events")?.hits ?? []).filter((h) => h.key.startsWith("event:")).map((h) => h.key.slice("event:".length)) : [];
+  const listed = eventIds.length ? new Map((await listEvents(viewer, { city, limit: 500 }).catch(() => [])).map((e) => [e.id, e])) : null;
+  const events = eventIds.flatMap((id) => listed?.get(id) ?? []).slice(0, 40)
+    .map((e) => ({ id: e.id, title: e.title, when: dateLabel(e.startsOn, e.endsOn), venue: e.venue, photo: eventPhoto(e, everything, usedPhotos).src }));
   const rawFeed = await (q ? (kind === "places" ? searchActivities(everything, terms) : []).filter((a) => !hasOwnPage(a.id)).map((activity): Recommendation => ({ activity, score: 0, slot: "familiar", reasons: [] })) : getFeed(viewer, city).then((f) => photosFirst(f)));
   // Member star ratings show on the cards as a reason ("Rated 4.6 by 12 members").
   const stars = await ratingSummaries(rawFeed.map((r) => r.activity.id));

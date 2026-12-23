@@ -809,3 +809,16 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - **The list uses the map's own places and filters** (`components/search/FindPlaces.tsx`), so the two always agree, and every count on the page is exactly what its button opens (tested).
 - **Your location never leaves the browser,** and recent searches are kept only on the device, one list per account.
 - **Left out on purpose:** "open now" (we know opening hours for about 1 in 5 London food places and none in Toronto) and trending or popular lists (nothing real behind them yet).
+
+## 89. Search understands "tonight" and "this weekend" (Dec 23, 2026)
+
+- **"Live music tonight" and "concerts this weekend" found nothing useful,** because every word had to appear in the listing. `lib/searchWhen.ts` now reads the day, drops phrases like "things to do", and searches for what's left.
+- **Events on those days lead.** With none, the next ones show with their real dates and the first row says nothing is listed for then, so nobody turns up on the wrong night.
+- **Events also match by type** ("concert", "comedy", "game"), and something already running says "On now until" instead of the day it began.
+
+## 90. Sample accounts are hidden (Dec 23, 2026)
+
+- **31 of the 34 posts people could see were made up,** from 8 sample accounts, and outside the profile page nothing said so. Some offered things that don't exist ("Friday class has 4 spots left"). Lively is for real people and businesses, so they're hidden from every list, search, count, suggestion and direct link.
+- **Nothing is deleted.** `lib/demo.ts` holds the rule. Set `SHOW_DEMO_ACCOUNTS` to `1` in Vercel and redeploy to bring them back.
+- **Hidden works like a block** (`lib/nameRules.ts`), so new features that respect blocks leave them out too.
+- **Reels is short for now,** so while it has fewer than eight cards it ends by inviting people to post first or swipe through ideas.
