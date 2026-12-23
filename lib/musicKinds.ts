@@ -1,6 +1,6 @@
 // Music in words the server and the browser share: genres, artists to try, and how suggestions are picked.
 // No database and no network here.
-import { ARTIST_LIST } from "./musicArtists";
+import { ARTIST_LIST, BIG_NAMES } from "./musicArtists";
 import ids from "./data/music-artists.json";
 
 export type GenreId = keyof typeof ARTIST_LIST;
@@ -35,6 +35,12 @@ export const ARTISTS: Artist[] = GENRES.flatMap(({ id: genre }) => ARTIST_LIST[g
   const slug = slugOf(name);
   return { slug, name, genre, why, like: like.split(",").map((x) => x.trim()), from, apple: (ids as Record<string, number>)[slug] ?? null };
 }));
+
+/** Everyone whose new releases we follow: the artists to try, and bigger names. */
+export const FOLLOWED: Pick<Artist, "slug" | "name" | "genre" | "apple">[] = [...ARTISTS, ...GENRES.flatMap(({ id: genre }) => BIG_NAMES[genre].split(",").map((x) => {
+  const name = x.trim(), slug = slugOf(name);
+  return { slug, name, genre, apple: (ids as Record<string, number>)[slug] ?? null };
+}))];
 
 export interface Release {
   id: number; title: string; artist: string;
@@ -73,8 +79,10 @@ export function cleanTaste(v: unknown): Taste {
 }
 
 const plain = (s: string) => slugOf(s).replace(/^the-/, "");
-/** Everyone a person can say they love: the artists here and the ones they're compared to. */
-export const KNOWN_ARTISTS: string[] = [...new Map(ARTISTS.flatMap((a) => [a.name, ...a.like]).map((n) => [plain(n), n])).values()].sort((a, b) => a.localeCompare(b));
+/** Everyone a person can say they love: artists to try, the ones they're compared to, and bigger names. */
+export const KNOWN_ARTISTS: string[] = [...new Map([...ARTISTS.flatMap((a) => [...a.like, a.name]), ...FOLLOWED.map((a) => a.name)].map((n) => [plain(n), n])).values()].sort((a, b) => a.localeCompare(b));
+/** The page in our list for a name, however it's written. */
+export const followed = (name: string) => FOLLOWED.find((a) => plain(a.name) === plain(name));
 export const knownArtist = (typed: string) => KNOWN_ARTISTS.find((n) => plain(n) === plain(typed));
 
 /** The same order all day for everyone, and a different one tomorrow. */
@@ -94,7 +102,7 @@ export function suggestArtists(taste: Taste, day: string, n = 9): Suggestion[] {
   const out: Suggestion[] = [...close];
   const has = (a: Artist) => out.some((s) => s.artist.slug === a.slug);
 
-  const homes = ARTISTS.filter((a) => loved.has(plain(a.name))).map((a) => a.genre);
+  const homes = FOLLOWED.filter((a) => loved.has(plain(a.name))).map((a) => a.genre);
   const mine = new Set<GenreId>([...taste.genres, ...homes, ...close.map((s) => s.artist.genre)]);
   const turns = (taste.genres.length ? taste.genres : mine.size ? [...mine] : GENRES.map((g) => g.id)).slice()
     .sort((a, b) => shuffleKey(a, day) - shuffleKey(b, day));

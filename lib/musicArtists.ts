@@ -140,3 +140,22 @@ export const ARTIST_LIST = {
     Caroline Shaw | Voices used in ways you've never heard | Björk, Philip Glass, Meredith Monk |
     Tanya Tagaq | Inuit throat singing with fearless force | Björk, Sonic Youth, Diamanda Galás | Canada`,
 } as const;
+
+// Bigger names, by genre. They aren't suggestions: their new releases fill "Just out", and picking one you
+// love tells us what else you might like.
+export const BIG_NAMES: Record<keyof typeof ARTIST_LIST, string> = {
+  indie: "Tame Impala, Mitski, Phoebe Bridgers, Lucy Dacus, Bon Iver, Beach House, Arctic Monkeys, The Strokes, Mac DeMarco, Snail Mail, Gorillaz",
+  pop: "Taylor Swift, Billie Eilish, Olivia Rodrigo, Chappell Roan, Charli xcx, Dua Lipa, Lady Gaga, Tate McRae, Sabrina Carpenter, Ariana Grande, Adele, Robyn, Lana Del Rey, Harry Styles, Justin Bieber",
+  hiphop: "Kendrick Lamar, J. Cole, Drake, Missy Elliott, Nicki Minaj, Cardi B, Danny Brown, Earl Sweatshirt, Chance the Rapper, Common, Travis Scott, A$AP Rocky, Ice Spice, Anderson .Paak",
+  rnb: "SZA, Frank Ocean, Solange, H.E.R., Summer Walker, Erykah Badu, Janet Jackson, Kelela, PARTYNEXTDOOR, Usher, Brent Faiyaz, The Weeknd",
+  country: "Zach Bryan, Chris Stapleton, Miranda Lambert, Kacey Musgraves, Morgan Wallen, Luke Combs, Lainey Wilson, Megan Moroney, Ella Langley, Josh Ross",
+  electronic: "Fred again.., Four Tet, Jamie xx, Disclosure, Bicep, Bonobo, Peggy Gou, Aphex Twin, LCD Soundsystem, deadmau5, Skrillex",
+  rock: "The Killers, King Gizzard & The Lizard Wizard, Green Day, Weezer, The 1975, Coldplay, Imagine Dragons, Foo Fighters, Paramore, The Tragically Hip",
+  folk: "Noah Kahan, Hozier, Feist, Sufjan Stevens, Father John Misty, Jason Isbell, Lucinda Williams, Mumford & Sons, The Lumineers, Wilco",
+  jazz: "Robert Glasper, Norah Jones, Thundercat, Jon Batiste, Tom Misch, Gregory Porter, Diana Krall",
+  afro: "Burna Boy, Wizkid, Rema, Davido, Black Coffee, CKay, Omah Lay, Tiwa Savage",
+  latin: "Bad Bunny, Karol G, Shakira, Peso Pluma, Daddy Yankee, J Balvin, Feid, Fuerza Regida",
+  kpop: "BTS, BLACKPINK, Stray Kids, TWICE, ENHYPEN, KATSEYE, TOMORROW X TOGETHER, ROSÉ, JENNIE",
+  metal: "Metallica, Slipknot, Deftones, Ghost, Sleep Token, Mastodon, Korn, Iron Maiden, Architects",
+  classical: "Ludovico Einaudi, Philip Glass, Ólafur Arnalds, Yo-Yo Ma, Hans Zimmer, Joep Beving, Jóhann Jóhannsson",
+};

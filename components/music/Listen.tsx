@@ -8,7 +8,8 @@ import Icon from "../Icon";
 import type { Gig } from "./MusicPage";
 
 export interface Pick { release?: Release; artist?: Artist }
-const BADGE = "https://toolbox.marketingtools.apple.com/api/v2/badges/listen-on-apple-music/badge/en-us";
+/** Apple asks for its own badge wherever its covers are shown. */
+export const BADGE = "https://toolbox.marketingtools.apple.com/api/v2/badges/listen-on-apple-music/badge/en-us";
 
 /** One release or artist: hear it in Apple's own player, find it elsewhere, or keep it on your Life Board. */
 export default function Listen({ pick: { release: r, artist: a }, today, guest, saved, gigs, onSaved, onClose }: {
@@ -21,6 +22,7 @@ export default function Listen({ pick: { release: r, artist: a }, today, guest, 
   const [badge, setBadge] = useState(true);
   const box = useRef<HTMLDivElement>(null);
   const isSaved = saved.includes(title);
+  const link = r?.url ?? (a?.apple ? `https://music.apple.com/ca/artist/${a.apple}` : "");
   const query = r ? `${r.artist} ${r.title}` : who;
   const live = gigs.filter((g) => playsIn(g.title, who));
 
@@ -37,7 +39,7 @@ export default function Listen({ pick: { release: r, artist: a }, today, guest, 
     setBusy(true);
     setErr("");
     try {
-      await call("/api/board", { title, theme: "music", notes: a?.why ?? "", link: r?.url });
+      await call("/api/board", { title, theme: "music", notes: a?.why ?? "", link });
       onSaved(title);
     } catch (e) { setErr((e as Error).message); }
     setBusy(false);
@@ -60,7 +62,7 @@ export default function Listen({ pick: { release: r, artist: a }, today, guest, 
             sandbox="allow-forms allow-popups allow-same-origin allow-scripts allow-storage-access-by-user-activation allow-top-navigation-by-user-activation" />
         )}
         <div className="mu-links">
-          {r && <a className="mu-badge" href={r.url} target="_blank" rel="noreferrer">{badge ? <img src={BADGE} alt="Listen on Apple Music" height={40} onError={() => setBadge(false)} /> : "Listen on Apple Music"}</a>}
+          {link && <a className="mu-badge" href={link} target="_blank" rel="noreferrer">{badge ? <img src={BADGE} alt="Listen on Apple Music" height={40} onError={() => setBadge(false)} /> : "Listen on Apple Music"}</a>}
           <a className="btn" href={spotifySearch(query)} target="_blank" rel="noreferrer">Find on Spotify</a>
           <a className="btn" href={youtubeSearch(query)} target="_blank" rel="noreferrer">Find on YouTube</a>
         </div>

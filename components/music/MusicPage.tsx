@@ -3,12 +3,13 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { call } from "@/lib/client";
 import {
-  cleanTaste, genreOf, GENRES, knownArtist, KNOWN_ARTISTS, MAX_LOVES, NO_TASTE, releaseLine, suggestArtists, ARTISTS,
+  cleanTaste, followed, genreOf, GENRES, knownArtist, KNOWN_ARTISTS, MAX_LOVES, NEW_DAYS, NO_TASTE, releaseLine, suggestArtists, ARTISTS,
   type Artist, type GenreId, type GenreMusic, type Release, type Taste,
 } from "@/lib/musicKinds";
+import { addDays } from "@/lib/dates";
 import { dateLabel } from "../events/format";
 import Icon from "../Icon";
-import Listen, { type Pick } from "./Listen";
+import Listen, { BADGE, type Pick } from "./Listen";
 
 export type MusicTab = "you" | "new" | "artists" | "live";
 export interface Gig { id: string; title: string; date: string; endsOn?: string; timeText: string; venue: string }
@@ -53,6 +54,7 @@ export default function MusicPage({ gigs, today, cityName, guest, saved: savedAt
   const [music, setMusic] = useState<Partial<Record<GenreId, GenreMusic>>>({});
   const [newest, setNewest] = useState<Record<string, Release>>({});
   const [failed, setFailed] = useState<Partial<Record<GenreId, boolean>>>({});
+  const [tries, setTries] = useState(0);
   const [open, setOpen] = useState<Pick | null>(null);
   const [saved, setSaved] = useState(savedAtFirst);
 
@@ -75,11 +77,15 @@ export default function MusicPage({ gigs, today, cityName, guest, saved: savedAt
   const needed = (!ready ? [] : tab === "new" ? [shownGenre] : tab === "you" ? mine.slice(0, 5) : []).join(",");
   useEffect(() => {
     let live = true;
-    for (const g of needed.split(",").filter(Boolean) as GenreId[]) {
-      genreMusic(g).then((m) => { if (live) setMusic((x) => ({ ...x, [g]: m })); }).catch(() => { if (live) setFailed((x) => ({ ...x, [g]: true })); });
-    }
+    // One genre at a time: Apple turns us away if we ask for too much at once.
+    (async () => {
+      for (const g of needed.split(",").filter(Boolean) as GenreId[]) {
+        if (!live) return;
+        await genreMusic(g).then((m) => setMusic((x) => ({ ...x, [g]: m })), () => setFailed((x) => ({ ...x, [g]: true })));
+      }
+    })();
     return () => { live = false; };
-  }, [needed]);
+  }, [needed, tries]);
 
   function go(t: MusicTab, g = genre) {
     setTab(t);
@@ -87,7 +93,7 @@ export default function MusicPage({ gigs, today, cityName, guest, saved: savedAt
     window.history.replaceState(null, "", q ? `/music?${q}` : "/music");
   }
   const pickGenre = (g: GenreId) => { setGenre(g); go(tab, g); };
-  const retry = () => { setFailed({}); for (const g of needed.split(",").filter(Boolean) as GenreId[]) genreMusic(g).then((m) => setMusic((x) => ({ ...x, [g]: m }))).catch(() => setFailed((x) => ({ ...x, [g]: true }))); };
+  const retry = () => { setFailed({}); setTries((n) => n + 1); };
 
   const toggleGenre = (g: GenreId) => change({ ...taste, genres: taste.genres.includes(g) ? taste.genres.filter((x) => x !== g) : [...taste.genres, g] });
   function addLove(e: React.FormEvent) {
@@ -121,7 +127,7 @@ export default function MusicPage({ gigs, today, cityName, guest, saved: savedAt
             {reason && <span className="mu-reason">{reason}</span>}
             <b>{a.name}{a.from && <i>{a.from}</i>}</b>
             <span>{a.why}</span>
-            {r && <span className="muted small">Latest: {r.title}</span>}
+            {r && <span className="muted small">{Number(today.slice(0, 4)) - Number(r.date.slice(0, 4)) <= 2 ? "Latest" : "Start with"}: {r.title}</span>}
           </span>
         </button>
       </li>
@@ -138,10 +144,14 @@ export default function MusicPage({ gigs, today, cityName, guest, saved: savedAt
   // New music across your genres, taken in turns.
   const mix = useMemo(() => {
     const lists = mine.slice(0, 5).map((g) => (music[g]?.fresh ?? []).map((r) => ({ r, g })));
-    const out: { r: Release; g: GenreId }[] = [];
+    // Anything recent from artists you love goes first.
+    const out: { r: Release; g: GenreId }[] = taste.loves.flatMap((n) => {
+      const a = followed(n), r = a && newest[a.slug];
+      return a && r && r.date >= addDays(today, -NEW_DAYS) ? [{ r, g: a.genre }] : [];
+    }).slice(0, 6);
     for (let i = 0; i < 12 && out.length < 12; i++) for (const l of lists) if (l[i] && out.length < 12 && !out.some((x) => x.r.id === l[i].r.id)) out.push(l[i]);
     return out;
-  }, [mine.join(","), music]);
+  }, [mine.join(","), music, newest, taste.loves]);
   const now = music[shownGenre];
   const pickedOpen = asking || !has;
 
@@ -235,6 +245,7 @@ export default function MusicPage({ gigs, today, cityName, guest, saved: savedAt
         <Link className="pill" href="/skills/guitar">Learn guitar</Link>
         <Link className="pill" href="/skills/music-production">Make your own</Link>
       </section>
+      <a className="mu-badge" href="https://music.apple.com/ca/new" target="_blank" rel="noreferrer"><img src={BADGE} alt="Listen on Apple Music" height={40} onError={(e) => { e.currentTarget.style.display = "none"; }} /></a>
       <p className="muted small">Releases and cover art come from Apple Music in Canada and update by themselves. Lively isn&apos;t connected to Apple, and doesn&apos;t earn anything from these links.</p>
 
       {open && (

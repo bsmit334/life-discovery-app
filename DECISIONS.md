@@ -474,3 +474,13 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
   Whether that works depends on which page a fresh server opens first: `/food` first broke that server until the next deploy.
 - `lib/db.ts` now loads the starter content only when it's needed, and `lib/services.ts` loads friends, messages, social and placements where it uses them.
 - **`tests/importCircles.test.ts` fails if a circle comes back** and names it. Run it before every publish: it takes two seconds.
+
+## 43. Music (Dec 22, 2026, Brenden's request)
+- **`/music`: new releases in 14 genres, artists to try, and concerts nearby.** Artists to try are picked by hand (`lib/musicArtists.ts`), with
+  London and Canadian artists in every mix they fit. Suggestions change daily and always end with one from a genre you didn't pick.
+- **Releases update by themselves** from Apple Music's free public charts and catalogue, no account or key. Kept for 6 hours, because Apple
+  only answers about 20 questions a minute. If it doesn't answer, the artists still show.
+- **Covers are shown, never copied,** always link to Apple Music, and Apple's badge is on the page, as its terms ask. Songs play in Apple's own player.
+  Deezer's terms rule out anything that earns money, and Spotify only lets new apps have five users, so Spotify is a search link.
+- **What you like stays on the device.** Saving puts a private link on the Life Board under Music, without the cover.
+- New artists: add a line, then run `scripts/match-artists.mjs` and check the ones it marks CHECK by their albums.
