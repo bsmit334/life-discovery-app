@@ -475,7 +475,7 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 - `lib/db.ts` now loads the starter content only when it's needed, and `lib/services.ts` loads friends, messages, social and placements where it uses them.
 - **`tests/importCircles.test.ts` fails if a circle comes back** and names it. Run it before every publish: it takes two seconds.
 
-## 43. Music (Dec 22, 2026, Brenden's request)
+## 46. Music (Dec 22, 2026, Brenden's request)
 - **`/music`: new releases in 14 genres, artists to try, and concerts nearby.** Artists to try are picked by hand (`lib/musicArtists.ts`), with
   London and Canadian artists in every mix they fit. Suggestions change daily and always end with one from a genre you didn't pick.
 - **Releases update by themselves** from Apple Music's free public charts and catalogue, no account or key. Kept for 6 hours, because Apple
@@ -484,3 +484,31 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
   Deezer's terms rule out anything that earns money, and Spotify only lets new apps have five users, so Spotify is a search link.
 - **What you like stays on the device.** Saving puts a private link on the Life Board under Music, without the cover.
 - New artists: add a line, then run `scripts/match-artists.mjs` and check the ones it marks CHECK by their albums.
+
+## 43. Story templates (Dec 22, 2026, Brenden's request)
+
+- **Optional.** Picking photos, the camera and "Just write something" work as before. Templates are one more choice, and any photo already open can be put in one.
+- **21 to start:** plain collages for 2 to 9 photos, taped and polaroid collages, three each for progress, birthdays and trips, plus a night out and a week. They're data in `lib/storyTemplates.ts`; a new one is a list of spaces and words.
+- **Suggested words are never shared.** "Where you went" shows faintly while you make the story and is dropped if nobody writes there. A story with an empty space can't be shared.
+- **Words stay text**, so the word check still reads them. Photos, shapes and filters are painted into one picture on the phone, so there's no new table and stories look the same to everyone.
+- **Life Board albums can fill a template.** Only photos you added yourself are offered, never a friend's from a shared board, and an album photo stays private unless you share the story. "Then and now" puts them in date order and works out the time between.
+- **Photos only.** A video in a template would have to be re-made on the phone, which is slow and often fails.
+
+## 44. Designing your own profile (Dec 22, 2026, Brenden's request)
+- **The standard grid stays the default.** Nobody has to design anything, and "Standard" goes back to it in one tap.
+- **A profile is a stack of sections**: named ones people fill with their own posts ("Trip 2027"), all videos, and all posts. Each has a layout
+  (grid, collage, scrapbook, row, large) and a photo shape. Free placing of single pieces stays on the Life Board.
+- **All posts can be moved but not removed**, so a new post can never go missing from someone's profile.
+- **Words stay readable.** Any background colour is allowed; the text colour is worked out from it (`coloursOf`, tested at 4.5 to 1).
+- **The page itself is the preview.** Nobody else sees a change until Save.
+- Sections only point at posts, so hidden, archived and deleted posts disappear from them by themselves. Section names get the same word check
+  as bios, and a curator can reset a layout. Saved in `users.profile_style.design`, so there is no database update.
+
+## 45. Any address on a night out, and your own list of stops (Dec 22, 2026, Brenden's request)
+- **Any address works as a spot,** with a unit number and how to get in. The person says whether it's a public place or someone's home,
+  because that decides who sees it.
+- **A home's address follows the watch party rule** (`plan_homes`): whoever added it, whoever made the plan, friends that person invited,
+  and anyone they say yes to. It's never on the link, the poster or an alert, it isn't looked up on a map, and it's deleted a week later.
+  If someone types the street as the name, we call it "Sam's place" instead.
+- **The quick way stays the default.** "Choose the stops myself" opens the list; until then it's still a night, a mood and who's coming.
+- **Names and notes can change after the night is locked in** ("booked for 8 under Sam"). Times and order can't until it's opened up again.

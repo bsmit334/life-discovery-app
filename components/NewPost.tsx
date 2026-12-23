@@ -5,7 +5,7 @@ import { call, uploadFile } from "@/lib/client";
 import FriendPicker from "./FriendPicker";
 import SkillPicker, { useSkills, type SkillPick } from "./skills/SkillPicker";
 import {
-  ASPECT_LABEL, ASPECT_RATIO, FILTERS, MAX_SLIDES, POST_ASPECTS, REEL_ASPECT, filterCss,
+  ASPECT_LABEL, ASPECT_RATIO, FILTERS, MAX_SLIDES, POST_ASPECTS, REEL_ASPECT, filterCss, isHeic, takePhotos,
   type Aspect, type PostFormat,
 } from "@/lib/postMedia";
 import { POST_TOPICS } from "@/lib/postTopics";
@@ -54,10 +54,10 @@ function placement(it: Item, W: number, H: number) {
 
 function loadInfo(file: File, url: string): Promise<{ w: number; h: number; duration: number; thumb: string }> {
   return new Promise((resolve, reject) => {
-    if (file.type.startsWith("image/")) {
+    if (!file.type.startsWith("video/")) {
       const img = new Image();
       img.onload = () => resolve({ w: img.naturalWidth, h: img.naturalHeight, duration: 0, thumb: url });
-      img.onerror = () => reject(new Error("That photo can't be opened in this browser. Try a JPG or PNG."));
+      img.onerror = () => reject(new Error("can't be opened in this browser. Try a JPG or PNG, or a screenshot of it."));
       img.src = url;
       return;
     }
@@ -77,7 +77,7 @@ function loadInfo(file: File, url: string): Promise<{ w: number; h: number; dura
       } catch { /* a still isn't essential */ }
       resolve({ w: v.videoWidth, h: v.videoHeight, duration: v.duration || 0, thumb });
     };
-    v.onerror = () => reject(new Error("That video can't be opened in this browser. Try an MP4."));
+    v.onerror = () => reject(new Error("can't be opened in this browser. Try an MP4."));
     v.src = url;
   });
 }
@@ -142,27 +142,35 @@ export default function NewPost({ ideas, username, name, enabled, skill }: { /**
 
   async function add(list: FileList | File[] | null | undefined) {
     setErr("");
-    const files = Array.from(list ?? []);
+    let files = Array.from(list ?? []);
+    if (input.current) input.current.value = ""; // so the same photo can be picked again
     if (!files.length) return;
     const all = [...items.map((x) => x.file), ...files];
     const videos = all.filter((f) => f.type.startsWith("video/"));
-    if (files.some((f) => !IMAGE_OK.test(f.type) && !VIDEO_OK.test(f.type))) return setErr("Pick photos (JPG, PNG, WebP) or a video (MP4, MOV, WebM).");
+    if (files.some((f) => !IMAGE_OK.test(f.type) && !isHeic(f) && !VIDEO_OK.test(f.type))) return setErr("Pick photos (JPG, PNG, WebP) or a video (MP4, MOV, WebM).");
     if (files.some((f) => f.size > MAX_BYTES)) return setErr("Each file can be up to 50 MB. Try a shorter clip.");
     if (format === "reel" && (all.length > 1 || !videos.length)) return setErr("A reel is one video. To share photos, choose Post.");
     if (videos.length && all.length > 1) return setErr("Share one video on its own, or up to 10 photos together.");
-    if (all.length > MAX_SLIDES) return setErr(`You can add up to ${MAX_SLIDES} photos.`);
+    const { keep, note } = takePhotos(items.length, files);
+    files = keep;
     setBusy(true);
     try {
       const fresh: Item[] = [];
+      const bad: string[] = [];
       for (const f of files) {
         const url = URL.createObjectURL(f);
         urls.current.push(url);
-        const info = await loadInfo(f, url);
+        // One photo that won't open doesn't lose the others.
+        const info = await loadInfo(f, url).catch((e: Error) => { bad.push(e.message); return null; });
+        if (!info) continue;
         fresh.push({
           key: url, file: f, url, kind: f.type.startsWith("video/") ? "video" : "image", ...info,
           zoom: 1, x: 50, y: 50, filter: "none", start: 0, end: info.duration,
         });
       }
+      const one = files[0]?.type.startsWith("video/") ? "That video" : "That photo";
+      setErr([note, bad.length ? (files.length === 1 ? `${one} ${bad[0]}` : `${bad.length} of those photos ${bad[0]}`) : ""].filter(Boolean).join(" "));
+      if (!fresh.length) return;
       setItems((xs) => [...xs, ...fresh]);
       if (!items.length) {
         setCur(0);
@@ -173,7 +181,6 @@ export default function NewPost({ ideas, username, name, enabled, skill }: { /**
       setErr((e as Error).message);
     } finally {
       setBusy(false);
-      if (input.current) input.current.value = "";
     }
   }
 
@@ -260,9 +267,9 @@ export default function NewPost({ ideas, username, name, enabled, skill }: { /**
         >
           <Icon name={format === "reel" ? "reels" : "stack"} size={64} />
           {skill && <p className="ce-label">For {skill.name}</p>}
-          <p className="ce-drop-title"><span className="drag-word">{format === "reel" ? "Drag a video here" : "Drag photos and videos here"}</span><span className="tap-word">{format === "reel" ? "Pick a video to share" : "Pick photos or a video to share"}</span></p>
+          <p className="ce-drop-title"><span className="drag-word">{format === "reel" ? "Drag a video here" : "Drag photos and videos here"}</span><span className="tap-word">{format === "reel" ? "Pick a video to share" : "Pick up to 10 photos, or a video"}</span></p>
           <p className="muted small" style={{ margin: 0 }}>
-            {format === "reel" ? "Vertical videos fill the screen in Reels. Up to 50 MB." : "Up to 10 photos as a carousel, or one video. Up to 50 MB each."}
+            {format === "reel" ? "Vertical videos fill the screen in Reels. Up to 50 MB." : "People swipe through your photos in one post. You can add more after you pick. Up to 50 MB each."}
           </p>
           <button className="btn primary" disabled={busy} onClick={() => input.current?.click()}>{busy ? "Opening..." : "Select from your device"}</button>
           {fileInput}
@@ -280,9 +287,10 @@ export default function NewPost({ ideas, username, name, enabled, skill }: { /**
     );
   }
 
+  const canAdd = format === "post" && items[0]?.kind === "image" && items.length < MAX_SLIDES;
   const title = step === "crop" ? "Crop" : step === "edit" ? (it?.kind === "video" ? "Edit" : "Filters") : format === "reel" ? "New reel" : "Create new post";
   const back = () => (step === "crop" ? setDiscard(true) : setStep(step === "caption" ? "edit" : "crop"));
-  const next = () => setStep(step === "crop" ? "edit" : "caption");
+  const next = () => { setErr(""); setStep(step === "crop" ? "edit" : "caption"); };
 
   return (
     <div className={`ce ce-${step}`}>
@@ -291,7 +299,7 @@ export default function NewPost({ ideas, username, name, enabled, skill }: { /**
         <b>{title}</b>
         {step === "caption"
           ? <button className="ce-next" disabled={!ready || progress !== null} onClick={share}>{progress === null ? "Share" : "Sharing..."}</button>
-          : <button className="ce-next" onClick={next}>Next</button>}
+          : <button className="ce-next" disabled={busy} onClick={next}>Next</button>}
       </div>
       <div className="ce-body">
         <div className="ce-left">
@@ -303,6 +311,14 @@ export default function NewPost({ ideas, username, name, enabled, skill }: { /**
               <div className="pm-dots">{items.map((_, n) => <span key={n} className={n === cur ? "on" : ""} />)}</div>
             </>
           )}
+          {/* On the photo itself, so it's in view on a phone without scrolling. */}
+          {step === "crop" && format === "post" && items[0]?.kind === "image" && (
+            <div className="ce-more">
+              {canAdd && <button type="button" disabled={busy} onClick={() => input.current?.click()}><Icon name="plus" size={16} /> {busy ? "Opening..." : "Add photos"}</button>}
+              <span aria-label={`${items.length} of ${MAX_SLIDES} photos`}>{items.length}/{MAX_SLIDES}</span>
+            </div>
+          )}
+          {step === "crop" && err && <p className="ce-note" role="status">{err}</p>}
         </div>
         <div className="ce-right">
           {step === "crop" && (
@@ -325,10 +341,8 @@ export default function NewPost({ ideas, username, name, enabled, skill }: { /**
                 </label>
               )}
               <p className="muted small" style={{ margin: 0 }}>Drag the {it?.kind === "video" ? "video" : "photo"} to frame it.{items.length > 1 ? " The shape applies to every photo." : ""}</p>
-              <Strip items={items} cur={cur} setCur={setCur} remove={remove} canAdd={format === "post" && items[0]?.kind === "image" && items.length < MAX_SLIDES} onAdd={() => input.current?.click()} />
+              <Strip items={items} cur={cur} setCur={setCur} remove={remove} canAdd={canAdd} onAdd={() => input.current?.click()} />
               {fileInput}
-              {busy && <p className="muted small">Opening...</p>}
-              {err && <p className="error">{err}</p>}
             </div>
           )}
           {step === "edit" && it && (

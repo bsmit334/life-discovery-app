@@ -450,6 +450,12 @@ th, td { text-align: left; padding: 10px 6px; border-bottom: 1px solid var(--lin
   .ce-body { grid-template-columns: minmax(0, 1fr) 340px; }
   .ce-right { border-left: 1px solid var(--line); max-height: min(640px, 78vh); overflow: auto; }
 }
+.ce-more { position: absolute; left: 12px; bottom: 12px; z-index: 2; display: flex; align-items: center; gap: 8px; }
+.ce-more button, .ce-more span { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px; font-size: 13px; font-weight: 600; background: #fff; color: #111; }
+.ce-more button { cursor: pointer; }
+.ce-more span { background: rgba(0,0,0,.6); color: #fff; padding: 0 10px; }
+.ce-left:has(.ce-more) .pm-dots { bottom: 56px; }
+.ce-note { position: absolute; top: 12px; left: 12px; right: 12px; z-index: 2; margin: 0; padding: 10px 14px; border-radius: 10px; background: rgba(0,0,0,.8); color: #fff; font-size: 13px; text-align: center; }
 .ce-stage { height: min(640px, 70vh); display: flex; align-items: center; justify-content: center; overflow: hidden; }
 @media (max-width: 859px) { .ce-stage { height: min(125vw, 62vh); } .ce { border-radius: 0; border-left: 0; border-right: 0; margin: 0 -16px; } }
 .ce-box { position: relative; overflow: hidden; background: #111; touch-action: none; user-select: none; }
@@ -3117,3 +3123,31 @@ html:has(.lboard.on-canvas) { overflow: hidden; overscroll-behavior: none; }
 .post-strip.skill-strip { grid-auto-columns: 128px; gap: 10px; margin-bottom: 14px; }
 .reel-skills { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 0; }
 .reel-skills a { background: rgba(255,255,255,.2); color: #fff; border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 600; text-decoration: none; }
+
+/* any address as a spot, and your own list of stops */
+.place-fields { display: grid; gap: 14px; }
+.place-fields p { margin: 8px 0 0; }
+.place-pair { display: grid; grid-template-columns: minmax(0, 1fr) 104px; gap: 10px; }
+.place-kind { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: var(--soft); border-radius: 14px; padding: 4px; }
+.place-kind button { font: inherit; font-size: 14px; font-weight: 600; color: var(--ink-2); background: none; border: 0; border-radius: 11px; min-height: 44px; cursor: pointer; }
+.place-kind button.on { background: #fff; color: var(--ink); box-shadow: 0 1px 4px rgba(0,0,0,.14); }
+.night-own { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: center; width: 100%; font: inherit; font-size: 14px; color: inherit; text-align: left; background: #f7faea; border: 1.5px solid var(--line); border-radius: 16px; padding: 12px 14px; cursor: pointer; }
+.night-own b, .night-own .small { display: block; }
+.night-opt > .spot-own { grid-column: 1 / -1; padding: 0 4px 4px; }
+.spot-own p { margin: 0 0 4px; overflow-wrap: anywhere; }
+.spot-own p svg { vertical-align: -2px; }
+.spot-own .night-meta { gap: 4px 16px; }
+.spot-own .home-others { margin-top: 10px; }
+.route-more { margin-left: 72px; display: grid; gap: 4px; justify-items: start; }
+.route-more p { margin: 0; overflow-wrap: anywhere; }
+.route-more .spot-own { width: 100%; }
+.stop-list { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 10px; }
+.stop-list li { border: 1.5px solid var(--line); border-radius: 16px; padding: 10px; display: grid; gap: 8px; }
+.stop-line { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.stop-pair { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 8px; }
+.stop-pair input { min-width: 0; width: 100%; padding-left: 12px; padding-right: 8px; }
+.stop-know { justify-self: start; }
+.night-route li + li { margin-top: 14px; }
+.stop-spot { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 10px; align-items: center; background: var(--soft); border-radius: 12px; padding: 8px 12px; font-size: 14px; }
+.stop-spot b, .stop-spot .small.ellipsis { display: block; }
+.stop-more { justify-content: center; }
