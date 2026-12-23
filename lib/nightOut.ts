@@ -11,8 +11,10 @@ import { listEvents, previewPhotosOn, getEvent, type CityEventView } from "./cit
 import { everydayRank } from "./chains";
 import { km } from "./geo";
 import { searchActivities } from "./search";
-import { addNight, addStop, eventMedia, MAX_STOPS, spotSub, swapIdeas, venueOf, type Ref } from "./planStops";
-import { clock, hasIdeas, hop, leads, minutesOf, startOf, STOP_KINDS, TIMES, VIBES, type Area, type SpotIdea, type StopKind } from "./nightKinds";
+import { geocode } from "./community";
+import { addNight, addOption, addStop, editOption, eventMedia, spotSub, swapIdeas, venueOf, type Ref, type TypedSpot } from "./planStops";
+import type { Pin } from "./planSpots";
+import { clock, hasIdeas, hop, leads, MAX_STOPS, minutesOf, startOf, STOP_KINDS, TIMES, VIBES, type Area, type SpotIdea, type StopKind } from "./nightKinds";
 import type { Activity } from "./types";
 
 type Point = { lat: number; lng: number };
@@ -158,6 +160,39 @@ export interface NightInput {
   /** Build the night around one place or event. */
   activityId?: unknown; eventId?: unknown;
   invite?: unknown; title?: unknown;
+  /** A part of town, cross street or place to stay near, typed in. Used instead of `area`. */
+  near?: unknown;
+  /** The person's own list of stops, instead of a mood: { kind, label?, timeText, spot? }. */
+  stops?: unknown;
+}
+
+const said = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
+
+/** A pin for a typed-in address, for walking times and the map. Homes are never looked up. */
+export const pinFor = async (spot: TypedSpot, city: CityId): Promise<Pin> => (spot.home === true || !said(spot.address, 160) ? null : geocode(said(spot.address, 160), city));
+
+/** "Masonville" or "Adelaide and Oxford": one of our places by that name, or wherever the map finds it. */
+async function placeNamed(text: string, places: Activity[], city: CityId): Promise<Area> {
+  const t = text.toLowerCase();
+  const area = nightAreas(places, city, 50).find((a) => a.label.toLowerCase() === t);
+  if (area) return area;
+  const a = places.find((x) => x.lat != null && x.placeKind !== "trip" && x.title.toLowerCase() === t);
+  const at = a ? { lat: a.lat!, lng: a.lng! } : await geocode(text, city);
+  if (!at) throw new AppError(400, `We couldn't find "${text}" in ${CITIES[city].name}. Try a cross street, a neighbourhood or a place.`);
+  return { id: "", label: text, ...at };
+}
+
+interface OwnStop { kind: StopKind; label: string; timeText: string; spot?: TypedSpot; pin: Pin }
+async function ownStops(v: unknown, city: CityId): Promise<OwnStop[]> {
+  if (!Array.isArray(v) || !v.length) return [];
+  if (v.length > MAX_STOPS) throw new AppError(400, `${MAX_STOPS} stops is plenty for one night.`);
+  const list = await Promise.all(v.map(async (s): Promise<OwnStop> => {
+    if (!s || !(STOP_KINDS as readonly unknown[]).includes(s.kind)) throw new AppError(400, "Pick what kind of stop it is.");
+    const spot = s.spot && typeof s.spot === "object" && (said(s.spot.title, 80) || said(s.spot.address, 160)) ? (s.spot as TypedSpot) : undefined;
+    return { kind: s.kind, label: said(s.label, 40), timeText: minutesOf(said(s.timeText, 40)) === null ? "" : said(s.timeText, 40), spot, pin: spot ? await pinFor(spot, city) : null };
+  }));
+  // In order of time. A list with an untimed stop stays the way it was put together.
+  return list.every((s) => s.timeText) ? list.sort((a, b) => minutesOf(a.timeText)! - minutesOf(b.timeText)!) : list;
 }
 
 /** The place or event a night is built around, with what it's good for and where it is. */
@@ -209,15 +244,24 @@ export async function planNight(userId: string, input: NightInput, browsing: Cit
   const areas = nightAreas(ctx.places, city);
   const seed = `${userId}:${dates[0]}:${Date.now()}`;
   // "Surprise us" picks one of the five busiest areas.
-  const area = around?.at ? null : areas.find((a) => a.id === input.area) ?? areas[Math.floor(hash(seed) * Math.min(5, areas.length))];
-  const centre: Point = around?.at ?? area ?? CITIES[city].center;
+  const chosen = around ? [] : await ownStops(input.stops, city);
+  const near0 = said(input.near, 80);
+  const pinned = chosen.find((s) => s.pin)?.pin;
+  const area = around?.at ? null : near0 ? await placeNamed(near0, ctx.places, city) : pinned && !input.area ? null : areas.find((a) => a.id === input.area) ?? areas[Math.floor(hash(seed) * Math.min(5, areas.length))];
+  const centre: Point = around?.at ?? area ?? pinned ?? CITIES[city].center;
 
   const base: StopKind[] = around ? AROUND[around.stop] : [...vibe.stops];
   const kinds = [...new Set(dry ? base.map((k): StopKind => (around?.stop === k ? k : k === "drinks" || k === "dance" ? "sweet" : k)) : base)];
   const eventAt = around?.timeText ? minutesOf(around.timeText) : null;
   const skip = new Set<string>(around ? [around.ref.id] : []);
   let near = centre;
-  const stops = kinds.map((kind, i) => {
+  const stops = chosen.length ? chosen.map((s) => {
+    if (s.pin) near = s.pin;
+    if (s.spot) return { kind: s.kind, label: s.label, timeText: s.timeText, ideas: [], typed: s.spot, pin: s.pin };
+    const ideas = ideasFor(ctx, s.kind, near, { skip, seed: `${seed}:${s.kind}` });
+    for (const x of ideas) skip.add(x.id);
+    return { kind: s.kind, label: s.label, timeText: s.timeText, ideas };
+  }) : kinds.map((kind, i) => {
     // With a show at 7:30, food is at 5:30: work back from the time that can't move.
     const at = eventAt !== null ? eventAt + (i - kinds.indexOf(around!.stop)) * 120 : start + i * 120;
     const timeText = clock(at);
@@ -287,6 +331,14 @@ export async function freshIdeas(userId: string, planId: string, stopId: unknown
   const ctx = await context(userId, city, plan.planDate);
   const skip = new Set(plan.night.stops.flatMap((s) => s.options.map((o) => o.refId ?? "")));
   await swapIdeas(userId, planId, stop.id, ideasFor(ctx, stop.kind, besideStop(plan, ctx.places, stop.id, city, await areaOf(planId)), { skip, seed: `${planId}:${Date.now()}` }));
+}
+
+/** Add or change a spot somebody typed in, with a pin when it's a public place we can find. */
+export async function putSpot(userId: string, planId: string, input: { stopId?: unknown; optionId?: unknown } & TypedSpot, browsing: CityId): Promise<void> {
+  const { city = browsing } = await planContext(userId, planId);
+  const pin = await pinFor(input, city);
+  if (input.optionId) await editOption(userId, planId, input.optionId, input, pin);
+  else await addOption(userId, planId, { stopId: input.stopId, title: input.title, address: input.address, unit: input.unit, detail: input.detail, home: input.home }, pin);
 }
 
 /** What the "Add a spot" sheet shows: a search when they type, otherwise their saves and more ideas nearby. */

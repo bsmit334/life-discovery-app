@@ -9,8 +9,12 @@ import { addDays, cityToday } from "@/lib/going";
 import { km } from "@/lib/geo";
 import { CITIES } from "@/lib/cities";
 import { clock, finalTimes, hop, startOf, minutesOf, nightCalendar } from "@/lib/nightKinds";
-import { addStopWithIdeas, freshIdeas, nightAreas, planNight, spotPicker, stopKindsOf } from "@/lib/nightOut";
-import { addOption, pickOption, removeOption, removeStop, reopenNight, setStopTime, settleNight, vote } from "@/lib/planStops";
+import { clearOldSpots } from "@/lib/planSpots";
+import { looksLikeAddress, spotFrom, withUnit } from "@/lib/ownPlace";
+import { inviteToPlan } from "@/lib/friends";
+import { createShareLink, getSharedPage } from "@/lib/growth";
+import { addStopWithIdeas, freshIdeas, nightAreas, planNight, putSpot, spotPicker, stopKindsOf } from "@/lib/nightOut";
+import { addOption, editStop, moveStop, pickOption, removeOption, removeStop, reopenNight, shareSpot, settleNight, vote } from "@/lib/planStops";
 
 async function crew() {
   const make = (n: string) => signup({ email: `${n}@test.dev`, name: n, password: "test-pass-1" });
@@ -176,7 +180,7 @@ describe("planning a night out", () => {
     await addStopWithIdeas(ann.id, plan.id, { kind: "sweet" }, "london");
     plan = (await getPlan(plan.id, ann.id))!;
     expect(plan.night.stops[2]).toMatchObject({ kind: "sweet", timeText: "11 pm" });
-    await setStopTime(ann.id, plan.id, plan.night.stops[2].id, "8 pm");
+    await editStop(ann.id, plan.id, plan.night.stops[2].id, { timeText: "8 pm" });
     plan = (await getPlan(plan.id, ann.id))!;
     expect(plan.night.stops.map((s) => s.kind)).toEqual(["food", "sweet", "drinks"]);
     await removeStop(ann.id, plan.id, plan.night.stops[1].id);
@@ -211,9 +215,112 @@ describe("planning a night out", () => {
     expect(await (await db()).query("select 1 from plan_stops")).toHaveLength(0);
   });
 
+  it("takes any address as a spot, and a home's address reaches only the people it should", async () => {
+    const { ann, bo, cy } = await crew();
+    const di = await signup({ email: "di@test.dev", name: "di", password: "test-pass-1" });
+    for (const [x, y] of [[bo, cy], [cy, bo], [bo, di], [di, bo]]) await setFollow(x.id, y.username, true);
+    const made = await planNight(ann.id, { dates: [soon()], vibe: "dinner", invite: [bo.username] }, "london");
+    await respondToPlan(bo.id, made.id, "in");
+    await inviteToPlan(bo.id, made.id, [cy.username]);
+    await setFollow(ann.id, di.username, true); await setFollow(di.id, ann.username, true);
+    await inviteToPlan(ann.id, made.id, [di.username]);
+    const stopId = made.night.stops[0].id;
+    // Bo hosts. The street typed into the name never travels as the name.
+    await putSpot(bo.id, made.id, { stopId, title: "88 Secret St", unit: "4B", detail: "Buzz 204", home: true, address: "88 Secret St, London" }, "london");
+    const spot = async (id: string) => (await getPlan(made.id, id))!.night.stops[0].options.find((o) => o.kind === "custom")!;
+    expect(await spot(bo.id)).toMatchObject({ title: "bo's place", address: "88 Secret St, London, Unit 4B", own: { detail: "Buzz 204", canEdit: true, others: [{ username: di.username, shown: false }] } });
+    expect((await spot(ann.id)).address).toContain("88 Secret St"); // whoever made the plan
+    expect((await spot(cy.id)).address).toContain("88 Secret St"); // Bo invited them
+    const hidden = await spot(di.id); // Ann invited them, so it's Bo's call
+    expect(JSON.stringify(hidden)).not.toMatch(/Secret|4B|204/);
+    expect(hidden.own).toMatchObject({ home: true });
+    const optionId = hidden.id;
+    await expect(shareSpot(ann.id, made.id, optionId, di.username, true)).rejects.toMatchObject({ status: 403 });
+    await shareSpot(bo.id, made.id, optionId, di.username, true);
+    expect((await spot(di.id)).address).toContain("88 Secret St");
+    await respondToPlan(di.id, made.id, "out");
+    expect((await spot(di.id)).address).toBeUndefined();
+    await respondToPlan(di.id, made.id, "in");
+    await shareSpot(bo.id, made.id, optionId, "everyone", false);
+    expect((await spot(di.id)).address).toBeUndefined();
+
+    // Only Bo can change it, and nothing public or in an alert carries it.
+    await expect(putSpot(ann.id, made.id, { optionId, title: "x", address: "1 Other St", home: true }, "london")).rejects.toMatchObject({ status: 403 });
+    await vote(ann.id, made.id, optionId, true);
+    await settleNight(ann.id, made.id, (await getPlan(made.id, ann.id))!.night, {});
+    await putSpot(bo.id, made.id, { optionId, title: "Bo's", address: "88 Secret St, London", unit: "5C", home: true }, "london"); // still editable once locked in
+    expect((await spot(ann.id)).address).toBe("88 Secret St, London, Unit 5C");
+    const link = await createShareLink(ann.id, "plan", made.id);
+    const shared = (await getSharedPage(link.token))!;
+    expect(JSON.stringify(shared)).not.toMatch(/Secret|Unit \d|Bo's/);
+    // The link says the first stop is private. It doesn't name a spot that lost the vote.
+    expect(shared.kind === "plan" && shared.stops[0]).toMatchObject({ label: "Food", spot: undefined, private: true });
+    for (const u of [ann, bo, cy, di]) expect(JSON.stringify(await listNotifications(u.id))).not.toMatch(/Secret|Unit \d/);
+    expect((await exportMyData(bo.id)).spotAddresses).toHaveLength(1);
+    expect((await exportMyData(ann.id)).spotAddresses).toHaveLength(0);
+
+    const d = await db();
+    await d.query("update group_plans set plan_date = current_date - 6");
+    await clearOldSpots();
+    expect(await d.query("select 1 from plan_spots")).toHaveLength(1);
+    await d.query("update group_plans set plan_date = current_date - 8");
+    await clearOldSpots();
+    expect(await d.query("select 1 from plan_spots")).toHaveLength(0);
+  });
+
+  it("a public place's address shows to everyone in the plan, and not on the link", async () => {
+    const { ann, bo } = await crew();
+    const p = await planNight(ann.id, { dates: [soon()], vibe: "dinner", invite: [bo.username] }, "london");
+    await putSpot(ann.id, p.id, { stopId: p.night.stops[0].id, title: "Legion hall", address: "499 Hill St", unit: "Suite 2" }, "london");
+    const seen = (await getPlan(p.id, bo.id))!.night.stops[0].options.find((o) => o.kind === "custom")!;
+    expect(seen).toMatchObject({ title: "Legion hall", address: "499 Hill St, Suite 2", own: { home: false, canEdit: false } });
+    expect(JSON.stringify(await getSharedPage((await createShareLink(ann.id, "plan", p.id)).token))).not.toMatch(/Legion|Hill St/);
+    await expect(putSpot(ann.id, p.id, { stopId: p.night.stops[0].id, unit: "4" }, "london")).rejects.toMatchObject({ status: 400 });
+  });
+
+  it("builds a night from your own list of stops, then renames, notes, times and reorders them", async () => {
+    const { ann, bo } = await crew();
+    let p = await planNight(ann.id, { dates: [soon()], title: "Priya's birthday", near: "Downtown", invite: [bo.username], stops: [
+      { kind: "drinks", timeText: "9:15 pm" },
+      { kind: "other", label: "Pre-drinks", timeText: "5:30 pm", spot: { address: "12 King St", unit: "7", home: true } },
+      { kind: "food", timeText: "7 pm" },
+    ] }, "london");
+    expect(p.title).toBe("Priya's birthday");
+    expect(p.night.stops.map((s) => [s.label, s.timeText])).toEqual([["Pre-drinks", "5:30 pm"], ["Food", "7 pm"], ["Drinks", "9:15 pm"]]);
+    expect(p.night.stops[0].options).toMatchObject([{ title: "ann's place", address: "12 King St, Unit 7", mine: true, addedBy: "you" }]);
+    expect(p.night.stops[1].options).toHaveLength(3);
+    await moveStop(ann.id, p.id, p.night.stops[2].id, -1);
+    p = (await getPlan(p.id, ann.id))!;
+    expect(p.night.stops.map((s) => [s.label, s.timeText])).toEqual([["Pre-drinks", "5:30 pm"], ["Drinks", "7 pm"], ["Food", "9:15 pm"]]);
+    const food = p.night.stops[2].id;
+    await editStop(ann.id, p.id, food, { label: "Late dinner", note: "Booked for 8", timeText: "9:15 pm" });
+    await expect(editStop(bo.id, p.id, food, { note: "x" })).rejects.toMatchObject({ status: 403 });
+    await settleNight(ann.id, p.id, p.night, {});
+    await editStop(ann.id, p.id, food, { note: "Booked for 9 now" });
+    await expect(editStop(ann.id, p.id, food, { timeText: "10 pm" })).rejects.toMatchObject({ status: 400 });
+    p = (await getPlan(p.id, bo.id))!;
+    expect(p.night.stops[2]).toMatchObject({ label: "Late dinner", note: "Booked for 9 now" });
+    expect(JSON.stringify(await getSharedPage((await createShareLink(ann.id, "plan", p.id)).token))).not.toMatch(/Late dinner|Booked/);
+    await expect(planNight(ann.id, { dates: [soon()], near: "Nowhere at all" }, "london")).rejects.toMatchObject({ status: 400 });
+  });
+
+  it("before addresses are switched on, spots can still be typed in by name", async () => {
+    const { ann } = await crew();
+    const d = await db();
+    await d.query("drop table plan_spots");
+    await d.query("alter table plan_stops drop column label, drop column note");
+    const p = await planNight(ann.id, { dates: [soon()], stops: [{ kind: "food", timeText: "7 pm", spot: { title: "Sam's place", home: true } }, { kind: "drinks", timeText: "9 pm" }] }, "london");
+    expect(p.night.custom).toBe(false);
+    expect(p.night.stops[0].options[0].title).toBe("Sam's place");
+    await editStop(ann.id, p.id, p.night.stops[1].id, { timeText: "10:10 pm" });
+    await expect(putSpot(ann.id, p.id, { stopId: p.night.stops[1].id, title: "Hall", address: "499 Hill St" }, "london")).rejects.toMatchObject({ status: 503 });
+    expect((await exportMyData(ann.id)).spotAddresses).toEqual([]);
+  });
+
   it("before the database update, plans still work and the planner says it isn't on yet", async () => {
     const { ann } = await crew();
     const d = await db();
+    await d.query("drop table plan_spots");
     await d.query("drop table plan_votes");
     await d.query("drop table plan_options");
     await d.query("drop table plan_stops");
@@ -222,6 +329,18 @@ describe("planning a night out", () => {
     expect(plan.night.stops).toEqual([]);
     expect((await updatePlan(ann.id, plan.id, { planDate: addDays(soon(), 1) })).planDate).toBe(addDays(soon(), 1));
     await expect(planNight(ann.id, { dates: [soon()] }, "london")).rejects.toMatchObject({ status: 503 });
+  });
+});
+
+describe("reading a typed-in place", () => {
+  it("tells an address from a name, and writes units the way people do", () => {
+    expect(looksLikeAddress("12 King St W")).toBe(true);
+    expect(looksLikeAddress("Sam's place")).toBe(false);
+    expect(spotFrom("204-88 York St")).toMatchObject({ address: "204-88 York St", title: "", home: true });
+    expect(spotFrom("Sam's place")).toMatchObject({ title: "Sam's place", home: true });
+    expect(spotFrom("Legion hall").home).toBe(false);
+    expect(withUnit("1 A St", "4B")).toBe("1 A St, Unit 4B");
+    expect(withUnit("1 A St", "Apt 4")).toBe("1 A St, Apt 4");
   });
 });
 
