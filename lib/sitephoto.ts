@@ -12,6 +12,7 @@ import { fetchWikiPhotos, WIKI_TITLES } from "./wikiphotos";
 import { WRONG_STOCK_PHOTO } from "./stockFixes";
 import { eateryPhoto } from "./eateryPhotos";
 import { hasListingPhoto, withListingPhoto } from "./listingPhotos";
+import { readLostSites } from "./lostSites";
 import { LOST_WEBSITES, NO_WEBSITE_PHOTO, notAPhoto } from "./photoFilter";
 
 const STALE_DAYS = 30;
@@ -276,6 +277,7 @@ let reading: Promise<Map<string, string>> | null = null;
 
 async function readPhotoMap(): Promise<Map<string, string>> {
   const d = await db();
+  await readLostSites();
   // credit columns arrive with supabase/012; before that, only website photos exist.
   const rows = await d.query(`select activity_id, image, credit, credit_url from site_photos where ${SHOWN} and not hidden`)
     .catch(() => d.query("select activity_id, image from site_photos where status = 'ok' and not hidden"))
