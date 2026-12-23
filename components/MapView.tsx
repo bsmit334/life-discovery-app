@@ -23,6 +23,13 @@ const pinColor = (a: MapPin) =>
   a.placeKind === "eatery" ? COLOR.food : a.placeKind === "gym" || a.placeKind === "court" || a.placeKind === "park" ? COLOR.movement : COLOR[a.category] ?? "#262626";
 const Dot = ({ a }: { a: MapPin }) => <span className="map-dot" style={{ background: pinColor(a) }} aria-hidden />;
 
+/** The place's own photo, or its colour dot when there's none or it won't load. */
+function PinPhoto({ pin, width, className }: { pin: MapPin; width: number; className: string }) {
+  const [failed, setFailed] = useState(false);
+  if (!pin.photo || failed) return <span className={`${className} map-row-ph`}><Dot a={pin} /></span>;
+  return <img className={className} src={smallPhoto(pin.photo, width)} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setFailed(true)} />;
+}
+
 const pinIcon = (lib: typeof Leaflet, p: MapPin, on: boolean) => lib.divIcon({
   className: "", html: `<div class="map-pin ${on ? "sel" : ""}"><span style="background:${pinColor(p)}"></span></div>`, iconSize: [28, 28], iconAnchor: [14, 14],
 });
@@ -322,7 +329,7 @@ export default function MapView({ city, places: given, posts, initialPlace, init
           )}
           {nearby.map(({ p, d }) => (
             <button key={p.id} className={`map-row ${sel?.id === p.id ? "on" : ""}`} onClick={() => focus(p)}>
-              {p.photo ? <img src={smallPhoto(p.photo, 160)} alt="" loading="lazy" decoding="async" /> : <span className="map-row-ph"><Dot a={p} /></span>}
+              <PinPhoto key={p.photo} pin={p} width={160} className="map-row-img" />
               <span style={{ minWidth: 0 }}>
                 <b className="ellipsis">{p.title}</b>
                 <span className="muted small ellipsis"><Dot a={p} /> {CATEGORY_LABELS[p.category]} · {fmtKm(d)}</span>
@@ -349,7 +356,10 @@ export default function MapView({ city, places: given, posts, initialPlace, init
         <div className="map-card">
           <button className="icon-btn map-card-x" onClick={() => setSelected(null)} aria-label="Close"><Icon name="x" size={18} /></button>
           <div className="row" style={{ flexWrap: "nowrap", alignItems: "flex-start", gap: 12 }}>
-            {sel.photo && <img key={sel.photo} className="map-card-img" src={smallPhoto(sel.photo, 260)} alt="" />}
+            <span className="map-card-pic">
+              <PinPhoto key={sel.id} pin={sel} width={260} className="map-card-img" />
+              <span className="muted">{sel.photo ? more?.photoBy && `Photo: ${more.photoBy}` : "No photo yet"}</span>
+            </span>
             <div style={{ minWidth: 0 }}>
               <div className="muted small"><Dot a={sel} /> {CATEGORY_LABELS[sel.category]}{me ? ` · ${fmtKm(km(me, { lat: sel.lat, lng: sel.lng }))}` : ""}</div>
               <h3 style={{ margin: "2px 0 4px" }}>{sel.title}</h3>
