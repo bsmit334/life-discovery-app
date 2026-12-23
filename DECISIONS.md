@@ -691,3 +691,13 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - **"Join on your own" only where the league says so.** Everywhere else we say to ask.
 - **Photos show the sport and were each looked at.** A league's own preview picture is not used: it's often a logo, and nobody has checked it.
 - **Toronto Sport & Social Club is now JAM Sports,** and tssc.ca belongs to an IT company, so the old listing was corrected in place (people's saves are kept).
+
+## 74. Trips you shape yourself (Dec 23, 2026)
+
+- **"Plan it" on a trip opens a planner, `/trip/[id]`,** instead of only a date. It starts from our guide, taken apart into stops you can move, swap, change or remove, or it starts empty. Any place at all works, not just our trips.
+- **Extras stay out of the way.** Days first; Ideas, Lists and Budget are one tap away, and link, notes and address sit inside a stop.
+- **Nothing gets lost.** Taking off a day, swapping a stop or picking fewer days than our guide puts what's left in Ideas.
+- **Extra options are real places with their own page** (`lib/tripExtras.ts`, every link opened and read on Dec 23) or our own listings within 40 km. We never show their prices or hours.
+- **One change at a time.** The browser and the server run the same small steps (`lib/tripPlan.ts`), so friends can edit together without undoing each other.
+- **Private to the people on it.** A link shows only the name, place and dates until someone joins. Taking someone off or blocking them changes the link.
+- **Costs are what people type.** We add them up and compare with their own range, and never guess a price.

@@ -50,6 +50,7 @@ export async function setBlock(userId: string, username: string, block: boolean)
         await tx.query("delete from follows where (follower_id = $1 and followee_id = $2) or (follower_id = $2 and followee_id = $1)", [userId, other]);
       });
       await leaveSharedBoards(userId, other);
+      await (await import("./tripStore")).leaveTripsOf(userId, other);
     } else await d.query("delete from user_blocks where blocker_id = $1 and blocked_id = $2", [userId, other]);
   });
   return { blocked: block };

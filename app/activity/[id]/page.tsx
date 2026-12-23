@@ -60,6 +60,7 @@ import { demoExtras, ideaExtras } from "@/lib/ideas";
 import { freeNote } from "@/lib/price";
 import { localizeActivity, localizeGuide, localLinks } from "@/lib/localize";
 import { tripMeta } from "@/lib/trips";
+import { listTrips, tripsOn } from "@/lib/tripStore";
 import { photosFirst } from "@/lib/recommend";
 import { unsplash } from "@/lib/photos";
 import { CATEGORY_LABELS, type PostView } from "@/lib/types";
@@ -150,6 +151,8 @@ export default async function Page({ params, searchParams }: Props) {
   const guide = guideFor(a.id);
   const g = guide && localizeGuide(guide, city);
   const trip = tripMeta(a.id);
+  const canPlan = (!!trip || g?.kind === "bigtrip") && a.status === "published" && (await tripsOn());
+  const myTrip = canPlan && u ? (await listTrips(u.id)).find((t) => t.activityId === a.id) : undefined;
   const places = placesFor(a, all, 8, CITIES[city].name);
   const isEatery = a.placeKind === "eatery";
   // Similar: same category, things sharing a specific tag (not just "indoor") first.
@@ -317,6 +320,7 @@ export default async function Page({ params, searchParams }: Props) {
             <StarterKit src="kit" item={a} />
             <div style={{ flex: 1 }} />
             {going && <GoingButton activityId={a.id} initial={going} nights={nightOptions()} signedIn={!!u} />}
+            {canPlan && (myTrip ? <Link className="btn primary" href={`/trip/${myTrip.id}`}>Open your trip plan</Link> : <Link prefetch={false} className="btn primary" href={`/trip/new?from=${a.id}`}>Plan this trip your way</Link>)}
             {(a.category === "travel" || g?.kind === "team" || g?.kind === "recipe" || a.placeKind) && <PlanButton activityId={a.id} planDate={item?.planDate} label={g?.kind === "recipe" ? "Pick a night to cook it" : "Put a date on my board"} />}
             {u && a.status === "published" && <Together activityId={a.id} night={stopKindsOf(a).length > 0} />}
             {g?.kind === "recipe" && <Link className="btn" href={`/food/recipes/new?from=${a.id}`}>Make my own version</Link>}

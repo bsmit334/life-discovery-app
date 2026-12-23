@@ -25,6 +25,7 @@ export const APP_PAGES: AppPage[] = [
   { title: "Music", about: "New releases in every genre, and artists to try", href: "/music", icon: "sound", also: ["new music", "songs", "albums", "artists", "new releases", "playlist", "apple music", "spotify"] },
   { title: "Live music near you", about: "Upcoming gigs and concerts", href: "/music?tab=live", icon: "ticket", also: ["live music", "gigs", "concerts", "bands"] },
   { title: "Travel", about: "Day trips and bigger trips", href: "/travel", icon: "map", also: ["trips", "day trips", "vacation", "getaway", "road trip"] },
+  { title: "Plan a trip", about: "Your own days, stops, budget and packing list, alone or with friends", href: "/trip/new", icon: "map", also: ["trip planner", "itinerary", "my trips", "packing list", "travel plan", "vacation plan"], member: true },
   { title: "Gym and sports", about: "Training programs, classes and places to train", href: "/gym", icon: "trend", also: ["gym", "fitness", "workout", "sports", "training", "exercise"] },
   { title: "Training programs", about: "A program for your goal, sport and days per week", href: "/gym?tab=programs", icon: "trend", also: ["workout plan", "program finder", "workout program", "lifting program"] },
   { title: "Exercise guide", about: "How to do each move", href: "/gym?tab=moves", icon: "note", also: ["exercises", "moves", "how to lift", "form"] },
