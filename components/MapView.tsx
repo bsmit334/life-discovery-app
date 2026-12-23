@@ -14,8 +14,9 @@ import { countPicks, filterPins, picksFromParams, picksToParams, NO_PICKS, type 
 import { smallPhoto } from "@/lib/photoSize";
 import Icon from "./Icon";
 import MapFilters from "./MapFilters";
+import { cleanMine, isDay, type Mine } from "@/lib/mapMine";
 import GoingButton from "./GoingButton";
-import type { GoingSummary, PlaceCrowd } from "@/lib/going";
+import type { GoingSummary, Night, PlaceCrowd } from "@/lib/going";
 import { outHref, outRel } from "@/lib/affiliate";
 
 const COLOR: Record<string, string> = { food: "#e8553f", movement: "#16a34a", creative: "#a855f7", collecting: "#b45309", learning: "#2563eb", community: "#db2777", career: "#0f766e", travel: "#0891b2", nightlife: "#4c1d95" };
@@ -35,9 +36,8 @@ const pinIcon = (lib: typeof Leaflet, p: MapPin, on: boolean) => lib.divIcon({
 });
 
 /** The viewer's own layer: only their saved places, or only places with someone going. */
-export type Mine = "" | "saved" | "tonight" | "weekend";
-export const cleanMine = (v: unknown): Mine => (v === "saved" || v === "tonight" || v === "weekend" ? v : "");
-interface MineData { saved: string[]; tonight: PlaceCrowd[]; weekend: PlaceCrowd[] }
+export type { Mine };
+interface MineData { saved: string[]; tonight: PlaceCrowd[]; weekend: PlaceCrowd[]; day?: { date: string; places: PlaceCrowd[] } }
 
 /** A pin with a friend's face, or the number going. Built from elements, so nothing a member typed is read as HTML. */
 function crowdIcon(lib: typeof Leaflet, c: PlaceCrowd) {
@@ -70,7 +70,7 @@ function postPoint(p: PostView, place: MapPin, i: number, n: number) {
   return { lat: place.lat! + 0.0005 * Math.sin(ang), lng: place.lng! + 0.0007 * Math.cos(ang) };
 }
 
-export default function MapView({ city, places: given, posts, initialPlace, initialPicks, initialMine = "", signedIn, nights, focus: idea }: { city: City; /** Left out for the whole city: the map fetches those itself. */ places: MapPin[] | null; posts: PostView[]; initialPlace?: MapPin; initialPicks: Picks; initialMine?: Mine; signedIn: boolean; nights: { date: string; label: string }[]; /** Set when the map shows only the places for one idea. */ focus?: { id: string; title: string } }) {
+export default function MapView({ city, places: given, posts, initialPlace, initialPicks, initialMine = "", signedIn, nights, focus: idea }: { city: City; /** Left out for the whole city: the map fetches those itself. */ places: MapPin[] | null; posts: PostView[]; initialPlace?: MapPin; initialPicks: Picks; initialMine?: Mine; signedIn: boolean; nights: Night[]; /** Set when the map shows only the places for one idea. */ focus?: { id: string; title: string } }) {
   const DOWNTOWN = city.center;
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<Leaflet.Map | null>(null);
@@ -123,17 +123,21 @@ export default function MapView({ city, places: given, posts, initialPlace, init
 
   // Saved places and who's going: different for each person, so they come on their own after the pins.
   const [mineFailed, setMineFailed] = useState(false);
+  const dayShown = isDay(mine) ? mine : "";
   const loadMine = useCallback(async () => {
     try {
-      const r = await fetch(`/api/map/mine?city=${city.id}`);
+      const r = await fetch(`/api/map/mine?city=${city.id}${dayShown && `&day=${dayShown}`}`);
       if (!r.ok) throw new Error("mine");
       setData(await r.json());
       setMineFailed(false);
     } catch { setMineFailed(true); }
-  }, [city.id]);
+  }, [city.id, dayShown]);
   useEffect(() => { void loadMine(); }, [loadMine]);
   useSaveChanged(() => void loadMine());
-  const crowds = useMemo(() => new Map((mine === "weekend" ? data?.weekend : data?.tonight)?.map((c) => [c.id, c]) ?? []), [data, mine]);
+  const crowds = useMemo(() => new Map((mine === "weekend" ? data?.weekend : dayShown ? (data?.day?.date === dayShown ? data.day.places : []) : data?.tonight)?.map((c) => [c.id, c]) ?? []), [data, mine, dayShown]);
+  const dayLoaded = !dayShown || data?.day?.date === dayShown;
+  const night = nights.find((n) => n.date === dayShown);
+  const whenText = mine === "weekend" ? "this weekend" : dayShown ? (night?.label === "Tomorrow" ? "tomorrow" : night?.label ?? dayShown) : "tonight";
 
   const byId = useMemo(() => new Map(places.map((p) => [p.id, p])), [places]);
   /** Everything the filters work on: the whole city, or just the saved places or the ones with someone going. */
@@ -235,7 +239,7 @@ export default function MapView({ city, places: given, posts, initialPlace, init
     if (!ready || !moveTo.current || loading) return;
     const t = setTimeout(() => {
       const m = map.current;
-      if (!m || !moveTo.current || (mine && !data)) return;
+      if (!m || !moveTo.current || (mine && (!data || !dayLoaded))) return;
       moveTo.current = false;
       if (!countPicks(applied) && applied.section === "all" && !mine) return;
       const box = m.getBounds(), c = m.getCenter();
@@ -246,7 +250,7 @@ export default function MapView({ city, places: given, posts, initialPlace, init
       m.fitBounds(L.current!.latLngBounds(close.map(({ p }) => [p.lat, p.lng] as [number, number])), { padding: [60, 60], maxZoom: 15 });
     }, 450);
     return () => clearTimeout(t);
-  }, [ready, loading, shownPlaces, applied, mine, data]);
+  }, [ready, loading, shownPlaces, applied, mine, data, dayLoaded]);
 
   // Opened from an idea: show all of its places at once.
   useEffect(() => {
@@ -380,7 +384,7 @@ export default function MapView({ city, places: given, posts, initialPlace, init
   }
 
   /** Said when the viewer's own layer is empty, before any filter. */
-  const emptyMine = !mine || base.length ? null : mineFailed ? "That didn't load." : !data ? "Loading…" : mine === "saved" ? `No saved places in ${city.name} yet.` : `Nobody has shared a plan for ${mine === "weekend" ? "this weekend" : "tonight"} yet.`;
+  const emptyMine = !mine || base.length ? null : mineFailed ? "That didn't load." : !data || !dayLoaded ? "Loading…" : mine === "saved" ? `No saved places in ${city.name} yet.` : `Nobody has shared a plan for ${whenText} yet.`;
   const sel = selected;
   const more = sel ? sel.more ?? details[sel.id] : undefined;
   const selPosts = sel ? postsAt(sel.id) : [];
@@ -396,7 +400,7 @@ export default function MapView({ city, places: given, posts, initialPlace, init
           </div>
         </div>
       ) : (
-        <MapFilters pins={base} mine={mine} onMine={changeMine} picks={picks} onPicks={changePicks} from={from} fromLabel={me ? "where you are" : city.centerLabel} located={!!me} onLocate={locateForDistance} found={shownPlaces.length}
+        <MapFilters pins={base} mine={mine} dayLabel={dayShown ? night?.big ?? night?.label ?? dayShown : undefined} onMine={changeMine} picks={picks} onPicks={changePicks} from={from} fromLabel={me ? "where you are" : city.centerLabel} located={!!me} onLocate={locateForDistance} found={shownPlaces.length}
           open={filtersOpen} setOpen={(o) => { setFiltersOpen(o); if (o) { setListOpen(false); setSelected(null); } }} loading={loading} showPosts={showPosts} setShowPosts={setShowPosts} />
       )}
 
@@ -416,7 +420,7 @@ export default function MapView({ city, places: given, posts, initialPlace, init
               <span style={{ minWidth: 0 }}>
                 <b className="ellipsis">{p.title}</b>
                 <span className="muted small ellipsis"><Dot a={p} /> {CATEGORY_LABELS[p.category]} · {fmtKm(d)}</span>
-                {crowds.has(p.id) ? <span className="small ellipsis map-row-going">{crowdText(crowds.get(p.id)!)} {mine === "weekend" ? "this weekend" : "tonight"}</span> : <span className="muted small ellipsis">{p.address}</span>}
+                {crowds.has(p.id) ? <span className="small ellipsis map-row-going">{crowdText(crowds.get(p.id)!)} {whenText}</span> : <span className="muted small ellipsis">{p.address}</span>}
               </span>
             </button>
           ))}
@@ -451,7 +455,7 @@ export default function MapView({ city, places: given, posts, initialPlace, init
             </div>
           </div>
           <p className="small" style={{ margin: "10px 0" }}>{more?.summary ?? "\u00a0"}</p>
-          {going?.id === sel.id && <GoingButton key={sel.id} small activityId={sel.id} initial={going.g} nights={nights} signedIn={signedIn} onChange={loadMine} />}
+          {going?.id === sel.id && <GoingButton key={sel.id} small activityId={sel.id} initial={going.g} nights={nights} day={dayShown || undefined} signedIn={signedIn} onChange={loadMine} />}
           {selPosts.length > 0 && (
             <>
               <b className="small">Posts here ({selPosts.length})</b>

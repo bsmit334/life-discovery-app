@@ -19,6 +19,7 @@ import type { Activity, Profile } from "./types";
 import { notify } from "./notifications";
 import { previewPhotosOn } from "./cityEvents";
 import { mutualSql, nameVisibleSql, notBlockedSql, shownCount } from "./nameRules";
+import { bigNights } from "./bigNights";
 import { endNights, exportUsual } from "./usual";
 
 export const VISIBILITIES = ["friends", "public", "private"] as const;
@@ -57,6 +58,14 @@ export function nightLabel(date: string, today = cityToday()): string {
 /** The nights you can pick: tonight and the next six. */
 export function nightOptions(today = cityToday()) {
   return Array.from({ length: 7 }, (_, i) => addDays(today, i)).map((date) => ({ date, label: nightLabel(date, today) }));
+}
+
+export interface Night { date: string; label: string; /** What makes it a big night, like "Super Bowl LXI". */ big?: string }
+/** Every night you can say you're going: the next two weeks, then big nights further out. */
+export function goingNights(today = cityToday()): Night[] {
+  const big = new Map(bigNights(today).map((b) => [b.date, b.name]));
+  const soon = Array.from({ length: MAX_DAYS_AHEAD + 1 }, (_, i) => addDays(today, i));
+  return [...soon, ...[...big.keys()].filter((d) => d > soon[soon.length - 1])].map((date) => ({ date, label: nightLabel(date, today), big: big.get(date) }));
 }
 
 /** Friday to Sunday of this weekend (or what's left of it, if it's already the weekend). */
@@ -110,7 +119,7 @@ export async function setGoing(userId: string, input: { activityId?: unknown; ni
   const activityId = typeof input.activityId === "string" ? input.activityId : "";
   const night = typeof input.night === "string" && /^\d{4}-\d{2}-\d{2}$/.test(input.night) ? input.night : "";
   const today = cityToday();
-  if (!night || night < today || night > addDays(today, MAX_DAYS_AHEAD)) throw new AppError(400, "Pick a night in the next two weeks.");
+  if (!goingNights(today).some((n) => n.date === night)) throw new AppError(400, "Pick a night in the next two weeks, or one of the big nights.");
   const visibility = cleanVisibility(input.visibility);
   const d = await db();
   const [a] = await d.query("select status from activities where id = $1", [activityId]);
@@ -143,7 +152,7 @@ export async function cancelGoing(userId: string, planId: string) {
   await guard(async () => (await db()).query("delete from night_plans where id = $1 and user_id = $2", [planId, userId]));
 }
 
-const NOBODY: GoingSummary = { nights: [], total: 0, people: [], mine: [], available: false };
+export const NOBODY: GoingSummary = { nights: [], total: 0, people: [], mine: [], available: false };
 
 /** Who's going to one place, as this viewer is allowed to see it. */
 export async function goingFor(activityId: string, viewerId: string): Promise<GoingSummary> {
@@ -209,7 +218,10 @@ export interface OutSpot {
   /** People to show, over the nights in the window. */
   count: number;
   nights: string[];
+  /** People this viewer follows come first. */
   people: Profile[];
+  /** How many of those the viewer follows. The rest chose to share with everyone. */
+  followed: number;
 }
 
 /** What the map needs: places only, small, with first names' photos for the people this viewer may see. */
@@ -257,6 +269,13 @@ export async function goingOut(viewerId: string, nights: string[], city: CityId)
     const previews = await previewPhotosOn();
     const evs = evIds.length ? await d.query("select id, title, venue, starts_on, ends_on, time_text, image_url, image_credit, category, hosted from city_events where id = any($1::text[])", [evIds]) : [];
     const person = (r: Record<string, any>) => toProfile({ id: r.user_id, username: r.username, name: r.u_name, avatar_url: r.avatar_url, account_type: r.account_type, is_demo: r.u_demo, bio: r.bio, website: r.website });
+    // People you follow first, then those sharing with everyone.
+    const ids = [...new Set([...placeRows, ...eventRows].filter((r) => r.visible).map((r) => r.user_id))];
+    const follows = new Set(ids.length ? (await d.query("select followee_id from follows where follower_id = $1 and followee_id = any($2::text[])", [viewerId, ids])).map((r) => r.followee_id) : []);
+    const seen = (rs: Record<string, any>[]) => {
+      const people = uniq(rs.filter((r) => r.visible && r.user_id !== viewerId && r.username).map(person)).sort((x, y) => Number(follows.has(y.id)) - Number(follows.has(x.id)));
+      return { people, followed: people.filter((p) => follows.has(p.id)).length };
+    };
     const spots: OutSpot[] = [];
     const mine: { title: string; href: string; night: string; planId?: string; visibility: Visibility }[] = [];
     for (const a of acts) {
@@ -267,7 +286,7 @@ export async function goingOut(viewerId: string, nights: string[], city: CityId)
       spots.push({
         kind: "place", id: a.id, href: `/activity/${a.id}`, title: a.title, sub: a.address ?? a.location ?? "", activity: a,
         count: counts.reduce((s, n) => s + n.count, 0), nights: counts.map((n) => n.night),
-        people: uniq(rs.filter((r) => r.visible && r.user_id !== viewerId && r.username).map(person)),
+        ...seen(rs),
       });
     }
     for (const e of evs) {
@@ -278,10 +297,10 @@ export async function goingOut(viewerId: string, nights: string[], city: CityId)
       if (!count) continue;
       spots.push({
         kind: "event", id: e.id, href: `/events/${e.id}`, title: e.title, sub: [e.venue, e.time_text].filter(Boolean).join(" · "), image: e.image_credit && !previews ? undefined : eventImage(e.image_url),
-        count, nights: [night], people: uniq(rs.filter((r) => r.visible && r.user_id !== viewerId && r.username).map(person)),
+        count, nights: [night], ...seen(rs),
       });
     }
-    spots.sort((x, y) => y.people.length - x.people.length || y.count - x.count || x.title.localeCompare(y.title));
+    spots.sort((x, y) => y.followed - x.followed || y.people.length - x.people.length || y.count - x.count || x.title.localeCompare(y.title));
     mine.sort((x, y) => x.night.localeCompare(y.night));
     return { available: true as boolean, spots, mine };
   }, { available: false, spots: [], mine: [] });

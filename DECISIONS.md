@@ -621,3 +621,10 @@ over a still picture, which iPhones don't always do, and there was no time limit
 - **Everything has a limit:** 20 seconds to open, then "Try again". Cancel works at any point, while uploading too.
 - **An upload that stops moving for 30 seconds starts over,** up to three tries.
 >>>>>>> origin/main
+
+## 61. Any day, big nights, and new in town (Dec 23, 2026, Brenden's request)
+- **Going out and the map show any of the next 14 days,** then big nights further out: finals on our watch list and New Year's Eve, St. Patrick's Day, Canada Day and Halloween, up to 120 days ahead. `lib/bigNights.ts`.
+- **A big game lists sports bars** with "I'm going" on each, and says we don't know what a bar is showing.
+- **People you follow come first, then "Sharing with everyone".** Following someone doesn't show you their plans: they're friends with you, or they chose Everyone. Signed-out visitors still see no names.
+- **Numbers are people on Lively who said they're going,** and the page says so. We never say how busy a place is.
+- **`/new-here` keeps members' choices and our picks apart:** plans, ratings and posts first, then places picked by Lively, labelled that way. Usual spots are private and never feed into it.

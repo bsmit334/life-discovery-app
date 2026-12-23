@@ -2,16 +2,16 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { call } from "@/lib/client";
+import type { Night } from "@/lib/going";
 import { SAVED_KINDS, type SavedKind, type SavedPlace } from "@/lib/savedKinds";
 import GoingButton from "./GoingButton";
 import Icon from "./Icon";
 import Img from "./Img";
 import { chooseBoards, useSaveChanged } from "./SaveSheet";
 
-type Night = { date: string; label: string };
 
 /** Your usual spots: one tap to say you're going again. Only you see them. */
-export function UsualSpots({ spots, nights }: { spots: SavedPlace[]; nights: Night[] }) {
+export function UsualSpots({ spots, nights, day }: { spots: SavedPlace[]; nights: Night[]; day?: string }) {
   const [list, setList] = useState(spots);
   const [editing, setEditing] = useState(false);
   const [err, setErr] = useState("");
@@ -38,7 +38,7 @@ export function UsualSpots({ spots, nights }: { spots: SavedPlace[]; nights: Nig
             {editing && <button className="icon-btn usual-x" onClick={() => forget(p.activityId)} aria-label={`Remove ${p.title} from your usual spots`}><Icon name="x" size={16} /></button>}
             <Link prefetch={false} href={`/activity/${p.activityId}`} className="ellipsis"><b>{p.title}</b></Link>
             <span className="muted small">{p.times} nights</span>
-            <GoingButton small activityId={p.activityId} initial={p.going} nights={nights} signedIn />
+            <GoingButton small activityId={p.activityId} initial={p.going} nights={nights} day={day} signedIn />
           </div>
         ))}
       </div>
@@ -47,7 +47,7 @@ export function UsualSpots({ spots, nights }: { spots: SavedPlace[]; nights: Nig
 }
 
 /** Saved places, with chips for the kind and who's going soon on each. */
-export function SavedList({ places, nights, chips = true }: { places: SavedPlace[]; nights: Night[]; chips?: boolean }) {
+export function SavedList({ places, nights, chips = true, day }: { places: SavedPlace[]; nights: Night[]; chips?: boolean; day?: string }) {
   const [kind, setKind] = useState<SavedKind | "all">("all");
   const [gone, setGone] = useState<string[]>([]);
   useSaveChanged((t, saved) => { if (t.activityId) setGone((g) => (saved ? g.filter((x) => x !== t.activityId) : [...g, t.activityId!])); });
@@ -69,12 +69,30 @@ export function SavedList({ places, nights, chips = true }: { places: SavedPlace
             <div className="out-body">
               <Link prefetch={false} href={`/activity/${p.activityId}`} className="ellipsis"><b>{p.title}</b></Link>
               <span className="muted small ellipsis">{[p.city, p.been && "Been", p.address].filter(Boolean).join(" · ")}</span>
-              <GoingButton small activityId={p.activityId} initial={p.going} nights={nights} signedIn />
+              <GoingButton small activityId={p.activityId} initial={p.going} nights={nights} day={day} signedIn />
             </div>
             <button className="icon-btn" onClick={() => chooseBoards({ activityId: p.activityId })} aria-label={`Change where ${p.title} is saved`}><Icon name="bookmarked" size={20} /></button>
           </div>
         ))}
       </div>
     </>
+  );
+}
+
+/** Places to pick from, saved or not: say you're going right from the list. */
+export function PlaceList({ places, nights, day, signedIn }: { places: SavedPlace[]; nights: Night[]; day?: string; signedIn: boolean }) {
+  return (
+    <div className="out-list">
+      {places.map((p) => (
+        <div key={p.activityId} className="out-card saved-card">
+          <Link prefetch={false} href={`/activity/${p.activityId}`} className="out-photo"><Img media={p.media} alt={p.title} /></Link>
+          <div className="out-body">
+            <Link prefetch={false} href={`/activity/${p.activityId}`} className="ellipsis"><b>{p.title}</b></Link>
+            <span className="muted small ellipsis">{p.address}</span>
+            <GoingButton small activityId={p.activityId} initial={p.going} nights={nights} day={day} signedIn={signedIn} />
+          </div>
+        </div>
+      ))}
+    </div>
   );
 }

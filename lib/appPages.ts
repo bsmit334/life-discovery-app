@@ -41,6 +41,7 @@ export const APP_PAGES: AppPage[] = [
   { title: "Map", about: "Everything near you on a map", href: "/map", icon: "map", also: ["near me", "nearby", "directions", "around me"] },
   { title: "Saved places", about: "Every place you've saved, your usual spots, and who's going", href: "/saved", icon: "bookmark", also: ["saved locations", "my places", "saved bars", "favourite places", "favorites", "usual spots", "bookmarks"], member: true },
   { title: "Who's going on the map", about: "Where people are going tonight", href: "/map?mine=tonight", icon: "people", also: ["whos going", "most popular", "popular tonight", "busy tonight", "friends going"] },
+  { title: "New here?", about: "New to the city: where people go and what they do", href: "/new-here", icon: "compass", also: ["new to the city", "new in town", "just moved", "visiting", "where do people go", "tourist", "popular places"] },
   { title: "Reels", about: "Videos from people near you", href: "/reels", icon: "reels", also: ["videos", "clips", "shorts"] },
   { title: "Explore", about: "Ideas picked for you", href: "/discover", icon: "search", also: ["discover", "for you", "browse", "search"] },
   { title: "Schools and communities", about: "Pages for your campus or group", href: "/c", icon: "people", also: ["school", "campus", "western", "fanshawe", "university", "college", "community"] },

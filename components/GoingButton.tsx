@@ -6,21 +6,24 @@ import { call } from "@/lib/client";
 import type { GoingSummary, Visibility } from "@/lib/going";
 import Avatar from "./Avatar";
 
-type Night = { date: string; label: string };
+import type { Night } from "@/lib/going";
 const VIS: { id: Visibility; label: string; hint: string }[] = [
   { id: "friends", label: "Friends", hint: "Friends see your name and may get an alert. Everyone else only sees a number, once 3 or more are going." },
   { id: "public", label: "Everyone", hint: "Any member can see your name." },
   { id: "private", label: "Only me", hint: "Nobody sees it and you aren't counted." },
 ];
+/** Nights shown before "More days". */
+const FIRST = 7;
 const visLabel = (v: Visibility) => VIS.find((x) => x.id === v)!.label;
 
 /**
  * "I'm going": pick a night and who sees it. Shows how many are going and which friends.
  * `small` is for lists and the map card: a small button, and nothing said when nobody is going.
  */
-export default function GoingButton({ activityId, initial, nights, signedIn, small, onChange }: { activityId: string; initial: GoingSummary; nights: Night[]; signedIn: boolean; small?: boolean; onChange?: () => void }) {
+export default function GoingButton({ activityId, initial, nights, signedIn, small, day, onChange }: { activityId: string; initial: GoingSummary; nights: Night[]; signedIn: boolean; small?: boolean; /** The night being looked at, so it's already picked. */ day?: string; onChange?: () => void }) {
   const [g, setG] = useState(initial);
   const [open, setOpen] = useState(false);
+  const [more, setMore] = useState(false);
   const [night, setNight] = useState(nights[0].date);
   const [vis, setVis] = useState<Visibility>("friends");
   const [err, setErr] = useState("");
@@ -46,7 +49,10 @@ export default function GoingButton({ activityId, initial, nights, signedIn, sma
       window.location.href = `/signup?next=${encodeURIComponent(location.pathname + location.search)}`;
       return;
     }
-    setNight(nights.find((n) => !g.mine.some((m) => m.night === n.date))?.date ?? nights[0].date);
+    const free = nights.filter((n) => !g.mine.some((m) => m.night === n.date));
+    const pick = (free.find((n) => n.date === day) ?? free[0] ?? nights[0]).date;
+    setNight(pick);
+    setMore(nights.findIndex((n) => n.date === pick) >= FIRST);
     setOpen(true);
   }
   if (!g.available) return null;
@@ -90,9 +96,10 @@ export default function GoingButton({ activityId, initial, nights, signedIn, sma
           <div className="modal stack" onClick={(e) => e.stopPropagation()}>
             <h2>Which night?</h2>
             <div className="cchips">
-              {nights.map((n) => (
-                <button key={n.date} className={`chip ${night === n.date ? "on" : ""}`} onClick={() => setNight(n.date)}>{n.label}</button>
+              {(more ? nights : nights.slice(0, FIRST)).map((n) => (
+                <button key={n.date} className={`chip ${night === n.date ? "on" : ""}`} aria-pressed={night === n.date} onClick={() => setNight(n.date)}>{n.label}{n.big ? ` · ${n.big}` : ""}</button>
               ))}
+              {!more && nights.length > FIRST && <button className="chip" onClick={() => setMore(true)}>More days</button>}
             </div>
             <div>
               <label>Who can see you're going</label>

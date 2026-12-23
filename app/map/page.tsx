@@ -1,7 +1,8 @@
 import { currentCity } from "@/lib/city";
 import Nav from "@/components/Nav";
 import MapView from "@/components/MapView";
-import { nightOptions } from "@/lib/going";
+import { cleanMine } from "@/lib/mapMine";
+import { goingNights } from "@/lib/going";
 import { matchPlaces } from "@/lib/nearby";
 import { CITIES, cityOfId } from "@/lib/cities";
 import { getActivity, mapPlaces } from "@/lib/services";
@@ -30,7 +31,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
   return (
     <main>
       <Nav admin={u?.role === "admin"} name={u?.name} guest={!u} />
-      <MapView key={`${city.id}:${focused ? forId : ""}`} city={city} places={places} posts={posts} initialPlace={opened?.lat != null && opened.lng != null ? toPin(opened, true, { kinds: kindsOf(opened) }) : undefined} signedIn={!!u} nights={nightOptions()} initialMine={params.mine === "saved" || params.mine === "tonight" || params.mine === "weekend" ? params.mine : ""} initialPicks={picksFromParams(new URLSearchParams(Object.entries(params).filter((e): e is [string, string] => typeof e[1] === "string")))} focus={focused && idea ? { id: idea.id, title: idea.title } : undefined} />
+      <MapView key={`${city.id}:${focused ? forId : ""}`} city={city} places={places} posts={posts} initialPlace={opened?.lat != null && opened.lng != null ? toPin(opened, true, { kinds: kindsOf(opened) }) : undefined} signedIn={!!u} nights={goingNights()} initialMine={cleanMine(params.mine)} initialPicks={picksFromParams(new URLSearchParams(Object.entries(params).filter((e): e is [string, string] => typeof e[1] === "string")))} focus={focused && idea ? { id: idea.id, title: idea.title } : undefined} />
     </main>
   );
 }

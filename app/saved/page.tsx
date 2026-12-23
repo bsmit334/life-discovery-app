@@ -2,7 +2,7 @@ import Link from "next/link";
 import Nav from "@/components/Nav";
 import { SavedList, UsualSpots } from "@/components/PlaceRows";
 import { currentCity } from "@/lib/city";
-import { nightOptions } from "@/lib/going";
+import { goingNights } from "@/lib/going";
 import { savedPlaces } from "@/lib/saved";
 import { requirePageUser } from "@/lib/session";
 
@@ -13,7 +13,7 @@ export const metadata = { title: "Saved places · Lively" };
 export default async function Page() {
   const u = await requirePageUser({ next: "/saved" });
   const { usual, places, own } = await savedPlaces(u.id, (await currentCity()).id);
-  const nights = nightOptions();
+  const nights = goingNights();
   return (
     <main className="page">
       <Nav admin={u.role === "admin"} name={u.name} />

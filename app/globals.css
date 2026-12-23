@@ -1510,6 +1510,7 @@ h3 { font-size: 15px; }
 .out-mine { display: flex; justify-content: space-between; gap: 10px; align-items: center; background: var(--cream); border-radius: 12px; padding: 10px 14px; font-size: 14px; }
 .out-photo { position: relative; }
 .out-rank { position: absolute; left: 6px; top: 6px; min-width: 22px; height: 22px; border-radius: 999px; background: var(--ink); color: #fff; font-size: 12px; display: grid; place-items: center; }
+.day-pills { padding-bottom: 4px; }
 .saved-card { grid-template-columns: 84px 1fr auto; align-items: start; }
 .saved-card .icon-btn { align-self: start; }
 .small-going { gap: 6px; margin-top: 4px; }

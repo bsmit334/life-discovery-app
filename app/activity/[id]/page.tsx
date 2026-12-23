@@ -26,7 +26,7 @@ import Together from "@/components/Together";
 import { stopKindsOf } from "@/lib/nightOut";
 import RemoveAddition from "@/components/RemoveAddition";
 import GoingButton from "@/components/GoingButton";
-import { goingFor, nightOptions } from "@/lib/going";
+import { goingFor, goingNights } from "@/lib/going";
 import { isBar } from "@/lib/saved";
 import RatingSection from "@/components/RatingSection";
 import CreatorGuideCards from "@/components/CreatorGuideCards";
@@ -165,7 +165,7 @@ export default async function Page({ params, searchParams }: Props) {
     ...(idea?.links ?? []),
   ], city).slice(0, 6);
   // Who's going sits right under Save for bars, and anywhere someone is going.
-  const goingButton = going && <GoingButton activityId={a.id} initial={going} nights={nightOptions()} signedIn={!!u} />;
+  const goingButton = going && <GoingButton activityId={a.id} initial={going} nights={goingNights()} signedIn={!!u} />;
   const goingFirst = !!going && (isBar(a) || going.total > 0 || going.mine.length > 0);
   const jumps = [
     a.status === "published" && { id: "ratings", label: ratings.count ? `Ratings (${ratings.count})` : "Rate it" },

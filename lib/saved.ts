@@ -1,7 +1,7 @@
 // Your saved places in one list: everything on your Life Board that is somewhere you can go, with who's going soon.
 // Nothing new is stored. It reads the Life Board, so a save made anywhere in Lively shows up here.
 import { cityOfId, CITIES, type CityId } from "./cities";
-import { cityToday, goingForAll } from "./going";
+import { cityToday, goingForAll, NOBODY } from "./going";
 import { kindsOf } from "./mapKinds";
 import { placeLine } from "./place";
 import { activitiesByIds, listBoard } from "./services";
@@ -26,7 +26,7 @@ export async function savedPlaces(userId: string, city: CityId): Promise<SavedPl
     const own = cityOfId(id);
     return [{
       activityId: id, title: a.title, address: a.address ?? a.location ?? "", media: a.media, kind: kindOf(a), city: own !== "any" && own !== city ? CITIES[own].name : undefined,
-      been: item?.state === "tried" || item?.state === "ongoing", going: going.get(id) ?? { nights: [], total: 0, people: [], mine: [], available: false }, times,
+      been: item?.state === "tried" || item?.state === "ongoing", going: going.get(id) ?? NOBODY, times,
     }];
   };
   // This city first, then places with someone going, then the latest saves.
@@ -41,4 +41,10 @@ export async function savedPlaces(userId: string, city: CityId): Promise<SavedPl
 /** Which places on the map are yours. */
 export async function savedIds(userId: string): Promise<string[]> {
   return (await listBoard(userId)).flatMap((b) => (b.activityId ? [b.activityId] : []));
+}
+
+/** Any listings as rows with who's going, for lists where you can say you're going without opening the page. */
+export async function placeRows(places: Activity[], viewerId: string): Promise<SavedPlace[]> {
+  const going = await goingForAll(places.map((a) => a.id), viewerId);
+  return places.map((a) => ({ activityId: a.id, title: a.title, address: a.address ?? a.location ?? a.costText, media: a.media, kind: kindOf(a), been: false, going: going.get(a.id) ?? NOBODY }));
 }
