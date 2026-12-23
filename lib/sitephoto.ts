@@ -263,6 +263,8 @@ export async function sitePhotoMap(): Promise<Map<string, string>> {
   if (cache && Date.now() - cache.at < 60_000) return cache.map;
   return (reading ??= readPhotoMap().finally(() => { reading = null; }));
 }
+/** The photos already read, for code inside a database transaction, which must not wait for another query. */
+export const photosInMemory = (): Map<string, string> => cache?.map ?? new Map();
 let reading: Promise<Map<string, string>> | null = null;
 
 async function readPhotoMap(): Promise<Map<string, string>> {

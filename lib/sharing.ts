@@ -6,7 +6,8 @@ import { db } from "./db";
 import { previewPhotosOn } from "./cityEvents";
 import { AppError, missingTable, notSwitchedOn } from "./errors";
 import { cityToday, mutualSql, notBlockedSql, nightLabel } from "./going";
-import { toActivity, toProfile } from "./repo";
+import { listed } from "./listed";
+import { toProfile } from "./repo";
 import { POST_VIEW_SQL, toView } from "./social";
 import type { Activity, BoardState, PostView, Profile } from "./types";
 
@@ -77,7 +78,8 @@ export async function boardForViewer(ownerId: string, viewerId: string): Promise
         where b.user_id = $1 and ${stillOnSql("b")} order by b.updated_at desc limit 120`,
       [ownerId],
     );
-    return rows.map((r) => ({ id: r.b_id, title: r.b_title, state: r.b_state, planDate: r.b_plan ?? undefined, activity: r.id ? toActivity(r) : undefined }));
+    const show = await listed();
+    return rows.map((r) => ({ id: r.b_id, title: r.b_title, state: r.b_state, planDate: r.b_plan ?? undefined, activity: r.id ? show(r) : undefined }));
   } catch (e) {
     if (columnMissing(e)) return null;
     throw e;
@@ -136,6 +138,7 @@ export async function followingFeed(
   )).map(toView);
   const items: FeedItem[] = posts.map((p) => ({ kind: "post", at: p.createdAt, user: p.author, post: p }));
   try {
+    const show = await listed();
     const plans = await d.query(
       `select a.*, np.id as np_id, np.night as np_night, np.created_at as np_at, ${USER_COLS}
          from night_plans np join follows f on f.follower_id = $1 and f.followee_id = np.user_id
@@ -147,7 +150,7 @@ export async function followingFeed(
       [viewerId, today, ...activity.params],
     );
     for (const r of plans) {
-      const a = toActivity(r);
+      const a = show(r);
       items.push({ kind: "going", at: iso(r.np_at), user: personFrom(r), title: a.title, href: `/activity/${a.id}`, night: dateStr(r.np_night), nightText: nightLabel(dateStr(r.np_night), today), activity: a, planId: r.np_id });
     }
     const previews = await previewPhotosOn();
@@ -175,7 +178,7 @@ export async function followingFeed(
       [viewerId, since, ...activity.params],
     );
     for (const r of saves) {
-      const a = toActivity(r);
+      const a = show(r);
       items.push({ kind: "board", at: iso(r.b_at), user: personFrom(r), title: a.title, href: `/activity/${a.id}`, state: r.b_state, activity: a, itemId: r.b_id });
     }
   } catch (e) {

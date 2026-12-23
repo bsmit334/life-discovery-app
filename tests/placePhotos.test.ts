@@ -3,7 +3,10 @@ import { describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
 import { toPin } from "@/lib/mapPins";
 import { photoLayers, smallPhoto } from "@/lib/photoSize";
-import { allPublished } from "@/lib/services";
+import { thumbOf } from "@/lib/listed";
+import { buildShare } from "@/lib/messages";
+import { activitiesByIds, allPublished, saveToBoard } from "@/lib/services";
+import { boardForViewer } from "@/lib/sharing";
 import { forgetPhotoCache, isRealPlace, isTheirSite, pagePhotos, photoSize, sitePhotoMap, withSitePhoto } from "@/lib/sitephoto";
 import { freshDB } from "./helpers";
 
@@ -74,6 +77,26 @@ describe("no stock photo stands in for a real place", () => {
     await d.query("insert into posts (id, user_id, media_kind, media_url, activity_id) values ('p_ow','u_ow','image','https://x.co/room.jpg',$1)", [DELILAHS]);
     forgetPhotoCache();
     expect((await sitePhotoMap()).get(DELILAHS)).toBe("https://x.co/room.jpg");
+  });
+});
+
+describe("every page shows the same photo for a listing", () => {
+  // Brenden's profile, Dec 23 2026: Golf showed a climber and Ice fishing a pickleball paddle, because that
+  // tab used the photo stored with the listing instead of the one its own page shows.
+  it("on a profile's Life Board, a shared board and a message", async () => {
+    const d = await db();
+    const all = await allPublished("london");
+    const picks = all.filter((a) => /^(Golf|Ice fishing|Trail running|Backcountry canoe trips|Delilah's)$/.test(a.title));
+    expect(picks.length).toBe(5);
+    for (const a of picks) await saveToBoard("u_ow", a.id);
+    const own = await activitiesByIds(picks.map((a) => a.id));
+    const tiles = (await boardForViewer("u_ow", "u_ow"))!;
+    expect(tiles).toHaveLength(5);
+    for (const t of tiles) expect(t.activity!.media).toEqual(own.get(t.activity!.id)!.media);
+    const golf = picks.find((a) => a.title === "Golf")!;
+    await sitePhotoMap();
+    const card = await d.transaction((tx) => buildShare(tx, "u_ow", { kind: "activity", id: golf.id }));
+    expect(card!.image).toBe(thumbOf(golf.media));
   });
 });
 
