@@ -37,6 +37,7 @@ export const APP_PAGES: AppPage[] = [
   { title: "Certifications and licences", about: "Tickets, courses and licences that lead to work", href: "/careers/certifications", icon: "ticket", also: ["certificates", "certifications", "licences", "smart serve", "tickets", "courses"] },
   { title: "Side hustles", about: "Ways to earn money, step by step", href: "/hustles", icon: "money", also: ["make money", "side hustle", "side job", "earn money", "extra cash", "reselling"] },
   { title: "Skills", about: "Learn something, with videos from members", href: "/skills", icon: "star", also: ["learn", "lessons", "tutorials", "how to", "hobbies"] },
+  { title: "Swipe things to do", about: "Right to save, left to pass, alone or with friends", href: "/swipe", icon: "stack", also: ["swipe", "tinder", "cards", "help us decide", "what should we do"] },
   { title: "Guide", about: "Tell us your mood and get a plan", href: "/guide", icon: "spark", also: ["ideas for me", "im bored", "bored", "help me choose", "suggestions", "date ideas"] },
   { title: "Map", about: "Everything near you on a map", href: "/map", icon: "map", also: ["near me", "nearby", "directions", "around me"] },
   { title: "Reels", about: "Videos from people near you", href: "/reels", icon: "reels", also: ["videos", "clips", "shorts"] },
