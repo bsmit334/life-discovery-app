@@ -4,6 +4,7 @@
 // opt-in (off until the person turns it on).
 // Reminders are created two ways so they work with or without a scheduler: a daily Vercel Cron
 // (/api/cron/reminders) and, as a fallback, whenever someone opens the app.
+import { askStates } from "./dateAskStore";
 import { mailingAddress } from "./email";
 import { unsubscribeApi, unsubscribePage } from "./unsubscribe";
 import { db, newId, now } from "./db";
@@ -251,9 +252,10 @@ export async function remindersFor(userId: string, today = localDate(), push = f
         where m.user_id = $1 and m.status in ('in','maybe') and g.plan_date in ($2::date, $3::date)`,
       [userId, today, tomorrow],
     );
+    const dates = await askStates(d, plans.map((p) => p.id));
     for (const p of plans) {
       const date = dateOnly(p.plan_date)!;
-      due.push({ key: `remind:${p.activity_id ?? p.id}:${date}`, title: p.title, date, url: `/plan/${p.id}`, body: `${p.going} going${p.time_text ? ` · ${p.time_text}` : ""}.` });
+      due.push({ key: `remind:${p.activity_id ?? p.id}:${date}`, title: p.title, date, url: `/plan/${p.id}`, body: dates.has(p.id) ? (p.time_text ? `${p.time_text}.` : "") : `${p.going} going${p.time_text ? ` · ${p.time_text}` : ""}.` });
     }
     // Games and events on schedules they follow. Imported here because lib/pages uses notify too.
     const { followedDates } = await import("./pages");

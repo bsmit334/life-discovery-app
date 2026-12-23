@@ -2,6 +2,7 @@
 // privacy policy says we delete.
 import { sweepChatFiles } from "./chatFiles";
 import { fillEventImages } from "./eventImages";
+import { clearOldAsks } from "./dateAskStore";
 import { db } from "./db";
 import { missingTable } from "./errors";
 import { refreshSources } from "./feeds";
@@ -17,7 +18,7 @@ const KEY = "upkeep";
 
 /** Everything the privacy policy gives an end date. One failing doesn't stop the others. */
 export async function clearOldRecords() {
-  for (const clear of [clearExpiredLimits, sweepChatFiles, clearOldStrikes, clearOldGuests, clearOldSwipes, clearOldHomes, clearOldSpots]) {
+  for (const clear of [clearExpiredLimits, sweepChatFiles, clearOldStrikes, clearOldGuests, clearOldAsks, clearOldSwipes, clearOldHomes, clearOldSpots]) {
     await clear().catch((e) => console.error(`${clear.name} failed`, e));
   }
 }

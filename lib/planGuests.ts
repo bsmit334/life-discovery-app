@@ -18,8 +18,8 @@ const MAX_GUESTS = 100;
 const MAX_ALERTS_A_DAY = 10; // after this, answers wait in the app instead of buzzing the host's phone
 
 export const newGuestKey = () => crypto.randomBytes(24).toString("base64url");
-const hashKey = (planId: string, key: string) => crypto.createHmac("sha256", key).update(`plan-guest|${planId}`).digest("hex");
-const validKey = (key?: string | null): key is string => !!key && /^[A-Za-z0-9_-]{32}$/.test(key);
+export const hashKey = (planId: string, key: string) => crypto.createHmac("sha256", key).update(`plan-guest|${planId}`).digest("hex");
+export const validKey = (key?: string | null): key is string => !!key && /^[A-Za-z0-9_-]{32}$/.test(key);
 
 /** A first name we're happy to show the host: short, one line, real letters, and nothing abusive or a link. */
 export function cleanGuestName(raw: unknown): string {

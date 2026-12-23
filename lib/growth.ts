@@ -8,6 +8,7 @@
 //    and you can turn it off. Anyone with the link can see it without logging in.
 //  - growth_events: shares, share-page opens, invite opens, campus page opens and signups. No IP,
 //    device or location. Link-preview robots (iMessage, WhatsApp, Instagram) are not counted.
+import { askRow, askTitle } from "./dateAskStore";
 import { slidesOf } from "./postMedia";
 import crypto from "node:crypto";
 import { db, newId, now, type Row, type Tx } from "./db";
@@ -221,6 +222,8 @@ export interface PublicTile { title: string; state?: string; image?: string; gra
 export interface PublicBoard { kind: "board"; owner: Inviter & { inviteCode: string }; tiles: PublicTile[]; counts: { saved: number; tried: number } }
 export interface PublicPlan {
   kind: "plan"; owner: Inviter & { inviteCode: string }; planId: string; inviteCode: string; title: string; planDate?: string; timeText: string; note: string;
+  /** Somebody asking somebody out. Everything else here is left empty. */
+  isDate?: boolean;
   goingCount: number; sharerIn: boolean; look: PosterLook; motif: Motif;
   /** A night out's stops: listed places only, never a spot a friend typed in. */
   stops: { timeText: string; label: string; spot?: string; href?: string; address?: string; choices: number; private: boolean }[];
@@ -275,6 +278,15 @@ export async function getSharedPage(token: string): Promise<PublicBoard | Public
     [link.targetId, link.userId],
   );
   if (!p) return null;
+  // A date's ideas and answer are for the two of them: the page works out who's looking (lib/dateAsk.ts).
+  // Everything built from here, like the picture a chat app shows, only gets the question.
+  const ask = await askRow(d, p.id);
+  if (ask) {
+    return {
+      kind: "plan", isDate: true, owner, planId: p.id, inviteCode: "", title: askTitle(ask.to_name), stops: [], nights: [], timeText: "", note: "",
+      goingCount: 0, sharerIn: false, look: link.look, motif: "sun",
+    };
+  }
   const a = p.activity_id ? await getActivity(p.activity_id).catch(() => null) : null;
   const night = await loadNight(p.id, "guest", false, p.owner_id);
   return {

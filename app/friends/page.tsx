@@ -11,6 +11,7 @@ import type { Media } from "@/lib/types";
 export const dynamic = "force-dynamic";
 
 const STATUS = { in: "You're in", maybe: "Maybe", out: "Can't make it", invited: "You're invited" } as const;
+const ASKED = { waiting: "Waiting for an answer", yes: "It's a date", later: "Another day", no: "Not this time", off: "Called off" } as const;
 const fmt = (d?: string) => (d ? new Date(d + "T12:00:00").toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }) : "Day to be decided");
 
 /** Friends hub: plans with friends (who's in), shared boards, and your friends. */
@@ -45,7 +46,7 @@ export default async function Page() {
                 <b>{p.title}</b>
                 <span className="row" style={{ gap: 6 }}>
                   <span className={`status-tag ${p.myStatus}`}>{p.isOwner ? "Your plan" : STATUS[p.myStatus]}</span>
-                  <span className="muted small">{p.going} going{p.invited ? ` · ${p.invited} waiting` : ""}</span>
+                  <span className="muted small">{p.date ? ASKED[p.date] : <>{p.going} going{p.invited ? ` · ${p.invited} waiting` : ""}</>}</span>
                 </span>
               </Link>
             ))}

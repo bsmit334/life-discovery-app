@@ -8,6 +8,7 @@ import { currentCity } from "@/lib/city";
 import { allPublished } from "@/lib/services";
 import { customOn } from "@/lib/planSpots";
 import { anchorFor, nightAreas } from "@/lib/nightOut";
+import { datesOn } from "@/lib/dateAsk";
 import { cityToday, nightOptions } from "@/lib/going";
 import { CITIES } from "@/lib/cities";
 
@@ -23,6 +24,7 @@ export default async function Page({ searchParams }: Props) {
   const u = await requirePageUser({ next: `/plan/new${q ? `?${q}` : ""}` });
   const city = await currentCity();
   const around = activity || event ? await anchorFor(u.id, { activityId: activity, eventId: event }, city.id) : null;
+  const asks = await datesOn();
   const areas = around?.at ? [] : nightAreas(await allPublished(city.id), city.id).map((a) => ({ id: a.id, label: a.label }));
   return (
     <main className="page">
@@ -30,6 +32,7 @@ export default async function Page({ searchParams }: Props) {
       <div className="narrow">
         <Link href="/friends" className="muted small">Back to friends and plans</Link>
         {!around && <Link href="/watch" className="plan-from" style={{ marginTop: 12 }}><Icon name="play" size={20} /><span><b>Watching a game or a movie?</b><span className="muted small">Plan a watch party instead</span></span></Link>}
+        {asks && <p className="muted small" style={{ margin: "12px 0 0" }}>Just the two of you? <Link href={`/plan/date${around ? `?${around.ref.kind === "event" ? "event" : "activity"}=${encodeURIComponent(around.ref.id)}` : ""}`} className="linkish">Ask someone out</Link></p>}
         <NightPlanner
           today={cityToday()}
           nights={nightOptions()}

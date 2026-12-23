@@ -52,14 +52,14 @@ async function planPoster(token: string, base: string): Promise<Response | null>
         <img src={photo ?? posterArt(look, p.motif)} width={630} height={630} style={{ position: "absolute", right: 0, top: 0, width: 630, height: 630, objectFit: "cover" }} alt="" />
         <div style={{ position: "absolute", left: 570, top: 0, width: 300, height: 630, display: "flex", backgroundImage: `linear-gradient(to right, ${c.bg} 15%, ${c.bg}00)` }} />
         <div style={{ position: "absolute", left: 56, top: 52, bottom: 52, width: 580, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
-          <div style={{ display: "flex", fontSize: 34 }}>{`${p.owner.name.slice(0, 40)} asks: are you in?`}</div>
+          <div style={{ display: "flex", fontSize: 34 }}>{p.isDate ? `From ${p.owner.name.slice(0, 40)}` : `${p.owner.name.slice(0, 40)} asks: are you in?`}</div>
           <div style={{ display: "flex", fontSize: size, lineHeight: 0.96, letterSpacing: -1 }}>{p.title}</div>
         </div>
-        <div style={{ position: "absolute", right: 40, top: 40, width: 218, height: 218, border: `9px solid ${photo ? "transparent" : c.bg}`, borderRadius: 999, background: c.sticker, color: c.stickerInk, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", transform: "rotate(8deg)", lineHeight: 0.98 }}>
+        {!p.isDate && <div style={{ position: "absolute", right: 40, top: 40, width: 218, height: 218, border: `9px solid ${photo ? "transparent" : c.bg}`, borderRadius: 999, background: c.sticker, color: c.stickerInk, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", transform: "rotate(8deg)", lineHeight: 0.98 }}>
           <div style={{ display: "flex", fontSize: 58 }}>{s.top}</div>
           <div style={{ display: "flex", fontSize: 58 }}>{s.mid}</div>
           {s.small && <div style={{ display: "flex", fontSize: 34, marginTop: 6 }}>{s.small}</div>}
-        </div>
+        </div>}
       </div>
     ),
     { width: 1200, height: 630, headers: { "cache-control": "public, max-age=300, s-maxage=300" }, ...(font ? { fonts: [{ name: "Poster", data: font, weight: 800 as const, style: "normal" as const }] } : {}) },
