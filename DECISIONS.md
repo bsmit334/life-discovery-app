@@ -575,3 +575,20 @@ friend requests and first messages from new people never reached a phone.
 - **Following a person is the friend request.** They see "Sam sent you a friend request" with a Follow back button on Notifications.
   Creators and businesses still don't get one per follower.
 - **For the sender:** "Friend request sent to Sam" (only when it really was), and "Sent" under your latest message until it's seen.
+
+## 53. Inviting friends in one go (Dec 23, 2026, Brenden's request)
+
+- **One button, one sheet.** "Invite friends" sits under Save at the top of every place and idea. The sheet asks when (or decide later) and who, and never leaves the page. Tapping it again adds people to the same plan. Events, business pages, the night planner, watch parties and the plan page use the same list (`components/invite/WhoPicker.tsx`).
+- **A whole group chat counts as one pick.** Everyone who has joined it goes on the plan and the plan is posted in the chat (`lib/planInvites.ts`). They needn't all be your friends, because you already share a chat. People only asked to join aren't added.
+- **Friends still means you follow each other.** Anyone else can be picked too, but gets the plan as a message under the usual message request rules, not a place on it.
+- **Blocks hold.** Two people who blocked each other never end up on the same plan through an invite, and nobody is told why.
+- **A home address still waits** for the host's yes when someone came in through a chat and isn't the host's friend.
+- **There's always a link.** "Text a link instead" works with no friends on Lively at all, and people answer with just a first name.
+
+## 54. Share inside Lively first (Dec 23, 2026, Brenden's request)
+
+- **Share opens "Send to"**: friends and group chats, and it arrives as a message with a card. "Copy link" and "Text or other apps" are underneath. Events, places, reels, profiles, creators' guides and your Life Board all work this way. Visitors who aren't signed in still get the phone's own share sheet.
+- **A card never opens more than its page does.** Your Life Board goes by its public link, so turning the link off closes the card too. An event photo that needs a credit stays on the event's page.
+- **Left as they were:** the poster invite and "Join me on Lively", which are for people who aren't here yet, and saving a picture (recap, first-time card, post kit).
+- **Events have two ways to go,** on your own or with friends or a group. The link for clubs and teams is now "Text a link instead" in the same list.
+- **Price says Free** when our own written description says so (`saysFree`). Imported events only say it when the source gives a price.

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { call } from "@/lib/client";
+import SendTo from "./messages/SendTo";
 import { shareLink, shareMessage } from "@/lib/share";
 import type { PostView, Profile, ProfileLink } from "@/lib/types";
 import Avatar from "./Avatar";
@@ -123,7 +124,12 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, follows
     const people = await fetch(`/api/users/${profile.username}/follows?type=${type}`).then((r) => r.json());
     setList({ title: type === "followers" ? "Followers" : "Following", people: Array.isArray(people) ? people : [] });
   }
+  const [sending, setSending] = useState(false);
   async function share() {
+    if (!guest) {
+      setMenu(null);
+      return setSending(true);
+    }
     const url = `${location.origin}/u/${profile.username}`;
     const result = await shareLink(url, `@${profile.username}`);
     const msg = result === "copied" ? "Profile link copied" : shareMessage(result, url);
@@ -372,6 +378,7 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, follows
       )}
       {adding && <AddSection username={profile.username} onClose={() => setAdding(false)} />}
       {editBanner && <BannerEditor banner={banner} uploads={uploads} onClose={() => setEditBanner(false)} onSaved={(p) => { setBanner(p.banner); setEditBanner(false); flash(p.banner ? "Banner saved" : "Banner removed"); router.refresh(); }} />}
+      {sending && <SendTo share={{ kind: "profile", id: profile.username }} link={`/u/${profile.username}`} text={`@${profile.username} on Lively`} onClose={() => setSending(false)} onDone={flash} />}
       {toast && <div className="toast" role="status">{toast}</div>}
     </div>
   );

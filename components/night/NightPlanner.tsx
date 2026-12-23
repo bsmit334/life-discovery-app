@@ -2,11 +2,13 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { call } from "@/lib/client";
+import { inviteTo } from "@/lib/inviteTo";
+import type { Who } from "@/lib/planInvites";
 import { clock, fromTimeInput, MAX_STOPS, minutesOf, STOP_KINDS, STOP_LABELS, TIMES, toTimeInput, VIBES, type StopKind, type VibeId } from "@/lib/nightKinds";
 import { withUnit, type OwnSpot } from "@/lib/ownPlace";
 import type { Media } from "@/lib/types";
-import FriendPicker from "../FriendPicker";
 import Icon from "../Icon";
+import WhoPicker, { whoCount, whoLabel } from "../invite/WhoPicker";
 import Img from "../Img";
 import OwnSpotSheet from "./OwnSpotSheet";
 
@@ -30,7 +32,7 @@ export default function NightPlanner({ today, nights, areas, city, invited, arou
   const [rows, setRows] = useState<Row[] | null>(null);
   const [typing, setTyping] = useState<Row | null>(null);
   const [dry, setDry] = useState(false);
-  const [invite, setInvite] = useState<string[]>(invited);
+  const [who, setWho] = useState<Who>({ people: invited, groups: [] });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const toggle = (d: string) => setDates((x) => (x.includes(d) ? x.filter((y) => y !== d) : x.length >= MAX_NIGHTS ? x : [...x, d].sort()));
@@ -48,8 +50,8 @@ export default function NightPlanner({ today, nights, areas, city, invited, arou
     setBusy(true);
     setErr("");
     try {
-      const p = await call<{ id: string }>("/api/plans/night", { dates, start, vibe, area: area === ELSEWHERE ? "" : area, near: area === ELSEWHERE ? near : "", dry, invite, title, ...(rows ? { stops: rows.map(({ kind, label, timeText, spot }) => ({ kind, label, timeText, spot })) } : {}), ...(around ? (around.kind === "event" ? { eventId: around.id } : { activityId: around.id }) : {}) });
-      router.push(`/plan/${p.id}`);
+      const p = await call<{ id: string }>("/api/plans/night", { dates, start, vibe, area: area === ELSEWHERE ? "" : area, near: area === ELSEWHERE ? near : "", dry, title, ...(rows ? { stops: rows.map(({ kind, label, timeText, spot }) => ({ kind, label, timeText, spot })) } : {}), ...(around ? (around.kind === "event" ? { eventId: around.id } : { activityId: around.id }) : {}) });
+      router.push(await inviteTo(p.id, who));
     } catch (e) {
       setErr((e as Error).message);
       setBusy(false);
@@ -171,13 +173,13 @@ export default function NightPlanner({ today, nights, areas, city, invited, arou
 
       <fieldset>
         <legend>Who's coming</legend>
-        <FriendPicker value={invite} onChange={setInvite} />
+        <WhoPicker value={who} onChange={setWho} />
         <p className="muted small" style={{ margin: "8px 0 0" }}>You also get a link to send anyone else.</p>
       </fieldset>
 
       {err && <p className="error" role="alert">{err}</p>}
       <button type="button" className="btn primary block night-go" disabled={busy || !dates.length || (area === ELSEWHERE && !near.trim())} onClick={go}>
-        {busy ? "Finding spots..." : !dates.length ? "Pick a night first" : area === ELSEWHERE && !near.trim() ? "Say where first" : invite.length ? `Plan it and invite ${invite.length}` : "Plan it"}
+        {busy ? "Finding spots..." : !dates.length ? "Pick a night first" : area === ELSEWHERE && !near.trim() ? "Say where first" : whoCount(who) ? `Plan it and invite ${whoLabel(who)}` : "Plan it"}
       </button>
     </div>
   );

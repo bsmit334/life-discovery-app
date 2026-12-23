@@ -480,6 +480,21 @@ export async function shareToGroups(me: string, groupIds: unknown, share: unknow
   return { sent, failed };
 }
 
+/** A chat you're in and the others who have joined it, for inviting them all to something. Leaves out anyone blocked either way. */
+export async function groupPeople(me: string, chatId: string): Promise<{ name: string; people: { id: string; friend: boolean }[] }> {
+  return guard(async () => {
+    const d = await db();
+    const { g } = await membership(d, me, chatId);
+    const rows = await d.query(
+      `select u.*, exists(select 1 from follows a join follows b on b.follower_id = a.followee_id and b.followee_id = a.follower_id where a.follower_id = $2 and a.followee_id = u.id) as friend
+         from group_chat_members m join users u on u.id = m.user_id
+        where m.chat_id = $1 and m.status = 'active' and m.user_id <> $2 and u.suspended_at is null and ${notBlocked("$2", "u.id")} order by m.joined_at, m.user_id`,
+      [chatId, me],
+    );
+    return { name: groupName(g.title, rows.map(person)), people: rows.map((r) => ({ id: r.id, friend: !!r.friend })) };
+  });
+}
+
 /** For "Download my data": the groups you're in and what you wrote in them. */
 export async function exportGroups(me: string) {
   try {

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { call } from "@/lib/client";
+import { copyText, shareLink } from "@/lib/share";
 import type { GroupRow } from "@/lib/groupChats";
 import type { ShareKind } from "@/lib/messages";
 import Icon from "../Icon";
@@ -8,7 +9,7 @@ import { Faces } from "./bits";
 import PeoplePicker, { type Person } from "./PeoplePicker";
 
 /** "Send to": share an idea, post or plan to people or group chats, with an optional note. */
-export default function SendTo({ share, link, story, onClose, onDone }: { share: { kind: ShareKind; id: string }; link?: string; /** Offer "Add to your story" for this post. */ story?: string; onClose: () => void; onDone: (msg: string) => void }) {
+export default function SendTo({ share, link, getLink, text, title = "Send to", story, onClose, onDone }: { share: { kind: ShareKind; id: string }; link?: string; /** A link that has to be made first, in place of `link`. */ getLink?: () => Promise<string>; /** What goes with the link in another app. */ text?: string; title?: string; /** Offer "Add to your story" for this post. */ story?: string; onClose: () => void; onDone: (msg: string) => void }) {
   const [picked, setPicked] = useState<Person[]>([]);
   const [groups, setGroups] = useState<GroupRow[]>([]);
   const [pickedGroups, setPickedGroups] = useState<string[]>([]);
@@ -35,11 +36,25 @@ export default function SendTo({ share, link, story, onClose, onDone }: { share:
     }
     setBusy(false);
   }
+  /** Second choice, after sending it in Lively: copy the link, or hand it to the phone's own share sheet. */
+  async function outside(how: "copy" | "apps") {
+    setErr("");
+    try {
+      const url = new URL(getLink ? await getLink() : link!, location.href).href;
+      const r = how === "copy" ? ((await copyText(url)) ? "copied" : "failed") : await shareLink(url, text, text);
+      if (r === "failed") return setErr(`Copy this link: ${url}`);
+      if (r === "cancelled") return;
+      if (r === "copied") onDone("Link copied");
+      onClose();
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  }
   const chats = picked.length + pickedGroups.length;
   return (
     <div className="modal-back" onClick={onClose}>
       <div className="modal stack" onClick={(e) => e.stopPropagation()}>
-        <div className="row between"><h2 style={{ margin: 0 }}>Send to</h2><button className="icon-btn" onClick={onClose} aria-label="Close"><Icon name="x" size={18} /></button></div>
+        <div className="row between"><h2 style={{ margin: 0 }}>{title}</h2><button className="icon-btn" onClick={onClose} aria-label="Close"><Icon name="x" size={18} /></button></div>
         {groups.length > 0 && (
           <div className="gc-strip" aria-label="Your group chats">
             {groups.map((g) => {
@@ -59,12 +74,11 @@ export default function SendTo({ share, link, story, onClose, onDone }: { share:
         <button className="btn primary block" disabled={!chats || busy} onClick={() => send()}>{busy ? "Sending..." : chats > 1 ? "Send separately" : "Send"}</button>
         {picked.length > 1 && !pickedGroups.length && <button className="btn block" disabled={busy} onClick={() => send(true)}>Send in a new group chat</button>}
         {story && <a className="btn block" href={`/stories/new?post=${story}`}>Add to your story</a>}
-        {link && (
-          <button className="btn block" onClick={async () => {
-            await navigator.clipboard?.writeText(new URL(link, location.href).href).catch(() => {});
-            onDone("Link copied");
-            onClose();
-          }}>Copy link</button>
+        {(link || getLink) && (
+          <div className="inv-two">
+            <button type="button" className="btn" onClick={() => outside("copy")}>Copy link</button>
+            <button type="button" className="btn" onClick={() => outside("apps")}>Text or other apps</button>
+          </div>
         )}
       </div>
     </div>
