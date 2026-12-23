@@ -4,6 +4,7 @@ import "./stories.css";
 import "./own.css";
 import "./music.css";
 import "./profile-design.css";
+import "./accounts.css";
 import type { Metadata, Viewport } from "next";
 import PhotoGuard from "@/components/PhotoGuard";
 import PwaSetup from "@/components/PwaSetup";
@@ -22,7 +23,7 @@ const SPLASH: [w: number, h: number, ratio: number][] = [
 
 export const metadata: Metadata = {
   title: "Lively · Discover what makes you excited to live",
-  description: "Find hobbies, places, events and goals worth trying in London, Ontario.",
+  description: "Find hobbies, places, events and goals worth trying in London and Toronto, Ontario.",
   applicationName: "Lively",
   appleWebApp: {
     capable: true,

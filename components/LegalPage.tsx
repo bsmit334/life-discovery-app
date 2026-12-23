@@ -18,7 +18,7 @@ export function SiteFooter() {
       <Link href="/guidelines">Guidelines</Link>
       <Link href="/contact">Contact</Link>
       <Link href="/creators">For creators</Link>
-      <span className="muted">London, Ontario pilot</span>
+      <span className="muted">A pilot in London and Toronto</span>
     </footer>
   );
 }
@@ -34,7 +34,7 @@ export default function LegalPage({ title, children, plain }: { title: string; c
         <h1>{title}</h1>
         {!plain && <p className="muted small">Last updated {updated}</p>}
         {!plain && <p className="notice">
-          <b style={{ color: "var(--ink)" }}>Draft for the pilot.</b> This is a plain-language draft written for the London, Ontario pilot and has not yet been reviewed by a lawyer. It will be updated before a wider launch.
+          <b style={{ color: "var(--ink)" }}>Draft for the pilot.</b> This is a plain-language draft written for the pilot in London and Toronto, Ontario, and has not yet been reviewed by a lawyer. It will be updated before a wider launch.
         </p>}
         {children}
       </article>

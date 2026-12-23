@@ -175,7 +175,7 @@ export default function FoodGuide({ places, saved: savedIds, tried: triedIds, cu
       {!shown.length && <div className="center" style={{ padding: 40 }}><p className="muted">Nothing matches. Try turning off “Local spots only” or clearing the search.</p></div>}
       {!shown.length && <MoreInLively q={q} />}
       <p className="muted small center" style={{ margin: "24px 8px" }}>
-        Places come from OpenStreetMap (© OpenStreetMap contributors). Photos show the type of food, not the restaurant. Missing a spot? It may not be on the map yet; businesses can add themselves on the <Link href="/business" className="linkish">For businesses</Link> page.
+        {city === "toronto" ? "Places come from Overture Maps open data." : "Places come from OpenStreetMap (© OpenStreetMap contributors)."} A photo with a credit is the restaurant&apos;s own. The rest show the type of food, not the restaurant. Missing a spot? It may not be on the map yet; businesses can add themselves on the <Link href="/business" className="linkish">For businesses</Link> page.
       </p>
       {toast && <div className="toast" role="status">{toast}</div>}
     </>

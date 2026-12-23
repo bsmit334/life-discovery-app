@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { AccountLink } from "@/components/AccountSwitcher";
 import QuickStart from "@/components/QuickStart";
 import { requirePageUser } from "@/lib/session";
 import { getPreferences } from "@/lib/services";
@@ -13,5 +14,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ n
   const back = typeof next === "string" && /^\/(?![/\\])/.test(next) ? next : null;
   const prefs = await getPreferences(u.id);
   if (prefs.onboarded) redirect(back ?? "/board");
-  return <QuickStart name={u.name} initial={{ interests: prefs.interests, budget: prefs.budget }} city={await currentCityId()} next={back} />;
+  return (
+    <>
+      <QuickStart name={u.name} initial={{ interests: prefs.interests, budget: prefs.budget }} city={await currentCityId()} next={back} />
+      <AccountLink username={u.username} />
+    </>
+  );
 }

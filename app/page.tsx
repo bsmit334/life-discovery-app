@@ -7,23 +7,25 @@ import { unsplash } from "@/lib/photos";
 import { CAREERS } from "@/lib/careers/data";
 import { todayInLondon } from "@/lib/cityEvents";
 import { SiteFooter } from "@/components/LegalPage";
+import { currentCity } from "@/lib/city";
+import { eventCitySql, type CityId } from "@/lib/cities";
 
 export const dynamic = "force-dynamic";
 export const metadata = {
-  title: "Lively · Find your next first in London, Ontario",
-  description: "Lively helps adults in London, Ontario find hobbies, places, events and goals worth trying, and gives you everything you need to take the first step.",
+  title: "Lively · Find your next first in London and Toronto",
+  description: "Lively helps adults in London and Toronto, Ontario find hobbies, places, events and goals worth trying, and gives you everything you need to take the first step.",
 };
 
-async function upcomingEvents(): Promise<number> {
+async function upcomingEvents(city: CityId): Promise<number> {
   try {
-    const [r] = await (await db()).query("select count(*)::int n from city_events where status = 'published' and coalesce(ends_on, starts_on) >= $1", [todayInLondon()]);
+    const [r] = await (await db()).query(`select count(*)::int n from city_events where status = 'published' and ${eventCitySql(city, "id")} and coalesce(ends_on, starts_on) >= $1`, [todayInLondon()]);
     return Number(r?.n ?? 0);
   } catch {
     return 0;
   }
 }
 
-const roundDown = (n: number) => (n >= 100 ? `${Math.floor(n / 50) * 50}+` : n >= 20 ? `${Math.floor(n / 10) * 10}+` : String(n));
+const roundDown = (n: number) => (n >= 100 ? `${(Math.floor(n / 50) * 50).toLocaleString("en-CA")}+` : n >= 20 ? `${Math.floor(n / 10) * 10}+` : String(n));
 
 /** Hand-picked so the first thing a visitor sees is people doing things. Each column drifts slowly. */
 const WALL: { photo: string; tall: number }[][] = [
@@ -35,7 +37,7 @@ const WALL: { photo: string; tall: number }[][] = [
 const STEPS = [
   { t: "Tell us what you're into", d: "Tap a few interests. No personality test." },
   { t: "Get a board made for you", d: "A Life Board of local things to try, mostly matched to you, with a surprise so you don't get stuck in a rut. Swap anything you don't like." },
-  { t: "Make your first plan", d: "Pick one thing and a day, and bring a friend if you like. Every idea comes with what it costs and how to begin." },
+  { t: "Make your first plan", d: "Pick one thing and a day, and bring a friend if you like. Every idea comes with a price guide and how to begin." },
   { t: "Log your firsts", d: "Mark what you tried and how it went. Your Life Board turns into a record of everything you've done for the first time." },
 ];
 
@@ -49,17 +51,18 @@ const AREAS = [
 
 const PROMISES = [
   { t: "Built for doing, not scrolling", d: "We measure success by what you actually try, not how long you stay in the app. No streaks, no fear-of-missing-out nudges." },
-  { t: "Your data stays yours", d: "We don't sell your information or show third-party ads. Your Life Board and goals are private. Download or delete everything any time." },
-  { t: "Real places, real people", d: "Local businesses, clubs and events in London, Ontario, with links to their own sites, plus posts from people trying things." },
+  { t: "Your data stays yours", d: "We don't sell your information or show third-party ads. Your goals and journal are private, and so is your Life Board unless you share it. Download or delete everything any time." },
+  { t: "Real places, real people", d: "Local businesses, clubs and events in London and Toronto, Ontario, with links to their own sites, plus posts from people trying things." },
 ];
 
 export default async function Landing() {
   const u = await currentUser();
   if (u) redirect(u.role === "admin" ? "/admin" : "/home");
-  const published = await allPublished();
-  const events = await upcomingEvents();
+  const city = await currentCity();
+  const published = await allPublished(city.id);
+  const events = await upcomingEvents(city.id);
   const numbers = [
-    { v: roundDown(published.length), l: "things to try" },
+    { v: roundDown(published.length), l: `things to try in ${city.name}` },
     ...(events ? [{ v: roundDown(events), l: "upcoming events" }] : []),
     { v: String(CAREERS.length), l: "careers explained" },
     { v: "Free", l: "during the pilot" },
@@ -84,13 +87,13 @@ export default async function Landing() {
           <img src="/brand/lively-logo.png" alt="Lively" className="landing-logo" />
           <h1>When was the last time you did something for the first time?</h1>
           <p className="muted" style={{ fontSize: 18 }}>
-            Lively finds hobbies, places, events and goals in London, Ontario that fit you, and gives you everything you need to take the first step.
+            Lively finds hobbies, places, events and goals in London and Toronto, Ontario that fit you, and gives you everything you need to take the first step.
           </p>
           <div className="row" style={{ marginTop: 16 }}>
             <Link href="/signup" className="btn primary">Get started, it's free</Link>
             <Link href="/discover" className="btn">Look around first</Link>
           </div>
-          <p className="muted small" style={{ marginTop: 20 }}>Pilot in London, Ontario, and now Toronto too · for adults 18 and over</p>
+          <p className="muted small" style={{ marginTop: 20 }}>A pilot in London and Toronto, Ontario · for adults 18 and over</p>
         </div>
       </div>
 
@@ -151,7 +154,7 @@ export default async function Landing() {
         <div className="lp-inner">
           <h2>Find your next first</h2>
           <p className="muted" style={{ maxWidth: 520, margin: "0 auto 20px" }}>
-            Lively is in a small pilot in London, Ontario. Join now, try a few things, and tell us what you think. It's free.
+            Lively is in a small pilot in London and Toronto, Ontario. Join now, try a few things, and tell us what you think. It's free.
           </p>
           <div className="row" style={{ justifyContent: "center" }}>
             <Link href="/signup" className="btn primary">Create your account</Link>

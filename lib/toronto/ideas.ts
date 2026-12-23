@@ -78,7 +78,7 @@ export const TORONTO_STARTS: Record<string, string> = {
   "warhammer-40k-age-of-sigmar": "Warhammer / Games Workshop stores",
   "game-development": "Toronto game dev meetups; Ubisoft Toronto is here",
   "retro-gaming-and-arcades": "Tilt Arcade Bar, Fantasy Station Arcade",
-  "rec-sports-leagues-soccer-volleyball-dodgeball-s": "Toronto Sport & Social Club",
+  "rec-sports-leagues-soccer-volleyball-dodgeball-s": "JAM Sports, Brodie, LUG and other leagues that take people on their own",
   "rec-ice-hockey-and-shinny": "City of Toronto arenas and outdoor rinks (drop-in shinny)",
   "skateboarding": "City skate parks (Ashbridges Bay, Dunkers Flow, Underpass Park)",
   "outdoor-skating": "Nathan Phillips Square, the Bentway, Harbourfront Centre",

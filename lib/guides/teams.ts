@@ -16,7 +16,7 @@ const team = (t: T): Guide => ({
 });
 
 export const TEAMS: Guide[] = [
-  team({ id: "mustangs-football", title: "Western Mustangs football at TD Stadium", photo: "1629217855633-79a6925d6c47", tags: ["football", "university", "western"], league: "U SPORTS / OUA football", season: "Late Aug–Nov", venue: "TD Stadium, Western University", address: "1151 Richmond St, London, ON", lat: 43.0074, lng: -81.2721, website: "https://westernmustangs.ca", cost: "Cheap student and general tickets", tier: 1,
+  team({ id: "mustangs-football", title: "Western Mustangs football at Western Alumni Stadium", photo: "1629217855633-79a6925d6c47", tags: ["football", "university", "western"], league: "U SPORTS / OUA football", season: "Late Aug–Nov", venue: "Western Alumni Stadium, Western University", address: "1151 Richmond St, London, ON", lat: 43.0074, lng: -81.2721, website: "https://westernmustangs.ca", cost: "Cheap student and general tickets", tier: 1,
     summary: "Western is one of Canada's top university football programs. Homecoming in the fall is one of London's biggest days of the year.",
     tips: ["Homecoming weekend sells out: buy early", "Tailgate with friends before kickoff", "Dress in purple"] }),
   team({ id: "mustangs-hockey-basketball", title: "Mustangs hockey + basketball", photo: "1767016697775-001518392206", tags: ["hockey", "basketball", "university", "western"], league: "U SPORTS / OUA", season: "Oct–Mar", venue: "Thompson Arena and Alumni Hall, Western", address: "Thompson Arena, Phillip Aziz Ave, London, ON", lat: 43.003, lng: -81.2754, website: "https://westernmustangs.ca", cost: "Low-cost tickets", tier: 1,

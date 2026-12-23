@@ -5,13 +5,17 @@ import type { PushSettings, PushState } from "@/lib/push";
 
 // Turning phone alerts on and off for this browser. Permission is only ever asked for from a tap.
 
-/** Remembers who turned alerts on here, so logging back in as the same person reconnects them. */
+/** Remembers who turned alerts on here (more than one, with several accounts), so logging or switching back reconnects them. */
 const OWNER_KEY = "lively-alerts-user";
 
 export const pushSupported = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 
 const keyBytes = (k: string) => Uint8Array.from(atob(k.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
-const setOwner = (id: string | null) => { try { id ? localStorage.setItem(OWNER_KEY, id) : localStorage.removeItem(OWNER_KEY); } catch {} };
+const owners = (): string[] => { try { return (localStorage.getItem(OWNER_KEY) ?? "").split(",").filter(Boolean); } catch { return []; } };
+function setOwner(id: string, on: boolean) {
+  const next = [...owners().filter((o) => o !== id), ...(on ? [id] : [])];
+  try { next.length ? localStorage.setItem(OWNER_KEY, next.join(",")) : localStorage.removeItem(OWNER_KEY); } catch {}
+}
 
 async function browserSubscription(publicKey: string) {
   const reg = await navigator.serviceWorker.ready;
@@ -26,15 +30,13 @@ async function browserSubscription(publicKey: string) {
 
 /** After logging back in, or if the phone dropped its address: reconnect without asking again. */
 export async function syncPush() {
-  let owner: string | null = null;
-  try { owner = localStorage.getItem(OWNER_KEY); } catch {}
-  if (!owner || !pushSupported() || Notification.permission !== "granted") return;
+  if (!owners().length || !pushSupported() || Notification.permission !== "granted") return;
   const res = await fetch("/api/push");
   if (!res.ok) return;
   const s = (await res.json()) as PushState;
-  if (!s.available || s.userId !== owner || s.on) return;
+  if (!s.available || !owners().includes(s.userId) || s.on) return;
   const sub = await browserSubscription(s.publicKey!);
-  await fetch("/api/push", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "sync", userId: owner, subscription: sub.toJSON() }) });
+  await fetch("/api/push", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "sync", userId: s.userId, subscription: sub.toJSON() }) });
 }
 
 export function usePush() {
@@ -86,12 +88,13 @@ export function usePush() {
         await sub.unsubscribe().catch(() => {}); // the address was already dead: start fresh next time
         throw new Error("Your phone didn't accept the alert. Try again.");
       }
-      setOwner(next.userId);
+      setOwner(next.userId, true);
       return next;
     }),
     turnOff: () => run(async () => {
       const next = await call<PushState>("/api/push", { action: "off" });
-      setOwner(null);
+      setOwner(next.userId, false);
+      if (owners().length) return next; // another account here still uses this phone's address
       const reg = await navigator.serviceWorker.getRegistration();
       await (await reg?.pushManager.getSubscription())?.unsubscribe().catch(() => {});
       return next;

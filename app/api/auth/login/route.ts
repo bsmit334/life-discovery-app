@@ -1,5 +1,5 @@
-import { NextResponse } from "next/server";
-import { api, body, cookieOptions, SESSION_COOKIE } from "@/lib/session";
+import { api, body } from "@/lib/session";
+import { accountsHere, addAccount, answer } from "@/lib/deviceAccounts";
 import { login } from "@/lib/services";
 import { clearLimit, clientIp, limit } from "@/lib/rateLimit";
 
@@ -13,7 +13,7 @@ export const POST = api(async (_u, req) => {
   await limit("login-email", email, 100, 60);
   const { token, user } = await login(String(b.email || ""), String(b.password || ""));
   await clearLimit("login", `${email}|${ip}`);
-  const res = NextResponse.json({ ok: true, next: user.role === "admin" ? "/admin" : "/home" });
-  res.cookies.set(SESSION_COOKIE, token, cookieOptions(req));
-  return res;
+  // Already signed in to another account: that one stays on this device to switch back to.
+  const was = await accountsHere();
+  return answer(req, was, await addAccount(was, { token, user }), user.role === "admin" ? "/admin" : "/home");
 }, { public: true });

@@ -67,6 +67,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const kindOf = (a: (typeof all)[number]) => (a.placeKind === "gym" ? a.costText : a.placeKind === "court" ? "Courts" : "Climbing");
   const classKinds = ["Boxing & Muay Thai", "BJJ & MMA", "Martial arts", "Dance & pole", "Spin & pilates"].filter((k) => studios.some((a) => a.costText === k));
   const shownStudios = (sp.kind ? studios.filter((a) => a.costText === sp.kind) : studios).slice(0, 300);
+  const tabLink = (t: (typeof TABS)[number]) => <Link key={t.id} href={`/gym?tab=${t.id}`} className={tab === t.id ? "on" : ""}>{t.label}</Link>;
   const shownGyms = sp.kind ? gyms.filter((a) => kindOf(a) === sp.kind) : gyms;
   return (
     <main className="page">
@@ -80,7 +81,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         </div>
       </section>
       <div className="tabs">
-        {TABS.map((t) => <Link key={t.id} href={`/gym?tab=${t.id}`} className={tab === t.id ? "on" : ""}>{t.label}</Link>)}
+        {TABS.slice(0, 3).map(tabLink)}
+        <Link href="/leagues">Rec leagues</Link>
+        {TABS.slice(3).map(tabLink)}
       </div>
       {tab === "programs" && (
         <div className="gym-programs">

@@ -69,7 +69,18 @@ const opt = <T>(v: T | null | undefined) => (v === null ? undefined : v);
 /** Whether our own written description says it's free to go. "The TTC is free" or a band called Free doesn't count. */
 export const saysFree = (summary: string) => /(?:^|[.!?] )Free(?:,|\.| to (?:walk|attend|enter|visit|watch|join)\b| entry\b| admission\b)|(?:\b[Aa]n?|'s) free [^.,]*?(?:festival|event|concert|show|market|New Year's Eve)\b/.test(summary);
 
-export const toCityEvent = (r: Row): CityEvent => ({
+/**
+ * Events from our own researched list are read with the list's current wording, price and time, so a
+ * correction there shows at once. (The database copy was made once and is never refreshed.)
+ */
+function corrected(r: Row): Row {
+  if (r.source !== "curated") return r;
+  const c = curatedById().get(r.id);
+  return c ? { ...r, summary: c.summary || r.summary, time_text: c.timeText || r.time_text, price_text: c.priceText || r.price_text } : r;
+}
+
+export const toCityEvent = (row: Row): CityEvent => rowToEvent(corrected(row));
+const rowToEvent = (r: Row): CityEvent => ({
   id: r.id, title: r.title, summary: r.summary, kind: r.kind, category: r.category, tags: r.tags ?? [], startsOn: day(r.starts_on)!, endsOn: day(r.ends_on),
   timeText: r.time_text, venue: r.venue, address: opt(r.address), lat: r.lat == null ? undefined : Number(r.lat), lng: r.lng == null ? undefined : Number(r.lng),
   url: opt(r.url), imageUrl: eventImage(r.image_url), imageCredit: opt(r.image_credit), priceText: r.price_text || (r.source === "curated" && saysFree(r.summary) ? "Free" : ""), source: r.source, sourceId: opt(r.source_id), externalId: opt(r.external_id),
@@ -111,14 +122,17 @@ export function shortDescription(text: string | undefined, max = 420): string {
 }
 
 // ---------- seeding the researched list ----------
-type Curated = { id: string; startsOn: string; endsOn: string | null; title: string; type: string; venue: string; address: string; url: string; source: string; verification: string; /** "7 pm", when the official schedule gives one. */ time?: string };
+type Curated = { id: string; startsOn: string; endsOn: string | null; title: string; type: string; venue: string; address: string; url: string; source: string; verification: string; /** "7 pm", when the official schedule gives one. */ time?: string; /** "Free", only when the event's own description says so. */ price?: string };
 export function curatedEvents(): CityEvent[] {
   return ([...curated, ...torontoCurated] as Curated[]).map((c) => ({
     id: c.id, title: c.title, summary: (descriptions as Record<string, string>)[c.id] ?? "", kind: "event", category: TYPE_CAT[c.type] ?? guessCategory(c.title), tags: [c.type.toLowerCase()], startsOn: c.startsOn,
-    endsOn: c.endsOn ?? undefined, timeText: c.time ?? "", venue: c.venue, address: c.address || undefined, url: c.url || undefined, priceText: "",
+    endsOn: c.endsOn ?? undefined, timeText: c.time ?? "", venue: c.venue, address: c.address || undefined, url: c.url || undefined, priceText: c.price ?? "",
     source: "curated", sourceId: "curated", externalId: c.id, verification: `${c.verification} (source: ${c.source})`, status: "published", createdAt: now(),
   }));
 }
+
+let byId: Map<string, CityEvent> | undefined;
+const curatedById = () => (byId ??= new Map(curatedEvents().map((e) => [e.id, e])));
 
 export const DEFAULT_SOURCES = [
   { id: "src_ticketmaster", name: "Ticketmaster: events within 40 km of London", kind: "ticketmaster", url: "", category: null },

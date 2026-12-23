@@ -13,6 +13,8 @@ import { specificTags } from "./tags";
 import { FITS, tasteOf, toldTopics } from "./taste";
 import { topicLabel, topicsOf, type Topic } from "./topics";
 import { CATEGORY_LABELS } from "./types";
+import { bottomLevel, topLevel } from "./ownRange";
+import { isFree } from "./price";
 
 export type Slot = "familiar" | "adjacent" | "surprise";
 
@@ -130,9 +132,12 @@ export function scoreActivity(a: Activity, prefs: Preferences, nowMs = Date.now(
   }
 
   let fit = 0;
-  const budgetMax = { free: 0, low: 1, medium: 2, any: 3 }[prefs.budget];
+  const budgetMax = topLevel(prefs.budget);
+  const budgetMin = bottomLevel(prefs.budget);
   if (a.costTier > budgetMax) fit -= 1.2 * (a.costTier - budgetMax);
-  else if (prefs.budget !== "any") reasons.push(a.costTier === 0 ? "Free" : "Fits your budget");
+  // Cheaper than they were looking for is a much smaller miss than too expensive.
+  else if (a.costTier < budgetMin) fit -= 0.4 * (budgetMin - a.costTier);
+  else if (prefs.budget !== "any") reasons.push(isFree(a) ? "Free" : "Fits your budget");
 
   const lvl = { low: 0, medium: 1, high: 2 };
   if (prefs.energy !== "any") {

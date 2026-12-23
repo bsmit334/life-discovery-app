@@ -4,7 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
     id: "/home",
     name: "Lively",
     short_name: "Lively",
-    description: "Find hobbies, places, events and goals worth trying in London, Ontario.",
+    description: "Find hobbies, places, events and goals worth trying in London and Toronto, Ontario.",
     start_url: "/home",
     scope: "/",
     display: "standalone",

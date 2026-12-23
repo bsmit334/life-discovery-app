@@ -4,6 +4,9 @@ import Link from "next/link";
 import { call } from "@/lib/client";
 import { COMMUNITIES } from "@/lib/communities";
 import { clearRef, readRef } from "@/lib/refClient";
+import type { Changed, DeviceAccount } from "@/lib/deviceAccounts";
+import { changedAccount, switchTo } from "./accounts";
+import Avatar from "./Avatar";
 
 export function AuthShell({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -30,7 +33,8 @@ function adultMax() {
   return d.toISOString().slice(0, 10);
 }
 
-export default function AuthForm({ mode, notice }: { mode: "login" | "signup"; notice?: string }) {
+export default function AuthForm({ mode, notice, here = [] }: { mode: "login" | "signup"; notice?: string; /** Accounts already signed in on this device. */ here?: DeviceAccount[] }) {
+  const me = here.find((a) => a.current);
   const [form, setForm] = useState({ email: "", name: "", password: "", birthDate: "", acceptTerms: false, community: "", communityNote: "" });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -50,7 +54,7 @@ export default function AuthForm({ mode, notice }: { mode: "login" | "signup"; n
     try {
       const ref = mode === "signup" ? readRef() : null;
       const data = mode === "signup" ? { ...form, ref: ref?.code, source: ref?.source } : { email: form.email, password: form.password };
-      const r = await call<{ next: string }>(`/api/auth/${mode}`, data);
+      const r = await call<Changed>(`/api/auth/${mode}`, data);
       if (mode === "signup") clearRef();
       // Come back to the page they were on (only same-site paths), unless they still need onboarding.
       // Invite links (a plan or shared board) work even before onboarding, so new sign-ups land there too.
@@ -59,7 +63,19 @@ export default function AuthForm({ mode, notice }: { mode: "login" | "signup"; n
       const safe = back.startsWith("/") && !back.startsWith("//") && (r.next === "/home" || invite);
       // New sign-ups still go through onboarding first, then on to the page they came from.
       const later = back.startsWith("/") && !back.startsWith("//") && r.next === "/onboarding" ? `/onboarding?next=${encodeURIComponent(back)}` : r.next;
-      window.location.href = safe ? back : later;
+      await changedAccount(r, safe ? back : later);
+    } catch (err) {
+      setError((err as Error).message);
+      setBusy(false);
+    }
+  }
+
+  async function use(id: string) {
+    setBusy(true);
+    setError("");
+    try {
+      const back = new URLSearchParams(window.location.search).get("next") ?? "";
+      await switchTo(id, /^\/(?![/\\])/.test(back) ? back : undefined);
     } catch (err) {
       setError((err as Error).message);
       setBusy(false);
@@ -67,7 +83,17 @@ export default function AuthForm({ mode, notice }: { mode: "login" | "signup"; n
   }
 
   return (
-    <AuthShell title={mode === "signup" ? "Find your next first" : "Welcome back"}>
+    <AuthShell title={me ? (mode === "signup" ? "Create another account" : "Add an account") : mode === "signup" ? "Find your next first" : "Welcome back"}>
+      {me && <p className="muted center" style={{ margin: "8px 0 0" }}>You&apos;ll stay signed in as {me.username} and can switch between them any time. <Link href="/home" style={linkStyle}>Go back</Link></p>}
+      {!me && here.length > 0 && (
+        <div style={{ marginTop: 16 }}>
+          {here.map((a) => (
+            <button key={a.id} type="button" className="acc-row" disabled={busy} onClick={() => use(a.id)}>
+              <Avatar p={a} size={44} /><span className="acc-who"><b className="ellipsis">Continue as {a.username}</b><span className="muted small ellipsis">{a.name}</span></span>
+            </button>
+          ))}
+        </div>
+      )}
       {notice && <p className="notice" style={{ marginTop: 16 }}>{notice}</p>}
       <form onSubmit={submit} style={{ marginTop: 16 }}>
         {mode === "signup" && (
@@ -138,7 +164,7 @@ export default function AuthForm({ mode, notice }: { mode: "login" | "signup"; n
         <p className="muted small center">Make travel or food content? <Link href="/creators" style={linkStyle}>Lively for creators</Link></p>
       )}
       {mode === "signup" && (
-        <p className="muted small center">We only collect your name, email and the preferences you choose to share. You can download or delete everything from Settings.</p>
+        <p className="muted small center">We ask for your name, email and what you like, and keep what you save and do in the app so your picks fit you. You can download or delete everything from Settings.</p>
       )}
     </AuthShell>
   );

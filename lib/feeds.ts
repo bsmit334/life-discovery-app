@@ -1,4 +1,4 @@
-// Automatic updates for What's on. Runs once a day (Vercel Cron -> /api/cron/refresh-events)
+// Automatic updates for What's on. Runs every 12 hours (Vercel Cron -> /api/cron/refresh-events)
 // and when an admin taps "Refresh now". Only official, machine-readable sources are used:
 //  - ticketmaster: the Ticketmaster Discovery API (free key: TICKETMASTER_API_KEY)
 //  - eventbrite:   an organizer's events via the Eventbrite API (free token: EVENTBRITE_TOKEN)

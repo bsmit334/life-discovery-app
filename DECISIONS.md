@@ -610,7 +610,7 @@ friend requests and first messages from new people never reached a phone.
 - **It ends.** About 8 videos and 12 ideas plus a few shelves, then "That's it for today". The old Home ran to 180 ideas; those are in Explore.
 - **Light on phones:** one still loads first. The player starts only after a video has been on screen for a moment, without sound, and never by itself with Reduce Motion or Data Saver on.
 
-## 53. Swiping through things to do (Dec 23, 2026, Brenden's request)
+## 80. Swiping through things to do (Dec 23, 2026, Brenden's request)
 - **Right saves, left skips, up and down reads more.** Buttons, a mouse and the arrow keys do the same, and the last swipe can be taken back.
 - **Ten cards a day, then it ends** with one thing to do this week. No streaks and no endless pile.
 - **A skip counts a little** when we pick what to show, much less than a save. Taking it back undoes that too.
@@ -621,7 +621,7 @@ friend requests and first messages from new people never reached a phone.
 - **Certificates, careers, promotions and paid spots are never cards,** and neither is anything without a real photo or out of season.
 - **Database: `supabase/043_swipe.sql`.** Until it runs, swiping alone works and the device remembers today's cards; swiping with friends stays hidden.
 
-## 54. Ordering by taste (Dec 23, 2026, Brenden's request)
+## 81. Ordering by taste (Dec 23, 2026, Brenden's request)
 - **One taste score for everything:** ideas, places, events, members' posts and swipe cards. `lib/taste.ts` (the maths), `lib/topics.ts` (what things are about), `lib/recommend.ts` (the mix).
 - **Topics, not just areas.** Saving a boxing gym used to lift all of Movement. Now it lifts boxing and martial arts a lot, and Movement a little. Topics also join up tags that name one hobby differently, and events, which have few tags.
 - **What counts, most to least:** did it (more if they enjoyed it, less if they didn't), planned it or going, saved or swiped right, liked a post, opened it. Skips count a little against, "Not for me" more. Taking something back takes back what it taught.
@@ -657,6 +657,16 @@ Why videos were slow: phones sent the original file, and nothing showed until en
 - **Reels loads the next video ahead,** and shows a play button when a phone in low power mode won't start one by itself.
 - **Phones may keep a photo or video for an hour.** Not longer, so something deleted or taken down doesn't linger.
 
+## 70. Several accounts on one device (Dec 23, 2026, Brenden's request)
+Brenden asked to log out or have multiple accounts. Log out was at the bottom of Settings; now it's also at the top, and under
+your username on your own profile, next to the accounts you can switch to.
+- **Like Instagram:** up to 5 accounts stay signed in and switching needs no password. Logging out of one moves to the next.
+  "Log out of all accounts" ends every one.
+- **No link between accounts is stored.** The waiting logins sit in a second http-only cookie, so there's no migration.
+- **Phone alerts follow the account in use.** A phone has one address, so the others stay quiet and reconnect when you switch back.
+- **What the browser keeps is kept per account** (`PERSONAL` in `components/accounts.ts`: add a key there when a page stores
+  personal choices), and every other open tab reloads after a switch, so nobody posts from the wrong account.
+
 ## 58. Your real Life Board on your profile (Dec 23, 2026, Brenden's request)
 The board tab on profiles showed a plain grid of saves. Brenden expected the Life Board itself, and other boards by choice.
 - **The board as designed.** When someone shares their Life Board, visitors get its layout, colours, sections (tap one to look
@@ -672,3 +682,46 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
   the share link and the feed too.
 - `lib/boardView.ts` holds the rules both the board and the visitor's view use, so they can't drift apart. The choices are kept
   in the board's style (`look`, `plans`) and can only be set along with who can see it. No migration.
+
+## 59. Invite anyone, by name or by phone number (Dec 23, 2026, Brenden's request)
+
+- **"Make it happen" has the same invite list as everywhere else:** friends, group chats, and a search for anyone on Lively. Someone you don't follow each other with gets the plan as a message, under the usual message request rules and blocks.
+- **A phone number opens your own Messages app** with the plan's name, day, time and link written out. You press send, so the text comes from you, it costs Lively nothing, and it isn't us texting someone who never agreed to it. They answer with a first name.
+- **The number never reaches Lively.** It isn't sent, saved, or matched to an account (`lib/textInvite.ts`, `forServer`). It's only held in the open page, so a reload forgets it.
+- **One text per number, not one group text,** so people's numbers aren't shown to each other.
+- **Date and time boxes** drop the iPhone's own drawing, which adds padding on top of the width and ran off the screen. One rule in `globals.css` covers all of them.
+
+## 60. Every screen checked on a phone (Dec 23, 2026, Brenden's request)
+
+- Words must stay readable whatever colours someone picks: `tests/readable.test.ts` checks every theme, every colour rule, and that no scrolling row has `pointer-events: none` (iPhones won't slide it, Chrome will).
+- White surfaces on a board (pop-ups, Journey cards, Design your life) use Lively's words, not the board's. Add a new white surface to the `.lboard :is(...)` reset in `app/globals.css`.
+- A dark profile or board page gives the phone top bar its own colour (`components/BarTint.tsx`).
+- `color-scheme: only light`: Lively has no dark mode of its own, so phones in dark mode don't repaint it.
+- On touch screens small controls keep their size but take touches 8px around them.
+
+## 71. Set your own range (Dec 23, 2026, Brenden's request)
+
+- **Every fixed choice of budget, time or distance also takes your own range.** `components/RangePick.tsx` keeps the quick answers and adds From and To boxes; either can stay empty. `RangeParam.tsx` is the same thing kept in the page address, for lists the server filters.
+- **No database change.** A budget of your own is saved in the same column as "20-60" or "20+" (`lib/ownRange.ts` reads both kinds; `lib/ranges.ts` is the board's own, for amounts on plans).
+- **We never suggest prices we don't have.** Most places only have a price level guessed from their type, so a range moves suggestions up or down and hides nothing. Lists that do name a price (big trips, side hustle startup costs) filter on it. A night out's budget is shown to friends as what the host said, with a reminder to check prices.
+- **What doesn't say, we say.** Events without a start time and hustles without a startup cost are named or offered beside the results instead of quietly vanishing.
+- The map and restaurants still have no price filter, for the reason in 37.
+
+## 72. What the site says has to match (Dec 23, 2026, Brenden's request for a full audit)
+
+- **A listing's price, text and first steps come from one place.** `lib/price.ts` (parks and libraries are free, conservation areas aren't), `lib/festivalCosts.ts` (each festival's cost, only after reading it on a listing). What we can't confirm says "Check the price". "Free" is never a guess.
+- **Our own events are read from the code, not the database,** so a corrected price, time or description shows without re-seeding (`corrected()` in `lib/cityEvents.ts`).
+- **One place, one card.** A place that came in from two sources shows once (`lib/samePlace.ts`). The hidden page still opens, so saved links keep working.
+- **Research notes never show to members.** "Details not fully confirmed" is written as what to check before going.
+- **Both cities are named** wherever the app describes itself. Friday picks follow the city most of someone's latest saves and events are in (`homeCity`): they were London for everyone.
+- **"Private" says until when.** Boards can be shared now, so the front page, profile settings and privacy policy say "unless you share it". The policy also names board photo albums, Apple Music and YouTube. That counts as a real change, so members are asked to agree again.
+- **"Download my data" includes everything a member made:** events, event notes and answers, creator guides, saved guides and offer codes were missing.
+
+## 73. Rec leagues (Dec 23, 2026, from Aaron's feedback)
+
+- **One page for leagues, `/leagues`,** by sport, by area and "I don't have a team", because the question is "which one can I join near me". Linked from Gym & sports, the rec league communities, and the idea pages for team sports. Not a new circle at the top: there are already eleven.
+- **`lib/leagues.ts` is the source of truth.** Rows are seeded so a league can be saved, planned and searched, and `refineLeague` lays the file over them when they're read. Editing the file updates the live site with no database change.
+- **No fees or deadlines.** They change every season and a wrong one costs someone money. "Sign up" goes straight to the league's page, and we say the date we checked it.
+- **"Join on your own" only where the league says so.** Everywhere else we say to ask.
+- **Photos show the sport and were each looked at.** A league's own preview picture is not used: it's often a logo, and nobody has checked it.
+- **Toronto Sport & Social Club is now JAM Sports,** and tssc.ca belongs to an IT company, so the old listing was corrected in place (people's saves are kept).

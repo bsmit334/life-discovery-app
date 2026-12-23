@@ -126,7 +126,7 @@ describe("real London places", () => {
     const all = await allPublished();
     const real = all.filter((a) => a.id.startsWith("ldn_"));
     expect(real.length).toBeGreaterThan(50);
-    expect(real.every((a) => a.website?.startsWith("http") && a.address)).toBe(true);
+    expect(real.every((a) => a.website?.startsWith("http") && (a.address || a.tags.includes("rec-league")))).toBe(true);
     expect(real.filter((a) => a.lat && a.lng).length).toBeGreaterThan(50);
     expect(all.some((a) => a.id === "act_006")).toBe(false); // fictional bouldering gym retired
     const u = await signup({ email: "map@test.dev", name: "Map", password: "test-pass-1" });
