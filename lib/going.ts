@@ -2,7 +2,8 @@
 // privacy rules for who can see whose name.
 //
 // Privacy, in one place:
-//  - Anyone (even signed out) sees only a number of people going, never names.
+//  - Anyone (even signed out) sees only a number of people going, never names. People you can't name
+//    are counted only once there are 3 of them on a night (lib/nameRules.ts), so a number is never one person.
 //  - Your name shows to friends (people you follow who follow you back) by default.
 //  - Per plan you can pick "Everyone" (any signed-in member sees your name) or "Only me" (not
 //    shown and not counted).
@@ -12,22 +13,24 @@ import { eventImage } from "./photoFilter";
 import { db, newId, now, type Tx } from "./db";
 import { AppError, missingTable, notSwitchedOn } from "./errors";
 import { cityOfId, type CityId } from "./cities";
-import { toActivity, toProfile } from "./repo";
-import { listBoard, saveToBoard, updateBoardItem } from "./services";
+import { toProfile } from "./repo";
+import { activitiesByIds, listBoard, saveToBoard, updateBoardItem } from "./services";
 import type { Activity, Profile } from "./types";
 import { notify } from "./notifications";
 import { previewPhotosOn } from "./cityEvents";
+import { mutualSql, nameVisibleSql, notBlockedSql, shownCount } from "./nameRules";
+import { bigNights } from "./bigNights";
+import { endNights, exportUsual } from "./usual";
 
 export const VISIBILITIES = ["friends", "public", "private"] as const;
 export type Visibility = (typeof VISIBILITIES)[number];
 export const VISIBILITY_LABELS: Record<Visibility, { label: string; hint: string }> = {
-  friends: { label: "Friends", hint: "Friends see your name and may get an alert. Everyone else just sees a number." },
+  friends: { label: "Friends", hint: "Friends see your name and may get an alert. Everyone else only sees a number, once 3 or more are going." },
   public: { label: "Everyone", hint: "Any member can see your name." },
   private: { label: "Only me", hint: "Nobody sees it and you aren't counted." },
 };
 export const cleanVisibility = (v: unknown): Visibility => (VISIBILITIES.includes(v as Visibility) ? (v as Visibility) : "friends");
 
-const GUEST = "guest";
 const MAX_DAYS_AHEAD = 13;
 
 // ---------- nights ----------
@@ -57,6 +60,14 @@ export function nightOptions(today = cityToday()) {
   return Array.from({ length: 7 }, (_, i) => addDays(today, i)).map((date) => ({ date, label: nightLabel(date, today) }));
 }
 
+export interface Night { date: string; label: string; /** What makes it a big night, like "Super Bowl LXI". */ big?: string }
+/** Every night you can say you're going: the next two weeks, then big nights further out. */
+export function goingNights(today = cityToday()): Night[] {
+  const big = new Map(bigNights(today).map((b) => [b.date, b.name]));
+  const soon = Array.from({ length: MAX_DAYS_AHEAD + 1 }, (_, i) => addDays(today, i));
+  return [...soon, ...[...big.keys()].filter((d) => d > soon[soon.length - 1])].map((date) => ({ date, label: nightLabel(date, today), big: big.get(date) }));
+}
+
 /** Friday to Sunday of this weekend (or what's left of it, if it's already the weekend). */
 export function weekendNights(today = cityToday()): string[] {
   const d = dow(today); // 0 Sun ... 6 Sat
@@ -69,16 +80,8 @@ export function weekendNights(today = cityToday()): string[] {
 
 // ---------- who can see what (SQL pieces) ----------
 
-/** True when viewer and owner have blocked each other in either direction. */
-const blockedSql = (viewer: string, owner: string) =>
-  `exists (select 1 from user_blocks bk where (bk.blocker_id = ${viewer} and bk.blocked_id = ${owner}) or (bk.blocker_id = ${owner} and bk.blocked_id = ${viewer}))`;
-/** True when viewer and owner follow each other. */
-export const mutualSql = (viewer: string, owner: string) =>
-  `exists (select 1 from follows fa join follows fb on fb.follower_id = fa.followee_id and fb.followee_id = fa.follower_id where fa.follower_id = ${viewer} and fa.followee_id = ${owner})`;
-/** Whether the viewer may see the owner's name on a plan with this visibility. */
-const nameVisibleSql = (viewer: string, owner: string, vis: string) =>
-  `(${owner} = ${viewer} or (${vis} <> 'private' and ${viewer} <> '${GUEST}' and not ${blockedSql(viewer, owner)} and (${vis} = 'public' or ${mutualSql(viewer, owner)})))`;
-export const notBlockedSql = (viewer: string, owner: string) => `not ${blockedSql(viewer, owner)}`;
+// They live in lib/nameRules.ts, so events can use them too.
+export { mutualSql, notBlockedSql } from "./nameRules";
 
 async function guard<T>(fn: () => Promise<T>, fallback?: T): Promise<T> {
   try {
@@ -109,16 +112,14 @@ export interface GoingSummary {
 const toMyPlan = (r: Record<string, any>): MyPlan => ({ id: r.id, activityId: r.activity_id, night: dateStr(r.night), visibility: cleanVisibility(r.visibility) });
 const dateStr = (v: unknown) => (v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10));
 
-/** Old nights drop off: nothing about where you went is kept once the night is over. */
-async function purgePast(tx: Tx) {
-  await tx.query("delete from night_plans where night < $1", [addDays(cityToday(), -1)]);
-}
+/** Old nights drop off. All that's kept is each person's own private tally of their usual spots (lib/usual.ts). */
+export const purgePast = (tx: Tx) => endNights(tx, addDays(cityToday(), -1));
 
 export async function setGoing(userId: string, input: { activityId?: unknown; night?: unknown; visibility?: unknown }): Promise<MyPlan> {
   const activityId = typeof input.activityId === "string" ? input.activityId : "";
   const night = typeof input.night === "string" && /^\d{4}-\d{2}-\d{2}$/.test(input.night) ? input.night : "";
   const today = cityToday();
-  if (!night || night < today || night > addDays(today, MAX_DAYS_AHEAD)) throw new AppError(400, "Pick a night in the next two weeks.");
+  if (!goingNights(today).some((n) => n.date === night)) throw new AppError(400, "Pick a night in the next two weeks, or one of the big nights.");
   const visibility = cleanVisibility(input.visibility);
   const d = await db();
   const [a] = await d.query("select status from activities where id = $1", [activityId]);
@@ -151,28 +152,39 @@ export async function cancelGoing(userId: string, planId: string) {
   await guard(async () => (await db()).query("delete from night_plans where id = $1 and user_id = $2", [planId, userId]));
 }
 
+export const NOBODY: GoingSummary = { nights: [], total: 0, people: [], mine: [], available: false };
+
 /** Who's going to one place, as this viewer is allowed to see it. */
 export async function goingFor(activityId: string, viewerId: string): Promise<GoingSummary> {
-  const empty: GoingSummary = { nights: [], total: 0, people: [], mine: [], available: false };
+  return (await goingForAll([activityId], viewerId)).get(activityId) ?? NOBODY;
+}
+
+/** The same for a list of places, in one question to the database. Places nobody is going to come back empty. */
+export async function goingForAll(activityIds: string[], viewerId: string): Promise<Map<string, GoingSummary>> {
+  if (!activityIds.length) return new Map();
   return guard(async () => {
-    const d = await db();
-    const today = cityToday();
-    const rows = await d.query(
+    const rows = await (await db()).query(
       `select np.*, ${nameVisibleSql("$1", "np.user_id", "np.visibility")} as visible, u.username, u.name, u.avatar_url, u.account_type, u.is_demo, u.bio, u.website, u.id as uid
          from night_plans np join users u on u.id = np.user_id
-        where np.activity_id = $2 and np.night >= $3 order by np.night, np.created_at`,
-      [viewerId, activityId, today],
+        where np.activity_id = any($2::text[]) and np.night >= $3 order by np.night, np.created_at`,
+      [viewerId, activityIds, cityToday()],
     );
-    const counts = new Map<string, number>();
-    for (const r of rows) if (r.visibility !== "private") counts.set(dateStr(r.night), (counts.get(dateStr(r.night)) ?? 0) + 1);
-    return {
-      available: true,
-      nights: [...counts].map(([night, count]) => ({ night, count })),
-      total: [...counts.values()].reduce((s, n) => s + n, 0),
-      people: rows.filter((r) => r.visible && r.user_id !== viewerId).map((r) => ({ profile: toProfile({ ...r, id: r.uid }), night: dateStr(r.night) })),
-      mine: rows.filter((r) => r.user_id === viewerId).map(toMyPlan),
-    };
-  }, empty);
+    const byPlace = Map.groupBy(rows, (r) => String(r.activity_id));
+    return new Map(activityIds.map((id) => {
+      const here = byPlace.get(id) ?? [];
+      const nights = countNights(here);
+      return [id, {
+        available: true, nights, total: nights.reduce((s, n) => s + n.count, 0),
+        people: here.filter((r) => r.visible && r.user_id !== viewerId).map((r) => ({ profile: toProfile({ ...r, id: r.uid }), night: dateStr(r.night) })),
+        mine: here.filter((r) => r.user_id === viewerId).map(toMyPlan),
+      }] as const;
+    }));
+  }, new Map());
+}
+
+/** The number to show for each night, leaving out nights with too few people to mention. */
+function countNights(rows: Record<string, any>[]): { night: string; count: number }[] {
+  return [...Map.groupBy(rows, (r) => dateStr(r.night))].map(([night, rs]) => ({ night, count: shownCount(rs as any) })).filter((n) => n.count > 0).sort((a, b) => a.night.localeCompare(b.night));
 }
 
 /** Names on an event's "going" list that this viewer may see, plus their own setting. */
@@ -203,10 +215,32 @@ export interface OutSpot {
   sub: string;
   activity?: Activity;
   image?: string;
-  /** Counted people per night in the window. */
+  /** People to show, over the nights in the window. */
   count: number;
   nights: string[];
+  /** People this viewer follows come first. */
   people: Profile[];
+  /** How many of those the viewer follows. The rest chose to share with everyone. */
+  followed: number;
+}
+
+/** What the map needs: places only, small, with first names' photos for the people this viewer may see. */
+export interface PlaceCrowd { id: string; count: number; people: { username: string; name: string; avatarUrl?: string }[]; mine: boolean }
+
+/** Places with someone going on these nights. The number and names follow the same rules as everywhere else. */
+export async function placesGoing(viewerId: string, nights: string[], city: CityId): Promise<PlaceCrowd[]> {
+  return guard(async () => {
+    const rows = await (await db()).query(
+      `select np.activity_id, np.night, np.user_id, np.visibility, ${nameVisibleSql("$1", "np.user_id", "np.visibility")} as visible, u.username, u.name, u.avatar_url
+         from night_plans np join users u on u.id = np.user_id join activities a on a.id = np.activity_id
+        where np.night between $2 and $3 and a.status = 'published' order by np.created_at`,
+      [viewerId, nights[0], nights[nights.length - 1]],
+    );
+    return [...Map.groupBy(rows, (r) => String(r.activity_id))].filter(([id]) => cityMatch(id, city)).map(([id, here]) => ({
+      id, count: countNights(here).reduce((s, n) => s + n.count, 0), mine: here.some((r) => r.user_id === viewerId),
+      people: [...new Map(here.filter((r) => r.visible && r.user_id !== viewerId).map((r) => [r.user_id, { username: r.username, name: r.name, avatarUrl: r.avatar_url ?? undefined }])).values()],
+    })).filter((s) => s.count > 0 || s.mine);
+  }, []);
 }
 
 /** Where people are going on these nights, busiest first, with the names this viewer may see. */
@@ -231,35 +265,42 @@ export async function goingOut(viewerId: string, nights: string[], city: CityId)
     );
     const actIds = [...new Set(placeRows.map((r) => r.activity_id))].filter((id) => cityMatch(id, city));
     const evIds = [...new Set(eventRows.map((r) => r.event_id))].filter((id) => cityMatch(id, city));
-    const acts = actIds.length ? (await d.query("select * from activities where id = any($1::text[])", [actIds])).map(toActivity) : [];
+    const acts = [...(await activitiesByIds(actIds)).values()];
     const previews = await previewPhotosOn();
-    const evs = evIds.length ? await d.query("select id, title, venue, starts_on, ends_on, time_text, image_url, image_credit, category from city_events where id = any($1::text[])", [evIds]) : [];
+    const evs = evIds.length ? await d.query("select id, title, venue, starts_on, ends_on, time_text, image_url, image_credit, category, hosted from city_events where id = any($1::text[])", [evIds]) : [];
     const person = (r: Record<string, any>) => toProfile({ id: r.user_id, username: r.username, name: r.u_name, avatar_url: r.avatar_url, account_type: r.account_type, is_demo: r.u_demo, bio: r.bio, website: r.website });
+    // People you follow first, then those sharing with everyone.
+    const ids = [...new Set([...placeRows, ...eventRows].filter((r) => r.visible).map((r) => r.user_id))];
+    const follows = new Set(ids.length ? (await d.query("select followee_id from follows where follower_id = $1 and followee_id = any($2::text[])", [viewerId, ids])).map((r) => r.followee_id) : []);
+    const seen = (rs: Record<string, any>[]) => {
+      const people = uniq(rs.filter((r) => r.visible && r.user_id !== viewerId && r.username).map(person)).sort((x, y) => Number(follows.has(y.id)) - Number(follows.has(x.id)));
+      return { people, followed: people.filter((p) => follows.has(p.id)).length };
+    };
     const spots: OutSpot[] = [];
     const mine: { title: string; href: string; night: string; planId?: string; visibility: Visibility }[] = [];
     for (const a of acts) {
       const rs = placeRows.filter((r) => r.activity_id === a.id);
-      const counted = rs.filter((r) => r.visibility !== "private");
+      const counts = countNights(rs);
       for (const r of rs.filter((x) => x.user_id === viewerId)) mine.push({ title: a.title, href: `/activity/${a.id}`, night: dateStr(r.night), planId: r.plan_id, visibility: cleanVisibility(r.visibility) });
-      if (!counted.length) continue;
+      if (!counts.length) continue;
       spots.push({
         kind: "place", id: a.id, href: `/activity/${a.id}`, title: a.title, sub: a.address ?? a.location ?? "", activity: a,
-        count: counted.length, nights: [...new Set(counted.map((r) => dateStr(r.night)))].sort(),
-        people: uniq(rs.filter((r) => r.visible && r.user_id !== viewerId && r.username).map(person)),
+        count: counts.reduce((s, n) => s + n.count, 0), nights: counts.map((n) => n.night),
+        ...seen(rs),
       });
     }
     for (const e of evs) {
       const rs = eventRows.filter((r) => r.event_id === e.id);
-      const counted = rs.filter((r) => r.visibility !== "private");
+      const count = e.hosted ? rs.filter((r) => r.visibility !== "private").length : shownCount(rs as any);
       const night = dateStr(e.starts_on) < from ? from : dateStr(e.starts_on);
       for (const r of rs.filter((x) => x.user_id === viewerId)) mine.push({ title: e.title, href: `/events/${e.id}`, night, visibility: cleanVisibility(r.visibility) });
-      if (!counted.length) continue;
+      if (!count) continue;
       spots.push({
         kind: "event", id: e.id, href: `/events/${e.id}`, title: e.title, sub: [e.venue, e.time_text].filter(Boolean).join(" · "), image: e.image_credit && !previews ? undefined : eventImage(e.image_url),
-        count: counted.length, nights: [night], people: uniq(rs.filter((r) => r.visible && r.user_id !== viewerId && r.username).map(person)),
+        count, nights: [night], ...seen(rs),
       });
     }
-    spots.sort((x, y) => y.people.length - x.people.length || y.count - x.count || x.title.localeCompare(y.title));
+    spots.sort((x, y) => y.followed - x.followed || y.people.length - x.people.length || y.count - x.count || x.title.localeCompare(y.title));
     mine.sort((x, y) => x.night.localeCompare(y.night));
     return { available: true as boolean, spots, mine };
   }, { available: false, spots: [], mine: [] });
@@ -288,13 +329,14 @@ export async function visiblePlansOf(ownerId: string, viewerId: string): Promise
 export async function exportGoing(userId: string) {
   return guard(async () => {
     const d = await db();
-    const [plans, blocks] = await Promise.all([
+    const [plans, blocks, usual] = await Promise.all([
       d.query("select activity_id, night, visibility, created_at from night_plans where user_id = $1 order by night", [userId]),
       d.query("select u.username, b.created_at from user_blocks b join users u on u.id = b.blocked_id where b.blocker_id = $1", [userId]),
+      exportUsual(userId),
     ]);
     const [u] = await d.query("select board_visibility from users where id = $1", [userId]);
-    return { nightPlans: plans, blocked: blocks, boardVisibility: u?.board_visibility ?? "private" };
-  }, { nightPlans: [], blocked: [], boardVisibility: "private" });
+    return { nightPlans: plans, usualSpots: usual, blocked: blocks, boardVisibility: u?.board_visibility ?? "private" };
+  }, { nightPlans: [], usualSpots: [], blocked: [], boardVisibility: "private" });
 }
 
 /** For reactions: the owner of a night-out plan, if this viewer may see their name on it. */

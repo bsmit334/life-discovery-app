@@ -76,7 +76,7 @@ function LogoMenu({ guest, admin, onOpen }: { guest?: boolean; admin?: boolean; 
     router.refresh();
   }
   const links = [
-    ...(guest ? [] : [{ href: "/people", label: "Find friends", icon: "adduser" }, { href: "/map", label: "Map", icon: "map" }, { href: "/feed", label: "Following", icon: "people" }, { href: "/friends", label: "Friends and plans", icon: "calendar" }]),
+    ...(guest ? [] : [{ href: "/people", label: "Find friends", icon: "adduser" }, { href: "/map", label: "Map", icon: "map" }, { href: "/saved", label: "Saved places", icon: "bookmark" }, { href: "/feed", label: "Following", icon: "people" }, { href: "/friends", label: "Friends and plans", icon: "calendar" }]),
     ...(admin ? [{ href: "/admin", label: "Admin", icon: "tools" }] : []),
   ];
   return (

@@ -1345,4 +1345,14 @@ create table if not exists plan_spots (
 );
 create index if not exists plan_spots_user_idx on plan_spots(user_id);
 alter table plan_spots enable row level security;
+-- your usual spots: a private tally kept after a night's plan is deleted (supabase/045)
+create table if not exists usual_spots (
+  user_id text not null references users(id) on delete cascade,
+  activity_id text not null references activities(id) on delete cascade,
+  times int not null default 0,
+  last_night date,
+  hidden boolean not null default false,
+  primary key (user_id, activity_id)
+);
+alter table usual_spots enable row level security;
 `;

@@ -1,22 +1,29 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { call } from "@/lib/client";
 import type { GoingSummary, Visibility } from "@/lib/going";
 import Avatar from "./Avatar";
 
-type Night = { date: string; label: string };
+import type { Night } from "@/lib/going";
 const VIS: { id: Visibility; label: string; hint: string }[] = [
-  { id: "friends", label: "Friends", hint: "Friends see your name and may get an alert. Everyone else just sees a number." },
+  { id: "friends", label: "Friends", hint: "Friends see your name and may get an alert. Everyone else only sees a number, once 3 or more are going." },
   { id: "public", label: "Everyone", hint: "Any member can see your name." },
   { id: "private", label: "Only me", hint: "Nobody sees it and you aren't counted." },
 ];
+/** Nights shown before "More days". */
+const FIRST = 7;
 const visLabel = (v: Visibility) => VIS.find((x) => x.id === v)!.label;
 
-/** "I'm going": pick a night and who sees it. Shows how many are going and which friends. */
-export default function GoingButton({ activityId, initial, nights, signedIn }: { activityId: string; initial: GoingSummary; nights: Night[]; signedIn: boolean }) {
+/**
+ * "I'm going": pick a night and who sees it. Shows how many are going and which friends.
+ * `small` is for lists and the map card: a small button, and nothing said when nobody is going.
+ */
+export default function GoingButton({ activityId, initial, nights, signedIn, small, day, onChange }: { activityId: string; initial: GoingSummary; nights: Night[]; signedIn: boolean; small?: boolean; /** The night being looked at, so it's already picked. */ day?: string; onChange?: () => void }) {
   const [g, setG] = useState(initial);
   const [open, setOpen] = useState(false);
+  const [more, setMore] = useState(false);
   const [night, setNight] = useState(nights[0].date);
   const [vis, setVis] = useState<Visibility>("friends");
   const [err, setErr] = useState("");
@@ -31,6 +38,7 @@ export default function GoingButton({ activityId, initial, nights, signedIn }: {
     try {
       setG(await fn());
       setOpen(false);
+      onChange?.();
     } catch (e) {
       setErr((e as Error).message);
     }
@@ -38,23 +46,27 @@ export default function GoingButton({ activityId, initial, nights, signedIn }: {
   }
   function start() {
     if (!signedIn) {
-      window.location.href = `/signup?next=${encodeURIComponent(location.pathname)}`;
+      window.location.href = `/signup?next=${encodeURIComponent(location.pathname + location.search)}`;
       return;
     }
-    setNight(nights.find((n) => !g.mine.some((m) => m.night === n.date))?.date ?? nights[0].date);
+    const free = nights.filter((n) => !g.mine.some((m) => m.night === n.date));
+    const pick = (free.find((n) => n.date === day) ?? free[0] ?? nights[0]).date;
+    setNight(pick);
+    setMore(nights.findIndex((n) => n.date === pick) >= FIRST);
     setOpen(true);
   }
   if (!g.available) return null;
 
-  const others = g.total - g.mine.filter((m) => m.visibility !== "private").length;
+  // People counted without a name: never fewer than 3 on a night, so a number doesn't point at one person.
+  const others = g.total - g.people.length - g.mine.filter((m) => m.visibility !== "private").length;
   const summary = g.nights.map((n) => `${n.count} ${when(n.night).replace(/^on /, "")}`).join(" · ");
 
   return (
-    <div className="going">
+    <div className={`going ${small ? "small-going" : ""}`} id={small ? undefined : "going"}>
       <div className="row" style={{ gap: 8 }}>
-        <button className="btn primary" onClick={start}>{g.mine.length ? "Add another night" : "I'm going"}</button>
+        <button className={`btn ${small ? "sm" : ""} ${small && g.mine.length ? "" : "primary"}`} onClick={start}>{g.mine.length ? "Add another night" : "I'm going"}</button>
         {g.total > 0 && <span className="muted small">{g.nights.length === 1 ? `${g.total} going ${when(g.nights[0].night)}` : `${g.total} going: ${summary}`}</span>}
-        {g.total === 0 && <span className="muted small">Say which night you're going. Friends can see it and join.</span>}
+        {g.total === 0 && !small && <span className="muted small">Say which night you're going. Friends can see it and join.</span>}
       </div>
       {g.mine.map((m) => (
         <div key={m.id} className="going-mine">
@@ -77,15 +89,17 @@ export default function GoingButton({ activityId, initial, nights, signedIn }: {
           {g.people.length > 8 && <span className="muted small">and {g.people.length - 8} more you know</span>}
         </div>
       )}
-      {g.people.length === 0 && others > 0 && <p className="muted small" style={{ margin: 0 }}>Names only show to their friends.</p>}
-      {open && (
+      {!small && others > 0 && <p className="muted small" style={{ margin: 0 }}>You see names when they&apos;re friends, or when someone shares with everyone.</p>}
+      {err && !open && <p className="error">{err}</p>}
+      {open && createPortal(
         <div className="modal-back" onClick={() => setOpen(false)}>
           <div className="modal stack" onClick={(e) => e.stopPropagation()}>
             <h2>Which night?</h2>
             <div className="cchips">
-              {nights.map((n) => (
-                <button key={n.date} className={`chip ${night === n.date ? "on" : ""}`} onClick={() => setNight(n.date)}>{n.label}</button>
+              {(more ? nights : nights.slice(0, FIRST)).map((n) => (
+                <button key={n.date} className={`chip ${night === n.date ? "on" : ""}`} aria-pressed={night === n.date} onClick={() => setNight(n.date)}>{n.label}{n.big ? ` · ${n.big}` : ""}</button>
               ))}
+              {!more && nights.length > FIRST && <button className="chip" onClick={() => setMore(true)}>More days</button>}
             </div>
             <div>
               <label>Who can see you're going</label>
@@ -97,7 +111,7 @@ export default function GoingButton({ activityId, initial, nights, signedIn }: {
                 ))}
               </div>
             </div>
-            <p className="muted small" style={{ margin: 0 }}>It goes on your Life Board and disappears after the night. We never share your location.</p>
+            <p className="muted small" style={{ margin: 0 }}>It goes on your Life Board, and nobody sees it after the night. Places you keep going to show under your usual spots, only for you. We never use your location.</p>
             {err && <p className="error">{err}</p>}
             <div className="row">
               <button className="btn primary" disabled={busy} onClick={() => run(() => call("/api/going", { activityId, night, visibility: vis }))}>
@@ -107,8 +121,7 @@ export default function GoingButton({ activityId, initial, nights, signedIn }: {
             </div>
             <p className="muted small" style={{ margin: 0 }}>Visible to: {visLabel(vis)}. You can change it any time.</p>
           </div>
-        </div>
-      )}
+        </div>, document.body)}
     </div>
   );
 }

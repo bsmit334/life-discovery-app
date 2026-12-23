@@ -615,6 +615,15 @@ friend requests and first messages from new people never reached a phone.
 - **Planning stays in the chat.** A day or place poll turns into a plan with one tap, everyone in the chat is on it, and the card takes In, Maybe or Can't right there (it uses `respondToPlan`, the same answer as the plan's own page).
 - **Left out:** calls, disappearing messages, live location, themes and scheduled messages.
 
+## 60. Saved places, usual spots and who's going (Dec 23, 2026, Brenden's request)
+- **Saved places (`/saved`) is the Life Board as a list of places,** with who's going soon on each. Nothing new is stored. `lib/saved.ts`.
+- **A number never points at one person.** People whose names you can't see are counted only once 3 of them are going on the same night, on places,
+  events, Going out and the map. Before this, a stranger could read "1 going". Lively-hosted events show their real count, because spots run out. `lib/nameRules.ts`.
+- **"Most popular" needs 3 people too.** With fewer, the page says nobody has shared a plan yet. No made-up or padded numbers.
+- **The map has Saved, Going tonight and Going this weekend.** They work together with the sections and filters. Pins get a friend's face or a number.
+  This layer is fetched per person and never kept by the hosting network; the big list of pins still is.
+- **Your usual spots come from your own plans, never from location:** places you said you'd be on 2 or more past nights, shown only to you. `lib/usual.ts`.
+  Plans are still deleted after the night. Only a tally per place is kept (`supabase/045_usual_spots.sql`), and removing a spot wipes it and stops the count.
 ## 56. Opening a video never waits forever (Dec 23, 2026, Brenden's report)
 Picking a video on an iPhone stayed on "Opening..." with no way out. The page waited for the phone's video player to hand
 over a still picture, which iPhones don't always do, and there was no time limit.
@@ -623,6 +632,13 @@ over a still picture, which iPhones don't always do, and there was no time limit
 - **A still is optional.** Without one, the video still opens.
 - **Everything has a limit:** 20 seconds to open, then "Try again". Cancel works at any point, while uploading too.
 - **An upload that stops moving for 30 seconds starts over,** up to three tries.
+
+## 61. Any day, big nights, and new in town (Dec 23, 2026, Brenden's request)
+- **Going out and the map show any of the next 14 days,** then big nights further out: finals on our watch list and New Year's Eve, St. Patrick's Day, Canada Day and Halloween, up to 120 days ahead. `lib/bigNights.ts`.
+- **A big game lists sports bars** with "I'm going" on each, and says we don't know what a bar is showing.
+- **People you follow come first, then "Sharing with everyone".** Following someone doesn't show you their plans: they're friends with you, or they chose Everyone. Signed-out visitors still see no names.
+- **Numbers are people on Lively who said they're going,** and the page says so. We never say how busy a place is.
+- **`/new-here` keeps members' choices and our picks apart:** plans, ratings and posts first, then places picked by Lively, labelled that way. Usual spots are private and never feed into it.
 
 ## 57. Videos are made smaller before they upload (Dec 23, 2026, Brenden's request)
 Why videos were slow: phones sent the original file, and nothing showed until enough of it had arrived.
