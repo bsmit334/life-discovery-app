@@ -105,3 +105,17 @@ describe("board sections", () => {
     expect(Object.keys(s.free)).toEqual(["movement.brd_1"]);
   });
 });
+
+describe("the photo picker's address", () => {
+  beforeEach(freshDB);
+  it("gives a list to pick from, apart from album photos", async () => {
+    const [library, album] = await Promise.all([import("@/app/api/board/library/route"), import("@/app/api/board/photos/route")]);
+    expect(library.GET).not.toBe(album.GET);
+    const picker = await import("node:fs").then((fs) => fs.readFileSync("components/board/PhotoPicker.tsx", "utf8"));
+    expect(picker).toContain('"/api/board/library"');
+    expect(picker).not.toContain("/api/board/photos");
+    const photos = await photoLibrary();
+    expect(Array.isArray(photos) && photos.length > 0).toBe(true);
+    expect(photos[0]).toMatchObject({ url: expect.stringContaining("https://images.unsplash.com/"), large: expect.any(String), category: expect.any(String) });
+  });
+});
