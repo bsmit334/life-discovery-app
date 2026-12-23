@@ -51,6 +51,8 @@ describe("finding a photo on a place's own page", () => {
     expect(isTakenOver("<title>Gym</title><p>slot88 slot777 slot88</p>")).toBe(true);
     expect(isTakenOver("<title>Welcome</title>" + spam)).toBe(true);
     expect(isTakenOver("<title>Delilah's</title><p>This premium domain is for sale</p>")).toBe(true);
+    expect(isTakenOver("<title>Bootcamp</title><p>phim sex, xvideos, xnxx</p>")).toBe(true);
+    expect(isTakenOver("<title>Clinic</title><p>Sex education for teens. XXX Olympiad.</p>")).toBe(false);
     expect(isTakenOver("<title>Delilah's, coming soon</title>")).toBe(false);
     expect(isTakenOver("<title>Wafels and More</title>" + spam)).toBe(true); // their own site, full of a hacker's casino links
   });
