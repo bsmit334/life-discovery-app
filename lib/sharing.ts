@@ -121,6 +121,37 @@ export async function boardItemOwnerFor(viewerId: string, itemId: string): Promi
   }
 }
 
+/**
+ * What friends (you follow each other) have openly shared, for ordering your own ideas and events: nights they're
+ * going out and saves on boards they share, by the same rules as the Friends tab. Never names anyone, and anything
+ * private, hidden or from someone blocked isn't here, so an order or a "why" can't give it away.
+ */
+export async function friendPicks(viewerId: string): Promise<{ activities: Map<string, "going" | "saved">; events: Set<string> }> {
+  const activities = new Map<string, "going" | "saved">(), events = new Set<string>();
+  if (viewerId === "guest") return { activities, events };
+  const open = (owner: string) => `${mutualSql("$1", owner)} and ${notBlockedSql("$1", owner)}`;
+  try {
+    const rows = await (await db()).query(
+      `(select 'saved' as kind, b.activity_id as id from board_items b join follows f on f.follower_id = $1 and f.followee_id = b.user_id join users u on u.id = b.user_id
+         where b.activity_id is not null and b.updated_at >= $3 and u.board_visibility in ('friends','public') and ${open("b.user_id")} and ${stillOnSql("b")} order by b.updated_at desc limit 200)
+       union all
+       (select 'going', np.activity_id from night_plans np join follows f on f.follower_id = $1 and f.followee_id = np.user_id
+         where np.night >= $2 and np.visibility <> 'private' and ${open("np.user_id")} limit 200)
+       union all
+       (select 'event', r.event_id from city_event_rsvps r join follows f on f.follower_id = $1 and f.followee_id = r.user_id join city_events e on e.id = r.event_id
+         where r.state = 'going' and r.visibility <> 'private' and coalesce(e.ends_on, e.starts_on) >= $2 and ${open("r.user_id")} limit 200)`,
+      [viewerId, cityToday(), new Date(Date.now() - 60 * 86400000).toISOString()],
+    );
+    for (const r of rows) {
+      if (r.kind === "event") events.add(r.id);
+      else if (r.kind === "going" || !activities.has(r.id)) activities.set(r.id, r.kind);
+    }
+  } catch (e) {
+    if (!columnMissing(e)) throw e;
+  }
+  return { activities, events };
+}
+
 // ---------- Following feed ----------
 
 export type FeedItem =
