@@ -99,6 +99,8 @@ export interface PostView extends Post {
   pinned?: boolean;
   /** Set on a paid, labelled Featured post in Reels (lib/placements.ts). */
   featured?: { placementId: string; label: string; surface: "home" | "explore" | "reels" };
+  /** What's inside its "See more", in a few words (lib/postMore.ts). Missing when there isn't one. */
+  more?: string;
 }
 
 export interface Session {

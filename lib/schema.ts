@@ -1443,4 +1443,14 @@ create table if not exists date_asks (
 );
 create index if not exists date_asks_by_user_idx on date_asks(by_user) where by_user is not null;
 alter table date_asks enable row level security;
+-- "See more" on posts (supabase/049)
+create table if not exists post_more (
+  post_id text primary key references posts(id) on delete cascade,
+  data jsonb not null,
+  opens int not null default 0,
+  taps jsonb not null default '{}',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+alter table post_more enable row level security;
 `;

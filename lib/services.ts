@@ -628,6 +628,7 @@ export async function exportMyData(userId: string) {
     community: { school: u.community ?? null, club: u.community_note ?? "", inviteCode: u.invite_code ?? null, invitedBy: u.invited_by ?? null },
     posts: await q("posts"),
     videoSkills: await d.query("select ps.post_id, ps.skill, ps.kind from post_skills ps join posts p on p.id = ps.post_id where p.user_id = $1", [userId]).catch(() => []),
+    seeMore: await (await import("./postMore")).exportMore(userId),
     following: (await d.query("select u.username from follows f join users u on u.id = f.followee_id where f.follower_id = $1", [userId])).map((r) => r.username),
     likedPosts: (await q("post_likes")).map((r) => r.post_id),
     ...(await exportPlansAndGoals(userId)),

@@ -18,6 +18,8 @@ import PostMenu from "./PostMenu";
 import ReelFilterSheet from "./ReelFilterSheet";
 import { sendEvent } from "./track";
 import { slidesOf } from "@/lib/postMedia";
+import MoreSheet from "./more/MoreSheet";
+import EditMore from "./more/EditMore";
 import SendTo from "./messages/SendTo";
 
 type FriendItem = Exclude<ReelItem, { kind: "post" }>;
@@ -36,6 +38,8 @@ export default function Reels({ items: first, tab, filters, city, friends, board
   const [toast, setToast] = useState("");
   const [sending, setSending] = useState<PostView | null>(null);
   const [menu, setMenu] = useState<PostView | null>(null);
+  const [more, setMore] = useState<PostView | null>(null);
+  const [editing, setEditing] = useState<PostView | null>(null);
   const [talk, setTalk] = useState<PostView | null>(null);
   const [planning, setPlanning] = useState<ReelItem | null>(null);
   const [choosing, setChoosing] = useState(false);
@@ -101,6 +105,7 @@ export default function Reels({ items: first, tab, filters, city, friends, board
     setToast(m);
     setTimeout(() => setToast(""), m.startsWith("Copy this link") ? 8000 : 1800);
   };
+  const openMore = (p: PostView) => { featuredClick(p); setMore(p); };
   const patchPost = (id: string, p: Partial<PostView>) => setItems((xs) => xs.map((x) => (x.kind === "post" && x.key === id ? { ...x, post: { ...x.post, ...p } } : x)));
   const change = (key: string, p: Partial<ReelItem>) => setItems((xs) => xs.map((x) => (x.key === key ? ({ ...x, ...p } as ReelItem) : x)));
 
@@ -199,6 +204,9 @@ export default function Reels({ items: first, tab, filters, city, friends, board
                 <button className="reel-mute" onClick={() => setMuted((m) => !m)} aria-label={muted ? "Unmute" : "Mute"}><Icon name={muted ? "muted" : "sound"} size={18} /></button>
               )}
               <div className="reel-rail">
+                {it.kind === "post" && it.post.more && (
+                  <button className="rail-more" onClick={() => openMore(it.post)} aria-label={`See more: ${it.post.more}`}><span className="more-dot"><Icon name="note" size={22} /></span><span>See more</span></button>
+                )}
                 {it.kind === "post" ? (
                   <>
                     <button onClick={() => like(it.post)} aria-label={it.post.liked ? "Unlike" : "Like"} className={it.post.liked ? "liked" : ""}>
@@ -233,6 +241,7 @@ export default function Reels({ items: first, tab, filters, city, friends, board
                     </div>
                     {it.post.featured ? <span className="paid-tag">{it.post.featured.label}</span> : it.post.sponsored && <span className="paid-tag">Paid partnership</span>}
                     <Caption text={it.post.caption} />
+                    {it.post.more && <button className="reel-more" onClick={() => openMore(it.post)}><Icon name="note" size={15} /><span className="ellipsis">{it.post.more}</span></button>}
                     {it.skills.length > 0 && <div className="reel-skills">{it.skills.map((s) => <Link key={s.id} prefetch={false} href={`/skills/${s.id}`}>{s.name}</Link>)}</div>}
                   </>
                 ) : (
@@ -282,8 +291,11 @@ export default function Reels({ items: first, tab, filters, city, friends, board
         </div>
       )}
       {sending && <SendTo share={{ kind: "post", id: sending.id }} link={`/p/${sending.id}`} text={`@${sending.author.username} on Lively`} onClose={() => setSending(null)} onDone={flash} />}
+      {more && <MoreSheet post={more} mine={more.author.id === meId} onClose={() => setMore(null)} onEdit={() => { setEditing(more); setMore(null); }} />}
+      {editing && <EditMore postId={editing.id} onClose={() => setEditing(null)} onSaved={(m, teaser) => { patchPost(editing.id, { more: teaser }); setEditing(null); flash(m); }} />}
       {menu && (
         <PostMenu
+          onMore={() => { setEditing(menu); setMenu(null); }}
           post={menu}
           mine={menu.author.id === meId}
           onClose={() => setMenu(null)}

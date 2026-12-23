@@ -10,6 +10,8 @@ import Icon from "./Icon";
 import { say } from "./live";
 import PostMedia from "./PostMedia";
 import PostMenu from "./PostMenu";
+import MoreSheet from "./more/MoreSheet";
+import EditMore from "./more/EditMore";
 import SendTo from "./messages/SendTo";
 
 /** Single post page, laid out like an Instagram post. */
@@ -24,6 +26,7 @@ export default function PostCard({ initial, meId, isFollowing, guest, extra, chi
   const [following, setFollowing] = useState(isFollowing);
   const [menu, setMenu] = useState(false);
   const [sending, setSending] = useState(false);
+  const [more, setMore] = useState<"open" | "edit" | null>(null);
   const [toast, setToast] = useState("");
   const flash = (m: string) => {
     setToast(m);
@@ -67,6 +70,7 @@ export default function PostCard({ initial, meId, isFollowing, guest, extra, chi
           {p.sponsored && <span className="paid-tag">Paid partnership</span>}
           {p.caption && <p><Link href={`/u/${p.author.username}`}><b>{p.author.username}</b></Link> {p.caption}</p>}
           {p.activityId && p.activityTitle && <Link href={`/activity/${p.activityId}`} className="idea-chip">Try it: {p.activityTitle} ›</Link>}
+          {p.more && <button className="post-more" onClick={() => setMore("open")}><Icon name="note" size={20} /><span><b>See more</b><span className="ellipsis">{p.more}</span></span><Icon name="right" size={16} /></button>}
           {extra}
         </div>
         <div className="post-actions">
@@ -85,8 +89,10 @@ export default function PostCard({ initial, meId, isFollowing, guest, extra, chi
         {children}
       </div>
       {sending && <SendTo share={{ kind: "post", id: p.id }} link={`/p/${p.id}`} story={(mine || p.author.accountType !== "person") && !p.archived ? p.id : undefined} onClose={() => setSending(false)} onDone={flash} />}
+      {more === "open" && <MoreSheet post={p} mine={mine} onClose={() => setMore(null)} onEdit={() => setMore("edit")} />}
+      {more === "edit" && <EditMore postId={p.id} onClose={() => setMore(null)} onSaved={(m, teaser) => { setMore(null); setP((x) => ({ ...x, more: teaser })); flash(m); }} />}
       {menu && (
-        <PostMenu post={p} mine={mine} onClose={() => setMenu(false)} onDone={(m, removed, patch) => {
+        <PostMenu post={p} mine={mine} onMore={() => { setMenu(false); setMore("edit"); }} onClose={() => setMenu(false)} onDone={(m, removed, patch) => {
           flash(m);
           if (patch) setP((x) => ({ ...x, ...patch }));
           else if (removed) router.push(`/u/${p.author.username}`);
