@@ -3,9 +3,9 @@ import "./page-loading.css";
 import { usePathname } from "next/navigation";
 import NavBar, { lastNav } from "./NavBar";
 
-type Shape = "grid" | "detail" | "list" | "map" | "reels";
+type Shape = "home" | "grid" | "detail" | "list" | "map" | "reels";
 const shapeOf = (path: string): Shape =>
-  path.startsWith("/reels") ? "reels" : path.startsWith("/map") ? "map" : /^\/(messages|notifications|settings|friends)/.test(path) ? "list" : /^\/(activity|events|careers|hustles)\/./.test(path) ? "detail" : "grid";
+  path === "/home" ? "home" : path.startsWith("/reels") ? "reels" : path.startsWith("/map") ? "map" : /^\/(messages|notifications|settings|friends)/.test(path) ? "list" : /^\/(activity|events|careers|hustles)\/./.test(path) ? "detail" : "grid";
 
 /**
  * Shown the moment someone taps, until the page is ready: the same bars with the new tab lit, and grey
@@ -16,11 +16,12 @@ export default function PageLoading() {
   const bars = lastNav(); // empty on a first visit: we don't know yet who's looking
   const dark = shape === "reels";
   return (
-    <main className={dark ? "reels-page" : shape === "map" ? "" : "page"} aria-busy="true">
+    <main className={dark ? "reels-page" : shape === "map" ? "" : shape === "home" ? "page home-page" : "page"} aria-busy="true">
       {bars && <NavBar {...bars} immersive={dark} waiting />}
       <span className="sr-only" role="status">Loading</span>
       {shape === "map" && <div className="map-page"><div className="map-canvas" /></div>}
       {shape === "reels" && <div className="skel-reel"><i /><i /></div>}
+      {shape === "home" && <div className="skel skel-home"><i /><span><i /><i /><i /><i /><i /></span><i /></div>}
       {shape === "list" && <div className="skel skel-list">{Array.from({ length: 8 }, (_, i) => <div key={i}><i /><span><i /><i /></span></div>)}</div>}
       {shape === "detail" && <div className="skel skel-detail"><i /><i /><i /><i /></div>}
       {shape === "grid" && <div className="skel skel-grid">{Array.from({ length: 8 }, (_, i) => <i key={i} />)}</div>}

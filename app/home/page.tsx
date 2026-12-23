@@ -7,7 +7,7 @@ import Nav from "@/components/Nav";
 import Img from "@/components/Img";
 import PinGrid from "@/components/PinGrid";
 import PlanButton from "@/components/PlanButton";
-import HeroCarousel from "@/components/HeroCarousel";
+import HomeFeed from "@/components/home/HomeFeed";
 import StoryRow, { SectionCircles } from "@/components/StoryRow";
 import { requirePageUser } from "@/lib/session";
 import { trustStatus } from "@/lib/trust";
@@ -29,10 +29,15 @@ import { storyRings } from "@/lib/stories";
 import { friendMatches } from "@/lib/matches";
 import { getOwnProfile } from "@/lib/social";
 import { storageMode } from "@/lib/storage";
+import type { HomeMedia } from "@/lib/homeMix";
+import { homeMedia } from "@/lib/homeFeed";
 import { partnerEventsFor } from "@/lib/eventPromo";
 import PartnerShelf from "@/components/events/PartnerShelf";
 
 export const dynamic = "force-dynamic";
+
+/** Home is a short read. Everything else is in Explore. */
+const IDEAS = 12;
 
 export default async function Home() {
   const u = await requirePageUser();
@@ -41,28 +46,23 @@ export default async function Home() {
   // Real dated events for this weekend, from What's on.
   const [wkFrom, wkTo] = weekendRange(todayInLondon());
   // Everything that doesn't depend on something else is asked for together, so nobody waits for one after another.
-  const [feed, board, reflections, weekendEvents, partners, trust, survey, stories, matches, me] = await Promise.all([
+  const [feed, board, reflections, weekendEvents, partners, trust, survey, stories, matches, me, media] = await Promise.all([
     getFeed(u.id, city), listBoard(u.id), listReflections(u.id),
     listEvents(u.id, { city, from: wkFrom, to: wkTo, limit: 60 }).catch(() => [] as CityEventView[]),
     partnerEventsFor(u.id, city), // Lively partners' events (labelled), only for people whose interests match them.
     trustStatus(u.id), surveyStatus(u.id), storyRings(u.id), friendMatches(u.id, 8), getOwnProfile(u.id),
+    // Videos and photos: members' posts, topped up with official ones while there are few.
+    homeMedia(u.id, city).catch((e) => { console.warn("home videos:", (e as Error).message); return [] as HomeMedia[]; }),
   ]);
-  // Rotating banner: a few "something different" picks mixed with top matches.
-  // The banner is big, so only real photos go in it: never a map tile or a plain colour tile.
-  // Certificates and side businesses are better found in Careers than as the first thing you see.
+  // Certificates and side businesses are better found in Careers than on Home.
   const paperwork = (r: Recommendation) => /^gd_(cert|biz|skill|hustle)-/.test(r.activity.id);
-  const bannerPhoto = (r: Recommendation) => hasRealPhoto(r.activity.media) && !paperwork(r);
-  const surprises = feed.filter((r) => r.slot === "surprise" && bannerPhoto(r)).slice(0, 3);
-  const top = feed.filter((r) => r.slot !== "surprise" && bannerPhoto(r)).slice(0, 3);
-  const heroes = surprises.flatMap((s, k) => (top[k] ? [s, top[k]] : [s])).concat(top.slice(surprises.length)).slice(0, 6);
-  const surprise = heroes[0];
-  const notHero = feed.filter((r) => !heroes.includes(r));
-  const tonight = notHero.filter((r) => /evening|night|hour|min/i.test(r.activity.timeText) && !/full day|weekend|saturday|several|week\b/i.test(r.activity.timeText) && bannerPhoto(r)).slice(0, 8);
-  const weekend = notHero.filter((r) => !tonight.includes(r) && /full day|half day|weekend|saturday|sunday|afternoon|morning/i.test(r.activity.timeText) && hasRealPhoto(r.activity.media)).slice(0, 8);
+  const goodPhoto = (r: Recommendation) => hasRealPhoto(r.activity.media) && !paperwork(r);
+  const tonight = feed.filter((r) => /evening|night|hour|min/i.test(r.activity.timeText) && !/full day|weekend|saturday|several|week\b/i.test(r.activity.timeText) && goodPhoto(r)).slice(0, 8);
+  const weekend = feed.filter((r) => !tonight.includes(r) && /full day|half day|weekend|saturday|sunday|afternoon|morning/i.test(r.activity.timeText) && hasRealPhoto(r.activity.media)).slice(0, 8);
   // "Your first of the week": one pick that stays the same all week, so there's time to plan it.
   const onBoard = new Set(board.map((b) => b.activityId));
   const week = weekKey();
-  const weeklyPool = feed.filter((r) => !onBoard.has(r.activity.id) && !heroes.includes(r) && r.slot !== "surprise" && bannerPhoto(r)).slice(0, 12);
+  const weeklyPool = feed.filter((r) => !onBoard.has(r.activity.id) && r.slot !== "surprise" && goodPhoto(r)).slice(0, 12);
   const weekly = weeklyPool.length ? weeklyPool[hash(u.id + week) % weeklyPool.length] : undefined;
   // "Try this next": after you've tried something, ideas that build on it.
   const lastTried = board.filter((b) => (b.state === "tried" || b.state === "ongoing") && b.activityId).sort((x, y) => (y.updatedAt ?? "").localeCompare(x.updatedAt ?? ""))[0];
@@ -70,9 +70,9 @@ export default async function Home() {
   const next = triedActivity
     ? feed.filter((r) => r.activity.id !== triedActivity.id && !onBoard.has(r.activity.id) && r !== weekly && (r.activity.category === triedActivity.category || r.activity.tags.some((t) => triedActivity.tags.includes(t)))).slice(0, 8)
     : [];
-  const used = new Set([...heroes, ...tonight, ...weekend, ...next, weekly].map((r) => r?.activity.id));
+  const used = new Set([...tonight, ...weekend, ...next, weekly].map((r) => r?.activity.id));
   // Free "Lively Pick" cards, then paid "Sponsored" cards (about 1 in 10, interest-matched), each only when switched on.
-  const rest = await withFeatured(await withPicks(photosFirst(feed.filter((r) => !used.has(r.activity.id))).slice(0, 180), u.id, city), u.id, "home", city);
+  const rest = await withFeatured(await withPicks(photosFirst(feed.filter((r) => !used.has(r.activity.id))).slice(0, IDEAS), u.id, city), u.id, "home", city);
   const plans = await Promise.all(board.filter((b) => b.state === "planning" || b.state === "want_to_try").slice(0, 8).map(async (b) => ({ ...b, activity: b.activityId ? await getActivity(b.activityId, u.id) : null })));
   const tried = reflections.length;
   const thisWeekend = weekendEvents
@@ -83,39 +83,12 @@ export default async function Home() {
   const shown = new Set<string>();
   const partnerCards = partners.map((e) => ({ e, photo: eventPhoto(e, places, shown).src }));
   const weekendCards = thisWeekend.filter((e) => !partners.some((p) => p.id === e.id)).map((e) => ({ e, photo: eventPhoto(e, places, shown) })).sort((x, y) => Number(x.photo.generic) - Number(y.photo.generic));
-  // The server runs on UTC; greet in London time.
-  const hour = Number(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto", hour: "numeric", hourCycle: "h23" }).format(new Date()));
-  const hello = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+  const cards = rest.map(toCard);
+  const ideas = (n: number, title: string) => cards.length > n * 4 && <><h2 className="section-title">{title}</h2><PinGrid recs={cards.slice(n * 4, n * 4 + 4)} /></>;
 
-  return (
-    <main className="page">
-      <Nav admin={u.role === "admin"} name={u.name} />
-      {stories.available
-        ? <StoriesBar initial={stories.rings} me={me} uploads={storageMode() !== "off"}><SectionCircles /></StoriesBar>
-        : <StoryRow />}
-      <div className="home-hello">
-        <h1>{hello}, {u.name}</h1>
-        <p className="muted" style={{ margin: 0 }}>
-          {tried ? `${tried} first${tried > 1 ? "s" : ""} logged so far. ` : ""}What will you try for the first time this week?{" "}
-          <Link href="/recap" className="linkish">Your month</Link>
-        </p>
-      </div>
-      {matches.length > 0 && <div style={{ margin: "0 4px 18px" }}><FriendMatches matches={matches} /></div>}
-
-      {trust.available && trust.emailConfigured && !trust.emailVerified && u.role !== "admin" && <VerifyEmailBanner email={u.email} />}
-      {surprise && (
-        <HeroCarousel
-          slides={heroes.map((r) => ({
-            id: r.activity.id,
-            title: r.activity.title,
-            label: r.slot === "surprise" ? "Try something new" : "Picked for you",
-            meta: [r.activity.costText, r.activity.timeText].filter(Boolean).join(" · "),
-            media: r.activity.media,
-          }))}
-        />
-      )}
-
-      {thisWeekend.length > 0 && (
+  // What goes between the videos, most time-sensitive first. Empty ones drop out.
+  const blocks: React.ReactNode[] = [
+    thisWeekend.length > 0 && (
         <>
           <div className="row between"><h2 className="section-title">This weekend in {CITIES[city].name}</h2><Link href="/events?when=weekend" className="btn sm">See all</Link></div>
           <div className="shelf" style={{ marginBottom: 18 }}>
@@ -133,32 +106,8 @@ export default async function Home() {
             ))}
           </div>
         </>
-      )}
-
-      <PartnerShelf items={partnerCards} />
-
-      {weekly && (
-        <section className="weekly-first">
-          <Link prefetch={false} href={`/activity/${weekly.activity.id}`} className="weekly-photo"><Img media={weekly.activity.media} alt={weekly.activity.title} /></Link>
-          <div className="weekly-body">
-            <span className="guide-kicker" style={{ color: "var(--accent)" }}>Your first of the week</span>
-            <Link prefetch={false} href={`/activity/${weekly.activity.id}`}><h2 style={{ margin: 0 }}>{weekly.activity.title}</h2></Link>
-            <p className="muted small" style={{ margin: 0 }}>{[weekly.activity.costText, weekly.activity.timeText].filter(Boolean).join(" · ")}</p>
-            {weekly.reasons[0] && <p className="small" style={{ margin: 0 }}>{weekly.reasons[0]}</p>}
-            <PlanButton activityId={weekly.activity.id} label="Plan it for this week" />
-            <p className="muted small" style={{ margin: 0 }}>A new pick every Monday.</p>
-          </div>
-        </section>
-      )}
-
-      {survey.due && <PilotSurveyPrompt />}
-
-      <section className="invite-nudge">
-        <div><b>Lively is better with your people</b><span className="muted small">See who&apos;s going and make plans together. Invite a friend or your group chat.</span></div>
-        <Link href="/invite" className="btn primary sm">Invite friends</Link>
-      </section>
-
-      {plans.length > 0 && (
+      ),
+    plans.length > 0 && (
         <>
           <div className="row between"><h2 className="section-title">Your plans</h2><Link href="/board" className="btn sm">See board</Link></div>
           <div className="shelf">
@@ -174,14 +123,62 @@ export default async function Home() {
             })}
           </div>
         </>
-      )}
+      ),
+    matches.length > 0 && <FriendMatches matches={matches} />,
+    ideas(0, "Picked for you"),
+    <section className="invite-nudge">
+        <div><b>Lively is better with your people</b><span className="muted small">See who&apos;s going and make plans together. Invite a friend or your group chat.</span></div>
+        <Link href="/invite" className="btn primary sm">Invite friends</Link>
+      </section>,
+    weekly && (
+        <section className="weekly-first">
+          <Link prefetch={false} href={`/activity/${weekly.activity.id}`} className="weekly-photo"><Img media={weekly.activity.media} alt={weekly.activity.title} /></Link>
+          <div className="weekly-body">
+            <span className="guide-kicker" style={{ color: "var(--accent)" }}>Your first of the week</span>
+            <Link prefetch={false} href={`/activity/${weekly.activity.id}`}><h2 style={{ margin: 0 }}>{weekly.activity.title}</h2></Link>
+            <p className="muted small" style={{ margin: 0 }}>{[weekly.activity.costText, weekly.activity.timeText].filter(Boolean).join(" · ")}</p>
+            {weekly.reasons[0] && <p className="small" style={{ margin: 0 }}>{weekly.reasons[0]}</p>}
+            <PlanButton activityId={weekly.activity.id} label="Plan it for this week" />
+            <p className="muted small" style={{ margin: 0 }}>A new pick every Monday.</p>
+          </div>
+        </section>
+      ),
+    tonight.length > 0 && <Shelf title="Ideas for tonight" recs={tonight} />,
+    ideas(1, "Something new to try"),
+    partnerCards.length > 0 && <PartnerShelf items={partnerCards} />,
+    triedActivity && next.length > 0 && <Shelf title={`You tried ${triedActivity.title}. Try this next`} recs={next} />,
+    weekend.length > 0 && <Shelf title="Ideas for the weekend" recs={weekend} />,
+    survey.due && <PilotSurveyPrompt />,
+    ideas(2, "More ideas for you"),
+  ].filter(Boolean);
 
-      {triedActivity && <Shelf title={`You tried ${triedActivity.title}. Try this next`} recs={next} />}
-      <Shelf title="Ideas for tonight" recs={tonight} />
-      <Shelf title="Ideas for the weekend" recs={weekend} />
-
-      <h2 className="section-title">More ideas for you</h2>
-      <PinGrid recs={rest.map(toCard)} />
+  return (
+    <main className="page home-page">
+      <Nav admin={u.role === "admin"} name={u.name} />
+      <h1 className="sr-only">Home</h1>
+      <HomeFeed
+        meId={u.id}
+        media={media}
+        blocks={blocks}
+        lead={weekly && (
+          <Link prefetch={false} href={`/activity/${weekly.activity.id}`} className="hf-lead"><Img media={weekly.activity.media} large alt="" /><b>{weekly.activity.title}</b></Link>
+        )}
+        top={
+          <>
+            {stories.available
+              ? <StoriesBar initial={stories.rings} me={me} uploads={storageMode() !== "off"}><SectionCircles /></StoriesBar>
+              : <StoryRow />}
+            {trust.available && trust.emailConfigured && !trust.emailVerified && u.role !== "admin" && <VerifyEmailBanner email={u.email} />}
+          </>
+        }
+        end={
+          <section className="hf-end">
+            <h2>That&apos;s it for today</h2>
+            <p className="muted">{tried ? `${tried} first${tried > 1 ? "s" : ""} logged so far. ` : ""}Pick one thing you liked and put a day on it. <Link href="/recap" className="linkish">See your month</Link></p>
+            <div className="row"><Link href="/board" className="btn primary">Open my Life Board</Link><Link href="/discover" className="btn white">Explore everything</Link></div>
+          </section>
+        }
+      />
     </main>
   );
 }

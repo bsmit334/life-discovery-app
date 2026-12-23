@@ -82,7 +82,7 @@ async function onMyBoard(userId: string, activityIds: string[], postIds: string[
   return { ideas: new Set(rows.map((r) => r.activity_id)), posts: new Set(rows.map((r) => r.post_id)) };
 }
 
-async function postCards(viewerId: string, posts: PostView[]): Promise<ReelItem[]> {
+export async function postCards(viewerId: string, posts: PostView[]): Promise<ReelItem[]> {
   const ids = [...new Set(posts.flatMap((p) => (p.activityId && p.activityTitle ? [p.activityId] : [])))];
   const [acts, mine, skills] = await Promise.all([activitiesByIds(ids), onMyBoard(viewerId, ids, posts.map((p) => p.id)), skillsOfPosts(posts.map((p) => p.id))]);
   return posts.map((post) => {
