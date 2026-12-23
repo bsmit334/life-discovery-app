@@ -8,6 +8,7 @@
 // Group chats are in lib/groupChats.ts and share the messages table. Photos, voice, polls, replies and reactions
 // for both are in lib/chatExtras.ts.
 // Messages are delivered by the open page checking every few seconds; no paid realtime service.
+import { listedAt } from "./cityEvents";
 import { db, newId, now, type Row, type Tx } from "./db";
 import { AppError, missingTable, notSwitchedOn } from "./errors";
 import { toProfile } from "./repo";
@@ -178,10 +179,11 @@ export async function buildShare(tx: Tx, me: string, share: unknown, to?: string
   if (kind === "cityEvent") {
     const [e] = await tx.query("select id, title, venue, time_text, image_url, image_credit, starts_on, ends_on from city_events where id = $1 and status = 'published'", [id]);
     if (!e) throw new AppError(404, "That event isn't available.");
+    const now = listedAt(id, { title: e.title, venue: e.venue });
     const day = (v: unknown) => (v ? new Date(v as string).toISOString().slice(0, 10) : "");
     const days = [...new Set([day(e.starts_on), day(e.ends_on)].filter(Boolean))].map(dayLabel).join(" to ");
     // A photo that needs a credit stays on the event's own page, where there's room for one.
-    return { kind, id, title: e.title, image: e.image_credit ? undefined : e.image_url || undefined, url: `/events/${e.id}`, subtitle: [days, e.time_text, e.venue].filter(Boolean).join(" · "), date: !e.ends_on || day(e.ends_on) === day(e.starts_on) ? day(e.starts_on) || undefined : undefined };
+    return { kind, id, title: now.title, image: e.image_credit ? undefined : e.image_url || undefined, url: `/events/${e.id}`, subtitle: [days, e.time_text, now.venue].filter(Boolean).join(" · "), date: !e.ends_on || day(e.ends_on) === day(e.starts_on) ? day(e.starts_on) || undefined : undefined };
   }
   if (kind === "profile") {
     const [u] = await tx.query(`select u.* from users u where u.username = $1 and u.suspended_at is null and ${notBlockedSql("$2", "u.id")}`, [id, me]);

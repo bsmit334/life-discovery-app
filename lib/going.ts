@@ -17,7 +17,7 @@ import { toProfile } from "./repo";
 import { activitiesByIds, listBoard, saveToBoard, updateBoardItem } from "./services";
 import type { Activity, Profile } from "./types";
 import { notify } from "./notifications";
-import { previewPhotosOn } from "./cityEvents";
+import { listedAt, previewPhotosOn } from "./cityEvents";
 import { mutualSql, nameVisibleSql, notBlockedSql, shownCount } from "./nameRules";
 import { bigNights } from "./bigNights";
 import { endNights, exportUsual } from "./usual";
@@ -267,7 +267,7 @@ export async function goingOut(viewerId: string, nights: string[], city: CityId)
     const evIds = [...new Set(eventRows.map((r) => r.event_id))].filter((id) => cityMatch(id, city));
     const acts = [...(await activitiesByIds(actIds)).values()];
     const previews = await previewPhotosOn();
-    const evs = evIds.length ? await d.query("select id, title, venue, starts_on, ends_on, time_text, image_url, image_credit, category, hosted from city_events where id = any($1::text[])", [evIds]) : [];
+    const evs: Record<string, any>[] = evIds.length ? (await d.query("select id, title, venue, starts_on, ends_on, time_text, image_url, image_credit, category, hosted from city_events where id = any($1::text[])", [evIds])).map((e) => ({ ...e, ...listedAt(e.id, { title: e.title, venue: e.venue }) })) : [];
     const person = (r: Record<string, any>) => toProfile({ id: r.user_id, username: r.username, name: r.u_name, avatar_url: r.avatar_url, account_type: r.account_type, is_demo: r.u_demo, bio: r.bio, website: r.website });
     // People you follow first, then those sharing with everyone.
     const ids = [...new Set([...placeRows, ...eventRows].filter((r) => r.visible).map((r) => r.user_id))];

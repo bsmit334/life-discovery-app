@@ -738,7 +738,7 @@ const BASE_CAREERS: Career[] = [
     steps: [
       { title: "Complete a pre-service firefighter program", detail: "At a college or registered private career college. It prepares you for provincial certification.", link: { label: "Firefighter certification (Ontario)", url: "https://www.ontario.ca/page/firefighter-training-and-certification" } },
       { title: "Earn Office of the Fire Marshal certification", detail: "NFPA 1001 Firefighter I and II and NFPA 1072 Hazmat Awareness and Operations." },
-      { title: "Complete candidate testing", detail: "Many services, including London, use the Ontario Fire Administration Inc. (OFAI) testing.", link: { label: "OFAI London", url: "https://www.ofai.ca/london" } },
+      { title: "Complete candidate testing", detail: "Many services, including London, use the Ontario Fire Administration Inc. (OFAI) testing.", link: { label: "OFAI", url: "https://www.ofai.ca/" } },
       { title: "Build your application", detail: "Volunteer, First Aid and CPR, a Class D or DZ licence and community involvement all help.", link: { label: "London Fire jobs", url: "https://london.ca/government/careers-city-london/types-employment-opportunities/fire-services-employment" } },
     ],
     credentials: [
@@ -746,7 +746,7 @@ const BASE_CAREERS: Career[] = [
       { name: "First Aid and CPR", kind: "ticket", need: "required", what: "", link: FIRST_AID },
     ],
     skills: ["Fitness", "Teamwork", "Mechanical aptitude", "Composure", "Community service"],
-    tryThisWeek: [{ title: "Read OFAI's stage guides", detail: "They show exactly what the tests look like.", link: { label: "OFAI London", url: "https://www.ofai.ca/london" } }, { title: "Volunteer in your community", detail: "Services look for a record of helping." }],
+    tryThisWeek: [{ title: "Read OFAI's stage guides", detail: "They show exactly what the tests look like.", link: { label: "OFAI", url: "https://www.ofai.ca/" } }, { title: "Volunteer in your community", detail: "Services look for a record of helping." }],
     growth: ["Captain", "Fire prevention officer or inspector", "Training officer"],
     study: "Pre-Service Firefighter",
     jobBank: "firefighter", guides: ["gd_cert-first-aid"],
@@ -885,14 +885,14 @@ const BASE_CAREERS: Career[] = [
     likeItIf: ["You love food and pressure", "You like a tight crew", "You might open a place someday"],
     styles: ["hands", "creative", "active"], route: "apprenticeship", timeToStart: "Start now; about 3 years to Red Seal",
     steps: [
-      { title: "Get a food handler certificate", detail: "Every food premises in London and Middlesex must have a certified food handler on site whenever it's open, so having one makes you instantly useful.", link: { label: "Middlesex-London Health Unit", url: "https://healthunit.com/food-handler-certification-program" } },
+      { title: "Get a food handler certificate", detail: "Every food premises in London and Middlesex must have a certified food handler on site whenever it's open, so having one makes you instantly useful.", link: { label: "Middlesex-London Health Unit", url: "https://www.healthunit.com/businesses/food-businesses/food-handler-certification/" } },
       { title: "Get a kitchen job", detail: "Prep or line cook roles are entry points." },
       { title: "Register as an apprentice", detail: "Cook (415A): about 6,000 hours, 5,280 on the job plus 720 in school. Non-compulsory but Red Seal.", link: STO("cook") },
       { title: "Pass the Red Seal exam", detail: "Certificate of Qualification with Red Seal.", link: STO("cook") },
     ],
     credentials: [
       { name: "Certificate of Qualification 415A", kind: "trade", need: "helpful", what: "Red Seal cook.", link: STO("cook") },
-      { name: "Food handler certificate", kind: "ticket", need: "helpful", what: "Course or free self-study, then a test (70% to pass).", link: { label: "Middlesex-London Health Unit", url: "https://healthunit.com/food-handler-certification-program" } },
+      { name: "Food handler certificate", kind: "ticket", need: "helpful", what: "Course or free self-study, then a test (70% to pass).", link: { label: "Middlesex-London Health Unit", url: "https://www.healthunit.com/businesses/food-businesses/food-handler-certification/" } },
       { name: "Smart Serve", kind: "ticket", need: "helpful", what: "Required to serve alcohol in Ontario.", link: { label: "Smart Serve", url: "https://www.smartserve.ca" } },
     ],
     skills: ["Knife skills", "Speed and organisation", "Food safety", "Teamwork", "Creativity"],

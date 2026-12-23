@@ -1,3 +1,4 @@
+import { TWINS } from "@/lib/samePlace";
 import { isMainstreamEatery } from "@/lib/chains";
 import { beforeEach, describe, expect, it } from "vitest";
 import { freshDB } from "./helpers";
@@ -16,7 +17,7 @@ describe("food, travel, gym and guides", () => {
     await signup({ email: "a@test.dev", name: "A", password: "test-pass-1" });
     const all = await allPublished();
     // Chains are seeded but kept out of discovery; independents are all there.
-    expect(all.filter((a) => a.placeKind === "eatery")).toHaveLength(EATERIES.filter((e) => !isMainstreamEatery(e)).length);
+    expect(all.filter((a) => a.placeKind === "eatery")).toHaveLength(EATERIES.filter((e) => !isMainstreamEatery(e) && !TWINS[e.id]).length);
     expect(all.some((a) => /harvey|tim hortons|mcdonald/i.test(a.title))).toBe(false);
     expect(all.filter((a) => a.placeKind === "gym")).toHaveLength(GYMS.length);
     expect(all.filter((a) => a.id.startsWith("gd_"))).toHaveLength(ALL_GUIDES.length);
