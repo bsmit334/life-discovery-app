@@ -10,7 +10,8 @@ import { cityToday } from "@/lib/dates";
 import FlowChart from "./FlowChart";
 import RecordsCard from "./RecordsCard";
 import PieceSheet from "./PieceSheet";
-import { calendarHref } from "./PlanIt";
+import AddToCalendar from "../calendar/AddToCalendar";
+import { bookingEntry } from "@/lib/calendarKinds";
 import { TileMedia, countdown, daysUntil, fmtDate, photoOf, type Item } from "./media";
 import type { PieceApi } from "./usePieces";
 import { smallPhoto } from "@/lib/photoSize";
@@ -101,7 +102,7 @@ export default function Pieces({ api, section, label, items, sectionItems, photo
                 <button className="pc-edit" onClick={() => edit(p)} aria-label={`Edit ${title}`}><Icon name="dots" size={16} /></button></div>
             );
             switch (p.kind) {
-              case "booking": return <BookingCard key={p.id} b={p.data} who={who(p)} onEdit={() => edit(p)} />;
+              case "booking": return <BookingCard key={p.id} id={p.id} b={p.data} who={who(p)} onEdit={() => edit(p)} />;
               case "link": {
                 const k = linkInfo(p.data.url), yt = youtubeId(p.data.url);
                 if (yt) return <div key={p.id} className="pc pc-video">{head(p.data.title)}<VideoCard id={yt} title={p.data.title} />{p.data.note && <p>{p.data.note}</p>}<a className="chip" href={p.data.url} target="_blank" rel="noopener noreferrer nofollow">Open in YouTube</a></div>;
@@ -181,10 +182,11 @@ function VideoCard({ id, title }: { id: string; title: string }) {
   );
 }
 
-function BookingCard({ b, who, onEdit }: { b: Booking; who: React.ReactNode; onEdit: () => void }) {
+function BookingCard({ id, b, who, onEdit }: { id: string; b: Booking; who: React.ReactNode; onEdit: () => void }) {
   const [show, setShow] = useState(false);
   const [copied, setCopied] = useState(false);
   const soon = b.start && daysUntil(b.start) >= 0 ? countdown(b.start) : null;
+  const entry = bookingEntry(id, b);
   const map = b.place ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(b.place)}` : null;
   return (
     <div className={`pc pc-booking bk-${b.type}`}>
@@ -202,7 +204,7 @@ function BookingCard({ b, who, onEdit }: { b: Booking; who: React.ReactNode; onE
         {b.note && <p>{b.note}</p>}
         <div className="row" style={{ gap: 6 }}>
           {b.link && <a className="chip" href={b.link} target="_blank" rel="noopener noreferrer nofollow">Open booking</a>}
-          {b.start && <a className="chip" href={calendarHref(b.title, b.start)} download="booking.ics">Add to calendar</a>}
+          {entry && <AddToCalendar className="chip" entry={entry} />}
           {who}
         </div>
       </div>

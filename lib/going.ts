@@ -149,7 +149,9 @@ export async function updateGoing(userId: string, planId: string, input: { visib
 }
 
 export async function cancelGoing(userId: string, planId: string) {
-  await guard(async () => (await db()).query("delete from night_plans where id = $1 and user_id = $2", [planId, userId]));
+  const [r] = await guard(async () => (await db()).query("delete from night_plans where id = $1 and user_id = $2 returning activity_id, night", [planId, userId]));
+  // The Life Board got this day from the plan, so it goes too, unless they've picked another day since.
+  if (r) await (await db()).query("update board_items set plan_date = null, updated_at = $4 where user_id = $1 and activity_id = $2 and plan_date = $3", [userId, r.activity_id, dateStr(r.night), now()]);
 }
 
 export const NOBODY: GoingSummary = { nights: [], total: 0, people: [], mine: [], available: false };

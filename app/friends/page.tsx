@@ -52,6 +52,7 @@ export default async function Page() {
             ))}
           </div>
         )}
+        {plans.available && <Link href="/calendar" className="linkish small">See your plans in your own calendar</Link>}
         {past.length > 0 && (
           <details>
             <summary className="muted small" style={{ cursor: "pointer" }}>Recent plans ({past.length})</summary>

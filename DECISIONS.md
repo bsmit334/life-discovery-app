@@ -865,3 +865,13 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - **Opening hours for a holiday** come from a named source in `lib/data/holiday-hours.json`, matched by hand, and the page says to call.
 - **What you type about someone stays with you.** Tastes are in the page address, not saved, and never go into the plan: the birthday person can open the plan too.
 - **A plan is an ordinary plan** with stops and votes (`planOccasion` uses `createPlan` and `addNight`), so invites, reminders and texting a link all work.
+
+## 96. Connect your calendar (Dec 23, 2026, Brenden's request)
+
+- **Connect once, and your calendar follows.** `/calendar` gives each person one private address that Apple, Google and Outlook keep reading (`supabase/050`). It needs no developer account, app review or sign-in with those companies, so it worked the day it was built.
+- **What it can't do.** The calendar app decides how often it looks, and Google can take a day. Google's phone apps can't add one, only a computer can, and the page says so. Instant changes, and seeing when someone is free, need Google's and Microsoft's own sign-in and review.
+- **The link works for whoever has it, and calendars get shared,** so entries hold what, when and a public place. Never a home address, a booking code, a note somebody wrote, or who's coming. A date shows the place, not that it's a date.
+- **The feed sits at `/calendar/feed/`, not under `/api`,** because Google obeys robots.txt. Business schedules under `/api/page-sections/` are now let through for the same reason.
+- **Every "Add to calendar" button is one component** (`components/calendar/AddToCalendar.tsx`) with Apple, Google and Outlook. A connected person is told when it would show twice.
+- **A time only counts when it can't be read two ways** (`timesIn`). "7:30" alone stays an all-day entry with the time in its notes. Booked travel and trips are all-day, because they may be in another time zone.
+- **Taking back "I'm going" also clears the day it put on your Life Board,** or your calendar would still show it.

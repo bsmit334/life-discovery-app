@@ -8,6 +8,7 @@ import { smallPhoto } from "@/lib/photoSize";
 import { costOf, findStop, freshIdeas, LIMITS, MAYBE, mapSearch, money, newTripId, sayTime, stopFromIdea, STOP_ICONS, STOP_WORDS, type Trip, type TripDay, type TripIdea, type TripList, type TripOp, type TripStop } from "@/lib/tripPlan";
 import Avatar from "../Avatar";
 import FriendPicker from "../FriendPicker";
+import AddToCalendar from "../calendar/AddToCalendar";
 import Icon from "../Icon";
 import InviteLink from "../InviteLink";
 import RangePick from "../RangePick";
@@ -57,6 +58,7 @@ export default function TripPlanner({ initial, ideas, me, photo }: { initial: Tr
         <div className="row">
           <button className="btn sm" onClick={() => setOpen({ is: "trip" })}><Icon name="calendar" size={16} /> {trip.startDate ? "Dates and details" : "Set dates and details"}</button>
           <button className="btn sm" onClick={() => setOpen({ is: "people" })}><Icon name="adduser" size={16} /> {trip.people.length > 1 ? `${trip.people.length} planning` : "Plan it with friends"}</button>
+          {trip.startDate && <AddToCalendar className="btn sm" entry={{ uid: `trip-${trip.id}`, title: trip.title, date: trip.startDate, lastDate: ends && ends !== trip.startDate ? ends : undefined, place: trip.place || undefined, path: `/trip/${trip.id}` }} />}
         </div>
       </header>
 

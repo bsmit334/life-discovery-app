@@ -6,12 +6,14 @@ import { useRouter } from "next/navigation";
 import { call } from "@/lib/client";
 import { donePhones, phonesFor } from "@/lib/inviteTo";
 import Avatar from "./Avatar";
+import AddToCalendar from "./calendar/AddToCalendar";
 import Icon from "./Icon";
 import Img from "./Img";
 import HomePanel from "./HomePanel";
 import InvitePanel from "./invite/InvitePanel";
 import InviteSheet from "./invite/InviteSheet";
 import NightStops from "./night/NightStops";
+import { nightParts, timesIn } from "@/lib/calendarKinds";
 import type { GroupPlan, RsvpStatus } from "@/lib/friends";
 import type { Media } from "@/lib/types";
 import type { PlanGuest } from "@/lib/planGuests";
@@ -96,9 +98,17 @@ export default function PlanView({ initial, me, code, activity, invite, home = n
             </div>
           </div>
         )}
-        {p.myStatus && p.planDate && (boarded
+        {p.myStatus && p.planDate && <div className="row">
+        {p.myStatus !== "out" && (
+          <AddToCalendar className="btn sm" follows={p.myStatus !== "invited"} how="Say you're in" entry={{
+            uid: `plan-${p.id}`, title: p.title, date: p.planDate, path: `/plan/${p.id}`,
+            place: p.pageItem?.venue || (activity ? [activity.title, activity.address].filter(Boolean).join(", ") : undefined), ...timesIn(p.timeText), ...(night ? nightParts(p.night) : {}),
+          }} />
+        )}
+        {(boarded
           ? <Link href={`/board?s=${encodeURIComponent(watching ? "watch parties" : "nightlife")}`} className="btn sm"><Icon name="check" size={16} /> On your Life Board</Link>
           : <button className="btn sm" onClick={toBoard}><Icon name="board" size={16} /> Put it on my Life Board</button>)}
+        </div>}
         {err && <p className="error">{err}</p>}
       </div>
 

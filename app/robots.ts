@@ -2,8 +2,9 @@ import type { MetadataRoute } from "next";
 import { siteUrl } from "@/lib/siteUrl";
 
 export default function robots(): MetadataRoute.Robots {
+  // Calendars people subscribe to stay open (/calendar/feed/ and business schedules): Google Calendar obeys this file.
   return {
-    rules: { userAgent: "*", allow: "/", disallow: ["/api/", "/go", "/l/", "/admin", "/settings", "/studio", "/board", "/new", "/notifications", "/friends", "/people", "/saved", "/plan/", "/shared/", "/stories/"] },
+    rules: { userAgent: "*", allow: ["/", "/api/page-sections/"], disallow: ["/api/", "/go", "/l/", "/admin", "/settings", "/studio", "/board", "/new", "/notifications", "/friends", "/people", "/saved", "/calendar$", "/plan/", "/shared/", "/stories/"] },
     sitemap: `${siteUrl()}/sitemap.xml`,
   };
 }

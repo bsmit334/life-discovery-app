@@ -10,10 +10,13 @@ import { call } from "@/lib/client";
 import type { CityEventView, EventNote, NoteKind } from "@/lib/cityEvents";
 import { CATEGORY_LABELS } from "@/lib/types";
 import type { EventPhoto } from "@/lib/eventPhoto";
-import { dateLabel, factualDescription, icsFor, KIND_LABEL, longDateLabel, SOURCE_LABEL } from "./format";
+import { dateLabel, factualDescription, KIND_LABEL, longDateLabel, SOURCE_LABEL } from "./format";
 import { DISCLOSURE, outHref, outRel } from "@/lib/affiliate";
 import type { Profile } from "@/lib/types";
+import { eventEntry } from "@/lib/calendarKinds";
+import { cityToday } from "@/lib/dates";
 import Avatar from "../Avatar";
+import AddToCalendar from "../calendar/AddToCalendar";
 
 type Going = { people: Profile[]; myVisibility: "friends" | "public" | "private" | null };
 
@@ -80,14 +83,6 @@ export default function EventDetail({ initial, photo, related, sameVenue, notes:
     setE({ ...e, imageUrl: undefined, imageCredit: undefined });
     router.refresh();
   }
-  function addToCalendar() {
-    const blob = new Blob([icsFor(e, cityFull)], { type: "text/calendar" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `${e.title.replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").slice(0, 60) || "event"}.ics`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  }
   const about = e.summary?.trim() || factualDescription(e, cityFull);
   const mapUrl = eventMapUrl(e, cityFull);
 
@@ -143,7 +138,7 @@ export default function EventDetail({ initial, photo, related, sameVenue, notes:
 
       <div className="row">
         {mapUrl && <a className="btn sm" href={outHref(mapUrl, { src: "event" })} target="_blank" rel={outRel(mapUrl)}>Directions</a>}
-        <button className="btn sm" onClick={addToCalendar}>Add to calendar</button>
+        <AddToCalendar className="btn sm" entry={eventEntry(e, cityToday())} follows={!!e.myRsvp} how="Tap I'm going" />
         {e.activityId && <Link prefetch={false} className="btn sm" href={`/activity/${e.activityId}`}>About the place</Link>}
       </div>
       {extra}

@@ -1443,4 +1443,13 @@ create table if not exists date_asks (
 );
 create index if not exists date_asks_by_user_idx on date_asks(by_user) where by_user is not null;
 alter table date_asks enable row level security;
+-- calendar connection (supabase/050)
+create table if not exists calendar_feeds (
+  user_id text primary key references users(id) on delete cascade,
+  token text not null unique,
+  include jsonb not null default '{}',
+  readers jsonb not null default '{}',
+  created_at timestamptz not null default now()
+);
+alter table calendar_feeds enable row level security;
 `;
