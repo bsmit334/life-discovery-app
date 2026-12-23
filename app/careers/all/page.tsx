@@ -8,7 +8,8 @@ import { pageViewer } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
-export default async function Page() {
+export default async function Page({ searchParams }: { searchParams: Promise<{ q?: string | string[] }> }) {
+  const { q } = await searchParams;
   // Anyone can browse; saving or planning asks a signed-out visitor to sign up.
   const { user: u } = await pageViewer();
   const city = await currentCity();
@@ -22,7 +23,7 @@ export default async function Page() {
           <h1>All {OCCUPATIONS.length} occupations, A to Z</h1>
           <p>The full official list Canada uses to sort every job (the National Occupational Classification). Search any job, see how much training it takes, and jump straight to openings and people doing it in {city.name}.</p>
         </section>
-        <CatalogBrowser occupations={OCCUPATIONS} categories={NOC_CATEGORIES} teer={TEER} city={{ id: city.id, name: city.name }} />
+        <CatalogBrowser occupations={OCCUPATIONS} categories={NOC_CATEGORIES} teer={TEER} city={{ id: city.id, name: city.name }} initialQ={typeof q === "string" ? q.slice(0, 100) : ""} />
         <p className="muted small" style={{ marginTop: 18 }}>
           Source: Statistics Canada, NOC 2021 Version 1.0 (Open Government Licence - Canada). "Also called" titles come from the US O*NET list via
           {" "}<a className="link" href="https://github.com/thedaisTMU/NOC_ONet_Crosswalk" target="_blank" rel="noopener noreferrer">The Dais at TMU's NOC to O*NET crosswalk</a>.

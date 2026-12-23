@@ -13,8 +13,8 @@ export interface FoundPerson { id: string; username: string; name: string; avata
 export interface PeopleSuggestions { followsYou: FoundPerson[]; mayKnow: FoundPerson[] }
 
 const FOLLOWS = (a: string, b: string) => `exists (select 1 from follows fx where fx.follower_id = ${a} and fx.followee_id = ${b})`;
-/** People who turned search off are still found by those they follow. (to_jsonb: also works before supabase/028.) */
-const FINDABLE = `(coalesce(to_jsonb(u)->'profile_style'->>'unlisted', '') <> 'true' or u.id = $1 or ${FOLLOWS("u.id", "$1")})`;
+/** People who turned search off are still found by those they follow. Expects users as `u` and the viewer as $1. (to_jsonb: also works before supabase/028.) */
+export const FINDABLE = `(coalesce(to_jsonb(u)->'profile_style'->>'unlisted', '') <> 'true' or u.id = $1 or ${FOLLOWS("u.id", "$1")})`;
 const OPEN = `u.username is not null and u.role = 'user' and to_jsonb(u)->>'suspended_at' is null and ${notBlockedSql("$1", "u.id")}`;
 /** How many of my friends are also their friends. */
 const MUTUALS = `(select count(*)::int from follows m1 join follows m2 on m2.follower_id = m1.followee_id and m2.followee_id = u.id

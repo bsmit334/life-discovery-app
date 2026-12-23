@@ -513,6 +513,14 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 - **The quick way stays the default.** "Choose the stops myself" opens the list; until then it's still a night, a mood and who's coming.
 - **Names and notes can change after the night is locked in** ("booked for 8 under Sam"). Times and order can't until it's opened up again.
 
+## 55. One search for the whole app (Dec 22, 2026, Brenden's request)
+
+- Every main search box (top bar, Explore, and the menu under the Lively name on phones) searches everything: Lively's own pages and settings, people, places and ideas, events, skills, careers, side hustles and programs, posts, boards, guides and recipes, plus your own saves, boards, plans and chats. Matches show while you type.
+- `lib/searchAll.ts` does the searching, `lib/appPages.ts` lists the app's own pages with the words people use for them. **A new page or setting belongs in that list**; a test checks that every link opens.
+- A search never shows more than the page it links to. Private boards, plans and chats are only found by the people in them. Posts, boards and guides by someone you've blocked, someone who left search, or a new account a curator hasn't looked at stay out. Chat messages are not searched. What people type is never stored.
+- Boxes that search one section (Food, What's on, Skills, exercises, Find friends) still do only that, and offer matches from the rest of Lively when they come up short.
+- An exact name beats a name that starts with the words, which beats words in a description. There's no spelling correction yet.
+
 ## 46. Type your own, anywhere (Dec 23, 2026, Brenden's request)
 
 - **Every "where" takes any answer.** `components/PlaceField.tsx` suggests our places while someone types, keeps whatever they write, and always has an address and a unit box. It's on Life Board saves, events and watch parties. Pick-only lists got an own answer: kind of place, type of activity, school, sports bar or cinema, and first interests.

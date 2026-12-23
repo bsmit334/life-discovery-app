@@ -1,0 +1,25 @@
+/* Searching the whole app: the list under the search box and the results page. */
+.search-field { position: relative; display: block; }
+.search-pop { position: absolute; top: calc(100% + 8px); left: 0; right: 0; z-index: 70; background: #fff; border-radius: 20px; box-shadow: 0 8px 32px rgba(0,0,0,.2); padding: 8px; max-height: min(620px, calc(100dvh - var(--top-h) - 24px)); overflow-y: auto; overscroll-behavior: contain; }
+.explore-search .search-pop { max-height: min(560px, 62dvh); }
+/* In the menu under the Lively name the matches push the links down instead of covering them. */
+.logo-pop .search { margin-bottom: 6px; }
+.logo-pop .search-pop { position: static; box-shadow: none; border-radius: 0; padding: 6px 0; max-height: none; border-bottom: 1px solid var(--line); }
+.search-none { margin: 0; padding: 14px 12px; }
+.search-all { display: block; width: 100%; border: 0; background: none; padding: 12px; min-height: 44px; border-radius: 12px; text-align: left; font: inherit; font-size: 14px; font-weight: 600; color: var(--accent); cursor: pointer; overflow-wrap: anywhere; }
+.search-all:hover { background: var(--soft); }
+
+.hit { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 12px; align-items: center; padding: 7px 8px; min-height: 58px; border-radius: 12px; color: var(--ink); }
+.hit:hover, .hit.on { background: var(--soft); }
+.hit-pic { position: relative; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 10px; background: #eef5d6; color: var(--accent); overflow: hidden; }
+.hit-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.hit-text { display: grid; min-width: 0; line-height: 1.35; }
+.hit-text b { font-weight: 600; font-size: 14px; }
+
+.hit-list.wide { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 2px 12px; }
+.hit-group, .top-hit { margin: 0 0 18px; }
+.hit-group .section-title, .top-hit .section-title, .more-lively .section-title { margin: 6px 4px; }
+.hit-group .btn { margin: 8px 4px 0; }
+.top-hit .hit { max-width: 520px; border: 1px solid var(--line); padding: 12px; }
+.more-lively { text-align: left; margin: 12px 0; }
+.more-lively > .linkish { display: inline-block; padding: 10px 8px; }
