@@ -6,7 +6,6 @@ import { notFound, redirect } from "next/navigation";
 import { after } from "next/server";
 import { headers } from "next/headers";
 import type { Metadata } from "next";
-import ShareButton from "@/components/ShareButton";
 import RefCapture from "@/components/RefCapture";
 import { recordRefView } from "@/lib/growth";
 import { ensureWikiPhoto, ensureSitePhoto } from "@/lib/sitephoto";
@@ -303,7 +302,7 @@ export default async function Page({ params, searchParams }: Props) {
             <div style={{ flex: 1 }} />
             {going && <GoingButton activityId={a.id} initial={going} nights={nightOptions()} signedIn={!!u} />}
             {(a.category === "travel" || g?.kind === "team" || g?.kind === "recipe" || a.placeKind) && <PlanButton activityId={a.id} planDate={item?.planDate} label={g?.kind === "recipe" ? "Pick a night to cook it" : "Put a date on my board"} />}
-            {u && a.status === "published" && <Together activityId={a.id} night={stopKindsOf(a).length > 0} extra={<ShareButton kind="activity" id={a.id} title={a.title} text={`${a.title}. Want to try it with me?`} label="Share link" />} />}
+            {u && a.status === "published" && <Together activityId={a.id} night={stopKindsOf(a).length > 0} />}
             {g?.kind === "recipe" && <Link className="btn" href={`/food/recipes/new?from=${a.id}`}>Make my own version</Link>}
             {u && a.submittedBy === u.id && !a.businessId && (
               <p className="small own-line"><span className="muted">You added this.</span> <Link prefetch={false} href={`/add?edit=${a.id}`} className="linkish">Edit</Link> <RemoveAddition id={a.id} title={a.title} next="/add" /></p>

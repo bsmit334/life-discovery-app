@@ -3,9 +3,10 @@ const push = vi.hoisted(() => vi.fn(async (..._a: unknown[]) => 1));
 vi.mock("@/lib/push", async (orig) => ({ ...(await orig<typeof import("@/lib/push")>()), sendPush: push }));
 import { freshDB } from "./helpers";
 import { setBlock } from "@/lib/blocks";
+import { createShareLink } from "@/lib/growth";
 import { createPlan, getPlan } from "@/lib/friends";
 import { addToGroup, answerGroup, createGroup, getGroup, openPlanChat } from "@/lib/groupChats";
-import { getThread, saveMessageSettings } from "@/lib/messages";
+import { getThread, saveMessageSettings, sendMessage } from "@/lib/messages";
 import { listNotifications } from "@/lib/notifications";
 import { planHome, saveHome } from "@/lib/planHome";
 import { invitePeople, peopleToInvite } from "@/lib/planInvites";
@@ -108,5 +109,29 @@ describe("inviting people to a plan", () => {
     await openPlanChat(a.id, plan.id);
     expect(await peopleToInvite(a.id)).toMatchObject({ crews: [], groups: [{ name: "Drinks", count: 3 }, { id: chatId }] });
     expect((await peopleToInvite(a.id, plan.id)).groups.map((g) => g.id)).toEqual([chatId]);
+  });
+});
+
+describe("sharing inside Lively", () => {
+  beforeEach(async () => { await freshDB(); });
+
+  it("events, profiles, guides and Life Boards arrive as cards, and only what's open to share", async () => {
+    const { a, b, d } = await setup();
+    const { curatedEvents, saysFree } = await import("@/lib/cityEvents");
+    const ev = curatedEvents()[0];
+    await sendMessage(a.id, b.username, { share: { kind: "cityEvent", id: ev.id } });
+    await sendMessage(a.id, b.username, { share: { kind: "profile", id: d.username } });
+    const link = await createShareLink(a.id, "board");
+    await sendMessage(a.id, b.username, { share: { kind: "board", id: link.token } });
+    expect((await getThread(b.id, a.username)).messages.map((m) => m.share?.url)).toEqual([`/events/${ev.id}`, `/u/${d.username}`, `/s/${link.token}`]);
+
+    await expect(sendMessage(b.id, a.username, { share: { kind: "board", id: link.token } })).rejects.toThrow(/link/); // not Bo's to send
+    await setBlock(d.id, a.username, true);
+    await expect(sendMessage(a.id, b.username, { share: { kind: "profile", id: d.username } })).rejects.toThrow(/isn't available/);
+    await expect(sendMessage(a.id, b.username, { share: { kind: "guide", id: "nope" } })).rejects.toThrow(/isn't available/);
+    await expect(sendMessage(a.id, b.username, { share: { kind: "cityEvent", id: "nope" } })).rejects.toThrow(/isn't available/);
+
+    const free = curatedEvents().filter((e) => saysFree(e.summary)).map((e) => e.id).sort();
+    expect(free).toEqual(["cev_4dad5ef571", "cev_a62961c4a1", "tor_cev_lunar-new-year-2027", "tor_cev_nye-2026", "tor_cev_sugar-shack-2027", "tor_cev_tcaf-2027"].sort());
   });
 });

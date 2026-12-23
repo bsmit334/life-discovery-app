@@ -7,7 +7,7 @@ import { call } from "@/lib/client";
 type BoardSummary = { id: string; title: string; members: number; items: number };
 
 /** More to do with friends on an activity: build a night around it, or add it to a shared board. Inviting is in ActionBar. */
-export default function Together({ activityId, night, extra }: { activityId: string; /** Whether it could be a stop on a night out. */ night?: boolean; extra?: React.ReactNode }) {
+export default function Together({ activityId, night }: { activityId: string; /** Whether it could be a stop on a night out. */ night?: boolean }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [boards, setBoards] = useState<BoardSummary[] | null>(null);
@@ -37,7 +37,6 @@ export default function Together({ activityId, night, extra }: { activityId: str
       <div className="together">
         {night && <Link className="btn" href={`/plan/new?activity=${encodeURIComponent(activityId)}`}>Make a night of it</Link>}
         <button className="btn" onClick={() => setOpen(true)}>Add to a shared board</button>
-        {extra}
       </div>
       {done && <p className="small" style={{ color: "var(--good)", margin: 0 }}>{done}</p>}
       {open && (

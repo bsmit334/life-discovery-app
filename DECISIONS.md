@@ -529,3 +529,11 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 - **Blocks hold.** Two people who blocked each other never end up on the same plan through an invite, and nobody is told why.
 - **A home address still waits** for the host's yes when someone came in through a chat and isn't the host's friend.
 - **There's always a link.** "Text a link instead" works with no friends on Lively at all, and people answer with just a first name.
+
+## 48. Share inside Lively first (Dec 23, 2026, Brenden's request)
+
+- **Share opens "Send to"**: friends and group chats, and it arrives as a message with a card. "Copy link" and "Text or other apps" are underneath. Events, places, reels, profiles, creators' guides and your Life Board all work this way. Visitors who aren't signed in still get the phone's own share sheet.
+- **A card never opens more than its page does.** Your Life Board goes by its public link, so turning the link off closes the card too. An event photo that needs a credit stays on the event's page.
+- **Left as they were:** the poster invite and "Join me on Lively", which are for people who aren't here yet, and saving a picture (recap, first-time card, post kit).
+- **Events have two ways to go,** on your own or with friends or a group. The link for clubs and teams is now "Text a link instead" in the same list.
+- **Price says Free** when our own written description says so (`saysFree`). Imported events only say it when the source gives a price.

@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { call } from "@/lib/client";
-import { shareLink, shareMessage } from "@/lib/share";
+import SendTo from "./messages/SendTo";
 
 /**
  * The public link to your Life Board or a plan. Off until you tap Share. Anyone with the link can
@@ -11,7 +11,8 @@ export default function ShareLinkPanel({ kind, id, token: initial, title }: { ki
   const [token, setToken] = useState(initial);
   const [origin, setOrigin] = useState("");
   const [busy, setBusy] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [sending, setSending] = useState("");
+  const [note, setNote] = useState("");
   const [err, setErr] = useState("");
   useEffect(() => setOrigin(window.location.origin), []);
   const url = token ? `${origin}/s/${token}` : "";
@@ -26,10 +27,7 @@ export default function ShareLinkPanel({ kind, id, token: initial, title }: { ki
         setToken(r.token);
         link = `${window.location.origin}${r.url}`;
       }
-      const text = kind === "board" ? "Here's what I want to try. Make your own on Lively:" : `${title}: are you in?`;
-      const r = await shareLink(link, title, text);
-      if (r === "copied") { setCopied(true); setTimeout(() => setCopied(false), 2200); }
-      if (r === "failed") setErr(shareMessage(r, link));
+      setSending(link);
     } catch (e) {
       setErr((e as Error).message);
     }
@@ -52,9 +50,11 @@ export default function ShareLinkPanel({ kind, id, token: initial, title }: { ki
         </span>
       </div>
       <div className="row" style={{ gap: 6 }}>
-        <button type="button" className="btn primary sm" onClick={share} disabled={busy}>{copied ? "Link copied" : token ? "Share link" : "Share"}</button>
+        <button type="button" className="btn primary sm" onClick={share} disabled={busy}>Share</button>
         {token && <button type="button" className="btn sm" onClick={turnOff}>Turn off link</button>}
       </div>
+      {sending && <SendTo share={{ kind, id: kind === "plan" ? id! : token! }} link={sending} text={kind === "board" ? "Here's what I want to try. Make your own on Lively:" : `${title}: are you in?`} onClose={() => setSending("")} onDone={(m) => { setNote(m); setTimeout(() => setNote(""), 2400); }} />}
+      {note && <p className="muted small" role="status" style={{ margin: 0 }}>{note}</p>}
       {err && <p className="error small" style={{ margin: 0 }}>{err}</p>}
     </div>
   );
