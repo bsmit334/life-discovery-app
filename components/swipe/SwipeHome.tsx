@@ -6,7 +6,7 @@ import { todayStack } from "@/lib/swipe";
 import HomeStack from "./HomeStack";
 
 /**
- * The big first card on Home: today's stack, swipeable right there. A tap opens it full screen. Once today's
+ * The swipe section partway down Home: today's stack, swipeable right there. A tap opens it full screen. Once today's
  * cards are done it steps aside for `after`. Pass `feed` if the page already has it, so it isn't worked out twice.
  */
 export default async function SwipeHome({ userId, city, feed, after = null }: { userId: string; city: CityId; feed?: Recommendation[]; after?: ReactNode }) {

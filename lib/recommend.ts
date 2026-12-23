@@ -7,6 +7,7 @@
 //   surprise  - an area you haven't explored yet
 // How often surprises appear adapts to the person: if they engage with them, a few more;
 // if they skip them, a few fewer (always between 1 in 6 and 1 in 3).
+import { matchPhrase, phrasesIn, type Phrase } from "./phrases";
 import type { Activity, BoardItem, Category, Feedback, Preferences } from "./types";
 import { inSeason } from "./season";
 import { specificTags } from "./tags";
@@ -94,12 +95,6 @@ export function defaultPreferences(userId: string): Preferences {
   };
 }
 
-// Common words that say nothing about interests ("Matches \"the\"" was showing up).
-const STOPWORDS = new Set("the and for you your are was were with from that this have has had not but all any can our out who what when where which how why its into onto than then them they their there these those just like more most some very really much many also get got about after before over under again only own same too will would could should been being doing does did its i'm im day days week weeks time times work working job jobs stuff thing things lot lots try want need make made going go new one two three".split(" "));
-function words(s: string): string[] {
-  return s.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !STOPWORDS.has(w));
-}
-
 /** Small deterministic jitter so feeds vary day to day without being random in tests. */
 function jitter(seed: string): number {
   let h = 2166136261;
@@ -110,11 +105,11 @@ function jitter(seed: string): number {
 /** How far down an out-of-season idea goes: still there to save, but not in January's first picks. */
 const OUT_OF_SEASON = 2.5;
 
-let lastTold: { text: string; topics: Set<Topic> } | undefined;
+let lastTold: { text: string; topics: Set<Topic>; phrases: Phrase[] } | undefined;
 /** The same few sentences are checked against thousands of listings in a row. */
-function toldTopicsOf(text: string) {
-  if (lastTold?.text !== text) lastTold = { text, topics: toldTopics({ curiousAbout: text }) };
-  return lastTold.topics;
+function toldOf(text: string) {
+  if (lastTold?.text !== text) lastTold = { text, topics: toldTopics({ curiousAbout: text }), phrases: phrasesIn(text) };
+  return lastTold;
 }
 
 export function scoreActivity(a: Activity, prefs: Preferences, nowMs = Date.now(), common?: (tag: string) => number): { score: number; reasons: string[]; affinity: number; topic?: Topic } {
@@ -122,13 +117,12 @@ export function scoreActivity(a: Activity, prefs: Preferences, nowMs = Date.now(
   const reasons = [...taste.reasons];
   let affinity = taste.score;
 
-  const told = prefs.curiousAbout + " " + prefs.typicalDay;
-  const curious = new Set(words(told));
-  const hits = curious.size ? [...a.tags.flatMap((t) => t.split("-")), ...words(a.title)].filter((w) => curious.has(w)) : [];
-  const said = curious.size ? topicsOf(a).find((t) => toldTopicsOf(told).has(t)) : undefined;
-  if (hits.length || said) {
+  const told = toldOf(`${prefs.curiousAbout}. ${prefs.typicalDay}`);
+  const hit = matchPhrase(told.phrases, `${a.title} ${a.tags.join(" ")}`);
+  const said = told.topics.size ? topicsOf(a).find((t) => told.topics.has(t)) : undefined;
+  if (hit || said) {
     affinity += 1.2;
-    reasons.push(hits.length ? `Matches "${hits[0]}" from what you told us` : `Fits what you told us: ${topicLabel(said!).toLowerCase()}`);
+    reasons.push(hit ? `Matches "${hit}" from what you told us` : `Fits what you told us: ${topicLabel(said!).toLowerCase()}`);
   }
 
   let fit = 0;

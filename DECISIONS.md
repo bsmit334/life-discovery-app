@@ -601,9 +601,9 @@ friend requests and first messages from new people never reached a phone.
 - **Events have two ways to go,** on your own or with friends or a group. The link for clubs and teams is now "Text a link instead" in the same list.
 - **Price says Free** when our own written description says so (`saysFree`). Imported events only say it when the source gives a price.
 
-## Home is one feed that opens with a video or photo (Dec 23, 2026, Brenden's request)
+## 79. Home is one feed: stories, a video or photo, then a mix (Dec 23, 2026, Brenden's request)
 
-- **A video or photo first, then things to do, taking turns.** People looked at the old Home for two seconds. Now the first thing is full width and moving; stories, this weekend, plans and ideas follow, with a video or photo between each. The swipe card gets the top spot when there is one (`HomeFeed swipe`).
+- **A video or photo first, then things to do, taking turns.** People looked at the old Home for two seconds. Stories and the round section buttons stay at the top, where people know them. Then a full-width video or photo, This weekend, the swipe card, and plans and ideas with a video or photo between each.
 - **Members' posts come first and replace everything else.** Home holds 8 videos and photos. Each member's post takes a place an official video had, so those thin out and disappear by themselves (`lib/homeMix.ts`). Same rules as Reels for who may appear; demo posts never do.
 - **Until then: official videos only** (`lib/officialVideos.ts`): the artist's, studio's, league's or team's own upload, in YouTube's own player, each leading to a dated event, movie or game, and gone once that's over. No re-uploads, no stock people pretending to be members. To retire them, empty the list.
 - **YouTube's player rules:** nothing over the player (so the install tip no longer floats on Home), one playing at a time, only while it's on screen, and it's told which site it's on.
@@ -615,7 +615,7 @@ friend requests and first messages from new people never reached a phone.
 - **Ten cards a day, then it ends** with one thing to do this week. No streaks and no endless pile.
 - **A skip counts a little** when we pick what to show, much less than a save. Taking it back undoes that too.
 - **A right swipe saves to the Life Board at once.** "Choose boards" is on the message, in the card's details and in the list at the end, so swiping stays quick.
-- **It's the first big card on Home** and opens full screen. Reels keeps its up and down scroll.
+- **On Home it's one section, a little way down,** after the first video and This weekend. Brenden likes Home as it is and wants swiping as one part of it, like the sections in Facebook's feed. A drag up or down that starts on the card scrolls the page. A tap opens it full screen. Reels keeps its up and down scroll.
 - **With friends, only matches show.** Nobody sees what someone else skipped, and the page never says who hasn't said yes. Friends can join from a link with just a first name.
 - **A match becomes a plan** with the people who said yes. The first person to pick a night makes it; everyone else gets the link.
 - **Certificates, careers, promotions and paid spots are never cards,** and neither is anything without a real photo or out of season.
@@ -627,6 +627,7 @@ friend requests and first messages from new people never reached a phone.
 - **What counts, most to least:** did it (more if they enjoyed it, less if they didn't), planned it or going, saved or swiped right, liked a post, opened it. Skips count a little against, "Not for me" more. Taking something back takes back what it taught.
 - **Old tastes halve every 120 days.** Interests someone picked never fade.
 - **Also in the score:** budget, energy, solo or social, season, and a small lift for what a friend openly shares.
+- **Words people type are read as phrases** (`lib/phrases.ts`): "live music" is about music, so a bait shop called Live Bait no longer matches it.
 - **Variety stays:** about 1 in 4 is from an area they haven't explored, and one topic can't fill the screen.
 - **Friends' plans:** same rules as the Friends tab. Private boards and plans, and anyone blocked, never count. The reason says "a friend", never who.
 - **Not used:** gender, age, the food diary, private notes, location (we don't store it). Paid posts are added afterwards, labelled, and can't change the order.
