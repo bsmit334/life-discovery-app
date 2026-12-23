@@ -2,7 +2,7 @@ import { cookies } from "next/headers";
 import Nav from "@/components/Nav";
 import Reels from "@/components/Reels";
 import { currentCityId } from "@/lib/city";
-import { refreshedAt } from "@/lib/freshness";
+import { refreshed as lastRefresh } from "@/lib/freshness";
 import { filtersToString, parseFilters, REELS_COOKIE } from "@/lib/reelFilters";
 import { reelsPage } from "@/lib/reels";
 import { requirePageUser } from "@/lib/session";
@@ -15,8 +15,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
   const tab = q.tab === "friends" ? "friends" : "reels";
   const u = await requirePageUser({ next: tab === "friends" ? "/reels?tab=friends" : q.skill ? `/reels?skill=${encodeURIComponent(q.skill)}` : "/reels" });
   const filters = parseFilters((await cookies()).get(REELS_COOKIE)?.value);
-  const refreshed = await refreshedAt();
-  const page = await reelsPage(u.id, { tab, filters, city: await currentCityId(), startId: q.start, skill: q.skill, since: refreshed });
+  const { at: refreshed, from } = await lastRefresh();
+  const page = await reelsPage(u.id, { tab, filters, city: await currentCityId(), startId: q.start, skill: q.skill, since: refreshed, from });
   return (
     <main className="reels-page">
       <Nav admin={u.role === "admin"} name={u.name} immersive />

@@ -901,3 +901,12 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - **Every "Add to calendar" button is one component** (`components/calendar/AddToCalendar.tsx`) with Apple, Google and Outlook. A connected person is told when it would show twice.
 - **A time only counts when it can't be read two ways** (`timesIn`). "7:30" alone stays an all-day entry with the time in its notes. Booked travel and trips are all-day, because they may be in another time zone.
 - **Taking back "I'm going" also clears the day it put on your Life Board,** or your calendar would still show it.
+
+## 100. Reels is only members' posts (Dec 23, 2026, Brenden's request)
+
+- **Posts from Lively accounts, nothing from outside.** No YouTube and no long run of suggestions after the posts. This replaces "Reels goes on" in 94. Home keeps its official videos.
+- **Every tenth place is one thing to plan** (`lib/reelSuggestions.ts`): an event, a place, a hobby. It's picked by the topics of the posts just above it, then likes, saves and what they've watched, and says "From Lively". Every third asks if they'd like to make it a date.
+- **Fewer than nine posts, no card.** A short feed ends with an invitation to post and "Watch again". Filling the gap with something else would hide that Reels is people's own.
+- **Filters, Friends and skill videos have no cards,** because they only show what was asked for.
+- **Home has two official videos at most** (`MAX_OFFICIAL`), only while there are fewer than eight posts, and none further down. Any member's post opens the page before an official video does. Brenden: "a couple of things of YouTube is fine temporarily", but Lively's own content leads.
+- **A refresh has to be seen to work.** What was at the top moves down, reels they've watched come in a new order, and a line says what happened, including "No new reels yet". It also takes a shorter pull: 120 points of finger, down from 180.
