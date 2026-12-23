@@ -654,3 +654,10 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - A dark profile or board page gives the phone top bar its own colour (`components/BarTint.tsx`).
 - `color-scheme: only light`: Lively has no dark mode of its own, so phones in dark mode don't repaint it.
 - On touch screens small controls keep their size but take touches 8px around them.
+
+## 61. Friends while making a board, and short names on tiles (Dec 23, 2026, Brenden's request)
+
+- **Friends:** the New board screen lists your friends, and the ones you pick can add to the board as soon as it's made. The rules are the same as inviting later: only people who follow each other, up to 20, and they get a notification. Someone who can't be added is left out and the board is still made.
+- **Short names:** a tile shows the start of a long title and stops where the phrase does ("Old Squat PR"), never with dots. The rules are in `lib/shortName.ts`. No paid AI.
+- **Your own name for a tile:** "Name on the board" in a save's sheet. It's kept in the board's look (`style.labels`), so the save and the post keep their own words. Visitors get it only for tiles they can see.
+- **Flow chart steps** use smaller letters when a step is long, so all of it shows.
