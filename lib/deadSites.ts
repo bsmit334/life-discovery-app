@@ -13,6 +13,9 @@ const TAKEN_OVER = [
   "lsfrench.com", // gambling advert
   "lehc.ca", // blank new WordPress site
   "fastphoto.ca", // "coming soon" page
+  "makkahrestaurant.com", "kiza.ca", // gambling
+  "thenookcoffeehouse.com", // a café in Houston, Texas
+  "placeweb.site", "placestars.com", // closed page builders that now send people to spam
 ];
 
 /** Addresses that don't exist any more, or whose page is gone. */
@@ -29,6 +32,8 @@ const GONE = [
   "brusorchards.com", "fergusonproduce.com", "mundajiujitsu.ca", "bikramyogalondoncentre.com", "soulshineyogastudio.ca",
   "tulayogawellness.ca", "londonrowingclub.on.ca", "azoresculturalcentre.com", "forestofflowerswharncliffe.com",
   "canoewater.ca", "imperialhobbies.com", "mylosrestaurant.com", "plazasushilondon.com", "flowx.bigcartel.com", "mstartkd.com", "avfrc.com",
+  "jyugoyasushi.ca", "pizzanorth.ca", "andreatella.com", "foxandjohnspub.ca", "jrsweets.ca", "saborpacifico.ca",
+  "thegrandtrunkto.com", "paninipit.ca", "backdoorchicken.ca", "greenbeltgallery.com", "bukvastore.ca", "beadworksjo.com",
   "neotokyo.ca", // shows a database error
   "business.site", // Google closed every free business.site page
 ];
