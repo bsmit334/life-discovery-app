@@ -156,7 +156,7 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, follows
 
   return (
     <div className={`profile ${colours ? "pd-themed" : ""} ${font ? "pd-font" : ""}`}
-      style={{ ...(colours && { "--pd-bg": colours.bg, "--pd-ink": colours.ink, "--pd-sub": colours.sub, "--pd-accent": colours.accent, "--pd-on-accent": colours.onAccent }), ...(font && { "--pd-font": font }) } as React.CSSProperties}>
+      style={{ ...(colours && { "--pd-bg": colours.bg, "--pd-ink": colours.ink, "--pd-sub": colours.sub, "--pd-accent": colours.accent, "--pd-on-accent": colours.onAccent, "--pd-soft": colours.soft }), ...(font && { "--pd-font": font }) } as React.CSSProperties}>
       {colours && <><BarTint bg={colours.bg} /><div className="pd-back" aria-hidden /></>}
       {watching && storyRing && <StoryViewer rings={[storyRing]} start={{ ring: 0, story: firstUnseen(storyRing) }} onClose={() => { setWatching(false); router.refresh(); }} />}
       {(banner || isMe) && (

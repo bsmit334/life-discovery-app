@@ -1,7 +1,7 @@
 /* Swiping through things to do (/swipe, and the swipe section on Home). */
 .swipe-page { padding-bottom: calc(var(--nav-h) + 8px); }
 .sw-wrap { max-width: 440px; margin: 0 auto; }
-.sw-wrap.deck { display: flex; flex-direction: column; height: calc(100dvh - var(--top-h) - var(--nav-h) - 16px); min-height: 440px; }
+.sw-wrap.deck { display: flex; flex-direction: column; height: calc(100dvh - var(--top-h) - var(--nav-h) - 16px); min-height: 380px; }
 .sw-top { display: flex; align-items: center; gap: 8px; padding-bottom: 8px; flex: none; }
 .sw-top .pills { flex: 1; min-width: 0; padding: 0; }
 .sw-top .pill { padding: 8px 13px; font-size: 13px; }
