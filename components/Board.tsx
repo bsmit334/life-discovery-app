@@ -1255,6 +1255,7 @@ export default function Board({
             )}
             <div className="ps-kinds">
               {albumOn && <button onClick={() => { setSheet(null); setAddPhotos(collection ?? ""); }}><span><Icon name="image" size={18} /></span><b>My photos</b><small>Add a batch at once, private to you</small></button>}
+              {here.some((p) => p.mine) && <Link href={`/stories/new?album=${encodeURIComponent(collection ?? "")}`}><span><Icon name="stack" size={18} /></span><b>Make a story</b><small>A collage or template with these photos</small></Link>}
               {albumOn && (!collection || pathOf(collection).length < MAX_SECTION_DEPTH) && <button onClick={() => { setSheet(null); openNewSection(undefined, !!collection); }}><span><Icon name="stack" size={18} /></span><b>A photo album</b><small>Memories, a trip, progress photos</small></button>}
               {(!collection || pathOf(collection).length < MAX_SECTION_DEPTH) && <button onClick={() => { setSheet(null); openNewSection(undefined, !!collection); }}><span><Icon name="board" size={18} /></span><b>A board inside this one</b><small>{collection ? "Its own photo, opens its own board" : "Career, Travel, Gym or your own, behind one photo"}</small></button>}
               {(board || collection) && <button onClick={() => { setSheet(null); setFilling(true); }}><span><Icon name="bookmark" size={18} /></span><b>Something I saved</b><small>Bring in saves from your {collection ? "board" : "personal board"}</small></button>}
