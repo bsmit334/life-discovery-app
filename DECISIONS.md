@@ -646,3 +646,11 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - **The number never reaches Lively.** It isn't sent, saved, or matched to an account (`lib/textInvite.ts`, `forServer`). It's only held in the open page, so a reload forgets it.
 - **One text per number, not one group text,** so people's numbers aren't shown to each other.
 - **Date and time boxes** drop the iPhone's own drawing, which adds padding on top of the width and ran off the screen. One rule in `globals.css` covers all of them.
+
+## 60. Every screen checked on a phone (Dec 23, 2026, Brenden's request)
+
+- Words must stay readable whatever colours someone picks: `tests/readable.test.ts` checks every theme, every colour rule, and that no scrolling row has `pointer-events: none` (iPhones won't slide it, Chrome will).
+- White surfaces on a board (pop-ups, Journey cards, Design your life) use Lively's words, not the board's. Add a new white surface to the `.lboard :is(...)` reset in `app/globals.css`.
+- A dark profile or board page gives the phone top bar its own colour (`components/BarTint.tsx`).
+- `color-scheme: only light`: Lively has no dark mode of its own, so phones in dark mode don't repaint it.
+- On touch screens small controls keep their size but take touches 8px around them.
