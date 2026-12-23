@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { api, body, cookieOptions, SESSION_COOKIE } from "@/lib/session";
+import { api, body, cookieOptions } from "@/lib/session";
+import { accountsHere, addAccount, answer, assertRoom } from "@/lib/deviceAccounts";
 import { login, signup } from "@/lib/services";
 import { checkSignupConsent, recordSignupConsent, sendVerificationEmail } from "@/lib/trust";
 import { applySignupGrowth } from "@/lib/growth";
@@ -24,13 +25,13 @@ export const POST = api(async (_u, req) => {
   }
   // Generous, because a campus or a cafe shares one address.
   await limit("signup", clientIp(req), 30, 60);
+  const was = await accountsHere();
+  assertRoom(was);
   const user = await signup({ email: String(b.email || ""), name: String(b.name || ""), password: String(b.password || "") });
   await recordSignupConsent(user.id);
   // Who invited them (from an invite or share link they opened) and the school or community they picked.
   await applySignupGrowth(user.id, { ref: b.ref, community: b.community, communityNote: b.communityNote, source: b.source }).catch((e) => console.error("signup growth", e));
   await sendVerificationEmail(user.id).catch((e) => console.error("verification email", e));
   const { token } = await login(String(b.email), String(b.password));
-  const res = NextResponse.json({ ok: true, next: "/onboarding" });
-  res.cookies.set(SESSION_COOKIE, token, cookieOptions(req));
-  return res;
+  return answer(req, was, await addAccount(was, { token, user }), "/onboarding");
 }, { public: true });

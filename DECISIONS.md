@@ -638,3 +638,13 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
   the share link and the feed too.
 - `lib/boardView.ts` holds the rules both the board and the visitor's view use, so they can't drift apart. The choices are kept
   in the board's style (`look`, `plans`) and can only be set along with who can see it. No migration.
+
+## 59. Several accounts on one device (Dec 23, 2026, Brenden's request)
+Brenden asked to log out or have multiple accounts. Log out was at the bottom of Settings; now it's also at the top, and under
+your username on your own profile, next to the accounts you can switch to.
+- **Like Instagram:** up to 5 accounts stay signed in and switching needs no password. Logging out of one moves to the next.
+  "Log out of all accounts" ends every one.
+- **No link between accounts is stored.** The waiting logins sit in a second http-only cookie, so there's no migration.
+- **Phone alerts follow the account in use.** A phone has one address, so the others stay quiet and reconnect when you switch back.
+- **What the browser keeps is kept per account** (`PERSONAL` in `components/accounts.ts`: add a key there when a page stores
+  personal choices), and every other open tab reloads after a switch, so nobody posts from the wrong account.

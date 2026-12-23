@@ -69,7 +69,8 @@ export const APP_PAGES: AppPage[] = [
   { title: "Add a place or activity", about: "Missing something? Put it on Lively", href: "/add", icon: "plus", member: true, also: ["add place", "add a place", "suggest a place", "missing place", "submit"] },
   { title: "Post an event", about: "Add something that's happening", href: "/events/new", icon: "calendar", member: true, also: ["add event", "create event", "new event", "host event", "promote event"] },
   // Settings and help
-  { title: "Settings", about: "Your account and choices", href: "/settings", icon: "gear", member: true, also: ["account", "preferences", "options", "log out", "logout", "sign out", "delete account", "download my data", "interests"] },
+  { title: "Settings", about: "Your account and choices", href: "/settings", icon: "gear", member: true, also: ["account", "preferences", "options", "delete account", "download my data", "interests"] },
+  { title: "Switch account or log out", about: "Use another account on this device", href: "/settings#accounts", icon: "people", member: true, also: ["log out", "logout", "sign out", "switch account", "change account", "add account", "second account", "multiple accounts", "other account"] },
   { title: "Edit profile", about: "Name, username, bio and photo", href: "/settings#profile", icon: "user", member: true, also: ["change username", "change name", "bio", "profile picture", "avatar", "change photo"] },
   { title: "Privacy and sharing", about: "Who can see your board and find you", href: "/settings#sharing", icon: "lock", member: true, also: ["privacy", "private", "who can see my board", "hide me", "blocked", "blocked accounts", "unblock", "block someone", "who can find me"] },
   { title: "Phone alerts", about: "Choose what buzzes your phone", href: "/settings#alerts", icon: "bell", member: true, also: ["push notifications", "turn off notifications", "notification settings"] },

@@ -2,6 +2,7 @@ import Link from "next/link";
 import Nav from "@/components/Nav";
 import PreferencesForm from "@/components/PreferencesForm";
 import AccountActions from "@/components/AccountActions";
+import { AccountPanel } from "@/components/AccountSwitcher";
 import EditProfile from "@/components/EditProfile";
 import { requirePageUser } from "@/lib/session";
 import { getPreferences, listBoard, listReflections } from "@/lib/services";
@@ -40,6 +41,7 @@ export default async function Page() {
           <h1 style={{ fontSize: 24, margin: 0 }}>Settings</h1>
           <span className="muted small">{saved} saved · {tried} tried</span>
         </div>
+        <AccountPanel me={u} email={u.email} />
         <nav className="set-jump" aria-label="Settings sections">
           {SECTIONS.map(([id, label]) => <a key={id} href={`#${id}`} className="pill">{label}</a>)}
         </nav>
@@ -75,7 +77,6 @@ export default async function Page() {
           <Link href="/feedback" className="btn dark">Give pilot feedback</Link>
         </div>
         <section id="account" className="set-sec"><AccountActions /></section>
-        <p className="muted small center">Signed in as {u.email}</p>
         <p className="small center" style={{ display: "flex", flexWrap: "wrap", gap: "8px 16px", justifyContent: "center", fontWeight: 600 }}>
           <Link href="/privacy">Privacy Policy</Link>
           <Link href="/terms">Terms of Use</Link>

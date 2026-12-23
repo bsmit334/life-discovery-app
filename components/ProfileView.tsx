@@ -6,6 +6,7 @@ import { call } from "@/lib/client";
 import SendTo from "./messages/SendTo";
 import { shareLink, shareMessage } from "@/lib/share";
 import type { PostView, Profile, ProfileLink } from "@/lib/types";
+import { AccountName } from "./AccountSwitcher";
 import Avatar from "./Avatar";
 import CreatorGuideCards, { type GuideCard } from "./CreatorGuideCards";
 import ArrangeGrid from "./ArrangeGrid";
@@ -169,7 +170,7 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, follows
           : <Avatar p={profile} size={88} />}
         <div className="profile-main">
           <div className="profile-userrow">
-            <h1>{profile.username}</h1>
+            {isMe ? <AccountName username={profile.username} /> : <h1>{profile.username}</h1>}
             {isMe && <Link href="/new" className="icon-btn" aria-label="New post, reel or story"><Icon name="plus" size={24} /></Link>}
             {isMe && <Link href="/settings" className="icon-btn" aria-label="Settings"><Icon name="gear" size={22} /></Link>}
             {!isMe && !guest && <button className="icon-btn" aria-label="More" onClick={() => setMenu("menu")}><Icon name="dots" size={22} /></button>}
