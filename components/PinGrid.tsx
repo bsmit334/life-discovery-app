@@ -66,6 +66,7 @@ export default function PinGrid({ recs, empty, onSaved }: { recs: CardRec[]; emp
                 {r.pick?.note ? <div className="pin-why">{r.pick.note}</div> : facts && <div className="pin-why">{facts}</div>}
                 {menu === a.id && (
                   <div className="pin-menu" role="menu">
+                    {r.reasons[0] && !r.featured && <p className="pin-reason"><b>Why this?</b> {r.reasons[0]}</p>}
                     <button role="menuitem" onClick={() => { setMenu(null); chooseBoards({ activityId: a.id }); }}>Choose boards</button>
                     <button role="menuitem" onClick={() => { setMenu(null); act(a.id, "not_for_me"); }}>Not for me</button>
                     <button role="menuitem" onClick={() => { setMenu(null); act(a.id, "interested"); }}>More like this</button>

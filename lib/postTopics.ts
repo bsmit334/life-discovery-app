@@ -15,3 +15,7 @@ export const POST_TOPICS = {
 } as const;
 export type PostTopic = keyof typeof POST_TOPICS;
 export const isPostTopic = (t: unknown): t is PostTopic => typeof t === "string" && Object.hasOwn(POST_TOPICS, t);
+/** The closest area of Lively, for posts that aren't tagged to a place or idea. */
+export const TOPIC_CATEGORY: Partial<Record<PostTopic, string>> = {
+  food: "food", fitness: "movement", outdoors: "movement", making: "creative", music: "creative", travel: "travel", nights: "nightlife", learning: "learning", work: "career", community: "community",
+};

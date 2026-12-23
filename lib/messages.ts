@@ -26,7 +26,7 @@ export const REQUEST_LIMIT = 3; // messages someone can send before you accept t
 const PER_MINUTE = 30; // messages one person can send in a minute
 export const NEW_REQUESTS_PER_DAY = 20; // new people someone can message who don't follow them
 
-export type ShareKind = "activity" | "post" | "plan" | "story" | "schedule" | "event" /* something on a page */ | "cityEvent" | "profile" | "guide" | "board";
+export type ShareKind = "activity" | "post" | "plan" | "story" | "schedule" | "event" /* something on a page */ | "cityEvent" | "profile" | "guide" | "board" | "swipe";
 export interface SharedCard { kind: ShareKind; id: string; title: string; image?: string; url: string; subtitle?: string; /** Stories: the picture goes once the 24 hours are up. */ expires?: string }
 export interface Message { id: string; senderId: string; mine: boolean; body: string; share?: SharedCard; deleted: boolean; createdAt: string }
 export interface InboxRow {
@@ -145,6 +145,12 @@ export async function buildShare(tx: Tx, me: string, share: unknown, to?: string
     if (to && !(await tx.query(`select 1 ${live}`, [to, id])).length) throw new AppError(403, "They can't see this story, so it can't be sent to them.");
     const reply = to === s.user_id;
     return { kind, id, title: reply ? "Replied to a story" : `Story by @${s.username}`, image: to && s.media_kind === "image" ? s.media_url : undefined, url: `/stories/${s.username}?s=${s.id}`, subtitle: reply ? undefined : "Up for 24 hours", expires: new Date(s.expires_at).toISOString() };
+  }
+  if (kind === "swipe") {
+    // The card carries the way in, so only someone in the stack can send it on.
+    const [s] = await tx.query("select s.id, s.title, s.code, jsonb_array_length(s.cards) as n from swipe_stacks s join swipe_people p on p.stack_id = s.id and p.user_id = $2 where s.id = $1 and s.ends_at > now()", [id, me]);
+    if (!s) throw new AppError(404, "That stack isn't open any more.");
+    return { kind, id, title: s.title, url: `/swipe/${s.id}?code=${s.code}`, subtitle: `${s.n} things to do. Swipe, and see what you both picked.` };
   }
   if (kind === "schedule") {
     const s = await pageSection(id, me, tx);
@@ -304,7 +310,7 @@ export async function shareToPeople(me: string, usernames: unknown, share: unkno
 // ---------- reading ----------
 
 const SENT: Record<ShareKind, string> = {
-  activity: "an idea", post: "a post", plan: "a plan", story: "a story", schedule: "a page section", event: "something from a page", cityEvent: "an event", profile: "a profile", guide: "a guide", board: "a Life Board",
+  activity: "an idea", post: "a post", plan: "a plan", story: "a story", schedule: "a page section", event: "something from a page", cityEvent: "an event", profile: "a profile", guide: "a guide", board: "a Life Board", swipe: "a stack to swipe",
 };
 
 /** The one-line version of a message, for the list of chats. */

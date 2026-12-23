@@ -9,7 +9,8 @@ import type { PostTopic } from "./postTopics";
 import { forTab, type ReelFilters, type ReelsTab } from "./reelFilters";
 import { activitiesByIds } from "./services";
 import { followingFeed, type FeedWhere } from "./sharing";
-import { getPost, reelsFeed } from "./social";
+import { rankPosts } from "./rankPosts";
+import { followingIds, getPost, reelsFeed } from "./social";
 import { videosForSkill, skillsOfPosts, type SkillTag } from "./skillVideos";
 import { skillById } from "./skills";
 import type { Activity, Category, Media, PostView, Profile } from "./types";
@@ -82,7 +83,7 @@ async function onMyBoard(userId: string, activityIds: string[], postIds: string[
   return { ideas: new Set(rows.map((r) => r.activity_id)), posts: new Set(rows.map((r) => r.post_id)) };
 }
 
-async function postCards(viewerId: string, posts: PostView[]): Promise<ReelItem[]> {
+export async function postCards(viewerId: string, posts: PostView[]): Promise<ReelItem[]> {
   const ids = [...new Set(posts.flatMap((p) => (p.activityId && p.activityTitle ? [p.activityId] : [])))];
   const [acts, mine, skills] = await Promise.all([activitiesByIds(ids), onMyBoard(viewerId, ids, posts.map((p) => p.id)), skillsOfPosts(posts.map((p) => p.id))]);
   return posts.map((post) => {
@@ -141,7 +142,10 @@ export async function reelsPage(viewerId: string, opts: { tab: ReelsTab; filters
   }
   if (opts.tab === "friends") return { ...base, ...(await friendCards(viewerId, f, opts.city)) };
   const filtered = f.topics.length > 0 || f.doable || f.near || f.free || f.board || f.following;
-  const posts = await reelsFeed(viewerId, { startId: opts.startId, where: whereFor(f, opts.city, "post") });
+  const found = await reelsFeed(viewerId, { startId: opts.startId, where: whereFor(f, opts.city, "post") });
+  // The one they tapped stays first; the rest follow their taste.
+  const lead = opts.startId && found[0]?.id === opts.startId ? 1 : 0;
+  const posts = [...found.slice(0, lead), ...await rankPosts(viewerId, found.slice(lead), await followingIds(viewerId))];
   // Paid posts would ignore what someone just asked for, so they only run in the unfiltered feed.
   const all = filtered ? posts : await withFeaturedPosts(posts, viewerId, opts.city, (id) => getPost(id, viewerId));
   return { ...base, friends: 0, items: await postCards(viewerId, all) };

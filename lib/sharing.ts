@@ -12,6 +12,7 @@ import { cityToday, mutualSql, notBlockedSql, nightLabel } from "./going";
 import { listed } from "./listed";
 import { toProfile } from "./repo";
 import { POST_VIEW_SQL, toView } from "./social";
+import type { SharedCover } from "./boards";
 import type { Activity, BoardState, PostView, Profile } from "./types";
 
 export const BOARD_VISIBILITIES = ["private", "friends", "public"] as const;
@@ -72,7 +73,7 @@ export const stillOnSql = (b: string) =>
   `not exists (select 1 from board_styles bs, jsonb_array_elements_text(coalesce(bs.style->'off', '[]'::jsonb)) o
      where bs.user_id = ${b}.user_id and (o = ${b}.id or right(o, length(${b}.id) + 1) = '.' || ${b}.id))`;
 
-export interface SharedTile { id: string; title: string; state: BoardState; activity?: Activity }
+export interface SharedTile { id: string; title: string; state: BoardState; activity?: Activity; cover?: SharedCover }
 
 /** May this viewer see this person's Life Board at all? */
 export async function mayView(viewerId: string, ownerId: string): Promise<boolean> {
@@ -90,14 +91,15 @@ export async function boardForViewer(ownerId: string, viewerId: string): Promise
   try {
     if (!(await mayView(viewerId, ownerId))) return null;
     const { style } = await getBoardStyle(ownerId), hidden = hiddenSections(style);
+    const { COVER_SQL, coverFrom, coverJoin } = await import("./boards");
     const rows = await (await db()).query(
-      `select a.*, b.id as b_id, b.title as b_title, b.theme as b_theme, b.state as b_state
-         from board_items b left join activities a on a.id = b.activity_id and a.status = 'published'
+      `select a.*, b.id as b_id, b.title as b_title, b.theme as b_theme, b.state as b_state${COVER_SQL}
+         from board_items b left join activities a on a.id = b.activity_id and a.status = 'published'${coverJoin("$2")}
         where b.user_id = $1 and ${stillOnSql("b")} order by b.updated_at desc limit 120`,
-      [ownerId],
+      [ownerId, viewerId],
     );
     const show = await listed();
-    return rows.filter((r) => !inHidden(style, r.b_theme, hidden)).map((r) => ({ id: r.b_id, title: r.b_title, state: r.b_state, activity: r.id ? show(r) : undefined }));
+    return rows.filter((r) => !inHidden(style, r.b_theme, hidden)).map((r) => ({ id: r.b_id, title: r.b_title, state: r.b_state, activity: r.id ? show(r) : undefined, cover: coverFrom(r) }));
   } catch (e) {
     if (columnMissing(e)) return null;
     throw e;
@@ -117,6 +119,37 @@ export async function boardItemOwnerFor(viewerId: string, itemId: string): Promi
     if (columnMissing(e)) return null;
     throw e;
   }
+}
+
+/**
+ * What friends (you follow each other) have openly shared, for ordering your own ideas and events: nights they're
+ * going out and saves on boards they share, by the same rules as the Friends tab. Never names anyone, and anything
+ * private, hidden or from someone blocked isn't here, so an order or a "why" can't give it away.
+ */
+export async function friendPicks(viewerId: string): Promise<{ activities: Map<string, "going" | "saved">; events: Set<string> }> {
+  const activities = new Map<string, "going" | "saved">(), events = new Set<string>();
+  if (viewerId === "guest") return { activities, events };
+  const open = (owner: string) => `${mutualSql("$1", owner)} and ${notBlockedSql("$1", owner)}`;
+  try {
+    const rows = await (await db()).query(
+      `(select 'saved' as kind, b.activity_id as id from board_items b join follows f on f.follower_id = $1 and f.followee_id = b.user_id join users u on u.id = b.user_id
+         where b.activity_id is not null and b.updated_at >= $3 and u.board_visibility in ('friends','public') and ${open("b.user_id")} and ${stillOnSql("b")} order by b.updated_at desc limit 200)
+       union all
+       (select 'going', np.activity_id from night_plans np join follows f on f.follower_id = $1 and f.followee_id = np.user_id
+         where np.night >= $2 and np.visibility <> 'private' and ${open("np.user_id")} limit 200)
+       union all
+       (select 'event', r.event_id from city_event_rsvps r join follows f on f.follower_id = $1 and f.followee_id = r.user_id join city_events e on e.id = r.event_id
+         where r.state = 'going' and r.visibility <> 'private' and coalesce(e.ends_on, e.starts_on) >= $2 and ${open("r.user_id")} limit 200)`,
+      [viewerId, cityToday(), new Date(Date.now() - 60 * 86400000).toISOString()],
+    );
+    for (const r of rows) {
+      if (r.kind === "event") events.add(r.id);
+      else if (r.kind === "going" || !activities.has(r.id)) activities.set(r.id, r.kind);
+    }
+  } catch (e) {
+    if (!columnMissing(e)) throw e;
+  }
+  return { activities, events };
 }
 
 // ---------- Following feed ----------

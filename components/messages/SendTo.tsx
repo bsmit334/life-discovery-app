@@ -9,10 +9,10 @@ import { Faces } from "./bits";
 import PeoplePicker, { type Person } from "./PeoplePicker";
 
 /** "Send to": share an idea, post or plan to people or group chats, with an optional note. */
-export default function SendTo({ share, link, getLink, text, title = "Send to", story, onClose, onDone }: { share: { kind: ShareKind; id: string }; link?: string; /** A link that has to be made first, in place of `link`. */ getLink?: () => Promise<string>; /** What goes with the link in another app. */ text?: string; title?: string; /** Offer "Add to your story" for this post. */ story?: string; onClose: () => void; onDone: (msg: string) => void }) {
+export default function SendTo({ share, link, getLink, text, title = "Send to", story, group, onClose, onDone }: { share: { kind: ShareKind; id: string }; link?: string; /** A link that has to be made first, in place of `link`. */ getLink?: () => Promise<string>; /** What goes with the link in another app. */ text?: string; title?: string; /** Offer "Add to your story" for this post. */ story?: string; /** A group chat to start with ticked. */ group?: string; onClose: () => void; onDone: (msg: string) => void }) {
   const [picked, setPicked] = useState<Person[]>([]);
   const [groups, setGroups] = useState<GroupRow[]>([]);
-  const [pickedGroups, setPickedGroups] = useState<string[]>([]);
+  const [pickedGroups, setPickedGroups] = useState<string[]>(group ? [group] : []);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");

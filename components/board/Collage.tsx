@@ -5,7 +5,7 @@ import type { CSSProperties, ReactNode } from "react";
 import type { BoardCard, OverlapLevel, ShapeId } from "@/lib/boardTheme";
 import { CardFace, SHAPE_CLIP, type Piece } from "./Looks";
 import { hiddenPart } from "@/lib/freeBoard";
-import { TileMedia, daysUntil, photoOf, type Item, sheetSize, spokenTitle } from "./media";
+import { TileMedia, labelOf, daysUntil, photoOf, type Item, sheetSize, spokenTitle } from "./media";
 
 type Label = "cut" | "ransom" | "strip";
 type Tape = "top" | "tl" | "tr";
@@ -231,7 +231,7 @@ function cornerStyle(r: Rect, c: Corner, inset: [number, number]): CSSProperties
 /** How big a cut-out label will be, roughly, in spread units. */
 function labelBox(kind: Label, text: string, r: Rect): { w: number; h: number } {
   const room = Math.max(10, r.w - 5);
-  if (kind === "strip") return { w: Math.min(room, 6 + text.length * 2), h: 6.5 };
+  if (kind === "strip") return { w: Math.min(room, 6 + text.length * 2), h: 6 + text.length * 2 > room ? 9.5 : 6.5 };
   if (kind === "ransom") {
     const words = text.split(/\s+/).filter(Boolean).slice(0, 6);
     let rows = 1, line = 0;
@@ -246,6 +246,9 @@ function labelBox(kind: Label, text: string, r: Rect): { w: number; h: number } 
   const lines = Math.min(2, Math.ceil(full / room));
   return { w: Math.min(room, full), h: 2.5 + lines * 4.6 };
 }
+
+/** A name short enough for two lines on the piece it sits on. */
+const nameOn = (e: Placed) => (e.piece.kind === "item" ? labelOf(e.piece.item, Math.max(12, Math.min(28, Math.floor(e.rect.w * 0.8)))) : "");
 
 interface Placed {
   piece: Piece;
@@ -365,7 +368,7 @@ export function CollageLayout({ layout, pieces, photos, shapes, overlap, onOpen,
           const item = e.piece.kind === "item" ? e.piece.item : null;
           if (!item) continue;
           if (e.label) {
-            const box = labelBox(e.label, item.title, e.rect);
+            const box = labelBox(e.label, nameOn(e), e.rect);
             const order: Corner[] = e.label === "strip" ? ["tl", "bl", "tr", "br"] : ["bl", "tl", "br", "tr"];
             const at = order.find((c) => clearOf(inCorner(e.rect, c, box.w, box.h, insetFor(e.shape, c, e.rect)), e));
             if (at) {
@@ -423,13 +426,13 @@ export function CollageLayout({ layout, pieces, photos, shapes, overlap, onOpen,
               return (
                 <button key={p.id} data-pid={p.id} className={`cl-slot s-${e.shape} ${noPhoto ? "cl-nophoto" : ""} ${sheet ? `cl-sheet ${sheet}` : ""}`} data-piece={sheet || i.own ? i.id : undefined} style={style} onClick={() => onOpen(i)} aria-label={spokenTitle(i)}>
                   <Shape shape={e.shape} id={p.id} back={back}>
-                    {noPhoto ? <span className="cl-wordtile"><b>{i.title}</b></span> : <TileMedia i={i} photos={photos} large={e.rect.w * e.rect.h > 2000} />}
-                    {e.shape === "polaroid" && <span className="cl-polcap" style={{ fontFamily: HAND }}>{e.caption ? i.title : ""}</span>}
+                    {noPhoto ? <span className="cl-wordtile"><b>{labelOf(i, 48)}</b></span> : <TileMedia i={i} photos={photos} large={e.rect.w * e.rect.h > 2000} />}
+                    {e.shape === "polaroid" && <span className="cl-polcap" style={{ fontFamily: HAND }}>{e.caption ? labelOf(i) : ""}</span>}
                   </Shape>
                   {b && <span className="cl-badge" style={cornerStyle(e.rect, e.badgeAt!, e.badgeInset!)}>{b}</span>}
-                  {e.label === "cut" && <span className={`cl-cut ${k % 2 ? "dark" : "light"}`} style={cornerStyle(e.rect, e.labelAt!, e.labelInset!)}>{i.title}</span>}
-                  {e.label === "strip" && <span className="cl-strip" style={cornerStyle(e.rect, e.labelAt!, e.labelInset!)}>{i.title}</span>}
-                  {e.label === "ransom" && <Ransom text={i.title} style={{ ...cornerStyle(e.rect, e.labelAt!, e.labelInset!), maxWidth: `${((e.rect.w - 5) / e.rect.w) * 100}%`, justifyContent: e.labelAt![1] === "r" ? "flex-end" : "flex-start" }} />}
+                  {e.label === "cut" && <span className={`cl-cut ${k % 2 ? "dark" : "light"}`} style={cornerStyle(e.rect, e.labelAt!, e.labelInset!)}>{nameOn(e)}</span>}
+                  {e.label === "strip" && <span className="cl-strip" style={cornerStyle(e.rect, e.labelAt!, e.labelInset!)}>{nameOn(e)}</span>}
+                  {e.label === "ransom" && <Ransom text={nameOn(e)} style={{ ...cornerStyle(e.rect, e.labelAt!, e.labelInset!), maxWidth: `${((e.rect.w - 5) / e.rect.w) * 100}%`, justifyContent: e.labelAt![1] === "r" ? "flex-end" : "flex-start" }} />}
                   {tape}
                 </button>
               );
