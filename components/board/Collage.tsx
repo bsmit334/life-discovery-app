@@ -184,7 +184,7 @@ function Ransom({ text, style }: { text: string; style: CSSProperties }) {
   );
 }
 
-function Shape({ shape, id, children, back }: { shape: ShapeId; id: string; children: ReactNode; back?: string }) {
+export function Shape({ shape, id, children, back }: { shape: ShapeId; id: string; children: ReactNode; back?: string }) {
   const clip: CSSProperties = shape === "torn" ? { clipPath: tornPath(id) } : shape === "burst" ? { clipPath: BURST } : SHAPE_CLIP[shape] ?? {};
   return (
     <>
@@ -407,7 +407,7 @@ export function CollageLayout({ layout, pieces, photos, shapes, overlap, onOpen,
               if (p.kind === "card") {
                 const card = p.card;
                 return (
-                  <button key={p.id} className={`cl-slot cl-card ${card.kind === "photo" ? "" : "cl-words"}`} style={style} onClick={() => onCard(card)} aria-label={card.text || "Your photo"}>
+                  <button key={p.id} data-pid={p.id} className={`cl-slot cl-card ${card.kind === "photo" ? "" : "cl-words"}`} style={style} onClick={() => onCard(card)} aria-label={card.text || "Your photo"}>
                     {card.kind === "photo" ? <Shape shape={e.shape} id={p.id}><CardFace card={card} /></Shape> : <CardFace card={card} />}
                     {card.kind !== "shape" && tape}
                   </button>
@@ -418,7 +418,7 @@ export function CollageLayout({ layout, pieces, photos, shapes, overlap, onOpen,
               const back = layout === "shapes" ? BACKS[(si * 2 + k) % BACKS.length] : undefined;
               const b = e.badgeAt ? badge(i) : null;
               return (
-                <button key={p.id} className={`cl-slot s-${e.shape} ${noPhoto ? "cl-nophoto" : ""} ${sheet ? `cl-sheet ${sheet}` : ""}`} data-piece={sheet || i.own ? i.id : undefined} style={style} onClick={() => onOpen(i)} aria-label={spokenTitle(i)}>
+                <button key={p.id} data-pid={p.id} className={`cl-slot s-${e.shape} ${noPhoto ? "cl-nophoto" : ""} ${sheet ? `cl-sheet ${sheet}` : ""}`} data-piece={sheet || i.own ? i.id : undefined} style={style} onClick={() => onOpen(i)} aria-label={spokenTitle(i)}>
                   <Shape shape={e.shape} id={p.id} back={back}>
                     {noPhoto ? <span className="cl-wordtile"><b>{i.title}</b></span> : <TileMedia i={i} photos={photos} large={e.rect.w * e.rect.h > 2000} />}
                     {e.shape === "polaroid" && <span className="cl-polcap" style={{ fontFamily: HAND }}>{e.caption ? i.title : ""}</span>}
@@ -432,7 +432,7 @@ export function CollageLayout({ layout, pieces, photos, shapes, overlap, onOpen,
               );
             })}
             {titleRect && (
-              <div className="cl-title" style={{ left: `${titleRect.x}%`, top: `${(titleRect.y / bottom) * 100}%`, width: `${titleRect.w}%`, minHeight: `${(titleRect.h / bottom) * 100}%`, "--r": `${sp.title!.r * Math.min(spin, 1)}deg` } as CSSProperties}>
+              <div className="cl-title" data-pid="__title" style={{ left: `${titleRect.x}%`, top: `${(titleRect.y / bottom) * 100}%`, width: `${titleRect.w}%`, minHeight: `${(titleRect.h / bottom) * 100}%`, "--r": `${sp.title!.r * Math.min(spin, 1)}deg` } as CSSProperties}>
                 <small>{tagline || "This year"}</small>
                 <b>{title}</b>
                 {layout !== "shapes" && <span className="cl-tape t-top" />}
