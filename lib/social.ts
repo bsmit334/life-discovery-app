@@ -6,6 +6,7 @@ import { citySql, DEFAULT_CITY, type CityId } from "./cities";
 import { db, newId, now, type Tx } from "./db";
 import { AppError, missingTable, notSwitchedOn } from "./errors";
 import { notify } from "./notifications";
+import { strangerMayBuzz } from "./push";
 import { cleanCategory, cleanPronouns, isPreset, MAX_ORDER, MAX_PINS, styleOf, type ProfileStyle } from "./profileStyle";
 import { cleanDesign, isPlain, onlyVisible, pickedIds, type ProfileDesign } from "./profileDesign";
 import { cleanAspect, cleanFormat, cleanFraming, MAX_SLIDES, type Slide } from "./postMedia";
@@ -261,16 +262,26 @@ export async function suggestedAccounts(viewerId: string, limit = 8): Promise<Pr
 
 // ---------- follows ----------
 
-/** Without this, nobody knew to follow back and become friends. Once per person, however often they unfollow and follow again. */
-async function tellFollowed(followerId: string, followeeId: string, accountType: string) {
+/**
+ * A friend request: without this, nobody knew to follow back and become friends. Once per person, however
+ * often they unfollow and follow again. Returns what to tell the person who followed.
+ */
+async function tellFollowed(followerId: string, to: { id: string; name: string; username: string; account_type: string }): Promise<string> {
   const d = await db();
   const [me] = await d.query(
-    "select name, username, is_demo, exists(select 1 from follows where follower_id = $2 and followee_id = $1) as mutual from users where id = $1", [followerId, followeeId]);
-  if (!me?.username || me.is_demo) return;
+    "select name, username, is_demo, exists(select 1 from follows where follower_id = $2 and followee_id = $1) as mutual from users where id = $1", [followerId, to.id]);
+  const them = to.name || to.username;
+  const plain = `You're following ${them}`;
+  if (!me?.username || me.is_demo) return plain;
   const who = me.name || me.username;
-  if (me.mutual) await notify(followeeId, { kind: "new_follower", title: `You and ${who} are friends now`, body: "You follow each other, so you can make plans and share boards together.", url: `/u/${me.username}`, dedupe: `friends:${followerId}` });
+  if (me.mutual) {
+    await notify(to.id, { kind: "new_follower", title: `You and ${who} are friends now`, body: "You follow each other, so you can make plans and share boards together.", url: `/u/${me.username}`, dedupe: `friends:${followerId}` });
+    return `You and ${them} are friends now`;
+  }
   // Creators and businesses would get one of these for every follower.
-  else if (accountType === "person") await notify(followeeId, { kind: "new_follower", title: `${who} followed you`, body: "Know them? Follow back and you're friends.", url: `/u/${me.username}`, dedupe: `follow:${followerId}` });
+  if (to.account_type !== "person") return plain;
+  const told = await notify(to.id, { kind: "new_follower", title: `${who} sent you a friend request`, body: "They followed you. Follow back and you're friends.", url: `/u/${me.username}`, dedupe: `follow:${followerId}`, push: await strangerMayBuzz(to.id) });
+  return told ? `Friend request sent to ${them}` : plain;
 }
 
 export async function setFollow(userId: string, username: string, follow: boolean) {
@@ -279,13 +290,20 @@ export async function setFollow(userId: string, username: string, follow: boolea
   if (!row) throw new AppError(404, "Account not found.");
   if (row.id === userId) throw new AppError(400, "You can't follow yourself.");
   if (follow && (await isBlockedEitherWay(userId, row.id))) throw new AppError(404, "Account not found.");
+  let notice: string | undefined;
   if (follow) {
     const added = await d.query("insert into follows (follower_id, followee_id) values ($1,$2) on conflict do nothing returning follower_id", [userId, row.id]);
-    if (added.length) await tellFollowed(userId, row.id, row.account_type);
+    if (added.length) notice = await tellFollowed(userId, row as Parameters<typeof tellFollowed>[1]);
   }
   else await d.query("delete from follows where follower_id = $1 and followee_id = $2", [userId, row.id]);
   const [{ n }] = await d.query("select count(*)::int as n from follows where followee_id = $1", [row.id]);
-  return { following: follow, followers: n };
+  return { following: follow, followers: n, notice };
+}
+
+/** Which of these accounts someone follows. */
+export async function followsAmong(userId: string, usernames: string[]): Promise<string[]> {
+  if (!usernames.length) return [];
+  return (await (await db()).query("select u.username from follows f join users u on u.id = f.followee_id where f.follower_id = $1 and u.username = any($2::text[])", [userId, usernames])).map((r) => r.username);
 }
 
 export async function listFollows(username: string, type: "followers" | "following", viewerId: string): Promise<Profile[]> {

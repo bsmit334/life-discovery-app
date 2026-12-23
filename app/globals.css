@@ -3272,6 +3272,23 @@ body:has(.modal-back) .toast-row { top: calc(14px + var(--safe-top)); bottom: au
 /* Shared albums: two buttons under the board, and the report form beside a photo. */
 .bc-two { position: absolute; left: 50%; transform: translateX(-50%); bottom: var(--bc-b); z-index: 4; display: flex; gap: 8px; } .bc-two .bc-open { position: static; transform: none; white-space: nowrap; } .bc-open.strong { background: #164a3a; color: #fff; }
 .al-why { display: grid; gap: 6px; margin-top: 10px; } .bt b .bswitch-together { font-style: normal; vertical-align: 2px; }
+/* a message or friend request that arrives while the app is open */
+.bottomnav a { position: relative; }
+.bottomnav a > .bell-count { top: 4px; right: calc(50% - 22px); font-weight: 700; box-shadow: none; }
+.live-banner { position: fixed; z-index: 90; top: calc(8px + var(--safe-top)); left: calc(10px + var(--safe-left)); right: calc(10px + var(--safe-right)); display: flex; align-items: center; background: #fff; border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 8px 32px rgba(0,0,0,.2); animation: live-in .25s ease-out; }
+.live-banner > a { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 12px 0 12px 12px; }
+.live-banner > button { flex: none; margin: 0 4px; }
+.live-words { min-width: 0; display: grid; font-size: 14px; }
+.live-words b { overflow-wrap: anywhere; }
+.live-words > span { color: var(--ink-2); }
+@keyframes live-in { from { transform: translateY(-16px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (min-width: 800px) { .live-banner { top: calc(var(--top-h) + 8px); left: auto; right: 20px; width: 360px; } }
+@media (prefers-reduced-motion: reduce) { .live-banner { animation: none; } }
+.notif-row { display: flex; align-items: center; gap: 8px; border-radius: var(--radius); }
+.notif-row > .notif { flex: 1; min-width: 0; }
+.notif-row + .notif, .notif + .notif-row, .notif-row + .notif-row { margin-top: 2px; }
+.notif-row.unread { background: #f3f8e6; }
+.notif-side { flex: none; margin-right: 12px; }
 
 /* Inviting people: one sheet, one list */
 .who-pick { display: flex; flex-direction: column; gap: 10px; min-height: 0; }

@@ -11,6 +11,7 @@ import Avatar from "./Avatar";
 import Comments from "./Comments";
 import PlanIt from "./board/PlanIt";
 import Icon from "./Icon";
+import { say } from "./live";
 import Img from "./Img";
 import PostMedia, { SlideMedia, TrimmedVideo } from "./PostMedia";
 import PostMenu from "./PostMenu";
@@ -410,7 +411,8 @@ function FollowChip({ username }: { username: string }) {
       className="follow-chip"
       onClick={async () => {
         setState("following");
-        await call(`/api/users/${username}/follow`, { follow: true }).catch(() => setState("idle"));
+        const r = await call<{ notice?: string }>(`/api/users/${username}/follow`, { follow: true }).catch(() => setState("idle"));
+        if (r?.notice) say(r.notice);
       }}
     >
       Follow
