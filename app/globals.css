@@ -3599,3 +3599,16 @@ img[data-wait] { background-color: var(--soft); object-position: 0 -99999px; }
 }
 /* A dark board's other pages are dark all the way up, behind the row of boards too. */
 .board-page:has(.off-canvas.dark) { background: var(--bar-bg, transparent); }
+
+/* ---------- asking someone out (/plan/date) ---------- */
+.date-picks { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 8px; }
+.date-picks .night-around { grid-template-columns: 60px minmax(0, 1fr) auto; }
+.date-found { max-height: 420px; overflow-y: auto; }
+.date-list { display: grid; gap: 12px; }
+.date-when { font-size: 18px; }
+.date-choose { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 8px; }
+.date-choose legend { padding: 0; margin-bottom: 10px; font-weight: 700; }
+.date-choose label { position: relative; margin: 0; padding: 8px; background: #fff; border: 1.5px solid var(--line); border-radius: 16px; cursor: pointer; font-weight: 400; }
+.date-choose label.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.date-choose label:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.date-choose input[type="radio"] { position: absolute; opacity: 0; width: 1px; height: 1px; min-height: 0; }

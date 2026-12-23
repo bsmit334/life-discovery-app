@@ -2,9 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { after } from "next/server";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import Nav from "@/components/Nav";
 import PlanInvite from "@/components/invite/PlanInvite";
+import DateInvite from "@/components/date/DateInvite";
+import { loadAsk } from "@/lib/dateAsk";
+import { GUEST_COOKIE } from "@/lib/planGuests";
 import RefCapture from "@/components/RefCapture";
 import { currentUser } from "@/lib/session";
 import { getSharedPage, recordShareView } from "@/lib/growth";
@@ -18,8 +21,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { token } = await params;
   const p = await getSharedPage(token).catch(() => null);
   if (!p) return { title: "Lively" };
-  const title = p.kind === "board" ? `${p.owner.name}'s Life Board` : `${p.title}: are you in?`;
-  const description = p.kind === "board"
+  const title = p.kind === "board" ? `${p.owner.name}'s Life Board` : p.isDate ? p.title : `${p.title}: are you in?`;
+  const description = p.kind === "plan" && p.isDate
+    ? `${p.owner.name} picked a few ideas for you. Choose one and a day, no account needed.`
+    : p.kind === "board"
     ? `${p.counts.saved} things ${p.owner.name} wants to try around the city. Make your own on Lively.`
     : [[p.planDate ? dateLabel(p.planDate) : "", p.timeText].filter(Boolean).join(", "), `${p.owner.name} wants to know if you're in`, "Answer with just your first name"].filter(Boolean).join(". ") + ".";
   // The address changes with the poster, so a new look isn't hidden behind a chat app's saved copy.
@@ -36,6 +41,8 @@ export default async function Page({ params }: Props) {
   const { token } = await params;
   const [p, u] = await Promise.all([getSharedPage(token), currentUser()]);
   if (!p) notFound();
+  const ask = p.kind === "plan" && p.isDate ? await loadAsk(p.planId, { userId: u?.id, key: (await cookies()).get(GUEST_COOKIE)?.value }) : null;
+  if (p.kind === "plan" && p.isDate && !ask) notFound();
   const ua = (await headers()).get("user-agent");
   after(() => recordShareView(token, p.owner.id, u?.id ?? null, ua));
   const guestInvite = p.kind === "plan" && !u;
@@ -74,6 +81,8 @@ export default async function Page({ params }: Props) {
               <Link href={u ? "/board" : join} className="btn primary block">{u ? "Go to my Life Board" : "Join Lively"}</Link>
             </div>
           </>
+        ) : ask ? (
+          <DateInvite token={token} initial={ask} title={p.title} look={p.look} member={!!u} />
         ) : (
           <PlanInvite token={token} plan={p} user={u} />
         )}

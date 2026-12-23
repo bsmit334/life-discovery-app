@@ -7,6 +7,7 @@ import { db, newId, now, type Tx } from "./db";
 import { AppError, missingTable, notSwitchedOn } from "./errors";
 import { toProfile } from "./repo";
 import { notify, niceDate } from "./notifications";
+import { askStates, exportAsks, type AskState } from "./dateAskStore";
 import { dropOtherDays, exportNightVotes, loadNight } from "./planStops";
 import type { Night } from "./nightKinds";
 import { itemPath, pageItem } from "./pages";
@@ -292,7 +293,7 @@ export async function deletePlan(userId: string, planId: string) {
   });
 }
 
-export interface PlanSummary { id: string; title: string; planDate?: string; timeText: string; activityId?: string; myStatus: RsvpStatus; going: number; invited: number; isOwner: boolean }
+export interface PlanSummary { id: string; title: string; planDate?: string; timeText: string; activityId?: string; myStatus: RsvpStatus; going: number; invited: number; isOwner: boolean; /** Where asking someone out has got to. */ date?: AskState }
 
 /** Your plans with friends: upcoming and undated first, then recent past ones. */
 export async function listMyPlans(userId: string): Promise<{ available: boolean; plans: PlanSummary[] }> {
@@ -306,9 +307,10 @@ export async function listMyPlans(userId: string): Promise<{ available: boolean;
         order by (g.plan_date is null or g.plan_date < current_date), g.plan_date nulls last, g.created_at desc limit 100`,
       [userId],
     );
+    const dates = await askStates(await db(), rows.map((r) => r.id));
     return {
       available: true,
-      plans: rows.map((r) => ({ id: r.id, title: r.title, planDate: dateOnly(r.plan_date), timeText: r.time_text, activityId: r.activity_id ?? undefined, myStatus: r.my_status, going: r.going, invited: r.invited, isOwner: r.owner_id === userId })),
+      plans: rows.map((r) => ({ id: r.id, title: r.title, planDate: dateOnly(r.plan_date), timeText: r.time_text, activityId: r.activity_id ?? undefined, myStatus: r.my_status, going: r.going, invited: r.invited, isOwner: r.owner_id === userId, date: dates.get(r.id) })),
     };
   } catch (e) {
     if (missingTable(e)) return { available: false, plans: [] };
@@ -516,6 +518,7 @@ export async function exportTogether(userId: string) {
   return {
     plansWithFriends: await q("select g.id, g.title, g.plan_date, g.time_text, g.note, m.status from group_plans g join plan_members m on m.plan_id = g.id where m.user_id = $1"),
     nightsOut: await exportNightVotes(userId),
+    dates: await exportAsks(userId),
     homeAddresses: await q("select h.plan_id, g.title, h.address, h.detail from plan_homes h join group_plans g on g.id = h.plan_id where g.owner_id = $1"),
     spotAddresses: await q("select o.title, ps.address, ps.unit, ps.detail, ps.home from plan_spots ps join plan_options o on o.id = ps.option_id where ps.user_id = $1"),
     sharedBoards: await q("select b.id, b.title from shared_boards b join shared_board_members m on m.board_id = b.id where m.user_id = $1"),

@@ -9,7 +9,7 @@ import { Faces } from "./bits";
 import PeoplePicker, { type Person } from "./PeoplePicker";
 
 /** "Send to": share an idea, post or plan to people or group chats, with an optional note. */
-export default function SendTo({ share, link, getLink, text, title = "Send to", story, group, onClose, onDone }: { share: { kind: ShareKind; id: string }; link?: string; /** A link that has to be made first, in place of `link`. */ getLink?: () => Promise<string>; /** What goes with the link in another app. */ text?: string; title?: string; /** Offer "Add to your story" for this post. */ story?: string; /** A group chat to start with ticked. */ group?: string; onClose: () => void; onDone: (msg: string) => void }) {
+export default function SendTo({ share, link, getLink, text, title = "Send to", story, group, solo, onClose, onDone }: { share: { kind: ShareKind; id: string }; link?: string; /** A link that has to be made first, in place of `link`. */ getLink?: () => Promise<string>; /** What goes with the link in another app. */ text?: string; title?: string; /** Offer "Add to your story" for this post. */ story?: string; /** A group chat to start with ticked. */ group?: string; /** For one person only: no groups, one name at a time. */ solo?: boolean; onClose: () => void; onDone: (msg: string) => void }) {
   const [picked, setPicked] = useState<Person[]>([]);
   const [groups, setGroups] = useState<GroupRow[]>([]);
   const [pickedGroups, setPickedGroups] = useState<string[]>(group ? [group] : []);
@@ -55,7 +55,7 @@ export default function SendTo({ share, link, getLink, text, title = "Send to", 
     <div className="modal-back" onClick={onClose}>
       <div className="modal stack" onClick={(e) => e.stopPropagation()}>
         <div className="row between"><h2 style={{ margin: 0 }}>{title}</h2><button className="icon-btn" onClick={onClose} aria-label="Close"><Icon name="x" size={18} /></button></div>
-        {groups.length > 0 && (
+        {!solo && groups.length > 0 && (
           <div className="gc-strip" aria-label="Your group chats">
             {groups.map((g) => {
               const on = pickedGroups.includes(g.id);
@@ -68,7 +68,7 @@ export default function SendTo({ share, link, getLink, text, title = "Send to", 
             })}
           </div>
         )}
-        <PeoplePicker multi picked={picked} onPick={setPicked} />
+        <PeoplePicker multi={!solo} picked={picked} onPick={setPicked} />
         <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Write a message..." maxLength={500} aria-label="Message" />
         {err && <p className="error" style={{ margin: 0 }}>{err}</p>}
         <button className="btn primary block" disabled={!chats || busy} onClick={() => send()}>{busy ? "Sending..." : chats > 1 ? "Send separately" : "Send"}</button>

@@ -7,7 +7,7 @@ import { CITIES, cityOfId, type CityId } from "./cities";
 import { addDays, cityToday } from "./going";
 import { createPlan, getPlan, listFriends, type GroupPlan } from "./friends";
 import { allPublished } from "./services";
-import { listEvents, previewPhotosOn, getEvent, type CityEventView } from "./cityEvents";
+import { isSoldOut, listEvents, previewPhotosOn, getEvent, type CityEventView } from "./cityEvents";
 import { everydayRank } from "./chains";
 import { km } from "./geo";
 import { searchActivities } from "./search";
@@ -15,6 +15,7 @@ import { geocode } from "./community";
 import { addNight, addOption, addStop, editOption, eventMedia, spotSub, swapIdeas, venueOf, type Ref, type TypedSpot } from "./planStops";
 import type { Pin } from "./planSpots";
 import { readRange, sayRange } from "./ownRange";
+import type { DateSpot } from "./dateKinds";
 import { clock, hasIdeas, hop, leads, MAX_STOPS, minutesOf, startOf, STOP_KINDS, TIMES, VIBES, type Area, type SpotIdea, type StopKind } from "./nightKinds";
 import type { Activity } from "./types";
 
@@ -283,6 +284,32 @@ export async function planNight(userId: string, input: NightInput, browsing: Cit
   const plan = await createPlan(userId, { title, planDate: dates.length === 1 ? dates[0] : undefined, timeText: stops.find((s) => s.timeText)?.timeText ?? "", note: each ? `Budget: ${sayRange(each, "$").replace(/^Up/, "up")} each` : undefined, invite });
   await addNight(userId, plan.id, { area: area?.label, nights: dates, stops });
   return (await getPlan(plan.id, userId))!;
+}
+
+// ---------- ideas for asking someone out ----------
+
+/** What the "Ask someone out" page offers: a search when they type, otherwise their saves and a few different kinds of ideas. */
+export async function dateSpots(userId: string, q: string, browsing: CityId): Promise<{ saved: DateSpot[]; ideas: DateSpot[]; results: DateSpot[] }> {
+  const today = cityToday();
+  const ctx = await context(userId, browsing);
+  const real = ctx.places.filter((a) => a.placeKind !== "trip" && !a.isDemo);
+  const text = q.trim().slice(0, 60);
+  if (text) {
+    const evs = (await listEvents(userId, { city: browsing, from: today, to: addDays(today, MAX_DAYS), q: text, limit: 40 }).catch(() => [])).filter((e) => e.kind === "event" && !isSoldOut(e)).slice(0, 6)
+      .map((e): DateSpot => {
+        const oneDay = !e.endsOn || e.endsOn === e.startsOn;
+        return { kind: "event", id: e.id, title: e.title, sub: [e.venue, e.timeText].filter(Boolean).join(" · "), media: eventMedia(e, ctx.places, ctx.previews), ...(oneDay ? { day: e.startsOn } : {}) };
+      });
+    return { saved: [], ideas: [], results: [...evs, ...searchActivities(real, text, 14).map((a) => placeIdea(a, null))] };
+  }
+  const saved = real.filter((a) => ctx.saved.has(a.id)).slice(0, 8).map((a) => placeIdea(a, null));
+  const skip = new Set(saved.map((s) => s.id));
+  const seed = `${userId}:${today}`;
+  const near = CITIES[browsing].center;
+  const [play, food, sweet] = (["activity", "food", "sweet"] as const).map((k) => ideasFor(ctx, k, near, { skip, seed, n: k === "activity" ? 4 : 2 }));
+  // A place to eat dessert can also be a place to eat, so nothing shows twice.
+  const ideas = [play[0], food[0], play[1], sweet[0], play[2], food[1], play[3], sweet[1]].filter((x): x is SpotIdea => !!x);
+  return { saved, ideas: ideas.filter((x, i) => ideas.findIndex((y) => y.id === x.id) === i).map((x) => ({ ...x, near: undefined })), results: [] };
 }
 
 // ---------- ideas for a plan that already exists ----------

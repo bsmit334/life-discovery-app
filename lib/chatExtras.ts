@@ -360,6 +360,8 @@ export async function plansIn(tx: Tx, me: string, chat: { conversationId?: strin
   );
   const out: Record<string, PlanState> = {};
   for (const p of rows) {
+    // A date is answered on its own page, so its card stays a plain link.
+    if (cards.some((c) => c.id === p.id && String(c.url).startsWith("/s/"))) continue;
     if (!p.mine && !cards.some((c) => c.id === p.id && String(c.url).endsWith(`code=${p.invite_code}`))) continue;
     const date = p.plan_date ? new Date(p.plan_date).toISOString().slice(0, 10) : "";
     out[p.id] = { id: p.id, title: p.title, when: [date && dayName(date), p.time_text].filter(Boolean).join(", "), myStatus: p.mine ?? undefined, isOwner: p.owner_id === me, in: p.going, maybe: p.maybe };

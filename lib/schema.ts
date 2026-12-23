@@ -1426,4 +1426,21 @@ create table if not exists trip_members (
 create index if not exists trip_members_user_idx on trip_members(user_id);
 alter table trips enable row level security;
 alter table trip_members enable row level security;
+-- asking someone out (supabase/047)
+create table if not exists date_asks (
+  plan_id text primary key references group_plans(id) on delete cascade,
+  to_name text not null default '',
+  ideas jsonb not null,
+  days jsonb not null default '[]',
+  time_text text not null default '',
+  status text not null default 'waiting' check (status in ('waiting','yes','later','no','off')),
+  by_key text,
+  by_user text references users(id) on delete set null,
+  name text not null default '',
+  idea int,
+  created_at timestamptz not null default now(),
+  answered_at timestamptz
+);
+create index if not exists date_asks_by_user_idx on date_asks(by_user) where by_user is not null;
+alter table date_asks enable row level security;
 `;
