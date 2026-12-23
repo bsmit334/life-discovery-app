@@ -17,6 +17,7 @@ const STALE_DAYS = 30;
 const FETCH_TIMEOUT_MS = 15_000; // the page, then a few of its pictures
 /**
  * What a check found: "photo" is a website picture that passed lib/pictureCheck.ts and "nothing" is no usable one.
+ * "taken" means the web address now shows gambling or is for sale, so nothing should link to it.
  * "empty" is the same from the check's first version, which mistook dark photos for logos, so those are due again.
  * "ok" is a Wikimedia photo, or a website picture from before that check existed. Those were looked at by eye up
  * to REVIEWED; later ones held logos and gambling ads, so they stay hidden until they've been checked again.
@@ -131,13 +132,17 @@ const COMMON = new Set("the and restaurant cafe coffee bar grill pizza kitchen h
 const plain = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/&#0?39;|&rsquo;|&#8217;|['’]/g, "");
 const GAMBLING = /(?<![a-z])(casino|slot (?:gacor|online|resmi|deposit)|slot\d+|gacor|togel|maxwin|rtp|judi|situs|jackpot|scatter|sportsbook|bookmakers?|betting|scommesse|aams|freebet|bandar|pragmatic play|pg soft|ufabet|baccarat|บาคาร่า)(?![a-z])/g;
 const DOMAIN_SELLER = /premium domain|domain (name )?(is |may be )?(available )?for sale|buy this domain|hugedomains|afternic|sedo domain/;
-/** Is this still the business's own site? Old web addresses get taken over by gambling pages and domain sellers. */
-export function isTheirSite(html: string, name: string): boolean {
-  const title = plain(/<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1] ?? "");
-  if (/casino|betting|togel|gacor|jackpot|judi|domain (is )?for sale|buy this domain|parked|coming soon|account suspended|under construction/.test(title)) return false;
-  const text = plain(html.replace(/https?:\/\/[^\s"'<>]+/g, " "));
+const titleOf = (html: string) => plain(/<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1] ?? "");
+/** Old web addresses get taken over by gambling pages and domain sellers. */
+export function isTakenOver(html: string): boolean {
+  if (/casino|betting|togel|gacor|jackpot|judi|domain (is )?for sale|buy this domain/.test(titleOf(html))) return true;
   const seen = plain(html.replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, " ").replace(/<(?!meta)[^>]*>/gi, " "));
-  if ((seen.match(GAMBLING) ?? []).length >= 3 || DOMAIN_SELLER.test(seen)) return false;
+  return (seen.match(GAMBLING) ?? []).length >= 3 || DOMAIN_SELLER.test(seen);
+}
+/** Is this still the business's own site? */
+export function isTheirSite(html: string, name: string): boolean {
+  if (isTakenOver(html) || /parked|coming soon|account suspended|under construction/.test(titleOf(html))) return false;
+  const text = plain(html.replace(/https?:\/\/[^\s"'<>]+/g, " "));
   const words = plain(name).split(/[^a-z0-9]+/).filter((w) => w.length > 2);
   const own = words.filter((w) => !COMMON.has(w));
   const need = own.length ? own : words;
@@ -192,9 +197,10 @@ export async function fetchPreviewImage(website: string, name = ""): Promise<str
   return (await lookForPhoto(website, name)).image;
 }
 
+export interface Found { image: string | null; answered: boolean; taken?: boolean }
 /** The same, and whether the website answered at all: a slow or broken site says nothing about its photo. */
-async function lookForPhoto(website: string, name: string): Promise<{ image: string | null; answered: boolean }> {
-  const found = (image: string | null, answered = true) => ({ image, answered });
+async function lookForPhoto(website: string, name: string): Promise<Found> {
+  const found = (image: string | null, answered = true, taken = false): Found => ({ image, answered, taken });
   const u = safeUrl(website);
   if (!u) return found(null);
   const ctl = new AbortController();
@@ -204,7 +210,7 @@ async function lookForPhoto(website: string, name: string): Promise<{ image: str
     if (!res || res.status >= 500 || res.status === 429) return found(null, false);
     if (!res.ok || !(res.headers.get("content-type") ?? "").includes("html") || !res.body) return found(null);
     const html = (await readStart(res, MAX_HTML_BYTES)).toString("utf8");
-    if (name && !isTheirSite(html, name)) return found(null);
+    if (name && !isTheirSite(html, name)) return found(null, true, isTakenOver(html));
     const page = res.url || u.toString();
     const shared = extractPreviewImage(html, page);
     if (shared && (await goodPicture(shared, ctl.signal, !!name, 400))) return found(shared);
@@ -228,14 +234,14 @@ async function goodPicture(image: string, signal: AbortSignal, forPlace: boolean
 }
 
 /** Keep what a check found. When the website didn't answer, a photo we already have stays, and we ask again in 3 days. */
-export async function savePhoto(tx: Tx, activityId: string, { image, answered }: { image: string | null; answered: boolean }) {
+export async function savePhoto(tx: Tx, activityId: string, { image, answered, taken }: Found) {
   await tx.query(
     `insert into site_photos (activity_id, image, status, fetched_at) values ($1,$2,$3, case when $4::boolean then now() else now() - interval '${STALE_DAYS - 3} days' end)
      on conflict (activity_id) do update set
        image = case when $4::boolean or site_photos.status <> 'photo' then excluded.image else site_photos.image end,
        status = case when $4::boolean or site_photos.status <> 'photo' then excluded.status else site_photos.status end,
        fetched_at = excluded.fetched_at`,
-    [activityId, image, image ? "photo" : "nothing", answered],
+    [activityId, image, image ? "photo" : taken ? "taken" : "nothing", answered],
   );
 }
 
@@ -424,7 +430,7 @@ export async function adminSitePhotos(adminId: string) {
      where ${DUE} and not (a.id = any($1::text[]))`,
     [Object.keys(WIKI_TITLES)],
   );
-  const [{ none }] = await d.query("select count(*)::int as none from site_photos where status in ('none','empty','nothing')");
+  const [{ none }] = await d.query("select count(*)::int as none from site_photos where status in ('none','empty','nothing','taken')");
   return {
     left, none,
     photos: photos.map((r) => ({ activityId: r.activity_id, title: r.title, image: r.image, hidden: r.hidden, site: siteLabel(r.website ?? "") })),

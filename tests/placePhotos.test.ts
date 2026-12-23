@@ -10,7 +10,7 @@ import { buildShare } from "@/lib/messages";
 import { activitiesByIds, allPublished, saveToBoard } from "@/lib/services";
 import { previewBoard } from "@/lib/boards";
 import { boardForViewer } from "@/lib/sharing";
-import { forgetPhotoCache, isRealPlace, isTheirSite, pagePhotos, savePhoto, sitePhotoMap, withSitePhoto } from "@/lib/sitephoto";
+import { forgetPhotoCache, isRealPlace, isTakenOver, isTheirSite, pagePhotos, savePhoto, sitePhotoMap, withSitePhoto } from "@/lib/sitephoto";
 import { freshDB } from "./helpers";
 
 const DELILAHS = "eat_n10837028818";
@@ -42,6 +42,10 @@ describe("finding a photo on a place's own page", () => {
     expect(isTheirSite("<title>Delilah's</title><p>Situs slot gacor. Bonus maxwin, RTP hari ini.</p>", "Delilah's")).toBe(false);
     expect(isTheirSite("<title>delilahs.com</title><p>Premium domain for sale. Delilahs</p>", "Delilah's")).toBe(false);
     expect(isTheirSite(`<title>Delilah's Gym</title><div slot="a"></div><div slot="b"></div><i slot="c"></i><p>Book class slots. Slots go fast, more slots soon.</p>`, "Delilah's")).toBe(true);
+  });
+  it("knows a taken-over address from a site that's only being built", () => {
+    expect(isTakenOver("<title>Situs slot gacor</title>")).toBe(true);
+    expect(isTakenOver("<title>Delilah's, coming soon</title>")).toBe(false);
   });
   it("tells a photo from a logo, a text card and a tiny picture", async () => {
     // Looks like a photo to the check: many shades everywhere.
@@ -101,6 +105,8 @@ describe("no stock photo stands in for a real place", () => {
     expect(await row()).toMatchObject({ status: "photo", image: "https://delilahslondon.com/outside.jpg", soon: true });
     await check(null, true);
     expect(await row()).toMatchObject({ status: "nothing", image: null, soon: false });
+    await d.transaction((tx) => savePhoto(tx, DELILAHS, { image: null, answered: true, taken: true }));
+    expect(await row()).toMatchObject({ status: "taken", image: null });
     await check("https://delilahslondon.com/outside.jpg", true);
   });
   it("doesn't show one advert as the photo of several places", async () => {
