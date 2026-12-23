@@ -15,6 +15,8 @@ import ShareLinkPanel from "@/components/ShareLinkPanel";
 import { myShareLink } from "@/lib/growth";
 import { listBoards, othersOnBoard } from "@/lib/boards";
 import { listPieces } from "@/lib/boardBlocks";
+import { journalPeeks } from "@/lib/journalStore";
+import { cityToday } from "@/lib/dates";
 import { albumPeeks, listPhotos } from "@/lib/boardPhotos";
 import { REELS_KEY, sectionKey } from "@/lib/boardTheme";
 import { slidesOf } from "@/lib/postMedia";
@@ -23,7 +25,7 @@ import BoardSwitcher, { ShareBoardPromo } from "@/components/board/BoardSwitcher
 
 export const dynamic = "force-dynamic";
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ s?: string; tab?: string; welcome?: string; b?: string; invite?: string; design?: string; who?: string }> }) {
+export default async function Page({ searchParams }: { searchParams: Promise<{ s?: string; tab?: string; welcome?: string; b?: string; invite?: string; design?: string; who?: string; journal?: string }> }) {
   const sp = await searchParams;
   const u = await requirePageUser();
   const items = await Promise.all(
@@ -38,7 +40,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
   ]);
   // Another of your boards, if you picked one; otherwise your personal board.
   const current = other.boards.find((b) => b.id === sp.b) ?? null;
-  const [plan, album] = await Promise.all([listPieces(u.id, current?.id ?? null), listPhotos(u.id, current?.id ?? null)]);
+  const [plan, album, books] = await Promise.all([listPieces(u.id, current?.id ?? null), listPhotos(u.id, current?.id ?? null), journalPeeks(u.id)]);
   const peeks = await albumPeeks(u.id, other.boards.filter((b) => b.style.album).map((b) => b.id));
   const section = sp.s === REELS_KEY ? REELS_KEY : typeof sp.s === "string" ? sectionKey(sp.s) || null : null;
   // On a board you share with friends, their saves on it too: titles, photos and the idea only.
@@ -61,6 +63,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
     const custom = !b && !a && rest.length > 0;
     return { ...r, title: b?.title ?? a?.title ?? (custom ? lead : "An experience"), text: custom ? rest.join(": ") : r.text, media: a?.media };
   }));
+  // What you tried and what you'd planned, by day, so a journal page can offer it to write about.
+  const did = [
+    ...journeyRows.map((r) => ({ day: cityToday(new Date(r.createdAt)), title: r.title, tried: true })),
+    ...items.filter((b) => b.planDate && b.planDate <= cityToday() && b.state !== "tried" && b.state !== "ongoing").map((b) => ({ day: b.planDate!, title: b.title, tried: false })),
+  ];
   // A nearly empty board gets picks to save right here, so a new member starts on the board.
   // First picks are what a new board is built from, so show ones with a real photo (not a map tile).
   const realPhoto = (m: { kind: string; mapTile?: boolean; url?: string; site?: unknown }) => m.kind !== "placeholder" && !m.mapTile && !!(m.url || m.site);
@@ -75,6 +82,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
         boards={other.boards.map((b) => ({ id: b.id, name: b.name, visibility: b.visibility, itemIds: b.itemIds, role: b.role, owner: b.owner, editors: b.editors, album: !!b.style.album, peek: peeks[b.id] ?? null }))}
         others={others}
         pieces={plan.pieces}
+        journals={plan.available && books.available ? books.peeks : null}
+        did={did}
+        askJournal={typeof sp.journal === "string" ? sp.journal : null}
         piecesOn={plan.available}
         placesOn={await boardPlacesOn()}
         album={album.photos}

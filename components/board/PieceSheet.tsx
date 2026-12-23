@@ -6,6 +6,8 @@ import Icon from "../Icon";
 import { TileMedia, photoOf, type Item } from "./media";
 import { RecordsForm, withNext } from "./RecordsCard";
 import { BLANK_RECORDS } from "@/lib/records";
+import JournalSetup from "./JournalSetup";
+import type { Journal } from "@/lib/journalKinds";
 import type { LinkedBoard } from "./Pieces";
 import { usePlans } from "../careers/usePlans";
 import { CAREERS } from "@/lib/careers/data";
@@ -27,6 +29,7 @@ const BLANK: Record<PieceKind, any> = {
   tracker: { title: "", unit: "", start: "", goal: "", goalTo: "", log: [] },
   note: { title: "", text: "" },
   records: BLANK_RECORDS,
+  journal: null,
   recipe: { guideId: "" },
   program: { guideId: "" },
   board: { boardId: "" },
@@ -42,11 +45,12 @@ function Money({ name, from, to, hint = ["$", "optional"], onFrom, onTo, onEnter
   return <span className="pc-range">{box(from, 0, onFrom)}<small>to</small>{box(to, 1, onTo)}</span>;
 }
 
-export default function PieceSheet({ kind: startKind, video, piece, section, together, items, sectionItems, photos, boards, inspo, onSave, onRemove, onClose, makeBoard }: {
+export default function PieceSheet({ kind: startKind, video, piece, section, together, items, sectionItems, photos, boards, inspo, onSave, onRemove, onClose, makeBoard, journalsOn }: {
   kind: PieceKind | null; /** The link form, worded for a video. */ video?: boolean; piece?: Piece; section: string; together: boolean;
   items: Item[]; sectionItems: Item[]; photos: Record<string, string>; boards: LinkedBoard[]; inspo: string[];
   onSave: (kind: PieceKind, data: unknown, shared: boolean) => Promise<void>;
   onRemove: () => Promise<void>; onClose: () => void; makeBoard: (name: string) => Promise<string>;
+  /** Whether journals are switched on yet. */ journalsOn: boolean;
 }) {
   const [kind, setKind] = useState(startKind);
   const [d, setD] = useState<any>(piece ? { ...piece.data } : startKind ? BLANK[startKind] : null);
@@ -99,6 +103,8 @@ export default function PieceSheet({ kind: startKind, video, piece, section, tog
   );
   const title = !kind ? "Add to your plan" : video ? "Add a video" : piece ? (kind === "flow" ? "Edit goal" : `Edit ${PIECE_KINDS[kind].label.toLowerCase()}`) : PIECE_KINDS[kind].label;
 
+  if (kind === "journal") return <JournalSetup journal={piece?.kind === "journal" ? (piece.data as Journal) : undefined} onSave={(j) => onSave("journal", j, false)} onRemove={piece ? onRemove : undefined} onClose={onClose} />;
+
   return (
     <div className="modal-back" onClick={onClose}>
       <div className="modal stack ps-sheet" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
@@ -109,7 +115,7 @@ export default function PieceSheet({ kind: startKind, video, piece, section, tog
 
         {!kind && (
           <div className="ps-kinds">
-            {(Object.keys(PIECE_KINDS) as PieceKind[]).map((k) => (
+            {(Object.keys(PIECE_KINDS) as PieceKind[]).filter((k) => k !== "journal" || journalsOn).map((k) => (
               <button key={k} onClick={() => pick(k)}><span><Icon name={PIECE_KINDS[k].icon} size={18} /></span><b>{PIECE_KINDS[k].label}</b><small>{PIECE_KINDS[k].hint}</small></button>
             ))}
           </div>

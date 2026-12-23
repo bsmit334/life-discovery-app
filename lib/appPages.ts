@@ -71,6 +71,7 @@ export const APP_PAGES: AppPage[] = [
   { title: "Host a watch party", about: "Pick a game or movie and invite people", href: "/watch/new", icon: "play", member: true, also: ["watch party", "movie night", "game night"] },
   // Yours
   { title: "Life Board", about: "Everything you've saved and want to do", href: "/board", icon: "board", member: true, also: ["board", "my board", "vision board", "saved", "bookmarks", "bucket list", "goals", "collage", "flow chart", "shared album", "photo album", "customize", "customise", "board colours", "background", "font", "layout"] },
+  { title: "Journal", about: "A private page for every day or week, on your board", href: "/board?journal=open", icon: "book", member: true, also: ["journal", "diary", "daily journal", "weekly journal", "gratitude", "mood", "write", "training log"] },
   { title: "Journey", about: "What you've tried, with your notes and photos", href: "/board?tab=journey", icon: "journey", member: true, also: ["tried", "diary", "memories", "history", "reflections"] },
   { title: "Your weekend picks", about: "Ideas picked for this weekend", href: "/weekend", icon: "calendar", member: true, also: ["weekend", "this weekend", "weekend ideas"] },
   { title: "Your recap", about: "What you did this month, ready to share", href: "/recap", icon: "spark", member: true, also: ["recap", "wrapped", "monthly summary", "stats"] },

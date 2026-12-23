@@ -34,7 +34,7 @@ const STILL_ON = `(exists (select 1 from life_boards lb where lb.id = p.board_id
 export async function listPhotos(userId: string, boardId: string | null): Promise<{ available: boolean; photos: AlbumPhoto[] }> {
   if (boardId) await reach(userId, boardId);
   try {
-    const where = boardId ? `p.board_id = $2 and (p.user_id = $1 or (p.shared and ${STILL_ON} and ${notBlockedSql("$1", "p.user_id")}))` : "p.user_id = $1 and p.board_id is null";
+    const where = boardId ? `p.board_id = $2 and (p.user_id = $1 or (p.shared and ${STILL_ON} and ${notBlockedSql("$1", "p.user_id")}))` : "p.user_id = $1 and p.board_id is null and p.section not like 'jr:%'";
     const rows = await (await db()).query(
       `select ${COLS} from board_photos p join users u on u.id = p.user_id where ${where} order by coalesce(p.taken_on, p.created_at::date) desc, p.created_at desc`, boardId ? [userId, boardId] : [userId]);
     return { available: storageMode() !== "off", photos: rows.map((r) => toPhoto(r, userId)) };
@@ -44,10 +44,15 @@ export async function listPhotos(userId: string, boardId: string | null): Promis
   }
 }
 
+/** The photos on one page of a journal (lib/journalStore.ts). They're filed as "jr:<page>", which no section can be called, and never show on a board. */
+export async function pagePhotos(userId: string, filed: string): Promise<AlbumPhoto[]> {
+  return (await (await db()).query(`select ${COLS} from board_photos p join users u on u.id = p.user_id where p.user_id = $1 and p.section = $2 order by p.created_at`, [userId, filed])).map((r) => toPhoto(r, userId));
+}
+
 /** Every photo you added yourself, on any board, for putting in a story. Never other people's. */
 export async function myPhotos(userId: string): Promise<{ photos: AlbumPhoto[] }> {
   try {
-    const rows = await (await db()).query(`select ${COLS} from board_photos p join users u on u.id = p.user_id where p.user_id = $1 order by coalesce(p.taken_on, p.created_at::date) desc, p.created_at desc limit ${MAX_PHOTOS}`, [userId]);
+    const rows = await (await db()).query(`select ${COLS} from board_photos p join users u on u.id = p.user_id where p.user_id = $1 and p.section not like 'jr:%' order by coalesce(p.taken_on, p.created_at::date) desc, p.created_at desc limit ${MAX_PHOTOS}`, [userId]);
     return { photos: rows.map((r) => toPhoto(r, userId)) };
   } catch (e) {
     if (missingTable(e)) return { photos: [] };
@@ -57,7 +62,7 @@ export async function myPhotos(userId: string): Promise<{ photos: AlbumPhoto[] }
 
 const isJpeg = (b: Uint8Array) => b.length > 100 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
 
-export async function addPhoto(userId: string, input: { full: Uint8Array; small: Uint8Array; section?: unknown; boardId?: unknown; caption?: unknown; takenOn?: unknown; w?: unknown; h?: unknown; shared?: unknown }): Promise<AlbumPhoto> {
+export async function addPhoto(userId: string, input: { full: Uint8Array; small: Uint8Array; section?: unknown; boardId?: unknown; caption?: unknown; takenOn?: unknown; w?: unknown; h?: unknown; shared?: unknown; /** Set by the server for a journal page, never from a form. */ filed?: string }): Promise<AlbumPhoto> {
   const boardId = typeof input.boardId === "string" && input.boardId ? input.boardId : null;
   const board = boardId ? await reach(userId, boardId) : null;
   if (!isJpeg(input.full) || !isJpeg(input.small)) throw new AppError(400, "We couldn't read that photo. Try a different one.");
@@ -74,7 +79,7 @@ export async function addPhoto(userId: string, input: { full: Uint8Array; small:
     await putPrivate(file(userId, id, "small"), input.small);
     await d.query(
       "insert into board_photos (id, user_id, board_id, section, caption, taken_on, w, h, bytes, shared, created_at) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)",
-      [id, userId, boardId, sectionKey(String(input.section ?? "")), text(input.caption), day(input.takenOn), px(input.w), px(input.h), bytes, !!board && (input.shared === true || !!board.style.album), now()],
+      [id, userId, boardId, input.filed ?? sectionKey(String(input.section ?? "")), text(input.caption), day(input.takenOn), px(input.w), px(input.h), bytes, !!board && (input.shared === true || !!board.style.album), now()],
     );
   } catch (e) {
     if (missingTable(e)) throw notSwitchedOn();

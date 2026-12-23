@@ -31,7 +31,8 @@ async function shrink(bmp: ImageBitmap, side: number, quality: number): Promise<
   return b;
 }
 
-async function send(f: File, to: { section: string; boardId: string | null; shared: boolean }): Promise<AlbumPhoto> {
+/** Shrinks a photo and sends it to private storage. */
+export async function sendPhoto<T>(f: File, url: string, fields: Record<string, string>): Promise<T> {
   const taken = takenDay(new Uint8Array(await f.slice(0, 131072).arrayBuffer()));
   const bmp = await createImageBitmap(f, { imageOrientation: "from-image" }).catch(() => { throw new Error("We couldn't read that photo. A screenshot of it usually works."); });
   const d = new FormData();
@@ -41,16 +42,16 @@ async function send(f: File, to: { section: string; boardId: string | null; shar
     d.set("w", String(bmp.width));
     d.set("h", String(bmp.height));
   } finally { bmp.close(); }
-  d.set("section", to.section);
-  if (to.boardId) d.set("boardId", to.boardId);
-  if (to.shared) d.set("shared", "1");
+  for (const [k, v] of Object.entries(fields)) d.set(k, v);
   // A date in the future is a camera with the wrong clock.
   if (taken && taken <= cityToday()) d.set("takenOn", taken);
-  const r = await fetch("/api/board/photos", { method: "POST", body: d });
+  const r = await fetch(url, { method: "POST", body: d });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || "That photo didn't upload. Try again.");
-  return j as AlbumPhoto;
+  return j as T;
 }
+const send = (f: File, to: { section: string; boardId: string | null; shared: boolean }) =>
+  sendPhoto<AlbumPhoto>(f, "/api/board/photos", { section: to.section, ...(to.boardId ? { boardId: to.boardId } : {}), ...(to.shared ? { shared: "1" } : {}) });
 
 export function AddPhotos({ section, name, boardId, together, album = null, onAdded, onClose }: {
   section: string; name: string; boardId: string | null; together: boolean; /** In a shared album: who sees what you add. */ album?: string | null; onAdded: (p: AlbumPhoto) => void; onClose: () => void;

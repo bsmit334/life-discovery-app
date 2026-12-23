@@ -4,6 +4,7 @@ import type { Activity, BoardItem } from "@/lib/types";
 import { CATEGORY_LABELS, type Category } from "@/lib/types";
 import { daysUntil } from "@/lib/dates";
 import type { Piece as PlanPiece } from "@/lib/boardPieces";
+import type { JournalPeek } from "@/lib/journalKinds";
 import { photoSrc, type AlbumPhoto } from "@/lib/albums";
 import PlanFace from "./PlanFace";
 import { PairFace } from "./Album";
@@ -18,7 +19,7 @@ export type Item = BoardItem & { activity: Activity | null; cover?: { kind: "ima
   /** Not a save: a section of the board, shown as a photo that opens its own board. */
   section?: { key: string; href?: string; count: number; plan: boolean; photos?: number };
   /** Not a save either: a plan piece (flow chart, booking, list...) sitting on the board. */
-  piece?: { of: PlanPiece; photo: string | null };
+  piece?: { of: PlanPiece; photo: string | null; /** A journal: which pages are written. */ peek?: JournalPeek; /** The board's paper colour. */ follow?: string };
   /** One of your own photos, in an album section. */
   own?: AlbumPhoto;
   /** Your first and latest photo, side by side. */
@@ -61,7 +62,7 @@ export function TileMedia({ i, photos, large, controls }: { i: Item; photos: Rec
     return () => io.disconnect();
   }, [controls]);
   if (i.pair) return <PairFace a={i.pair[0]} b={i.pair[1]} />;
-  if (i.piece) return <PlanFace piece={i.piece.of} photo={i.piece.photo} />;
+  if (i.piece) return <PlanFace piece={i.piece.of} photo={i.piece.photo} peek={i.piece.peek} follow={i.piece.follow} />;
   if (!picked && i.cover?.kind === "video") {
     return <video ref={ref} className="tm" src={i.cover.still ? i.cover.url : `${i.cover.url}#t=0.1`} poster={i.cover.still} muted loop playsInline preload="metadata" autoPlay={controls} controls={controls} />;
   }

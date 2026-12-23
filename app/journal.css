@@ -1,0 +1,74 @@
+/* Journals on the Life Board: the open book (jb-), setting one up (js-), and its tile (pf-j). --jp is the page's colour, --ji its ink, --jf its writing. */
+.jb-back { padding: 0; }
+.jb { position: relative; display: flex; flex-direction: column; width: 100%; height: 100dvh; background-color: var(--jp); color: var(--ji); overflow: hidden; padding-top: var(--safe-top, 0px); }
+.jb button { font: inherit; color: inherit; cursor: pointer; }
+.jb-top { flex: none; display: flex; align-items: center; gap: 4px; padding: 6px 8px; }
+.jb-top > b { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.jb-state { font-size: 12.5px; padding: 0 6px; opacity: .8; }
+.jb .jb-ico { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; }
+.jb .jb-ico:hover, .jb .jb-ico.on { background: color-mix(in srgb, var(--ji) 12%, transparent); }
+.jb .jb-ico:disabled { opacity: .25; cursor: default; background: none; }
+.jb-page { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 8px 20px calc(40px + var(--safe-bottom, 0px)); display: flex; flex-direction: column; gap: 22px; }
+.jb-page > * { flex: none; width: 100%; max-width: 640px; margin-left: auto; margin-right: auto; }
+.jb-page p { margin: 0 auto; }
+.jb-big { margin: 0; font-family: var(--jf); font-size: 30px; line-height: 1.15; letter-spacing: -.02em; color: inherit; }
+.jb-when { display: flex; align-items: center; text-align: center; margin-top: 4px; }
+.jb-when > div { flex: 1; min-width: 0; } .jb-when small { font-size: 13.5px; opacity: .85; }
+.jb-week { display: grid; grid-template-columns: repeat(7, 1fr); }
+.jb-week button { display: grid; justify-items: center; gap: 2px; padding: 8px 0; min-height: 60px; border: 0; border-radius: 16px; background: none; }
+.jb-week small { font-size: 12px; opacity: .8; } .jb-week b { font-size: 16px; font-weight: 600; }
+.jb-week i { width: 6px; height: 6px; border-radius: 50%; } .jb-week i.yes { background: currentColor; }
+.jb-week button.on { background: var(--ji); color: var(--jp); } .jb-week button:disabled { opacity: .35; cursor: default; }
+.jb .jb-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 6px 14px; border: 1.5px solid color-mix(in srgb, var(--ji) 35%, transparent); border-radius: 99px; background: var(--jp); font-size: 14px; font-weight: 600; text-align: left; }
+.jb-page > .jb-now { width: auto; align-self: center; }
+.jb-moods { display: grid; grid-template-columns: repeat(5, 1fr); }
+.jb-moods button { display: grid; justify-items: center; gap: 5px; padding: 6px 0; border: 0; background: none; transition: transform .15s; }
+.jb-moods small { font-size: 12px; font-weight: 600; } .jb-moods .off svg { opacity: .45; } .jb-moods .on { transform: scale(1.12); }
+.jb-did > small { display: block; margin-bottom: 8px; font-size: 13px; opacity: .85; } .jb-did > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.jb-q > b { display: block; font-family: var(--jf); font-size: 17px; font-weight: 700; margin-bottom: 2px; }
+.jb textarea.jb-words { display: block; width: 100%; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; resize: none; overflow: hidden; background: transparent; color: var(--ji); caret-color: var(--ji); font-family: var(--jf); font-size: 18px; line-height: 32px; }
+.jb textarea.jb-words::placeholder { color: var(--ji); opacity: .6; }
+.jb-photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.jb-photos > * { aspect-ratio: 1; border-radius: 14px; overflow: hidden; }
+.jb-photos button { padding: 0; border: 0; background: none; } .jb-photos img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.jb-photos label { margin: 0; display: grid; place-content: center; justify-items: center; gap: 6px; border: 1.5px dashed color-mix(in srgb, var(--ji) 45%, transparent); background: var(--jp); font-size: 13px; font-weight: 600; cursor: pointer; text-align: center; }
+.jb-photos label:focus-within { outline: 2px solid var(--ji); } .jb-photos input { position: absolute; width: 1px; height: 1px; opacity: 0; padding: 0; } .jb-photos .busy { opacity: .7; }
+.jb-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; } .jb-foot button { border: 0; background: none; padding: 10px 0; text-decoration: underline; }
+.jb-note { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 14px; border-radius: 16px; background: var(--jp); border: 1.5px solid currentColor; } .jb-note p { width: 100%; margin: 0; font-size: 14.5px; }
+.jb-month h3 { margin: 0 0 6px; font-size: 14px; font-weight: 600; }
+.jb-month > button { display: flex; align-items: center; gap: 14px; width: 100%; padding: 12px 0; border: 0; border-top: 1px solid color-mix(in srgb, var(--ji) 18%, transparent); background: none; text-align: left; }
+.jb-num { flex: 0 0 42px; display: grid; justify-items: center; } .jb-num b { font-size: 21px; line-height: 1.1; } .jb-num small { font-size: 11.5px; opacity: .85; }
+.jb-peek { flex: 1; min-width: 0; font-family: var(--jf); font-size: 15.5px; line-height: 1.4; overflow-wrap: anywhere; } .jb-peek small { display: block; font-size: 12.5px; opacity: .85; }
+.jb-month .mood { flex: none; }
+.jb-zoom { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 16px; background: rgba(0, 0, 0, .92); color: #fff; }
+.jb-zoom img { max-width: 100%; min-height: 0; max-height: 82dvh; object-fit: contain; border-radius: 10px; }
+.jb-zoom button { border: 0; border-radius: 99px; background: #fff; color: #1f1b17; padding: 11px 20px; font-weight: 600; margin: 0 5px; }
+@media (min-width: 700px) { .jb { width: min(760px, 94vw); height: min(900px, 92dvh); border-radius: 26px; padding-top: 0; } .jb-page { padding-left: 44px; padding-right: 44px; } }
+
+/* The paper. Lines sit under each line of writing; dots and squares cover the page. */
+.jpaper-lined textarea.jb-words { background: repeating-linear-gradient(transparent 0 31px, color-mix(in srgb, var(--ji) 17%, transparent) 31px 32px); }
+.jpaper-dots { background-image: radial-gradient(color-mix(in srgb, var(--ji) 22%, transparent) 1.2px, transparent 1.4px); background-size: 20px 20px; }
+.jpaper-grid { background-image: linear-gradient(color-mix(in srgb, var(--ji) 9%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--ji) 9%, transparent) 1px, transparent 1px); background-size: 20px 20px; }
+
+/* Setting one up. */
+.js-kits { flex: none; align-content: start; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 10px; } @media (min-width: 520px) { .js-kits { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.js-kits button { display: flex; flex-direction: column; gap: 7px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; } .js-kits small { font-size: 13px; line-height: 1.35; color: var(--ink-2); }
+.js-mini, .js-preview { background-color: var(--jp); color: var(--ji); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .1); }
+.js-mini { display: flex; align-items: flex-end; flex: none; height: 116px; border-radius: 14px; padding: 12px; border-left: 7px solid color-mix(in srgb, var(--ji) 70%, var(--jp)); } .js-mini b { font-family: var(--jf); font-size: 17px; line-height: 1.15; }
+.js-mini.jpaper-lined, .js-preview.jpaper-lined, .pf-j.jpaper-lined { background-image: repeating-linear-gradient(transparent 0 18px, color-mix(in srgb, var(--ji) 13%, transparent) 18px 19px); }
+.js-preview { border-radius: 18px; padding: 18px; } .js-preview b { font-family: var(--jf); font-size: 21px; } .js-preview p { margin: 8px 0 0; font-family: var(--jf); font-size: 16px; } .js-faces { display: flex; gap: 6px; margin-top: 8px; }
+.js-colours { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.js-colours button, .js-colours label { position: relative; width: 40px; height: 40px; margin: 0; padding: 0; border: 0; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .18); cursor: pointer; overflow: hidden; }
+.js-colours label { background: conic-gradient(#e58f7b, #f4d978, #7cc48f, #8ab6e8, #c9a4e4, #e58f7b); } .js-colours input { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; opacity: 0; cursor: pointer; }
+.js-colours .js-follow { width: auto; padding: 0 16px; border-radius: 99px; background: var(--soft); color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; box-shadow: none; }
+.js-colours .on { outline: 2.5px solid var(--ink); outline-offset: 2px; }
+
+/* On the board. */
+.pf.pf-j { background-color: var(--jp); color: var(--ji); } .pf-j .pf-title { font-family: var(--jf); }
+.pf-j > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; } .pf-j.pic { color: #fff; } .pf-j.pic .pf-in { background: linear-gradient(rgb(0 0 0 / .3), rgb(0 0 0 / .72)); }
+.pf-days { display: flex; gap: 2.5cqmin; } .pf-days > span { flex: 0 1 11cqmin; display: grid; justify-items: center; gap: 1.5cqmin; font-size: max(8px, 6cqmin); line-height: 1; }
+.pf-days i { width: 100%; max-width: 11cqmin; aspect-ratio: 1; border-radius: 50%; box-shadow: inset 0 0 0 1.5px currentColor; opacity: .45; } .pf-days i.yes { background: currentColor; opacity: 1; } .pf-days .mood { width: 100%; height: auto; display: block; }
+.jrow { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 0 0 22px; }
+.jrow > button { position: relative; height: 150px; padding: 0; border: 0; border-radius: 18px; overflow: hidden; cursor: pointer; background: var(--soft); color: var(--ink); font: inherit; }
+.jrow > button > .pf { position: absolute; inset: 0; } .jrow .jrow-new { display: grid; place-content: center; justify-items: center; gap: 6px; font-size: 14px; font-weight: 600; }
+.pc-journal { position: relative; display: block; width: 100%; height: 150px; padding: 0; border: 0; border-radius: 14px; overflow: hidden; cursor: pointer; font: inherit; } .pc-journal > .pf { position: absolute; inset: 0; }
