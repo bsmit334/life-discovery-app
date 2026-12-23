@@ -16,6 +16,8 @@ const TABS: [MusicTab, string][] = [["you", "For you"], ["new", "New releases"],
 const KEY = "lively-music-taste";
 /** With no picks yet, a mix to start from. */
 const STARTERS: GenreId[] = ["pop", "hiphop", "indie"];
+let keptNewest: Promise<Record<string, Release>> | null = null;
+const newestReleases = () => (keptNewest ??= call<Record<string, Release>>("/api/music?newest", undefined, "GET").catch((e) => { keptNewest = null; throw e; }));
 const kept = new Map<GenreId, Promise<GenreMusic>>();
 
 function genreMusic(id: GenreId): Promise<GenreMusic> {
@@ -49,6 +51,7 @@ export default function MusicPage({ gigs, today, cityName, guest, saved: savedAt
   const [loveNote, setLoveNote] = useState("");
   const [genre, setGenre] = useState<GenreId | null>(initialGenre);
   const [music, setMusic] = useState<Partial<Record<GenreId, GenreMusic>>>({});
+  const [newest, setNewest] = useState<Record<string, Release>>({});
   const [failed, setFailed] = useState<Partial<Record<GenreId, boolean>>>({});
   const [open, setOpen] = useState<Pick | null>(null);
   const [saved, setSaved] = useState(savedAtFirst);
@@ -58,6 +61,7 @@ export default function MusicPage({ gigs, today, cityName, guest, saved: savedAt
     try { t = cleanTaste(JSON.parse(localStorage.getItem(KEY) ?? "null")); } catch {}
     setTaste(t);
     setReady(true);
+    newestReleases().then(setNewest).catch(() => {}); // Artists still show, just without covers.
   }, []);
   function change(next: Taste) {
     setTaste(next);
@@ -68,8 +72,7 @@ export default function MusicPage({ gigs, today, cityName, guest, saved: savedAt
   const suggestions = useMemo(() => suggestArtists(taste, today), [taste, today]);
   const mine: GenreId[] = taste.genres.length ? taste.genres : has ? [...new Set(suggestions.map((s) => s.artist.genre))].slice(0, 3) : STARTERS;
   const shownGenre: GenreId = genre ?? mine[0];
-  // "For you" shows an artist's newest release, so it needs every genre on the page.
-  const needed = (!ready ? [] : tab === "new" || tab === "artists" ? [shownGenre] : tab === "you" ? [...new Set([...mine.slice(0, 5), ...suggestions.map((s) => s.artist.genre)])] : []).join(",");
+  const needed = (!ready ? [] : tab === "new" ? [shownGenre] : tab === "you" ? mine.slice(0, 5) : []).join(",");
   useEffect(() => {
     let live = true;
     for (const g of needed.split(",").filter(Boolean) as GenreId[]) {
@@ -109,7 +112,7 @@ export default function MusicPage({ gigs, today, cityName, guest, saved: savedAt
     </li>
   );
   const artistCard = (a: Artist, reason?: string) => {
-    const r = music[a.genre]?.newest[a.slug];
+    const r = newest[a.slug];
     return (
       <li key={a.slug}>
         <button className="mu-artist" onClick={() => setOpen({ artist: a, release: r })}>
@@ -134,7 +137,7 @@ export default function MusicPage({ gigs, today, cityName, guest, saved: savedAt
 
   // New music across your genres, taken in turns.
   const mix = useMemo(() => {
-    const lists = mine.map((g) => (music[g]?.fresh ?? []).map((r) => ({ r, g })));
+    const lists = mine.slice(0, 5).map((g) => (music[g]?.fresh ?? []).map((r) => ({ r, g })));
     const out: { r: Release; g: GenreId }[] = [];
     for (let i = 0; i < 12 && out.length < 12; i++) for (const l of lists) if (l[i] && out.length < 12 && !out.some((x) => x.r.id === l[i].r.id)) out.push(l[i]);
     return out;
@@ -184,8 +187,8 @@ export default function MusicPage({ gigs, today, cityName, guest, saved: savedAt
           <ul className="mu-artists">{suggestions.map((s) => artistCard(s.artist, s.reason))}</ul>
           <h2 className="section-title">Just out</h2>
           {mix.length ? <ul className="mu-grid">{mix.map((x) => releaseCard(x.r, x.g))}</ul>
-            : mine.every((g) => failed[g]) ? trouble
-            : mine.every((g) => music[g] || failed[g]) ? <p className="muted">Nothing brand new in your genres this month. See what&apos;s popular in New releases.</p> : waiting}
+            : mine.slice(0, 5).every((g) => failed[g]) ? trouble
+            : mine.slice(0, 5).every((g) => music[g] || failed[g]) ? <p className="muted">Nothing brand new in your genres this month. See what&apos;s popular in New releases.</p> : waiting}
         </>
       )}
 

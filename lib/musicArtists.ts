@@ -123,7 +123,7 @@ export const ARTIST_LIST = {
     The Rose | A band-first rock sound from Seoul | Coldplay, The 1975, Imagine Dragons |`,
   metal: `
     Kittie | Heavy icons who formed in London, Ontario as teenagers | Slipknot, Korn, Deftones | London
-    Spiritbox | Crushing riffs and soaring vocals from B.C. | Deftones, Architects, Evanescence | Canada
+    Spiritbox | Crushing riffs and soaring vocals from British Columbia | Deftones, Architects, Evanescence | Canada
     Gojira | Precise, massive and about the planet | Mastodon, Meshuggah, Metallica |
     Blood Incantation | Death metal that drifts into outer space | Pink Floyd, Death, Morbid Angel |
     Zeal & Ardor | Black metal meets spirituals | Tom Waits, Ghost, Rage Against the Machine |

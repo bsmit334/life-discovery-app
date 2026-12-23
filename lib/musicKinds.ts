@@ -38,12 +38,12 @@ export const ARTISTS: Artist[] = GENRES.flatMap(({ id: genre }) => ARTIST_LIST[g
 
 export interface Release {
   id: number; title: string; artist: string;
-  kind: "Album" | "EP" | "Single";
+  kind: "Album" | "EP" | "Single" | "Song";
   /** Cover art, shown from Apple's own servers and never copied. "" when there is none. */ art: string;
   /** YYYY-MM-DD */ date: string;
   /** Its page on Apple Music. */ url: string;
 }
-export interface GenreMusic { popular: Release[]; fresh: Release[]; soon: Release[]; newest: Record<string, Release> }
+export interface GenreMusic { popular: Release[]; fresh: Release[]; soon: Release[] }
 
 /** Out in the last ten weeks counts as new. */
 export const NEW_DAYS = 70;

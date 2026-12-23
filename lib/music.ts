@@ -47,20 +47,39 @@ export function readNewest(json: Json, today: string): Record<string, Release> {
   return out;
 }
 
-/** What's popular, new and coming up in a genre, with the newest release from each artist we suggest. */
+/** Songs selling well, as the single or album each one is on. */
+export function readSongs(json: Json): Release[] {
+  const e = json?.feed?.entry;
+  return (Array.isArray(e) ? e : e ? [e] : []).flatMap((x: Json) => {
+    const album = String(x.id?.label ?? "").match(/\/album\/[^/]+\/(\d+)/)?.[1];
+    const r = release({ id: album, title: x["im:name"]?.label, artist: x["im:artist"]?.label, art: x["im:image"]?.at?.(-1)?.label, date: x["im:releaseDate"]?.label, url: x.id?.label });
+    return r ? [{ ...r, kind: "Song" as const }] : [];
+  });
+}
+
+/**
+ * The newest release from every artist we suggest, in one question: Apple answers about 20 a minute, so
+ * asking artist by artist (or even genre by genre) would run out on a busy evening.
+ */
+export async function newestReleases(today = cityToday()): Promise<Record<string, Release>> {
+  const known = ARTISTS.flatMap((a) => (a.apple ? [a.apple] : []));
+  return known.length ? readNewest(await get(`https://itunes.apple.com/lookup?id=${known.join(",")}&entity=album&limit=4&sort=recent&country=ca`), today) : {};
+}
+
+const same = (r: Release) => `${r.artist}|${r.title}`.toLowerCase().replace(/[^\p{L}\p{N}|]+/gu, "");
+
+/** What's new, popular and coming up in a genre: the charts, plus anything recent from the artists we suggest. */
 export async function genreMusic(id: GenreId, today = cityToday()): Promise<GenreMusic> {
-  const g = genreOf(id)!;
-  const known = ARTISTS.filter((a) => a.genre === id && a.apple).map((a) => a.apple);
-  const [chart, newest] = await Promise.all([
-    get(`https://itunes.apple.com/ca/rss/topalbums/limit=100/genre=${g.apple}/json`).then(readChart),
-    known.length ? get(`https://itunes.apple.com/lookup?id=${known.join(",")}&entity=album&limit=8&sort=recent&country=ca`).then((j) => readNewest(j, today)).catch(() => ({})) : {},
-  ]);
+  const feed = (kind: "albums" | "songs") => get(`https://itunes.apple.com/ca/rss/top${kind}/limit=100/genre=${genreOf(id)!.apple}/json`);
+  // The albums are the page. The rest only adds to it, so one of those failing is fine.
+  const [albums, songs, newest] = await Promise.all([feed("albums").then(readChart), feed("songs").then(readSongs).catch(() => []), newestReleases(today).catch((): Record<string, Release> => ({}))]);
+  const ours = ARTISTS.filter((a) => a.genre === id).flatMap((a) => newest[a.slug] ?? []);
   const since = addDays(today, -NEW_DAYS);
-  const byNewest = (a: Release, b: Release) => b.date.localeCompare(a.date);
+  const all = [...new Map([...songs.slice(0, 50), ...albums, ...ours].map((r) => [same(r), r])).values()];
+  const fresh = [...new Map(all.filter((r) => r.date <= today && r.date >= since).map((r) => [r.id, r])).values()];
   return {
-    fresh: chart.filter((r) => r.date <= today && r.date >= since).sort(byNewest).slice(0, 30),
-    soon: chart.filter((r) => r.date > today).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 12),
-    popular: chart.filter((r) => r.date <= today).slice(0, 12),
-    newest,
+    fresh: fresh.sort((a, b) => b.date.localeCompare(a.date)).slice(0, 30),
+    soon: all.filter((r) => r.date > today).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 12),
+    popular: albums.filter((r) => r.date <= today).slice(0, 12),
   };
 }

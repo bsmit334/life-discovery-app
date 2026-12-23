@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { freshDB } from "./helpers";
 import { cityToday } from "@/lib/dates";
-import { genreMusic, readChart, readNewest } from "@/lib/music";
+import { genreMusic, newestReleases, readChart, readNewest, readSongs } from "@/lib/music";
 import { ARTISTS, cleanTaste, GENRES, knownArtist, NO_TASTE, playsIn, releaseLine, suggestArtists } from "@/lib/musicKinds";
 import { addCustomBoardItem, listBoard, signup } from "@/lib/services";
 import { sectionPhoto } from "@/lib/photos";
@@ -74,7 +74,7 @@ describe("releases from Apple Music", () => {
   });
   it("sorts a genre into new, coming soon and popular", async () => {
     const asked: string[] = [];
-    vi.stubGlobal("fetch", async (u: string) => { asked.push(u); return Response.json({ feed: { entry: [entry(1, "Old", "1987-08-03"), entry(2, "New", "2026-12-04"), entry(3, "Newer", "2026-12-18"), entry(4, "Later", "2027-02-19")] }, results: [] }); });
+    vi.stubGlobal("fetch", async (u: string) => { asked.push(u); if (u.includes("topsongs")) throw new Error("busy"); return Response.json({ feed: { entry: [entry(1, "Old", "1987-08-03"), entry(2, "New", "2026-12-04"), entry(3, "Newer", "2026-12-18"), entry(4, "Later", "2027-02-19")] }, results: [] }); });
     const m = await genreMusic("rock", TODAY);
     expect(asked[0]).toContain("genre=21/");
     expect(m.fresh.map((r) => r.title)).toEqual(["Newer", "New"]);
@@ -83,10 +83,22 @@ describe("releases from Apple Music", () => {
     expect(releaseLine(m.soon[0], TODAY)).toMatch(/^Album · Out Feb\.? 19, 2027$/);
   });
   it("keeps each artist's newest release that's already out", () => {
-    const a = ARTISTS.find((x) => x.apple);
-    if (!a) return;
+    const a = ARTISTS.find((x) => x.apple)!;
     const row = (id: number, d: string) => ({ wrapperType: "collection", artistId: a.apple, collectionId: id, collectionName: `R${id}`, artistName: a.name, artworkUrl100: "https://is1-ssl.mzstatic.com/x/100x100bb.jpg", releaseDate: `${d}T07:00:00Z`, collectionViewUrl: `https://music.apple.com/ca/album/r/${id}` });
     expect(readNewest({ results: [{ wrapperType: "artist", artistId: a.apple }, row(1, "2024-01-01"), row(2, "2026-11-01"), row(3, "2027-05-01")] }, TODAY)[a.slug].id).toBe(2);
+  });
+  it("points a song at the single or album it's on", () => {
+    const song = { ...entry(77, "Tune", "2026-12-18", { url: "https://music.apple.com/ca/album/tune/500?i=77" }) };
+    expect(readSongs({ feed: { entry: [song, { ...song, "im:releaseDate": undefined }] } })).toEqual([expect.objectContaining({ id: 500, title: "Tune", kind: "Song" })]);
+  });
+  it("asks about every artist at once, and knows nearly all of them", async () => {
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", async (u: string) => { asked.push(u); return Response.json({ results: [] }); });
+    await newestReleases(TODAY);
+    expect(asked).toHaveLength(1);
+    expect(ARTISTS.filter((a) => !a.apple).length).toBeLessThan(5);
+    const nums = ARTISTS.flatMap((a) => a.apple ?? []);
+    expect(new Set(nums).size).toBe(nums.length);
   });
   it("lets anyone ask, refuses unknown genres, and says so when Apple can't be reached", async () => {
     vi.stubGlobal("fetch", async () => { throw new Error("offline"); });
