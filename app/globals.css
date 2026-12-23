@@ -71,6 +71,9 @@ p { line-height: 1.5; margin: 0 0 12px; }
 .pills { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 2px 0 10px; }
 .pills::-webkit-scrollbar { display: none; }
 input, textarea, select { width: 100%; font: inherit; font-size: 15px; padding: 12px 16px; border-radius: var(--radius); border: 2px solid var(--soft-2); background: #fff; color: var(--ink); outline: none; }
+/* iPhones draw date and time boxes their own way: padding is added on top of the width, so they run off the edge. */
+input[type="date"], input[type="time"] { -webkit-appearance: none; appearance: none; min-width: 0; max-width: 100%; min-height: 48px; }
+input::-webkit-date-and-time-value { text-align: left; margin: 0; min-height: 1.3em; }
 input:focus, textarea:focus, select:focus { border-color: #8fb4ff; box-shadow: 0 0 0 3px rgba(0, 100, 255, .12); }
 textarea { min-height: 90px; resize: vertical; }
 label { display: block; font-size: 13px; font-weight: 600; margin: 0 0 6px 4px; }
@@ -2159,10 +2162,6 @@ button.bhero-lock { border: 0; font: inherit; font-size: 12px; font-weight: 600;
 .ccomp-card:has(.cf-shape) { box-shadow: none; transform: none; }
 /* Make it happen */
 .planit-cta { justify-content: center; }
-.planit-friends { display: flex; flex-wrap: wrap; gap: 10px; }
-.planit-friend { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 64px; border: 0; background: none; padding: 0; cursor: pointer; color: inherit; font-size: 12px; }
-.planit-friend .invite-av { width: 48px; height: 48px; background: #e9efe4; color: #164a3a; box-shadow: inset 0 0 0 2px transparent; }
-.planit-friend.on .invite-av { background: #164a3a; color: #c5dc58; box-shadow: 0 0 0 3px #c5dc58; }
 .planit-done { display: flex; flex-direction: column; gap: 4px; padding: 16px; border-radius: 16px; background: #164a3a; color: #fff; }
 .planit-done .muted { color: rgba(255,255,255,.78); }
 .planit-day { display: inline-block; align-self: flex-start; background: #c5dc58; color: #164a3a; font-weight: 800; font-size: 12px; padding: 4px 10px; border-radius: 999px; text-transform: uppercase; letter-spacing: .04em; }
@@ -3326,3 +3325,9 @@ img[data-wait] { background-color: var(--soft); object-position: 0 -99999px; }
 .inv-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 @media (max-height: 740px) { .modal.inv-sheet .who-list { max-height: 34dvh; } }
 @media (min-width: 700px) { .inv-days, .who-picked { flex-wrap: wrap; } }
+.who-text { flex-shrink: 0; margin: -4px -8px; width: calc(100% + 16px); }
+.who-ic { width: 44px; height: 44px; border-radius: 50%; background: #e9efe4; color: #164a3a; display: grid; place-items: center; flex-shrink: 0; }
+.who-phone { display: flex; gap: 8px; align-items: center; } .who-phone input { flex: 1; min-width: 0; }
+.who-phone ~ p { margin: 6px 0 0; }
+.inv-texts { display: flex; flex-direction: column; gap: 8px; } .inv-texts p { margin: 0; }
+.planit .who-list { max-height: 32dvh; }

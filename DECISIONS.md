@@ -609,3 +609,11 @@ over a still picture, which iPhones don't always do, and there was no time limit
 - **A still is optional.** Without one, the video still opens.
 - **Everything has a limit:** 20 seconds to open, then "Try again". Cancel works at any point, while uploading too.
 - **An upload that stops moving for 30 seconds starts over,** up to three tries.
+
+## 57. Invite anyone, by name or by phone number (Dec 23, 2026, Brenden's request)
+
+- **"Make it happen" has the same invite list as everywhere else:** friends, group chats, and a search for anyone on Lively. Someone you don't follow each other with gets the plan as a message, under the usual message request rules and blocks.
+- **A phone number opens your own Messages app** with the plan's name, day, time and link written out. You press send, so the text comes from you, it costs Lively nothing, and it isn't us texting someone who never agreed to it. They answer with a first name.
+- **The number never reaches Lively.** It isn't sent, saved, or matched to an account (`lib/textInvite.ts`, `forServer`). It's only held in the open page, so a reload forgets it.
+- **One text per number, not one group text,** so people's numbers aren't shown to each other.
+- **Date and time boxes** drop the iPhone's own drawing, which adds padding on top of the width and ran off the screen. One rule in `globals.css` covers all of them.
