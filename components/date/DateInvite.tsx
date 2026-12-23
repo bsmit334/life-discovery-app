@@ -83,7 +83,7 @@ export default function DateInvite({ token, initial, title, look, member }: { to
   const done = (heading: string, text: string, change = true) => (
     <div className="invite-answer">
       <h2 ref={said} tabIndex={-1} className="invite-said">{heading}</h2>
-      {a.status === "yes" && a.picked && <DateDetails idea={a.picked.idea} day={a.picked.day} calendar={`/s/${token}/calendar`} />}
+      {a.status === "yes" && a.picked && <DateDetails idea={a.picked.idea} day={a.picked.day} calendar={{ path: `/s/${token}`, id: a.planId }} />}
       <p className="muted" style={{ margin: 0 }}>{text}</p>
       {change && !a.past && <div className="invite-small"><button type="button" className="linkish" onClick={() => setEditing(true)}>Change my answer</button></div>}
     </div>

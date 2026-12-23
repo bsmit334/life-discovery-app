@@ -1,4 +1,6 @@
 "use client";
+import type { CalendarEntry } from "@/lib/calendarKinds";
+import AddToCalendar from "../calendar/AddToCalendar";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -10,7 +12,7 @@ const SAID: Record<Status, string> = { in: "You're in", maybe: "You're a maybe",
 
 /** The answer box on an invite. Guests give a first name; members answer as themselves. */
 export default function InviteAnswer({ token, host, member, initial, claim, calendar, directions, planHref }: {
-  token: string; host: string; member: boolean; initial: { name: string; status: Status } | null; claim?: Status; calendar?: string; directions?: string; planHref?: string;
+  token: string; host: string; member: boolean; initial: { name: string; status: Status } | null; claim?: Status; calendar?: CalendarEntry; directions?: string; planHref?: string;
 }) {
   const router = useRouter();
   const [answer, setAnswer] = useState(initial);
@@ -69,7 +71,7 @@ export default function InviteAnswer({ token, host, member, initial, claim, cale
         <p className="muted" style={{ margin: 0 }}>{answer.status === "out" ? `${host} will see that you can't come.` : `${host} can see your answer. Keep this link: any change to the plan shows up here.`}</p>
         {answer.status !== "out" && (calendar || directions) && (
           <div className="invite-actions">
-            {calendar && <a className="btn" href={calendar}>Add to calendar</a>}
+            {calendar && <AddToCalendar entry={calendar} />}
             {directions && <a className="btn" href={directions} target="_blank" rel="noopener noreferrer">Directions</a>}
           </div>
         )}

@@ -51,6 +51,7 @@ export default async function Page() {
           <Link href="/board" className="btn">Life Board</Link>
           <Link href="/board?tab=journey" className="btn">Journey</Link>
           <Link href="/stories/settings" className="btn">Stories</Link>
+          <Link href="/calendar" className="btn">Connect your calendar</Link>
           <Link href="/invite" className="btn">Invite friends</Link>
         </div>
         <section id="school" className="set-sec"><CommunitySettings initial={await getCommunity(u.id)} /></section>

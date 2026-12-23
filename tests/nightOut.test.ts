@@ -8,7 +8,8 @@ import { listNotifications } from "@/lib/notifications";
 import { addDays, cityToday } from "@/lib/going";
 import { km } from "@/lib/geo";
 import { CITIES } from "@/lib/cities";
-import { clock, finalTimes, hop, startOf, minutesOf, nightCalendar } from "@/lib/nightKinds";
+import { nightParts } from "@/lib/calendarKinds";
+import { clock, finalTimes, hop, startOf, minutesOf } from "@/lib/nightKinds";
 import { clearOldSpots } from "@/lib/planSpots";
 import { looksLikeAddress, spotFrom, withUnit } from "@/lib/ownPlace";
 import { inviteToPlan } from "@/lib/friends";
@@ -135,8 +136,10 @@ describe("planning a night out", () => {
     expect(note.body).toContain(food.options[0].title);
     expect(note.body).toContain("Bo's place");
     await expect(vote(bo.id, plan.id, food.options[1].id, true)).rejects.toThrow(/locked in/);
-    const ics = nightCalendar(plan.title, plan.planDate!, plan.night, "https://x.test/plan/1");
-    expect(ics).toContain(`DTSTART:${plan.planDate!.replace(/-/g, "")}T190000`);
+    const parts = nightParts(plan.night);
+    expect(parts.start).toBe(19 * 60);
+    expect(JSON.stringify(parts)).toContain(food.options[0].title);
+    expect(JSON.stringify(parts)).not.toContain("Bo's place");
 
     await reopenNight(ann.id, plan.id);
     await vote(bo.id, plan.id, food.options[1].id, false);

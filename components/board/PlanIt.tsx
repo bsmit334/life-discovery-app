@@ -4,8 +4,10 @@
 // board asks how it went and lets you swap in your own photo.
 import { useState } from "react";
 import Link from "next/link";
+import AddToCalendar from "../calendar/AddToCalendar";
 import Icon from "../Icon";
 import { call } from "@/lib/client";
+import { looksLikeHome } from "@/lib/ownPlace";
 import { placeLine } from "@/lib/place";
 import { clock } from "@/lib/nightKinds";
 import type { GroupPlan } from "@/lib/friends";
@@ -38,19 +40,6 @@ export function quickNights(): { label: string; date: string }[] {
   return out.filter((x) => (seen.has(x.date) ? false : (seen.add(x.date), true)));
 }
 export const niceDay = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
-
-const icsText = (s: string) => s.replace(/\\/g, "\\\\").replace(/([,;])/g, "\\$1").replace(/\s*\n\s*/g, "\\n");
-
-/** A calendar file for the plan, made in the browser. With a time it's a two-hour event; without, the whole day. */
-export function calendarHref(title: string, date: string, o: { time?: string; place?: string } = {}) {
-  const d = date.replace(/-/g, "");
-  const end = iso(new Date(new Date(`${date}T12:00:00`).getTime() + 86400000)).replace(/-/g, "");
-  const stamp = (x: Date) => `${iso(x).replace(/-/g, "")}T${String(x.getHours()).padStart(2, "0")}${String(x.getMinutes()).padStart(2, "0")}00`;
-  const from = o.time ? new Date(`${date}T${o.time}:00`) : null;
-  const when = from ? [`DTSTART:${stamp(from)}`, `DTEND:${stamp(new Date(from.getTime() + 2 * 3600000))}`] : [`DTSTART;VALUE=DATE:${d}`, `DTEND;VALUE=DATE:${end}`];
-  const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Lively//EN", "BEGIN:VEVENT", `UID:${d}-${Math.random().toString(36).slice(2)}@lively`, ...when, `SUMMARY:${icsText(title)}`, ...(o.place ? [`LOCATION:${icsText(o.place)}`] : []), "END:VEVENT", "END:VCALENDAR"].join("\r\n");
-  return `data:text/calendar;charset=utf-8,${encodeURIComponent(ics)}`;
-}
 
 export default function PlanIt({ item, onPlanned, onClose, backLabel = "Back to my board" }: { item: Pick<Item, "title" | "activityId" | "planDate"> & Partial<Pick<Item, "place" | "activity">>; backLabel?: string; onPlanned: (date: string) => Promise<void>; onClose: () => void }) {
   const nights = quickNights();
@@ -103,7 +92,7 @@ export default function PlanIt({ item, onPlanned, onClose, backLabel = "Back to 
             {done.link && <TextThem phones={who.phones ?? []} plan={{ title: item.title, planDate: done.date, timeText }} url={done.link} />}
             <div className="row" style={{ flexWrap: "wrap" }}>
               {done.planId && <Link href={`/plan/${done.planId}`} className={`btn ${done.link ? "" : "primary"}`}><Icon name="people" size={16} /> Open the plan</Link>}
-              <a className="btn" href={calendarHref(item.title, done.date, { time, place: item.place ? placeLine(item.place) : item.activity?.address })} download={`${item.title.slice(0, 40)}.ics`}><Icon name="calendar" size={16} /> Add to calendar</a>
+              <AddToCalendar entry={{ uid: done.planId ? `plan-${done.planId}` : `board-${item.activityId ?? done.date}`, title: item.title, date: done.date, ...(time ? { start: Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5)) } : {}), place: item.place ? (looksLikeHome(item.place.name) ? undefined : placeLine(item.place)) : item.activity?.address, path: done.planId ? `/plan/${done.planId}` : "/board" }} />
               {item.activityId && <Link href={`/activity/${item.activityId}`} className="btn">Details and booking</Link>}
             </div>
             <button className="btn block" onClick={onClose}>{backLabel}</button>

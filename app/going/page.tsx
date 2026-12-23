@@ -115,6 +115,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ w
                 <span className="muted small">{nightLabel(m.night, today)} · Visible to: {VISIBILITY_LABELS[m.visibility].label}</span>
               </Link>
             ))}
+            <Link href="/calendar" className="linkish small">See your plans in your own calendar</Link>
           </section>
         )}
 
