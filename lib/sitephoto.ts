@@ -136,6 +136,7 @@ export function pagePhotos(html: string, pageUrl: string): string[] {
 const COMMON = new Set("the and restaurant cafe coffee bar grill pizza kitchen house shop store bakery sushi thai indian chinese food foods family gym fitness studio club centre center toronto london ontario canada".split(" "));
 const plain = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/&#0?39;|&rsquo;|&#8217;|['’]/g, "");
 const GAMBLING = /(?<![a-z])(casino|slot (?:gacor|online|resmi|deposit)|slot\d{2,}|gacor|togel|maxwin|rtp|judi|situs|jackpot|scatter|sportsbook|bookmakers?|betting|scommesse|aams|freebet|bandar|pragmatic play|pg soft|ufabet|baccarat|บาคาร่า)(?![a-z])/g;
+const ADULT = /(?<![a-z])(phim (?:sex|heo|18)|sex (?:viet|videos?|tube)|porno?|xvideos|xnxx|pornhub|jav hd|xxx)(?![a-z])/g;
 const DOMAIN_SELLER = /premium domain|domain (name )?(is |may be )?(available )?for sale|buy this domain|hugedomains|afternic|sedo domain/;
 const titleOf = (html: string) => plain(/<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1] ?? "");
 const seenIn = (html: string) => plain(html.replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, " ").replace(/<(?!meta)[^>]*>/gi, " "));
@@ -147,12 +148,12 @@ function names(text: string, name: string): boolean {
   return !need.length || need.some((w) => text.includes(w));
 }
 /**
- * Is this address a gambling page or for sale? Then nothing should link to it. That includes a business's own site
+ * Is this address a gambling or adult page, or for sale? Then nothing should link to it. That includes a business's own site
  * that hackers filled with gambling links (Wafels and More), because members would land on those.
  */
 export function isTakenOver(html: string): boolean {
   const seen = seenIn(html);
-  return /casino|betting|togel|gacor|jackpot|judi|domain (is )?for sale|buy this domain/.test(titleOf(html)) || (seen.match(GAMBLING) ?? []).length >= 3 || DOMAIN_SELLER.test(seen);
+  return /casino|betting|togel|gacor|jackpot|judi|phim sex|porn|xxx|domain (is )?for sale|buy this domain/.test(titleOf(html)) || (seen.match(GAMBLING) ?? []).length >= 3 || (seen.match(ADULT) ?? []).length >= 3 || DOMAIN_SELLER.test(seen);
 }
 /** Is this still the business's own site? */
 export function isTheirSite(html: string, name: string): boolean {
