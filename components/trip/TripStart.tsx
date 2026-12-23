@@ -1,6 +1,6 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { call } from "@/lib/client";
 import { cityToday } from "@/lib/dates";
 import { smallPhoto } from "@/lib/photoSize";
@@ -22,6 +22,9 @@ export default function TripStart({ from }: { from: { id: string; title: string;
   const [blank, setBlank] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  // Until the page is ready, a tap would reload it and lose which trip this is.
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
   async function start(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -57,7 +60,7 @@ export default function TripStart({ from }: { from: { id: string; title: string;
       )}
       {from && !blank && days < from.days && <p className="muted small">Our plan is {from.days} days. What doesn't fit in {days} goes to your ideas, so you can pick what to keep.</p>}
       {err && <p className="error" role="alert">{err}</p>}
-      <button className="btn primary block" disabled={busy}>{busy ? "Setting it up..." : "Start planning"}</button>
+      <button className="btn primary block" disabled={busy || !ready}>{busy ? "Setting it up..." : "Start planning"}</button>
     </form>
   );
 }
