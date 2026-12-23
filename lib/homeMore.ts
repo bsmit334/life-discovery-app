@@ -1,4 +1,5 @@
 // What comes next on Home as you keep scrolling (components/home/HomeFeed.tsx asks for a little at a time).
+import { shownBefore } from "./analytics";
 import type { CityId } from "./cities";
 import { listEvents, todayInLondon } from "./cityEvents";
 import { db } from "./db";
@@ -23,21 +24,22 @@ export const homeIdea = (a: Activity) => a.category !== "career" && hasRealPhoto
 /**
  * The next piece of Home: eight cards, one video or photo while there are any left, and every other time a row of
  * events. `seen` is everything already on the page, so nothing shows twice. Best matches first, then every other
- * place in the city with a photo, in a new order each day.
+ * place in the city with a photo, in a new order each day, the ones they haven't been shown lately first.
  */
-export async function homeMore(userId: string, city: CityId, o: { seen?: unknown; step?: unknown }): Promise<HomeMore> {
+export async function homeMore(userId: string, city: CityId, o: { seen?: unknown; step?: unknown; /** When they last pulled down to refresh. */ since?: number }): Promise<HomeMore> {
   const seen = new Set((Array.isArray(o.seen) ? o.seen : []).slice(0, MAX_SEEN).filter((x): x is string => typeof x === "string"));
   const wantEvents = Number(o.step) % 2 === 1;
-  const [feed, all, off, media, events] = await Promise.all([
-    getFeed(userId, city), allPublished(city), setAside(userId), nextMedia(userId, city, seen),
+  const [feed, all, off, media, events, shown] = await Promise.all([
+    getFeed(userId, city, o.since), allPublished(city), setAside(userId), nextMedia(userId, city, seen),
     wantEvents ? nextEvents(userId, city, seen) : [],
+    shownBefore(userId, o.since),
   ]);
   const inFeed = new Set(feed.map((r) => r.activity.id));
   const ideas = feed.filter((r) => !seen.has(r.activity.id) && homeIdea(r.activity));
   const seed = userId + cityToday();
   const places = all
     .filter((a) => !seen.has(a.id) && !inFeed.has(a.id) && !off.has(a.id) && homeIdea(a) && !/^(tor_)?lg_/.test(a.id))
-    .map((a) => ({ a, h: hash(seed + a.id) })).sort((x, y) => x.h - y.h)
+    .map((a) => ({ a, at: shown[a.id] ?? 0, h: hash(seed + a.id) })).sort((x, y) => x.at - y.at || x.h - y.h)
     .slice(0, CARDS).map(({ a }): Recommendation => ({ activity: a, score: 0, slot: "adjacent", reasons: [] }));
   const near = places.slice(0, Math.max(PLACES, CARDS - ideas.length));
   const picked = ideas.slice(0, CARDS - near.length);

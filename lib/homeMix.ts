@@ -23,12 +23,12 @@ const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; 
 /**
  * Members first. Every post takes a place an official video would have had, so the official ones thin out
  * and then disappear as people post. The first card is a member's fresh post when there is one, otherwise
- * an official video that changes from day to day.
+ * an official video that changes from day to day, and when they pull down to refresh.
  */
 export function mixMedia(posts: HomePost[], videos: VideoCard[], o: { viewerId: string; today: string; now?: number }): HomeMedia[] {
   const now = o.now ?? Date.now();
-  // Your own posts are here too, just never as the first thing you see.
-  const fresh = (p: HomePost) => p.post.author.id !== o.viewerId && now - Date.parse(p.post.createdAt) < FRESH_DAYS * 86400000;
+  // Your own posts and ones you've watched are here too, just never as the first thing you see.
+  const fresh = (p: HomePost) => !p.watched && p.post.author.id !== o.viewerId && now - Date.parse(p.post.createdAt) < FRESH_DAYS * 86400000;
   const members = posts.slice(0, MAX_POSTS);
   const spare = Math.max(0, MEDIA_SLOTS - members.length);
   const post = (item: HomePost): HomeMedia => ({ kind: "post", key: item.key, item });

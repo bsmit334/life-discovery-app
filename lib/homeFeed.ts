@@ -5,21 +5,23 @@ import { cityToday } from "./dates";
 import { mixMedia, MAX_POSTS, type HomeMedia, type HomePost } from "./homeMix";
 import { liveVideos, OFFICIAL_VIDEOS, type VideoCard, type VideoEvent } from "./officialVideos";
 import { postCards } from "./reels";
-import { rankPosts } from "./rankPosts";
+import { rankPosts, watchedPosts } from "./rankPosts";
 import { followingIds, reelsFeed } from "./social";
 import { currentMovies, upcomingGames } from "./watch";
 
 const DAYS = 60;
 
 /** Real members' recent posts, by the same rules as Reels (blocks, new accounts, hidden posts). Demo posts stay out. */
-export async function memberPosts(viewerId: string, o: { days: number; most: number; skip?: Set<string> } = { days: DAYS, most: MAX_POSTS }): Promise<HomePost[]> {
+export async function memberPosts(viewerId: string, o: { days: number; most: number; skip?: Set<string>; /** They asked for a fresh feed, so today's watching counts too. */ refreshed?: boolean } = { days: DAYS, most: MAX_POSTS }): Promise<HomePost[]> {
   const skip = [...(o.skip ?? [])];
   const posts = await reelsFeed(viewerId, {
     limit: Math.max(o.most, 12) * 3,
     where: (from) => ({ sql: `not p.is_demo and not u.is_demo and p.created_at > now() - make_interval(days => $${from}) and not (p.id = any($${from + 1}::text[]))`, params: [o.days, skip] }),
   });
-  const best = (await rankPosts(viewerId, posts, await followingIds(viewerId))).slice(0, o.most);
-  return (await postCards(viewerId, best)).filter((c): c is HomePost => c.kind === "post");
+  // Watched today still counts as new until tomorrow, so the page holds still when they come back to it.
+  const [following, watched] = await Promise.all([followingIds(viewerId), watchedPosts(viewerId, posts, o.refreshed ? undefined : cityToday())]);
+  const best = (await rankPosts(viewerId, posts, following, watched)).slice(0, o.most);
+  return (await postCards(viewerId, best)).filter((c): c is HomePost => c.kind === "post").map((c) => ({ ...c, watched: watched.has(c.key) }));
 }
 
 async function videoEvents(city: CityId, today: string): Promise<VideoEvent[]> {
@@ -40,7 +42,7 @@ export async function officialVideos(city: CityId): Promise<VideoCard[]> {
   return liveVideos({ today, events: await videoEvents(city, today), movies: currentMovies(today), games: upcomingGames(today) });
 }
 
-export async function homeMedia(viewerId: string, city: CityId): Promise<HomeMedia[]> {
-  const [posts, videos] = await Promise.all([memberPosts(viewerId), officialVideos(city)]);
-  return mixMedia(posts, videos, { viewerId, today: cityToday() });
+export async function homeMedia(viewerId: string, city: CityId, refreshed = 0): Promise<HomeMedia[]> {
+  const [posts, videos] = await Promise.all([memberPosts(viewerId, { days: DAYS, most: MAX_POSTS, refreshed: refreshed > 0 }), officialVideos(city)]);
+  return mixMedia(posts, videos, { viewerId, today: `${cityToday()}${refreshed || ""}` });
 }
