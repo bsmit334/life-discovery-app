@@ -25,7 +25,7 @@ describe("links to websites that stopped working", () => {
     expect(a.howToBegin.join()).not.toMatch(/their site/i);
   });
   it("fixes guides and festivals too, not only places", () =>
-    expect(refinePlace(place({ permission: "licensed", bookingUrl: "https://www.londontourism.ca/events/home-county-50" })).bookingUrl).toBe("https://homecounty.ca/"));
+    expect(refinePlace(place({ permission: "licensed", tags: ["festival"], bookingUrl: "https://www.londontourism.ca/events/home-county-50" })).website).toBe("https://homecounty.ca/"));
   it("leaves no dead link in the restaurant list", () => {
     for (const e of EATERIES) if (e.website) expect(workingLink(e.website), e.name).toBe(e.website);
   });

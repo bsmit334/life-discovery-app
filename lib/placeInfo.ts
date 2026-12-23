@@ -159,7 +159,9 @@ export function isMapListing(a: Pick<Activity, "permission" | "sourceUrl" | "pla
 
 /** Links that open the right page: moved pages point to their new address, dead or taken-over sites are left out. */
 function withWorkingLinks(a: Activity): Activity {
-  const website = workingLink(a.website), bookingUrl = workingLink(a.bookingUrl), sourceUrl = workingLink(a.sourceUrl);
+  const bookingUrl = workingLink(a.bookingUrl), sourceUrl = workingLink(a.sourceUrl);
+  // A festival keeps its site in the booking field only, and its page shows the Website button.
+  const website = workingLink(a.website) ?? (a.tags.includes("festival") ? bookingUrl : undefined);
   if (website === a.website && bookingUrl === a.bookingUrl && sourceUrl === a.sourceUrl) return a;
   const lost = !website && !bookingUrl && (a.website || a.bookingUrl);
   return { ...a, website, bookingUrl, sourceUrl, howToBegin: lost ? a.howToBegin.map(withoutTheirSite) : a.howToBegin };
