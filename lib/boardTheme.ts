@@ -12,6 +12,20 @@ export const BOARD_THEMES = {
   linen: { label: "Linen", bg: "#f3ede2", ink: "#3a332b", sub: "#6f6457", accent: "#164a3a", card: "#ffffff", dark: false },
   noir: { label: "Noir", bg: "#0f0f0f", ink: "#ffffff", sub: "#b5b5b5", accent: "#c5dc58", card: "#1b1b1b", dark: true },
   afterdark: { label: "After dark", bg: "#0d1412", ink: "#ffffff", sub: "#9fb0a8", accent: "#c5dc58", card: "#16211d", dark: true },
+  blush: { label: "Blush", bg: "#f7dfdc", ink: "#5a1f2b", sub: "#8f5a63", accent: "#c2334d", card: "#fffaf8", dark: false },
+  lilac: { label: "Lilac", bg: "#e6dff5", ink: "#33235c", sub: "#6c5f8f", accent: "#6a45c4", card: "#fdfcff", dark: false },
+  sky: { label: "Sky", bg: "#d8e9f7", ink: "#12355b", sub: "#50708f", accent: "#e2532f", card: "#ffffff", dark: false },
+  butter: { label: "Butter", bg: "#fbeeb4", ink: "#3b2a12", sub: "#75602f", accent: "#d1442b", card: "#fffdf4", dark: false },
+  peach: { label: "Peach", bg: "#fbd3b5", ink: "#4a1d2c", sub: "#85535a", accent: "#1f6f78", card: "#fffaf5", dark: false },
+  mint: { label: "Mint", bg: "#cdeedd", ink: "#103d3a", sub: "#47716b", accent: "#e4573d", card: "#ffffff", dark: false },
+  bubblegum: { label: "Bubblegum", bg: "#ff9ec4", ink: "#4c0b2b", sub: "#7f2f54", accent: "#ffe14d", card: "#fff6fa", dark: false },
+  citrus: { label: "Citrus", bg: "#ff8a3d", ink: "#2a1206", sub: "#6b2f10", accent: "#fff0b8", card: "#fffaf0", dark: false },
+  ocean: { label: "Ocean", bg: "#0f3d66", ink: "#eef6ff", sub: "#a9c4de", accent: "#ffb454", card: "#1b4f7e", dark: true },
+  cobalt: { label: "Cobalt", bg: "#1f3bd1", ink: "#ffffff", sub: "#c3cbff", accent: "#ffd84a", card: "#3450e0", dark: true },
+  berry: { label: "Berry", bg: "#5b1240", ink: "#ffe9f3", sub: "#dca5c2", accent: "#ff8fb8", card: "#741d54", dark: true },
+  cherry: { label: "Cherry", bg: "#a3172a", ink: "#fff1e6", sub: "#f3b9b3", accent: "#ffd9a0", card: "#b92a3c", dark: true },
+  plum: { label: "Plum", bg: "#2c1b47", ink: "#f3ecff", sub: "#b9a8d8", accent: "#f6a7c1", card: "#3b2760", dark: true },
+  sunset: { label: "Sunset", bg: "#4a1f3d", ink: "#ffe8d2", sub: "#d9a9a4", accent: "#ff8552", card: "#5f2b4e", dark: true },
 } as const;
 export type BoardThemeId = keyof typeof BOARD_THEMES;
 
@@ -19,7 +33,7 @@ export const BOARD_LAYOUTS = {
   collage: { label: "Mood board", hint: "Big and small photos, edge to edge" },
   pinned: { label: "Pinned", hint: "Printed photos pinned to a wall" },
   grid: { label: "Grid", hint: "Even squares, tidy and calm" },
-  free: { label: "Freeform", hint: "Place, size and tilt anything, anywhere" },
+  free: { label: "Your own", hint: "Move, size, turn and layer anything, anywhere" },
   reels: { label: "Reels", hint: "Just your saved reels and posts, tall and full screen" },
   vision: { label: "Vision board", hint: "Packed photos with your words cut in, like a real vision board" },
   scrapbook: { label: "Scrapbook", hint: "Taped photos, captions and notes" },
@@ -107,7 +121,13 @@ export const BOARD_FONTS = {
 export type BoardFontId = keyof typeof BOARD_FONTS;
 
 /** Where a tile sits on the freeform board. x, y and w are percentages of the board's width; r is degrees. */
-export interface FreePos { x: number; y: number; w: number; r: number; z: number }
+export interface FreePos {
+  x: number; y: number; w: number; r: number; z: number;
+  /** Height, in percent of the board's width. Missing on boards arranged before pieces had their own shape. */
+  h?: number;
+  /** Its shape, a strip of tape (1), and a colour showing behind it. */
+  s?: ShapeId; t?: 1; b?: string;
+}
 
 /** A section of your board (Career, Food, Travel, Gym...). Items belong to it by their theme key. */
 export interface BoardSection {
@@ -122,6 +142,9 @@ export interface BoardSection {
   /** More of its own look. Null follows the section above it, then the board. */
   font?: BoardFontId | null;
   bgColor?: string | null;
+  inkColor?: string | null;
+  accentColor?: string | null;
+  paperColor?: string | null;
   overlap?: OverlapLevel | null;
 }
 /** Sections can sit inside sections, up to this many levels deep. */
@@ -162,6 +185,10 @@ export interface BoardStyle {
   /** Your own background: a colour (#rrggbb) and/or a photo. Null uses the theme. */
   bgColor: string | null;
   bgPhoto: string | null;
+  /** Your own colours for text, accents and paper. Null uses the theme. */
+  inkColor: string | null;
+  accentColor: string | null;
+  paperColor: string | null;
   free: Record<string, FreePos>;
   sections: BoardSection[];
   /** Your own words and photos on the board. */
@@ -174,15 +201,16 @@ export interface BoardStyle {
   showAll: boolean;
   /** Kinds of saves whose section was deleted on this board: they sit loose on it instead of making a section again. */
   flat: string[];
-  /** Plan pieces you took off the board. They stay in the plan. Only their ids: visitors get this style too. */
+  /** What you took off the board without deleting it: plan pieces, photos, saves, sections. Only ids (or "section.id"). */
   off: string[];
 }
 
-export const DEFAULT_STYLE: BoardStyle = { title: "", tagline: "", theme: "lively", layout: "collage", coverId: null, order: [], sizes: {}, photos: {}, font: "clean", bgColor: null, bgPhoto: null, free: {}, sections: [], cards: [], shapes: {}, overlap: 1, showAll: false, flat: [], off: [] };
+export const DEFAULT_STYLE: BoardStyle = { title: "", tagline: "", theme: "lively", layout: "collage", coverId: null, order: [], sizes: {}, photos: {}, font: "clean", bgColor: null, bgPhoto: null, inkColor: null, accentColor: null, paperColor: null, free: {}, sections: [], cards: [], shapes: {}, overlap: 1, showAll: false, flat: [], off: [] };
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 /** Freeform positions are per view: an item id, or "section.itemId" for a section's own arrangement. */
 const FREE_KEY = /^([A-Za-z0-9_-]{1,64}\.)?[A-Za-z0-9_-]{1,64}$/;
+const hex = (v: unknown) => (typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : null);
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
 
 /** A cover photo can be a web photo (https) or your own upload served by this app. */
@@ -209,7 +237,7 @@ export function cleanStyle(input: unknown, base: BoardStyle = DEFAULT_STYLE): Bo
   }
   if (has("overlap") && (i.overlap === 0 || i.overlap === 1 || i.overlap === 2)) out.overlap = i.overlap;
   if (has("flat") && Array.isArray(i.flat)) out.flat = [...new Set(i.flat.filter((x): x is string => typeof x === "string").map(sectionKey).filter(Boolean))].slice(0, 100);
-  if (has("off") && Array.isArray(i.off)) out.off = [...new Set(i.off.filter((x): x is string => typeof x === "string" && ID.test(x)))].slice(0, 500);
+  if (has("off") && Array.isArray(i.off)) out.off = [...new Set(i.off.filter((x): x is string => typeof x === "string" && FREE_KEY.test(x)))].slice(0, 2000);
   if (has("showAll")) out.showAll = i.showAll === true;
   if (has("title")) out.title = str(i.title, 60);
   if (has("tagline")) out.tagline = str(i.tagline, 140);
@@ -230,14 +258,18 @@ export function cleanStyle(input: unknown, base: BoardStyle = DEFAULT_STYLE): Bo
   }
   if (has("font") && typeof i.font === "string" && i.font in BOARD_FONTS) out.font = i.font as BoardFontId;
   if (has("bgColor")) out.bgColor = typeof i.bgColor === "string" && /^#[0-9a-f]{6}$/i.test(i.bgColor) ? i.bgColor.toLowerCase() : null;
+  for (const k of ["inkColor", "accentColor", "paperColor"] as const) if (has(k)) out[k] = hex(i[k]);
   if (has("bgPhoto")) out.bgPhoto = cleanPhotoUrl(i.bgPhoto);
   if (has("free") && i.free && typeof i.free === "object") {
     out.free = {};
     const num = (v: unknown, lo: number, hi: number) => (typeof v === "number" && Number.isFinite(v) ? Math.round(Math.min(hi, Math.max(lo, v)) * 10) / 10 : null);
     for (const [k, v] of Object.entries(i.free as Record<string, unknown>).slice(0, 2000)) {
       const p = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
-      const x = num(p.x, -20, 100), y = num(p.y, 0, 5000), w = num(p.w, 6, 100), r = num(p.r, -45, 45), z = num(p.z, 0, 100000);
-      if (FREE_KEY.test(k) && x !== null && y !== null && w !== null) out.free[k] = { x, y, w, r: r ?? 0, z: z ?? 0 };
+      const x = num(p.x, -80, 100), y = num(p.y, -80, 5000), w = num(p.w, 4, 100), r = num(p.r, -180, 180), h = num(p.h, 3, 300), z = num(p.z, 0, 100000);
+      if (FREE_KEY.test(k) && x !== null && y !== null && w !== null) {
+        const shape = typeof p.s === "string" && Object.prototype.hasOwnProperty.call(BOARD_SHAPES, p.s) ? (p.s as ShapeId) : null, back = hex(p.b);
+        out.free[k] = { x, y, w, r: r ?? 0, z: z ?? 0, ...(h !== null ? { h } : {}), ...(shape ? { s: shape } : {}), ...(p.t === 1 ? { t: 1 as const } : {}), ...(back ? { b: back } : {}) };
+      }
     }
   }
   if (has("sections") && Array.isArray(i.sections)) {
@@ -257,6 +289,7 @@ export function cleanStyle(input: unknown, base: BoardStyle = DEFAULT_STYLE): Bo
         parent: typeof x.parent === "string" && x.parent ? sectionKey(x.parent) || null : null,
         font: typeof x.font === "string" && x.font in BOARD_FONTS ? (x.font as BoardFontId) : null,
         bgColor: typeof x.bgColor === "string" && /^#[0-9a-f]{6}$/i.test(x.bgColor) ? x.bgColor.toLowerCase() : null,
+        ...Object.fromEntries((["inkColor", "accentColor", "paperColor"] as const).filter((k) => hex(x[k])).map((k) => [k, hex(x[k])])),
         overlap: x.overlap === 0 || x.overlap === 1 || x.overlap === 2 ? x.overlap : null,
       });
     }
@@ -289,7 +322,7 @@ export function cleanStyle(input: unknown, base: BoardStyle = DEFAULT_STYLE): Bo
       if (kind === "photo" ? !photo : kind === "shape" ? false : !text) continue;
       const shape = kind === "shape" ? (typeof x.shape === "string" && x.shape in BOARD_SHAPES ? (x.shape as ShapeId) : "circle") : undefined;
       seen.add(id);
-      const color = typeof x.color === "string" && (CARD_COLORS as readonly string[]).includes(x.color.toLowerCase()) ? x.color.toLowerCase() : CARD_COLORS[0];
+      const color = typeof x.color === "string" && hex(x.color) ? hex(x.color)! : CARD_COLORS[0];
       const section = typeof x.section === "string" && x.section ? sectionKey(x.section) || null : null;
       out.cards.push({ id, kind, text: kind === "shape" ? text.slice(0, 24) : text, color, photo, section, ...(shape ? { shape } : {}) });
       if (out.cards.length >= MAX_CARDS) break;
@@ -304,6 +337,16 @@ export function newCardId(): string {
 }
 
 /** Is a #rrggbb colour dark enough to need light text? */
+/** How easy one colour is to read on another, from 1 (invisible) to 21. */
+export function contrast(a: string, b: string): number {
+  const lum = (h: string) => {
+    const n = parseInt(h.slice(1), 16);
+    const [r, g, bl] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+  };
+  const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
+  return (x + 0.05) / (y + 0.05);
+}
 export function isDark(hex: string) {
   const n = parseInt(hex.slice(1), 16);
   const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255];

@@ -449,8 +449,19 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 
 - **New board asks what it's for:** Couple, Friends, Gym, Trip, Home, Big goal or Blank (`lib/boardTypes.ts`). Each comes with sections, a look and a few pieces, all of which can be renamed, moved or deleted. The kind isn't stored: it only decides how the board starts.
 - **Couple, Friends and Home boards are for editing together.** They open on inviting people, their pieces are shared with the people invited, and they start private to that group.
-- **The gym board asks for lifts** and never makes up numbers. Empty rows are skipped.
+- **The gym board starts with a personal records piece** holding the lifts you name, and never makes up numbers. A lift without a number waits for its first result.
 - **Videos are links, not uploads.** Uploaded video would fill the free storage plan quickly. YouTube videos play on the board through YouTube's no-cookie player, which loads only after you press play. It's the only outside address pages may embed. TikTok and Instagram links open in their own app.
+
+## 41. Designing your own board (Dec 22, 2026, Brenden's request)
+
+- **The layout called "Your own" (`free`) now holds everything:** photos, sections, plan pieces, words, shapes and the title. Each has a place, size, turn, layer and shape (`FreePos` in `lib/boardTheme.ts`, maths in `lib/freeBoard.ts`), in percent of the board's width, so a phone and a computer show the same composition.
+- **Arrange starts from what's on screen.** A template is measured (`components/board/measure.ts`) and turned into places, so nothing jumps. If nothing is changed, the template stays, because a template keeps finding room for new saves. Reordering tiles inside a template moved to More.
+- **An arrangement survives trying a template.** Arrange then asks whether to go back to it or start from the template.
+- **Sections don't inherit a hand-made layout.** They start as a collage until arranged themselves.
+- **Removing something never deletes a save, photo, section or plan.** Its id goes in `style.off` and Add offers to put it back. Your own words and shapes are deleted, and Undo brings them back while arranging.
+- **24 colour combinations, plus your own** background, text, accent and paper. Every built-in one keeps text at 4.5 to 1 or better (tested). A mix that's hard to read gets a warning and a one-tap fix, not a block.
+- **Visitors see a hand-made board as arranged.** They're sent places only for what they can see, never the ids of plans or private photos. A section with nothing visible inside isn't shown.
+- No database change: it all lives in the saved look.
 
 ## 41. Personal records on the Life Board (Dec 22, 2026, Brenden's request)
 - **One piece holds any number of records** (`records`, lib/records.ts): heaviest weight, most reps, fastest or longest time, longest distance.

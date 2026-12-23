@@ -59,8 +59,8 @@ describe("freeform board and Journey photos", () => {
   beforeEach(freshDB);
 
   it("keeps freeform positions in range and drops junk", () => {
-    const s = cleanStyle({ free: { a: { x: 500, y: -3, w: 2, r: 90, z: 3 }, b: { x: "1" }, "bad id": { x: 1, y: 1, w: 20 } }, bgColor: "#ABCDEF", bgPhoto: "javascript:x", font: "serif" });
-    expect(s.free).toEqual({ a: { x: 100, y: 0, w: 6, r: 45, z: 3 } });
+    const s = cleanStyle({ free: { a: { x: 500, y: -3, w: 2, r: 900, z: 3 }, b: { x: "1" }, "bad id": { x: 1, y: 1, w: 20 } }, bgColor: "#ABCDEF", bgPhoto: "javascript:x", font: "serif" });
+    expect(s.free).toEqual({ a: { x: 100, y: -3, w: 4, r: 180, z: 3 } });
     expect(s.bgColor).toBe("#abcdef");
     expect(s.bgPhoto).toBeNull();
     expect(s.font).toBe("serif");

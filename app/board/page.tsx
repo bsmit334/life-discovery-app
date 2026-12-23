@@ -22,7 +22,7 @@ import BoardSwitcher, { ShareBoardPromo } from "@/components/board/BoardSwitcher
 
 export const dynamic = "force-dynamic";
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ s?: string; tab?: string; welcome?: string; b?: string; invite?: string }> }) {
+export default async function Page({ searchParams }: { searchParams: Promise<{ s?: string; tab?: string; welcome?: string; b?: string; invite?: string; design?: string }> }) {
   const sp = await searchParams;
   const u = await requirePageUser();
   const items = await Promise.all(
@@ -77,6 +77,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
         album={album.photos}
         albumOn={album.available}
         askInvite={sp.invite === "1" && current?.role === "owner"}
+        askDesign={sp.design === "1" && !!current}
         initialSection={section}
         me={u.id}
         current={current?.id ?? null}
