@@ -856,7 +856,17 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - **Lively's cards never pass for a person's post.** They look pinned and say "From Lively". Nothing sits on top of YouTube's player.
 - **Watching orders your feed but doesn't teach taste yet.** That waits until there are a few hundred posts.
 
-## 95. "See more" on reels and posts (Dec 23, 2026, Brenden's request)
+## 95. Planning big days (Dec 23, 2026, Brenden's request)
+
+- **One place for every occasion.** `/occasions` takes a sentence ("birthday dinner for 8, she loves sushi, under $50") or a tap. Details are always optional. `lib/occasions.ts` has the days, the words and the reading of a sentence, with no AI service and no database.
+- **Big days come up by themselves.** From 31 days before (`LEAD_DAYS`) each one shows on Home, soonest first, and anyone can hide one. It's never a notification. Brenden: "That's not a good thing to send notifications about."
+- **Dates are worked out or looked up, never guessed.** The Super Bowl and Lunar New Year have a small table by year. A year that isn't in it doesn't come up.
+- **Offers are only ones somebody posted:** promotions in What's on and deals on a business's own listing. When there are none, the section isn't there.
+- **Opening hours for a holiday** come from a named source in `lib/data/holiday-hours.json`, matched by hand, and the page says to call.
+- **What you type about someone stays with you.** Tastes are in the page address, not saved, and never go into the plan: the birthday person can open the plan too.
+- **A plan is an ordinary plan** with stops and votes (`planOccasion` uses `createPlan` and `addNight`), so invites, reminders and texting a link all work.
+
+## 96. "See more" on reels and posts (Dec 23, 2026, Brenden's request)
 
 - **Notes, a recipe, and products or links, in a sheet you pull up** from the button on the side of a reel. It's also on the post's page and on Home. Everyone can add one, when posting or later; businesses can fill it from the products on their page.
 - **One table** (`post_more`, supabase/049) with the content as one piece. `lib/moreKinds.ts` has the rules, `lib/postMore.ts` saves and reads. Until the update runs, nothing about it shows.

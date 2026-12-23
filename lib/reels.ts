@@ -11,7 +11,7 @@ import { activitiesByIds } from "./services";
 import { followingFeed, type FeedWhere } from "./sharing";
 import { teasersFor } from "./postMore";
 import { rankPosts, watchedPosts } from "./rankPosts";
-import { followingIds, getPost, reelsFeed } from "./social";
+import { followingIds, followsAmong, getPost, reelsFeed } from "./social";
 import { videosForSkill, skillsOfPosts, type SkillTag } from "./skillVideos";
 import { skillById } from "./skills";
 import type { VideoCard } from "./officialVideos";
@@ -21,7 +21,7 @@ import type { Activity, Category, Media, PostView, Profile } from "./types";
 export interface ReelIdea { id: string; title: string; href: string; cost: string; time: string; where: string; /** Can be put on a board and planned here. Events have their own page for that. */ plan: boolean }
 
 export type ReelItem =
-  | { kind: "post"; key: string; post: PostView; idea?: ReelIdea; /** Skills it shows, each with its own page. */ skills: SkillTag[]; saved: boolean; watched?: boolean }
+  | { kind: "post"; key: string; post: PostView; idea?: ReelIdea; /** Skills it shows, each with its own page. */ skills: SkillTag[]; saved: boolean; /** You already follow whoever posted it. */ following: boolean; watched?: boolean }
   | { kind: "going" | "board"; key: string; user: Profile; /** Other friends with the same pick. */ also: string[]; line: string; when?: string; media?: Media; image?: string; idea: ReelIdea; saved: boolean; react?: { id: string; mine?: string } }
   /** Something to do, from Lively itself, after members' posts run out (lib/reelsMore.ts). */
   | { kind: "lively"; key: string; label: string; image: string; when?: string; credit?: string; idea: ReelIdea; saved: boolean }
@@ -91,11 +91,15 @@ async function onMyBoard(userId: string, activityIds: string[], postIds: string[
 
 export async function postCards(viewerId: string, posts: PostView[]): Promise<ReelItem[]> {
   const ids = [...new Set(posts.flatMap((p) => (p.activityId && p.activityTitle ? [p.activityId] : [])))];
-  const [acts, mine, skills, more] = await Promise.all([activitiesByIds(ids), onMyBoard(viewerId, ids, posts.map((p) => p.id)), skillsOfPosts(posts.map((p) => p.id)), teasersFor(posts.map((p) => p.id))]);
+  const [acts, mine, skills, follows, more] = await Promise.all([
+    activitiesByIds(ids), onMyBoard(viewerId, ids, posts.map((p) => p.id)), skillsOfPosts(posts.map((p) => p.id)),
+    followsAmong(viewerId, [...new Set(posts.map((p) => p.author.username))]).then((names) => new Set(names)),
+    teasersFor(posts.map((p) => p.id)),
+  ]);
   return posts.map((p) => {
     const post = more[p.id] ? { ...p, more: more[p.id] } : p;
     const a = post.activityId ? acts.get(post.activityId) : undefined;
-    return { kind: "post", key: post.id, post, idea: a && ideaOf(a), skills: (skills[post.id] ?? []).map(({ id, name }) => ({ id, name })), saved: mine.posts.has(post.id) || (!!a && mine.ideas.has(a.id)) };
+    return { kind: "post", key: post.id, post, idea: a && ideaOf(a), skills: (skills[post.id] ?? []).map(({ id, name }) => ({ id, name })), saved: mine.posts.has(post.id) || (!!a && mine.ideas.has(a.id)), following: follows.has(post.author.username) };
   });
 }
 

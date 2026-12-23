@@ -1,0 +1,33 @@
+[
+ {
+  "date": "2026-12-31",
+  "city": "london",
+  "source": "Tourism London",
+  "url": "https://www.londontourism.ca/guides/restaurants-open-on-new-years-eve-and-new-years-day",
+  "checked": "2026-12-23",
+  "hours": {
+   "eat_n5764638888": "noon to 10 pm",
+   "eat_n4989039694": "4 to 10 pm",
+   "eat_n6985274122": "4:30 to 10 pm",
+   "eat_n6985617151": "noon to 9 pm",
+   "eat_n6985287078": "5 to 11 pm",
+   "eat_n4988754448": "11:30 am to 11 pm",
+   "eat_w1459444808": "11 am to 10 pm",
+   "ldn_toboggan": "11:30 am to 2 am",
+   "spot_467ec0c05f13434c": "8 pm to 2 am",
+   "eat_n6984903932": "8 pm to 2 am",
+   "eat_n6984903930": "8 pm to 2 am",
+   "eat_w144672117": "noon to 9 pm",
+   "eat_w127985136": "4 to 10 pm",
+   "eat_n4519800990": "1 to 8 pm",
+   "ldn_palasad": "noon to 1 am",
+   "eat_w772477418": "11 am to midnight",
+   "ldn_saga": "11 am to 6 pm",
+   "eat_n6985351656": "11 am to 9 pm",
+   "eat_n6985270498": "11:30 am to 8:30 pm",
+   "eat_n3258586236": "11 am to 3 am",
+   "mst_the-club-house": "8 am to 2 am",
+   "eat_n4989103561": "7 am to 2 pm"
+  }
+ }
+]

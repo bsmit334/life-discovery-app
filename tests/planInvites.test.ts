@@ -132,6 +132,6 @@ describe("sharing inside Lively", () => {
     await expect(sendMessage(a.id, b.username, { share: { kind: "cityEvent", id: "nope" } })).rejects.toThrow(/isn't available/);
 
     const free = curatedEvents().filter((e) => saysFree(e.summary)).map((e) => e.id).sort();
-    expect(free).toEqual(["cev_1a9a51463f", "cev_4dad5ef571", "cev_a62961c4a1", "tor_cev_lunar-new-year-2027", "tor_cev_nye-2026", "tor_cev_sugar-shack-2027", "tor_cev_tcaf-2027"].sort());
+    expect(free).toEqual(["cev_1a9a51463f", "cev_4dad5ef571", "cev_a62961c4a1", "cev_nye27-victoria-park", "tor_cev_lunar-new-year-2027", "tor_cev_nye-2026", "tor_cev_sugar-shack-2027", "tor_cev_tcaf-2027"].sort());
   });
 });

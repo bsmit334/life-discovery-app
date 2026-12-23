@@ -4,6 +4,7 @@ import { unsplash } from "@/lib/photos";
 /** Every section of Lively, one tap away: a row of round photo circles, like Instagram stories. */
 export const SECTIONS = [
   { href: "/events", label: "What's on", photo: "1501281668745-f7f57925c3b4" },
+  { href: "/occasions", label: "Occasions", photo: "1577998474517-7eeeed4e448a" },
   { href: "/going", label: "Going out", photo: "1514933651103-005eec06c04b" },
   { href: "/watch", label: "Watch", photo: "1517604931442-7e0c8ed2963c" },
   { href: "/music", label: "Music", photo: "1505740420928-5e560c06d30e" },
