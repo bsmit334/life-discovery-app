@@ -1,6 +1,7 @@
 // Shared (browser + server) rules for the parts of a profile people design themselves:
 // the banner behind their photo, pronouns, what a creator or business is about, and their grid.
 import { unsplash } from "./photos";
+import type { ProfileDesign } from "./profileDesign";
 import type { Banner } from "./types";
 
 export const BANNER_RATIO = 7 / 2; // width : height, the same on phones and computers, so the crop is what people see
@@ -18,6 +19,8 @@ export interface ProfileStyle {
   category?: string;
   pins?: string[];
   order?: string[];
+  /** Sections, colours and shapes for their posts (lib/profileDesign.ts). None: the standard grid. */
+  design?: ProfileDesign;
   /** Turned off "Show me in search and suggestions" (lib/people.ts). */ unlisted?: boolean;
 }
 
