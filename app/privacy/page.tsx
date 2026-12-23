@@ -25,7 +25,7 @@ export default function Page() {
         <tbody>
           <tr><td>Name, email and password (stored only as a secure scrambled hash)</td><td>To create and secure your account, confirm your email and reset your password.</td></tr>
           <tr><td>Confirmation that you're 18 or older, and which version of these terms you accepted</td><td>Lively is for adults. We check your date of birth at sign-up but do not store it.</td></tr>
-          <tr><td>Interests and answers you give during set-up, plus your taps (Interested, Want to try, Not for me, saves, plans)</td><td>To recommend things you'll like, and sometimes something new.</td></tr>
+          <tr><td>Interests and answers you give during set-up, plus what you do in Lively (ideas you open, save, plan, try, rate or skip, events you're going to, and posts you like or save)</td><td>To recommend things you'll like, and sometimes something new.</td></tr>
           <tr><td>Life Board items, plans, goals, career plans, reflections and notes</td><td>So you can keep track of what you want to try and what you've done.</td></tr>
           <tr><td>Recipes and fitness plans you write</td><td>To keep them for you. Private unless you choose to share one with other members.</td></tr>
           <tr><td>Your food diary, if you use it: what you ate, calories, and a daily number if you set one</td><td>To show it back to you. Nobody else can see it, it is never used for recommendations, and you can delete all of it from the diary&apos;s settings.</td></tr>
@@ -79,7 +79,7 @@ export default function Page() {
       <ul>
         <li><b>See and download:</b> Settings, then "Download my data".</li>
         <li><b>Correct:</b> edit your profile and preferences in Settings at any time.</li>
-        <li><b>Reset recommendations:</b> Settings, then "Reset what the feed has learned".</li>
+        <li><b>See or remove what recommendations have learned:</b> Settings, then "What Lively has learned". To clear all of it, "Reset what the feed has learned".</li>
         <li><b>Phone alerts:</b> off unless you turn them on. Settings, then "Phone alerts", to choose which kinds or turn them off.</li>
         <li><b>Delete:</b> Settings, then "Delete my account". This removes your account, posts, board, plans, goals and activity.</li>
         <li><b>Ask or complain:</b> use <Contact />. We answer within 30 days. If you're not satisfied with our answer, you can contact the <a href="https://www.priv.gc.ca/en/report-a-concern/" target="_blank" rel="noopener noreferrer">Office of the Privacy Commissioner of Canada</a>.</li>

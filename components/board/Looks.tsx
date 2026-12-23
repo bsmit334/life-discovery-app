@@ -1,9 +1,10 @@
 "use client";
 // The vision-board looks: a packed vision collage, a taped scrapbook and a magazine cover.
 // Board items and your own cards (words and photos) are laid out together.
+import { shortName } from "@/lib/shortName";
 import type { CSSProperties, ReactNode } from "react";
 import { isDark, type BoardCard } from "@/lib/boardTheme";
-import { TileMedia, photoOf, sheetSize, spokenTitle, tilt, type Item } from "./media";
+import { TileMedia, labelOf, photoOf, sheetSize, spokenTitle, tilt, type Item } from "./media";
 
 export type Piece = { kind: "item"; id: string; item: Item } | { kind: "card"; id: string; card: BoardCard };
 
@@ -104,7 +105,7 @@ export function VisionLayout({ pieces, photos, onOpen, onCard, badge, title, yea
       cells.push(
         <button key={p.id} data-pid={p.id} className={`vb-cell vb-text ${n % 2 ? "" : "alt"}`} style={{ gridColumn: `span ${Math.max(2, c)}`, gridRow: "span 2" }} onClick={() => onOpen(i)} aria-label={i.title}>
           {badge(i)}
-          <b>{i.title}</b>
+          <b>{labelOf(i, 48)}</b>
         </button>,
       );
       return;
@@ -113,7 +114,7 @@ export function VisionLayout({ pieces, photos, onOpen, onCard, badge, title, yea
       <button key={p.id} data-pid={p.id} className="vb-cell vb-photo" style={{ gridColumn: `span ${c}`, gridRow: `span ${r}` }} onClick={() => onOpen(i)} aria-label={spokenTitle(i)}>
         <TileMedia i={i} photos={photos} large={c * r >= 8} />
         {badge(i)}
-        {!i.section && i.title && <span className={`vb-cut ${n % 2 ? "light" : "dark"} ${n % 3 === 0 ? "serif" : ""} ${c >= 3 ? "wide" : ""}`}>{i.title}</span>}
+        {!i.section && i.title && <span className={`vb-cut ${n % 2 ? "light" : "dark"} ${n % 3 === 0 ? "serif" : ""} ${c >= 3 ? "wide" : ""}`}>{labelOf(i, c >= 3 ? 28 : 20)}</span>}
       </button>,
     );
   });
@@ -155,7 +156,7 @@ export function ScrapbookLayout({ pieces, photos, onOpen, onCard, badge }: Commo
           <button key={p.id} data-pid={p.id} className="sb-pol" style={rot} onClick={() => onOpen(i)} aria-label={spokenTitle(i)}>
             <span className="sb-tape" />
             <span className="sb-photo"><TileMedia i={i} photos={photos} />{badge(i)}</span>
-            <span className="sb-cap" style={{ fontFamily: HAND }}>{i.section ? "" : i.title}</span>
+            <span className="sb-cap" style={{ fontFamily: HAND }}>{i.section ? "" : labelOf(i)}</span>
           </button>
         );
       })}
@@ -177,16 +178,16 @@ export function CoverLayout({ pieces, photos, onOpen, onCard, badge, title, tagl
       <div className="mc-cover">
         {lead ? <img src={lead} alt="" referrerPolicy="no-referrer" /> : <span className="mc-blank" />}
         <span className="mc-shade" />
-        <div className="mc-top"><span>Issue {year}</span><span>{tagline}</span></div>
+        <div className="mc-top"><span>Issue {year}</span><span>{shortName(tagline)}</span></div>
         <h2 className="mc-title">{title}</h2>
         {lines[0] && (
           <button className="mc-line mc-line-a" onClick={() => onOpen(lines[0])}>
-            {!lines[0].own && <small>{sectionLabel(lines[0].theme)}</small>}<b>{lines[0].title}</b>
+            {!lines[0].own && <small>{sectionLabel(lines[0].theme)}</small>}<b>{labelOf(lines[0])}</b>
           </button>
         )}
         {lines[1] && (
           <button className="mc-line mc-line-b" onClick={() => onOpen(lines[1])}>
-            {!lines[1].own && <small>{sectionLabel(lines[1].theme)}</small>}<b>{lines[1].title}</b>
+            {!lines[1].own && <small>{sectionLabel(lines[1].theme)}</small>}<b>{labelOf(lines[1])}</b>
           </button>
         )}
         <span className="mc-badge"><b>{planned}</b>{planned === 1 ? "first planned" : "firsts planned"}</span>
@@ -216,7 +217,7 @@ export function CoverLayout({ pieces, photos, onOpen, onCard, badge, title, tagl
             <button key={p.id} data-pid={p.id} className="mc-story" onClick={() => onOpen(p.item)} aria-label={p.item.title ? undefined : "Your photo"}>
               <span className="mc-story-photo"><TileMedia i={p.item} photos={photos} />{badge(p.item)}</span>
               {!p.item.own && <small>{sectionLabel(p.item.theme)}</small>}
-              <b>{p.item.title}</b>
+              <b>{labelOf(p.item, 48)}</b>
             </button>
           ),
         )}
