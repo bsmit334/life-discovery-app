@@ -55,8 +55,8 @@ export function toCard(r: Recommendation): CardRec {
   };
 }
 
-/** A real photo, not a map of the spot or a plain colour tile. */
-export const hasRealPhoto = (m: Activity["media"]) => m.kind !== "placeholder" && !m.mapTile && !!(m.url || m.site);
+/** A real photo, not a map of the spot or a plain colour tile. A place's own photo (`site`) sits in front of its map. */
+export const hasRealPhoto = (m: Activity["media"]) => !!m.site || (m.kind !== "placeholder" && !m.mapTile && !!m.url);
 
 /**
  * Photo grids look unfinished when maps and plain tiles bunch up near the top. Keep the order, but let

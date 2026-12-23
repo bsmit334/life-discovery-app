@@ -875,3 +875,13 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - **Businesses see totals, never people:** how often it was opened and each link tapped, once per person a day.
 - **A recipe can be saved** to someone's own recipes, privately, with credit and a link back.
 - **Not here:** selling inside Lively, and checking other shops' prices or stock.
+
+## 97. Section cards as you scroll Home (Dec 23, 2026, Brenden's request)
+
+- **What.** "Explore new hobbies", "Try a new place to eat" and five more (`lib/homeSections.ts`). Each opens a section from the round buttons at the top, because people scroll past those without finding what's inside.
+- **In the feed, not a pop-up.** Nothing covers the page and there's nothing to close.
+- **One real example each,** picked by the same taste rules as everything else, with the reason. The photo and button open the section; the line below opens the example. "Explore new hobbies" opens the kind of hobby in the example, so the first tap already fits.
+- **Hobbies and food come first for everyone;** the rest follow by interest. Side hustles only show for people into work and money ideas.
+- **No example with a real photo, no card.** Places to eat need a photo from their own website, and chains are left out.
+- **Spacing:** three on the page, then every other batch as you scroll, taking turns with events. Big days (New Year's Eve, birthdays) have their own spot higher up.
+- **Fixed on the way:** `hasRealPhoto` called every mapped place photo-less, even with a photo from its own website, so local places hardly showed on Home, in swiping or in Reels. Its own photo now counts.

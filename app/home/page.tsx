@@ -9,6 +9,7 @@ import PinGrid from "@/components/PinGrid";
 import PlanButton from "@/components/PlanButton";
 import EventCards from "@/components/home/EventCards";
 import HomeFeed from "@/components/home/HomeFeed";
+import SectionCard from "@/components/home/SectionCard";
 import IdeaShelf from "@/components/home/IdeaShelf";
 import SwipeHome from "@/components/swipe/SwipeHome";
 import StoryRow, { SectionCircles } from "@/components/StoryRow";
@@ -37,6 +38,9 @@ import { getOwnProfile } from "@/lib/social";
 import { storageMode } from "@/lib/storage";
 import type { HomeMedia } from "@/lib/homeMix";
 import { homeMedia } from "@/lib/homeFeed";
+import { FIRST_SECTIONS, setAside } from "@/lib/homeMore";
+import { sectionPicks } from "@/lib/homeSections";
+import { shownBefore } from "@/lib/analytics";
 import { readiness } from "@/lib/quickstart";
 import { weeklyPick } from "@/lib/weeklyPick";
 import { partnerEventsFor } from "@/lib/eventPromo";
@@ -59,13 +63,14 @@ export default async function Home() {
   // Real dated events for this weekend, from What's on.
   const [wkFrom, wkTo] = weekendRange(todayInLondon());
   // Everything that doesn't depend on something else is asked for together, so nobody waits for one after another.
-  const [feed, board, reflections, weekendEvents, partners, trust, survey, stories, matches, me, prefs, friends, media] = await Promise.all([
+  const [feed, board, reflections, weekendEvents, partners, trust, survey, stories, matches, me, prefs, friends, media, all, off, seenBefore] = await Promise.all([
     getFeed(u.id, city, refreshed), listBoard(u.id), listReflections(u.id),
     listEvents(u.id, { city, from: wkFrom, to: wkTo, limit: 60 }).catch(() => [] as CityEventView[]),
     partnerEventsFor(u.id, city), // Lively partners' events (labelled), only for people whose interests match them.
     trustStatus(u.id), surveyStatus(u.id), storyRings(u.id), friendMatches(u.id, 8), getOwnProfile(u.id), getPreferences(u.id), friendPicks(u.id),
     // Videos and photos: members' posts, topped up with official ones while there are few.
     homeMedia(u.id, city, refreshed).catch((e) => { console.warn("home videos:", (e as Error).message); return [] as HomeMedia[]; }),
+    allPublished(city), setAside(u.id), shownBefore(u.id, refreshed),
   ]);
   // Certificates and side businesses are better found in Careers than on Home.
   const paperwork = (r: Recommendation) => /^gd_(cert|biz|skill|hustle)-/.test(r.activity.id);
@@ -102,7 +107,9 @@ export default async function Home() {
   const ideas = (n: number, title: string) => cards.length > n * 4 && <><h2 className="section-title">{title}</h2><PinGrid even recs={cards.slice(n * 4, n * 4 + 4)} /></>;
 
   // Everything on the page already, so scrolling on never brings it back.
-  const onPage = [...used, ...cards.map((c) => c.activity.id), ...weekendCards.map(({ e }) => e.id), ...partnerCards.map(({ e }) => e.id)].filter((x): x is string => !!x);
+  const sections = sectionPicks({ feed, all, prefs, off, shown: seenBefore, skip: new Set([...used, ...cards.map((c) => c.activity.id)].filter((x): x is string => !!x)), seed: u.id + cityToday(), month }).slice(0, FIRST_SECTIONS);
+  const section = (n: number) => sections[n] && <SectionCard pick={sections[n]} />;
+  const onPage = [...sections.map((s) => s.example.activity.id), ...used, ...cards.map((c) => c.activity.id), ...weekendCards.map(({ e }) => e.id), ...partnerCards.map(({ e }) => e.id)].filter((x): x is string => !!x);
 
   // What goes between the videos, most time-sensitive first. Empty ones drop out.
   const blocks: React.ReactNode[] = [
@@ -133,6 +140,7 @@ export default async function Home() {
       ),
     matches.length > 0 && <FriendMatches matches={matches} />,
     ideas(0, "Picked for you"),
+    section(0),
     <section className="invite-nudge">
         <div><b>Lively is better with your people</b><span className="muted small">See who&apos;s going and make plans together. Invite a friend or your group chat.</span></div>
         <Link href="/invite" className="btn primary sm">Invite friends</Link>
@@ -151,10 +159,12 @@ export default async function Home() {
         </section>
       ),
     tonight.length > 0 && <IdeaShelf title="Ideas for tonight" recs={tonight.map(toCard)} />,
+    section(1),
     ideas(1, "Something new to try"),
     partnerCards.length > 0 && <PartnerShelf items={partnerCards} />,
     triedActivity && next.length > 0 && <IdeaShelf title={`You tried ${triedActivity.title}. Try this next`} recs={next.map(toCard)} />,
     weekend.length > 0 && <IdeaShelf title="Ideas for the weekend" recs={weekend.map(toCard)} />,
+    section(2),
     survey.due && <PilotSurveyPrompt />,
     ideas(2, "More ideas for you"),
   ].filter(Boolean);
