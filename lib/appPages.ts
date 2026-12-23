@@ -46,7 +46,10 @@ export const APP_PAGES: AppPage[] = [
   { title: "Who's going on the map", about: "Where people are going tonight", href: "/map?mine=tonight", icon: "people", also: ["whos going", "most popular", "popular tonight", "busy tonight", "friends going"] },
   { title: "New here?", about: "New to the city: where people go and what they do", href: "/new-here", icon: "compass", also: ["new to the city", "new in town", "just moved", "visiting", "where do people go", "tourist", "popular places"] },
   { title: "Reels", about: "Videos from people near you", href: "/reels", icon: "reels", also: ["videos", "clips", "shorts"] },
-  { title: "Explore", about: "Ideas picked for you", href: "/discover", icon: "search", also: ["discover", "for you", "browse", "search"] },
+  { title: "Explore", about: "Search and browse everything", href: "/discover", icon: "search", also: ["discover", "browse", "search"] },
+  { title: "Ideas picked for you", about: "Things to try, matched to what you like", href: "/discover?all=1", icon: "spark", also: ["for you", "ideas", "recommendations"] },
+  { title: "Near me", about: "Places closest to you first", href: "/discover?find=1&near=me", icon: "pin", also: ["nearby", "close by", "around me"] },
+  { title: "Free places", about: "Parks, libraries, courts and more that cost nothing", href: "/discover?find=1&only=free", icon: "ticket", also: ["free", "free things to do", "no money"] },
   { title: "Schools and communities", about: "Pages for your campus or group", href: "/c", icon: "people", also: ["school", "campus", "western", "fanshawe", "university", "college", "community"] },
   // Friends and plans
   { title: "Plan a night out", about: "Pick stops, invite friends and vote", href: "/plan/new", icon: "calendar", member: true, also: ["plan", "make a plan", "new plan", "invite friends to a bar", "group plan", "night out", "hang out", "invite to event"] },

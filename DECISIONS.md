@@ -801,3 +801,11 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - **One change at a time.** The browser and the server run the same small steps (`lib/tripPlan.ts`), so friends can edit together without undoing each other.
 - **Private to the people on it.** A link shows only the name, place and dates until someone joins. Taking someone off or blocking them changes the link.
 - **Costs are what people type.** We add them up and compare with their own range, and never guess a price.
+
+## 88. The search page is for when you have something in mind (Dec 23, 2026, Brenden's request)
+
+- **Home brings things to you, Explore is where you go looking.** Explore used to open on the same circles and "for you" cards as Home. It now opens on ways to start: tonight, this weekend, free, near me, with friends, then "find something near", sections and kinds of places by photo, the map, and people. The old cards are one tap away (`/discover?all=1`), which is also where Sponsored and Lively Pick cards for Explore show.
+- **"Coffee near Wortley" works.** `lib/spotKinds.ts` splits what from where, and `lib/searchSpots.ts` knows neighbourhoods, landmarks (checked on OpenStreetMap) and every place on Lively. "In" and "around" only count with the start of a neighbourhood or landmark name, because titles are full of them.
+- **The list uses the map's own places and filters** (`components/search/FindPlaces.tsx`), so the two always agree, and every count on the page is exactly what its button opens (tested).
+- **Your location never leaves the browser,** and recent searches are kept only on the device, one list per account.
+- **Left out on purpose:** "open now" (we know opening hours for about 1 in 5 London food places and none in Toronto) and trending or popular lists (nothing real behind them yet).
