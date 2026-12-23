@@ -39,14 +39,31 @@ export function turnTo(dx: number, dy: number): number {
   return Math.abs(r - near) < 4 ? near : Math.round(r);
 }
 
+/** Whether a piece covers a point on the board, counting its tilt and the tape along its top. */
+export function covers(q: { x: number; y: number; w: number; h: number; r: number; tape?: boolean }, x: number, y: number): boolean {
+  const a = (-q.r * Math.PI) / 180, dx = x - q.x - q.w / 2, dy = y - q.y - q.h / 2;
+  const u = Math.abs(dx * Math.cos(a) - dy * Math.sin(a)), v = dx * Math.sin(a) + dy * Math.cos(a);
+  return (u <= q.w / 2 && Math.abs(v) <= q.h / 2) || (!!q.tape && u <= Math.min(12, q.w * 0.17) && v < 0 && v >= -q.h / 2 - 2.5);
+}
+
+/** How much of a line of text on a piece is under the pieces in front, from 0 to 1. at: percent down the piece. */
+export function hiddenPart(p: { x: number; y: number; w: number; h: number; r: number }, at: number, front: Parameters<typeof covers>[0][]): number {
+  const a = (p.r * Math.PI) / 180;
+  let n = 0;
+  for (let i = 0; i <= 10; i++) for (const j of [-0.06, 0, 0.06]) {
+    const dx = p.w * (0.15 + 0.07 * i - 0.5), dy = p.h * (at / 100 + j - 0.5);
+    const x = p.x + p.w / 2 + dx * Math.cos(a) - dy * Math.sin(a), y = p.y + p.h / 2 + dx * Math.sin(a) + dy * Math.cos(a);
+    if (front.some((q) => covers(q, x, y))) n++;
+  }
+  return n / 33;
+}
+
 /** Where a name goes on a photo: the first of these heights (percent down the piece) that nothing in front covers. */
-export function nameSpot(id: string, places: Record<string, FreePos>, spots = [86, 12, 50]): number {
-  const p = places[id], h = p.h ?? p.w * 1.25, front = Object.entries(places).filter(([k, q]) => k !== id && k !== BOARD_ID && q.z > p.z);
-  const hidden = (at: number) => {
-    const y = p.y + (h * at) / 100, box = { l: p.x + p.w * 0.2, r: p.x + p.w * 0.8, t: y - h * 0.05, b: y + h * 0.05 };
-    return front.reduce((n, [, q]) => n + Math.max(0, Math.min(box.r, q.x + q.w) - Math.max(box.l, q.x)) * Math.max(0, Math.min(box.b, q.y + (q.h ?? q.w * 1.25)) - Math.max(box.t, q.y)), 0);
-  };
-  return spots.reduce((best, at) => (hidden(at) < hidden(best) - 0.01 ? at : best), spots[0]);
+export function nameSpot(id: string, places: Record<string, FreePos>, spots = [86, 12, 50, 30, 68]): number {
+  const box = (q: FreePos) => ({ ...q, h: q.h ?? q.w * 1.25, tape: q.t === 1 });
+  const p = box(places[id]), front = Object.entries(places).filter(([k, q]) => k !== id && k !== BOARD_ID && q.z > p.z).map(([, q]) => box(q));
+  const hidden = spots.map((at) => hiddenPart(p, at, front));
+  return spots[hidden.indexOf(Math.min(...hidden))];
 }
 
 /** Letter size that fills a w by h box, in percent of the box's width. wide: how wide a letter is next to its height. */

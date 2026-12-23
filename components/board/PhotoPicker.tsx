@@ -27,7 +27,7 @@ export default function PhotoPicker({
 
   useEffect(() => {
     if (cache) return;
-    call<Photo[]>("/api/board/photos", undefined, "GET").then((p) => { cache = p; setLib(p); }).catch(() => setError("Couldn't load photos. Check your connection."));
+    call<Photo[]>("/api/board/library", undefined, "GET").then((p) => { cache = p; setLib(p); }).catch(() => setError("Couldn't load photos. Check your connection."));
   }, []);
 
   const cats = [...new Set(lib.map((p) => p.category))];
@@ -40,7 +40,7 @@ export default function PhotoPicker({
     try {
       const up = await uploadFile(f);
       if (up.kind !== "image") throw new Error("Pick a photo, not a video.");
-      const r = await call<{ url: string }>("/api/board/photos", { path: up.path });
+      const r = await call<{ url: string }>("/api/board/library", { path: up.path });
       onPick(r.url);
     } catch (e) {
       setError((e as Error).message);
