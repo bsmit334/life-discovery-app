@@ -20,7 +20,7 @@ import VerifyEmailBanner from "@/components/VerifyEmailBanner";
 import PilotSurveyPrompt from "@/components/PilotSurvey";
 import { allPublished, getActivity, getFeed, getPreferences, listBoard, listReflections } from "@/lib/services";
 import { BOARD_STATE_LABELS } from "@/lib/types";
-import { refreshedAt } from "@/lib/freshness";
+import { refreshed as lastRefresh } from "@/lib/freshness";
 import { friendPicks } from "@/lib/sharing";
 import { FITS, rankEvents } from "@/lib/taste";
 import { hasRealPhoto, toCard, type Recommendation } from "@/lib/recommend";
@@ -59,7 +59,7 @@ export const maxDuration = 300;
 export default async function Home() {
   const u = await requirePageUser();
   after(() => warmSitePhotos());
-  const [city, refreshed] = await Promise.all([currentCityId(), refreshedAt()]);
+  const [city, { at: refreshed, from }] = await Promise.all([currentCityId(), lastRefresh()]);
   // Real dated events for this weekend, from What's on.
   const [wkFrom, wkTo] = weekendRange(todayInLondon());
   // Everything that doesn't depend on something else is asked for together, so nobody waits for one after another.
@@ -69,7 +69,7 @@ export default async function Home() {
     partnerEventsFor(u.id, city), // Lively partners' events (labelled), only for people whose interests match them.
     trustStatus(u.id), surveyStatus(u.id), storyRings(u.id), friendMatches(u.id, 8), getOwnProfile(u.id), getPreferences(u.id), friendPicks(u.id),
     // Videos and photos: members' posts, topped up with official ones while there are few.
-    homeMedia(u.id, city, refreshed).catch((e) => { console.warn("home videos:", (e as Error).message); return [] as HomeMedia[]; }),
+    homeMedia(u.id, city, refreshed, from).catch((e) => { console.warn("home videos:", (e as Error).message); return [] as HomeMedia[]; }),
     allPublished(city), setAside(u.id), shownBefore(u.id, refreshed),
   ]);
   // Certificates and side businesses are better found in Careers than on Home.
