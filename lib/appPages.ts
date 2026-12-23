@@ -22,6 +22,8 @@ export const APP_PAGES: AppPage[] = [
   { title: "Watch", about: "Games on TV, new movies and watch parties", href: "/watch", icon: "play", also: ["watch party", "sports on tv", "movies", "game tonight", "hockey game"] },
   { title: "Food", about: "Places to eat and recipes to cook", href: "/food", icon: "store", also: ["restaurants", "eat", "cafes", "places to eat", "dinner", "lunch"] },
   { title: "Recipes", about: "Cook something new, or write your own", href: "/food?tab=cook", icon: "note", also: ["cook", "cooking", "my recipes", "meal ideas"] },
+  { title: "Music", about: "New releases in every genre, and artists to try", href: "/music", icon: "sound", also: ["new music", "songs", "albums", "artists", "new releases", "playlist", "apple music", "spotify"] },
+  { title: "Live music near you", about: "Upcoming gigs and concerts", href: "/music?tab=live", icon: "ticket", also: ["live music", "gigs", "concerts", "bands"] },
   { title: "Travel", about: "Day trips and bigger trips", href: "/travel", icon: "map", also: ["trips", "day trips", "vacation", "getaway", "road trip"] },
   { title: "Gym and sports", about: "Training programs, classes and places to train", href: "/gym", icon: "trend", also: ["gym", "fitness", "workout", "sports", "training", "exercise"] },
   { title: "Training programs", about: "A program for your goal, sport and days per week", href: "/gym?tab=programs", icon: "trend", also: ["workout plan", "program finder", "workout program", "lifting program"] },
