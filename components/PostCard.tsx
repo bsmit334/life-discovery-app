@@ -3,9 +3,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { call, timeAgo } from "@/lib/client";
+import { announceSaved } from "@/components/SaveSheet";
 import type { PostView } from "@/lib/types";
 import Avatar from "./Avatar";
 import Icon from "./Icon";
+import { say } from "./live";
 import PostMedia from "./PostMedia";
 import PostMenu from "./PostMenu";
 import SendTo from "./messages/SendTo";
@@ -53,7 +55,8 @@ export default function PostCard({ initial, meId, isFollowing, guest, extra, chi
             <button className={`btn sm ${following ? "" : "primary"}`} onClick={async () => {
               if (guest) return join();
               setFollowing(!following);
-              await call(`/api/users/${p.author.username}/follow`, { follow: !following }).catch(() => setFollowing(following));
+              const r = await call<{ notice?: string }>(`/api/users/${p.author.username}/follow`, { follow: !following }).catch(() => setFollowing(following));
+              if (r?.notice) say(r.notice);
             }}>{following ? "Following" : "Follow"}</button>
           )}
           <button className="icon-btn" onClick={() => (guest ? join() : setMenu(true))} aria-label="More"><Icon name="dots" size={22} /></button>
@@ -73,7 +76,7 @@ export default function PostCard({ initial, meId, isFollowing, guest, extra, chi
             {!guest && <Link className="icon-btn" href={`/reels?start=${p.id}`} aria-label="Watch in Reels"><Icon name="reels" size={24} /></Link>}
             <button className="icon-btn" style={{ marginLeft: "auto" }} aria-label="Save to Life Board" onClick={async () => {
               if (guest) return join();
-              await call(`/api/posts/${p.id}/save`).then(() => flash("Saved to your Life Board"), (e) => flash(e.message));
+              await call(`/api/posts/${p.id}/save`).then(() => announceSaved({ postId: p.id }), (e) => flash(e.message));
             }}><Icon name="bookmark" size={24} /></button>
           </div>
           <b className="small">{p.likes} like{p.likes === 1 ? "" : "s"}</b>

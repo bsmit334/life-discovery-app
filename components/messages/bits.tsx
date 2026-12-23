@@ -10,10 +10,12 @@ import Icon from "../Icon";
 /** Session storage key: who couldn't be added to a group that was just made. */
 export const GROUP_NOTE = "lively-group-note";
 
+const ICONS: Partial<Record<SharedCard["kind"], string>> = { plan: "calendar", schedule: "calendar", event: "calendar", cityEvent: "calendar", post: "image", story: "image", profile: "user", guide: "pin", board: "board" };
+
 export function Card({ s }: { s: SharedCard }) {
   return (
     <Link href={s.url} className="dm-card">
-      {s.image ? <img src={s.image} alt="" loading="lazy" /> : <span className="dm-card-ph"><Icon name={s.kind === "plan" || s.kind === "schedule" || s.kind === "event" ? "calendar" : s.kind === "post" || s.kind === "story" ? "image" : "spark"} size={26} /></span>}
+      {s.image ? <img src={s.image} alt="" loading="lazy" /> : <span className="dm-card-ph"><Icon name={ICONS[s.kind] ?? "spark"} size={26} /></span>}
       <span className="dm-card-text"><b>{s.title}</b>{s.subtitle && <span className="muted small">{s.subtitle}</span>}</span>
     </Link>
   );

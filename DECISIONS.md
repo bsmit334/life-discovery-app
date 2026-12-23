@@ -475,6 +475,16 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 - `lib/db.ts` now loads the starter content only when it's needed, and `lib/services.ts` loads friends, messages, social and placements where it uses them.
 - **`tests/importCircles.test.ts` fails if a circle comes back** and names it. Run it before every publish: it takes two seconds.
 
+## 46. Music (Dec 22, 2026, Brenden's request)
+- **`/music`: new releases in 14 genres, artists to try, and concerts nearby.** Artists to try are picked by hand (`lib/musicArtists.ts`), with
+  London and Canadian artists in every mix they fit. Suggestions change daily and always end with one from a genre you didn't pick.
+- **Releases update by themselves** from Apple Music's free public charts and catalogue, no account or key. Kept for 6 hours, because Apple
+  only answers about 20 questions a minute. If it doesn't answer, the artists still show.
+- **Covers are shown, never copied,** always link to Apple Music, and Apple's badge is on the page, as its terms ask. Songs play in Apple's own player.
+  Deezer's terms rule out anything that earns money, and Spotify only lets new apps have five users, so Spotify is a search link.
+- **What you like stays on the device.** Saving puts a private link on the Life Board under Music, without the cover.
+- New artists: add a line, then run `scripts/match-artists.mjs` and check the ones it marks CHECK by their albums.
+
 ## 43. Story templates (Dec 22, 2026, Brenden's request)
 
 - **Optional.** Picking photos, the camera and "Just write something" work as before. Templates are one more choice, and any photo already open can be put in one.
@@ -510,3 +520,75 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 - **Public forms say so.** Events, added places and a watch party "somewhere else" are seen by others, so they tell people not to put a home address there. "My place" on a watch party still goes to `plan_homes` only.
 - **What you post, you can fix.** Events, places, activities, skills and Journey entries can be edited and removed. Moving an event tells the people going.
 - **Undo instead of "are you sure?"** for taking a save off the board: the server puts the same save back, id and all.
+
+## 47. Changing who can see a board (Dec 23, 2026, Brenden's request)
+- **One switch on every board**, the main Life Board included: Only me, People I pick (separate boards), Friends, Everyone, in any direction. It sits first in the row of board names, and in More and Style. `components/board/WhoSees.tsx`.
+- **It says what others will see before anything opens.** Notes, dates, plans, bookings, albums, records, goals and Journey never show, whatever you pick.
+- **The main Life Board opens as a simple grid of saves**, without its design or your own words. People already sharing it were promised that, so showing more needs its own yes.
+- **"Only me" means only you.** On the main board it also turns off the public link. On a board made together, the people invited come off it with their saves, after a warning.
+- **Taking something off the board hides it from everyone else too**, in every place the board shows (profile, feed, share link, friend matches).
+- **People who added to a board hear about it** when its owner opens it wider, because their saves show too.
+- **No picked people on the main board yet:** that needs a new table. A separate board with invites does it today.
+
+## 48. More detail in flow charts (Dec 23, 2026, Brenden's request)
+- **Three kinds of steps:** a step, a decision (a question with a path for each answer) and a milestone. Picking an answer fades the other paths and stops counting them; it can be undone.
+- **A step can hold** notes, up to 8 named links, up to 6 saves from the board (the first one is its photo), a cost, how long it takes, a start date, who with, where, a status, a colour, and other steps it waits for.
+- **Detail stays out of the way.** The form shows the basics, and each extra appears when you tap it. "Show details" writes everything out on the chart. "Dates" puts the steps in order of time.
+- **The next step respects it all:** it skips paths you didn't pick, waits for what a step needs, and prefers something you can do now over something you're waiting on.
+- **No database change.** It's optional fields in the same JSON, so older charts are untouched. The lines still make a tree; "waits for" shows as words, because crossing lines get hard to read on a phone.
+
+## 49. Saving to the boards you pick (Dec 23, 2026, Brenden's request)
+- **One tap still saves,** to the Life Board. The message that follows has "Choose boards", and tapping a saved bookmark opens the same list. `components/SaveSheet.tsx`, `lib/savePlaces.ts`.
+- **Tick as many as you like:** the Life Board, a board inside it, your separate boards, and boards you were invited to. Each line says who can see that board.
+- **Make a new board right there,** on its own or inside the Life Board. It's ticked straight away.
+- **It's one save, shown in several places,** so notes and dates stay together. No database change.
+- **Unticking the Life Board** takes it off there and hides it from others there. It stays on the other boards. Unticking everything removes the save, after saying what goes with it.
+- **A plan, a program or a roadmap you start still goes on the Life Board,** because that's where tracking lives. You can add it to other boards from its message.
+- **On an activity page, "Choose boards" sits beside Save before anything is saved** (Brenden's screenshot of the Hiking page). Send, and later inviting friends, go on the row below.
+
+## 50. Ranges in budgets and plans (Dec 23, 2026, Brenden's request)
+- **Any amount can be a range:** budget lines, what you want to spend, the cost of a flow chart step, and a progress goal like 150 to 155 lb. The second box is optional, so one number still works. Typing "50-100" in the first box works too. `lib/ranges.ts`.
+- **Totals show both ends,** and a budget says when it could go over before it does.
+- **Paying for something with a range asks what it came to,** and the total uses that from then on.
+- **Times stay in your own words,** and ones like "1 to 2 months" add up. Steps side by side run at the same time, so the total follows the longest way through.
+- **No database change.** The low end keeps the old field, so older budgets and charts read the same.
+
+## 51. Shared albums (Dec 23, 2026, Brenden's request)
+- **An album friends add to together,** made empty or from one of your own albums. It's a separate board with `style.album` set, so inviting and leaving work like any board made together. `lib/sharedAlbums.ts`. No database change.
+- **Only the people in it see it.** It can't be opened to friends or everyone, by anyone. Your own albums stay private until you share them, and your photos only go in when that box is ticked.
+- **A normal board can't be turned into an album,** because every photo in an album is seen by everyone in it.
+- **Your photos stay yours.** You can delete them any time, and they leave with you. The person who made the album can hand someone's photo back to them, but not delete it.
+- **Reporting a photo lets a curator open that one photo** until the report is closed. Nothing else in private storage opens for curators.
+- **Blocking someone takes each of you off the other's boards.** In a third person's album you both stay, but don't see each other's photos.
+- **New photos are announced once a day per person,** not once per photo.
+- **Room:** 300 photos a person and 600 MB in total, the same as before.
+
+## 52. Friend requests and messages you can't miss (Dec 23, 2026, Brenden's request)
+Before this, a message or follow only changed a number in the top bar the next time you moved to another page, and
+friend requests and first messages from new people never reached a phone.
+- **In the app:** a banner slides in within about 20 seconds, on any signed-in page, for messages and every kind
+  of notification. Three or more at once become one ("5 new notifications"). Comments and story answers show who, not their words. Tap it to open. `/api/live` gives the two unread numbers and what's new in one request (components/live.ts).
+  In Reels on a phone, which has no top bar, the number sits on the Home tab.
+- **On phones with alerts on:** friend requests and the first message of a message request now buzz too, under the
+  "Messages and friend requests" switch. This replaces "message requests never buzz" in #25. Limits: at most 5 a day from people you don't
+  know yet, none from 11 p.m. to 8 a.m. The words of a message stay out of phone alerts; a request's words stay out of the banner too.
+- **Following a person is the friend request.** They see "Sam sent you a friend request" with a Follow back button on Notifications.
+  Creators and businesses still don't get one per follower.
+- **For the sender:** "Friend request sent to Sam" (only when it really was), and "Sent" under your latest message until it's seen.
+
+## 53. Inviting friends in one go (Dec 23, 2026, Brenden's request)
+
+- **One button, one sheet.** "Invite friends" sits under Save at the top of every place and idea. The sheet asks when (or decide later) and who, and never leaves the page. Tapping it again adds people to the same plan. Events, business pages, the night planner, watch parties and the plan page use the same list (`components/invite/WhoPicker.tsx`).
+- **A whole group chat counts as one pick.** Everyone who has joined it goes on the plan and the plan is posted in the chat (`lib/planInvites.ts`). They needn't all be your friends, because you already share a chat. People only asked to join aren't added.
+- **Friends still means you follow each other.** Anyone else can be picked too, but gets the plan as a message under the usual message request rules, not a place on it.
+- **Blocks hold.** Two people who blocked each other never end up on the same plan through an invite, and nobody is told why.
+- **A home address still waits** for the host's yes when someone came in through a chat and isn't the host's friend.
+- **There's always a link.** "Text a link instead" works with no friends on Lively at all, and people answer with just a first name.
+
+## 54. Share inside Lively first (Dec 23, 2026, Brenden's request)
+
+- **Share opens "Send to"**: friends and group chats, and it arrives as a message with a card. "Copy link" and "Text or other apps" are underneath. Events, places, reels, profiles, creators' guides and your Life Board all work this way. Visitors who aren't signed in still get the phone's own share sheet.
+- **A card never opens more than its page does.** Your Life Board goes by its public link, so turning the link off closes the card too. An event photo that needs a credit stays on the event's page.
+- **Left as they were:** the poster invite and "Join me on Lively", which are for people who aren't here yet, and saving a picture (recap, first-time card, post kit).
+- **Events have two ways to go,** on your own or with friends or a group. The link for clubs and teams is now "Text a link instead" in the same list.
+- **Price says Free** when our own written description says so (`saysFree`). Imported events only say it when the source gives a price.

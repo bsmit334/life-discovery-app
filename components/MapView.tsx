@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import type * as Leaflet from "leaflet";
 import { call } from "@/lib/client";
+import { announceSaved } from "@/components/SaveSheet";
 import { fmtKm, km, locate } from "@/lib/geo";
 import type { City } from "@/lib/cities";
 import { CATEGORY_LABELS, type PostView } from "@/lib/types";
@@ -286,7 +287,7 @@ export default function MapView({ city, places: given, posts, initialPlace, init
   async function save(p: MapPin) {
     try {
       await call("/api/feedback", { activityId: p.id, action: "want_to_try" });
-      setToast("Saved to your Life Board");
+      announceSaved({ activityId: p.id });
     } catch (e) {
       setToast((e as Error).message);
     }

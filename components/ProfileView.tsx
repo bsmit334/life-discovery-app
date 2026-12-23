@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { call } from "@/lib/client";
+import SendTo from "./messages/SendTo";
 import { shareLink, shareMessage } from "@/lib/share";
 import type { PostView, Profile, ProfileLink } from "@/lib/types";
 import Avatar from "./Avatar";
@@ -110,8 +111,9 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, follows
     setFollowing(next);
     setFollowers((n) => n + (next ? 1 : -1));
     try {
-      const r = await call<{ followers: number }>(`/api/users/${profile.username}/follow`, { follow: next });
+      const r = await call<{ followers: number; notice?: string }>(`/api/users/${profile.username}/follow`, { follow: next });
       setFollowers(r.followers);
+      if (r.notice) flash(r.notice);
     } catch {
       setFollowing(!next);
     }
@@ -122,7 +124,12 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, follows
     const people = await fetch(`/api/users/${profile.username}/follows?type=${type}`).then((r) => r.json());
     setList({ title: type === "followers" ? "Followers" : "Following", people: Array.isArray(people) ? people : [] });
   }
+  const [sending, setSending] = useState(false);
   async function share() {
+    if (!guest) {
+      setMenu(null);
+      return setSending(true);
+    }
     const url = `${location.origin}/u/${profile.username}`;
     const result = await shareLink(url, `@${profile.username}`);
     const msg = result === "copied" ? "Profile link copied" : shareMessage(result, url);
@@ -267,7 +274,7 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, follows
       ) : tab === "board" && (otherBoards.length > 0 && (!board || otherBoards.some((b) => b.id === openBoard))) ? (
         <>
           {(board || otherBoards.length > 1) && <BoardTabs base={`/u/${profile.username}`} board={!!board} others={otherBoards} open={openBoard ?? otherBoards[0].id} />}
-          {isMe && <p className="muted small center" style={{ margin: "10px 0" }}>{(otherBoards.find((b) => b.id === openBoard) ?? otherBoards[0]).visibility === "public" ? "Everyone on Lively can see this board." : "Your friends can see this board."} Photos, titles and your words only. <Link href={`/board?b=${(otherBoards.find((b) => b.id === openBoard) ?? otherBoards[0]).id}`} className="linkish">Edit</Link></p>}
+          {isMe && <p className="muted small center" style={{ margin: "10px 0" }}>{(otherBoards.find((b) => b.id === openBoard) ?? otherBoards[0]).visibility === "public" ? "Everyone on Lively can see this board." : "Your friends can see this board."} Photos, titles and your words only. <Link href={`/board?b=${(otherBoards.find((b) => b.id === openBoard) ?? otherBoards[0]).id}&who=1`} className="linkish">Change who sees it</Link></p>}
           <SharedBoardView board={otherBoards.find((b) => b.id === openBoard) ?? otherBoards[0]} />
         </>
       ) : tab === "board" && board ? (
@@ -276,7 +283,7 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, follows
           {isMe && (
             <p className="muted small center" style={{ margin: "10px 0" }}>
               {boardVisibility === "public" ? "Everyone can see this." : boardVisibility === "friends" ? "Your friends can see this." : "Only you can see this."} Titles and photos only, never your notes or goals.{" "}
-              <Link href="/settings#sharing" className="linkish">Change</Link>
+              <Link href="/board?who=1" className="linkish">Change</Link>
             </p>
           )}
           {board.length === 0 ? (
@@ -371,6 +378,7 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, follows
       )}
       {adding && <AddSection username={profile.username} onClose={() => setAdding(false)} />}
       {editBanner && <BannerEditor banner={banner} uploads={uploads} onClose={() => setEditBanner(false)} onSaved={(p) => { setBanner(p.banner); setEditBanner(false); flash(p.banner ? "Banner saved" : "Banner removed"); router.refresh(); }} />}
+      {sending && <SendTo share={{ kind: "profile", id: profile.username }} link={`/u/${profile.username}`} text={`@${profile.username} on Lively`} onClose={() => setSending(false)} onDone={flash} />}
       {toast && <div className="toast" role="status">{toast}</div>}
     </div>
   );

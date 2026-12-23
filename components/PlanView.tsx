@@ -1,16 +1,15 @@
 "use client";
+import { useEffect, useState } from "react";
 import { saysWhere } from "@/lib/watchKinds";
-import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { call } from "@/lib/client";
 import Avatar from "./Avatar";
 import Icon from "./Icon";
-import SendTo from "./messages/SendTo";
 import Img from "./Img";
-import FriendPicker from "./FriendPicker";
 import HomePanel from "./HomePanel";
 import InvitePanel from "./invite/InvitePanel";
+import InviteSheet from "./invite/InviteSheet";
 import NightStops from "./night/NightStops";
 import type { GroupPlan, RsvpStatus } from "@/lib/friends";
 import type { Media } from "@/lib/types";
@@ -27,11 +26,10 @@ export default function PlanView({ initial, me, code, activity, invite, home = n
   const [guests, setGuests] = useState(invite.guests);
   const [err, setErr] = useState("");
   const [inviting, setInviting] = useState(false);
-  const [picked, setPicked] = useState<string[]>([]);
   const [editing, setEditing] = useState(false);
-  const [sending, setSending] = useState(false);
   const [toast, setToast] = useState("");
   const [draft, setDraft] = useState({ title: p.title, planDate: p.planDate ?? "", timeText: p.timeText, note: p.note });
+  useEffect(() => { if (initial.inviteCode && new URLSearchParams(window.location.search).get("invite") === "1") setInviting(true); }, [initial.inviteCode]);
   const isOwner = p.members.some((m) => m.isOwner && m.username === me);
   const night = p.night.stops.length > 0;
   const going = p.members.filter((m) => m.status === "in").length + guests.filter((g) => g.status === "in").length;
@@ -109,7 +107,7 @@ export default function PlanView({ initial, me, code, activity, invite, home = n
 
       {p.myStatus && (
         <div className="panel">
-          <h2>Who's in</h2>
+          <div className="row between"><h2 style={{ margin: 0 }}>Who's in</h2>{p.inviteCode && <button className="btn primary sm" onClick={() => setInviting(true)}><Icon name="plus" size={16} /> {p.members.length > 1 ? "Invite more" : "Invite friends"}</button>}</div>
           <div className="who">
             {p.members.map((m) => (
               <div key={m.username} className="row" style={{ flexWrap: "nowrap", gap: 4 }}>
@@ -124,8 +122,7 @@ export default function PlanView({ initial, me, code, activity, invite, home = n
               </div>
             ))}
             <div className="row" style={{ marginTop: 8 }}>
-              {p.myStatus !== "out" && p.members.length > 1 && <button className="btn primary sm" onClick={() => run(async () => { const c = await call<{ url: string }>("/api/messages/plan", { planId: p.id }); router.push(c.url); })}><Icon name="chat" size={16} /> Group chat</button>}
-              <button className="btn sm" onClick={() => setSending(true)}>Send this plan in a message</button>
+              {p.myStatus !== "out" && p.members.length > 1 && <button className="btn sm" onClick={() => run(async () => { const c = await call<{ url: string }>("/api/messages/plan", { planId: p.id }); router.push(c.url); })}><Icon name="chat" size={16} /> Group chat</button>}
             </div>
             <p className="muted small" style={{ margin: "10px 0 0" }}>Meeting someone for the first time? Pick a public place and tell a friend. <Link href="/guidelines" className="linkish">Safety tips</Link></p>
           </div>
@@ -135,23 +132,6 @@ export default function PlanView({ initial, me, code, activity, invite, home = n
       {p.inviteCode && (
         <InvitePanel planId={p.id} token={invite.token} look={invite.look} guests={guests} setGuests={setGuests} isOwner={isOwner}
           plan={{ title: p.title, planDate: p.planDate, timeText: p.timeText || p.night.stops[0]?.timeText || "", motif: invite.motif, photo: invite.photo }} />
-      )}
-
-      {p.inviteCode && (
-        <div className="panel stack">
-          <h2>Invite friends on Lively</h2>
-          {inviting ? (
-            <>
-              <FriendPicker value={picked} onChange={setPicked} exclude={p.members.map((m) => m.username)} />
-              <div className="row">
-                <button className="btn primary" disabled={!picked.length} onClick={() => run(async () => { const out = await call<GroupPlan>(`/api/plans/${p.id}`, { action: "invite", usernames: picked }); setPicked([]); setInviting(false); return out; })}>Invite</button>
-                <button className="btn" onClick={() => setInviting(false)}>Cancel</button>
-              </div>
-            </>
-          ) : (
-            <button className="btn" onClick={() => setInviting(true)}>Pick friends</button>
-          )}
-        </div>
       )}
 
       {isOwner && (
@@ -179,7 +159,7 @@ export default function PlanView({ initial, me, code, activity, invite, home = n
           )}
         </div>
       )}
-      {sending && <SendTo share={{ kind: "plan", id: p.id }} onClose={() => setSending(false)} onDone={say} />}
+      {inviting && <InviteSheet stay title={p.title} plan={p} exclude={p.members.map((m) => m.username)} onPlan={setP} onClose={() => setInviting(false)} />}
       {toast && <div className="toast" role="status">{toast}</div>}
     </div>
   );

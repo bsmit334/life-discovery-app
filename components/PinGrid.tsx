@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import Icon from "./Icon";
 import Img from "./Img";
+import { chooseBoards } from "./SaveSheet";
 import { useFeedback } from "./useFeedback";
 import { sendEvent, useImpressions } from "./track";
 import type { CardRec } from "@/lib/recommend";
@@ -50,10 +51,9 @@ export default function PinGrid({ recs, empty, onSaved }: { recs: CardRec[]; emp
                 {r.featured ? <span className="badge featured-badge">{r.featured.label}</span> : r.pick ? <span className="badge pick-badge">Lively Pick</span> : r.slot === "surprise" && <span className="badge">Something different</span>}
                 <button
                   className={`pin-save ${saved ? "on" : ""}`}
-                  aria-label={saved ? "Saved to your Life Board" : "Save to your Life Board"}
+                  aria-label={saved ? "Saved. Choose boards" : "Save to your Life Board"}
                   aria-pressed={saved}
-                  disabled={saved}
-                  onClick={async () => { await act(a.id, "want_to_try"); onSaved?.(a.id); }}
+                  onClick={async () => { if (saved) return chooseBoards({ activityId: a.id }); await act(a.id, "want_to_try"); onSaved?.(a.id); }}
                 >
                   <Icon name={saved ? "bookmarked" : "bookmark"} size={20} />
                 </button>
@@ -66,6 +66,7 @@ export default function PinGrid({ recs, empty, onSaved }: { recs: CardRec[]; emp
                 {r.pick?.note ? <div className="pin-why">{r.pick.note}</div> : facts && <div className="pin-why">{facts}</div>}
                 {menu === a.id && (
                   <div className="pin-menu" role="menu">
+                    <button role="menuitem" onClick={() => { setMenu(null); chooseBoards({ activityId: a.id }); }}>Choose boards</button>
                     <button role="menuitem" onClick={() => { setMenu(null); act(a.id, "not_for_me"); }}>Not for me</button>
                     <button role="menuitem" onClick={() => { setMenu(null); act(a.id, "interested"); }}>More like this</button>
                   </div>

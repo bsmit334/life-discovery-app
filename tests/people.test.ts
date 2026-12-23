@@ -89,7 +89,7 @@ describe("finding friends", () => {
     await setFollow(a.id, b.username, true);
     await setFollow(a.id, b.username, false);
     await setFollow(a.id, b.username, true);
-    expect(await got(b.id)).toEqual(["Ann followed you"]);
+    expect(await got(b.id)).toEqual(["Ann sent you a friend request"]);
     expect((await getProfile(a.username, b.id))?.followsMe).toBe(true);
     await setFollow(b.id, a.username, true);
     expect(await got(a.id)).toEqual(["You and Ben are friends now"]);
