@@ -20,5 +20,5 @@ export const GET = api(async (u, req) => {
   ]);
   // "coffee near Wortley" leads with the list that answers it.
   const lead: SearchHit[] = near ? [{ key: "near", group: "places", title: `${capital(near.what) || "Everything"} near ${near.title}`, sub: "Closest first", href: near.href, icon: "pin", score: 100 }] : [];
-  return [...lead, ...topHits(groups)].slice(0, 8);
+  return [...lead, ...topHits(near ? groups.filter((g) => ["places", "events", "yours", "people"].includes(g.id)) : groups)].slice(0, 8);
 }, { public: true });
