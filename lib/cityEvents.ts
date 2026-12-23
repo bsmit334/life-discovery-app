@@ -89,6 +89,8 @@ export function listedAt(id: string, r: { title: string; venue: string }): { tit
   return { title: c?.title ?? r.title, venue: c?.venue ?? r.venue };
 }
 
+/** Still listed, with "Sold out" on it, but never suggested to someone. */
+export const isSoldOut = (e: Pick<CityEvent, "title" | "priceText">) => /\bsold[ -]out\b/i.test(`${e.title} ${e.priceText}`);
 export const toCityEvent = (row: Row): CityEvent => rowToEvent(corrected(row));
 const rowToEvent = (r: Row): CityEvent => ({
   id: r.id, title: r.title, summary: r.summary, kind: r.kind, category: r.category, tags: r.tags ?? [], startsOn: day(r.starts_on)!, endsOn: day(r.ends_on),

@@ -38,6 +38,8 @@ export interface BigTripCard {
   flight: string;
 }
 
+export interface MyTrip { id: string; title: string; startDate?: string; days: number; activityId?: string; people: number; photo?: string }
+
 const DRIVES = [{ v: "", l: "Any" }, { v: "0-1", l: "Under 1 h" }, { v: "0-2", l: "Under 2 h" }, { v: "0-3", l: "Under 3 h" }];
 const BUDGETS = [{ v: "", l: "Any" }, { v: "0-1000", l: "Under $1,000" }, { v: "1000-2000", l: "$1,000 to $2,000" }, { v: "2000+", l: "$2,000 or more" }];
 const DAYS = [{ v: "", l: "Any" }, { v: "0-4", l: "Up to 4 days" }, { v: "5-7", l: "5 to 7 days" }, { v: "8+", l: "8 or more" }];
@@ -47,7 +49,7 @@ const fits = (want: string, has: Range | null) => { const w = readRange(want); r
 const seasonNow = () => ["winter", "winter", "spring", "spring", "spring", "summer", "summer", "summer", "fall", "fall", "fall", "winter"][new Date().getMonth()];
 const fmtDrive = (m: number) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60}` : ""}`);
 
-export default function TravelGuide({ trips, bigTrips, plans: initialPlans, city = "london" }: { trips: TripCard[]; bigTrips: BigTripCard[]; plans: (BoardItem & { photo?: string })[]; city?: CityId }) {
+export default function TravelGuide({ trips, bigTrips, plans: initialPlans, mine = [], planner = false, city = "london" }: { /** Trips they are shaping themselves. */ mine?: MyTrip[]; /** Whether the trip planner is switched on. */ planner?: boolean; trips: TripCard[]; bigTrips: BigTripCard[]; plans: (BoardItem & { photo?: string })[]; city?: CityId }) {
   const [tab, setTab] = useState<"near" | "far">(bigTrips.length ? "far" : "near");
   const [season, setSeason] = useState<string>("");
   const [drive, setDrive] = useState("");
@@ -68,7 +70,10 @@ export default function TravelGuide({ trips, bigTrips, plans: initialPlans, city
   );
   const far = useMemo(() => bigTrips.filter((t) => fits(budget, moneyIn(t.budget)) && fits(days, daysIn(t.days))), [bigTrips, budget, days]);
   const now = seasonNow();
-  const upcoming = plans.filter((p) => p.planDate && daysUntil(p.planDate) >= 0).sort((a, b) => a.planDate!.localeCompare(b.planDate!));
+  const planned = new Set(mine.map((t) => t.activityId).filter(Boolean));
+  // A trip with its own plan shows once, as the plan. Finished ones drop off a week later.
+  const trips2 = mine.filter((t) => !t.startDate || daysUntil(t.startDate) > -(t.days + 7));
+  const upcoming = plans.filter((p) => p.planDate && !planned.has(p.activityId) && daysUntil(p.planDate) >= 0).sort((a, b) => a.planDate!.localeCompare(b.planDate!));
 
   async function plan(id: string, title: string, photo: string) {
     if (!date) return say("Pick a date first");
@@ -100,7 +105,7 @@ export default function TravelGuide({ trips, bigTrips, plans: initialPlans, city
       </div>
     ) : (
       <div className="row">
-        <button className="btn primary sm" onClick={() => { setPlanning(id); setDate(""); }}>Plan it</button>
+        {planner ? <Link prefetch={false} className="btn primary sm" href={`/trip/new?from=${id}`}>Plan it</Link> : <button className="btn primary sm" onClick={() => { setPlanning(id); setDate(""); }}>Plan it</button>}
         <button className="btn sm" onClick={() => save(id)}>Save</button>
         <Link prefetch={false} className="btn sm" href={`/activity/${id}`}>Details</Link>
       </div>
@@ -112,14 +117,32 @@ export default function TravelGuide({ trips, bigTrips, plans: initialPlans, city
         <div>
           <span className="guide-kicker">Travel · from {CITIES[city].full}</span>
           <h1>Where to next?</h1>
-          <p>Day trips under three hours, weekend escapes, and bigger trips worth saving up for. Pick a date and we'll count it down.</p>
+          <p>Day trips under three hours, weekend escapes, and bigger trips worth saving up for. {planner ? "Make any of them your own." : "Pick a date and we'll count it down."}</p>
         </div>
       </section>
 
-      {upcoming.length > 0 && (
+      {planner && (
+        <div className="row between" style={{ margin: "14px 0" }}>
+          <span className="muted small">Going somewhere else? Plan any trip, day by day.</span>
+          <Link prefetch={false} className="btn sm" href="/trip/new">Plan your own trip</Link>
+        </div>
+      )}
+
+      {upcoming.length + trips2.length > 0 && (
         <section className="countdowns">
-          <h2 className="section-title">Your upcoming trips</h2>
+          <h2 className="section-title">Your trips</h2>
           <div className="countdown-row">
+            {trips2.map((t) => {
+              const n = t.startDate ? daysUntil(t.startDate) : null;
+              return (
+                <Link prefetch={false} key={t.id} href={`/trip/${t.id}`} className="countdown blank" style={t.photo ? { backgroundImage: `linear-gradient(180deg,rgba(0,0,0,.05),rgba(0,0,0,.7)),url(${t.photo})` } : undefined}>
+                  {n !== null && n > 0 && <><b className="countdown-n">{n}</b><span>day{n === 1 ? "" : "s"} to go</span></>}
+                  {n !== null && n <= 0 && <b>{n === 0 ? "Today!" : n > -t.days ? "Happening now" : "How was it?"}</b>}
+                  <span className="ellipsis">{t.title}</span>
+                  {n === null && <span>No dates yet</span>}
+                </Link>
+              );
+            })}
             {upcoming.map((p) => {
               const n = daysUntil(p.planDate!);
               return (

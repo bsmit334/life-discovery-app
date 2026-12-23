@@ -91,7 +91,7 @@ export function tasteOf(a: About, p: Known, common: (tag: string) => number = ()
     score += 2;
     reasons.push(`You said you're into ${lower(CATEGORY_LABELS[a.category as Category])}`);
   }
-  if (!reasons.length && fromCat * 0.5 + fromTags * 0.8 > CLEAR) reasons.push("Similar to things you've saved");
+  if (!reasons.length && fromCat * 0.5 + fromTags * 0.8 > CLEAR) reasons.push("Similar to things you've shown you like");
   return { score, reasons, topic: best ?? topics[0] };
 }
 

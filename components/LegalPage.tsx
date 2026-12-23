@@ -24,7 +24,7 @@ export function SiteFooter() {
 }
 
 export default function LegalPage({ title, children, plain }: { title: string; children: React.ReactNode; plain?: boolean }) {
-  const updated = new Date(`${TERMS_VERSION}T12:00:00Z`).toLocaleDateString("en-CA", { year: "numeric", month: "long", day: "numeric" });
+  const updated = new Date(`${TERMS_VERSION.slice(0, 10)}T12:00:00Z`).toLocaleDateString("en-CA", { year: "numeric", month: "long", day: "numeric" });
   return (
     <main className="legal">
       <header className="legal-top">

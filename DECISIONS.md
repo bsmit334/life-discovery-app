@@ -775,3 +775,37 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 
 - **"Surprise me" is a button, not an answer.** It was the "any" choice under energy, so tapping it looked broken. That choice now says "Any". The button shows one real listing straight away, mostly from an area the person didn't pick, and never repeats one until they've all been shown. It keeps to their budget, company and energy.
 - **What someone types is read as a phrase** (`fits()` in `lib/guide.ts`). "Live music" used to match a bait shop with "Live" in its name.
+
+## 85. Accuracy of the new Home, swiping and ranking (Dec 23, 2026)
+
+- **What the privacy policy says we delete is deleted even without `CRON_SECRET`.** `lib/upkeep.ts` does the clean-up first, then the events refresh. Vercel's schedule runs it; when that hasn't happened for 12 hours, the next member to open the app starts it.
+- **"Your first of the week" stays put from Monday to Sunday** (`lib/weeklyPick.ts`). It was picked from the feed's first twelve, which change every day.
+- **One month on a listing is a season too.** "Late July" counted as all year, so summer festivals were suggested in December.
+- **Sold-out shows stay on What's on but are never suggested** (`isSoldOut`): not in "Picked for you", swiping or Friday picks.
+- **"Ideas for tonight" and "for the weekend" are things you can finish then:** no 30-day programs, no bread that rests overnight.
+- **At most six rec leagues in the mix.** They all live on `/leagues`; as new listings they were filling "Picked for you".
+- **With friends, "You only see what you agree on"** replaces "what you both said yes to", because a stack can hold more than two people.
+
+## 86. "Learn a skill" leads with photos (Dec 23, 2026, Brenden's request)
+
+- **Photos first, lists folded away.** Members' newest videos, then a wall of picks, then one photo per kind of skill. The long lists live one tap in (`/skills?area=music`), and gym moves are folded by group.
+- **The picks are ours and say so.** "Good ones to start with", not "Popular": nobody has used enough skills yet to know what's popular.
+- **A photo has to show that skill.** `lib/skillPhotos.ts` is hand-checked. A skill without a good match is listed by name; it never borrows a photo of something near it.
+
+## 87. Trips you shape yourself (Dec 23, 2026)
+
+- **"Plan it" on a trip opens a planner, `/trip/[id]`,** instead of only a date. It starts from our guide, taken apart into stops you can move, swap, change or remove, or it starts empty. Any place at all works, not just our trips.
+- **Extras stay out of the way.** Days first; Ideas, Lists and Budget are one tap away, and link, notes and address sit inside a stop.
+- **Nothing gets lost.** Taking off a day, swapping a stop or picking fewer days than our guide puts what's left in Ideas.
+- **Extra options are real places with their own page** (`lib/tripExtras.ts`, every link opened and read on Dec 23) or our own listings within 40 km. We never show their prices or hours.
+- **One change at a time.** The browser and the server run the same small steps (`lib/tripPlan.ts`), so friends can edit together without undoing each other.
+- **Private to the people on it.** A link shows only the name, place and dates until someone joins. Taking someone off or blocking them changes the link.
+- **Costs are what people type.** We add them up and compare with their own range, and never guess a price.
+
+## 88. The search page is for when you have something in mind (Dec 23, 2026, Brenden's request)
+
+- **Home brings things to you, Explore is where you go looking.** Explore used to open on the same circles and "for you" cards as Home. It now opens on ways to start: tonight, this weekend, free, near me, with friends, then "find something near", sections and kinds of places by photo, the map, and people. The old cards are one tap away (`/discover?all=1`), which is also where Sponsored and Lively Pick cards for Explore show.
+- **"Coffee near Wortley" works.** `lib/spotKinds.ts` splits what from where, and `lib/searchSpots.ts` knows neighbourhoods, landmarks (checked on OpenStreetMap) and every place on Lively. "In" and "around" only count with the start of a neighbourhood or landmark name, because titles are full of them.
+- **The list uses the map's own places and filters** (`components/search/FindPlaces.tsx`), so the two always agree, and every count on the page is exactly what its button opens (tested).
+- **Your location never leaves the browser,** and recent searches are kept only on the device, one list per account.
+- **Left out on purpose:** "open now" (we know opening hours for about 1 in 5 London food places and none in Toronto) and trending or popular lists (nothing real behind them yet).

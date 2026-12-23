@@ -30,3 +30,8 @@ describe("links to websites that stopped working", () => {
     for (const e of EATERIES) if (e.website) expect(workingLink(e.website), e.name).toBe(e.website);
   });
 });
+
+it("keeps sites that exist but didn't answer, and drops a www. that doesn't", () => {
+  for (const u of ["https://plazasushilondon.com", "http://www.flagswipepaintball.com/"]) expect(workingLink(u)).toBe(u);
+  expect(workingLink("http://www.themockingbird.ca/")).toBe("https://themockingbird.ca/");
+});
