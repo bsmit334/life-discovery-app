@@ -56,7 +56,8 @@ describe("What's on", () => {
     expect(e.category).toBe("collecting");
     expect(e.url).toBe("https://manalounge.ca/");
     expect((await listEvents(bob.id)).some((x) => x.id === e.id)).toBe(true);
-    expect((await getEvent(e.id, bob.id))!.going).toBe(1); // the poster is going
+    expect((await getEvent(e.id, bob.id))!.going).toBe(0); // only the poster is going, and one person isn't shown as a number
+    expect((await getEvent(e.id, alice.id))!.going).toBe(1);
 
     expect((await setRsvp(bob.id, e.id, "interested"))!.myRsvp).toBe("interested");
     expect((await listEvents(bob.id, { mine: true })).map((x) => x.id)).toContain(e.id);
