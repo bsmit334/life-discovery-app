@@ -7,6 +7,7 @@
 // - Curators see a message only when someone reports it, never whole chats.
 // Group chats are in lib/groupChats.ts and share the messages table.
 // Messages are delivered by the open page checking every few seconds; no paid realtime service.
+import { listedAt } from "./cityEvents";
 import { db, newId, now, type Row, type Tx } from "./db";
 import { AppError, missingTable, notSwitchedOn } from "./errors";
 import { toProfile } from "./repo";
@@ -25,7 +26,7 @@ export const REQUEST_LIMIT = 3; // messages someone can send before you accept t
 const PER_MINUTE = 30; // messages one person can send in a minute
 export const NEW_REQUESTS_PER_DAY = 20; // new people someone can message who don't follow them
 
-export type ShareKind = "activity" | "post" | "plan" | "story" | "schedule" | "event" /* something on a page */ | "cityEvent" | "profile" | "guide" | "board";
+export type ShareKind = "activity" | "post" | "plan" | "story" | "schedule" | "event" /* something on a page */ | "cityEvent" | "profile" | "guide" | "board" | "swipe";
 export interface SharedCard { kind: ShareKind; id: string; title: string; image?: string; url: string; subtitle?: string; /** Stories: the picture goes once the 24 hours are up. */ expires?: string }
 export interface Message { id: string; senderId: string; mine: boolean; body: string; share?: SharedCard; deleted: boolean; createdAt: string }
 export interface InboxRow {
@@ -145,6 +146,12 @@ export async function buildShare(tx: Tx, me: string, share: unknown, to?: string
     const reply = to === s.user_id;
     return { kind, id, title: reply ? "Replied to a story" : `Story by @${s.username}`, image: to && s.media_kind === "image" ? s.media_url : undefined, url: `/stories/${s.username}?s=${s.id}`, subtitle: reply ? undefined : "Up for 24 hours", expires: new Date(s.expires_at).toISOString() };
   }
+  if (kind === "swipe") {
+    // The card carries the way in, so only someone in the stack can send it on.
+    const [s] = await tx.query("select s.id, s.title, s.code, jsonb_array_length(s.cards) as n from swipe_stacks s join swipe_people p on p.stack_id = s.id and p.user_id = $2 where s.id = $1 and s.ends_at > now()", [id, me]);
+    if (!s) throw new AppError(404, "That stack isn't open any more.");
+    return { kind, id, title: s.title, url: `/swipe/${s.id}?code=${s.code}`, subtitle: `${s.n} things to do. Swipe, and see what you both picked.` };
+  }
   if (kind === "schedule") {
     const s = await pageSection(id, me, tx);
     if (!s) throw new AppError(404, "That schedule isn't available.");
@@ -162,10 +169,11 @@ export async function buildShare(tx: Tx, me: string, share: unknown, to?: string
   if (kind === "cityEvent") {
     const [e] = await tx.query("select id, title, venue, time_text, image_url, image_credit, starts_on, ends_on from city_events where id = $1 and status = 'published'", [id]);
     if (!e) throw new AppError(404, "That event isn't available.");
+    const now = listedAt(id, { title: e.title, venue: e.venue });
     const day = (v: unknown) => (v ? new Date(v as string).toISOString().slice(0, 10) : "");
     const days = [...new Set([day(e.starts_on), day(e.ends_on)].filter(Boolean))].map(dayLabel).join(" to ");
     // A photo that needs a credit stays on the event's own page, where there's room for one.
-    return { kind, id, title: e.title, image: e.image_credit ? undefined : e.image_url || undefined, url: `/events/${e.id}`, subtitle: [days, e.time_text, e.venue].filter(Boolean).join(" · ") };
+    return { kind, id, title: now.title, image: e.image_credit ? undefined : e.image_url || undefined, url: `/events/${e.id}`, subtitle: [days, e.time_text, now.venue].filter(Boolean).join(" · ") };
   }
   if (kind === "profile") {
     const [u] = await tx.query(`select u.* from users u where u.username = $1 and u.suspended_at is null and ${notBlockedSql("$2", "u.id")}`, [id, me]);
@@ -302,7 +310,7 @@ export async function shareToPeople(me: string, usernames: unknown, share: unkno
 // ---------- reading ----------
 
 const SENT: Record<ShareKind, string> = {
-  activity: "an idea", post: "a post", plan: "a plan", story: "a story", schedule: "a page section", event: "something from a page", cityEvent: "an event", profile: "a profile", guide: "a guide", board: "a Life Board",
+  activity: "an idea", post: "a post", plan: "a plan", story: "a story", schedule: "a page section", event: "something from a page", cityEvent: "an event", profile: "a profile", guide: "a guide", board: "a Life Board", swipe: "a stack to swipe",
 };
 
 /** The one-line version of a message, for the list of chats. */

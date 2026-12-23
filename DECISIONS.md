@@ -601,6 +601,41 @@ friend requests and first messages from new people never reached a phone.
 - **Events have two ways to go,** on your own or with friends or a group. The link for clubs and teams is now "Text a link instead" in the same list.
 - **Price says Free** when our own written description says so (`saysFree`). Imported events only say it when the source gives a price.
 
+## 79. Home is one feed: stories, a video or photo, then a mix (Dec 23, 2026, Brenden's request)
+
+- **A video or photo first, then things to do, taking turns.** People looked at the old Home for two seconds. Stories and the round section buttons stay at the top, where people know them. Then a full-width video or photo, This weekend, the swipe card, and plans and ideas with a video or photo between each.
+- **Members' posts come first and replace everything else.** Home holds 8 videos and photos. Each member's post takes a place an official video had, so those thin out and disappear by themselves (`lib/homeMix.ts`). Same rules as Reels for who may appear; demo posts never do.
+- **Until then: official videos only** (`lib/officialVideos.ts`): the artist's, studio's, league's or team's own upload, in YouTube's own player, each leading to a dated event, movie or game, and gone once that's over. No re-uploads, no stock people pretending to be members. To retire them, empty the list.
+- **YouTube's player rules:** nothing over the player (so the install tip no longer floats on Home), one playing at a time, only while it's on screen, and it's told which site it's on.
+- **It ends.** About 8 videos and 12 ideas plus a few shelves, then "That's it for today". The old Home ran to 180 ideas; those are in Explore.
+- **Light on phones:** one still loads first. The player starts only after a video has been on screen for a moment, without sound, and never by itself with Reduce Motion or Data Saver on.
+
+## 80. Swiping through things to do (Dec 23, 2026, Brenden's request)
+- **Right saves, left skips, up and down reads more.** Buttons, a mouse and the arrow keys do the same, and the last swipe can be taken back.
+- **Ten cards a day, then it ends** with one thing to do this week. No streaks and no endless pile.
+- **A skip counts a little** when we pick what to show, much less than a save. Taking it back undoes that too.
+- **A right swipe saves to the Life Board at once.** "Choose boards" is on the message, in the card's details and in the list at the end, so swiping stays quick.
+- **On Home it's one section, a little way down,** after the first video and This weekend. Brenden likes Home as it is and wants swiping as one part of it, like the sections in Facebook's feed. A drag up or down that starts on the card scrolls the page. A tap opens it full screen. Reels keeps its up and down scroll.
+- **With friends, only matches show.** Nobody sees what someone else skipped, and the page never says who hasn't said yes. Friends can join from a link with just a first name.
+- **A match becomes a plan** with the people who said yes. The first person to pick a night makes it; everyone else gets the link.
+- **Certificates, careers, promotions and paid spots are never cards,** and neither is anything without a real photo or out of season.
+- **Database: `supabase/043_swipe.sql`.** Until it runs, swiping alone works and the device remembers today's cards; swiping with friends stays hidden.
+
+## 81. Ordering by taste (Dec 23, 2026, Brenden's request)
+- **One taste score for everything:** ideas, places, events, members' posts and swipe cards. `lib/taste.ts` (the maths), `lib/topics.ts` (what things are about), `lib/recommend.ts` (the mix).
+- **Topics, not just areas.** Saving a boxing gym used to lift all of Movement. Now it lifts boxing and martial arts a lot, and Movement a little. Topics also join up tags that name one hobby differently, and events, which have few tags.
+- **What counts, most to least:** did it (more if they enjoyed it, less if they didn't), planned it or going, saved or swiped right, liked a post, opened it. Skips count a little against, "Not for me" more. Taking something back takes back what it taught.
+- **Old tastes halve every 120 days.** Interests someone picked never fade.
+- **Also in the score:** budget, energy, solo or social, season, and a small lift for what a friend openly shares.
+- **Words people type are read as phrases** (`lib/phrases.ts`): "live music" is about music, so a bait shop called Live Bait no longer matches it.
+- **Variety stays:** about 1 in 4 is from an area they haven't explored, and one topic can't fill the screen.
+- **Friends' plans:** same rules as the Friends tab. Private boards and plans, and anyone blocked, never count. The reason says "a friend", never who.
+- **Not used:** gender, age, the food diary, private notes, location (we don't store it). Paid posts are added afterwards, labelled, and can't change the order.
+- **People can see it and change it:** "Why this?" on a card's menu, and "What Lively has learned" in Settings, where each thing can be removed.
+- **What's on keeps its date order.** A short "Picked for you" row sits on top.
+- **Measured** on 7 made-up people with one hobby and 4 saves each: 3.9 of the first 12 ideas were about their hobby, up from 2.1. The weights are still guesses until real people use it.
+- **No database change.**
+
 ## 56. Opening a video never waits forever (Dec 23, 2026, Brenden's report)
 Picking a video on an iPhone stayed on "Opening..." with no way out. The page waited for the phone's video player to hand
 over a still picture, which iPhones don't always do, and there was no time limit.
@@ -664,6 +699,19 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - A dark profile or board page gives the phone top bar its own colour (`components/BarTint.tsx`).
 - `color-scheme: only light`: Lively has no dark mode of its own, so phones in dark mode don't repaint it.
 - On touch screens small controls keep their size but take touches 8px around them.
+
+## 61. Friends while making a board, and short names on tiles (Dec 23, 2026, Brenden's request)
+
+- **Friends:** the New board screen lists your friends, and the ones you pick can add to the board as soon as it's made. The rules are the same as inviting later: only people who follow each other, up to 20, and they get a notification. Someone who can't be added is left out and the board is still made.
+- **Short names:** a tile shows the start of a long title and stops where the phrase does ("Old Squat PR"), never with dots. The rules are in `lib/shortName.ts`. No paid AI.
+- **Your own name for a tile:** "Name on the board" in a save's sheet. It's kept in the board's look (`style.labels`), so the save and the post keep their own words. Visitors get it only for tiles they can see.
+- **Flow chart steps** use smaller letters when a step is long, so all of it shows.
+
+## 62. Videos and hidden pieces on shared boards (Dec 23, 2026, Brenden's request)
+
+- **Saved videos show as videos for visitors too,** with the picture from the video while it loads (phones in low power mode don't play by themselves). Before, only photos were passed along, so a video turned into its title. The simple grid and the public link show it as well.
+- **Not for everyone:** a post that was archived or taken down, or whose author and the viewer blocked each other, shows its title only.
+- **No gaps:** on a board arranged by hand, the lowest photo takes the place of anything visitors can't see (`lib/closeGaps.ts`), or the empty strip closes. It happens on the server, so nothing sent to visitors says something was there. The owner's own board doesn't change.
 
 ## 71. Set your own range (Dec 23, 2026, Brenden's request)
 

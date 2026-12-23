@@ -8,6 +8,23 @@ export const TWINS: Record<string, string> = {
   "osm_node_1725888624": "cls_victory-ma",
   "spot_dc7b8d007bba4edc": "ldn_komoka",
   "mst_forest-city-film-festival": "fest_forest-city-film-festival",
+  // Old names for the same building, or a second pin on it
+  "tor_osm_b609861ad1754a60": "tor_osm_7e821149cac64825", // Budweiser Stage, now RBC Amphitheatre
+  "tor_osm_b96c685b549c49dd": "tor_osm_82f57b9b7e48426c", // Sony Centre, now Meridian Hall
+  "tor_eat_1fa42647298a403d": "tor_steam-whistle",
+  "tor_eat_1bbf6e48ba3640b7": "tor_bellwoods",
+  "tor_eat_0408a974f3c6462c": "tor_eat_363c07e3574d4304",
+  "tor_eat_bdde0d9fdc4542dc": "tor_eat_3867908eddd0440d",
+  "tor_eat_56a20a41abfc4360": "tor_eat_0d04bef3da004218",
+  "tor_osm_cb564ba8eec44997": "tor_osm_b0be7832e12040c6",
+  "eat_n6867741571": "ldn_toboggan",
+  "osm_node_6468042988": "mst_fleetway",
+  "osm_node_9018011584": "mst_flying-squirrel",
+  "osm_node_6001394519": "mst_heroes-comics",
+  "osm_node_6985351652": "mst_jonathon-bancroft-snell-gallery",
+  "spot_73c124a72db94ffe": "mst_the-mana-lounge",
+  "spot_dcb0d5f8ad2143e3": "mst_game-cycle-wharncliffe",
+  "osm_node_8147836319": "ldn_anderson",
 };
 
 const plain = (s: string) => s.toLowerCase().replace(/&/g, "and").replace(/^the /, "").replace(/[^\p{L}\p{N}]+/gu, "");

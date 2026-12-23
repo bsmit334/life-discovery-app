@@ -201,6 +201,15 @@ export const LOST_WEBSITES = new Set<string>([
   "spot_2a42da0e12f747b2", // Crossing Pub & Eatery
   "eat_n8626917455", // Karoon Restaurant
   "spot_ad1b71ff555e4a01", // Mia's Flower
+  "mst_london-music-club", // London Music Club
+  "mst_dundas-place", // Dundas Place
+  "spot_de8b1b33834d4194", // Dundas Place
+  "eat_w133505124", // Curry's Restaurant
+  "spot_ec265c21aa44442b", // Italian Language School of London
+  "spot_653129b834d4410a", // London Employment Help Centre
+  "spot_659a9ec03a9d4fdc", // Fast Photo
+  "tor_osm_a001347536914016", // Learn French
+  "tor_osm_d8abd35a863e4e45", // Toronto Distillery Co.
 ]);
 
 const NOT_A_PHOTO = /logo|wordmark|placeholder|default-meta|webclip|favicon|isteam\/videos|\.svg(\s|$)|(^|[^a-z])(crest|badge|icon|emblem)([^a-z]|$)/i;

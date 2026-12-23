@@ -1,6 +1,7 @@
 "use client";
 import PhotoCredit from "../PhotoCredit";
 import SafetyNote from "../SafetyNote";
+import { eventMapUrl, linkLabel } from "@/lib/eventLinks";
 import { sourceLine } from "@/lib/eventSource";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -88,7 +89,7 @@ export default function EventDetail({ initial, photo, related, sameVenue, notes:
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
   const about = e.summary?.trim() || factualDescription(e, cityFull);
-  const mapUrl = e.address || e.venue ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${e.address ?? e.venue}, ${cityFull}`)}` : undefined;
+  const mapUrl = eventMapUrl(e, cityFull);
 
   return (
     <article className="panel stack ev-detail">
@@ -113,7 +114,7 @@ export default function EventDetail({ initial, photo, related, sameVenue, notes:
       <div className="ev-cta">
         <button className={`btn ${e.myRsvp === "going" ? "dark" : "primary"}`} aria-pressed={e.myRsvp === "going"} onClick={() => rsvp("going")}>{e.myRsvp === "going" ? "You're going" : "I'm going"}</button>
         <button className={`btn ${e.myRsvp === "interested" ? "dark" : ""}`} aria-pressed={e.myRsvp === "interested"} onClick={() => rsvp("interested")}>{e.myRsvp === "interested" ? "Interested" : "Maybe"}</button>
-        {e.url && <a className="btn" href={outHref(e.url, { src: "event" })} target="_blank" rel={outRel(e.url)}>Tickets & info</a>}
+        {e.url && <a className="btn" href={outHref(e.url, { src: "event" })} target="_blank" rel={outRel(e.url)}>{linkLabel(e)}</a>}
       </div>
       {e.myRsvp === "going" && going.myVisibility && (
         <div className="going-mine">

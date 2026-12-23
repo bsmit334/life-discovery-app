@@ -10,6 +10,7 @@ import { BOARD_THEMES, type BoardThemeId } from "@/lib/boardTheme";
 import { themeVars } from "./vars";
 import { readRecord } from "@/lib/records";
 import { cityToday } from "@/lib/dates";
+import type { BoardPerson } from "@/lib/boards";
 import { askInvite, askWhoSees, visIcon, visName, type Vis } from "./WhoSees";
 
 const NEW_BOARD = "lively:new-board";
@@ -43,7 +44,19 @@ export default function BoardSwitcher({ boards, current, main, albumsOn = false 
     setName(k === "blank" ? "" : BOARD_TYPES[k].name(Number(cityToday().slice(0, 4))));
     if (k !== "blank") setVis("private");
   }
-  const begin = () => { setType(null); setError(""); setOpen(true); };
+  // Friends who can add to it, picked before it's made. null: not loaded.
+  const [friends, setFriends] = useState<BoardPerson[] | null>(null);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [find, setFind] = useState("");
+  const [allColours, setAllColours] = useState(false);
+  useEffect(() => {
+    if (open && !friends) call<{ friends: BoardPerson[] }>("/api/boards/friends", undefined, "GET").then((r) => setFriends(r.friends), () => {});
+  }, [open]);
+  const us = picked.length > 0 || !!t?.together;
+  const looking = find.trim().toLowerCase();
+  const friendsShown = (friends ?? []).filter((f) => (looking ? `${f.name} ${f.username ?? ""}`.toLowerCase().includes(looking) : true)).sort((a, b) => Number(picked.includes(b.id)) - Number(picked.includes(a.id))).slice(0, 12);
+  const themes = Object.keys(BOARD_THEMES) as BoardThemeId[];
+  const begin = () => { setType(null); setError(""); setPicked([]); setFind(""); setOpen(true); };
   const [theme, setTheme] = useState<BoardThemeId>("paper");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -59,8 +72,8 @@ export default function BoardSwitcher({ boards, current, main, albumsOn = false 
     setBusy(true);
     setError("");
     try {
-      const b = await call<{ id: string }>("/api/boards", { name, visibility: vis, ...(t ? { type, answers: { date: day, lifts, unit } } : { scratch: true, theme }) });
-      router.push(`/board?b=${b.id}${t?.together ? "&invite=1" : t ? "" : "&design=1"}`);
+      const b = await call<{ id: string }>("/api/boards", { name, visibility: vis, friends: picked, ...(t ? { type, answers: { date: day, lifts, unit } } : { scratch: true, theme }) });
+      router.push(`/board?b=${b.id}${t?.together && !friends ? "&invite=1" : t ? "" : "&design=1"}`);
       router.refresh();
       setOpen(false);
     } catch (e) {
@@ -103,19 +116,38 @@ export default function BoardSwitcher({ boards, current, main, albumsOn = false 
               </div>
             )}
             {type && <>
-            {t && <div className="bt-top"><img src={t.photo} alt="" referrerPolicy="no-referrer" /><div><h2>{type === "album" ? t.label : `${t.label} board`}</h2><p>{type === "album" ? "You pick who's in it next. Everyone adds their photos, and only they can see it." : `Comes with ${t.sections.map((s) => s.name).join(", ")}. Rename, move or delete any of it.`}</p></div></div>}
-            {!t && <p className="muted small" style={{ margin: 0 }}>It opens empty, and you place everything yourself. Pick colours to start with. You can change them any time.</p>}
+            {t && <div className="bt-top"><img src={t.photo} alt="" referrerPolicy="no-referrer" /><div><h2>{type === "album" ? t.label : `${t.label} board`}</h2><p>{type === "album" ? "Everyone in it adds their photos, and only they can see it." : `Comes with ${t.sections.map((s) => s.name).join(", ")}. Rename, move or delete any of it.`}</p></div></div>}
+            {!t && <div><h2 style={{ margin: "0 0 4px" }}>Start from scratch</h2><p className="muted small" style={{ margin: 0 }}>It opens empty, and you place everything yourself. Pick colours to start with. You can change them any time.</p></div>}
             <div className="field">
               <label htmlFor="nb-name">{type === "goal" ? "What's the goal?" : "Name"}</label>
               <input id="nb-name" value={name} maxLength={60} placeholder={type === "goal" ? "e.g. Become an electrician" : type === "album" ? "e.g. Cottage weekend, Maya's birthday" : "e.g. Summer 2027"} onChange={(e) => setName(e.target.value)} />
               {!t && <div className="pills" style={{ marginTop: 6 }}>{IDEAS.map((x) => <button key={x} className="pill" onClick={() => setName(x)}>{x}</button>)}</div>}
             </div>
+            {friends && (
+              <div className="field">
+                <label>{type === "album" ? "Who's in it" : "Friends who can add to it (optional)"}</label>
+                {friends.length === 0 ? (
+                  <p className="muted small" style={{ margin: 0 }}>Friends are people you follow who follow you back. You can invite them after you make it. <Link href="/friends" className="linkish">Find friends</Link></p>
+                ) : <>
+                  {friends.length > 12 && <input value={find} placeholder="Search your friends" aria-label="Search your friends" style={{ marginBottom: 8 }} onChange={(e) => setFind(e.target.value)} />}
+                  <div className="nb-friends" role="group" aria-label="Friends">
+                    {friendsShown.map((f) => {
+                      const on = picked.includes(f.id);
+                      return <button key={f.id} type="button" className={`pill ${on ? "on" : ""}`} aria-pressed={on} onClick={() => setPicked((xs) => (on ? xs.filter((x) => x !== f.id) : xs.length < 20 ? [...xs, f.id] : xs))}><span className="invite-av">{on ? <Icon name="check" size={14} /> : f.name.slice(0, 1).toUpperCase()}</span>{f.name}</button>;
+                    })}
+                    {friendsShown.length === 0 && <span className="muted small">No friend by that name.</span>}
+                  </div>
+                  {picked.length > 0 && <p className="muted small" style={{ margin: "8px 0 0" }}>{type === "album" ? "They get a notification, see every photo and can add their own." : "They get a notification and can add saves, words and photos. Only you can rename or delete it."}</p>}
+                </>}
+              </div>
+            )}
             {!t && (
               <div className="field">
                 <label>Colours</label>
-                <div className="theme-swatches short">
-                  {(Object.keys(BOARD_THEMES) as BoardThemeId[]).map((k) => <button key={k} className={`swatch ${theme === k ? "on" : ""}`} style={themeVars(k)} aria-pressed={theme === k} onClick={() => setTheme(k)}><span className="swatch-chip"><i /><i /></span>{BOARD_THEMES[k].label}</button>)}
+                <div className="theme-swatches all">
+                  {(allColours ? themes : [...new Set([...themes.slice(0, 6), theme])]).map((k) => <button key={k} className={`swatch ${theme === k ? "on" : ""}`} style={themeVars(k)} aria-pressed={theme === k} onClick={() => setTheme(k)}><span className="swatch-chip"><i /><i /></span>{BOARD_THEMES[k].label}</button>)}
                 </div>
+                {!allColours && <button type="button" className="linkish" style={{ marginTop: 10 }} onClick={() => setAllColours(true)}>Show all {themes.length} colours</button>}
               </div>
             )}
             {t?.ask === "date" && <div className="field"><label htmlFor="nb-day">Your anniversary (optional)</label><input id="nb-day" type="date" max={cityToday()} value={day} onChange={(e) => setDay(e.target.value)} /><p className="muted small" style={{ margin: "6px 0 0" }}>Puts a countdown to the next one on the board.</p></div>}
@@ -133,15 +165,15 @@ export default function BoardSwitcher({ boards, current, main, albumsOn = false 
               <label>Who can see it</label>
               <div className="pills">
                 {(["private", "friends", "public"] as const).map((v) => (
-                  <button key={v} className={`pill ${vis === v ? "on" : ""}`} aria-pressed={vis === v} onClick={() => setVis(v)}>{v === "private" ? (t?.together ? "Only us" : "Only me") : v === "friends" ? "Friends" : "Everyone"}</button>
+                  <button key={v} className={`pill ${vis === v ? "on" : ""}`} aria-pressed={vis === v} onClick={() => setVis(v)}>{v === "private" ? (us ? "Only us" : "Only me") : v === "friends" ? "Friends" : "Everyone"}</button>
                 ))}
               </div>
               <p className="muted small" style={{ margin: "6px 0 0" }}>
-                {vis === "private" ? (t?.together ? "Just you and the people you invite. You pick them next." : "Private. You can share it later.") : vis === "friends" ? "People you follow who follow you back see it on your profile." : "Any member can see it on your profile."} Others see photos, titles and your words, never your notes or dates.
+                {vis === "private" ? (us ? "Just you and the friends you add." : "Private. You can share it later.") : vis === "friends" ? "People you follow who follow you back see it on your profile." : "Any member can see it on your profile."} Others see photos, titles and your words, never your notes or dates.
               </p>
             </div>}
             {error && <p className="error small">{error}</p>}
-            <button className="btn primary block" disabled={!name.trim() || busy} onClick={create}>{busy ? "Creating..." : t?.together ? "Create and invite" : "Create board"}</button>
+            <button className="btn primary block" disabled={!name.trim() || busy} onClick={create}>{busy ? "Creating..." : picked.length ? "Create and invite" : "Create board"}</button>
             </>}
           </div>
         </div>

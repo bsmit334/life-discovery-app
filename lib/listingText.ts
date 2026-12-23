@@ -167,6 +167,23 @@ Object.assign(MST_TEXT, {
   "mst_london-lightning": "Pro basketball in London. The team sat out the 2025–26 season, so check their site to see if they're playing.",
 });
 
+/** Places map data put under a kind that is close but wrong. */
+const KIND_FIX: Record<string, string> = {
+  tor_osm_d91ba1444b724a21: "Music lessons", // Toronto Trumpet Studio, filed as a record shop
+  tor_osm_5c0a270cd3024533: "Theatre", // Toronto School of Puppetry, filed as live music
+};
+/** Map data's neighbourhood for these is wrong. */
+const AREA_FIX: Record<string, string> = { tor_osm_94da6ad35351462b: "The Beaches" }; // Woodbine Beach was in Koreatown
+const SCHOOL_LIBRARY = /universit|\bcollege\b(?! shaw)|\blaw\b|utoronto|ocadu|ryerson|centennialcollege/i;
+const CITY_LIBRARY = /toronto public library|torontopubliclibrary|\btpl\.ca/i;
+
+/** "4370 Dundas st. ,, London" -> "4370 Dundas st., London" */
+export const tidy = (s: string) => s.replace(/\s+,/g, ",").replace(/,(\s*,)+/g, ",").replace(/^[\s,]+/, "").replace(/ {2,}/g, " ").replace(/\bToronto, Toronto\b/g, "Toronto").trim();
+const tidied = (a: Activity): Activity => {
+  const t = { title: tidy(a.title), summary: tidy(a.summary), address: a.address && tidy(a.address), location: a.location && tidy(a.location) };
+  return t.title === a.title && t.summary === a.summary && t.address === a.address && t.location === a.location ? a : { ...a, ...t };
+};
+
 const VENUE_BLURB = /^(.+?) in (.+?), Toronto\. Listed from open map data: check their website or call before you go\.$/;
 const EATERY_LEAD = /^Local spot: an? /;
 const FEST = /^(.+?) in (London|Toronto), usually (.+?)\.\s*(.*)$/;
@@ -231,6 +248,10 @@ function eaterySummary(rest: string, city: string): string {
 }
 
 export function refineListing(listing: Activity, today = new Date().toISOString().slice(0, 10)): Activity {
+  return listing.permission === "listing" ? tidied(describe(listing, today)) : describe(listing, today);
+}
+
+function describe(listing: Activity, today: string): Activity {
   const a = listing.timeText?.startsWith("Hours:") ? { ...listing, timeText: prettyHours(listing.timeText) } : listing;
   const id = a.id;
   if (MST_TEXT[id]) return { ...a, summary: MST_TEXT[id] };
@@ -252,8 +273,22 @@ export function refineListing(listing: Activity, today = new Date().toISOString(
   if (id.startsWith("tor_")) {
     const m = VENUE_BLURB.exec(a.summary);
     if (m) {
-      const k = KINDS[m[1]];
-      const where = `${m[2]}, Toronto`;
+      const fixed = KIND_FIX[id];
+      const area = AREA_FIX[id] ?? m[2];
+      const where = `${area}, Toronto`;
+      if (m[1] === "Library" && !CITY_LIBRARY.test(`${a.title} ${a.website ?? ""}`) && SCHOOL_LIBRARY.test(`${a.title} ${a.website ?? ""}`)) {
+        return { ...a, summary: `A university, college or law library in ${where}. Mostly for students and members, so check if visitors can come in.`,
+          howToBegin: ["Check their visitor rules and hours", "Ask if you can read there without a card", "For free borrowing, use a Toronto Public Library branch"] };
+      }
+      if (m[1] === "Stadium" && /\b(arena|rink)\b/i.test(a.title)) {
+        return { ...a, summary: `An arena in ${where} with public skating, shinny or leagues depending on the season.`, howToBegin: GYM_STEPS["Arena & rink"] };
+      }
+      if (m[1] === "Bowling" && /lawn bowl/i.test(a.title)) {
+        return { ...a, summary: `A lawn bowling club in ${where}. Played outdoors in the warm months; many clubs run a learn-to-bowl day.`,
+          howToBegin: ["Ask about a learn-to-bowl day or open house", "Wear flat-soled shoes", "Go with a friend"] };
+      }
+      const k = KINDS[fixed ?? m[1]];
+      if (fixed) return { ...a, costText: a.costText === m[1] ? fixed : a.costText, tags: [...a.tags.filter((t) => t !== m[1].toLowerCase()), fixed.toLowerCase()], summary: k.s(where), howToBegin: k.steps };
       if (k) return { ...a, summary: k.s(where), howToBegin: k.steps };
       return { ...a, summary: `${an(m[1])} ${m[1].toLowerCase()} in ${where}. Details come from open map data, so check before you go.` };
     }

@@ -10,6 +10,7 @@ import { CAREERS } from "./careers/data";
 import { OCCUPATIONS } from "./careers/catalog";
 import { careerPhoto } from "./careers/photos";
 import { CITIES, eventCitySql, todayIn, type CityId } from "./cities";
+import { listedAt } from "./cityEvents";
 import { stopPhoto } from "./creatorGuides";
 import { db } from "./db";
 import { missingTable } from "./errors";
@@ -163,7 +164,7 @@ async function sharedHits(terms: string[], who: Searcher, city: CityId): Promise
       case "program": return { ...base, group: "shared", sub: join("Fitness plan", by), href: `/gym/plans/${r.id}`, icon: "trend" };
       case "board": return { ...base, group: "shared", sub: join("Board", by), href: `/u/${r.username}?tab=board&board=${r.id}`, icon: "board" };
       case "item": return { ...base, group: "events", sub: join(nice(day(r.on_day)), r.by_name), href: `/u/${r.username}/i/${r.id}`, icon: r.on_day ? "calendar" : "store" };
-      default: return { ...base, group: "events", sub: join(nice(day(r.on_day)), r.extra), href: `/events/${r.id}`, icon: "calendar" };
+      default: return { ...base, title: listedAt(r.id, { title: r.title, venue: r.extra }).title, group: "events", sub: join(nice(day(r.on_day)), listedAt(r.id, { title: r.title, venue: r.extra }).venue), href: `/events/${r.id}`, icon: "calendar" };
     }
   });
 }
