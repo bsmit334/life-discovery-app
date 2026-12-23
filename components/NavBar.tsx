@@ -32,7 +32,7 @@ const GUEST_LINKS = [
 ];
 // The sections (What's on, Food, Travel, Gym, Style, Careers, Guide) live in the circles at the top of
 // Home and Explore, so phone and desktop share the same five links. Inside a section, Explore stays lit.
-const SECTION_PATHS = ["/events", "/going", "/watch", "/food", "/travel", "/gym", "/style", "/careers", "/hustles", "/skills", "/guide"];
+const SECTION_PATHS = ["/events", "/going", "/watch", "/music", "/food", "/travel", "/gym", "/style", "/careers", "/hustles", "/skills", "/guide"];
 
 export interface NavBarProps { admin?: boolean; name?: string; username?: string; avatarUrl?: string; immersive?: boolean; guest?: boolean; /** Standing in while the next page loads: shows what we know, asks for nothing. */ waiting?: boolean }
 
