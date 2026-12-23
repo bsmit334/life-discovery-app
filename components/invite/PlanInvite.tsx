@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import Poster from "./Poster";
 import InviteAnswer from "./InviteAnswer";
 import { dateLabel, longDateLabel } from "@/components/events/format";
+import { timesIn } from "@/lib/calendarKinds";
 import { cityToday } from "@/lib/dates";
 import { memberAnswer } from "@/lib/friends";
 import { GUEST_COOKIE, guestAnswer } from "@/lib/planGuests";
@@ -59,7 +60,7 @@ export default async function PlanInvite({ token, plan: p, user }: { token: stri
         ) : (
           <InviteAnswer
             key={user ? "member" : "guest"} token={token} host={p.owner.name} member={!!user} initial={initial} claim={user && !initial ? guest.answer?.status : undefined}
-            calendar={p.planDate ? `/s/${token}/calendar` : undefined}
+            calendar={p.planDate ? { uid: `plan-${p.planId}`, title: p.title, date: p.planDate, ...timesIn(timeText), place, path: `/s/${token}` } : undefined}
             directions={place ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(place)}` : undefined}
             planHref={mine && mine.status !== "out" ? `/plan/${p.planId}` : undefined}
           />

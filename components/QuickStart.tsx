@@ -15,7 +15,8 @@ import RangePick from "./RangePick";
 import Img from "./Img";
 import { CollageLayout } from "./board/Collage";
 import { ScrapbookLayout, type Piece } from "./board/Looks";
-import { calendarHref, iso, niceDay, quickNights } from "./board/PlanIt";
+import AddToCalendar from "./calendar/AddToCalendar";
+import { iso, niceDay, quickNights } from "./board/PlanIt";
 import { boardVars } from "./board/vars";
 import type { Item } from "./board/media";
 
@@ -235,7 +236,7 @@ export default function QuickStart({ name, initial, city: initialCity, next }: {
           </div>
           <div className="stack">
             <button type="button" className="btn block" onClick={() => setInviting(true)}><Icon name="people" size={16} /> {shared ? "Invite more friends" : "Invite friends"}</button>
-            <a className="btn block" href={calendarHref(pick.activity.title, date)} download={`${pick.activity.title.slice(0, 40)}.ics`}><Icon name="calendar" size={16} /> Add to calendar</a>
+            <AddToCalendar className="btn block" entry={{ uid: `board-${pick.activity.id}`, title: pick.activity.title, date, place: pick.activity.address, path: `/activity/${pick.activity.id}` }} />
             <a className="btn block" href={`/activity/${pick.activity.id}`}>How to do it</a>
           </div>
           {inviting && <InviteSheet title={pick.activity.title} source={{ activityId: chosen, planDate: date }} askWhen={false} plan={shared ?? undefined} exclude={shared?.members.map((m) => m.username)} onPlan={setShared} onClose={() => setInviting(false)} />}

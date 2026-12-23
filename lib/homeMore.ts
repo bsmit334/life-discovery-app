@@ -5,7 +5,7 @@ import { listEvents, todayInLondon } from "./cityEvents";
 import { db } from "./db";
 import { cityToday } from "./dates";
 import { eventPhoto } from "./eventPhoto";
-import { memberPosts, officialVideos } from "./homeFeed";
+import { memberPosts } from "./homeFeed";
 import type { HomeEvent, HomeMedia, HomeMore } from "./homeMix";
 import { sectionPicks } from "./homeSections";
 import { hasRealPhoto, toCard, type Recommendation } from "./recommend";
@@ -33,7 +33,7 @@ export async function homeMore(userId: string, city: CityId, o: { seen?: unknown
   const seen = new Set((Array.isArray(o.seen) ? o.seen : []).slice(0, MAX_SEEN).filter((x): x is string => typeof x === "string"));
   const wantEvents = Number(o.step) % 2 === 1;
   const [feed, all, off, media, events, shown, prefs] = await Promise.all([
-    getFeed(userId, city, o.since), allPublished(city), setAside(userId), nextMedia(userId, city, seen),
+    getFeed(userId, city, o.since), allPublished(city), setAside(userId), nextMedia(userId, seen),
     wantEvents ? nextEvents(userId, city, seen) : [],
     shownBefore(userId, o.since), getPreferences(userId),
   ]);
@@ -62,12 +62,10 @@ export async function setAside(userId: string): Promise<Set<string>> {
   return new Set(rows.map((r) => r.activity_id as string));
 }
 
-/** Members' posts first, any age, then the official videos that haven't had a turn. */
-async function nextMedia(userId: string, city: CityId, seen: Set<string>): Promise<HomeMedia | null> {
+/** The next member's post, any age. No more official videos down here: the two at the top are enough. */
+async function nextMedia(userId: string, seen: Set<string>): Promise<HomeMedia | null> {
   const post = (await memberPosts(userId, { days: 3650, most: 1, skip: seen }))[0];
-  if (post) return { kind: "post", key: post.key, item: post };
-  const video = (await officialVideos(city)).find((v) => !seen.has(v.yt));
-  return video ? { kind: "official", key: video.yt, video } : null;
+  return post ? { kind: "post", key: post.key, item: post } : null;
 }
 
 async function nextEvents(userId: string, city: CityId, seen: Set<string>): Promise<HomeEvent[]> {

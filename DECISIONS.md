@@ -892,7 +892,26 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - **One name.** A separate board's title is always its name (`toBoard` in `lib/boards.ts`), so the two can't drift apart. Your Life Board's own name now shows in the top row too, and leaving it empty brings back the usual one.
 - **Only the owner renames a separate board**, as before. Friends who can edit it don't see the pencil.
 
-## 99. Customizing a board in place (Dec 23, 2026, Brenden's request)
+## 99. Connect your calendar (Dec 23, 2026, Brenden's request)
+
+- **Connect once, and your calendar follows.** `/calendar` gives each person one private address that Apple, Google and Outlook keep reading (`supabase/050`). It needs no developer account, app review or sign-in with those companies, so it worked the day it was built.
+- **What it can't do.** The calendar app decides how often it looks, and Google can take a day. Google's phone apps can't add one, only a computer can, and the page says so. Instant changes, and seeing when someone is free, need Google's and Microsoft's own sign-in and review.
+- **The link works for whoever has it, and calendars get shared,** so entries hold what, when and a public place. Never a home address, a booking code, a note somebody wrote, or who's coming. A date shows the place, not that it's a date.
+- **The feed sits at `/calendar/feed/`, not under `/api`,** because Google obeys robots.txt. Business schedules under `/api/page-sections/` are now let through for the same reason.
+- **Every "Add to calendar" button is one component** (`components/calendar/AddToCalendar.tsx`) with Apple, Google and Outlook. A connected person is told when it would show twice.
+- **A time only counts when it can't be read two ways** (`timesIn`). "7:30" alone stays an all-day entry with the time in its notes. Booked travel and trips are all-day, because they may be in another time zone.
+- **Taking back "I'm going" also clears the day it put on your Life Board,** or your calendar would still show it.
+
+## 100. Reels is only members' posts (Dec 23, 2026, Brenden's request)
+
+- **Posts from Lively accounts, nothing from outside.** No YouTube and no long run of suggestions after the posts. This replaces "Reels goes on" in 94. Home keeps its official videos.
+- **Every tenth place is one thing to plan** (`lib/reelSuggestions.ts`): an event, a place, a hobby. It's picked by the topics of the posts just above it, then likes, saves and what they've watched, and says "From Lively". Every third asks if they'd like to make it a date.
+- **Fewer than nine posts, no card.** A short feed ends with an invitation to post and "Watch again". Filling the gap with something else would hide that Reels is people's own.
+- **Filters, Friends and skill videos have no cards,** because they only show what was asked for.
+- **Home has two official videos at most** (`MAX_OFFICIAL`), only while there are fewer than eight posts, and none further down. Any member's post opens the page before an official video does. Brenden: "a couple of things of YouTube is fine temporarily", but Lively's own content leads.
+- **A refresh has to be seen to work.** What was at the top moves down, reels they've watched come in a new order, and a line says what happened, including "No new reels yet". It also takes a shorter pull: 120 points of finger, down from 180.
+
+## 101. Customizing a board in place (Dec 23, 2026, Brenden's request)
 
 - **You see the change as you make it.** Customize was a menu, then Style, then a sheet more than three screens long that covered the board. Now it opens one low panel (beside the board on a computer) with the whole board in view: Look, Colours, Layout, Words, Photos (`components/board/CustomizePanel.tsx`).
 - **Undo on every step,** and "Surprise me" mixes a look, colours and a font. Trying things is safe.

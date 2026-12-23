@@ -42,7 +42,7 @@ export async function officialVideos(city: CityId): Promise<VideoCard[]> {
   return liveVideos({ today, events: await videoEvents(city, today), movies: currentMovies(today), games: upcomingGames(today) });
 }
 
-export async function homeMedia(viewerId: string, city: CityId, refreshed = 0): Promise<HomeMedia[]> {
+export async function homeMedia(viewerId: string, city: CityId, refreshed = 0, from?: string): Promise<HomeMedia[]> {
   const [posts, videos] = await Promise.all([memberPosts(viewerId, { days: DAYS, most: MAX_POSTS, refreshed: refreshed > 0 }), officialVideos(city)]);
-  return mixMedia(posts, videos, { viewerId, today: `${cityToday()}${refreshed || ""}` });
+  return mixMedia(posts, videos, { viewerId, today: `${cityToday()}${refreshed || ""}`, from });
 }

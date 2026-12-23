@@ -3616,3 +3616,9 @@ img[data-wait] { background-color: var(--soft); object-position: 0 -99999px; }
 /* Tapping a board's name renames it. */
 .can-rename .bc-title h1, .can-rename .bc-name, .can-rename .cl-title, .can-rename .vb-title, .can-rename .mc-title { cursor: pointer; pointer-events: auto; }
 .bswitch-chip.on svg { flex: none; }
+/* Your calendar */
+.cal-read { display: flex; align-items: center; gap: 8px; margin: 0; }
+.cal-link { margin: 0; overflow-wrap: anywhere; user-select: all; }
+.cal-row > span { display: flex; flex-direction: column; min-width: 0; }
+.cal-row > span:first-child { flex: 1; overflow-wrap: anywhere; }
+.cal-row > span:last-child { flex: none; display: block; text-align: right; }

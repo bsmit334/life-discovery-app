@@ -142,21 +142,3 @@ export function hop(km: number): string {
 
 /** What the plan comes to so far: the leading spot at each stop. */
 export const leads = (n: Pick<Night, "stops">) => n.stops.map((s) => ({ stop: s, option: s.options.find((o) => o.id === s.leadId) }));
-
-/** A calendar entry for the whole night, in local time, with every stop in the notes. */
-export function nightCalendar(title: string, date: string, n: Pick<Night, "stops">, url: string): string {
-  const esc = (s: string) => s.replace(/\\/g, "\\\\").replace(/([,;])/g, "\\$1").replace(/\r?\n/g, "\\n");
-  const list = leads(n).filter((x) => x.option);
-  const times = list.map((x) => minutesOf(x.stop.timeText)).filter((x): x is number => x !== null);
-  const at = (min: number) => {
-    const d = new Date(`${date}T00:00:00Z`);
-    d.setUTCMinutes(min);
-    return d.toISOString().replace(/[-:]/g, "").slice(0, 15);
-  };
-  const day = date.replace(/-/g, "");
-  const when = times.length ? [`DTSTART:${at(Math.min(...times))}`, `DTEND:${at(Math.max(...times) + 120)}`] : [`DTSTART;VALUE=DATE:${day}`];
-  const where = list[0]?.option?.address ?? list[0]?.option?.title ?? "";
-  const notes = [...list.map((x) => [[x.stop.timeText, x.option!.title, x.option!.address].filter(Boolean).join(", "), x.option!.own?.detail, x.stop.note].filter(Boolean).join(". ")), url].join("\n");
-  return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Lively//EN", "BEGIN:VEVENT", `UID:${day}-${url.split("/").pop()}@lively`, `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, "").slice(0, 15)}Z`,
-    ...when, `SUMMARY:${esc(title)}`, ...(where ? [`LOCATION:${esc(where)}`] : []), `DESCRIPTION:${esc(notes)}`, "END:VEVENT", "END:VCALENDAR"].join("\r\n");
-}

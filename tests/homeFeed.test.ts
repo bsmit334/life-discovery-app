@@ -3,7 +3,7 @@ import { freshDB } from "./helpers";
 import events from "@/lib/data/city-events.json";
 import { db } from "@/lib/db";
 import { homeMedia } from "@/lib/homeFeed";
-import { MAX_POSTS, MEDIA_SLOTS, mixMedia, type HomePost } from "@/lib/homeMix";
+import { MAX_OFFICIAL, MAX_POSTS, MEDIA_SLOTS, mixMedia, type HomePost } from "@/lib/homeMix";
 import { liveVideos, OFFICIAL_VIDEOS, type VideoCard } from "@/lib/officialVideos";
 import { setBlock } from "@/lib/blocks";
 import { signup } from "@/lib/services";
@@ -43,27 +43,38 @@ describe("official videos", () => {
 describe("the order of videos and photos", () => {
   it("opens with a video when nobody has posted, and changes it from day to day", () => {
     const m = mix([]);
-    expect(m).toHaveLength(MEDIA_SLOTS);
+    expect(m).toHaveLength(MAX_OFFICIAL);
     expect(m[0].kind === "official" && m[0].video.first).toBe(true);
     const firsts = new Set(Array.from({ length: 12 }, (_, i) => mix([], vids, `2027-01-${String(i + 10)}`)[0].key));
     expect(firsts.size).toBe(2);
     expect(new Set(m.map((x) => x.key)).size).toBe(m.length);
   });
-  it("opens with a member's fresh post, never your own or an old one", () => {
+  it("opens with a member's post before any official video, a fresh one first, never your own", () => {
     expect(mix([post("p1")])[0].key).toBe("p1");
     expect(mix([post("mine", { by: "me" }), post("p2")])[0].key).toBe("p2");
-    expect(mix([post("old", { daysAgo: 30 })])[0].kind).toBe("official");
+    expect(mix([post("old", { daysAgo: 30 }), post("new")])[0].key).toBe("new");
+    expect(mix([post("old", { daysAgo: 30 })])[0].key).toBe("old");
+    expect(mix([post("mine", { by: "me" })])[0].kind).toBe("official");
     expect(mix([post("mine", { by: "me" })]).map((x) => x.key)).toContain("mine");
   });
-  it("every post takes an official video's place until there are none", () => {
-    for (const n of [1, 3, 7]) {
+  it("has two official videos at most, and none once there are plenty of posts", () => {
+    for (const [n, official] of [[0, 2], [1, 2], [6, 2], [7, 1], [8, 0]]) {
       const m = mix(Array.from({ length: n }, (_, i) => post(`p${i}`)));
-      expect(m).toHaveLength(MEDIA_SLOTS);
-      expect(m.filter((x) => x.kind === "official")).toHaveLength(MEDIA_SLOTS - n);
+      expect(m.filter((x) => x.kind === "official")).toHaveLength(official);
+      expect(m.filter((x) => x.kind === "post")).toHaveLength(n);
     }
+    expect([MAX_OFFICIAL, MEDIA_SLOTS]).toEqual([2, 8]);
     const full = mix(Array.from({ length: 40 }, (_, i) => post(`p${i}`)));
     expect(full).toHaveLength(MAX_POSTS); // it ends
     expect(full.every((x) => x.kind === "post")).toBe(true);
+  });
+  it("opens with something else after a refresh, when there is anything else", () => {
+    const again = (posts: HomePost[], from: string) => mixMedia(posts, vids, { viewerId: "me", today: "2026-12-23", now: NOW, from })[0].key;
+    expect(again([post("p1"), post("p2")], "p1")).toBe("p2");
+    expect(again([post("p1"), post("old", { daysAgo: 30 })], "p1")).toBe("old");
+    expect(again([post("p1")], "p1")).toBe("p1");
+    const v = mix([])[0].key;
+    expect(again([], v)).not.toBe(v);
   });
   it("copes with nothing at all", () => expect(mix([], [])).toEqual([]));
 });

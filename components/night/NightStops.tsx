@@ -4,7 +4,7 @@ import Link from "next/link";
 import type { GroupPlan } from "@/lib/friends";
 import { call } from "@/lib/client";
 import { km } from "@/lib/geo";
-import { hasIdeas, hop, leads, MAX_STOPS, nightCalendar, STOP_KINDS, STOP_LABELS, type NightStop, type StopKind, type StopOption } from "@/lib/nightKinds";
+import { hasIdeas, hop, leads, MAX_STOPS, STOP_KINDS, STOP_LABELS, type NightStop, type StopKind, type StopOption } from "@/lib/nightKinds";
 import { looksLikeHome } from "@/lib/ownPlace";
 import type { Profile } from "@/lib/types";
 import Avatar from "../Avatar";
@@ -156,7 +156,6 @@ export default function NightStops({ p, setP, isOwner }: { p: GroupPlan; setP: (
         {err && <p className="error" role="alert">{err}</p>}
         {member && (
           <div className="row">
-            {p.planDate && <a className="btn" href="#calendar" download="night-out.ics" onClick={(e) => { e.currentTarget.href = `data:text/calendar;charset=utf-8,${encodeURIComponent(nightCalendar(p.title, p.planDate!, p.night, `${window.location.origin}/plan/${p.id}`))}`; }}><Icon name="calendar" size={16} /> Add to calendar</a>}
             {isOwner && <button type="button" className="btn" disabled={!!busy} onClick={() => run("reopen", { action: "reopen" })}>Change the spots</button>}
           </div>
         )}

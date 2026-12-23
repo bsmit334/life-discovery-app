@@ -113,7 +113,7 @@ export default function HomeFeed({ media, blocks, onPage, city, today, swipe, le
   }
   return (
     <div className="hf" ref={root}>
-      <PullRefresh onStart={() => { kept = null; }} />
+      <PullRefresh top={media[0]?.key} note="Refreshed with new picks" onStart={() => { kept = null; }} />
       <div className="hf-block hf-top">{top}</div>
       {shown[0] ? card(shown[0], 0) : lead}
       {rows}
