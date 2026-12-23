@@ -592,3 +592,12 @@ friend requests and first messages from new people never reached a phone.
 - **Left as they were:** the poster invite and "Join me on Lively", which are for people who aren't here yet, and saving a picture (recap, first-time card, post kit).
 - **Events have two ways to go,** on your own or with friends or a group. The link for clubs and teams is now "Text a link instead" in the same list.
 - **Price says Free** when our own written description says so (`saysFree`). Imported events only say it when the source gives a price.
+
+## Home is one feed that opens with a video or photo (Dec 23, 2026, Brenden's request)
+
+- **A video or photo first, then things to do, taking turns.** People looked at the old Home for two seconds. Now the first thing is full width and moving; stories, this weekend, plans and ideas follow, with a video or photo between each. The swipe card gets the top spot when there is one (`HomeFeed swipe`).
+- **Members' posts come first and replace everything else.** Home holds 8 videos and photos. Each member's post takes a place an official video had, so those thin out and disappear by themselves (`lib/homeMix.ts`). Same rules as Reels for who may appear; demo posts never do.
+- **Until then: official videos only** (`lib/officialVideos.ts`): the artist's, studio's, league's or team's own upload, in YouTube's own player, each leading to a dated event, movie or game, and gone once that's over. No re-uploads, no stock people pretending to be members. To retire them, empty the list.
+- **YouTube's player rules:** nothing over the player (so the install tip no longer floats on Home), one playing at a time, only while it's on screen, and it's told which site it's on.
+- **It ends.** About 8 videos and 12 ideas plus a few shelves, then "That's it for today". The old Home ran to 180 ideas; those are in Explore.
+- **Light on phones:** one still loads first. The player starts only after a video has been on screen for a moment, without sound, and never by itself with Reduce Motion or Data Saver on.

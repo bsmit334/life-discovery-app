@@ -39,7 +39,7 @@ export function OfficialPlayer({ v, active, auto, first }: { v: Pick<VideoCard, 
 export function OfficialCard({ v, active, auto, first }: { v: VideoCard; active: boolean; auto: boolean; first: boolean }) {
   return (
     <article className={`hf-card ${v.tall ? "tall" : ""}`} data-media={v.yt} aria-label={`${v.title}: ${v.what}`}>
-      <div className="hf-frame"><OfficialPlayer v={v} active={active} auto={auto} first={first} /></div>
+      <div className="hf-frame">{v.tall && <img className="hf-glow" src={`https://i.ytimg.com/vi/${v.yt}/hqdefault.jpg`} alt="" aria-hidden loading={first ? "eager" : "lazy"} />}<OfficialPlayer v={v} active={active} auto={auto} first={first} /></div>
       <div className="hf-do">
         <Link prefetch={false} href={v.href}><b>{v.title}</b><span>{v.facts}</span></Link>
         <Link prefetch={false} href={v.href} className="btn primary sm">{v.go}</Link>

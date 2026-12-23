@@ -34,6 +34,8 @@ describe("official videos", () => {
     expect(live.map((v) => v.title)).toContain("Harlem Globetrotters");
     expect(live.map((v) => v.title)).not.toContain("Remain"); // February
     expect(live.find((v) => v.title.startsWith("Canada vs"))?.date).toBe("2026-12-26"); // the next game, not just any
+    const kinds = live.map((v) => v.about.kind); // never two trailers in a row while there's something else
+    expect(kinds.slice(0, 4).filter((k) => k === "movie")).toHaveLength(2);
     expect(liveVideos({ ...now, events: [], games: [], movies: [] })).toEqual([]);
   });
 });

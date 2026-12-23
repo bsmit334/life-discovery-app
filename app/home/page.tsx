@@ -16,7 +16,7 @@ import VerifyEmailBanner from "@/components/VerifyEmailBanner";
 import PilotSurveyPrompt from "@/components/PilotSurvey";
 import { allPublished, getActivity, getFeed, listBoard, listReflections } from "@/lib/services";
 import { BOARD_STATE_LABELS } from "@/lib/types";
-import { hasRealPhoto, photosFirst, toCard, type Recommendation } from "@/lib/recommend";
+import { hasRealPhoto, toCard, type Recommendation } from "@/lib/recommend";
 import { cityToday, daysUntil } from "@/lib/dates";
 import { listEvents, todayInLondon, type CityEventView } from "@/lib/cityEvents";
 import { dateLabel, weekendRange } from "@/components/events/format";
@@ -71,8 +71,9 @@ export default async function Home() {
     ? feed.filter((r) => r.activity.id !== triedActivity.id && !onBoard.has(r.activity.id) && r !== weekly && (r.activity.category === triedActivity.category || r.activity.tags.some((t) => triedActivity.tags.includes(t)))).slice(0, 8)
     : [];
   const used = new Set([...tonight, ...weekend, ...next, weekly].map((r) => r?.activity.id));
+  // Things to do, not ways to earn (those have Careers and Side hustles), and only ones with a real photo.
   // Free "Lively Pick" cards, then paid "Sponsored" cards (about 1 in 10, interest-matched), each only when switched on.
-  const rest = await withFeatured(await withPicks(photosFirst(feed.filter((r) => !used.has(r.activity.id))).slice(0, IDEAS), u.id, city), u.id, "home", city);
+  const rest = await withFeatured(await withPicks(feed.filter((r) => !used.has(r.activity.id) && r.activity.category !== "career" && goodPhoto(r)).slice(0, IDEAS), u.id, city), u.id, "home", city);
   const plans = await Promise.all(board.filter((b) => b.state === "planning" || b.state === "want_to_try").slice(0, 8).map(async (b) => ({ ...b, activity: b.activityId ? await getActivity(b.activityId, u.id) : null })));
   const tried = reflections.length;
   const thisWeekend = weekendEvents

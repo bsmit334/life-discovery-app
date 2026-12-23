@@ -20,13 +20,13 @@ export interface OfficialVideo {
 
 export const OFFICIAL_VIDEOS: OfficialVideo[] = [
   { yt: "qyJ7uvMK_Ns", by: "Warner Bros.", what: "Trailer", tall: true, first: true, to: { movie: "m_dune-part-three" } },
-  { yt: "BJY2-UurJZs", by: "Sony Pictures Releasing UK", what: "Trailer", tall: true, first: true, to: { movie: "m_jumanji-open-world" } },
+  { yt: "X6WHeELjKoM", by: "PlayStation", what: "Trailer", to: { movie: "m_jumanji-open-world" } },
   { yt: "r3UVM82zyjg", by: "Paramount Pictures", what: "Trailer", tall: true, first: true, to: { movie: "m_children-of-blood-and-bone" } },
   { yt: "cmjpadVj-Vk", by: "Focus Features", what: "Trailer", to: { movie: "m_werwulf" } },
   { yt: "Fso81Ypg9T4", by: "Warner Bros.", what: "Trailer", to: { movie: "m_remain" } },
   { yt: "KK8PLym1rzE", by: "IIHF", what: "Get hyped: Canada", to: { nextGame: "Canada vs " } },
-  { yt: "ZXgQkJgijfE", by: "London Knights", what: "Highlights from October", to: { nextEvent: "London Knights vs." } },
-  { yt: "P9KuLRFU8Bw", by: "Harlem Globetrotters", what: "Trick play of the week", tall: true, first: true, to: { event: "cev_b4a4f8307b" } },
+  { yt: "ZXgQkJgijfE", by: "London Knights", what: "October highlights", to: { nextEvent: "London Knights vs." } },
+  { yt: "hy_dY-h3etY", by: "Harlem Globetrotters", what: "A Globetrotters play", tall: true, first: true, to: { event: "cev_b4a4f8307b" } },
   { yt: "ypt-863m2Rc", by: "Just For Laughs", what: "Gerry Dee talks to the crowd", tall: true, to: { event: "cev_f4468df926" } },
   { yt: "Wh2AEwOtFHA", by: "KTTunstallVEVO", what: "Suddenly I See", to: { event: "cev_02a3ddabd1" } },
   { yt: "IPQtgqSVeYU", by: "SimplePlan", what: "Iconic", to: { event: "cev_ac20f21c58" } },
@@ -52,7 +52,7 @@ const day = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("en-CA",
 /** A movie gets a place a few weeks before it opens, not half a year. */
 const MOVIE_AHEAD_DAYS = 30;
 
-/** The videos whose event, movie or game is still coming up, soonest first. All lists hold only what's still on. */
+/** The videos whose event, movie or game is still coming up, soonest first, movies and the rest in turn. All lists hold only what's still on. */
 export function liveVideos(now: { today: string; events: VideoEvent[]; movies: Movie[]; games: Game[] }, videos = OFFICIAL_VIDEOS): VideoCard[] {
   const until = new Date(Date.parse(`${now.today}T12:00:00Z`) + MOVIE_AHEAD_DAYS * 86400000).toISOString().slice(0, 10);
   const next = <T extends { title: string; date: string }>(xs: T[], start: string) => xs.filter((x) => x.title.startsWith(start)).sort((a, b) => a.date.localeCompare(b.date))[0];
@@ -72,5 +72,8 @@ export function liveVideos(now: { today: string; events: VideoEvent[]; movies: M
   }
   // Movies already out count as today, so an old release doesn't sit in front of tonight's game.
   const soon = (c: VideoCard) => (c.date < now.today ? now.today : c.date);
-  return out.sort((a, b) => soon(a).localeCompare(soon(b)));
+  out.sort((a, b) => soon(a).localeCompare(soon(b)));
+  // Take turns between movies and things in town, so the feed never turns into a row of trailers.
+  const movies = out.filter((c) => c.about.kind === "movie"), rest = out.filter((c) => c.about.kind !== "movie");
+  return Array.from({ length: Math.max(movies.length, rest.length) }, (_, i) => [rest[i], movies[i]]).flat().filter(Boolean);
 }

@@ -31,7 +31,7 @@ async function videoEvents(city: CityId, today: string): Promise<VideoEvent[]> {
   return rows.map((r) => ({ id: r.id, title: r.title, date: r.date, venue: r.venue ?? "", time: r.time_text ?? "" }));
 }
 
-/** Every official video with something still coming up in this city, soonest first. `about` says what it's for. */
+/** Every official video with something still coming up in this city, soonest first, movies and the rest in turn. `about` says what it's for. */
 export async function officialVideos(city: CityId): Promise<VideoCard[]> {
   const today = cityToday();
   return liveVideos({ today, events: await videoEvents(city, today), movies: currentMovies(today), games: upcomingGames(today) });
