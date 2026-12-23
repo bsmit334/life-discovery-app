@@ -47,7 +47,8 @@ const toBoard = (r: Record<string, any>, userId: string): LifeBoard => ({
   id: r.id,
   name: r.name,
   visibility: (BOARD_VISIBILITIES as readonly string[]).includes(r.visibility) ? r.visibility : "private",
-  style: cleanStyle(parse(r.style) ?? {}),
+  // The name is kept in one place: what the board is called is also the title on it.
+  style: { ...cleanStyle(parse(r.style) ?? {}), title: r.name },
   itemIds: (parse(r.item_ids) as unknown[] ?? []).filter((x): x is string => typeof x === "string"),
   updatedAt: new Date(r.updated_at).toISOString(),
   role: r.user_id === userId ? "owner" : "editor",
@@ -196,7 +197,7 @@ export async function updateBoard(userId: string, id: string, input: Record<stri
   const { album: _, ...look } = input.style !== undefined ? cleanStyle(input.style, cur.style) : cur.style;
   // Showing goals and plans is the owner's own choice, made with who can see it. Going private forgets it.
   const plans = visibility !== "private" && (owner && typeof input.plans === "boolean" ? input.plans : !!cur.style.plans);
-  const style: BoardStyle = withShown(cur.style.album ? { ...look, album: true } : look, { plans });
+  const style: BoardStyle = { ...withShown(cur.style.album ? { ...look, album: true } : look, { plans }), title: name };
   let itemIds = cur.itemIds;
   let added = false;
   if (Array.isArray(input.itemIds)) {

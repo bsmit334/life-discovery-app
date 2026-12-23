@@ -69,7 +69,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
   return (
     <main className="page board-page">
       <Nav admin={u.role === "admin"} name={u.name} />
-      {other.available && <BoardSwitcher boards={other.boards.map((b) => ({ id: b.id, name: b.name, visibility: b.visibility, ownerName: b.role === "editor" ? b.owner.name : null, editors: b.editors.length, album: !!b.style.album }))} albumsOn={album.available} current={current?.id ?? null} main={vis.visibility} />}
+      {other.available && <BoardSwitcher boards={other.boards.map((b) => ({ id: b.id, name: b.name, visibility: b.visibility, ownerName: b.role === "editor" ? b.owner.name : null, editors: b.editors.length, album: !!b.style.album }))} albumsOn={album.available} current={current?.id ?? null} main={vis.visibility} mainName={style.style.title} />}
       <Board
         key={current?.id ?? "personal"}
         boards={other.boards.map((b) => ({ id: b.id, name: b.name, visibility: b.visibility, itemIds: b.itemIds, role: b.role, owner: b.owner, editors: b.editors, album: !!b.style.album, peek: peeks[b.id] ?? null }))}
