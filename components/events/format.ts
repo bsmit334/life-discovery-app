@@ -47,7 +47,7 @@ export function icsFor(e: { id: string; title: string; venue: string; address?: 
     "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Lively//What's on//EN", "BEGIN:VEVENT",
     `UID:${e.id}@lively`, `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, "").slice(0, 15)}Z`,
     `DTSTART;VALUE=DATE:${d(e.startsOn)}`, `DTEND;VALUE=DATE:${d(end)}`,
-    `SUMMARY:${esc(e.title)}`, `LOCATION:${esc([e.venue, e.address, city].filter(Boolean).join(", "))}`,
+    `SUMMARY:${esc(e.title)}`, `LOCATION:${esc([e.venue, e.address, /, ON\b/.test(e.address ?? "") ? "" : city].filter(Boolean).join(", "))}`,
     desc && `DESCRIPTION:${esc(desc)}`, e.url && `URL:${e.url}`,
     "END:VEVENT", "END:VCALENDAR",
   ].filter(Boolean).join("\r\n");

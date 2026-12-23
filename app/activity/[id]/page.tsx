@@ -162,7 +162,7 @@ export default async function Page({ params, searchParams }: Props) {
   // Everything related, up top, so nobody has to scroll to find it.
   // Only accounts that posted about it or about the same kind of thing (not every "movement" post).
   const byId = new Map(all.map((x) => [x.id, x]));
-  const relevant = shownRelated.filter((p) => { const o = p.activityId ? byId.get(p.activityId) : undefined; return !!o && o.category === a.category && o.tags.some((t) => specific.includes(t)); });
+  const relevant = shownRelated.filter((p) => { const o = p.activityId ? byId.get(p.activityId) : undefined; return !!o && !(a.permission === "listing" && p.isDemo) && o.category === a.category && o.tags.some((t) => specific.includes(t)); });
   const accounts = [...new Map([...learn.videos.map((v) => v.post), ...memberPosts, ...relevant].map((p) => [p.author.username, p.author])).values()].slice(0, 10);
   const links = localLinks(a.id, [
     ...(g?.links ?? []).map((l) => ({ label: l.label, url: l.url })),
@@ -193,7 +193,7 @@ export default async function Page({ params, searchParams }: Props) {
           <div className="closeup-body">
             <span className="muted small">
               {CATEGORY_LABELS[a.category]}
-              {a.isDemo ? " · Idea" : trip ? ` · Trip from ${CITIES[city].name}` : a.tags.includes("festival") ? ` · Yearly event in ${CITIES[city].name}` : a.permission === "listing" ? ` · Real place in ${CITIES[city].name}` : g ? ` · ${{ recipe: "Recipe", bigtrip: "Trip guide", skill: "Skill path", cert: "Certification", business: "Side business", workout: "Workout", team: "Local team", class: "Class guide", style: "Style guide", hobby: "Passion guide", hood: "Neighbourhood guide" }[g.kind]}` : ""}
+              {a.isDemo ? " · Idea" : trip ? ` · Trip from ${CITIES[city].name}` : a.tags.includes("festival") ? ` · Yearly event in ${CITIES[city].name}` : a.permission === "listing" ? ` · Real place in ${CITIES[city].name}` : g ? ` · ${{ recipe: "Recipe", bigtrip: "Trip guide", skill: "Skill path", cert: "Certification", business: "Side business", workout: "Workout", outdoor: "Outdoors", team: "Local team", class: "Class guide", style: "Style guide", hobby: "Passion guide", hood: "Neighbourhood guide" }[g.id.startsWith("gd_outdoor-") ? "outdoor" : g.kind]}` : ""}
               {a.status !== "published" ? ` · ${a.status}` : ""}
             </span>
             <h1 className="closeup-title">{a.title}</h1>
