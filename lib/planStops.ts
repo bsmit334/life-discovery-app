@@ -10,10 +10,10 @@ import { eventPhoto } from "./eventPhoto";
 import { toCityEvent, previewPhotosOn } from "./cityEvents";
 import { cityOfId, DEFAULT_CITY } from "./cities";
 import { notify, niceDate } from "./notifications";
-import { finalTimes, minutesOf, startOf, STOP_KINDS, STOP_LABELS, type Night, type NightStop, type SpotIdea, type StopKind, type StopOption } from "./nightKinds";
+import { cleanSpot, showSpot, spotsFor, writeSpot, type Pin } from "./planSpots";
+import { finalTimes, MAX_STOPS, minutesOf, startOf, STOP_KINDS, STOP_LABELS, type Night, type NightStop, type SpotIdea, type StopKind, type StopOption } from "./nightKinds";
 import type { Activity, Media, Profile } from "./types";
 
-export const MAX_STOPS = 6;
 const MAX_OPTIONS = 12;
 const day = (v: unknown) => (v instanceof Date ? v.toISOString().slice(0, 10) : v ? String(v).slice(0, 10) : undefined);
 const clean = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
@@ -62,7 +62,7 @@ export function eventMedia(e: ReturnType<typeof toCityEvent>, places: Activity[]
  * places and events, not spots a friend typed in (which can be somebody's home).
  */
 export async function loadNight(planId: string, viewerId: string, member: boolean, ownerId: string): Promise<Night> {
-  const empty: Night = { stops: [], nights: [], settled: false, voted: 0 };
+  const empty: Night = { stops: [], nights: [], settled: false, custom: false, voted: 0 };
   try {
     const d = await db();
     const stops = await d.query("select * from plan_stops where plan_id = $1 order by position, created_at", [planId]);
@@ -86,6 +86,8 @@ export async function loadNight(planId: string, viewerId: string, member: boolea
     const places = events.size ? await allPublished(city === "any" ? DEFAULT_CITY : city) : [];
     const previews = events.size ? await previewPhotosOn() : false;
 
+    const own = member ? await spotsFor(planId, viewerId) : null;
+
     const votesFor = (id: string) => {
       const vs = votes.filter((v) => v.option_id === id);
       return { votes: vs.length, voters: member ? vs.filter((v) => v.visible).map(toProfile) : ([] as Profile[]), mine: vs.some((v) => v.id === viewerId) };
@@ -102,7 +104,7 @@ export async function loadNight(planId: string, viewerId: string, member: boolea
         const at = e.lat != null ? e : venueOf(e.venue, places);
         return { id: o.id, kind: "event", refId: e.id, title: e.title, startsAt: startOf(e.timeText, e.title), sub: ["That night", e.venue, e.timeText].filter(Boolean).join(" · "), href: `/events/${e.id}`, media: eventMedia(e, places, previews), lat: at?.lat, lng: at?.lng, address: e.address ?? (at as Activity | undefined)?.address, ...by, ...votesFor(o.id) };
       }
-      return member ? { id: o.id, kind: "custom", title: o.title, sub: "", ...by, ...votesFor(o.id) } : null;
+      return member ? { id: o.id, kind: "custom", title: o.title, sub: "", ...own?.get(o.id), ...by, ...votesFor(o.id) } : null;
     };
 
     const out: NightStop[] = [];
@@ -116,9 +118,9 @@ export async function loadNight(planId: string, viewerId: string, member: boolea
       const list = mine.map(toOption).filter((o): o is StopOption => !!o);
       const picked = list.find((o) => o.id === s.picked_option);
       const best = [...list].sort((a, b) => b.votes - a.votes)[0];
-      out.push({ id: s.id, kind: s.kind, label: STOP_LABELS[s.kind as StopKind], timeText: s.time_text, options: list, leadId: (picked ?? best)?.id, picked: !!picked });
+      out.push({ id: s.id, kind: s.kind, label: (member && s.label) || STOP_LABELS[s.kind as StopKind], note: (member && s.note) || "", timeText: s.time_text, options: list, leadId: (picked ?? best)?.id, picked: !!picked });
     }
-    return { stops: out, nights, settled: !!plan?.settled_at, voted: new Set(votes.map((v) => v.id)).size };
+    return { stops: out, nights, settled: !!plan?.settled_at, custom: !!own, voted: new Set(votes.map((v) => v.id)).size };
   } catch (e) {
     if (notYet(e)) return empty;
     throw e;
@@ -161,8 +163,21 @@ async function insertOptions(tx: Tx, stopId: string, refs: Ref[], from: number) 
   }
 }
 
-/** Put a whole night on a plan in one go. `own` marks the spot the night is built around. */
-export async function addNight(userId: string, planId: string, input: { area?: string; nights?: string[]; stops: { kind: StopKind; timeText: string; ideas: Ref[]; own?: boolean }[] }) {
+const adderName = async (tx: Tx, userId: string) => (await tx.query("select name, username from users where id = $1", [userId])).map((u) => (u.name || u.username) as string)[0] ?? "Our";
+export type TypedSpot = { title?: unknown; address?: unknown; unit?: unknown; detail?: unknown; home?: unknown };
+/** A spot somebody typed in, with its address if it has one. It starts with their vote. */
+async function insertOwn(tx: Tx, userId: string, stopId: string, typed: TypedSpot, pin: Pin, position: number) {
+  const spot = cleanSpot(typed, await adderName(tx, userId));
+  const [same] = await tx.query("select id from plan_options where stop_id = $1 and activity_id is null and event_id is null and lower(title) = lower($2)", [stopId, spot.title]);
+  if (same && spot.address) throw new AppError(409, `"${spot.title}" is already on this stop. Give this one another name.`);
+  const id = (same?.id as string) ?? newId("pop");
+  if (!same) await tx.query("insert into plan_options (id, stop_id, title, added_by, position, created_at) values ($1,$2,$3,$4,$5,$6)", [id, stopId, spot.title, userId, position, now()]);
+  if (spot.address) await writeSpot(tx, id, userId, spot, pin);
+  await tx.query("insert into plan_votes (option_id, user_id, created_at) values ($1,$2,$3) on conflict do nothing", [id, userId, now()]);
+}
+
+/** Put a whole night on a plan in one go. `own` marks the spot the night is built around, `typed` one with its own address. */
+export async function addNight(userId: string, planId: string, input: { area?: string; nights?: string[]; stops: { kind: StopKind; timeText: string; ideas: Ref[]; own?: boolean; label?: string; typed?: TypedSpot; pin?: Pin }[] }) {
   await write(async (tx) => {
     await access(tx, userId, planId, { owner: true });
     await tx.query("update group_plans set area = $2 where id = $1", [planId, clean(input.area, 60)]);
@@ -178,7 +193,9 @@ export async function addNight(userId: string, planId: string, input: { area?: s
     for (const [i, s] of input.stops.slice(0, MAX_STOPS).entries()) {
       const id = newId("pst");
       await tx.query("insert into plan_stops (id, plan_id, kind, time_text, position, created_at) values ($1,$2,$3,$4,$5,$6)", [id, planId, s.kind, clean(s.timeText, 40), i, now()]);
-      await insertOptions(tx, id, s.ideas, 0);
+      if (clean(s.label, 40)) await tx.query("update plan_stops set label = $2 where id = $1", [id, clean(s.label, 40)]);
+      if (s.typed) await insertOwn(tx, userId, id, s.typed, s.pin ?? null, 0);
+      await insertOptions(tx, id, s.ideas, 1);
       if (s.own) await tx.query("update plan_options set suggested = false, added_by = $2 where stop_id = $1", [id, userId]);
     }
   });
@@ -204,26 +221,54 @@ export async function removeStop(userId: string, planId: string, stopId: unknown
 }
 
 /** Times put the stops in order, so setting one can move it earlier or later in the night. */
-export async function setStopTime(userId: string, planId: string, stopId: unknown, timeText: unknown) {
+async function putTime(tx: Tx, planId: string, stopId: string, timeText: unknown) {
+  await tx.query("update plan_stops set time_text = $2 where id = $1", [stopId, clean(timeText, 40)]);
+  const all = await tx.query("select id, time_text from plan_stops where plan_id = $1 and kind <> 'when' order by position, created_at", [planId]);
+  // Only reorder when every stop has a time we can read; otherwise leave the order alone.
+  const timed = all.map((x) => ({ id: x.id, at: minutesOf(x.time_text) }));
+  if (timed.some((x) => x.at === null)) return;
+  for (const [i, x] of timed.sort((a, b) => a.at! - b.at!).entries()) await tx.query("update plan_stops set position = $2 where id = $1", [x.id, i]);
+}
+
+/** Change a stop's name, note or time. Names and notes ("booked for 8 under Sam") can still change once the night is locked in. */
+export async function editStop(userId: string, planId: string, stopId: unknown, input: { label?: unknown; note?: unknown; timeText?: unknown }) {
+  await write(async (tx) => {
+    const s = await stopIn(tx, planId, stopId);
+    const timeText = typeof input.timeText === "string" && clean(input.timeText, 40) !== s.time_text ? input.timeText : undefined;
+    await access(tx, userId, planId, { owner: true, open: timeText !== undefined });
+    if (typeof input.label === "string") {
+      const label = clean(input.label, 40);
+      await tx.query("update plan_stops set label = $2 where id = $1", [s.id, label === STOP_LABELS[s.kind as StopKind] ? "" : label]);
+    }
+    if (typeof input.note === "string") await tx.query("update plan_stops set note = $2 where id = $1", [s.id, clean(input.note, 200)]);
+    if (timeText !== undefined) await putTime(tx, planId, s.id, timeText);
+  });
+}
+
+/** Swap a stop with the one before or after it. They swap times too, so the night still runs in order. */
+export async function moveStop(userId: string, planId: string, stopId: unknown, by: unknown) {
   await write(async (tx) => {
     await access(tx, userId, planId, { owner: true, open: true });
     const s = await stopIn(tx, planId, stopId);
-    await tx.query("update plan_stops set time_text = $2 where id = $1", [s.id, clean(timeText, 40)]);
     const all = await tx.query("select id, time_text from plan_stops where plan_id = $1 and kind <> 'when' order by position, created_at", [planId]);
-    // Only reorder when every stop has a time we can read; otherwise leave the order alone.
-    const timed = all.map((x) => ({ id: x.id, at: minutesOf(x.time_text) }));
-    if (timed.some((x) => x.at === null)) return;
-    for (const [i, x] of timed.sort((a, b) => a.at! - b.at!).entries()) await tx.query("update plan_stops set position = $2 where id = $1", [x.id, i]);
+    const i = all.findIndex((x) => x.id === s.id);
+    const j = i + (by === -1 ? -1 : 1);
+    if (i < 0 || !all[j]) return;
+    const times = all.map((x) => x.time_text as string);
+    [all[i], all[j]] = [all[j], all[i]];
+    for (const [k, x] of all.entries()) await tx.query("update plan_stops set position = $2, time_text = $3 where id = $1", [x.id, k, times[k]]);
   });
 }
 
 /** Anyone in the plan can add a listed place, an event, or somewhere of their own. It starts with their vote. */
-export async function addOption(userId: string, planId: string, input: { stopId?: unknown; activityId?: unknown; eventId?: unknown; title?: unknown }) {
+export async function addOption(userId: string, planId: string, input: { stopId?: unknown; activityId?: unknown; eventId?: unknown } & TypedSpot, pin: Pin = null) {
   await write(async (tx) => {
     await access(tx, userId, planId, { open: true });
     const s = await stopIn(tx, planId, input.stopId);
     if (s.kind === "when") throw new AppError(400, "Pick one of the nights on the plan.");
-    let title = clean(input.title, 80);
+    const have = await tx.query("select id, activity_id, event_id from plan_options where stop_id = $1", [s.id]);
+    const room = () => { if (have.length >= MAX_OPTIONS) throw new AppError(400, "That's enough to choose from. Take one off first."); };
+    let title: string;
     let act: string | null = null;
     let ev: string | null = null;
     if (typeof input.activityId === "string") {
@@ -234,16 +279,39 @@ export async function addOption(userId: string, planId: string, input: { stopId?
       const [e] = await tx.query("select id, title from city_events where id = $1 and status = 'published'", [input.eventId]);
       if (!e) throw new AppError(404, "That event isn't available.");
       [ev, title] = [e.id, e.title];
+    } else {
+      room();
+      await insertOwn(tx, userId, s.id, input, pin, 100 + have.length);
+      return;
     }
-    if (!title) throw new AppError(400, "Pick a spot or type its name.");
-    const have = await tx.query("select id, activity_id, event_id, title from plan_options where stop_id = $1", [s.id]);
-    let id = have.find((o) => (act ? o.activity_id === act : ev ? o.event_id === ev : !o.activity_id && !o.event_id && o.title.toLowerCase() === title.toLowerCase()))?.id as string | undefined;
+    let id = have.find((o) => (act ? o.activity_id === act : o.event_id === ev))?.id as string | undefined;
     if (!id) {
-      if (have.length >= MAX_OPTIONS) throw new AppError(400, "That's enough to choose from. Take one off first.");
+      room();
       id = newId("pop");
       await tx.query("insert into plan_options (id, stop_id, activity_id, event_id, title, added_by, position, created_at) values ($1,$2,$3,$4,$5,$6,$7,$8)", [id, s.id, act, ev, title, userId, 100 + have.length, now()]);
     }
     await tx.query("insert into plan_votes (option_id, user_id, created_at) values ($1,$2,$3) on conflict do nothing", [id, userId, now()]);
+  });
+}
+
+/** Change a spot you typed in: its name, address, unit or how to get in. Works after the night is locked in too. */
+export async function editOption(userId: string, planId: string, optionId: unknown, typed: TypedSpot, pin: Pin = null) {
+  await write(async (tx) => {
+    await access(tx, userId, planId);
+    const o = await optionIn(tx, planId, optionId);
+    if (o.activity_id || o.event_id || o.kind === "when") throw new AppError(400, "Only spots you typed in can be changed.");
+    if (o.added_by !== userId) throw new AppError(403, "Only the person who added it can change it.");
+    const spot = cleanSpot(typed, await adderName(tx, userId));
+    await tx.query("update plan_options set title = $2 where id = $1", [o.id, spot.title]);
+    await writeSpot(tx, o.id, userId, spot, pin);
+  });
+}
+
+/** Choose who sees a home address: one person, or "everyone" in the plan now. */
+export async function shareSpot(userId: string, planId: string, optionId: unknown, who: unknown, on: boolean) {
+  await write(async (tx) => {
+    await access(tx, userId, planId);
+    await showSpot(tx, planId, userId, (await optionIn(tx, planId, optionId)).id, who, on);
   });
 }
 

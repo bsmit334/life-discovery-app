@@ -6,6 +6,7 @@ import NightPlanner from "@/components/night/NightPlanner";
 import { requirePageUser } from "@/lib/session";
 import { currentCity } from "@/lib/city";
 import { allPublished } from "@/lib/services";
+import { customOn } from "@/lib/planSpots";
 import { anchorFor, nightAreas } from "@/lib/nightOut";
 import { cityToday, nightOptions } from "@/lib/going";
 import { CITIES } from "@/lib/cities";
@@ -33,6 +34,7 @@ export default async function Page({ searchParams }: Props) {
           today={cityToday()}
           nights={nightOptions()}
           areas={areas}
+          custom={await customOn()}
           city={CITIES[around?.city ?? city.id].name}
           invited={(invite ?? "").split(",").map((x) => x.trim().toLowerCase()).filter(Boolean).slice(0, 30)}
           around={around ? { kind: around.ref.kind, id: around.ref.id, title: around.ref.title, sub: around.sub, media: around.media, date: around.oneDay ? around.date : undefined, stop: around.stop, timed: !!around.timeText } : null}

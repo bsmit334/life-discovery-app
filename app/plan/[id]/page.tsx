@@ -11,6 +11,7 @@ import { listGuests } from "@/lib/planGuests";
 import { planHome } from "@/lib/planHome";
 import { onMyBoard } from "@/lib/boardBlocks";
 import { motifFor } from "@/lib/poster";
+import { STOP_LABELS } from "@/lib/nightKinds";
 
 export const dynamic = "force-dynamic";
 
@@ -41,7 +42,7 @@ export default async function Page({ params, searchParams }: Props) {
         {plan ? (
           <>
             {plan.myStatus && <AlertsTip text="Get an alert when friends answer or the day changes." />}
-            <PlanView initial={plan} invite={{ token: shareLink?.token, look: shareLink?.look, guests, photo: photoOf(activity), motif: motifFor(plan.title, activity?.tags ?? plan.night.stops.map((x) => x.label)) }} me={u.username} home={home} onBoard={onBoard} code={code} activity={activity ? { id: activity.id, title: activity.title, media: activity.media, costText: activity.costText, address: activity.address } : null} />
+            <PlanView initial={plan} invite={{ token: shareLink?.token, look: shareLink?.look, guests, photo: photoOf(activity), motif: motifFor(plan.title, activity?.tags ?? plan.night.stops.map((x) => STOP_LABELS[x.kind])) }} me={u.username} home={home} onBoard={onBoard} code={code} activity={activity ? { id: activity.id, title: activity.title, media: activity.media, costText: activity.costText, address: activity.address } : null} />
           </>
         ) : (
           <div className="panel center" style={{ marginTop: 16 }}>

@@ -32,6 +32,19 @@ export function minutesOf(text: string): number | null {
   return v < 5 * 60 ? v + 24 * 60 : v;
 }
 
+/** The most stops one night can have. */
+export const MAX_STOPS = 8;
+
+/** "7:30 pm" as a time box wants it ("19:30"), and back. Empty means any time. */
+export function toTimeInput(text: string): string {
+  const v = minutesOf(text);
+  return v === null ? "" : `${String(Math.floor(v / 60) % 24).padStart(2, "0")}:${String(v % 60).padStart(2, "0")}`;
+}
+export function fromTimeInput(v: string): string {
+  const m = v.match(/^(\d{2}):(\d{2})/);
+  return m ? clock(Number(m[1]) * 60 + Number(m[2])) : "";
+}
+
 /** The start time in an event's listing, from its time or its title: "Steve Patterson (7:30 pm)". */
 export function startOf(...texts: string[]): string | undefined {
   for (const t of texts) {
@@ -75,11 +88,26 @@ export interface StopOption {
   votes: number;
   voters: Profile[];
   mine: boolean;
+  /** The address of a spot someone typed in. Only sent to people who may see it. */
+  own?: SpotAddress;
+}
+export interface SpotAddress {
+  home: boolean;
+  /** Missing when this person can't see it yet. */
+  address?: string;
+  unit?: string;
+  detail?: string;
+  /** This person added it, so they can change it and choose who sees it. */
+  canEdit: boolean;
+  /** For whoever added a home: people in the plan who need their yes, and whether they have it. */
+  others: { username: string; name: string; shown: boolean }[];
 }
 export interface NightStop {
   id: string;
   kind: StopKind;
+  /** The name the group gave it, or what kind of stop it is. */
   label: string;
+  note: string;
   timeText: string;
   options: StopOption[];
   /** The spot that wins right now: the one that was picked, or the most votes. */
@@ -92,6 +120,8 @@ export interface Night {
   /** The nights being voted on. Empty when the day is already set. */
   nights: NightChoice[];
   settled: boolean;
+  /** Stops can be named and spots can have an address. False until supabase/041 has run. */
+  custom: boolean;
   /** How many people have voted on anything. */
   voted: number;
 }
@@ -124,7 +154,7 @@ export function nightCalendar(title: string, date: string, n: Pick<Night, "stops
   const day = date.replace(/-/g, "");
   const when = times.length ? [`DTSTART:${at(Math.min(...times))}`, `DTEND:${at(Math.max(...times) + 120)}`] : [`DTSTART;VALUE=DATE:${day}`];
   const where = list[0]?.option?.address ?? list[0]?.option?.title ?? "";
-  const notes = [...list.map((x) => [x.stop.timeText, x.option!.title, x.option!.address].filter(Boolean).join(", ")), url].join("\n");
+  const notes = [...list.map((x) => [[x.stop.timeText, x.option!.title, x.option!.address].filter(Boolean).join(", "), x.option!.own?.detail, x.stop.note].filter(Boolean).join(". ")), url].join("\n");
   return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Lively//EN", "BEGIN:VEVENT", `UID:${day}-${url.split("/").pop()}@lively`, `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, "").slice(0, 15)}Z`,
     ...when, `SUMMARY:${esc(title)}`, ...(where ? [`LOCATION:${esc(where)}`] : []), `DESCRIPTION:${esc(notes)}`, "END:VEVENT", "END:VCALENDAR"].join("\r\n");
 }
