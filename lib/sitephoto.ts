@@ -2,7 +2,7 @@
 // For a place with its own website, we show the "link preview" image the site picked for
 // sharing (its og:image), credited and linked back to the site. Admins can hide any of them
 // (for example when a business asks), and the place falls back to its usual photo.
-import { lookup } from "node:dns/promises";
+import { lookup, resolve4 } from "node:dns/promises";
 import { db, type Tx } from "./db";
 import { AppError } from "./errors";
 import { flagOn } from "./flags";
@@ -208,8 +208,11 @@ export async function fetchPreviewImage(website: string, name = ""): Promise<str
   return (await lookForPhoto(website, name)).image;
 }
 
-/** Does this web address no longer exist? Asked twice, and only a clear "no such name" counts. */
-export async function isGone(host: string, ask: (h: string) => Promise<unknown> = lookup, waitMs = 1500): Promise<boolean> {
+/**
+ * Does this web address no longer exist? Asked twice, and only the name server's own "no such name" (ENOTFOUND) counts.
+ * It asks the name server directly (resolve4): on the live servers lookup() never gave that answer.
+ */
+export async function isGone(host: string, ask: (h: string) => Promise<unknown> = resolve4, waitMs = 1500): Promise<boolean> {
   for (let i = 0; i < 2; i++) {
     if (i) await new Promise((r) => setTimeout(r, waitMs));
     try { await ask(host); return false; } catch (e) { if ((e as { code?: string }).code !== "ENOTFOUND") return false; }
@@ -253,10 +256,10 @@ async function goodPicture(image: string, signal: AbortSignal, forPlace: boolean
   return bytes.length < MAX_IMAGE_BYTES && (await (await import("./pictureCheck")).checkPicture(bytes, { photo: forPlace, minWidth }));
 }
 
-/** Keep what a check found. When the website didn't answer, a photo we already have stays, and we ask again in 3 days. */
+/** Keep what a check found. When the website didn't answer, a photo we already have stays, and we ask again the next day. */
 export async function savePhoto(tx: Tx, activityId: string, { image, answered, taken, gone }: Found) {
   await tx.query(
-    `insert into site_photos (activity_id, image, status, fetched_at) values ($1,$2,$3, case when $4::boolean then now() else now() - interval '${STALE_DAYS - 3} days' end)
+    `insert into site_photos (activity_id, image, status, fetched_at) values ($1,$2,$3, case when $4::boolean then now() else now() - interval '${STALE_DAYS - 1} days' end)
      on conflict (activity_id) do update set
        image = case when $4::boolean or site_photos.status <> 'photo' then excluded.image else site_photos.image end,
        status = case when $4::boolean or site_photos.status <> 'photo' then excluded.status else site_photos.status end,
