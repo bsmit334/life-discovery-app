@@ -135,7 +135,7 @@ export function pagePhotos(html: string, pageUrl: string): string[] {
 /** Words that say what a business is, not which one it is. */
 const COMMON = new Set("the and restaurant cafe coffee bar grill pizza kitchen house shop store bakery sushi thai indian chinese food foods family gym fitness studio club centre center toronto london ontario canada".split(" "));
 const plain = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/&#0?39;|&rsquo;|&#8217;|['’]/g, "");
-const GAMBLING = /(?<![a-z])(casino|slot (?:gacor|online|resmi|deposit)|slot\d+|gacor|togel|maxwin|rtp|judi|situs|jackpot|scatter|sportsbook|bookmakers?|betting|scommesse|aams|freebet|bandar|pragmatic play|pg soft|ufabet|baccarat|บาคาร่า)(?![a-z])/g;
+const GAMBLING = /(?<![a-z])(casino|slot (?:gacor|online|resmi|deposit)|slot\d{2,}|gacor|togel|maxwin|rtp|judi|situs|jackpot|scatter|sportsbook|bookmakers?|betting|scommesse|aams|freebet|bandar|pragmatic play|pg soft|ufabet|baccarat|บาคาร่า)(?![a-z])/g;
 const DOMAIN_SELLER = /premium domain|domain (name )?(is |may be )?(available )?for sale|buy this domain|hugedomains|afternic|sedo domain/;
 const titleOf = (html: string) => plain(/<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1] ?? "");
 const seenIn = (html: string) => plain(html.replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, " ").replace(/<(?!meta)[^>]*>/gi, " "));
