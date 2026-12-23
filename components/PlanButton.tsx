@@ -22,13 +22,28 @@ export default function PlanButton({ activityId, planDate: initial, label = "Pla
       setErr((e as Error).message);
     }
   }
+  async function clear() {
+    try {
+      // Saving it again hands back the same save, as an idea rather than a plan.
+      const item = await call<BoardItem>("/api/board", { activityId });
+      await call(`/api/board/${item.id}`, { planDate: "" }, "PATCH");
+      setPlanDate(undefined);
+      setErr("");
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  }
   if (planDate && !open) {
     const n = daysUntil(planDate);
     return (
       <div className="plan-countdown">
         <b>{n > 0 ? `${n} day${n === 1 ? "" : "s"} to go` : n === 0 ? "It's today!" : "Did you do it?"}</b>
         <span className="muted small">Planned for {new Date(planDate + "T12:00:00").toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}</span>
-        <button className="linkish small" onClick={() => setOpen(true)}>Change</button>
+        <span className="row" style={{ gap: 14 }}>
+          <button className="linkish small" onClick={() => { setDate(planDate); setOpen(true); }}>Change</button>
+          <button className="linkish small" onClick={clear}>Take the date off</button>
+        </span>
+        {err && <span className="small error">{err}</span>}
       </div>
     );
   }

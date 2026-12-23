@@ -6,6 +6,7 @@ import { screenText } from "./moderationServer";
 import { CITIES, TORONTO_PREFIX, DEFAULT_CITY, citySql, type CityId } from "./cities";
 import { db, newId, now, type Row } from "./db";
 import { AppError } from "./errors";
+import { addressLine } from "./place";
 import { insertActivity, toProfile } from "./repo";
 import { objectExists, ownsPath, publicUrl, kindOfPath } from "./storage";
 import { CATEGORIES, type Activity, type Category, type PlaceKind, type Profile } from "./types";
@@ -33,6 +34,10 @@ export interface AddInput {
   category?: string;
   placeKind?: string;
   address?: string;
+  /** Unit, suite or floor. Joined onto the address. */
+  unit?: string;
+  /** Their own words when none of our kinds fits. */
+  ownKind?: string;
   website?: string;
   costText?: string;
   timeText?: string;
@@ -82,20 +87,26 @@ export async function geocode(address: string, city: CityId): Promise<{ lat: num
   }
 }
 
-export async function addCommunityItem(userId: string, input: AddInput, city: CityId = DEFAULT_CITY): Promise<Activity> {
+const tagOf = (t: unknown) => String(t ?? "").trim().toLowerCase().replace(/[^a-z0-9 &-]/g, "").trim();
+
+/** The parts of an addition a member writes, checked. `before` is the one being edited. */
+async function readItem(userId: string, input: AddInput, city: CityId, before?: Activity) {
   const kind: AddKind = input.kind === "place" || input.kind === "skill" ? input.kind : "activity";
   const title = clean(input.title, 100);
   const summary = String(input.summary ?? "").trim().slice(0, 1200);
   if (title.length < 3) throw new AppError(400, "Give it a name.");
   if (summary.length < 20) throw new AppError(400, "Tell people a bit more about it (a sentence or two).");
-  const address = clean(input.address, 160);
-  if (kind === "place" && address.length < 5) throw new AppError(400, "Add the address so people can find it.");
+  const street = clean(input.address, 160);
+  const address = addressLine({ address: street, unit: clean(input.unit, 40) }).slice(0, 200);
+  if (kind === "place" && street.length < 5) throw new AppError(400, "Add the address so people can find it.");
   const category: Category = kind === "skill" ? "learning" : (CATEGORIES as readonly string[]).includes(input.category ?? "") ? (input.category as Category) : "community";
   const placeKind = kind === "place" ? (PLACE_KINDS.find((k) => k.id === input.placeKind)?.id ?? "venue") : undefined;
   const d = await db();
-  const [{ n }] = await d.query<{ n: number }>("select count(*)::int as n from activities where submitted_by = $1 and created_at > now() - interval '1 day'", [userId]);
-  if (n >= 10) throw new AppError(429, "That's a lot for one day. Try again tomorrow.");
-  const [dupe] = await d.query(`select id from activities where status = 'published' and lower(title) = lower($1) and ${citySql(city)} limit 1`, [title]);
+  if (!before) {
+    const [{ n }] = await d.query<{ n: number }>("select count(*)::int as n from activities where submitted_by = $1 and created_at > now() - interval '1 day'", [userId]);
+    if (n >= 10) throw new AppError(429, "That's a lot for one day. Try again tomorrow.");
+  }
+  const [dupe] = await d.query(`select id from activities where status = 'published' and lower(title) = lower($1) and id <> $2 and ${citySql(city)} limit 1`, [title, before?.id ?? ""]);
   if (dupe) throw new AppError(409, `"${title}" is already in the app. Rate it there instead.`);
 
   let photo: string | undefined;
@@ -103,37 +114,82 @@ export async function addCommunityItem(userId: string, input: AddInput, city: Ci
     if (!ownsPath(userId, input.photoPath) || kindOfPath(input.photoPath) !== "image" || !(await objectExists(input.photoPath))) throw new AppError(400, "That photo didn't upload. Try again.");
     photo = publicUrl(input.photoPath);
   }
+  const ownKind = tagOf(clean(input.ownKind, 24));
   const tags = [...new Set([
     "member",
     ...(kind === "skill" ? ["skill"] : []),
-    ...String(input.tags ?? "").split(/[,#]/).map((t) => t.trim().toLowerCase().replace(/[^a-z0-9 &-]/g, "")).filter((t) => t.length > 1 && t.length < 25),
+    ...(ownKind.length > 1 ? [ownKind] : []),
+    ...String(input.tags ?? "").split(/[,#]/).map(tagOf).filter((t) => t.length > 1 && t.length < 25),
   ])].slice(0, 8);
   const steps = (input.steps ?? []).map((s) => clean(s, 160)).filter(Boolean).slice(0, 6);
-  const pin = kind === "place" ? await geocode(address, city) : null;
-  const id = `${city === "toronto" ? TORONTO_PREFIX : ""}${newId(MEMBER_PREFIX.slice(0, -1))}`;
-  const a: Activity = {
-    id, title, summary, category, tags,
-    costTier: /free|\$0/i.test(input.costText ?? "") ? 0 : 1,
+  // The unit confuses the map search, so only the street goes to it.
+  const moved = !before || before.address !== address;
+  const pin = kind !== "place" ? null : moved ? await geocode(street, city) : before?.lat != null && before.lng != null ? { lat: before.lat, lng: before.lng } : null;
+  return {
+    title, summary, category, tags, photo,
+    costTier: (/free|\$0/i.test(input.costText ?? "") ? 0 : 1) as Activity["costTier"],
     costText: clean(input.costText, 60) || (kind === "place" ? "Check with the place" : "Varies"),
     timeText: clean(input.timeText, 60) || (kind === "skill" ? "Learn at your own pace" : ""),
-    skillLevel: "beginner", energy: "medium", social: "either",
-    location: kind === "place" ? undefined : clean(input.address, 120) || undefined,
+    location: kind === "place" ? undefined : address.slice(0, 120) || undefined,
     howToBegin: steps.length ? steps : kind === "place" ? ["Check their hours before you go"] : [],
     bookingUrl: kind === "place" ? undefined : httpsUrl(input.website),
-    media: { kind: photo ? "image" : "placeholder", emoji: "", gradient: GRADIENTS[title.length % GRADIENTS.length], url: photo, large: photo },
+    address: kind === "place" ? address : undefined,
+    lat: pin?.lat, lng: pin?.lng,
+    website: kind === "place" ? httpsUrl(input.website) : undefined,
+    placeKind,
+  };
+}
+
+export async function addCommunityItem(userId: string, input: AddInput, city: CityId = DEFAULT_CITY): Promise<Activity> {
+  const { photo, ...written } = await readItem(userId, input, city);
+  const d = await db();
+  const id = `${city === "toronto" ? TORONTO_PREFIX : ""}${newId(MEMBER_PREFIX.slice(0, -1))}`;
+  const a: Activity = {
+    id, ...written,
+    skillLevel: "beginner", energy: "medium", social: "either",
+    media: { kind: photo ? "image" : "placeholder", emoji: "", gradient: GRADIENTS[written.title.length % GRADIENTS.length], url: photo, large: photo },
     permission: "owned",
     submittedBy: userId,
     status: "published",
     isDemo: false,
     quality: 0.6,
     createdAt: now(),
-    address: kind === "place" ? address : undefined,
-    lat: pin?.lat, lng: pin?.lng,
-    website: kind === "place" ? httpsUrl(input.website) : undefined,
-    placeKind,
   };
   await d.transaction((tx) => insertActivity(tx, a));
   if (input.stars) await rateActivity(userId, a.id, { stars: input.stars, text: input.review }, { allowOwn: true });
+  return a;
+}
+
+async function ownAddition(userId: string, activityId: string): Promise<Activity> {
+  const [row] = await (await db()).query("select * from activities where id = $1 and submitted_by = $2 and business_id is null", [activityId, userId]);
+  if (!row) throw new AppError(404, "Not found.");
+  return (await import("./repo")).toActivity(row);
+}
+
+/** What the form needs to edit something you added. */
+export async function additionToEdit(userId: string, activityId: string): Promise<AddInput & { id: string; photo?: string }> {
+  const a = await ownAddition(userId, activityId);
+  const kind: AddKind = a.address ? "place" : a.tags.includes("skill") ? "skill" : "activity";
+  return {
+    id: a.id, kind, title: a.title, summary: a.summary, category: a.category, placeKind: a.placeKind, address: a.address ?? a.location ?? "",
+    website: a.website ?? a.bookingUrl ?? "", costText: /^(Check with the place|Varies)$/.test(a.costText) ? "" : a.costText, timeText: a.timeText === "Learn at your own pace" ? "" : a.timeText,
+    steps: a.howToBegin.filter((s) => s !== "Check their hours before you go"), tags: a.tags.filter((t) => t !== "member" && t !== "skill").join(", "), photo: a.media.url,
+  };
+}
+
+/** Fix something you added. The city, the kind and anyone's ratings stay as they are. */
+export async function updateOwnAddition(userId: string, activityId: string, input: AddInput & { removePhoto?: boolean }): Promise<Activity> {
+  const before = await ownAddition(userId, activityId);
+  const kind: AddKind = before.address ? "place" : before.tags.includes("skill") ? "skill" : "activity";
+  const { photo, ...w } = await readItem(userId, { ...input, kind }, activityId.startsWith(TORONTO_PREFIX) ? "toronto" : "london", before);
+  const media = photo ? { ...before.media, kind: "image" as const, url: photo, large: photo } : input.removePhoto ? { kind: "placeholder" as const, emoji: "", gradient: before.media.gradient } : before.media;
+  const a: Activity = { ...before, ...w, media };
+  await (await db()).query(
+    `update activities set title=$2, summary=$3, category=$4, tags=$5::jsonb, cost_tier=$6, cost_text=$7, time_text=$8, location=$9, how_to_begin=$10::jsonb, booking_url=$11,
+       address=$12, lat=$13, lng=$14, website=$15, place_kind=$16, media=$17::jsonb where id=$1`,
+    [a.id, a.title, a.summary, a.category, JSON.stringify(a.tags), a.costTier, a.costText, a.timeText, a.location ?? null, JSON.stringify(a.howToBegin), a.bookingUrl ?? null,
+      a.address ?? null, a.lat ?? null, a.lng ?? null, a.website ?? null, a.placeKind ?? null, JSON.stringify(a.media)],
+  );
   return a;
 }
 
