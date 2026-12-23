@@ -41,6 +41,7 @@ export function photoOf(i: Item, photos: Record<string, string>, large = false):
   if (i.own) return photoSrc(i.own.id, large ? "full" : "small");
   if (photos[i.id]) return photos[i.id];
   if (i.cover?.kind === "image") return i.cover.url;
+  if (i.cover?.still) return i.cover.still;
   const m = i.activity?.media;
   if (!m) return null;
   if (m.site?.image) return m.site.image;
