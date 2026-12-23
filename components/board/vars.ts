@@ -1,6 +1,6 @@
 // The colours and font of a board look, as CSS variables. Kept apart from Board so small pages can use it.
 import type { CSSProperties } from "react";
-import { BOARD_FONTS, BOARD_THEMES, isDark, type BoardStyle, type BoardThemeId } from "@/lib/boardTheme";
+import { BOARD_FONTS, BOARD_THEMES, contrast, isDark, type BoardStyle, type BoardThemeId } from "@/lib/boardTheme";
 
 export function themeVars(id: BoardThemeId): CSSProperties {
   const t = BOARD_THEMES[id];
@@ -12,10 +12,12 @@ export function boardVars(s: BoardStyle): { vars: CSSProperties; dark: boolean }
   const vars = { ...themeVars(s.theme), "--b-font": BOARD_FONTS[s.font].family } as Record<string, string>;
   let dark: boolean = BOARD_THEMES[s.theme].dark;
   if (s.bgColor) {
-    dark = isDark(s.bgColor);
+    // Whichever words show best. Mid-tones like leaf green need full black, and full-strength small words.
+    const bg = s.bgColor, ink = ["#14211b", "#ffffff", "#000000"].find((c) => contrast(c, bg) >= 4.5) ?? "#000000";
+    dark = ink === "#ffffff";
     vars["--b-bg"] = s.bgColor;
-    vars["--b-ink"] = dark ? "#ffffff" : "#14211b";
-    vars["--b-sub"] = dark ? "rgba(255,255,255,.72)" : "rgba(20,33,27,.66)";
+    vars["--b-ink"] = ink;
+    vars["--b-sub"] = contrast(ink, bg) < 9 ? ink : dark ? "rgba(255,255,255,.72)" : "rgba(20,33,27,.7)";
     vars["--b-card"] = dark ? "rgba(255,255,255,.1)" : "#ffffff";
     vars["--b-accent"] = dark ? "#c5dc58" : "#164a3a";
   }
