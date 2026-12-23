@@ -510,3 +510,12 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 - **Public forms say so.** Events, added places and a watch party "somewhere else" are seen by others, so they tell people not to put a home address there. "My place" on a watch party still goes to `plan_homes` only.
 - **What you post, you can fix.** Events, places, activities, skills and Journey entries can be edited and removed. Moving an event tells the people going.
 - **Undo instead of "are you sure?"** for taking a save off the board: the server puts the same save back, id and all.
+
+## 47. Rec leagues (Dec 23, 2026, from Aaron's feedback)
+
+- **One page for leagues, `/leagues`,** by sport, by area and "I don't have a team", because the question is "which one can I join near me". Linked from Gym & sports, the rec league communities, and the idea pages for team sports. Not a new circle at the top: there are already eleven.
+- **`lib/leagues.ts` is the source of truth.** Rows are seeded so a league can be saved, planned and searched, and `refineLeague` lays the file over them when they're read. Editing the file updates the live site with no database change.
+- **No fees or deadlines.** They change every season and a wrong one costs someone money. "Sign up" goes straight to the league's page, and we say the date we checked it.
+- **"Join on your own" only where the league says so.** Everywhere else we say to ask.
+- **Photos show the sport and were each looked at.** A league's own preview picture is not used: it's often a logo, and nobody has checked it.
+- **Toronto Sport & Social Club is now JAM Sports,** and tssc.ca belongs to an IT company, so the old listing was corrected in place (people's saves are kept).

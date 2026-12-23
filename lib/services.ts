@@ -23,6 +23,7 @@ import type { Activity, BoardItem, BoardState, Category, FeedbackAction, Prefere
 import { BOARD_STATES, CATEGORIES } from "./types";
 
 import { AppError } from "./errors";
+import { refineLeague } from "./leagues";
 import { cleanPlace, type OwnPlace } from "./place";
 import { screenProfileText } from "./moderationServer";
 import { removeObject, removePrivate, removeUserFiles } from "./storage";
@@ -139,7 +140,7 @@ export async function resetLearning(userId: string) {
 // ---------- feed & feedback ----------
 
 /** A listing as pages show it: the row plus every read-time fix. */
-const present = (r: Record<string, unknown>, photos: Map<string, string>) => withSitePhoto(refineGuide(refineIdea(refineListing(refinePlace(toActivity(r))))), photos);
+const present = (r: Record<string, unknown>, photos: Map<string, string>) => refineLeague(withSitePhoto(refineGuide(refineIdea(refineListing(refinePlace(toActivity(r))))), photos));
 
 const LISTINGS_FRESH_MS = 2 * 60_000;
 const LISTINGS_MAX_MS = 15 * 60_000;
@@ -294,7 +295,7 @@ export async function getPublishedActivities(ids: string[]): Promise<Map<string,
   const rows = await (await db()).query("select * from activities where id = any($1::text[]) and status = 'published'", [want]);
   const photos = await sitePhotoMap();
   return new Map(rows.map((r) => {
-    const a = withSitePhoto(refineGuide(refineIdea(refineListing(refinePlace(toActivity(r))))), photos);
+    const a = present(r, photos);
     return [a.id, a] as const;
   }));
 }
@@ -309,7 +310,7 @@ export async function searchActivities(q: string, limit = 12): Promise<Activity[
     [`%${term.replace(/[%_\\]/g, "")}%`, `${term.replace(/[%_\\]/g, "")}%`, limit],
   );
   const photos = await sitePhotoMap();
-  return rows.map((r) => withSitePhoto(refineGuide(refineIdea(refineListing(refinePlace(toActivity(r))))), photos));
+  return rows.map((r) => present(r, photos));
 }
 
 /** Published listings by id, with the same read-time fixes as their own pages. */

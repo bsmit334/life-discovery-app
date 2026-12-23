@@ -58,6 +58,14 @@ export default async function Page({ params }: Props) {
           <CommunityJoin slug={c.slug} name={c.short} signedIn={!!u} already={mine?.community === c.slug} />
         </div>
 
+        {c.slug.endsWith("-rec") && (
+          <div className="panel stack center">
+            <b>Looking for a league?</b>
+            <p className="muted small" style={{ margin: 0 }}>Hockey, basketball, volleyball, soccer, softball and more, and which ones take you without a team.</p>
+            <Link href="/leagues" className="btn dark">See rec leagues in {city.name}</Link>
+          </div>
+        )}
+
         {page.popular.length > 0 && (
           <section className="stack">
             <h2 className="section-title">Popular with {c.short}</h2>

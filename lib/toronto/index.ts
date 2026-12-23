@@ -132,7 +132,7 @@ export const TORONTO_COUNT = TORONTO_PLACES.length + TORONTO_TRIPS.length + TORO
 /** Adds any Toronto listings not in the database yet. Cheap when nothing is missing. */
 export async function seedToronto(db: Database): Promise<boolean> {
   try {
-    const [{ n }] = await db.query<{ n: number }>("select count(*)::int as n from activities where id like 'tor\\_%' and id not like 'tor\\_spot\\_%'");
+    const [{ n }] = await db.query<{ n: number }>("select count(*)::int as n from activities where id like 'tor\\_%' and id not like 'tor\\_spot\\_%' and id not like 'tor\\_lg\\_%'");
     const list = await torontoActivities();
     if (n >= TORONTO_COUNT) {
       // Count can match while new ids are missing (a later batch swapped some listings), so probe a few.

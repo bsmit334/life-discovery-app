@@ -31,7 +31,6 @@ export const WRONG_STOCK_PHOTO = new Set<string>([
   "ldn_eldon-house",
   "ldn_elora",
   "ldn_escapology",
-  "ldn_fcssc",
   "ldn_food-bank",
   "ldn_forest-city-gallery",
   "ldn_forked-river",
@@ -141,5 +140,4 @@ export const WRONG_STOCK_PHOTO = new Set<string>([
   "tor_trip-stratford",
   "tor_trip-wasaga",
   "tor_trip-wonderland",
-  "tor_tssc",
 ]);
