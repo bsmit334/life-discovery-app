@@ -635,6 +635,7 @@ export async function exportMyData(userId: string) {
     otherBoards: (await (await import("./boards")).listBoards(userId)).boards.filter((b) => b.role === "owner"),
     boardPieces: await (await import("./boardBlocks")).exportPieces(userId),
     recipesAndPlans: await (await import("./ownGuides")).exportOwnGuides(userId),
+    trips: await (await import("./tripStore")).exportTrips(userId),
     foodDiary: await (await import("./foodDiary")).exportDiary(userId),
     journeyPhotos: Object.values((await listJourneyPhotos(userId)).photos).flat(),
     boardPhotos: await (await import("./boardPhotos")).exportPhotos(userId),
