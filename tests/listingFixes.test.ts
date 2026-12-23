@@ -14,6 +14,9 @@ describe("map data mistakes", () => {
   test("businesses filed under the wrong heading aren't offered as things to do", () => {
     expect([...toronto, ...london].filter((a) => NOT_LISTED.has(a.id))).toEqual([]);
     for (const t of ["CJ Drain & Plumbing (Scarborough)", "easyfinancial Services", "President's Choice Financial", "Budweiser Stage"]) expect(named(t), t).toBeUndefined();
+    for (const t of ["Superior Mover", "HODL Bitcoin ATM - Dollar Zone"]) expect(named(t), t).toBeUndefined();
+    // Real places whose names only sound wrong: a cocktail bar and an art gallery.
+    for (const t of ["Ted's Collision & Body Repair", "AC Repair Co."]) expect(named(t), t).toBeTruthy();
     expect(named("RBC Amphitheatre")).toBeTruthy();
   });
 

@@ -84,6 +84,15 @@ export const NOT_LISTED = new Set([
   "tor_osm_9b9fb8ef9bde4900", // University of Toronto Pontifical Institute
   "tor_osm_9ee4120bb4844458", // Centennial College
   "tor_osm_7f21952cf0104f72", // Board Game Library
+  "tor_osm_3989c1ad55df4a4f", // Faston Logistics
+  "tor_osm_c512fff3fc244314", // Art and Mirror Installation Services
+  "tor_osm_fb942d04287e4482", // Circle Crates and Fabrications
+  "tor_osm_1ebfed21770245be", // Liaison College at Toronto
+  "tor_osm_ecbfa13a9c7a476d", // Penguin Random House Canada
+  "tor_osm_44411b42b73340f8", // Canadian Booksellers Assoc
+  "tor_osm_7bdb7adfb36542ff", // Pegah Book Distribution
+  "tor_osm_c443b502fc7f4cca", // Habib Imports and Exports
+  "tor_osm_f4d82ce80bad4f45", // Fourth Floor Distribution
   "tor_gym_4122f8bb9c074904", // SCOREGolf
   "tor_gym_c14200d0d29b4b6a", // WIPEOUTRUN
   "tor_gym_f8e98634a7dc4d93", // Canada Post
@@ -106,5 +115,30 @@ export const NOT_LISTED = new Set([
   "tor_gym_31b3530c604249b7", // Na Sha Spa
   "tor_gym_0b5b6f86936c4a3c", // Mademoiselle Spa
   "tor_gym_8a9fd036b32846fb", // Toronto Go-Getters Toastmasters
+  "tor_gym_ab68fa1ec1774158", // Superior Mover
+  "tor_gym_8ecf5145aea04a79", // Superior Mover
+  "tor_gym_2669c6502a824f4d", // Superior Mover
+  "tor_gym_445ac5f040154496", // Superior Mover
+  "tor_gym_5847cf93c54d4137", // Rockford Holdings-Pool
+  "tor_gym_f84c6cdb84884ab7", // Dixie X-Ray Associates
+  "tor_gym_b6cf2eeb99d44856", // H2o Flo Colonics in Toronto
+  "tor_gym_c92120f5fb71477c", // Roots x Douglas Coupland Store
+  "tor_gym_a59e5399d47744b5", // Canada Foosball Shop
+  "tor_gym_37146074e1cc4855", // BioNektar
+  "tor_gym_54922c08355e4c84", // Radisson Suite Hotel Toronto Airport
+  "tor_gym_9ce219fb3fef4834", // Canada Basketball
+  "tor_gym_7c90d30984534f35", // York University TD Community Engagement Centre
+  "tor_gym_9ac56ec114214936", // WW (Weight Watchers)
+  "tor_gym_e80971ddbf02409a", // Vistas Psychotherapy & Wellness
+  "tor_gym_59cbd01dad154596", // Your House Clinic
   "tor_sty_bf091192cc6440af", // HODL Bitcoin ATM - Dollar Zone
+  "tor_sty_33254138a346462e", // Hanky Panky-A Boutique for Lovers
+  "tor_eat_21538e13ea06484a", // TWI Foods Inc
+  "tor_eat_90bb89f0c6b9417b", // Qzina Specialty Foods Inc
+  "tor_eat_e0ad5f7a5ae14040", // Office Coffee Solutions
+  "tor_eat_fe51ffd9f38c4a3e", // HotBox Cannabis Shop & Lounge
+  "tor_eat_ef73900a03db485e", // Sunshine Bar & Restaurant Supply
+  "tor_eat_dd8dc5ef66304c99", // A - Z Housing Solutions
+  "tor_eat_dd7e9e7dc6124bb0", // abbeyWood Moving & Storage, Inc.
+  "tor_eat_40b387a5e7664ccd", // Tradition Fine Foods Ltd
 ]);
