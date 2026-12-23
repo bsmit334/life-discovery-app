@@ -16,7 +16,7 @@ export default async function Page() {
         <div>
           <h1 style={{ fontSize: 24, margin: 0 }}>Pilot feedback</h1>
           <p className="muted" style={{ margin: "6px 0 0" }}>
-            Lively is in a small pilot in London, Ontario. Your honest answers tell us whether it's worth building, and what to fix first.
+            Lively is in a small pilot in London and Toronto, Ontario. Your honest answers tell us whether it's worth building, and what to fix first.
             {s.lastAnsweredAt && ` You last answered on ${new Date(s.lastAnsweredAt).toLocaleDateString("en-CA", { month: "long", day: "numeric" })}. Answer again any time things change.`}
           </p>
         </div>

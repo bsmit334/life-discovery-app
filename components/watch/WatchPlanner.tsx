@@ -16,6 +16,8 @@ import Poster from "../invite/Poster";
 const MAX_NIGHTS = 4;
 const short = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("en-CA", { weekday: "short", month: "short", day: "numeric" });
 const EARLY = [60, 45, 30, 15, 0];
+const OWN_TIME = -1;
+const hhmm = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 
 const PLACES: Record<WatchPlace, { label: string; hint: string }> = {
   home: { label: "My place", hint: "Friends come to you" },
@@ -48,7 +50,7 @@ export default function WatchPlanner({ game, movie, today, cityName, homes, invi
   const many = place === "cinema";
   const chosen = many ? dates : dates.slice(0, 1);
   const toggle = (d: string) => setDates((x) => (x.includes(d) ? x.filter((y) => y !== d) : many ? (x.length >= MAX_NIGHTS ? x : [...x, d].sort()) : [d]));
-  const arrive = game?.time ? minutes(game.time) - early : at;
+  const arrive = game?.time && early !== OWN_TIME ? minutes(game.time) - early : at;
   const what = game?.title ?? movie?.title ?? title.trim();
   const name = what && (place === "cinema" ? movieTitle(what) : partyTitle(what));
   const day = game?.date ?? (chosen.length === 1 ? chosen[0] : undefined);
@@ -128,14 +130,16 @@ export default function WatchPlanner({ game, movie, today, cityName, homes, invi
           {game?.time ? (
             <>
               <label htmlFor="we">Friends arrive</label>
-              <select id="we" value={early} onChange={(e) => setEarly(Number(e.target.value))}>
+              <select id="we" value={early} onChange={(e) => { const v = Number(e.target.value); if (v === OWN_TIME) setAt(arrive); setEarly(v); }}>
                 {EARLY.map((n) => <option key={n} value={n}>{clock(minutes(game.time) - n)}{n ? ` (${n === 60 ? "an hour" : `${n} minutes`} before)` : ` (${game.start.toLowerCase()})`}</option>)}
+                <option value={OWN_TIME}>Another time...</option>
               </select>
+              {early === OWN_TIME && <input type="time" className="we-own" aria-label="Friends arrive at" value={hhmm(at)} onChange={(e) => e.target.value && setAt(minutes(e.target.value))} />}
             </>
           ) : (
             <>
               <label htmlFor="wa">{place === "cinema" ? "Show around" : "Friends arrive"}</label>
-              <input id="wa" type="time" value={`${String(Math.floor(at / 60)).padStart(2, "0")}:${String(at % 60).padStart(2, "0")}`} onChange={(e) => e.target.value && setAt(minutes(e.target.value))} />
+              <input id="wa" type="time" value={hhmm(at)} onChange={(e) => e.target.value && setAt(minutes(e.target.value))} />
             </>
           )}
         </div>

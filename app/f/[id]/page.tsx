@@ -14,7 +14,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!card) return { title: "Lively" };
   const title = `${card.name ? `${card.name}'s` : "My"} first ${card.label}`;
   const image = `/api/firsts/${card.id}/image`;
-  return { title: `${title} · Lively`, description: "Trying new things in London, Ontario with Lively.", openGraph: { title, images: [{ url: image, width: 1080, height: 1350 }] }, twitter: { card: "summary_large_image", images: [image] } };
+  return { title: `${title} · Lively`, description: "Trying new things with Lively.", openGraph: { title, images: [{ url: image, width: 1080, height: 1350 }] }, twitter: { card: "summary_large_image", images: [image] } };
 }
 
 /** Public page for a shared "My first ___" card. No sign-in needed. */
@@ -29,7 +29,7 @@ export default async function Page({ params }: Props) {
         <div className="first-card"><img src={`/api/firsts/${card.id}/image`} alt={`My first ${card.label}`} /></div>
         <div className="panel center stack">
           <h2>What will your next first be?</h2>
-          <p className="muted">Lively helps you find new things to try around London, Ontario, and remember the ones you loved.</p>
+          <p className="muted">Lively helps you find new things to try around London and Toronto, Ontario, and remember the ones you loved.</p>
           {card.activityId && u && <Link href={`/activity/${card.activityId}`} className="btn">See {card.activityTitle}</Link>}
           <Link href={u ? "/home" : "/signup"} className="btn primary block">{u ? "Find something new" : "Join Lively, it's free"}</Link>
         </div>

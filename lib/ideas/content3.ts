@@ -79,7 +79,7 @@ export const IDEA_TEXT_3: Record<string, IdeaText> = {
   "kayaking-and-canoeing": ["Paddle a kayak or canoe on rivers and lakes. Rent a boat for an hour first, and wear a life jacket.", "Kayaking", "kayak rental"],
   "stand-up-paddleboarding": ["Stand on a large board and paddle across calm water. Rentals and lessons are common at lakes and beaches, and falling in is part of learning.", "Standup paddleboarding", "paddleboard rental"],
   "sailing": ["Learn to sail at a club with learn-to-sail courses. Small dinghies are the best boats to learn on.", "Sailing", "sailing club"],
-  "fishing": ["Fish in local rivers and lakes. Ontario residents 18 and over need an Outdoors Card and fishing licence, and the regulations list what you can keep.", "Fishing", "fishing tackle shop"],
+  "fishing": ["Fish in local rivers and lakes. Ontario residents 18 to 64 need an Outdoors Card and fishing licence, and the regulations list what you can keep.", "Fishing", "fishing tackle shop"],
   "surfing-great-lakes": ["Surf the Great Lakes, where fall and winter storms bring real waves. You'll need a thick wetsuit; local surf shops know when and where.", "Surfing", "Great Lakes surfing"],
   "scuba-diving-certification": ["Get scuba certified with pool sessions then open-water dives. Dive shops run PADI or SSI courses and rent the gear.", "Scuba diving", "scuba diving course"],
   // Camping

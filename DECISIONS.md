@@ -671,3 +671,30 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - **Short names:** a tile shows the start of a long title and stops where the phrase does ("Old Squat PR"), never with dots. The rules are in `lib/shortName.ts`. No paid AI.
 - **Your own name for a tile:** "Name on the board" in a save's sheet. It's kept in the board's look (`style.labels`), so the save and the post keep their own words. Visitors get it only for tiles they can see.
 - **Flow chart steps** use smaller letters when a step is long, so all of it shows.
+
+## 71. Set your own range (Dec 23, 2026, Brenden's request)
+
+- **Every fixed choice of budget, time or distance also takes your own range.** `components/RangePick.tsx` keeps the quick answers and adds From and To boxes; either can stay empty. `RangeParam.tsx` is the same thing kept in the page address, for lists the server filters.
+- **No database change.** A budget of your own is saved in the same column as "20-60" or "20+" (`lib/ownRange.ts` reads both kinds; `lib/ranges.ts` is the board's own, for amounts on plans).
+- **We never suggest prices we don't have.** Most places only have a price level guessed from their type, so a range moves suggestions up or down and hides nothing. Lists that do name a price (big trips, side hustle startup costs) filter on it. A night out's budget is shown to friends as what the host said, with a reminder to check prices.
+- **What doesn't say, we say.** Events without a start time and hustles without a startup cost are named or offered beside the results instead of quietly vanishing.
+- The map and restaurants still have no price filter, for the reason in 37.
+
+## 72. What the site says has to match (Dec 23, 2026, Brenden's request for a full audit)
+
+- **A listing's price, text and first steps come from one place.** `lib/price.ts` (parks and libraries are free, conservation areas aren't), `lib/festivalCosts.ts` (each festival's cost, only after reading it on a listing). What we can't confirm says "Check the price". "Free" is never a guess.
+- **Our own events are read from the code, not the database,** so a corrected price, time or description shows without re-seeding (`corrected()` in `lib/cityEvents.ts`).
+- **One place, one card.** A place that came in from two sources shows once (`lib/samePlace.ts`). The hidden page still opens, so saved links keep working.
+- **Research notes never show to members.** "Details not fully confirmed" is written as what to check before going.
+- **Both cities are named** wherever the app describes itself. Friday picks follow the city most of someone's latest saves and events are in (`homeCity`): they were London for everyone.
+- **"Private" says until when.** Boards can be shared now, so the front page, profile settings and privacy policy say "unless you share it". The policy also names board photo albums, Apple Music and YouTube. That counts as a real change, so members are asked to agree again.
+- **"Download my data" includes everything a member made:** events, event notes and answers, creator guides, saved guides and offer codes were missing.
+
+## 73. Rec leagues (Dec 23, 2026, from Aaron's feedback)
+
+- **One page for leagues, `/leagues`,** by sport, by area and "I don't have a team", because the question is "which one can I join near me". Linked from Gym & sports, the rec league communities, and the idea pages for team sports. Not a new circle at the top: there are already eleven.
+- **`lib/leagues.ts` is the source of truth.** Rows are seeded so a league can be saved, planned and searched, and `refineLeague` lays the file over them when they're read. Editing the file updates the live site with no database change.
+- **No fees or deadlines.** They change every season and a wrong one costs someone money. "Sign up" goes straight to the league's page, and we say the date we checked it.
+- **"Join on your own" only where the league says so.** Everywhere else we say to ask.
+- **Photos show the sport and were each looked at.** A league's own preview picture is not used: it's often a logo, and nobody has checked it.
+- **Toronto Sport & Social Club is now JAM Sports,** and tssc.ca belongs to an IT company, so the old listing was corrected in place (people's saves are kept).

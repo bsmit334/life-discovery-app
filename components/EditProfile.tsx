@@ -96,8 +96,8 @@ export default function EditProfile({ initial, uploads }: { initial: Profile; up
         <a className="btn" href={`/u/${p.username}`}>View profile</a>
       </div>
       <p className="muted small">{p.accountType === "person"
-        ? "Your profile and posts are visible to everyone signed in to Lively. Your Life Board, journey and reflections stay private."
-        : "Creator and business profiles and posts are public: anyone with the link can see them, signed in or not, so you can share your page in your bio. Your Life Board, journey and reflections stay private."}</p>
+        ? "Your profile and posts are visible to everyone signed in to Lively. Your journey and reflections stay private, and so does your Life Board unless you share it."
+        : "Creator and business profiles and posts are public: anyone with the link can see them, signed in or not, so you can share your page in your bio. Your journey and reflections stay private, and so does your Life Board unless you share it."}</p>
       <p className="muted small">Pin posts, arrange your grid and add highlights on <a className="linkish" href={`/u/${p.username}`}>your profile</a>.</p>
       {crop && <PhotoCrop file={crop} ratio={1} width={640} round title="Your photo" onClose={() => setCrop(null)} onDone={photo} />}
       {editBanner && <BannerEditor banner={p.banner} uploads={uploads} onClose={() => setEditBanner(false)} onSaved={(out) => { setP({ ...p, banner: out.banner }); setEditBanner(false); setMsg("Saved"); router.refresh(); }} />}

@@ -13,6 +13,7 @@ import { hashPassword } from "./password";
 import { unsplash } from "./photos";
 import { assignUsername } from "./social";
 import { LONDON_PLACES, RELINK_DEMO_POSTS, SUPERSEDED_DEMO, type LondonPlace } from "./london";
+import { seedLeagues } from "./leagues";
 import { seedSpots } from "./spots";
 import { seedToronto } from "./toronto";
 import { MASTER_COUNT, masterActivities } from "./master";
@@ -231,7 +232,7 @@ export async function seedDatabase(db: Database): Promise<boolean> {
 
 /** Things added after launch: demo social content, and usernames for older accounts. */
 async function seedExtras(db: Database): Promise<boolean> {
-  const done = [await seedLondon(db), await seedEateries(db), await seedToronto(db), await seedSpots(db), await seedCityEvents(db)];
+  const done = [await seedLondon(db), await seedEateries(db), await seedToronto(db), await seedSpots(db), await seedLeagues(db), await seedCityEvents(db)];
   await seedSocial(db);
   // Brand rename (Firsts -> Lively) for databases seeded before it.
   await db.query(

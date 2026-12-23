@@ -17,7 +17,7 @@ export default function Page() {
       </p>
 
       <h2>1. Who can use Lively</h2>
-      <p>You must be 18 or older and able to agree to these terms. One account per person, and the details you give us must be true. Keep your password private and tell us if you think someone else has used your account.</p>
+      <p>You must be 18 or older and able to agree to these terms. You can have more than one account, such as your own and one for your business, but not to get around a block, a limit or a suspension. The details you give us must be true. Keep your password private and tell us if you think someone else has used your account.</p>
 
       <h2>2. It&apos;s a pilot</h2>
       <p>Lively is an early pilot in London and Toronto, Ontario. Features may change, break or be removed, and we may pause or end the pilot. It is free to use during the pilot.</p>

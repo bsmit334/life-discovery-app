@@ -9,7 +9,9 @@ import { CITIES, type CityId } from "@/lib/cities";
 import PinGrid from "./PinGrid";
 import StoryRow from "./StoryRow";
 import { RatingBadge } from "./Stars";
+import { readRange } from "@/lib/ownRange";
 import Icon from "./Icon";
+import RangePick from "./RangePick";
 import { isCapped, searchHref, type SearchGroup, type SearchGroupId } from "@/lib/searchKinds";
 import type { CardRec } from "@/lib/recommend";
 import { CATEGORIES, CATEGORY_LABELS, type Category } from "@/lib/types";
@@ -96,11 +98,9 @@ export default function Discover({ recs, q, cat, events = [], found = [], kind =
       )}
       {lists.map((g) => <ResultGroup key={g.id} q={q} group={kind === "events" ? { ...g, label: "From business pages" } : g} all={!!kind} />)}
       {near && places && (
-        <div className="row" style={{ margin: "0 4px 12px" }}>
-          <span className="muted small">Real places within</span>
-          {[2, 5, 10, 25].map((r) => <button key={r} className={`chip ${radius === r ? "on" : ""}`} onClick={() => setRadius(r)}>{r} km</button>)}
-          <span className="muted small">of {near.label}</span>
-          {near.label !== "you" && <span className="muted small">(location off, so we used downtown)</span>}
+        <div style={{ margin: "0 4px 14px" }}>
+          <RangePick label={`How far from ${near.label}`} unit="km" upTo small own="My own" presets={[2, 5, 10, 25].map((r) => ({ v: `0-${r}`, l: `${r} km` }))} value={`0-${radius}`} onChange={(v) => setRadius(readRange(v)?.max || 10)} />
+          {near.label !== "you" && <p className="muted small" style={{ margin: "6px 0 0" }}>Location is off, so we measured from downtown.</p>}
         </div>
       )}
       {cat === "all" && !q && !near && (
