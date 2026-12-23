@@ -1,3 +1,4 @@
+import { notDemoSql } from "@/lib/demo";
 import { api } from "@/lib/session";
 import { db } from "@/lib/db";
 import { toProfile } from "@/lib/repo";
@@ -15,7 +16,7 @@ export const GET = api(async (u, req) => {
     const rows = await (await db()).query(
       `select u.*, exists(select 1 from follows b where b.follower_id = u.id and b.followee_id = $1) as friend
          from follows f join users u on u.id = f.followee_id
-        where f.follower_id = $1 and u.username is not null
+        where f.follower_id = $1 and ${notDemoSql("u.id")} and u.username is not null
         order by friend desc, f.created_at desc limit 40`,
       [u.id],
     );

@@ -1,5 +1,6 @@
 // Comments on posts: replies, mentions, hearts (no counts), pins, and who may comment. Every comment goes
 // through the word check first: abuse is refused, and anything doubtful waits for a curator before others see it.
+import { notDemoSql } from "./demo";
 import { isBlockedEitherWay } from "./blocks";
 import { COMMENT_REPORT_KINDS, COMMENTS_FROM, type CommentReportKind, type CommentsFrom } from "./commentKinds";
 import { db, newId, now } from "./db";
@@ -77,7 +78,7 @@ export async function listComments(postId: string, viewerId: string): Promise<Co
               exists (select 1 from comment_likes l where l.comment_id = c.id and l.user_id = $2) as c_liked,
               exists (select 1 from comment_likes l where l.comment_id = c.id and l.user_id = $3) as c_poster_liked
          from post_comments c join users u on u.id = c.user_id
-        where c.post_id = $1
+        where c.post_id = $1 and ${notDemoSql("c.user_id")}
           and (c.status = 'published' or (c.status = 'held' and (c.user_id = $2 or (c.hold_reason = 'owner_words' and $2 = $3))))
           and not exists (select 1 from user_blocks bk where (bk.blocker_id = $2 and bk.blocked_id = c.user_id) or (bk.blocker_id = c.user_id and bk.blocked_id = $2))
         order by c.pinned_at is null, case when c.pinned_at is null then c.created_at end, c.pinned_at desc limit 500`,
