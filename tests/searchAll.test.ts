@@ -1,3 +1,4 @@
+import { occasionById } from "@/lib/occasions";
 import fs from "node:fs";
 import path from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -86,6 +87,8 @@ describe("Lively's own pages", () => {
     const code = source("app/settings") + source("components");
     for (const p of APP_PAGES) {
       const [route, hash] = p.href.split("#");
+      const occasion = route.match(/^\/occasions\/([\w-]+)$/)?.[1];
+      if (occasion) { expect(occasionById(occasion), p.href).toBeDefined(); continue; }
       expect(fs.existsSync(path.join("app", route.split("?")[0], "page.tsx")), p.href).toBe(true);
       if (hash) expect(code.includes(`id="${hash}"`), p.href).toBe(true);
     }

@@ -855,3 +855,13 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - **Reels goes on:** new posts, then events, places, ideas and official videos, then posts you've watched and your own older ones, then more things to do. This replaces "the feed ends" in 32 for the unfiltered Reels tab. Filters, Friends and skill videos still end, because they show only what was asked for.
 - **Lively's cards never pass for a person's post.** They look pinned and say "From Lively". Nothing sits on top of YouTube's player.
 - **Watching orders your feed but doesn't teach taste yet.** That waits until there are a few hundred posts.
+
+## 95. Planning big days (Dec 23, 2026, Brenden's request)
+
+- **One place for every occasion.** `/occasions` takes a sentence ("birthday dinner for 8, she loves sushi, under $50") or a tap. Details are always optional. `lib/occasions.ts` has the days, the words and the reading of a sentence, with no AI service and no database.
+- **Big days come up by themselves.** From 31 days before (`LEAD_DAYS`) each one shows on Home, soonest first, and anyone can hide one. It's never a notification. Brenden: "That's not a good thing to send notifications about."
+- **Dates are worked out or looked up, never guessed.** The Super Bowl and Lunar New Year have a small table by year. A year that isn't in it doesn't come up.
+- **Offers are only ones somebody posted:** promotions in What's on and deals on a business's own listing. When there are none, the section isn't there.
+- **Opening hours for a holiday** come from a named source in `lib/data/holiday-hours.json`, matched by hand, and the page says to call.
+- **What you type about someone stays with you.** Tastes are in the page address, not saved, and never go into the plan: the birthday person can open the plan too.
+- **A plan is an ordinary plan** with stops and votes (`planOccasion` uses `createPlan` and `addNight`), so invites, reminders and texting a link all work.
