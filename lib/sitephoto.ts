@@ -19,6 +19,7 @@ const FETCH_TIMEOUT_MS = 15_000; // the page, then a few of its pictures
 /**
  * What a check found: "photo" is a website picture that passed lib/pictureCheck.ts and "nothing" is no usable one.
  * "taken" means the web address now shows gambling or is for sale, so nothing should link to it.
+ * "gone" means the web address no longer exists at all (not one that is slow, blocked or down for a while).
  * "empty" is the same from the check's first version, which mistook dark photos for logos, so those are due again.
  * "ok" is a Wikimedia photo, or a website picture from before that check existed. Those were looked at by eye up
  * to REVIEWED; later ones held logos and gambling ads, so they stay hidden until they've been checked again.
@@ -198,7 +199,16 @@ export async function fetchPreviewImage(website: string, name = ""): Promise<str
   return (await lookForPhoto(website, name)).image;
 }
 
-export interface Found { image: string | null; answered: boolean; taken?: boolean }
+/** Does this web address no longer exist? Asked twice, and only a clear "no such name" counts. */
+export async function isGone(host: string, ask: (h: string) => Promise<unknown> = lookup, waitMs = 1500): Promise<boolean> {
+  for (let i = 0; i < 2; i++) {
+    if (i) await new Promise((r) => setTimeout(r, waitMs));
+    try { await ask(host); return false; } catch (e) { if ((e as { code?: string }).code !== "ENOTFOUND") return false; }
+  }
+  return true;
+}
+
+export interface Found { image: string | null; answered: boolean; taken?: boolean; gone?: boolean }
 /** The same, and whether the website answered at all: a slow or broken site says nothing about its photo. */
 async function lookForPhoto(website: string, name: string): Promise<Found> {
   const found = (image: string | null, answered = true, taken = false): Found => ({ image, answered, taken });
@@ -218,7 +228,7 @@ async function lookForPhoto(website: string, name: string): Promise<Found> {
     if (name) for (const image of pagePhotos(html, page).filter((x) => x !== shared).slice(0, 4)) if (await goodPicture(image, ctl.signal, true, 600)) return found(image);
     return found(null);
   } catch {
-    return found(null, false);
+    return (await isGone(u.hostname)) ? { image: null, answered: true, gone: true } : found(null, false);
   } finally {
     clearTimeout(timer);
   }
@@ -235,14 +245,14 @@ async function goodPicture(image: string, signal: AbortSignal, forPlace: boolean
 }
 
 /** Keep what a check found. When the website didn't answer, a photo we already have stays, and we ask again in 3 days. */
-export async function savePhoto(tx: Tx, activityId: string, { image, answered, taken }: Found) {
+export async function savePhoto(tx: Tx, activityId: string, { image, answered, taken, gone }: Found) {
   await tx.query(
     `insert into site_photos (activity_id, image, status, fetched_at) values ($1,$2,$3, case when $4::boolean then now() else now() - interval '${STALE_DAYS - 3} days' end)
      on conflict (activity_id) do update set
        image = case when $4::boolean or site_photos.status <> 'photo' then excluded.image else site_photos.image end,
        status = case when $4::boolean or site_photos.status <> 'photo' then excluded.status else site_photos.status end,
        fetched_at = excluded.fetched_at`,
-    [activityId, image, image ? "photo" : taken ? "taken" : "nothing", answered],
+    [activityId, image, image ? "photo" : taken ? "taken" : gone ? "gone" : "nothing", answered],
   );
 }
 
@@ -431,7 +441,7 @@ export async function adminSitePhotos(adminId: string) {
      where ${DUE} and not (a.id = any($1::text[]))`,
     [Object.keys(WIKI_TITLES)],
   );
-  const [{ none }] = await d.query("select count(*)::int as none from site_photos where status in ('none','empty','nothing','taken')");
+  const [{ none }] = await d.query("select count(*)::int as none from site_photos where status in ('none','empty','nothing','taken','gone')");
   return {
     left, none,
     photos: photos.map((r) => ({ activityId: r.activity_id, title: r.title, image: r.image, hidden: r.hidden, site: siteLabel(r.website ?? "") })),

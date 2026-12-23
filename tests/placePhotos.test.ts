@@ -11,7 +11,7 @@ import { buildShare } from "@/lib/messages";
 import { activitiesByIds, allPublished, saveToBoard } from "@/lib/services";
 import { previewBoard } from "@/lib/boards";
 import { boardForViewer } from "@/lib/sharing";
-import { forgetPhotoCache, isRealPlace, isTakenOver, isTheirSite, pagePhotos, savePhoto, sitePhotoMap, withSitePhoto } from "@/lib/sitephoto";
+import { forgetPhotoCache, isGone, isRealPlace, isTakenOver, isTheirSite, pagePhotos, savePhoto, sitePhotoMap, withSitePhoto } from "@/lib/sitephoto";
 import { freshDB } from "./helpers";
 
 const DELILAHS = "eat_n10837028818";
@@ -47,6 +47,12 @@ describe("finding a photo on a place's own page", () => {
   it("knows a taken-over address from a site that's only being built", () => {
     expect(isTakenOver("<title>Situs slot gacor</title>")).toBe(true);
     expect(isTakenOver("<title>Delilah's, coming soon</title>")).toBe(false);
+  });
+  it("calls an address gone only when it doesn't exist, twice in a row", async () => {
+    const fails = (...codes: (string | null)[]) => async () => { const code = codes.shift(); if (code) throw Object.assign(new Error(), { code }); };
+    expect(await isGone("x.ca", fails("ENOTFOUND", "ENOTFOUND"), 1)).toBe(true);
+    expect(await isGone("x.ca", fails("ENOTFOUND", null), 1)).toBe(false);
+    expect(await isGone("x.ca", fails("EAI_AGAIN", "EAI_AGAIN"), 1)).toBe(false);
   });
   it("tells a photo from a logo, a text card and a tiny picture", async () => {
     // Looks like a photo to the check: many shades everywhere.
@@ -109,6 +115,8 @@ describe("no stock photo stands in for a real place", () => {
     expect(await row()).toMatchObject({ status: "nothing", image: null, soon: false });
     await d.transaction((tx) => savePhoto(tx, DELILAHS, { image: null, answered: true, taken: true }));
     expect(await row()).toMatchObject({ status: "taken", image: null });
+    await d.transaction((tx) => savePhoto(tx, DELILAHS, { image: null, answered: true, gone: true }));
+    expect(await row()).toMatchObject({ status: "gone", image: null });
     await check("https://delilahslondon.com/outside.jpg", true);
   });
   it("doesn't show one advert as the photo of several places", async () => {
