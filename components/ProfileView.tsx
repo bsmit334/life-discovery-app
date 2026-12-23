@@ -301,9 +301,9 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, follows
           ) : (
             <div className="shared-collage">
               {board.map((b) => (
-                <Link key={b.id} href={b.activity ? `/activity/${b.activity.id}` : "#"} className="shared-tile">
+                <Link key={b.id} href={b.activity ? `/activity/${b.activity.id}` : "#"} className={`shared-tile ${b.activity ? "" : "words"}`}>
                   {b.activity ? <Img media={b.activity.media} alt={b.title} /> : <div className="fallback tile-text"><span>{b.title}</span></div>}
-                  <span className="shared-cap"><b className="ellipsis">{b.title}</b><span>{STATE[b.state]}</span></span>
+                  <span className="shared-cap">{b.activity && <b className="ellipsis">{b.title}</b>}<span>{STATE[b.state]}</span></span>
                 </Link>
               ))}
             </div>
