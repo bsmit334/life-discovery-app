@@ -9,6 +9,7 @@
 // if they skip them, a few fewer (always between 1 in 6 and 1 in 3).
 import { matchPhrase, phrasesIn, type Phrase } from "./phrases";
 import type { Activity, BoardItem, Category, Feedback, Preferences } from "./types";
+import { stepBack } from "./visits";
 import { inSeason } from "./season";
 import { specificTags } from "./tags";
 import { FITS, tasteOf, toldTopics } from "./taste";
@@ -181,6 +182,8 @@ export interface FeedInput {
   board: BoardItem[]; // this user's board only
   /** How many times each activity was shown to this user recently (for fatigue). */
   impressions?: Record<string, number>;
+  /** When each activity was last shown on an earlier visit (milliseconds). */
+  shown?: Record<string, number>;
   slotStats?: SlotStats;
   friends?: FriendPicks;
   seed?: string;
@@ -198,7 +201,7 @@ const PLAIN_EVERY = 6;
 /** Each card on the same topic among the last few costs this much, so one hobby leads without filling the screen. */
 const SAME_TOPIC = 0.45;
 
-export function buildFeed({ activities, prefs, feedback, board, impressions = {}, slotStats, friends, seed = "", nowMs = Date.now() }: FeedInput): Recommendation[] {
+export function buildFeed({ activities, prefs, feedback, board, impressions = {}, shown = {}, slotStats, friends, seed = "", nowMs = Date.now() }: FeedInput): Recommendation[] {
   const rejected = new Set(feedback.filter((f) => f.action === "not_for_me").map((f) => f.activityId));
   const reacted = new Set(feedback.map((f) => f.activityId));
   const onBoard = new Set(board.map((b) => b.activityId).filter(Boolean) as string[]);
@@ -247,12 +250,14 @@ export function buildFeed({ activities, prefs, feedback, board, impressions = {}
       const seen = reacted.has(a.id) ? -1.5 : 0;
       // Shown several times and passed over: ease it back so the feed stays fresh.
       const fatigue = reacted.has(a.id) ? 0 : Math.min(1.5, Math.max(0, (impressions[a.id] ?? 0) - 2) * 0.3);
+      // Seen on an earlier visit: something new gets its turn first.
+      const back = stepBack(shown[a.id], nowMs);
       // A certificate or a week away needs more than one shared topic to come up early.
       const big = isBigStep(a) && !prefs.interests.includes(a.category) ? 0.8 : 0;
       // A nudge, not a takeover: it can't lift something they clearly don't like.
       const friend = s.affinity > -0.5 ? friends?.get(a.id) : undefined;
       if (friend) s.reasons.unshift(friend === "going" ? "A friend is going" : "On a board a friend shares with you");
-      return { a, ...s, score: s.score + seen - fatigue - big + (friend === "going" ? 0.8 : friend ? 0.5 : 0) + jitter(seed + a.id) * 0.3 };
+      return { a, ...s, score: s.score + seen - Math.max(fatigue, back) - big + (friend === "going" ? 0.8 : friend ? 0.5 : 0) + jitter(seed + a.id) * 0.3 };
     })
     .sort((x, y) => y.score - x.score);
 

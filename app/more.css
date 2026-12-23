@@ -29,6 +29,7 @@
 .more-item { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; font-size: 14px; overflow-wrap: anywhere; }
 .more-items .btn { flex: none; min-height: 40px; }
 .more-mine { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: var(--radius); background: var(--soft); font-size: 14px; }
+.hf-see { width: calc(100% - 32px); margin: 8px 16px 6px; }
 .more-mine .muted { display: block; }
 .more-form { display: grid; gap: 14px; }
 .more-form > *, .more-form .field { margin: 0; min-width: 0; }

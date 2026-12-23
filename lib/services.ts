@@ -14,7 +14,7 @@ import { present } from "./listed";
 import { localizeActivity } from "./localize";
 import { NOT_LISTED } from "./notListed";
 import { oncePerPlace } from "./samePlace";
-import { feedHistory, track, trackFromClient, viewedBefore, type EventType } from "./analytics";
+import { feedHistory, shownBefore, track, trackFromClient, viewedBefore, type EventType } from "./analytics";
 import {
   insertActivity, insertBoard, insertBusiness, insertUser, savePrefsRow, toActivity, toBoard, toBusiness, toFeedback,
   toPrefs, toReflection, toReport, toUser, updateBoardRow,
@@ -209,9 +209,10 @@ export async function mapPlaces(city: CityId = DEFAULT_CITY): Promise<Activity[]
   return (await allPublished(city)).filter((a) => a.lat != null && a.lng != null);
 }
 
-export async function getFeed(userId: string, city: CityId = DEFAULT_CITY) {
+/** `refreshedAt`: when they last pulled down for a fresh feed (lib/freshness.ts). */
+export async function getFeed(userId: string, city: CityId = DEFAULT_CITY, refreshedAt = 0) {
   const d = await db();
-  const [activities, prefs, feedback, board, history, friends] = await Promise.all([
+  const [activities, prefs, feedback, board, history, friends, shown] = await Promise.all([
     allPublished(city),
     prefsFor(d, userId),
     d.query("select * from feedback where user_id = $1", [userId]).then((r) => r.map(toFeedback)),
@@ -219,12 +220,13 @@ export async function getFeed(userId: string, city: CityId = DEFAULT_CITY) {
     feedHistory(userId),
     // Loaded here because sharing.ts uses this file (tests/importCircles).
     import("./sharing").then((m) => m.friendPicks(userId)).then((f) => f.activities).catch((): FriendPicks => new Map()),
+    shownBefore(userId, refreshedAt),
   ]);
   const day = new Date().toISOString().slice(0, 10);
   // Score freshness against the start of the day, so the order holds steady between loads
   // (and pages) instead of reshuffling near-ties every millisecond.
   const nowMs = Date.parse(day);
-  return buildFeed({ activities: feedPool(activities, userId + day, prefs.learned, friends), prefs, feedback, board, friends, ...history, seed: userId + day, nowMs });
+  return buildFeed({ activities: feedPool(activities, userId + day, prefs.learned, friends), prefs, feedback, board, friends, shown, ...history, seed: userId + day, nowMs });
 }
 
 /** Teach the recommender from something someone did with a listing. `undo` takes one back. */

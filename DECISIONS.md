@@ -845,3 +845,23 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - **One link takes one yes.** After that, anyone else who opens it sees only that it's been answered. The link's preview picture never shows the ideas, the day or the answer.
 - **A no is easy.** It needs no name, never buzzes the sender's phone, and can't be answered with new days. "Another day" can.
 - **No typed addresses.** The link can reach anyone, so your own ideas and notes can't hold street addresses, phone numbers or links.
+
+## 94. Home and Reels look new when you come back (Dec 23, 2026, Brenden's choice)
+
+- **Why.** Home's top 24 ideas were the same all day, and Reels ran out after three posts. The study behind this: "How feed algorithms work, and how to improve Lively's".
+- **Refresh on arrival or on request, never while someone is looking.** A visit ends after half an hour away (`lib/visits.ts`). Ideas shown on an earlier visit lose up to 1.5 points, half of that after four days, so good ones come round again. Within a visit the order holds still.
+- **Pull down for a fresh feed** (`components/PullRefresh.tsx`), or tap the tab you're already on. Coming back to an open app after three hours does it too, unless something is open or being typed. The time comes from the server (`/api/refresh`), because shown ideas are stamped with its clock.
+- **Rows on Home count as seen too** (`IdeaShelf`), but only the cards that were really on screen.
+- **Reels goes on:** new posts, then events, places, ideas and official videos, then posts you've watched and your own older ones, then more things to do. This replaces "the feed ends" in 32 for the unfiltered Reels tab. Filters, Friends and skill videos still end, because they show only what was asked for.
+- **Lively's cards never pass for a person's post.** They look pinned and say "From Lively". Nothing sits on top of YouTube's player.
+- **Watching orders your feed but doesn't teach taste yet.** That waits until there are a few hundred posts.
+
+## 95. "See more" on reels and posts (Dec 23, 2026, Brenden's request)
+
+- **Notes, a recipe, and products or links, in a sheet you pull up** from the button on the side of a reel. It's also on the post's page and on Home. Everyone can add one, when posting or later; businesses can fill it from the products on their page.
+- **One table** (`post_more`, supabase/049) with the content as one piece. `lib/moreKinds.ts` has the rules, `lib/postMore.ts` saves and reads. Until the update runs, nothing about it shows.
+- **Links open exactly as pasted.** They don't go through `/go`, so Lively's referral IDs are never added to someone else's link. The site's address always shows beside it, and only https links are allowed.
+- **"I earn from these links" is shown to everyone.** It's separate from Paid partnership, because someone can earn from links without being paid for the post.
+- **Businesses see totals, never people:** how often it was opened and each link tapped, once per person a day.
+- **A recipe can be saved** to someone's own recipes, privately, with credit and a link back.
+- **Not here:** selling inside Lively, and checking other shops' prices or stock.

@@ -10,18 +10,23 @@ import { forTab, type ReelFilters, type ReelsTab } from "./reelFilters";
 import { activitiesByIds } from "./services";
 import { followingFeed, type FeedWhere } from "./sharing";
 import { teasersFor } from "./postMore";
-import { rankPosts } from "./rankPosts";
+import { rankPosts, watchedPosts } from "./rankPosts";
 import { followingIds, getPost, reelsFeed } from "./social";
 import { videosForSkill, skillsOfPosts, type SkillTag } from "./skillVideos";
 import { skillById } from "./skills";
+import type { VideoCard } from "./officialVideos";
 import type { Activity, Category, Media, PostView, Profile } from "./types";
 
 /** The thing a card is about, in the words someone needs to decide. */
 export interface ReelIdea { id: string; title: string; href: string; cost: string; time: string; where: string; /** Can be put on a board and planned here. Events have their own page for that. */ plan: boolean }
 
 export type ReelItem =
-  | { kind: "post"; key: string; post: PostView; idea?: ReelIdea; /** Skills it shows, each with its own page. */ skills: SkillTag[]; saved: boolean }
-  | { kind: "going" | "board"; key: string; user: Profile; /** Other friends with the same pick. */ also: string[]; line: string; when?: string; media?: Media; image?: string; idea: ReelIdea; saved: boolean; react?: { id: string; mine?: string } };
+  | { kind: "post"; key: string; post: PostView; idea?: ReelIdea; /** Skills it shows, each with its own page. */ skills: SkillTag[]; saved: boolean; watched?: boolean }
+  | { kind: "going" | "board"; key: string; user: Profile; /** Other friends with the same pick. */ also: string[]; line: string; when?: string; media?: Media; image?: string; idea: ReelIdea; saved: boolean; react?: { id: string; mine?: string } }
+  /** Something to do, from Lively itself, after members' posts run out (lib/reelsMore.ts). */
+  | { kind: "lively"; key: string; label: string; image: string; when?: string; credit?: string; idea: ReelIdea; saved: boolean }
+  /** An official video about something coming up. `covers` is the event it's for, so that doesn't come round as a card too. */
+  | { kind: "official"; key: string; covers: string; video: VideoCard; idea?: undefined; saved: boolean };
 
 // ---------- filters ----------
 
@@ -113,7 +118,7 @@ async function friendCards(viewerId: string, f: ReelFilters, city: CityId): Prom
     // Two friends, one place: one card with both names. Finding that out is the point.
     const key = i.kind === "going" ? `going ${i.href} ${i.night}` : `board ${i.href}`;
     const before = out.get(key);
-    if (before && before.kind !== "post") {
+    if (before && (before.kind === "going" || before.kind === "board")) {
       if (before.user.id !== i.user.id && !before.also.includes(i.user.username)) before.also.push(i.user.username);
       continue;
     }
@@ -129,9 +134,12 @@ async function friendCards(viewerId: string, f: ReelFilters, city: CityId): Prom
   return { items: [...out.values()], friends };
 }
 
-export interface ReelsPage { items: ReelItem[]; friends: number; city: string; boardCount: number; /** Only this skill's videos. */ skill?: SkillTag }
+export interface ReelsPage { items: ReelItem[]; friends: number; city: string; boardCount: number; /** Only this skill's videos. */ skill?: SkillTag; /** There's more to ask for as they reach the end. */ more?: boolean }
 
-export async function reelsPage(viewerId: string, opts: { tab: ReelsTab; filters: ReelFilters; city: CityId; startId?: string; skill?: string }): Promise<ReelsPage> {
+/** This many new posts and Reels opens without waiting for anything else. */
+const ENOUGH = 12;
+
+export async function reelsPage(viewerId: string, opts: { tab: ReelsTab; filters: ReelFilters; city: CityId; startId?: string; skill?: string; /** When they last pulled down to refresh. */ since?: number }): Promise<ReelsPage> {
   const f = forTab(opts.filters, opts.tab);
   const [{ n: boardCount }] = await (await db()).query("select count(*)::int as n from board_items where user_id = $1 and activity_id is not null", [viewerId]);
   const base = { city: CITIES[opts.city].name, boardCount: boardCount as number };
@@ -147,8 +155,16 @@ export async function reelsPage(viewerId: string, opts: { tab: ReelsTab; filters
   const found = await reelsFeed(viewerId, { startId: opts.startId, where: whereFor(f, opts.city, "post") });
   // The one they tapped stays first; the rest follow their taste.
   const lead = opts.startId && found[0]?.id === opts.startId ? 1 : 0;
-  const posts = [...found.slice(0, lead), ...await rankPosts(viewerId, found.slice(lead), await followingIds(viewerId))];
+  const [following, watched] = await Promise.all([followingIds(viewerId), watchedPosts(viewerId, found)]);
+  const posts = [...found.slice(0, lead), ...await rankPosts(viewerId, found.slice(lead), following)];
   // Paid posts would ignore what someone just asked for, so they only run in the unfiltered feed.
   const all = filtered ? posts : await withFeaturedPosts(posts, viewerId, opts.city, (id) => getPost(id, viewerId));
-  return { ...base, friends: 0, items: await postCards(viewerId, all) };
+  const cards = await postCards(viewerId, all);
+  if (filtered) return { ...base, friends: 0, items: cards };
+  // New to them first, then things to do, then posts they've watched and their own older ones. It goes on from there.
+  const old = (c: ReelItem, i: number) => i >= lead && c.kind === "post" && !c.post.featured && (watched.has(c.key) || (c.post.author.id === viewerId && Date.now() - Date.parse(c.post.createdAt) > 864e5));
+  const fresh = cards.filter((c, i) => !old(c, i)), rest = cards.filter(old);
+  // With plenty of new posts there's no hurry: the browser asks for the first of these near the end.
+  const next = fresh.length >= ENOUGH ? [] : (await (await import("./reelsMore")).reelsMore(viewerId, opts.city, { since: opts.since }).catch((e) => { console.error("reels: things to do", e); return { items: [] as ReelItem[] }; })).items;
+  return { ...base, friends: 0, more: true, items: [...fresh, ...next, ...rest] };
 }

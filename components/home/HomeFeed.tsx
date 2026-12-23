@@ -7,10 +7,13 @@ import { call } from "@/lib/client";
 import type { HomeMedia, HomeMore } from "@/lib/homeMix";
 import type { PostView } from "@/lib/types";
 import PinGrid from "../PinGrid";
+import PullRefresh from "../PullRefresh";
 import EventCards from "./EventCards";
 import { OfficialCard, PostedCard } from "./MediaCard";
 
 const PostMenu = dynamic(() => import("../PostMenu"), { ssr: false });
+const MoreSheet = dynamic(() => import("../more/MoreSheet"), { ssr: false });
+const EditMore = dynamic(() => import("../more/EditMore"), { ssr: false });
 const SendTo = dynamic(() => import("../messages/SendTo"), { ssr: false });
 
 /** What loaded as you scrolled, kept while the app is open: coming back from a page puts you where you were. */
@@ -36,6 +39,10 @@ export default function HomeFeed({ media, blocks, onPage, city, today, swipe, le
   const [gone, setGone] = useState<Set<string>>(new Set());
   const [menu, setMenu] = useState<PostView | null>(null);
   const [sending, setSending] = useState<PostView | null>(null);
+  const [opened, setOpened] = useState<PostView | null>(null); // "See more"
+  const [editing, setEditing] = useState<PostView | null>(null);
+  const [teasers, setTeasers] = useState<Record<string, string | undefined>>({}); // changed just now
+  const teaser = (p: PostView) => (p.id in teasers ? teasers[p.id] : p.more);
   const [toast, setToast] = useState("");
   const flash = useCallback((m: string) => {
     setToast(m);
@@ -95,7 +102,7 @@ export default function HomeFeed({ media, blocks, onPage, city, today, swipe, le
   const at = order.findIndex((m) => m.key === active);
   const card = (m: HomeMedia, i: number) => m.kind === "official"
     ? <OfficialCard key={m.key} v={m.video} active={active === m.key} auto={auto} first={i === 0} />
-    : <PostedCard key={m.key} item={m.item} active={active === m.key} near={i === 0 || Math.abs(i - Math.max(0, at)) <= 1} auto={auto} first={i === 0} muted={muted} onMute={() => setMuted((x) => !x)} onMenu={setMenu} onSend={setSending} flash={flash} mine={m.item.post.author.id === meId} />;
+    : <PostedCard key={m.key} item={m.item} active={active === m.key} near={i === 0 || Math.abs(i - Math.max(0, at)) <= 1} auto={auto} first={i === 0} muted={muted} onMute={() => setMuted((x) => !x)} onMenu={setMenu} more={teaser(m.item.post)} onMore={() => setOpened(m.item.post)} onSend={setSending} flash={flash} mine={m.item.post.author.id === meId} />;
 
   const rows: React.ReactNode[] = [];
   for (let i = 1; i < Math.max(shown.length, blocks.length + 1); i++) {
@@ -105,6 +112,7 @@ export default function HomeFeed({ media, blocks, onPage, city, today, swipe, le
   }
   return (
     <div className="hf" ref={root}>
+      <PullRefresh onStart={() => { kept = null; }} />
       <div className="hf-block hf-top">{top}</div>
       {shown[0] ? card(shown[0], 0) : lead}
       {rows}
@@ -124,7 +132,9 @@ export default function HomeFeed({ media, blocks, onPage, city, today, swipe, le
         </div>
       )}
       {sending && <SendTo share={{ kind: "post", id: sending.id }} link={`/p/${sending.id}`} onClose={() => setSending(null)} onDone={(m) => { setSending(null); flash(m); }} />}
-      {menu && <PostMenu post={menu} mine={menu.author.id === meId} onClose={() => setMenu(null)} onDone={(m, removed) => { flash(m); if (removed) setGone((g) => new Set(g).add(menu.id)); }} />}
+      {opened && <MoreSheet post={opened} mine={opened.author.id === meId} onClose={() => setOpened(null)} onEdit={() => { setEditing(opened); setOpened(null); }} />}
+      {editing && <EditMore postId={editing.id} onClose={() => setEditing(null)} onSaved={(m, t) => { setTeasers((x) => ({ ...x, [editing.id]: t })); setEditing(null); flash(m); }} />}
+      {menu && <PostMenu post={{ ...menu, more: teaser(menu) }} onMore={() => { setEditing(menu); setMenu(null); }} mine={menu.author.id === meId} onClose={() => setMenu(null)} onDone={(m, removed) => { flash(m); if (removed) setGone((g) => new Set(g).add(menu.id)); }} />}
       {toast && <div className="toast" role="status">{toast}</div>}
     </div>
   );

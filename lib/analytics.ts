@@ -4,6 +4,7 @@
 // Events are deleted with the account, included in "Download my data", and purged after 180 days.
 import { db, newId, now, type Tx } from "./db";
 import { AppError } from "./errors";
+import { visitStart } from "./visits";
 import type { SlotStats } from "./recommend";
 import { CATEGORIES, CATEGORY_LABELS } from "./types";
 import { surveyResults } from "./survey";
@@ -93,6 +94,28 @@ export async function trackFromClient(userId: string, raw: unknown) {
   });
   await track(userId, keep);
   return { recorded: keep.length };
+}
+
+/** How far back being shown something still counts against it. */
+const SHOWN_DAYS = 14;
+/**
+ * What this person was shown before this visit, and when they last saw it. `refreshedAt` is when they pulled down to
+ * refresh: everything shown up to then counts too.
+ */
+export async function shownBefore(userId: string, refreshedAt = 0, now = Date.now()): Promise<Record<string, number>> {
+  const out: Record<string, number> = {};
+  try {
+    const rows = await (await db()).query(
+      `select activity_id, created_at from events where user_id = $1 and type = 'impression' and activity_id is not null and created_at > now() - interval '${SHOWN_DAYS} days' order by created_at desc limit 4000`,
+      [userId],
+    );
+    const times = rows.map((r) => new Date(r.created_at).getTime());
+    const since = Math.max(refreshedAt, visitStart(times, now));
+    rows.forEach((r, i) => { if (times[i] < since) out[r.activity_id] ??= times[i]; });
+  } catch {
+    /* no events table yet: nothing has been shown */
+  }
+  return out;
 }
 
 /** Per-person inputs for the recommender: recent impressions and how they respond to each slot. */
