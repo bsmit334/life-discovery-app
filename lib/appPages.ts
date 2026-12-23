@@ -42,7 +42,10 @@ export const APP_PAGES: AppPage[] = [
   { title: "Guide", about: "Tell us your mood and get a plan", href: "/guide", icon: "spark", also: ["ideas for me", "im bored", "bored", "help me choose", "suggestions", "date ideas"] },
   { title: "Map", about: "Everything near you on a map", href: "/map", icon: "map", also: ["near me", "nearby", "directions", "around me"] },
   { title: "Reels", about: "Videos from people near you", href: "/reels", icon: "reels", also: ["videos", "clips", "shorts"] },
-  { title: "Explore", about: "Ideas picked for you", href: "/discover", icon: "search", also: ["discover", "for you", "browse", "search"] },
+  { title: "Explore", about: "Search and browse everything", href: "/discover", icon: "search", also: ["discover", "browse", "search"] },
+  { title: "Ideas picked for you", about: "Things to try, matched to what you like", href: "/discover?all=1", icon: "spark", also: ["for you", "ideas", "recommendations"] },
+  { title: "Near me", about: "Places closest to you first", href: "/discover?find=1&near=me", icon: "pin", also: ["nearby", "close by", "around me"] },
+  { title: "Free places", about: "Parks, libraries, courts and more that cost nothing", href: "/discover?find=1&only=free", icon: "ticket", also: ["free", "free things to do", "no money"] },
   { title: "Schools and communities", about: "Pages for your campus or group", href: "/c", icon: "people", also: ["school", "campus", "western", "fanshawe", "university", "college", "community"] },
   // Friends and plans
   { title: "Plan a night out", about: "Pick stops, invite friends and vote", href: "/plan/new", icon: "calendar", member: true, also: ["plan", "make a plan", "new plan", "invite friends to a bar", "group plan", "night out", "hang out", "invite to event"] },
