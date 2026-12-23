@@ -74,7 +74,9 @@ describe("everyday phrases", () => {
     expect(await keys("concerts tonight")).not.toContain("event:zz_2");
     expect((await keys("things to do tonight")).slice(0, 2).sort()).toEqual(["event:zz_1", "event:zz_2"]);
     expect(await keys("zebra finals tonight")).toContain("event:zz_3");
-    expect(await keys("things to do tomorrow")).toContain("app:/events");
+    const quiet = await keys("things to do tomorrow");
+    expect(quiet[0]).toBe("app:/events");
+    expect(quiet.length).toBeGreaterThan(2); // a quiet day still leads somewhere
   });
 });
 
