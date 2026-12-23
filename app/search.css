@@ -70,6 +70,7 @@
 .find-head h1 { font-size: 22px; margin: 0; overflow-wrap: anywhere; }
 .find-head .btn { flex: none; }
 .find .pills { margin-top: 8px; padding-bottom: 6px; }
+.find .range { margin-top: 10px; }
 .find-kinds .pill { padding: 8px 13px; font-size: 13px; }
 .find-count { margin: 12px 0 4px; }
 .find-row { grid-template-columns: 64px minmax(0, 1fr); padding: 8px 4px; }

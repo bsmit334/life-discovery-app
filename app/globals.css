@@ -613,7 +613,7 @@ th, td { text-align: left; padding: 10px 6px; border-bottom: 1px solid var(--lin
 .trip-card { display: flex; flex-direction: column; border-radius: var(--radius); overflow: hidden; background: #fff; border: 1px solid var(--line); }
 .trip-photo { position: relative; display: block; aspect-ratio: 4 / 3; background: var(--soft) center / cover no-repeat; }
 .trip-badge, .trip-len { position: absolute; top: 10px; background: rgba(0,0,0,.6); color: #fff; font-size: 12px; font-weight: 600; padding: 5px 10px; border-radius: 999px; }
-.trip-badge { left: 10px; } .trip-len { right: 10px; }
+.trip-badge { left: 10px; max-width: calc(100% - 110px); border-radius: 14px; line-height: 1.25; } .trip-len { right: 10px; }
 .trip-body { padding: 12px 14px 14px; display: grid; gap: 6px; }
 .trip-body :is(h2, h3) { margin: 0; font-size: 17px; }
 .trip-body p { margin: 0; color: var(--ink-2); }
