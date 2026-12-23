@@ -20,7 +20,7 @@ describe("places people type", () => {
     expect(unitLabel("Apt 12")).toBe("Apt 12");
     expect(unitLabel("2nd floor")).toBe("2nd floor");
     expect(addressLine({ address: "123 King St", unit: "" })).toBe("123 King St");
-    expect(placeLine(PLACE)).toBe("Jo's apartment, Unit 4B, 123 King St");
+    expect(placeLine(PLACE)).toBe("Jo's apartment, 123 King St, Unit 4B");
   });
   it("keeps anything with a name or an address, and nothing else", () => {
     expect(cleanPlace({ name: " ", address: "", unit: "4" })).toBeNull();
@@ -92,7 +92,7 @@ describe("things members post", () => {
     const a = await join("Alice"), b = await join("Bob");
     const startsOn = addDays(todayInLondon(), 5);
     const e = await createEvent(a.id, { title: "Zine night", startsOn, venue: "The studio", address: "12 Dundas St", unit: "3", timeText: "7 pm" });
-    expect(e.address).toBe("Unit 3, 12 Dundas St");
+    expect(e.address).toBe("12 Dundas St, Unit 3");
     await setRsvp(b.id, e.id, "going");
     const same = { title: "Zine night", startsOn, venue: "The studio", address: e.address, timeText: "7 pm" };
     await expect(updateOwnEvent(b.id, e.id, same)).rejects.toThrow(/not found/i);
@@ -107,12 +107,12 @@ describe("things members post", () => {
   it("adds a kind of our own and edits a place without tripping over its own name", async () => {
     const a = await join("Alice"), b = await join("Bob");
     const x = await addCommunityItem(a.id, { kind: "place", title: "Solder Shed", summary: "A makerspace with benches you can book.", address: "9 Elm St", unit: "Suite 2", ownKind: "Makerspace" }, "london");
-    expect(x.address).toBe("Suite 2, 9 Elm St");
+    expect(x.address).toBe("9 Elm St, Suite 2");
     expect(x.tags).toContain("makerspace");
     await expect(additionToEdit(b.id, x.id)).rejects.toThrow(/not found/i);
     const form = await additionToEdit(a.id, x.id);
     const y = await updateOwnAddition(a.id, x.id, { ...form, summary: "A makerspace with laser cutters and benches." });
-    expect(y).toMatchObject({ id: x.id, title: "Solder Shed", address: "Suite 2, 9 Elm St" });
+    expect(y).toMatchObject({ id: x.id, title: "Solder Shed", address: "9 Elm St, Suite 2" });
     expect(y.summary).toMatch(/laser/);
     await expect(updateOwnAddition(b.id, x.id, form)).rejects.toThrow(/not found/i);
   });
@@ -125,14 +125,14 @@ describe("watch parties anywhere", () => {
     const a = await join("Alice");
     await expect(createWatchParty(a.id, { ...base(), place: "other" }, "london")).rejects.toThrow(/Where/);
     const p = await createWatchParty(a.id, { ...base(), place: "other", somewhere: { name: "Rec room", address: "55 Oak Ave", unit: "2" }, bring: "chips" }, "london");
-    expect(p.note).toBe("At Rec room, Unit 2, 55 Oak Ave. Bring: chips.");
+    expect(p.note).toBe("At Rec room, 55 Oak Ave, Unit 2. Bring: chips.");
     expect(saysWhere(p.note)).toBe(true);
     expect(saysWhere("Kickoff 4:30 pm on Netflix. Bring: chips.")).toBe(false);
   });
   it("keeps a home's unit with the private address and out of the plan", async () => {
     const a = await join("Alice");
     const p = await createWatchParty(a.id, { ...base(), place: "home", address: "123 King St", unit: "4B" }, "london");
-    expect((await planHome(p.id, a.id))?.address).toBe("Unit 4B, 123 King St");
+    expect((await planHome(p.id, a.id))?.address).toBe("123 King St, Unit 4B");
     expect(JSON.stringify(p)).not.toContain("King St");
   });
   it("puts a bar of your own in the vote", async () => {

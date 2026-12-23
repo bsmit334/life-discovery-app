@@ -29,8 +29,8 @@ export function unitLabel(unit: string): string {
   return !u ? "" : /^#?\d*[a-z]?-?\d*[a-z]?$/i.test(u) ? `Unit ${u.replace(/^#/, "")}` : u;
 }
 
-/** Unit and street on one line: "Unit 4B, 123 King St". */
-export const addressLine = (p: Pick<OwnPlace, "address" | "unit">): string => [unitLabel(p.unit), tidy(p.address, 160)].filter(Boolean).join(", ");
+/** Street and unit on one line, the way night plans write it: "123 King St, Unit 4B". */
+export const addressLine = (p: Pick<OwnPlace, "address" | "unit">): string => [tidy(p.address, 160), unitLabel(p.unit)].filter(Boolean).join(", ");
 
 /** The whole place on one line, for a list or a calendar. */
 export const placeLine = (p: OwnPlace): string => [p.name, addressLine(p)].filter(Boolean).join(", ");
