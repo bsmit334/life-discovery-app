@@ -9,9 +9,9 @@ export default function Img({ media, large, className, alt = "" }: { media: Medi
   const [siteFailed, setSiteFailed] = useState(false);
   // Cards ask for a small copy first, and fall back to the full photo if a site won't make one.
   const [full, setFull] = useState(false);
-  const usual = large ? media.large || media.url : media.url && smallPhoto(media.url, 480);
+  const usual = large ? smallPhoto(media.large || media.url || "", 1000) || undefined : media.url && smallPhoto(media.url, 480);
   if (media.site && !siteFailed) {
-    const small = large || full ? media.site.image : smallPhoto(media.site.image);
+    const small = full ? media.site.image : smallPhoto(media.site.image, large ? 960 : 500);
     return <img src={small} alt={alt} className={`${className ?? ""} site-photo`} loading={large ? "eager" : "lazy"} referrerPolicy="no-referrer" decoding="async" onError={() => (small !== media.site!.image ? setFull(true) : setSiteFailed(true))} />;
   }
   const src = usual;

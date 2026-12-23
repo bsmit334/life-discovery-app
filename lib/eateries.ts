@@ -3,9 +3,10 @@
 // Collected Dec 20, 2026 from OpenStreetMap (© OpenStreetMap contributors, ODbL) via Nominatim,
 // then cleaned: duplicates and closed places removed, cuisines grouped, rough area assigned
 // from the nearest neighbourhood centre. Websites and hours are shown only where OSM has them.
-// Photos are illustrative Unsplash photos of the cuisine, not of the restaurant.
+// Photos are illustrative Unsplash photos of the food (lib/eateryPhotos.ts), not of the restaurant.
 import raw from "./data/eateries.json";
-import { unsplash } from "./photos";
+import { eateryPhoto } from "./eateryPhotos";
+import { LOST_WEBSITES } from "./photoFilter";
 import type { Activity } from "./types";
 
 export interface Eatery {
@@ -28,42 +29,11 @@ export interface Eatery {
   src?: string; // "overture:<id>" for Toronto listings from Overture Maps open data
 }
 
-export const EATERIES = raw as Eatery[];
-export const EATERY_KINDS = ["Restaurant", "Café", "Bar & pub", "Quick bite", "Sweets & bakery"] as const;
+/** A few places lost their web address to a gambling page or a reseller: no link for those. */
+export const withoutLostSites = (list: Eatery[]): Eatery[] => list.map((e) => (LOST_WEBSITES.has(e.id) ? { ...e, website: "" } : e));
 
-const CUISINE_PHOTO: Record<string, string> = {
-  Coffee: "1495474472287-4d71bcdd2085",
-  Pizza: "1513104890138-7c749659a591",
-  Burgers: "1568901346375-23c9450c58cd",
-  "Sandwiches & subs": "1528735602780-2552fd46c7af",
-  "Chicken & wings": "1626082927389-6cd097cdc6ec",
-  Chinese: "1563245372-f21724e3856d",
-  "Japanese & sushi": "1579871494447-9811cf80d66c",
-  Korean: "1590301157890-4810ed352733",
-  Vietnamese: "1582878826629-29b7ad1cdc43",
-  Thai: "1559314809-0d155014e29e",
-  Asian: "1569718212165-3a8278d5f624",
-  Indian: "1585937421612-70a008356fbe",
-  "Middle Eastern": "1529006557810-274b9b2fc783",
-  "Mediterranean & Greek": "1540189549336-e6e99c3679fe",
-  "Mexican & Latin": "1565299585323-38d6b0865b47",
-  "Caribbean & African": "1517248135467-4c7edcad34c4",
-  Italian: "1621996346565-e3dbc646d9a9",
-  "Breakfast & brunch": "1533089860892-a7c6f0a88666",
-  "Bubble tea": "1558857563-b371033873b8",
-  "Ice cream": "1501443762994-82bd5dace89a",
-  "Desserts & donuts": "1551024601-bec78aea704b",
-  Bakery: "1509440159596-0249088772ff",
-  "Fresh & healthy": "1540189549336-e6e99c3679fe",
-  Seafood: "1514933651103-005eec06c04b",
-  "Steak & BBQ": "1568901346375-23c9450c58cd",
-  "Pub food": "1514933651103-005eec06c04b",
-  Drinks: "1470337458703-46ad1756a187",
-  "Canadian & American": "1517248135467-4c7edcad34c4",
-  Restaurant: "1517248135467-4c7edcad34c4",
-  "Quick bite": "1528735602780-2552fd46c7af",
-};
-export const cuisinePhoto = (c: string) => CUISINE_PHOTO[c] ?? CUISINE_PHOTO.Restaurant;
+export const EATERIES = withoutLostSites(raw as Eatery[]);
+export const EATERY_KINDS = ["Restaurant", "Café", "Bar & pub", "Quick bite", "Sweets & bakery"] as const;
 
 const article = (w: string) => (/^[aeiou]/i.test(w) ? "an" : "a");
 function summary(e: Eatery) {
@@ -85,7 +55,6 @@ export const sourceUrl = (e: { osm?: string; src?: string }) => (e.osm ? `https:
 export function eateryActivities(list: Eatery[] = EATERIES): Activity[] {
   const createdAt = new Date().toISOString();
   return list.map((e) => {
-    const photo = cuisinePhoto(e.cuisine);
     const cheap = e.kind === "Quick bite" || e.kind === "Café" || e.kind === "Sweets & bakery";
     return {
       id: e.id,
@@ -106,7 +75,7 @@ export function eateryActivities(list: Eatery[] = EATERIES): Activity[] {
         "Post a photo or a short video of what you got",
       ],
       bookingUrl: e.website || undefined,
-      media: { kind: "image", emoji: "🍽️", gradient: "linear-gradient(160deg,#ff9a62,#ff5e62)", url: unsplash(photo, 600, 1.15), large: unsplash(photo, 1100) },
+      media: { kind: "image", emoji: "🍽️", gradient: "linear-gradient(160deg,#ff9a62,#ff5e62)", ...eateryPhoto(e) },
       sourceUrl: sourceUrl(e),
       permission: "listing",
       status: "published",

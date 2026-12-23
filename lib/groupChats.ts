@@ -9,6 +9,7 @@
 // - A plan's chat follows the plan: everyone in, maybe or invited is in it, and "can't make it" leaves it.
 // - The worst abuse (lib/moderation.ts "block") is refused. Nothing is kept or shown to curators when that happens:
 //   they still only ever see a message someone reported.
+import { sitePhotoMap } from "./sitephoto";
 import { db, newId, now, type Row, type Tx } from "./db";
 import { AppError, missingTable } from "./errors";
 import {
@@ -235,6 +236,7 @@ export async function sendToGroup(me: string, chatId: string, input: { text?: un
   const c = checkText(body);
   if (c.action === "block") throw new AppError(400, BLOCK_MESSAGE[c.reason]);
   const id = newId("msg");
+  if (input.share) await sitePhotoMap(); // read before the transaction, for the card's photo
   const sent = await guard(async () => (await db()).transaction(async (tx) => {
     await membership(tx, me, chatId);
     const share = await buildShare(tx, me, input.share);

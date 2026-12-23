@@ -182,6 +182,7 @@ export default async function Page({ params, searchParams }: Props) {
           <div className="closeup-media">
             <Img media={a.media} large alt={a.title} />
             {a.media.site && <PhotoCredit {...a.media.site} page={`/activity/${a.id}`} />}
+            {a.media.mapTile && !a.media.site && <span className="photo-credit">Map of the area. No photo of this place yet.</span>}
           </div>
           <div className="closeup-body">
             <span className="muted small">
