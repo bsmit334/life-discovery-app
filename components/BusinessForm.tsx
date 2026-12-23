@@ -45,10 +45,10 @@ export default function BusinessForm() {
       </div>
       {field("costText", "Price", "e.g. $35 per person")}
       {field("timeText", "Time commitment", "e.g. 2 hours, Thursday evenings")}
-      {field("location", "Location", "Address or neighbourhood in London, ON")}
+      {field("location", "Location", "Address or neighbourhood, and the city")}
       {field("bookingUrl", "Booking link", "https://")}
       {field("mediaUrl", "Photo URL you own (optional)", "https://")}
-      <p className="muted small">Video upload and official social embeds are not in this pilot build yet.</p>
+      <p className="muted small">Once your listing is live, you can add photos, short clips and deals from this page.</p>
       <label className="row" style={{ fontWeight: 400, marginTop: 14, flexWrap: "nowrap", alignItems: "flex-start" }}>
         <input type="checkbox" style={{ width: "auto" }} checked={f.rightsConfirmed} onChange={(e) => setF({ ...f, rightsConfirmed: e.target.checked })} />
         I own this content or have permission to share it, and the details are accurate.

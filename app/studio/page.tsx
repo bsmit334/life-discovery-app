@@ -31,7 +31,7 @@ export default async function Page() {
           <h1 style={{ margin: 0 }}>Creator studio</h1>
           <Link href="/new" className="btn primary sm">New post</Link>
         </div>
-        <p className="muted">For anyone who films or photographs trying new things around London: local creators and everyday people. See how your posts are doing. We show you totals only, never who.</p>
+        <p className="muted">For anyone who films or photographs trying new things around the city: local creators and everyday people. See how your posts are doing. We show you totals only, never who.</p>
         {s.profile.accountType === "person" && <MakeCreator />}
 
         {s.profile.accountType === "creator" && (

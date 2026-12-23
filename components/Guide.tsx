@@ -2,6 +2,8 @@
 import Link from "next/link";
 import { useState } from "react";
 import { call } from "@/lib/client";
+import { budgetRange, sayRange } from "@/lib/ownRange";
+import RangePick from "./RangePick";
 import { announceSaved } from "@/components/SaveSheet";
 import SupportCard from "./SupportCard";
 import { dateLabel } from "./events/format";
@@ -9,8 +11,9 @@ import type { GuideAnswers, GuideEvent, GuidePick, GuideResult, GuideWhen } from
 import { CATEGORIES, CATEGORY_LABELS, type Budget, type Category, type Social } from "@/lib/types";
 
 type Opt<T extends string> = [T, string][];
-const WHEN: Opt<GuideWhen> = [["tonight", "Tonight"], ["weekend", "This weekend"], ["week", "This week"], ["any", "Just exploring"]];
-const BUDGET: Opt<Budget> = [["free", "Free"], ["low", "Under $25"], ["medium", "Up to ~$75"], ["any", "Doesn't matter"]];
+const WHEN: Opt<GuideWhen> = [["tonight", "Tonight"], ["weekend", "This weekend"], ["week", "This week"], ["dates", "Pick dates"], ["any", "Just exploring"]];
+const BUDGET: { v: Budget; l: string }[] = [{ v: "free", l: "Free" }, { v: "low", l: "Under $25" }, { v: "medium", l: "Up to ~$75" }, { v: "any", l: "Doesn't matter" }];
+const sayBudget = (b: Budget) => BUDGET.find((o) => o.v === b)?.l ?? sayRange(budgetRange(b), "$");
 const SOCIAL: Opt<Social> = [["solo", "On my own"], ["social", "With people"], ["either", "Either"]];
 const ENERGY: Opt<GuideAnswers["energy"]> = [["low", "Chill"], ["medium", "In between"], ["high", "Get me moving"], ["any", "Surprise me"]];
 
@@ -89,20 +92,31 @@ export default function Guide({ signedIn, initialInterests, cityName = "London" 
       {step > 1 && a.interests.length > 0 && <Bubble from="you">{a.interests.map((c) => CATEGORY_LABELS[c]).join(", ")}</Bubble>}
 
       {step >= 2 && <Bubble from="guide">When are you free?</Bubble>}
-      {step === 2 && <div className="gd-answer"><Pills opts={WHEN} value={a.when} onPick={(when) => { setA({ ...a, when }); next(); }} /></div>}
-      {step > 2 && <Bubble from="you">{WHEN.find(([v]) => v === a.when)?.[1]}</Bubble>}
+      {step === 2 && (
+        <div className="gd-answer">
+          <Pills opts={WHEN} value={a.when} onPick={(when) => { setA({ ...a, when }); if (when !== "dates") next(); }} />
+          {a.when === "dates" && (
+            <form className="range-own" onSubmit={(e) => { e.preventDefault(); next(); }}>
+              <label><span>From</span><input type="date" required value={a.from ?? ""} onChange={(e) => setA({ ...a, from: e.target.value })} /></label>
+              <label><span>To</span><input type="date" min={a.from} value={a.to ?? ""} onChange={(e) => setA({ ...a, to: e.target.value })} /></label>
+              <button className="btn primary sm">Next</button>
+            </form>
+          )}
+        </div>
+      )}
+      {step > 2 && <Bubble from="you">{a.when === "dates" && a.from ? dateLabel(a.from, a.to || undefined) : WHEN.find(([v]) => v === a.when)?.[1]}</Bubble>}
 
       {step >= 3 && <Bubble from="guide">Budget, and who's coming?</Bubble>}
       {step === 3 && (
         <div className="gd-answer">
-          <Pills opts={BUDGET} value={a.budget} onPick={(budget) => setA({ ...a, budget })} />
+          <RangePick label="Budget" hideLabel unit="$" own="My own budget" presets={BUDGET} value={a.budget} onChange={(budget) => setA({ ...a, budget: budget as Budget })} />
           <Pills opts={SOCIAL} value={a.social} onPick={(social) => setA({ ...a, social })} />
           <Pills opts={ENERGY} value={a.energy} onPick={(energy) => setA({ ...a, energy })} />
           <div className="row"><button className="btn primary sm" disabled={busy} onClick={() => run(a)}>{busy ? "Finding things..." : "Show me"}</button></div>
           {err && <p className="error">{err}</p>}
         </div>
       )}
-      {step > 3 && <Bubble from="you">{[BUDGET.find(([v]) => v === a.budget)?.[1], SOCIAL.find(([v]) => v === a.social)?.[1], ENERGY.find(([v]) => v === a.energy)?.[1]].join(" · ")}</Bubble>}
+      {step > 3 && <Bubble from="you">{[sayBudget(a.budget), SOCIAL.find(([v]) => v === a.social)?.[1], ENERGY.find(([v]) => v === a.energy)?.[1]].join(" · ")}</Bubble>}
 
       {res && step === 99 && (
         <>

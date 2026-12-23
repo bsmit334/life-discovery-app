@@ -3,6 +3,7 @@ import Nav from "@/components/Nav";
 import LearnedList from "@/components/LearnedList";
 import PreferencesForm from "@/components/PreferencesForm";
 import AccountActions from "@/components/AccountActions";
+import { AccountPanel } from "@/components/AccountSwitcher";
 import EditProfile from "@/components/EditProfile";
 import { requirePageUser } from "@/lib/session";
 import { getLearned, getPreferences, listBoard, listReflections } from "@/lib/services";
@@ -41,6 +42,7 @@ export default async function Page() {
           <h1 style={{ fontSize: 24, margin: 0 }}>Settings</h1>
           <span className="muted small">{saved} saved · {tried} tried</span>
         </div>
+        <AccountPanel me={u} email={u.email} />
         <nav className="set-jump" aria-label="Settings sections">
           {SECTIONS.map(([id, label]) => <a key={id} href={`#${id}`} className="pill">{label}</a>)}
         </nav>
@@ -68,7 +70,7 @@ export default async function Page() {
         </div>
         <div className="panel">
           <h2>Run a business or club?</h2>
-          <p className="muted">Claim your listing, post deals and clips, and see how many people view and save it. Free during the London pilot.</p>
+          <p className="muted">Claim your listing, post deals and clips, and see how many people view and save it. Free during the pilot.</p>
           <Link href="/business" className="btn dark">Business dashboard</Link>
         </div>
         <div className="panel stack">
@@ -77,7 +79,6 @@ export default async function Page() {
           <Link href="/feedback" className="btn dark">Give pilot feedback</Link>
         </div>
         <section id="account" className="set-sec"><AccountActions /></section>
-        <p className="muted small center">Signed in as {u.email}</p>
         <p className="small center" style={{ display: "flex", flexWrap: "wrap", gap: "8px 16px", justifyContent: "center", fontWeight: 600 }}>
           <Link href="/privacy">Privacy Policy</Link>
           <Link href="/terms">Terms of Use</Link>

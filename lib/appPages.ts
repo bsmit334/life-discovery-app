@@ -30,6 +30,7 @@ export const APP_PAGES: AppPage[] = [
   { title: "Exercise guide", about: "How to do each move", href: "/gym?tab=moves", icon: "note", also: ["exercises", "moves", "how to lift", "form"] },
   { title: "Fitness classes", about: "Boxing, dance, spin and more near you", href: "/gym?tab=classes", icon: "calendar", also: ["classes", "studios", "martial arts", "yoga classes"] },
   { title: "Gyms, pools and rinks", about: "Places to train near you", href: "/gym?tab=places", icon: "pin", also: ["gyms", "pools", "rinks", "arenas", "swimming pool"] },
+  { title: "Rec leagues", about: "Adult leagues you can join, with or without a team", href: "/leagues", icon: "people", also: ["league", "join a team", "adult league", "beer league", "hockey league", "basketball league", "volleyball league", "soccer league", "softball", "slo pitch", "dodgeball", "sport and social club"] },
   { title: "Style", about: "Shops, thrift and ideas for what to wear", href: "/style", icon: "store", also: ["fashion", "clothes", "shopping", "outfits"] },
   { title: "Thrift and vintage", about: "Second-hand shops near you", href: "/style?tab=thrift", icon: "store", also: ["thrift", "vintage", "second hand", "used clothes"] },
   { title: "Careers", about: "Explore jobs and how to get into them", href: "/careers", icon: "trend", also: ["jobs", "work", "career quiz", "resume", "career plan"] },
@@ -73,7 +74,8 @@ export const APP_PAGES: AppPage[] = [
   { title: "Add a place or activity", about: "Missing something? Put it on Lively", href: "/add", icon: "plus", member: true, also: ["add place", "add a place", "suggest a place", "missing place", "submit"] },
   { title: "Post an event", about: "Add something that's happening", href: "/events/new", icon: "calendar", member: true, also: ["add event", "create event", "new event", "host event", "promote event"] },
   // Settings and help
-  { title: "Settings", about: "Your account and choices", href: "/settings", icon: "gear", member: true, also: ["account", "preferences", "options", "log out", "logout", "sign out", "delete account", "download my data", "interests"] },
+  { title: "Settings", about: "Your account and choices", href: "/settings", icon: "gear", member: true, also: ["account", "preferences", "options", "delete account", "download my data", "interests"] },
+  { title: "Switch account or log out", about: "Use another account on this device", href: "/settings#accounts", icon: "people", member: true, also: ["log out", "logout", "sign out", "switch account", "change account", "add account", "second account", "multiple accounts", "other account"] },
   { title: "Edit profile", about: "Name, username, bio and photo", href: "/settings#profile", icon: "user", member: true, also: ["change username", "change name", "bio", "profile picture", "avatar", "change photo"] },
   { title: "Privacy and sharing", about: "Who can see your board and find you", href: "/settings#sharing", icon: "lock", member: true, also: ["privacy", "private", "who can see my board", "hide me", "blocked", "blocked accounts", "unblock", "block someone", "who can find me"] },
   { title: "Phone alerts", about: "Choose what buzzes your phone", href: "/settings#alerts", icon: "bell", member: true, also: ["push notifications", "turn off notifications", "notification settings"] },

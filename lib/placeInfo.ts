@@ -139,7 +139,9 @@ export function isMapListing(a: Pick<Activity, "permission" | "sourceUrl" | "pla
 /** Apply hand-checked contact details and a type that fits the place's name. */
 export function refinePlace(a: Activity): Activity {
   if (a.permission !== "listing" || a.isDemo) return a;
-  let out = a;
+  // Map data sometimes leaves off the "https://", which made the button open a page on Lively.
+  const whole = (u?: string) => (u && !/^(https?:|\/)/i.test(u) ? `https://${u}` : u);
+  let out = a.website === whole(a.website) && a.bookingUrl === whole(a.bookingUrl) ? a : { ...a, website: whole(a.website), bookingUrl: whole(a.bookingUrl) };
   const fix = PLACE_FIXES[a.id] ?? LOCATIONS[a.id];
   if (fix) {
     out = { ...out, website: fix.website ?? out.website, bookingUrl: out.bookingUrl ?? fix.website, phone: fix.phone ?? out.phone,

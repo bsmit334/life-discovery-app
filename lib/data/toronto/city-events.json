@@ -9,7 +9,9 @@
   "address": "339 Queens Quay W, Toronto",
   "url": "https://www.toronto.ca/newyearseve",
   "source": "toronto.ca",
-  "verification": "Verified Dec 20 2026: starts 10 p.m., fireworks at midnight; TTC free 7 p.m.–8 a.m."
+  "verification": "Verified Dec 20 2026: starts 10 p.m., fireworks at midnight; TTC free 7 p.m.–8 a.m.",
+  "price": "Free",
+  "time": "10 pm, fireworks at midnight"
  },
  {
   "id": "tor_cev_distillery-winter-village",
@@ -33,7 +35,9 @@
   "address": "100 Queen St W, Toronto",
   "url": "https://www.destinationtoronto.com/events/toronto-spring-festival-2027-lunar-new-year-fireworks-6b05b83549299e356298eab1",
   "source": "Destination Toronto",
-  "verification": "Verified Dec 20 2026: 2–9 p.m., musical fireworks Sat 9 p.m."
+  "verification": "Verified Dec 20 2026: 2–9 p.m., musical fireworks Sat 9 p.m.",
+  "price": "Free",
+  "time": "2 to 9 pm, fireworks Saturday at 9 pm"
  },
  {
   "id": "tor_cev_autoshow-2027",
@@ -57,7 +61,8 @@
   "address": "255 Bremner Blvd, Toronto",
   "url": "https://www.blogto.com/events/roundhouse-winter-craft-beer-festival-2027-toronto/",
   "source": "blogTO listing",
-  "verification": "Verified Dec 20 2026: noon–7 p.m., outdoors"
+  "verification": "Verified Dec 20 2026: noon–7 p.m., outdoors",
+  "time": "Noon to 7 pm"
  },
  {
   "id": "tor_cev_sugar-shack-2027",
@@ -69,7 +74,9 @@
   "address": "51 Dockside Dr, Toronto",
   "url": "https://www.todocanada.ca/sugar-shack-to-returns-for-march-break-2027-with-indoor-and-outdoor-activities/",
   "source": "To Do Canada",
-  "verification": "Verified Dec 20 2026: 11 a.m.–6 p.m."
+  "verification": "Verified Dec 20 2026: 11 a.m.–6 p.m.",
+  "price": "Free",
+  "time": "11 am to 6 pm"
  },
  {
   "id": "tor_cev_comicon-2027",
@@ -93,7 +100,8 @@
   "address": "50 Carlton St, Toronto",
   "url": "https://www.themovieblog.com/2026/08/toronto-comic-arts-festival-announces-2027-return-dates/",
   "source": "news report",
-  "verification": "Dates from a news report Aug 2026; check TCAF's site"
+  "verification": "Dates from a news report Aug 2026; check TCAF's site",
+  "price": "Free"
  },
  {
   "id": "tor_cev_anime-north-2027",

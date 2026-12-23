@@ -4,6 +4,7 @@ import { saysWhere } from "@/lib/watchKinds";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { call } from "@/lib/client";
+import { donePhones, phonesFor } from "@/lib/inviteTo";
 import Avatar from "./Avatar";
 import Icon from "./Icon";
 import Img from "./Img";
@@ -26,10 +27,12 @@ export default function PlanView({ initial, me, code, activity, invite, home = n
   const [guests, setGuests] = useState(invite.guests);
   const [err, setErr] = useState("");
   const [inviting, setInviting] = useState(false);
+  const [phones, setPhones] = useState<string[]>([]);
   const [editing, setEditing] = useState(false);
   const [toast, setToast] = useState("");
   const [draft, setDraft] = useState({ title: p.title, planDate: p.planDate ?? "", timeText: p.timeText, note: p.note });
   useEffect(() => { if (initial.inviteCode && new URLSearchParams(window.location.search).get("invite") === "1") setInviting(true); }, [initial.inviteCode]);
+  useEffect(() => { const n = phonesFor(initial.id); if (n.length) { setPhones(n); setInviting(true); } }, [initial.id]);
   const isOwner = p.members.some((m) => m.isOwner && m.username === me);
   const night = p.night.stops.length > 0;
   const going = p.members.filter((m) => m.status === "in").length + guests.filter((g) => g.status === "in").length;
@@ -159,7 +162,7 @@ export default function PlanView({ initial, me, code, activity, invite, home = n
           )}
         </div>
       )}
-      {inviting && <InviteSheet stay title={p.title} plan={p} exclude={p.members.map((m) => m.username)} onPlan={setP} onClose={() => setInviting(false)} />}
+      {inviting && <InviteSheet stay title={p.title} plan={p} exclude={p.members.map((m) => m.username)} phones={phones} onPlan={setP} onClose={() => { setInviting(false); setPhones([]); donePhones(); }} />}
       {toast && <div className="toast" role="status">{toast}</div>}
     </div>
   );

@@ -81,7 +81,7 @@ describe("map filters", () => {
     const p = pick({ section: "food", q: "noodle bar", on: ["cuisine.thai", "diet.vegan"], area: "Old East Village", noChains: true, within: 5 });
     expect(picksFromParams(new URLSearchParams(picksToParams(p)))).toEqual(p);
     expect(countPicks(p)).toBe(6);
-    expect(picksFromParams(new URLSearchParams("km=3&filter=nope&f=cuisine.thai,x"))).toEqual(pick({}));
+    expect(picksFromParams(new URLSearchParams("km=-3&filter=nope&f=cuisine.thai,x"))).toEqual(pick({}));
   });
 
   it("keeps the city's pins small", async () => {

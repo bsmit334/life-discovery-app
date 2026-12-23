@@ -2,6 +2,7 @@
 // The first two minutes: tap a few interests, get a filled Life Board, make one plan.
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { call } from "@/lib/client";
+import type { GroupPlan } from "@/lib/friends";
 import { CATEGORY_PHOTOS } from "@/lib/photos";
 import { BOARD_LOOKS, DEFAULT_STYLE, isCollageLayout, type BoardLookId } from "@/lib/boardTheme";
 import { CITIES, CITY_IDS, type CityId } from "@/lib/cities";
@@ -10,6 +11,7 @@ import { CATEGORIES, CATEGORY_LABELS, type BoardItem, type Category, type Prefer
 import type { Starter, StarterPick } from "@/lib/quickstart";
 import { switchCity } from "./CitySwitcher";
 import Icon from "./Icon";
+import RangePick from "./RangePick";
 import Img from "./Img";
 import { CollageLayout } from "./board/Collage";
 import { ScrapbookLayout, type Piece } from "./board/Looks";
@@ -51,7 +53,7 @@ export default function QuickStart({ name, initial, city: initialCity, next }: {
   const [chosen, setChosen] = useState("");
   const [date, setDate] = useState("");
   const [inviting, setInviting] = useState(false);
-  const [shared, setShared] = useState<{ id: string; people: string[] } | null>(null);
+  const [shared, setShared] = useState<GroupPlan | null>(null);
   const [swapped, setSwapped] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -178,10 +180,7 @@ export default function QuickStart({ name, initial, city: initialCity, next }: {
             <b>City</b>
             {CITY_IDS.map((c) => <button type="button" key={c} className={`pill ${city === c ? "on" : ""}`} aria-pressed={city === c} onClick={() => setCity(c)}>{CITIES[c].name}</button>)}
           </div>
-          <div className="qs-row" role="group" aria-label="Budget">
-            <b>Budget</b>
-            {BUDGET.map((o) => <button type="button" key={o.v} className={`pill ${budget === o.v ? "on" : ""}`} aria-pressed={budget === o.v} onClick={() => setBudget(o.v)}>{o.l}</button>)}
-          </div>
+          <div className="qs-budget"><RangePick label="Budget" unit="$" own="My own" presets={BUDGET} value={budget} onChange={(v) => setBudget(v as Preferences["budget"])} /></div>
         </>
       )}
 
@@ -239,7 +238,7 @@ export default function QuickStart({ name, initial, city: initialCity, next }: {
             <a className="btn block" href={calendarHref(pick.activity.title, date)} download={`${pick.activity.title.slice(0, 40)}.ics`}><Icon name="calendar" size={16} /> Add to calendar</a>
             <a className="btn block" href={`/activity/${pick.activity.id}`}>How to do it</a>
           </div>
-          {inviting && <InviteSheet title={pick.activity.title} source={{ activityId: chosen, planDate: date }} askWhen={false} plan={shared ?? undefined} exclude={shared?.people} onPlan={(p) => setShared({ id: p.id, people: p.members.map((m) => m.username) })} onClose={() => setInviting(false)} />}
+          {inviting && <InviteSheet title={pick.activity.title} source={{ activityId: chosen, planDate: date }} askWhen={false} plan={shared ?? undefined} exclude={shared?.members.map((m) => m.username)} onPlan={setShared} onClose={() => setInviting(false)} />}
         </>
       )}
 

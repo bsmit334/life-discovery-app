@@ -13,8 +13,7 @@ export const maxDuration = 60;
 
 /**
  * Refresh the official event feeds, then look for photos for events that have none.
- * Called every 12 hours by the GitHub Actions schedule (.github/workflows/refresh-events.yml)
- * and once a day by Vercel Cron as a backup. Both send the CRON_SECRET.
+ * Called every 12 hours by Vercel Cron (vercel.json), which sends the CRON_SECRET.
  */
 export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET;

@@ -48,7 +48,7 @@ export default async function Page({ searchParams }: Props) {
       <div className="narrow stack">
         <Link href="/settings" className="muted small">Back to settings</Link>
         <h1>Business dashboard</h1>
-        <p className="muted">Free during the London pilot. Claim your location, show your account and posts on it, add deals and clips, and see how many people view, save and plan it. We show you totals only, never who.</p>
+        <p className="muted">Free during the pilot. Claim your location, show your account and posts on it, add deals and clips, and see how many people view, save and plan it. We show you totals only, never who.</p>
 
         {isBusiness && (
           <div className="panel">

@@ -78,7 +78,7 @@ export default function Pieces({ api, section, label, items, sectionItems, photo
           <span className="plan-art" aria-hidden><i /><i /><i /><i /></span>
           <div>
             <b>Turn {label} into a plan</b>
-            <p>Put your goal at the top and the steps under it, then keep bookings, spreadsheets, budgets and checklists beside it. Only you can see it.</p>
+            <p>Put your goal at the top and the steps under it, then keep bookings, spreadsheets, budgets and checklists beside it. Only you can see it, unless you choose to share it.</p>
             <div className="row">
               <button className="btn lime" disabled={busy} onClick={startPlan}><Icon name="flow" size={16} /> {busy ? "Setting it up..." : kit === "travel" ? "Start a trip plan" : "Start a flow chart"}</button>
               <button className="btn plan-other" onClick={() => setSheet({ kind: null })}>Add something else</button>

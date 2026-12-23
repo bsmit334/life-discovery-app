@@ -37,15 +37,13 @@ Vercel (Settings → Environment Variables), then redeploy:
 
 | Name | Value |
 | --- | --- |
-| `CRON_SECRET` | any long random text. Vercel sends it with the daily refresh (about 6 a.m. London time) so nobody else can trigger it |
+| `CRON_SECRET` | any long random text. Vercel sends it with each refresh (5 a.m. and 5 p.m. London time) so nobody else can trigger it |
 | `TICKETMASTER_API_KEY` | free: sign up at developer.ticketmaster.com → My Apps → copy the **Consumer Key** |
 | `EVENTBRITE_TOKEN` | optional, free: eventbrite.com → Account settings → Developer links → API keys → **Private token**. Then add organizers in Admin → What's on → Add a source |
 
-**Every 12 hours.** Vercel's free plan only runs its cron once a day, so GitHub runs the refresh at
-5 a.m. and 5 p.m. London time (`.github/workflows/refresh-events.yml`). Add the same `CRON_SECRET`
-value in GitHub: the repository → Settings → Secrets and variables → Actions → New repository
-secret, name `CRON_SECRET`. Until it's there the GitHub job skips with a warning. Each refresh also
-looks for a photo on each event's own page (`supabase/012_event_images.sql` adds the columns).
+**Every 12 hours.** Vercel Cron (Pro plan) runs the refresh at 5 a.m. and 5 p.m. London time
+(`vercel.json`). Each refresh also looks for a photo on each event's own page
+(`supabase/012_event_images.sql` adds the columns).
 
 Admins can add calendar (.ics), RSS and other official feeds, and run any source right away, in
 Admin → What's on. Only add feeds an organization publishes for others to use: no social media and

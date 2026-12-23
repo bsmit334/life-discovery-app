@@ -6,6 +6,7 @@ import { call } from "@/lib/client";
 import SendTo from "./messages/SendTo";
 import { shareLink, shareMessage } from "@/lib/share";
 import type { PostView, Profile, ProfileLink } from "@/lib/types";
+import { AccountName } from "./AccountSwitcher";
 import Avatar from "./Avatar";
 import CreatorGuideCards, { type GuideCard } from "./CreatorGuideCards";
 import ArrangeGrid from "./ArrangeGrid";
@@ -25,6 +26,7 @@ import SharedBoardView from "./board/SharedBoardView";
 import Img from "./Img";
 import DesignBar from "./profile/DesignBar";
 import DesignedPosts from "./profile/DesignedPosts";
+import BarTint from "./BarTint";
 import { coloursOf, fontOf, plainDesign, type ProfileDesign } from "@/lib/profileDesign";
 import { REPORT_KINDS } from "@/lib/reportKinds";
 
@@ -153,7 +155,7 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, follows
   return (
     <div className={`profile ${colours ? "pd-themed" : ""} ${font ? "pd-font" : ""}`}
       style={{ ...(colours && { "--pd-bg": colours.bg, "--pd-ink": colours.ink, "--pd-sub": colours.sub, "--pd-accent": colours.accent, "--pd-on-accent": colours.onAccent }), ...(font && { "--pd-font": font }) } as React.CSSProperties}>
-      {colours && <div className="pd-back" aria-hidden />}
+      {colours && <><BarTint bg={colours.bg} /><div className="pd-back" aria-hidden /></>}
       {watching && storyRing && <StoryViewer rings={[storyRing]} start={{ ring: 0, story: firstUnseen(storyRing) }} onClose={() => { setWatching(false); router.refresh(); }} />}
       {(banner || isMe) && (
         <div className={`pbanner ${banner ? "" : "empty"}`}>
@@ -169,7 +171,7 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, follows
           : <Avatar p={profile} size={88} />}
         <div className="profile-main">
           <div className="profile-userrow">
-            <h1>{profile.username}</h1>
+            {isMe ? <AccountName username={profile.username} /> : <h1>{profile.username}</h1>}
             {isMe && <Link href="/new" className="icon-btn" aria-label="New post, reel or story"><Icon name="plus" size={24} /></Link>}
             {isMe && <Link href="/settings" className="icon-btn" aria-label="Settings"><Icon name="gear" size={22} /></Link>}
             {!isMe && !guest && <button className="icon-btn" aria-label="More" onClick={() => setMenu("menu")}><Icon name="dots" size={22} /></button>}
@@ -301,9 +303,9 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, follows
           ) : (
             <div className="shared-collage">
               {board.map((b) => (
-                <Link key={b.id} href={b.activity ? `/activity/${b.activity.id}` : "#"} className="shared-tile">
+                <Link key={b.id} href={b.activity ? `/activity/${b.activity.id}` : "#"} className={`shared-tile ${b.activity ? "" : "words"}`}>
                   {b.activity ? <Img media={b.activity.media} alt={b.title} /> : <div className="fallback tile-text"><span>{b.title}</span></div>}
-                  <span className="shared-cap"><b className="ellipsis">{b.title}</b><span>{STATE[b.state]}</span></span>
+                  <span className="shared-cap">{b.activity && <b className="ellipsis">{b.title}</b>}<span>{STATE[b.state]}</span></span>
                 </Link>
               ))}
             </div>

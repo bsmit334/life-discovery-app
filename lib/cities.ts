@@ -41,7 +41,7 @@ export const cityOrDefault = (v: unknown): CityId => (isCityId(v) ? v : DEFAULT_
 export const TORONTO_PREFIX = "tor_";
 
 // London-only content that doesn't carry a London prefix.
-const LONDON_PREFIXES = ["ldn_", "mbr_", "eat_", "gym_", "mst_", "osm_", "idea_", "fest_", "gd_team-", "gd_outdoor-", "cls_", "sty_", "hob_", "spot_"];
+const LONDON_PREFIXES = ["ldn_", "mbr_", "eat_", "gym_", "mst_", "osm_", "idea_", "fest_", "gd_team-", "gd_outdoor-", "cls_", "sty_", "hob_", "spot_", "lg_"];
 // Demo ideas written around London spots (Thames Valley Trail, Fanshawe, Port Stanley, "Toronto by train").
 const LONDON_IDS = ["act_007", "act_011", "act_023", "act_026", "gd_hobby-photo-walk", "gd_style-oev-thrift-crawl", "gd_trip-toronto-weekend"];
 
