@@ -7,6 +7,8 @@ import { db, newId, now } from "./db";
 import { AppError, missingTable, notSwitchedOn } from "./errors";
 import { sectionKey } from "./boardTheme";
 import { reach } from "./boards";
+import { notBlockedSql } from "./going";
+import { notify } from "./notifications";
 import { getPrivate, putPrivate, removePrivate, storageMode } from "./storage";
 import type { AlbumPhoto } from "./albums";
 
@@ -32,7 +34,7 @@ const STILL_ON = `(exists (select 1 from life_boards lb where lb.id = p.board_id
 export async function listPhotos(userId: string, boardId: string | null): Promise<{ available: boolean; photos: AlbumPhoto[] }> {
   if (boardId) await reach(userId, boardId);
   try {
-    const where = boardId ? `p.board_id = $2 and (p.user_id = $1 or (p.shared and ${STILL_ON}))` : "p.user_id = $1 and p.board_id is null";
+    const where = boardId ? `p.board_id = $2 and (p.user_id = $1 or (p.shared and ${STILL_ON} and ${notBlockedSql("$1", "p.user_id")}))` : "p.user_id = $1 and p.board_id is null";
     const rows = await (await db()).query(
       `select ${COLS} from board_photos p join users u on u.id = p.user_id where ${where} order by coalesce(p.taken_on, p.created_at::date) desc, p.created_at desc`, boardId ? [userId, boardId] : [userId]);
     return { available: storageMode() !== "off", photos: rows.map((r) => toPhoto(r, userId)) };
@@ -57,7 +59,7 @@ const isJpeg = (b: Uint8Array) => b.length > 100 && b[0] === 0xff && b[1] === 0x
 
 export async function addPhoto(userId: string, input: { full: Uint8Array; small: Uint8Array; section?: unknown; boardId?: unknown; caption?: unknown; takenOn?: unknown; w?: unknown; h?: unknown; shared?: unknown }): Promise<AlbumPhoto> {
   const boardId = typeof input.boardId === "string" && input.boardId ? input.boardId : null;
-  if (boardId) await reach(userId, boardId);
+  const board = boardId ? await reach(userId, boardId) : null;
   if (!isJpeg(input.full) || !isJpeg(input.small)) throw new AppError(400, "We couldn't read that photo. Try a different one.");
   if (input.full.length > MAX_FULL || input.small.length > MAX_SMALL) throw new AppError(400, "That photo is too big.");
   const d = await db();
@@ -72,14 +74,21 @@ export async function addPhoto(userId: string, input: { full: Uint8Array; small:
     await putPrivate(file(userId, id, "small"), input.small);
     await d.query(
       "insert into board_photos (id, user_id, board_id, section, caption, taken_on, w, h, bytes, shared, created_at) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)",
-      [id, userId, boardId, sectionKey(String(input.section ?? "")), text(input.caption), day(input.takenOn), px(input.w), px(input.h), bytes, !!boardId && input.shared === true, now()],
+      [id, userId, boardId, sectionKey(String(input.section ?? "")), text(input.caption), day(input.takenOn), px(input.w), px(input.h), bytes, !!board && (input.shared === true || !!board.style.album), now()],
     );
   } catch (e) {
     if (missingTable(e)) throw notSwitchedOn();
     await removePrivate(filesOf(userId, id));
     throw e;
   }
-  return toPhoto(await find(userId, id), userId);
+  const photo = await find(userId, id);
+  // The others in a shared album hear about new photos once a day, however many there are.
+  if (board?.style.album) {
+    for (const o of [board.owner.id, ...board.editors.map((x) => x.id)]) {
+      if (o !== userId) await notify(o, { kind: "board_item", title: `${photo.by_name} added photos to ${board.name}`, url: `/board?b=${board.id}`, dedupe: `lbphoto:${board.id}:${userId}:${now().slice(0, 10)}` });
+    }
+  }
+  return toPhoto(photo, userId);
 }
 
 const gone = () => new AppError(404, "That photo isn't here any more.");
@@ -87,23 +96,63 @@ const gone = () => new AppError(404, "That photo isn't here any more.");
 async function find(userId: string, id: string): Promise<Record<string, any>> {
   let row;
   try {
-    [row] = await (await db()).query(`select ${COLS}, ${STILL_ON} as still_on from board_photos p join users u on u.id = p.user_id where p.id = $1`, [String(id)]);
+    [row] = await (await db()).query(`select ${COLS}, ${STILL_ON} as still_on, u.username, ${notBlockedSql("$2", "p.user_id")} as open from board_photos p join users u on u.id = p.user_id where p.id = $1`, [String(id), userId]);
   } catch (e) {
     if (missingTable(e)) throw notSwitchedOn();
     throw e;
   }
   if (!row) throw gone();
   if (row.user_id === userId) return row;
-  if (!row.shared || !row.board_id || !row.still_on) throw gone();
+  if (!row.shared || !row.board_id || !row.still_on || !row.open) throw gone();
   await reach(userId, row.board_id).catch(() => { throw gone(); });
   return row;
 }
 
 export async function readPhoto(userId: string, id: string, size: string): Promise<Uint8Array> {
-  const row = await find(userId, id);
+  const row = await find(userId, id).catch(async (e) => { const r = await reported(userId, id); if (!r) throw e; return r; });
   const data = await getPrivate(file(row.user_id, row.id, size === "small" ? "small" : "full"));
   if (!data) throw gone();
   return data;
+}
+
+/** A curator can open a photo while someone's report about it is open, and only then. */
+async function reported(userId: string, id: string): Promise<Record<string, any> | null> {
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) return null;
+  const d = await db();
+  const [me] = await d.query("select role from users where id = $1", [userId]);
+  if (me?.role !== "admin") return null;
+  const [row] = await d.query("select p.* from board_photos p where p.id = $1 and exists (select 1 from user_reports r where r.status = 'open' and r.user_id = p.user_id and position($2 in r.reason) > 0)", [id, `/api/board/photos/${id}/full`]);
+  return row ?? null;
+}
+
+/** Who added a photo you're allowed to see. */
+export async function readPhotoInfo(userId: string, id: string): Promise<{ id: string; userId: string; username: string }> {
+  const r = await find(userId, id);
+  return { id: r.id, userId: r.user_id, username: r.username };
+}
+
+/** Your own photos in one part of your Life Board move into a shared album. */
+export async function moveToAlbum(userId: string, section: string, boardId: string): Promise<void> {
+  const b = await reach(userId, boardId);
+  if (!b.style.album) throw new AppError(400, "That isn't a shared album.");
+  await (await db()).query("update board_photos set board_id = $3, shared = true, section = '' where user_id = $1 and board_id is null and section = $2", [userId, section, boardId]);
+}
+
+/** The newest photo and how many there are in each shared album, for its picture on your Life Board. */
+export async function albumPeeks(userId: string, boardIds: string[]): Promise<Record<string, { id: string; count: number }>> {
+  if (!boardIds.length) return {};
+  try {
+    const rows = await (await db()).query(
+      `select distinct on (p.board_id) p.board_id, p.id, count(*) over (partition by p.board_id)::int as n from board_photos p
+        where p.board_id = any($2)
+          and (exists (select 1 from life_boards mb where mb.id = p.board_id and mb.user_id = $1) or exists (select 1 from life_board_members mm where mm.board_id = p.board_id and mm.user_id = $1))
+          and (p.user_id = $1 or (p.shared and ${STILL_ON} and ${notBlockedSql("$1", "p.user_id")}))
+        order by p.board_id, coalesce(p.taken_on, p.created_at::date) desc, p.created_at desc`, [userId, boardIds]);
+    return Object.fromEntries(rows.map((r) => [r.board_id, { id: r.id, count: r.n }]));
+  } catch (e) {
+    if (missingTable(e)) return {};
+    throw e;
+  }
 }
 
 /** Only the person who added a photo can change or move it. */
@@ -115,14 +164,21 @@ export async function updatePhoto(userId: string, id: string, input: Record<stri
     input.caption !== undefined ? text(input.caption) : row.caption,
     input.takenOn !== undefined ? day(input.takenOn) : row.taken,
     input.section !== undefined ? sectionKey(String(input.section)) : row.section,
-    input.shared !== undefined ? input.shared === true && !!row.board_id : row.shared,
+    input.shared !== undefined ? (input.shared === true || (await inAlbum(userId, row.board_id))) && !!row.board_id : row.shared,
   ]);
   return toPhoto(await find(userId, id), userId);
 }
 
+const inAlbum = async (userId: string, boardId: string | null) => !!boardId && !!(await reach(userId, boardId)).style.album;
+
+/** Your own photo is deleted. Someone else's, on a board you made, comes off it and goes back to being theirs alone. */
 export async function deletePhoto(userId: string, id: string): Promise<{ ok: true }> {
   const row = await find(userId, id);
-  if (row.user_id !== userId) throw new AppError(403, "Only the person who added this photo can remove it.");
+  if (row.user_id !== userId) {
+    if ((await reach(userId, row.board_id)).role !== "owner") throw new AppError(403, "Only the person who added this photo, or who made the board, can remove it.");
+    await (await db()).query("update board_photos set board_id = null, shared = false, section = '' where id = $1 and board_id = $2", [row.id, row.board_id]);
+    return { ok: true };
+  }
   if (!(await removePrivate(filesOf(userId, row.id)))) throw new AppError(502, "Couldn't delete that photo. Try again in a minute.");
   await (await db()).query("delete from board_photos where id = $1 and user_id = $2", [row.id, userId]);
   return { ok: true };
