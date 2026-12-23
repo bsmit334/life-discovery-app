@@ -1,6 +1,7 @@
 // Social sharing: who can see your Life Board, and the "Following" feed of what people you follow
 // are up to. Life Boards are private unless you choose otherwise. A shared board shows titles and
 // photos only: never notes, goals, your Journey or anything you wrote.
+import { eventImage } from "./photoFilter";
 import { db } from "./db";
 import { previewPhotosOn } from "./cityEvents";
 import { AppError, missingTable, notSwitchedOn } from "./errors";
@@ -8,7 +9,8 @@ import { getBoardStyle, setShown, type Shown } from "./boardStyle";
 import { cleanStyle } from "./boardTheme";
 import { hiddenSections, inHidden } from "./boardView";
 import { cityToday, mutualSql, notBlockedSql, nightLabel } from "./going";
-import { toActivity, toProfile } from "./repo";
+import { listed } from "./listed";
+import { toProfile } from "./repo";
 import { POST_VIEW_SQL, toView } from "./social";
 import type { Activity, BoardState, PostView, Profile } from "./types";
 
@@ -70,7 +72,7 @@ export const stillOnSql = (b: string) =>
   `not exists (select 1 from board_styles bs, jsonb_array_elements_text(coalesce(bs.style->'off', '[]'::jsonb)) o
      where bs.user_id = ${b}.user_id and (o = ${b}.id or right(o, length(${b}.id) + 1) = '.' || ${b}.id))`;
 
-export interface SharedTile { id: string; title: string; state: BoardState; activity?: Activity; planDate?: string }
+export interface SharedTile { id: string; title: string; state: BoardState; activity?: Activity }
 
 /** May this viewer see this person's Life Board at all? */
 export async function mayView(viewerId: string, ownerId: string): Promise<boolean> {
@@ -89,12 +91,13 @@ export async function boardForViewer(ownerId: string, viewerId: string): Promise
     if (!(await mayView(viewerId, ownerId))) return null;
     const { style } = await getBoardStyle(ownerId), hidden = hiddenSections(style);
     const rows = await (await db()).query(
-      `select a.*, b.id as b_id, b.title as b_title, b.theme as b_theme, b.state as b_state, b.plan_date as b_plan
+      `select a.*, b.id as b_id, b.title as b_title, b.theme as b_theme, b.state as b_state
          from board_items b left join activities a on a.id = b.activity_id and a.status = 'published'
         where b.user_id = $1 and ${stillOnSql("b")} order by b.updated_at desc limit 120`,
       [ownerId],
     );
-    return rows.filter((r) => !inHidden(style, r.b_theme, hidden)).map((r) => ({ id: r.b_id, title: r.b_title, state: r.b_state, planDate: r.b_plan ?? undefined, activity: r.id ? toActivity(r) : undefined }));
+    const show = await listed();
+    return rows.filter((r) => !inHidden(style, r.b_theme, hidden)).map((r) => ({ id: r.b_id, title: r.b_title, state: r.b_state, activity: r.id ? show(r) : undefined }));
   } catch (e) {
     if (columnMissing(e)) return null;
     throw e;
@@ -153,6 +156,7 @@ export async function followingFeed(
   )).map(toView);
   const items: FeedItem[] = posts.map((p) => ({ kind: "post", at: p.createdAt, user: p.author, post: p }));
   try {
+    const show = await listed();
     const plans = await d.query(
       `select a.*, np.id as np_id, np.night as np_night, np.created_at as np_at, ${USER_COLS}
          from night_plans np join follows f on f.follower_id = $1 and f.followee_id = np.user_id
@@ -164,7 +168,7 @@ export async function followingFeed(
       [viewerId, today, ...activity.params],
     );
     for (const r of plans) {
-      const a = toActivity(r);
+      const a = show(r);
       items.push({ kind: "going", at: iso(r.np_at), user: personFrom(r), title: a.title, href: `/activity/${a.id}`, night: dateStr(r.np_night), nightText: nightLabel(dateStr(r.np_night), today), activity: a, planId: r.np_id });
     }
     const previews = await previewPhotosOn();
@@ -180,7 +184,7 @@ export async function followingFeed(
     );
     for (const r of evs) {
       const night = dateStr(r.starts_on) < today ? today : dateStr(r.starts_on);
-      items.push({ kind: "going", at: iso(r.r_at), user: personFrom(r), title: r.e_title, href: `/events/${r.e_id}`, night, nightText: nightLabel(night, today), image: r.image_credit && !previews ? undefined : r.image_url ?? undefined, event: { cost: r.price_text, time: r.time_text, where: r.venue } });
+      items.push({ kind: "going", at: iso(r.r_at), user: personFrom(r), title: r.e_title, href: `/events/${r.e_id}`, night, nightText: nightLabel(night, today), image: r.image_credit && !previews ? undefined : eventImage(r.image_url), event: { cost: r.price_text, time: r.time_text, where: r.venue } });
     }
     const saves = await d.query(
       `select a.*, b.id as b_id, b.theme as b_theme, b.state as b_state, b.updated_at as b_at, ${USER_COLS}
@@ -197,7 +201,7 @@ export async function followingFeed(
     for (const r of saves) {
       const look = looks.get(r.u_id);
       if (look && inHidden(look.style, r.b_theme, look.hidden)) continue;
-      const a = toActivity(r);
+      const a = show(r);
       items.push({ kind: "board", at: iso(r.b_at), user: personFrom(r), title: a.title, href: `/activity/${a.id}`, state: r.b_state, activity: a, itemId: r.b_id });
     }
   } catch (e) {

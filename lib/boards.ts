@@ -16,7 +16,7 @@ import { hiddenSections, inHidden, isFolder, pathOf } from "./boardView";
 import type { Piece } from "./boardPieces";
 import { BOARD_VISIBILITIES, mayView, type BoardVisibility } from "./sharing";
 import { mutualSql, notBlockedSql } from "./going";
-import { toActivity } from "./repo";
+import { listed } from "./listed";
 import { notify } from "./notifications";
 import type { Activity, BoardState } from "./types";
 
@@ -368,13 +368,13 @@ export interface SharedBoard {
 }
 
 /** A board as visitors get it: only what's still on it, and nothing in its look that names something they can't see. */
-export function forVisitors(b: { id: string; name: string; visibility: BoardVisibility; style: BoardStyle }, rows: Record<string, any>[], plans: Piece[]): SharedBoard {
+export function forVisitors(b: { id: string; name: string; visibility: BoardVisibility; style: BoardStyle }, rows: Record<string, any>[], plans: Piece[], show: (r: Record<string, unknown>) => Activity): SharedBoard {
   const s = b.style, hidden = hiddenSections(s);
   const seen = (id: string, theme: string | null) => !isOff(s.off, id) && !(theme && inHidden(s, theme, hidden));
   const all = rows.map((r) => ({ theme: r.b_theme as string }));
   const tiles: SharedBoardTile[] = rows.filter((r) => seen(r.b_id, r.b_theme)).map((r) => ({
     id: r.b_id, title: r.b_title, theme: r.b_theme, state: r.b_state,
-    activity: r.id ? toActivity(r) : undefined,
+    activity: r.id ? show(r) : undefined,
     photo: r.p_kind === "image" ? r.p_url : undefined,
   }));
   const pieces = plans.filter((p) => seen(p.id, p.section));
@@ -427,7 +427,7 @@ export async function designedBoard(ownerId: string, viewerId: string, trying?: 
   const rows = await visitorRows("b.user_id = $1 order by b.updated_at desc limit 300", [ownerId]);
   const plans = (trying ? trying.plans : style.plans) ? await visitorPieces(ownerId, null, rows) : [];
   const first = String(u.name ?? "").trim().split(/\s+/)[0];
-  return forVisitors({ id: "main", name: first ? `${first}'s Life Board` : "Life Board", visibility: cleanVis(u.board_visibility) ?? "private", style }, rows, plans);
+  return forVisitors({ id: "main", name: first ? `${first}'s Life Board` : "Life Board", visibility: cleanVis(u.board_visibility) ?? "private", style }, rows, plans, await listed());
 }
 const visitorPieces = async (ownerId: string, boardId: string | null, rows: Record<string, any>[]) => (await import("./boardBlocks")).piecesForVisitors(ownerId, boardId, new Set(rows.map((r) => r.b_id as string)));
 
@@ -458,13 +458,14 @@ export async function boardsForViewer(ownerId: string, viewerId: string, trying?
   if (!boards.length) return [];
   const all = [...new Set(boards.flatMap((b) => b.itemIds))];
   const byId = new Map((all.length ? await visitorRows("b.id = any($1)", [all]) : []).map((r) => [r.b_id as string, r]));
+  const show = await listed();
   return Promise.all(boards.map(async (b) => {
     // Only saves of the owner and the people editing it with them.
     const people = new Set([b.owner.id, ...b.editors.map((e) => e.id)]);
     const here = b.itemIds.flatMap((x) => byId.get(x) ?? []).filter((r) => people.has(r.b_user));
     const plans = trying?.id === b.id ? trying.plans : b.style.plans;
     // Plans are the owner's own: a friend's never show, even on a board made together.
-    return forVisitors(b, here, plans ? await visitorPieces(ownerId, b.id, here) : []);
+    return forVisitors(b, here, plans ? await visitorPieces(ownerId, b.id, here) : [], show);
   }));
 }
 
