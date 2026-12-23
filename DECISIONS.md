@@ -855,3 +855,13 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - **Reels goes on:** new posts, then events, places, ideas and official videos, then posts you've watched and your own older ones, then more things to do. This replaces "the feed ends" in 32 for the unfiltered Reels tab. Filters, Friends and skill videos still end, because they show only what was asked for.
 - **Lively's cards never pass for a person's post.** They look pinned and say "From Lively". Nothing sits on top of YouTube's player.
 - **Watching orders your feed but doesn't teach taste yet.** That waits until there are a few hundred posts.
+
+## 96. Section cards as you scroll Home (Dec 23, 2026, Brenden's request)
+
+- **What.** "Explore new hobbies", "Try a new place to eat" and five more (`lib/homeSections.ts`). Each opens a section from the round buttons at the top, because people scroll past those without finding what's inside.
+- **In the feed, not a pop-up.** Nothing covers the page and there's nothing to close.
+- **One real example each,** picked by the same taste rules as everything else, with the reason. The photo and button open the section; the line below opens the example. "Explore new hobbies" opens the kind of hobby in the example, so the first tap already fits.
+- **Hobbies and food come first for everyone;** the rest follow by interest. Side hustles only show for people into work and money ideas.
+- **No example with a real photo, no card.** Places to eat need a photo from their own website, and chains are left out.
+- **Spacing:** three on the page, then every other batch as you scroll, taking turns with events. Big days (New Year's Eve, birthdays) have their own spot higher up.
+- **Fixed on the way:** `hasRealPhoto` called every mapped place photo-less, even with a photo from its own website, so local places hardly showed on Home, in swiping or in Reels. Its own photo now counts.

@@ -9,6 +9,7 @@ import type { PostView } from "@/lib/types";
 import PinGrid from "../PinGrid";
 import PullRefresh from "../PullRefresh";
 import EventCards from "./EventCards";
+import SectionCard from "./SectionCard";
 import { OfficialCard, PostedCard } from "./MediaCard";
 
 const PostMenu = dynamic(() => import("../PostMenu"), { ssr: false });
@@ -59,7 +60,7 @@ export default function HomeFeed({ media, blocks, onPage, city, today, swipe, le
     if (loading.current) return;
     loading.current = true;
     setFailed(false);
-    const seen = [...onPage, ...media.map((m) => m.key), ...more.flatMap((m) => [...m.cards.map((c) => c.activity.id), ...m.events.map((e) => e.id), ...(m.media ? [m.media.key] : [])])];
+    const seen = [...onPage, ...media.map((m) => m.key), ...more.flatMap((m) => [...m.cards.map((c) => c.activity.id), ...m.events.map((e) => e.id), ...(m.section ? [m.section.example.activity.id] : []), ...(m.media ? [m.media.key] : [])])];
     try {
       const next = await call<HomeMore>("/api/home/more", { seen, step: more.length });
       const all = [...more, next];
@@ -116,6 +117,7 @@ export default function HomeFeed({ media, blocks, onPage, city, today, swipe, le
           <Fragment key={`m${i}`}>
             {v && card(v, order.indexOf(v))}
             {m.events.length > 0 && <div className="hf-block"><div className="row between"><h2 className="section-title">Coming up in {city}</h2><Link href="/events" className="btn sm">See all</Link></div><EventCards events={m.events} from={today} /></div>}
+            {m.section && <div className="hf-block"><SectionCard pick={m.section} /></div>}
             {m.cards.length > 0 && <div className="hf-block"><PinGrid even recs={m.cards} /></div>}
           </Fragment>
         );
