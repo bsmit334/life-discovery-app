@@ -20,6 +20,7 @@ export default function MessageReportsPanel({ initial }: { initial: MessageRepor
           <div style={{ minWidth: 0 }}>
             <div className="small"><Link href={`/u/${r.sender}`}><b>@{r.sender}</b></Link> {r.inGroup ? "in a group chat, reported by" : "to"} <Link href={`/u/${r.reporter}`}>@{r.reporter}</Link> · {new Date(r.createdAt).toLocaleDateString()}</div>
             <div style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{r.body || (r.share ? `Shared: ${r.share.title}` : "(empty)")}</div>
+            {r.files.length > 0 && <div className="row" style={{ margin: "6px 0" }}>{r.files.map((f) => f.kind === "photo" ? <a key={f.id} href={`/api/messages/files/${f.id}`} target="_blank" rel="noreferrer"><img src={`/api/messages/files/${f.id}`} alt="Reported photo" style={{ height: 120, borderRadius: 8 }} /></a> : f.kind === "video" ? <video key={f.id} src={`/api/messages/files/${f.id}`} controls preload="metadata" style={{ height: 160, borderRadius: 8 }} /> : <audio key={f.id} src={`/api/messages/files/${f.id}`} controls preload="none" />)}</div>}
             <div className="muted small">Reason: {r.reason || "(none given)"}</div>
           </div>
           <div className="row" style={{ flexWrap: "nowrap" }}>

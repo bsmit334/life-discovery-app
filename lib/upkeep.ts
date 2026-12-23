@@ -1,5 +1,6 @@
 // The work that has to happen twice a day whether or not anyone asks for it: fetch new events, and delete what the
 // privacy policy says we delete.
+import { sweepChatFiles } from "./chatFiles";
 import { fillEventImages } from "./eventImages";
 import { db } from "./db";
 import { missingTable } from "./errors";
@@ -16,7 +17,7 @@ const KEY = "upkeep";
 
 /** Everything the privacy policy gives an end date. One failing doesn't stop the others. */
 export async function clearOldRecords() {
-  for (const clear of [clearExpiredLimits, clearOldStrikes, clearOldGuests, clearOldSwipes, clearOldHomes, clearOldSpots]) {
+  for (const clear of [clearExpiredLimits, sweepChatFiles, clearOldStrikes, clearOldGuests, clearOldSwipes, clearOldHomes, clearOldSpots]) {
     await clear().catch((e) => console.error(`${clear.name} failed`, e));
   }
 }

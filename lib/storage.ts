@@ -154,8 +154,52 @@ export async function getPrivate(p: string): Promise<Uint8Array | null> {
   return res?.ok ? new Uint8Array(await res.arrayBuffer()) : null;
 }
 
+/**
+ * Photos, videos and voice messages in chats. Also private, but videos are too big to pass through the app
+ * (Vercel stops at 4.5 MB), so the browser sends and fetches them straight from storage with a link that is
+ * made for one file, after the app has checked who is asking, and soon stops working.
+ */
+export const CHAT_BUCKET = "chat";
+const CHAT_LINK_SECONDS = 3600;
+
+export async function signChatUpload(p: string): Promise<string> {
+  const mode = storageMode();
+  if (mode === "off") throw new AppError(503, "Uploads aren't switched on yet.");
+  if (mode === "local") return `/api/messages/files/upload?path=${encodeURIComponent(p)}`;
+  const { base, key } = supabase();
+  const res = await fetch(`${base}/storage/v1/object/upload/sign/${CHAT_BUCKET}/${p}`, { method: "POST", headers: { apikey: key, authorization: `Bearer ${key}`, "content-type": "application/json" }, body: "{}" });
+  const json = (await res.json().catch(() => ({}))) as { url?: string };
+  if (!res.ok || !json.url) {
+    console.error("chat upload sign failed", res.status);
+    throw new AppError(502, "Couldn't start the upload. Try again in a minute.");
+  }
+  return `${base}/storage/v1${json.url}`;
+}
+
+/** Online: a link to the file that works for an hour. Locally there's none, so the app reads the file with getPrivate. */
+export async function signChatDownload(p: string): Promise<string | null> {
+  if (storageMode() !== "supabase") return null;
+  const { base, key } = supabase();
+  const res = await fetch(`${base}/storage/v1/object/sign/${CHAT_BUCKET}/${p}`, { method: "POST", headers: { apikey: key, authorization: `Bearer ${key}`, "content-type": "application/json" }, body: JSON.stringify({ expiresIn: CHAT_LINK_SECONDS }) }).catch(() => null);
+  const json = (await res?.json().catch(() => ({}))) as { signedURL?: string } | undefined;
+  if (!res?.ok || !json?.signedURL) throw new AppError(502, "Couldn't open that. Try again in a minute.");
+  return `${base}/storage/v1${json.signedURL}`;
+}
+
+/** How big the file that arrived really is, or null when nothing did. */
+export async function chatFileSize(p: string): Promise<number | null> {
+  const mode = storageMode();
+  if (mode === "local") return fs.stat(privateFile(p)).then((s) => s.size, () => null);
+  if (mode === "off") return null;
+  const { base, key } = supabase();
+  const res = await fetch(`${base}/storage/v1/object/info/${CHAT_BUCKET}/${p}`, { headers: { apikey: key, authorization: `Bearer ${key}` } }).catch(() => null);
+  if (!res?.ok) return null;
+  const info = (await res.json().catch(() => ({}))) as { size?: number; metadata?: { size?: number } };
+  return Number(info.size ?? info.metadata?.size ?? 0);
+}
+
 /** True when they're gone, so the caller can keep its record of any that aren't. */
-export async function removePrivate(paths: string[]): Promise<boolean> {
+export async function removePrivate(paths: string[], bucket: typeof PRIVATE_BUCKET | typeof CHAT_BUCKET = PRIVATE_BUCKET): Promise<boolean> {
   const mode = storageMode();
   if (!paths.length || mode === "off") return true;
   try {
@@ -165,7 +209,7 @@ export async function removePrivate(paths: string[]): Promise<boolean> {
     }
     const { base, key } = supabase();
     for (let i = 0; i < paths.length; i += 200) {
-      const res = await fetch(`${base}/storage/v1/object/${PRIVATE_BUCKET}`, {
+      const res = await fetch(`${base}/storage/v1/object/${bucket}`, {
         method: "DELETE",
         headers: { apikey: key, authorization: `Bearer ${key}`, "content-type": "application/json" },
         body: JSON.stringify({ prefixes: paths.slice(i, i + 200) }),
