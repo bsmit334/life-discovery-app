@@ -16,7 +16,7 @@ import type { PieceApi } from "./usePieces";
 import { smallPhoto } from "@/lib/photoSize";
 import { ownHref } from "@/lib/ownKinds";
 import { BOOKING_TYPES, PACKING, PIECE_KINDS, TRIP_BUDGET, budgetSum, linkInfo, youtubeId, newPieceRow, trackerNow, type Booking, type Budget, type ListPiece, type Piece, type PieceKind, type Tracker } from "@/lib/boardPieces";
-import { FLOW_TEMPLATES, flowProgress, templateFor, type Flow } from "@/lib/flow";
+import { skippedIn, FLOW_TEMPLATES, flowProgress, templateFor, type Flow } from "@/lib/flow";
 
 export interface LinkedBoard { id: string; name: string; itemIds: string[] }
 const money = (n: number) => `$${n.toLocaleString(undefined, { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })}`;
@@ -281,7 +281,7 @@ export function PlansOverview({ pieces, labelOf, onOpen }: { pieces: Piece[]; la
   const flows = inside.filter((p) => p.kind === "flow");
   const soon = pieces.flatMap((p) => {
     if (p.kind === "booking") return p.data.start ? [{ id: p.id, title: p.data.title, date: p.data.start, section: p.section }] : [];
-    if (p.kind === "flow") return p.data.nodes.filter((n) => n.due && !n.done).map((n) => ({ id: p.id + n.id, title: n.title, date: n.due!, section: p.section }));
+    if (p.kind === "flow") return p.data.nodes.filter((n) => n.due && !n.done && !skippedIn(p.data).has(n.id)).map((n) => ({ id: p.id + n.id, title: n.title, date: n.due!, section: p.section }));
     return [];
   }).filter((x) => daysUntil(x.date) >= 0 && daysUntil(x.date) <= 60).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 6);
   if (!flows.length && !soon.length) return null;

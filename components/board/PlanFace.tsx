@@ -6,7 +6,7 @@ import { daysUntil } from "@/lib/dates";
 import { bestOf, sayRecord } from "@/lib/records";
 import { smallPhoto } from "@/lib/photoSize";
 import { BOOKING_TYPES, PIECE_KINDS, budgetSum, isVideo, linkInfo, trackerNow, youtubeId, type Piece } from "@/lib/boardPieces";
-import { FLOW_BOX, drawFlow, flowProgress, type Flow } from "@/lib/flow";
+import { FLOW_BOX, FLOW_COLORS, drawFlow, flowProgress, skippedIn, type Flow } from "@/lib/flow";
 
 /** A plan piece's name, for its tile. */
 export function pieceTitle(p: Piece): string {
@@ -93,7 +93,7 @@ function Meter({ pct, over }: { pct: number; over?: boolean }) {
 }
 
 function FlowFace({ flow, photo }: { flow: Flow; photo: string | null }) {
-  const d = drawFlow(flow), pr = flowProgress(flow);
+  const d = drawFlow(flow), pr = flowProgress(flow), off = skippedIn(flow);
   const at = (x: number, y: number, w: number, h: number): CSSProperties => ({ left: `${(x / d.w) * 100}%`, top: `${(y / d.h) * 100}%`, width: `${(w / d.w) * 100}%`, height: `${(h / d.h) * 100}%` });
   return (
     <span className="tm pf pf-flow">
@@ -105,8 +105,9 @@ function FlowFace({ flow, photo }: { flow: Flow; photo: string | null }) {
             <span><small>My goal</small><b>{flow.goal}</b></span>
           </span>
           {d.boxes.map(({ node: n, x, y }) => (
-            <span key={n.id} className={`pf-step ${n.done ? "done" : ""} ${pr.next?.id === n.id && !n.done ? "next" : ""}`} style={at(x, y, FLOW_BOX.w, FLOW_BOX.h)}>
-              <span><i>{n.done && <Icon name="check" size={9} />}</i><b>{n.title}</b></span>
+            <span key={n.id} className={`pf-step ${n.done ? "done" : ""} ${pr.next?.id === n.id && !n.done ? "next" : ""} ${n.kind ?? ""} ${off.has(n.id) ? "off" : ""}`} style={at(x, y, FLOW_BOX.w, FLOW_BOX.h)}>
+              {n.branch && <em>{n.branch}</em>}
+              <span style={n.color ? { background: FLOW_COLORS[n.color], color: "#1f1b17" } : undefined}><i>{n.kind === "milestone" ? <Icon name="star" size={9} /> : n.kind === "decision" && !n.done ? "?" : n.done && <Icon name="check" size={9} />}</i><b>{n.title}</b></span>
             </span>
           ))}
         </span>

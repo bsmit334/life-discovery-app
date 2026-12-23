@@ -502,3 +502,10 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 - **Taking something off the board hides it from everyone else too**, in every place the board shows (profile, feed, share link, friend matches).
 - **People who added to a board hear about it** when its owner opens it wider, because their saves show too.
 - **No picked people on the main board yet:** that needs a new table. A separate board with invites does it today.
+
+## 48. More detail in flow charts (Dec 23, 2026, Brenden's request)
+- **Three kinds of steps:** a step, a decision (a question with a path for each answer) and a milestone. Picking an answer fades the other paths and stops counting them; it can be undone.
+- **A step can hold** notes, up to 8 named links, up to 6 saves from the board (the first one is its photo), a cost, how long it takes, a start date, who with, where, a status, a colour, and other steps it waits for.
+- **Detail stays out of the way.** The form shows the basics, and each extra appears when you tap it. "Show details" writes everything out on the chart. "Dates" puts the steps in order of time.
+- **The next step respects it all:** it skips paths you didn't pick, waits for what a step needs, and prefers something you can do now over something you're waiting on.
+- **No database change.** It's optional fields in the same JSON, so older charts are untouched. The lines still make a tree; "waits for" shows as words, because crossing lines get hard to read on a phone.
