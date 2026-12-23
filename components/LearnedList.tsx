@@ -25,7 +25,7 @@ export default function LearnedList({ initial }: { initial: Learned[] }) {
   return (
     <div className="panel stack" id="learned">
       <h2>What Lively has learned</h2>
-      <p className="muted" style={{ margin: 0 }}>From what you save, plan, try, like and skip. It decides what you see first, and it fades over a few months. Only you can see it. Remove anything that isn&apos;t you.</p>
+      <p className="muted" style={{ margin: 0 }}>From what you open, save, plan, try, like and skip. It decides what you see first, and it fades over a few months. Only you can see it. Remove anything that isn&apos;t you.</p>
       {list.length ? (
         <ul className="learned">
           {list.map((l) => <li key={l.key}>{l.label} <span>{amount(l)}</span><button type="button" disabled={busy} aria-label={`Forget ${l.label}`} onClick={() => forget(l)}><Icon name="x" size={16} /></button></li>)}

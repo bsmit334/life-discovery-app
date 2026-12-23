@@ -739,3 +739,13 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - **"Join on your own" only where the league says so.** Everywhere else we say to ask.
 - **Photos show the sport and were each looked at.** A league's own preview picture is not used: it's often a logo, and nobody has checked it.
 - **Toronto Sport & Social Club is now JAM Sports,** and tssc.ca belongs to an IT company, so the old listing was corrected in place (people's saves are kept).
+
+## 82. Accuracy of the new Home, swiping and ranking (Dec 23, 2026)
+
+- **What the privacy policy says we delete is deleted even without `CRON_SECRET`.** `lib/upkeep.ts` does the clean-up first, then the events refresh. Vercel's schedule runs it; when that hasn't happened for 12 hours, the next member to open the app starts it.
+- **"Your first of the week" stays put from Monday to Sunday** (`lib/weeklyPick.ts`). It was picked from the feed's first twelve, which change every day.
+- **One month on a listing is a season too.** "Late July" counted as all year, so summer festivals were suggested in December.
+- **Sold-out shows stay on What's on but are never suggested** (`isSoldOut`): not in "Picked for you", swiping or Friday picks.
+- **"Ideas for tonight" and "for the weekend" are things you can finish then:** no 30-day programs, no bread that rests overnight.
+- **At most six rec leagues in the mix.** They all live on `/leagues`; as new listings they were filling "Picked for you".
+- **With friends, "You only see what you agree on"** replaces "what you both said yes to", because a stack can hold more than two people.
