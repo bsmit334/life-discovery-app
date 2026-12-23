@@ -44,6 +44,9 @@ export const dynamic = "force-dynamic";
 /** Home is a short read. Everything else is in Explore. */
 const IDEAS = 12;
 
+/** The website check that runs after the page is sent (warmSitePhotos) takes up to 3 minutes. */
+export const maxDuration = 300;
+
 export default async function Home() {
   const u = await requirePageUser();
   after(() => warmSitePhotos());
