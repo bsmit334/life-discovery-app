@@ -1,4 +1,5 @@
 "use client";
+import { searchHref } from "@/lib/searchKinds";
 import "leaflet/dist/leaflet.css";
 import Link from "next/link";
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
@@ -321,7 +322,7 @@ export default function MapView({ city, places: given, posts, initialPlace, init
         </div>
         <div className="map-list-body">
           {!loading && !failed && !shownPlaces.length && (
-            <div className="mf-none"><p className="muted small">No places match all of that.</p><button className="btn sm" onClick={() => changePicks({ ...NO_PICKS, section: picks.section })}>Clear filters</button></div>
+            <div className="mf-none"><p className="muted small">No places match all of that.</p><button className="btn sm" onClick={() => changePicks({ ...NO_PICKS, section: picks.section })}>Clear filters</button>{picks.q.trim().length > 1 && <Link className="linkish small" href={searchHref(picks.q.trim())}>Search all of Lively for “{picks.q.trim()}”</Link>}</div>
           )}
           {nearby.map(({ p, d }) => (
             <button key={p.id} className={`map-row ${sel?.id === p.id ? "on" : ""}`} onClick={() => focus(p)}>

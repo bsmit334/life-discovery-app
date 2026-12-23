@@ -1,4 +1,5 @@
 import "./globals.css";
+import "./search.css";
 import "./stories.css";
 import "./own.css";
 import "./music.css";
