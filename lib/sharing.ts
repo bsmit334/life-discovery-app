@@ -1,6 +1,7 @@
 // Social sharing: who can see your Life Board, and the "Following" feed of what people you follow
 // are up to. Life Boards are private unless you choose otherwise. A shared board shows titles and
 // photos only: never notes, goals, your Journey or anything you wrote.
+import { eventImage } from "./photoFilter";
 import { db } from "./db";
 import { previewPhotosOn } from "./cityEvents";
 import { AppError, missingTable, notSwitchedOn } from "./errors";
@@ -145,7 +146,7 @@ export async function followingFeed(
     );
     for (const r of evs) {
       const night = dateStr(r.starts_on) < today ? today : dateStr(r.starts_on);
-      items.push({ kind: "going", at: iso(r.r_at), user: personFrom(r), title: r.e_title, href: `/events/${r.e_id}`, night, nightText: nightLabel(night, today), image: r.image_credit && !previews ? undefined : r.image_url ?? undefined, event: { cost: r.price_text, time: r.time_text, where: r.venue } });
+      items.push({ kind: "going", at: iso(r.r_at), user: personFrom(r), title: r.e_title, href: `/events/${r.e_id}`, night, nightText: nightLabel(night, today), image: r.image_credit && !previews ? undefined : eventImage(r.image_url), event: { cost: r.price_text, time: r.time_text, where: r.venue } });
     }
     const saves = await d.query(
       `select a.*, b.id as b_id, b.state as b_state, b.updated_at as b_at, ${USER_COLS}

@@ -10,9 +10,12 @@ import type { Activity, Media } from "./types";
 import { fetchWikiPhotos, WIKI_TITLES } from "./wikiphotos";
 import { WRONG_STOCK_PHOTO } from "./stockFixes";
 import { isMapListing } from "./placeInfo";
+import { eateryPhoto } from "./eateryPhotos";
+import { hasListingPhoto, withListingPhoto } from "./listingPhotos";
+import { LOST_WEBSITES, NO_WEBSITE_PHOTO, notAPhoto } from "./photoFilter";
 
 const STALE_DAYS = 30;
-const FETCH_TIMEOUT_MS = 5000;
+const FETCH_TIMEOUT_MS = 8000; // the page, then the start of its picture
 const MAX_HTML_BYTES = 400_000;
 
 export interface SitePhoto { activityId: string; image: string; hidden: boolean }
@@ -59,7 +62,7 @@ export function extractPreviewImage(html: string, pageUrl: string): string | nul
     const abs = new URL(raw.replace(/&amp;/g, "&"), pageUrl);
     if (abs.protocol === "http:") abs.protocol = "https:"; // the app is served over https
     if (abs.protocol !== "https:") return null;
-    if (/\.svg(\?|$)/i.test(abs.pathname) || /logo|favicon|icon/i.test(abs.pathname.split("/").pop() ?? "")) return null; // logos look bad as a cover photo
+    if (notAPhoto(abs.toString()) || /icon/i.test(abs.pathname.split("/").pop() ?? "")) return null; // logos look bad as a cover photo
     return abs.toString();
   } catch {
     return null;
@@ -110,12 +113,33 @@ export async function fetchPreviewImage(website: string): Promise<string | null>
     }
     reader.cancel().catch(() => {});
     const html = new TextDecoder().decode(Buffer.concat(chunks));
-    return extractPreviewImage(html, res.url || u.toString());
+    const image = extractPreviewImage(html, res.url || u.toString());
+    return image && (await looksLikeAPhoto(image, ctl.signal)) ? image : null;
   } catch {
     return null;
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** Width, height and "has see-through parts" from the first bytes of a PNG, or null for anything else. */
+export function pngInfo(b: Uint8Array): { width: number; height: number; clear: boolean } | null {
+  if (b.length < 26 || b[0] !== 0x89 || b[1] !== 0x50 || b[2] !== 0x4e || b[3] !== 0x47) return null;
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  return { width: v.getUint32(16), height: v.getUint32(20), clear: b[25] === 4 || b[25] === 6 || b[25] === 3 };
+}
+
+/** Look at the start of the picture: a small, very wide or see-through PNG is a logo or a banner, not a photo. */
+async function looksLikeAPhoto(image: string, signal: AbortSignal): Promise<boolean> {
+  const u = safeUrl(image);
+  if (!u) return false;
+  const res = await fetchPublic(u, { signal, headers: { "user-agent": "Mozilla/5.0 (compatible; LivelyLinkPreview/1.0)", accept: "image/*" } });
+  if (!res?.ok || !res.body || !(res.headers.get("content-type") ?? "").startsWith("image/")) { await res?.body?.cancel().catch(() => {}); return false; }
+  const reader = res.body.getReader();
+  const { value } = await reader.read();
+  reader.cancel().catch(() => {});
+  const png = value ? pngInfo(value) : null;
+  return !png || !(png.clear || png.width < 400 || png.width / png.height > 3 || png.height / png.width > 2);
 }
 
 async function save(tx: Tx, activityId: string, image: string | null) {
@@ -152,17 +176,26 @@ async function readPhotoMap(): Promise<Map<string, string>> {
   for (const r of rows) if (r.credit) credits.set(r.activity_id as string, { label: r.credit as string, url: (r.credit_url as string) || "https://commons.wikimedia.org" });
   // Businesses' own photos can be switched off everywhere in Admin; free Wikimedia photos stay.
   const show = await websitePhotosOn();
-  cache = { at: Date.now(), map: new Map(rows.filter((r) => show || r.credit).map((r) => [r.activity_id as string, r.image as string])), credits };
+  cache = { at: Date.now(), map: new Map(rows.filter((r) => (show || r.credit) && !NO_WEBSITE_PHOTO.has(r.activity_id) && !LOST_WEBSITES.has(r.activity_id) && !notAPhoto(r.image)).map((r) => [r.activity_id as string, r.image as string])), credits };
   return cache.map;
 }
 
+/** The stock photo picked for this listing. Set when read, so rows stored with an older photo get it too. */
+function withStockPhoto(a: Activity): Activity {
+  if (a.placeKind !== "eatery") return withListingPhoto(a);
+  const cuisine = a.tags[2] ?? "";
+  return { ...a, media: { ...a.media, ...eateryPhoto({ id: a.id, name: a.title, cuisine }) } };
+}
+
 /** Media with the real photo of the place in front; the usual photo stays as the fallback. */
-export function withSitePhoto(a: Activity, map: Map<string, string>): Activity {
+export function withSitePhoto(listing: Activity, map: Map<string, string>): Activity {
+  const a = withStockPhoto(listing);
+  if (/^(tor_)?idea_/.test(a.id) && hasListingPhoto(a.id)) return a;
   const credit = cache?.credits.get(a.id);
   const wiki = credit ? map.get(a.id) : undefined;
   if (wiki && credit) return { ...a, media: { ...a.media, site: { image: wiki, label: credit.label, url: credit.url } } };
   const image = a.website ? map.get(a.id) : undefined;
-  if (!image || !a.website) return a.placeKind === "park" || isMapListing(a) || WRONG_STOCK_PHOTO.has(a.id) || a.id.startsWith("mst_") ? withMapTile(a) : a;
+  if (!image || !a.website) return !hasListingPhoto(a.id) && (a.placeKind === "park" || isMapListing(a) || WRONG_STOCK_PHOTO.has(a.id) || a.id.startsWith("mst_")) ? withMapTile(a) : a;
   const media: Media = { ...a.media, site: { image, label: siteLabel(a.website), url: a.website } };
   return { ...a, media };
 }
