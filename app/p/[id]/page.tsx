@@ -1,3 +1,4 @@
+import { pictureOf } from "@/lib/postMedia";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -24,7 +25,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!post || !hasPublicPage(post.author)) return { title: "Lively", robots: { index: false } };
   const title = `@${post.author.username}${post.activityTitle ? ` at ${post.activityTitle}` : ""} · Lively`;
   const description = post.caption.slice(0, 180) || `A post by ${post.author.name} on Lively.`;
-  const image = post.mediaKind === "image" ? post.mediaUrl : undefined;
+  const image = pictureOf(post);
   return {
     title, description,
     alternates: { canonical: `/p/${post.id}` },

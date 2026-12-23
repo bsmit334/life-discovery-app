@@ -1,6 +1,8 @@
 // Creators: anyone who makes content about trying things in London (local creators and everyday
 // people). The studio shows how their posts are doing and which places they've featured.
 // Totals only: a creator never sees who viewed or saved a post.
+import { toPost } from "./repo";
+import { slidesOf, type Slide } from "./postMedia";
 import { hiddenDemo, notDemoSql } from "./demo";
 import { db } from "./db";
 import { AppError, missingTable } from "./errors";
@@ -26,7 +28,7 @@ export async function recordPostView(postId: string, viewerId: string): Promise<
 export interface StudioPost {
   id: string;
   kind: "image" | "video";
-  url: string;
+  slide: Slide;
   caption: string;
   activityId?: string;
   activityTitle?: string;
@@ -79,7 +81,7 @@ export async function creatorStudio(userId: string): Promise<Studio> {
     viewsAvailable = false;
   }
   const posts: StudioPost[] = base.map((r) => ({
-    id: r.id, kind: r.media_kind, url: r.media_url, caption: r.caption, activityId: r.activity_title ? r.activity_id : undefined, activityTitle: r.activity_title ?? undefined,
+    id: r.id, kind: r.media_kind, slide: slidesOf(toPost(r))[0], caption: r.caption, activityId: r.activity_title ? r.activity_id : undefined, activityTitle: r.activity_title ?? undefined,
     views30: views[r.id]?.d30 ?? 0, views: views[r.id]?.all ?? 0, likes: r.likes, saves: r.saves, plans: r.plans, sponsored: !!r.sponsored,
     status: r.status, archived: !!r.archived, createdAt: new Date(r.created_at).toISOString(),
   }));

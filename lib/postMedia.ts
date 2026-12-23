@@ -86,4 +86,13 @@ export function slidesOf(p: { mediaKind: "image" | "video"; mediaUrl: string; sl
   return p.slides && p.slides.length ? p.slides : [{ kind: p.mediaKind, url: p.mediaUrl }];
 }
 
+/** A picture of a post, for places that can only show a picture: the photo, or a video's still if it has one. */
+export const pictureOf = (p: Parameters<typeof slidesOf>[0]): string | undefined => (p.mediaKind === "image" ? p.mediaUrl : slidesOf(p)[0].poster || undefined);
+
+/** SQL for the same thing, for posts table `t`. */
+export const pictureSql = (t: string) => `case when ${t}.media_kind = 'image' then ${t}.media_url else nullif(${t}.slides->0->>'poster', '') end`;
+
+/** Shot to fill a phone screen? Everything else is shown whole in Reels instead of being cropped to fit. */
+export const fillsScreen = (aspect?: string) => !aspect || aspect === REEL_ASPECT;
+
 export const objectPosition = (s: Slide) => (s.x !== undefined || s.y !== undefined ? `${s.x ?? 50}% ${s.y ?? 50}%` : undefined);

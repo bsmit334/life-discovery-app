@@ -911,7 +911,13 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - **Home has two official videos at most** (`MAX_OFFICIAL`), only while there are fewer than eight posts, and none further down. Any member's post opens the page before an official video does. Brenden: "a couple of things of YouTube is fine temporarily", but Lively's own content leads.
 - **A refresh has to be seen to work.** What was at the top moves down, reels they've watched come in a new order, and a line says what happened, including "No new reels yet". It also takes a shorter pull: 120 points of finger, down from 180.
 
-## 101. Customizing a board in place (Dec 23, 2026, Brenden's request)
+## 101. Posts look right wherever they show up (Dec 23, 2026, getting ready for launch)
+
+- **Reels shows a post in the shape its owner chose.** Only full-screen (9:16) posts fill the screen. Wide, square and portrait ones used to lose their sides; now they're whole, over a soft copy of themselves (`fillsScreen` in `lib/postMedia.ts`). On Home, wide and square videos keep their shape too.
+- **A video always has a picture.** Search, chat cards, link previews, the studio and the curators' lists use the video's still (`pictureOf`, `pictureSql`). A new place that shows a post as a picture should use one of these, never `media_url` alone.
+- **Businesses post through the same screens as everyone.** The dashboard had its own quick upload that skipped cropping, the smaller video copy and the still. "Share a post or reel" now opens `/new?place=<listing>`, already tagged to their listing.
+
+## 102. Customizing a board in place (Dec 23, 2026, Brenden's request)
 
 - **You see the change as you make it.** Customize was a menu, then Style, then a sheet more than three screens long that covered the board. Now it opens one low panel (beside the board on a computer) with the whole board in view: Look, Colours, Layout, Words, Photos (`components/board/CustomizePanel.tsx`).
 - **Undo on every step,** and "Surprise me" mixes a look, colours and a font. Trying things is safe.

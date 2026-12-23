@@ -69,6 +69,8 @@ export function PostedCard({ item, active, near, auto, first, muted, mine, more,
   const [paused, setPaused] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const isVideo = p.mediaKind === "video";
+  /** Wide and square videos keep their shape. Tall ones take the usual one, so the page isn't all one video. */
+  const shape = isVideo && (p.aspect === "16:9" || p.aspect === "1:1") ? p.aspect.replace(":", " / ") : undefined;
   const play = active && !paused;
   const tapped = useRef(false);
 
@@ -114,7 +116,7 @@ export function PostedCard({ item, active, near, auto, first, muted, mine, more,
         <Link prefetch={false} href={`/u/${p.author.username}`}><Avatar p={p.author} size={34} /><span><b>{p.author.username}</b>{p.sponsored && <small>Paid partnership</small>}</span></Link>
         <button className="icon-btn" onClick={() => onMenu(p)} aria-label="More"><Icon name="dots" size={20} /></button>
       </header>
-      <div className={`hf-media ${isVideo ? "video" : ""}`} data-media={p.id} ref={box}>
+      <div className={`hf-media ${isVideo ? "video" : ""} ${shape ? "shaped" : ""}`} style={shape ? { aspectRatio: shape } : undefined} data-media={p.id} ref={box}>
         {isVideo ? (
           <>
             {near && <TrimmedVideo s={slidesOf(p)[0]} muted={muted} loop playsInline preload={active || first ? "auto" : "metadata"} onClick={tap} />}
