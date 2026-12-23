@@ -3,7 +3,7 @@ import { eventCitySql, type CityId } from "./cities";
 import { db } from "./db";
 import { cityToday } from "./dates";
 import { mixMedia, MAX_POSTS, type HomeMedia, type HomePost } from "./homeMix";
-import { liveVideos, OFFICIAL_VIDEOS, type VideoEvent } from "./officialVideos";
+import { liveVideos, OFFICIAL_VIDEOS, type VideoCard, type VideoEvent } from "./officialVideos";
 import { postCards } from "./reels";
 import { reelsFeed } from "./social";
 import { currentMovies, upcomingGames } from "./watch";
@@ -31,8 +31,13 @@ async function videoEvents(city: CityId, today: string): Promise<VideoEvent[]> {
   return rows.map((r) => ({ id: r.id, title: r.title, date: r.date, venue: r.venue ?? "", time: r.time_text ?? "" }));
 }
 
-export async function homeMedia(viewerId: string, city: CityId): Promise<HomeMedia[]> {
+/** Every official video with something still coming up in this city, soonest first. `about` says what it's for. */
+export async function officialVideos(city: CityId): Promise<VideoCard[]> {
   const today = cityToday();
-  const [posts, events] = await Promise.all([memberPosts(viewerId), videoEvents(city, today)]);
-  return mixMedia(posts, liveVideos({ today, events, movies: currentMovies(today), games: upcomingGames(today) }), { viewerId, today });
+  return liveVideos({ today, events: await videoEvents(city, today), movies: currentMovies(today), games: upcomingGames(today) });
+}
+
+export async function homeMedia(viewerId: string, city: CityId): Promise<HomeMedia[]> {
+  const [posts, videos] = await Promise.all([memberPosts(viewerId), officialVideos(city)]);
+  return mixMedia(posts, videos, { viewerId, today: cityToday() });
 }

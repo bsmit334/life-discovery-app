@@ -1,6 +1,11 @@
 /* Home as one feed (components/home/HomeFeed.tsx). One column; videos and photos run edge to edge on phones. */
 .home-page.page { padding-top: var(--top-h); }
 .hf { max-width: 620px; margin: 0 auto; }
+/* With a swipe card on top: swipe card, stories, then the first video. Without one: the first video, then stories. */
+.hf { display: flex; flex-direction: column; }
+.hf > * { order: 3; min-width: 0; }
+.hf > .hf-swipe { order: 0; } .hf > .hf-first { order: 1; } .hf > .hf-top { order: 2; }
+.hf > .hf-swipe:not(:empty) ~ .hf-first { order: 2; } .hf > .hf-swipe:not(:empty) ~ .hf-top { order: 1; }
 .hf-card { margin: 0 -16px 26px; }
 .hf-block { margin-bottom: 26px; }
 .hf-block .section-title { margin-top: 0; }

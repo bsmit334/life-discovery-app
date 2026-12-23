@@ -12,7 +12,7 @@ import { GAMES, MOVIES } from "@/lib/watch";
 const NOW = Date.parse("2026-12-23T18:00:00Z");
 const post = (id: string, o: { by?: string; daysAgo?: number } = {}) =>
   ({ kind: "post", key: id, post: { id, author: { id: o.by ?? "ann" }, createdAt: new Date(NOW - (o.daysAgo ?? 1) * 86400000).toISOString() }, skills: [], saved: false }) as unknown as HomePost;
-const video = (yt: string, first = false): VideoCard => ({ yt, by: "x", what: "x", tall: first, first, title: yt, date: "2027-01-01", facts: "", href: "/", go: "" });
+const video = (yt: string, first = false): VideoCard => ({ yt, by: "x", what: "x", tall: first, first, title: yt, date: "2027-01-01", facts: "", href: "/", go: "", about: { kind: "event", id: "x" } });
 const vids = [video("a", true), video("b", true), ...Array.from({ length: 10 }, (_, i) => video(`v${i}`))];
 const mix = (posts: HomePost[], v = vids, today = "2026-12-23") => mixMedia(posts, v, { viewerId: "me", today, now: NOW });
 

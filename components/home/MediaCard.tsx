@@ -8,6 +8,7 @@ import { slidesOf } from "@/lib/postMedia";
 import type { PostView } from "@/lib/types";
 import Avatar from "../Avatar";
 import Icon from "../Icon";
+import { announceSaved, chooseBoards, useSaveChanged } from "../SaveSheet";
 import PostMedia, { TrimmedVideo } from "../PostMedia";
 
 /** Long enough on screen that someone is looking, not scrolling past. The player is heavy, so it waits for that. */
@@ -16,9 +17,9 @@ const SETTLE_MS = 600;
 /**
  * An official video in YouTube's own player. Until it's the one on screen it's only a picture.
  * YouTube's rules for this player: nothing drawn on top of it, one playing at a time, only while it's visible,
- * and it must be told which site it's on (so no "noreferrer" here).
+ * and it must be told which site it's on (so no "noreferrer" here). Fills its parent, which sets the shape.
  */
-export function OfficialCard({ v, active, auto, first }: { v: VideoCard; active: boolean; auto: boolean; first: boolean }) {
+export function OfficialPlayer({ v, active, auto, first }: { v: Pick<VideoCard, "yt" | "title" | "what">; active: boolean; auto: boolean; first?: boolean }) {
   const [on, setOn] = useState(false);
   const [asked, setAsked] = useState(false);
   useEffect(() => {
@@ -27,17 +28,18 @@ export function OfficialCard({ v, active, auto, first }: { v: VideoCard; active:
     const t = setTimeout(() => setOn(true), SETTLE_MS);
     return () => clearTimeout(t);
   }, [active, auto]);
-  const play = on || asked;
+  const title = `${v.title}: ${v.what}`;
   // Started by itself: no sound. Started by a tap: with sound.
   const src = `https://www.youtube-nocookie.com/embed/${v.yt}?autoplay=1&mute=${asked ? 0 : 1}&playsinline=1&rel=0&loop=1&playlist=${v.yt}`;
-  const title = `${v.title}: ${v.what}`;
+  return on || asked
+    ? <iframe src={src} title={title} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
+    : <button onClick={() => setAsked(true)} aria-label={`Play ${title}`}><Still yt={v.yt} first={!!first} /><span className="hf-play"><Icon name="play" size={24} /></span></button>;
+}
+
+export function OfficialCard({ v, active, auto, first }: { v: VideoCard; active: boolean; auto: boolean; first: boolean }) {
   return (
-    <article className={`hf-card ${v.tall ? "tall" : ""}`} data-media={v.yt} aria-label={title}>
-      <div className="hf-frame">
-        {play
-          ? <iframe src={src} title={title} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
-          : <button onClick={() => setAsked(true)} aria-label={`Play ${title}`}><Still yt={v.yt} first={first} /><span className="hf-play"><Icon name="play" size={24} /></span></button>}
-      </div>
+    <article className={`hf-card ${v.tall ? "tall" : ""}`} data-media={v.yt} aria-label={`${v.title}: ${v.what}`}>
+      <div className="hf-frame"><OfficialPlayer v={v} active={active} auto={auto} first={first} /></div>
       <div className="hf-do">
         <Link prefetch={false} href={v.href}><b>{v.title}</b><span>{v.facts}</span></Link>
         <Link prefetch={false} href={v.href} className="btn primary sm">{v.go}</Link>
@@ -97,10 +99,11 @@ export function PostedCard({ item, active, near, auto, first, muted, mine, onMut
       setLike({ on: r.liked, n: r.likes });
     } catch (e) { setLike(was); flash((e as Error).message); }
   }
+  useSaveChanged((t, on) => { if (t.postId === p.id) setSaved(on); });
   async function save() {
-    if (saved) return flash("Already on your Life Board");
+    if (saved) return chooseBoards({ postId: p.id });
     setSaved(true);
-    try { await call(`/api/posts/${p.id}/save`); flash("Saved to your Life Board"); }
+    try { await call(`/api/posts/${p.id}/save`); announceSaved({ postId: p.id }); }
     catch (e) { setSaved(false); flash((e as Error).message); }
   }
 
@@ -125,7 +128,7 @@ export function PostedCard({ item, active, near, auto, first, muted, mine, onMut
         {like.n > 0 && <span className="hf-n">{like.n}</span>}
         <Link prefetch={false} className="icon-btn" href={`/p/${p.id}#comments`} aria-label="Comments"><Icon name="chat" size={24} /></Link>
         <button className="icon-btn" onClick={() => onSend(p)} aria-label="Send to a friend"><Icon name="share" size={23} /></button>
-        <button className="icon-btn hf-save" onClick={save} aria-pressed={saved} aria-label={saved ? "On your Life Board" : "Save to your Life Board"}><Icon name={saved ? "bookmarked" : "bookmark"} size={23} /></button>
+        <button className="icon-btn hf-save" onClick={save} aria-pressed={saved} aria-label={saved ? "Saved. Choose boards" : "Save to your Life Board"}><Icon name={saved ? "bookmarked" : "bookmark"} size={23} /></button>
       </div>
       {p.caption && <p className="hf-caption"><Link prefetch={false} href={`/u/${p.author.username}`}><b>{p.author.username}</b></Link> <Link prefetch={false} href={`/p/${p.id}`}>{p.caption}</Link></p>}
       <span className="hf-ago">{timeAgo(p.createdAt)}</span>

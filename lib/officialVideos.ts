@@ -44,6 +44,7 @@ export interface VideoCard {
   title: string; /** YYYY-MM-DD: when it's on, or when a movie opened. */ date: string;
   /** "Sun, Feb 7 · Canada Life Place" */ facts: string;
   href: string; /** What the button says. */ go: string;
+  /** The event, movie or game it leads to. */ about: { kind: "event" | "movie" | "game"; id: string };
 }
 export interface VideoEvent { id: string; title: string; date: string; venue: string; time: string }
 
@@ -60,13 +61,13 @@ export function liveVideos(now: { today: string; events: VideoEvent[]; movies: M
     const base = { yt: v.yt, by: v.by, what: v.what, tall: !!v.tall, first: !!v.first };
     if ("movie" in to) {
       const m = now.movies.find((x) => x.id === to.movie);
-      if (m && m.date <= until) out.push({ ...base, title: m.title, date: m.date, facts: m.date <= now.today ? "In theatres now" : `In theatres ${day(m.date)}`, href: `/watch/new?movie=${m.id}`, go: "Go with friends" });
+      if (m && m.date <= until) out.push({ ...base, title: m.title, date: m.date, facts: m.date <= now.today ? "In theatres now" : `In theatres ${day(m.date)}`, href: `/watch/new?movie=${m.id}`, go: "Go with friends", about: { kind: "movie", id: m.id } });
     } else if ("nextGame" in to) {
       const g = next(now.games, to.nextGame);
-      if (g) out.push({ ...base, title: g.title, date: g.date, facts: [day(g.date), g.on && `on ${g.on}`].filter(Boolean).join(" · "), href: `/watch/new?game=${g.id}`, go: "Watch it together" });
+      if (g) out.push({ ...base, title: g.title, date: g.date, facts: [day(g.date), g.on && `on ${g.on}`].filter(Boolean).join(" · "), href: `/watch/new?game=${g.id}`, go: "Watch it together", about: { kind: "game", id: g.id } });
     } else {
       const e = "event" in to ? now.events.find((x) => x.id === to.event) : next(now.events, to.nextEvent);
-      if (e) out.push({ ...base, title: e.title, date: e.date, facts: [day(e.date), e.time, e.venue].filter(Boolean).join(" · "), href: `/events/${e.id}`, go: "See the event" });
+      if (e) out.push({ ...base, title: e.title, date: e.date, facts: [day(e.date), e.time, e.venue].filter(Boolean).join(" · "), href: `/events/${e.id}`, go: "See the event", about: { kind: "event", id: e.id } });
     }
   }
   // Movies already out count as today, so an old release doesn't sit in front of tonight's game.

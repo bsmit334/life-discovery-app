@@ -14,8 +14,9 @@ const SendTo = dynamic(() => import("../messages/SendTo"), { ssr: false });
  * Only the video in the middle of the screen plays, without sound, and never for people who asked their
  * device for less motion or less data.
  */
-export default function HomeFeed({ media, blocks, lead, top, end, meId }: {
+export default function HomeFeed({ media, blocks, swipe, lead, top, end, meId }: {
   media: HomeMedia[]; /** Shelves and cards between the videos. */ blocks: React.ReactNode[];
+  /** The swipe card (components/swipe). While it shows something it opens the page and the first video follows the stories. Its card carries data-media, so only one thing plays at a time. */ swipe?: React.ReactNode;
   /** A big photo to open with, for a day with no videos or posts at all. */ lead: React.ReactNode;
   /** Right under the first video: stories and sections. */ top: React.ReactNode; end: React.ReactNode; meId: string;
 }) {
@@ -64,7 +65,8 @@ export default function HomeFeed({ media, blocks, lead, top, end, meId }: {
   }
   return (
     <div className="hf" ref={root}>
-      {shown[0] ? card(shown[0], 0) : lead}
+      <div className="hf-swipe">{swipe}</div>
+      <div className="hf-first">{shown[0] ? card(shown[0], 0) : lead}</div>
       <div className="hf-block hf-top">{top}</div>
       {rows}
       {end}
