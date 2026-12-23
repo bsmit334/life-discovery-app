@@ -47,6 +47,8 @@ describe("finding a photo on a place's own page", () => {
   it("knows a taken-over address from a site that's only being built", () => {
     const spam = "<p>Situs slot gacor. Bonus maxwin, RTP hari ini.</p>";
     expect(isTakenOver("<title>Situs slot gacor</title>")).toBe(true);
+    expect(isTakenOver("<title>Gym</title><p>slot1 slot2 slot3 slot4</p>")).toBe(false); // names in a page's code
+    expect(isTakenOver("<title>Gym</title><p>slot88 slot777 slot88</p>")).toBe(true);
     expect(isTakenOver("<title>Welcome</title>" + spam)).toBe(true);
     expect(isTakenOver("<title>Delilah's</title><p>This premium domain is for sale</p>")).toBe(true);
     expect(isTakenOver("<title>Delilah's, coming soon</title>")).toBe(false);
