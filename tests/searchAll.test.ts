@@ -11,6 +11,9 @@ import { createGroup } from "@/lib/groupChats";
 import { addOwnGuide } from "@/lib/ownGuides";
 import { setFindable } from "@/lib/people";
 import { matchScore, searchTerms, withoutCity } from "@/lib/search";
+import { askedFor } from "@/lib/searchWhen";
+import { todayIn } from "@/lib/cities";
+import { addDays } from "@/lib/dates";
 import { searchEverything, topHits, type Searcher } from "@/lib/searchAll";
 import { addCustomBoardItem, saveToBoard, signup } from "@/lib/services";
 import { setFollow } from "@/lib/social";
@@ -41,6 +44,37 @@ describe("matching", () => {
   it("ignores the city's own name unless that's all there is", () => {
     expect(withoutCity(["bar", "london"], "London")).toEqual(["bar"]);
     expect(withoutCity(["london"], "London")).toEqual(["london"]);
+  });
+});
+
+describe("everyday phrases", () => {
+  // 2026-12-23 is a Wednesday.
+  const ask = (q: string) => askedFor(q, "2026-12-23", "London");
+  it("reads the day and drops the words around it", () => {
+    expect(ask("live music tonight")).toEqual({ terms: ["live", "music"], from: "2026-12-23", to: "2026-12-23" });
+    expect(ask("Concerts this weekend")).toEqual({ terms: ["concert"], from: "2026-12-25", to: "2026-12-27" });
+    expect(ask("hockey next weekend")).toEqual({ terms: ["hockey"], from: "2027-01-01", to: "2027-01-03" });
+    expect(ask("things to do tomorrow in London")).toEqual({ terms: [], from: "2026-12-24", to: "2026-12-24", todo: true });
+    expect(ask("what’s on tonight")).toEqual({ terms: [], from: "2026-12-23", to: "2026-12-23" });
+    expect(ask("free things to do")).toEqual({ terms: ["free"], todo: true });
+    expect(ask("things to do")).toEqual({ terms: ["thing"], todo: true });
+    expect(ask("weekend in Montreal")).toEqual({ terms: ["weekend", "montreal"] });
+  });
+  it("leads with events on those days, or the next ones when there are none", async () => {
+    await freshDB();
+    const today = todayIn("london"), later = addDays(today, 20);
+    const add = async (id: string, title: string, day: string, tag: string) => (await db()).query(
+      "insert into city_events (id, title, category, tags, starts_on, source) values ($1,$2,'creative',$3::jsonb,$4,'curated')", [id, title, JSON.stringify([tag]), day]);
+    await (await db()).query("delete from city_events");
+    await add("zz_1", "Zebra Quartet", today, "music");
+    await add("zz_2", "Zebra Giggles", today, "comedy");
+    await add("zz_3", "Zebra Finals", later, "sports");
+    const keys = async (q: string) => topHits(await searchEverything(q, GUEST, "london")).map((h) => h.key);
+    expect((await keys("concerts tonight"))[0]).toBe("event:zz_1");
+    expect(await keys("concerts tonight")).not.toContain("event:zz_2");
+    expect((await keys("things to do tonight")).slice(0, 2).sort()).toEqual(["event:zz_1", "event:zz_2"]);
+    expect(await keys("zebra finals tonight")).toContain("event:zz_3");
+    expect(await keys("things to do tomorrow")).toContain("app:/events");
   });
 });
 
