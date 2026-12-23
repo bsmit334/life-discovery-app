@@ -8,6 +8,7 @@
 // Group chats are in lib/groupChats.ts and share the messages table. Photos, voice, polls, replies and reactions
 // for both are in lib/chatExtras.ts.
 // Messages are delivered by the open page checking every few seconds; no paid realtime service.
+import { pictureSql } from "./postMedia";
 import { askRow } from "./dateAskStore";
 import { hiddenDemo, notDemoSql } from "./demo";
 import { listedAt } from "./cityEvents";
@@ -133,11 +134,11 @@ export async function buildShare(tx: Tx, me: string, share: unknown, to?: string
   }
   if (kind === "post") {
     const [p] = await tx.query(
-      `select p.id, p.caption, p.media_url, p.media_kind, u.username from posts p join users u on u.id = p.user_id where p.id = $1 and ${notDemoSql("p.user_id")} and p.status = 'published' and (not p.archived or p.user_id = $2)`,
+      `select p.id, p.caption, ${pictureSql("p")} as picture, u.username from posts p join users u on u.id = p.user_id where p.id = $1 and ${notDemoSql("p.user_id")} and p.status = 'published' and (not p.archived or p.user_id = $2)`,
       [id, me],
     );
     if (!p) throw new AppError(404, "That post isn't available.");
-    return { kind, id, title: p.caption?.slice(0, 120) || `Post by @${p.username}`, image: p.media_kind === "image" ? p.media_url : undefined, url: `/p/${p.id}`, subtitle: `@${p.username}` };
+    return { kind, id, title: p.caption?.slice(0, 120) || `Post by @${p.username}`, image: p.picture ?? undefined, url: `/p/${p.id}`, subtitle: `@${p.username}` };
   }
   if (kind === "plan") {
     // Only someone in the plan can share it, and the card carries the plan's invite link.

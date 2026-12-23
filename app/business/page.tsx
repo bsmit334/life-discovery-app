@@ -1,3 +1,4 @@
+import { slidesOf } from "@/lib/postMedia";
 import Link from "next/link";
 import Nav from "@/components/Nav";
 import BusinessForm from "@/components/BusinessForm";
@@ -32,7 +33,7 @@ export default async function Page({ searchParams }: Props) {
       activity: { id: a.id, title: a.title, address: a.address },
       stats: await listingStats(u.id, a.id),
       deals: await listingDeals(u.id, a.id),
-      clips: (await postsForActivity(a.id, u.id, 30)).filter((p) => p.userId === u.id).map((p) => ({ id: p.id, kind: p.mediaKind, url: p.mediaUrl })),
+      clips: (await postsForActivity(a.id, u.id, 30)).filter((p) => p.userId === u.id).map((p) => ({ id: p.id, kind: p.mediaKind, slide: slidesOf(p)[0] })),
     })),
   );
   const [plan, placements, flags] = await Promise.all([entitlements(u.id), myPlacements(u.id), allFlags()]);

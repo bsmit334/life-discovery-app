@@ -20,7 +20,7 @@ import PostMenu from "./PostMenu";
 import PullRefresh from "./PullRefresh";
 import ReelFilterSheet from "./ReelFilterSheet";
 import { sendEvent } from "./track";
-import { slidesOf } from "@/lib/postMedia";
+import { fillsScreen, pictureOf, slidesOf } from "@/lib/postMedia";
 import MoreSheet from "./more/MoreSheet";
 import EditMore from "./more/EditMore";
 import SendTo from "./messages/SendTo";
@@ -441,6 +441,7 @@ function Media({ p, active, next, near, muted, blocked, onPlay, onTap, onDoubleT
   const last = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const box = useRef<HTMLDivElement>(null);
+  const fits = fillsScreen(p.aspect), glow = pictureOf(p);
   const tap = () => {
     if (blocked && active && p.mediaKind === "video") return void box.current?.querySelector("video")?.play().then(onPlay, () => {});
     const t = Date.now();
@@ -452,8 +453,14 @@ function Media({ p, active, next, near, muted, blocked, onPlay, onTap, onDoubleT
     last.current = t;
   };
   return (
-    <div className="reel-media" ref={box} onClick={tap}>
-      {p.mediaKind === "video" ? (
+    <div className={`reel-media ${fits ? "" : "whole"}`} ref={box} onClick={tap}>
+      {!fits ? near && (
+        // A wide, square or portrait post keeps the shape its owner chose, over a soft copy of itself.
+        <>
+          {glow && <img className="reel-glow" src={glow} alt="" aria-hidden />}
+          <PostMedia post={p} video={{ muted, loop: true, playsInline: true, preload: active || next ? "auto" : "metadata" }} imgProps={{ loading: "eager" }} />
+        </>
+      ) : p.mediaKind === "video" ? (
         near ? <TrimmedVideo s={slidesOf(p)[0]} muted={muted} loop playsInline preload={active || next ? "auto" : "metadata"} /> : null
       ) : slidesOf(p).length > 1 ? (
         <PostMedia post={{ ...p, aspect: undefined }} fit="cover" imgProps={{ loading: near ? "eager" : "lazy" }} />

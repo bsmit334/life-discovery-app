@@ -14,3 +14,10 @@
 .ro-wait { display: inline-block; margin: 0 auto; width: 30px; height: 30px; border: 3px solid rgba(255,255,255,.3); border-top-color: #fff; border-radius: 50%; animation: ro-turn .9s linear infinite; }
 @keyframes ro-turn { to { transform: rotate(1turn); } }
 @media (prefers-reduced-motion: reduce) { .ro-wait { animation-duration: 3s; } }
+
+/* A post that isn't phone-shaped, shown whole. */
+.reel-media.whole { display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.reel-media.whole .reel-glow { position: absolute; inset: 0; transform: scale(1.3); filter: blur(28px) brightness(.55) saturate(1.2); }
+.reel-media.whole .pm-one, .reel-media.whole .pm-carousel { position: relative; flex: none; }
+.reel-media.whole .pm-carousel { height: auto; aspect-ratio: var(--pm-shape) !important; }
+.reel-media.whole .pm-count { top: 12px; }

@@ -891,3 +891,9 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - **Tap the name to change it.** It was a box partway down Customize, then Style. Now the name of the board you're on (top row, with a pencil), its title on the board, and the pencil in More all open one small sheet (`components/board/RenameBoard.tsx`). Boards inside a board work the same way from their title and More.
 - **One name.** A separate board's title is always its name (`toBoard` in `lib/boards.ts`), so the two can't drift apart. Your Life Board's own name now shows in the top row too, and leaving it empty brings back the usual one.
 - **Only the owner renames a separate board**, as before. Friends who can edit it don't see the pencil.
+
+## 99. Posts look right wherever they show up (Dec 23, 2026, getting ready for launch)
+
+- **Reels shows a post in the shape its owner chose.** Only full-screen (9:16) posts fill the screen. Wide, square and portrait ones used to lose their sides; now they're whole, over a soft copy of themselves (`fillsScreen` in `lib/postMedia.ts`). On Home, wide and square videos keep their shape too.
+- **A video always has a picture.** Search, chat cards, link previews, the studio and the curators' lists use the video's still (`pictureOf`, `pictureSql`). A new place that shows a post as a picture should use one of these, never `media_url` alone.
+- **Businesses post through the same screens as everyone.** The dashboard had its own quick upload that skipped cropping, the smaller video copy and the still. "Share a post or reel" now opens `/new?place=<listing>`, already tagged to their listing.

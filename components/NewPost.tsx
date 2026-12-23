@@ -13,6 +13,7 @@ import {
   type Aspect, type PostFormat,
 } from "@/lib/postMedia";
 import { POST_TOPICS } from "@/lib/postTopics";
+import type { Profile } from "@/lib/types";
 import Avatar from "./Avatar";
 import Icon from "./Icon";
 
@@ -92,7 +93,7 @@ async function bake(it: Item, aspect: Aspect): Promise<{ file: File; filterBaked
   return { file: new File([blob], "photo.jpg", { type: "image/jpeg" }), filterBaked };
 }
 
-export default function NewPost({ ideas, username, name, enabled, skill }: { /** Came from a skill's page to share a video of it. */ skill?: { id: string; name: string }; ideas: { id: string; title: string }[]; username: string; name: string; enabled: boolean }) {
+export default function NewPost({ ideas, me, enabled, skill, place = "" }: { /** Came from a skill's page to share a video of it. */ skill?: { id: string; name: string }; ideas: { id: string; title: string }[]; me: Profile; /** Tagged to this place from the start. */ place?: string; enabled: boolean }) {
   const router = useRouter();
   const [format, setFormat] = useState<PostFormat>(skill ? "reel" : "post");
   const [step, setStep] = useState<Step>("pick");
@@ -100,7 +101,7 @@ export default function NewPost({ ideas, username, name, enabled, skill }: { /**
   const [cur, setCur] = useState(0);
   const [aspect, setAspect] = useState<Aspect>("4:5");
   const [caption, setCaption] = useState("");
-  const [idea, setIdea] = useState("");
+  const [idea, setIdea] = useState(place);
   const [topic, setTopic] = useState("");
   const [pick, setPick] = useState<SkillPick>({ skills: skill ? [skill.id] : [], kind: "" });
   const skillData = useSkills();
@@ -218,7 +219,7 @@ export default function NewPost({ ideas, username, name, enabled, skill }: { /**
     setCur(0);
     setStep("pick");
     setCaption("");
-    setIdea("");
+    setIdea(place);
     setTopic("");
     setPick({ skills: [], kind: "" });
     setRights(false);
@@ -418,8 +419,8 @@ export default function NewPost({ ideas, username, name, enabled, skill }: { /**
           {step === "caption" && (
             <div className="stack">
               <div className="row" style={{ gap: 10, flexWrap: "nowrap" }}>
-                <Avatar p={{ name, username, avatarUrl: undefined }} size={28} />
-                <b className="small">{username}</b>
+                <Avatar p={me} size={28} />
+                <b className="small">{me.username}</b>
               </div>
               <div className="ce-cap">
                 <textarea value={caption} onChange={(e) => setCaption(e.target.value)} maxLength={2200} placeholder="Write a caption... What is it? Where? Would you recommend it to a first-timer?" autoFocus />
@@ -493,7 +494,7 @@ export default function NewPost({ ideas, username, name, enabled, skill }: { /**
               {readying && <p className="muted small" style={{ margin: 0 }}>We&apos;re making it smaller so it uploads and plays faster. Keep Lively open.</p>}
               {progress !== null && (readying || progress < 100) && <button className="btn block" onClick={() => job.current?.abort()}>Cancel</button>}
               {tagged && !pick.kind ? <p className="muted small" style={{ margin: 0 }}>Say what kind of video it is to share.</p> : !(idea || topic || tagged) ? <p className="muted small" style={{ margin: 0 }}>{skillsOn ? "Tag a skill or a place, or pick what it's about, to share." : "Tag a place or pick what it's about to share."}</p> : !rights && <p className="muted small" style={{ margin: 0 }}>Tick the box above to share.</p>}
-              <p className="muted small" style={{ margin: 0 }}>Posts are public to everyone signed in and appear on @{username}{format === "reel" ? " and in Reels" : ""}. If your account is new, a curator has a quick look before your posts reach Reels. Anyone can report a post; curators can remove it.</p>
+              <p className="muted small" style={{ margin: 0 }}>Posts are public to everyone signed in and appear on @{me.username}{format === "reel" ? " and in Reels" : ""}. If your account is new, a curator has a quick look before your posts reach Reels. Anyone can report a post; curators can remove it.</p>
             </div>
           )}
         </div>

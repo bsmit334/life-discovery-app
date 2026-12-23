@@ -10,7 +10,7 @@ import { notify } from "./notifications";
 import { strangerMayBuzz } from "./push";
 import { cleanCategory, cleanPronouns, isPreset, MAX_ORDER, MAX_PINS, styleOf, type ProfileStyle } from "./profileStyle";
 import { cleanDesign, isPlain, onlyVisible, pickedIds, type ProfileDesign } from "./profileDesign";
-import { cleanAspect, cleanFormat, cleanFraming, MAX_SLIDES, type Slide } from "./postMedia";
+import { cleanAspect, cleanFormat, cleanFraming, MAX_SLIDES, slidesOf, type Slide } from "./postMedia";
 import { REPORT_KINDS, type ReportKind } from "./reportKinds";
 export { REPORT_KINDS, type ReportKind };
 export { searchAccounts } from "./people";
@@ -614,14 +614,14 @@ export async function adminPostReports(adminId: string) {
   const d = await db();
   if (!(await isAdmin(d, adminId))) throw new AppError(403, "Admins only.");
   const rows = await d.query(
-    `select r.*, r.id, r.reason, r.created_at, p.id as post_id, p.media_url, p.media_kind, p.caption, p.status, u.username
+    `select r.*, r.id, r.reason, r.created_at, p.id as post_id, p.media_url, p.media_kind, p.slides, p.caption, p.status, u.username
        from post_reports r join posts p on p.id = r.post_id join users u on u.id = p.user_id
       where r.status = 'open' order by r.created_at desc`,
     // copyright and privacy reports are sorted first below
   );
   const urgent = (k?: string) => (k === "copyright" || k === "privacy" ? 0 : 1);
   rows.sort((a, b) => urgent(a.kind) - urgent(b.kind));
-  return rows.map((r) => ({ id: r.id, reason: r.reason, kind: (r.kind ?? "other") as ReportKind, postId: r.post_id, mediaUrl: r.media_url, mediaKind: r.media_kind, caption: r.caption, status: r.status, username: r.username }));
+  return rows.map((r) => ({ id: r.id, reason: r.reason, kind: (r.kind ?? "other") as ReportKind, postId: r.post_id, slide: slidesOf(toPost({ ...r, id: r.post_id }))[0], caption: r.caption, status: r.status, username: r.username }));
 }
 
 /** "untag" leaves the post up but takes it out of the skill pages: fine as a post, wrong as a lesson. */

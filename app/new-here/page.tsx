@@ -1,3 +1,5 @@
+import VideoStill from "@/components/VideoStill";
+import { slidesOf } from "@/lib/postMedia";
 import type { Metadata } from "next";
 import Link from "next/link";
 import CitySwitcher from "@/components/CitySwitcher";
@@ -96,7 +98,7 @@ export default async function Page() {
             <div className="post-strip">
               {strip.map((p) => (
                 <Link prefetch={false} key={p.id} href={`/p/${p.id}`} className="tile" aria-label={`Post by ${p.author.username}`}>
-                  {p.mediaKind === "video" ? <video src={`${p.mediaUrl}#t=0.1`} muted playsInline preload="metadata" /> : <img src={p.mediaUrl.replace(/w=\d+/, "w=300")} alt="" loading="lazy" />}
+                  {p.mediaKind === "video" ? <VideoStill s={slidesOf(p)[0]} /> : <img src={p.mediaUrl.replace(/w=\d+/, "w=300")} alt="" loading="lazy" />}
                 </Link>
               ))}
             </div>

@@ -3,28 +3,25 @@ import { cityToday } from "@/lib/dates";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { call, uploadFile } from "@/lib/client";
+import { call } from "@/lib/client";
 import type { Deal, ListingStats } from "@/lib/business";
-import { takePhotos } from "@/lib/postMedia";
+import type { Slide } from "@/lib/postMedia";
+import VideoStill from "./VideoStill";
 
-type Clip = { id: string; kind: "image" | "video"; url: string };
+type Clip = { id: string; kind: "image" | "video"; slide: Slide };
 
 function Stat({ n, label }: { n: number; label: string }) {
   return <div className="stat"><b>{n.toLocaleString()}</b><span className="muted small">{label}</span></div>;
 }
 
 /** One listing the business manages: numbers, deals and clips. */
-export function ListingPanel({ activity, stats, deals: initialDeals, clips: initialClips, uploads, offers = false }: { activity: { id: string; title: string; address?: string }; stats: ListingStats; deals: Deal[]; clips: Clip[]; uploads: boolean; offers?: boolean }) {
+export function ListingPanel({ activity, stats, deals: initialDeals, clips, uploads, offers = false }: { activity: { id: string; title: string; address?: string }; stats: ListingStats; deals: Deal[]; clips: Clip[]; uploads: boolean; offers?: boolean }) {
   const [deals, setDeals] = useState(initialDeals);
-  const [clips, setClips] = useState(initialClips);
   const [deal, setDeal] = useState({ title: "", detail: "", url: "", endsOn: "", firstTimer: false });
   const [code, setCode] = useState("");
   const [redeemMsg, setRedeemMsg] = useState("");
   const [adding, setAdding] = useState(false);
   const [err, setErr] = useState("");
-  const [progress, setProgress] = useState<number | null>(null);
-  const [caption, setCaption] = useState("");
-  const [rights, setRights] = useState(false);
   const today = cityToday();
 
   async function addDeal() {
@@ -37,29 +34,6 @@ export function ListingPanel({ activity, stats, deals: initialDeals, clips: init
     } catch (e) {
       setErr((e as Error).message);
     }
-  }
-  /** One clip, or up to 10 photos shared together as one post. */
-  async function upload(picked: File[]) {
-    if (!picked.length) return;
-    setErr("");
-    if (picked.length > 1 && picked.some((f) => f.type.startsWith("video/"))) return setErr("Share one clip on its own, or up to 10 photos together.");
-    const { keep: files, note } = takePhotos(0, picked);
-    if (files.some((f) => f.size > 50 * 1024 * 1024)) return setErr("Each file can be up to 50 MB. Try a shorter clip.");
-    try {
-      setProgress(0);
-      const slides: { path: string }[] = [];
-      for (let n = 0; n < files.length; n++) {
-        const up = await uploadFile(files[n], (pct) => setProgress(Math.round(((n + pct / 100) / files.length) * 100)));
-        slides.push({ path: up.path });
-      }
-      const p = await call<{ id: string; mediaKind: "image" | "video"; mediaUrl: string }>("/api/posts", { path: slides[0].path, slides, caption, activityId: activity.id, rightsConfirmed: rights });
-      setClips([{ id: p.id, kind: p.mediaKind, url: p.mediaUrl }, ...clips]);
-      setCaption("");
-      setErr(note);
-    } catch (e) {
-      setErr((e as Error).message);
-    }
-    setProgress(null);
   }
 
   return (
@@ -131,22 +105,13 @@ export function ListingPanel({ activity, stats, deals: initialDeals, clips: init
         {clips.length > 0 && (
           <div className="post-strip" style={{ marginBottom: 10 }}>
             {clips.map((c) => (
-              <Link key={c.id} href={`/p/${c.id}`} className="tile">{c.kind === "video" ? <video src={`${c.url}#t=0.1`} muted playsInline preload="metadata" /> : <img src={c.url} alt="" loading="lazy" />}</Link>
+              <Link key={c.id} href={`/p/${c.id}`} className="tile">{c.kind === "video" ? <VideoStill s={c.slide} /> : <img src={c.slide.url} alt="" loading="lazy" />}</Link>
             ))}
           </div>
         )}
         {uploads ? (
-          <div className="stack">
-            <input placeholder="Caption (optional)" value={caption} onChange={(e) => setCaption(e.target.value)} />
-            <label className="row" style={{ fontWeight: 400, flexWrap: "nowrap", alignItems: "flex-start", margin: 0 }}>
-              <input type="checkbox" style={{ width: "auto" }} checked={rights} onChange={(e) => setRights(e.target.checked)} />
-              <span className="small">We made this or have permission to use it, including any music, and anyone shown agreed.</span>
-            </label>
-            <label className="btn dark" style={{ margin: 0, alignSelf: "flex-start", opacity: rights ? 1 : 0.5 }}>
-              {progress === null ? "Upload a clip or photos" : `Uploading ${progress}%`}
-              <input type="file" accept="image/*,video/*" multiple hidden disabled={progress !== null || !rights} onChange={(e) => { const picked = [...(e.target.files ?? [])]; e.target.value = ""; upload(picked); }} />
-            </label>
-            <p className="muted small" style={{ margin: 0 }}>Pick up to 10 photos to share together, or one clip. Up to 50 MB each.</p>
+          <div className="row">
+            <Link className="btn dark" href={`/new?place=${activity.id}`}>Share a post or reel</Link>
           </div>
         ) : (
           <p className="notice">Uploads switch on once the site's storage keys are added.</p>
