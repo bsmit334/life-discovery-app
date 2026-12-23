@@ -52,7 +52,7 @@ export default function Page() {
       <p>Phones often save the exact place a photo was taken inside the file. We remove that from videos and from JPEG, PNG and WebP photos on your device before they upload. We can't do this for GIFs.</p>
 
       <h3>Cookies and storage on your device</h3>
-      <p>We use only what the app needs: a cookie that keeps you logged in (30 days), one that remembers your city, one that lets you change your answer to an invite if you don't have an account (180 days), and one that lasts a day if a sign-up is refused because of age. Your browser also stores small things like tips you closed, who invited you and draft plans. There are no advertising or tracking cookies.</p>
+      <p>We use only what the app needs: a cookie that keeps you logged in (30 days), one that keeps your other accounts logged in if you add more than one on the same device (30 days), one that remembers your city, one that lets you change your answer to an invite if you don't have an account (180 days), and one that lasts a day if a sign-up is refused because of age. Your browser also stores small things like tips you closed, who invited you and draft plans. There are no advertising or tracking cookies.</p>
 
       <h2>Who else handles your information</h2>
       <p>We use a small number of service providers to run Lively. They process information only to provide their service to us.</p>
