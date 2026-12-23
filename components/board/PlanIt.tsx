@@ -2,15 +2,18 @@
 // From the board to real life: pick a night, invite friends, and it's a plan.
 // The save gets the date (a countdown on the board), friends get an invite, and afterwards the
 // board asks how it went and lets you swap in your own photo.
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import Icon from "../Icon";
 import { call } from "@/lib/client";
 import { placeLine } from "@/lib/place";
 import { clock } from "@/lib/nightKinds";
+import type { GroupPlan } from "@/lib/friends";
+import type { InviteResult } from "@/lib/planInvites";
+import { forServer, type Invitees } from "@/lib/textInvite";
+import { TextThem, told } from "../invite/InviteOutcome";
+import WhoPicker, { NOBODY, whoCount, whoLabel } from "../invite/WhoPicker";
 import type { Item } from "./media";
-
-interface Friend { id: string; name: string; username: string }
 
 export const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 function nextDay(dow: number, after = 0) {
@@ -54,15 +57,13 @@ export default function PlanIt({ item, onPlanned, onClose, backLabel = "Back to 
   const [date, setDate] = useState(item.planDate ?? "");
   const [time, setTime] = useState("");
   const [note, setNote] = useState("");
-  const [friends, setFriends] = useState<Friend[] | null>(null);
-  const [pick, setPick] = useState<Set<string>>(new Set());
+  const [who, setWho] = useState<Invitees>(NOBODY);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [done, setDone] = useState<{ date: string; planId?: string; invited: string[] } | null>(null);
+  const [done, setDone] = useState<{ date: string; planId?: string; result?: InviteResult; link?: string } | null>(null);
 
-  useEffect(() => {
-    call<Friend[]>("/api/friends", undefined, "GET").then(setFriends).catch(() => setFriends([]));
-  }, []);
+  const timeText = time ? clock(Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5))) : undefined;
+  const said = done?.result ? told(done.result) : [];
 
   async function go() {
     if (!date) return setError("Pick a night first.");
@@ -70,13 +71,10 @@ export default function PlanIt({ item, onPlanned, onClose, backLabel = "Back to 
     setError("");
     try {
       await onPlanned(date);
-      let planId: string | undefined;
-      const invited = friends?.filter((f) => pick.has(f.username)) ?? [];
-      if (invited.length) {
-        const p = await call<{ id: string }>("/api/plans", { activityId: item.activityId, title: item.title, planDate: date, timeText: time ? clock(Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5))) : undefined, note: note.trim() || undefined, invite: invited.map((f) => f.username) });
-        planId = p.id;
-      }
-      setDone({ date, planId, invited: invited.map((f) => f.name.split(" ")[0]) });
+      if (!whoCount(who)) return setDone({ date });
+      const p = await call<GroupPlan & { result?: InviteResult }>("/api/plans", { activityId: item.activityId, title: item.title, planDate: date, timeText, note: note.trim() || undefined, who: forServer(who) });
+      const link = who.phones?.length ? new URL((await call<{ url: string }>("/api/share", { kind: "plan", id: p.id })).url, window.location.origin).toString() : undefined;
+      setDone({ date, planId: p.id, result: p.result, link });
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -94,15 +92,17 @@ export default function PlanIt({ item, onPlanned, onClose, backLabel = "Back to 
         {done ? (
           <>
             <div className="planit-done">
-              <span className="planit-day">{niceDay(done.date)}{time ? `, ${clock(Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5)))}` : ""}</span>
+              <span className="planit-day">{niceDay(done.date)}{timeText ? `, ${timeText}` : ""}</span>
               <b>{item.title}</b>
               <span className="muted small">
-                {done.invited.length ? `${done.invited.join(", ")} ${done.invited.length === 1 ? "is" : "are"} invited. You'll see when they're in.` : "It's on your board with a countdown."}
+                {said.length ? `${said.join(" ")} You'll see when they're in.` : "It's on your board with a countdown."}
                 {" "}After, your board will ask how it went, and you can add your own photo.
               </span>
             </div>
+            {done.result?.failed.map((f) => <p key={f} className="error" style={{ margin: 0 }}>{f}</p>)}
+            {done.link && <TextThem phones={who.phones ?? []} plan={{ title: item.title, planDate: done.date, timeText }} url={done.link} />}
             <div className="row" style={{ flexWrap: "wrap" }}>
-              {done.planId && <Link href={`/plan/${done.planId}`} className="btn primary"><Icon name="people" size={16} /> Open the plan</Link>}
+              {done.planId && <Link href={`/plan/${done.planId}`} className={`btn ${done.link ? "" : "primary"}`}><Icon name="people" size={16} /> Open the plan</Link>}
               <a className="btn" href={calendarHref(item.title, done.date, { time, place: item.place ? placeLine(item.place) : item.activity?.address })} download={`${item.title.slice(0, 40)}.ics`}><Icon name="calendar" size={16} /> Add to calendar</a>
               {item.activityId && <Link href={`/activity/${item.activityId}`} className="btn">Details and booking</Link>}
             </div>
@@ -124,25 +124,9 @@ export default function PlanIt({ item, onPlanned, onClose, backLabel = "Back to 
             <div className="field"><label htmlFor="pi-t">Time (optional)</label><input id="pi-t" type="time" value={time} onChange={(e) => setTime(e.target.value)} /></div>
             <div className="field">
               <label>Who's coming</label>
-              {friends === null ? (
-                <span className="small muted">Loading your friends...</span>
-              ) : friends.length === 0 ? (
-                <span className="small muted">Just you for now. Friends (people you follow who follow you back) show up here to invite.</span>
-              ) : (
-                <div className="planit-friends">
-                  {friends.map((f) => {
-                    const on = pick.has(f.username);
-                    return (
-                      <button key={f.id} className={`planit-friend ${on ? "on" : ""}`} aria-pressed={on} onClick={() => setPick((s) => { const n = new Set(s); if (on) n.delete(f.username); else n.add(f.username); return n; })}>
-                        <span className="invite-av">{on ? <Icon name="check" size={16} /> : f.name.slice(0, 1).toUpperCase()}</span>
-                        <span className="ellipsis">{f.name.split(" ")[0]}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
+              <WhoPicker value={who} onChange={setWho} />
             </div>
-            {pick.size > 0 && (
+            {whoCount(who) > 0 && (
               <div className="field">
                 <label htmlFor="pi-n">Note for your friends (optional)</label>
                 <input id="pi-n" value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} placeholder="Where to meet, what to bring" />
@@ -151,7 +135,7 @@ export default function PlanIt({ item, onPlanned, onClose, backLabel = "Back to 
             )}
             {error && <p className="error" style={{ margin: 0 }}>{error}</p>}
             <button className="btn primary block" disabled={busy || !date} onClick={go}>
-              {busy ? "Making it a plan..." : pick.size ? `Invite ${pick.size} and make it a plan` : "Make it a plan"}
+              {busy ? "Making it a plan..." : whoCount(who) ? `Invite ${whoLabel(who)} and make it a plan` : "Make it a plan"}
             </button>
             {item.planDate && <button className="btn block" disabled={busy} onClick={async () => { setBusy(true); try { await onPlanned(""); onClose(); } catch (e) { setError((e as Error).message); setBusy(false); } }}>Take the date off</button>}
           </>

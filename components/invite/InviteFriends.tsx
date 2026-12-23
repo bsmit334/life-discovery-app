@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import type { GroupPlan } from "@/lib/friends";
 import Icon from "../Icon";
 import InviteSheet, { type PlanSource } from "./InviteSheet";
 
@@ -8,7 +9,7 @@ export default function InviteFriends({ title, source, guest, askWhen, className
   title: string; source: PlanSource; guest?: boolean; askWhen?: boolean; className?: string; /** Open by itself after someone signs up to use it (?invite=1). */ auto?: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const [plan, setPlan] = useState<{ id: string; people: string[] } | null>(null);
+  const [plan, setPlan] = useState<GroupPlan | null>(null);
   useEffect(() => { if (auto && !guest && new URLSearchParams(window.location.search).get("invite") === "1") setOpen(true); }, [auto, guest]);
   const start = () => {
     if (guest) window.location.href = `/signup?next=${encodeURIComponent(`${window.location.pathname}?invite=1`)}`;
@@ -17,7 +18,7 @@ export default function InviteFriends({ title, source, guest, askWhen, className
   return (
     <>
       <button type="button" className={className} onClick={start}><Icon name="people" size={18} /> {plan ? "Invite more" : "Invite friends"}</button>
-      {open && <InviteSheet title={title} source={source} plan={plan ?? undefined} askWhen={askWhen} exclude={plan?.people} onPlan={(p) => setPlan({ id: p.id, people: p.members.map((m) => m.username) })} onClose={() => setOpen(false)} />}
+      {open && <InviteSheet title={title} source={source} plan={plan ?? undefined} askWhen={askWhen} exclude={plan?.members.map((m) => m.username)} onPlan={setPlan} onClose={() => setOpen(false)} />}
     </>
   );
 }
