@@ -85,8 +85,9 @@ describe("listing photos", () => {
     const bare = [...london, ...toronto].filter((a) => /^(tor_)?(idea|fest)_/.test(a.id) && !a.media.url && !IDEA_WIKI[a.id]);
     expect(bare.map((a) => a.title)).toEqual([]);
   });
-  it("only names listings that exist", () => {
-    const missing = Object.keys(LISTING_PHOTO).filter((id) => !find(id));
+  it("only names listings that exist", async () => {
+    const { TWINS } = await import("@/lib/samePlace"); // left out of lists, but their own page still opens
+    const missing = Object.keys(LISTING_PHOTO).filter((id) => !find(id) && !TWINS[id]);
     expect(missing).toEqual([]);
   });
   it("replaces a wrong Wikipedia photo, and never shows a hidden website photo", () => {

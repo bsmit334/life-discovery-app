@@ -4,7 +4,7 @@
 import type { Activity } from "./types";
 
 /** Pairs the name and address don't give away: the one to hide, and the one that stays. */
-const TWINS: Record<string, string> = {
+export const TWINS: Record<string, string> = {
   "osm_node_1725888624": "cls_victory-ma",
   "spot_dc7b8d007bba4edc": "ldn_komoka",
   "mst_forest-city-film-festival": "fest_forest-city-film-festival",
