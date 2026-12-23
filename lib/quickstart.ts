@@ -10,6 +10,7 @@ import { getActivity, getFeed, listBoard, savePreferences } from "./services";
 import { toCard, type CardActivity } from "./recommend";
 import { DEFAULT_CITY, type CityId } from "./cities";
 import type { Activity, BoardItem, Category, Preferences } from "./types";
+import { cleanBudget, topLevel } from "./range";
 
 export const STARTER_SIZE = 6;
 /** Extra picks sent along, so swapping one out is instant. */
@@ -69,7 +70,7 @@ const kindOf = (a: Activity) => a.id.match(/^gd_([a-z]+)-/)?.[1] ?? a.placeKind 
 
 /** Pick a starter board from feed-ordered activities. Pure, so it's easy to test. */
 export function pickStarter(feed: Activity[], interests: Category[], budget: Preferences["budget"], month: number, firstId?: string): Starter {
-  const max = { free: 0, low: 1, medium: 2, any: 3 }[budget];
+  const max = topLevel(budget);
   const ready = new Map(feed.map((a) => [a.id, readiness(a, month)]));
   const affordable = (a: Activity) => a.costTier <= max;
   // Best first: affordable, with a photo, doable soon, a real listing over a sample one. Feed order breaks ties.
@@ -147,7 +148,7 @@ export function pickStarter(feed: Activity[], interests: Category[], budget: Pre
 export async function starterFor(userId: string, input: { interests?: unknown; budget?: unknown; first?: unknown }, city: CityId = DEFAULT_CITY): Promise<Starter> {
   const prefs = await savePreferences(userId, {
     interests: Array.isArray(input.interests) ? (input.interests as Category[]) : [],
-    ...(typeof input.budget === "string" ? { budget: input.budget as Preferences["budget"] } : {}),
+    ...(cleanBudget(input.budget) ? { budget: cleanBudget(input.budget)! } : {}),
   });
   const feed = (await getFeed(userId, city)).map((r) => r.activity);
   return pickStarter(feed, prefs.interests, prefs.budget, new Date().getMonth(), typeof input.first === "string" ? input.first : undefined);

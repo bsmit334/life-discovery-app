@@ -1,3 +1,4 @@
+import { meets, minutesIn, type Range } from "../range";
 import type { Guide } from "../guides/types";
 import { ENDURANCE_PROGRAMS } from "./endurance";
 import { EXERCISES } from "./exercises";
@@ -103,7 +104,7 @@ export function weeklySets(p: Program, phase: number): [Muscle, number][] {
 }
 
 // ---------- find my program ----------
-export interface Answers { goal?: GoalId; sport?: SportId; level?: LevelId; days?: number; kit?: KitId }
+export interface Answers { goal?: GoalId; sport?: SportId; level?: LevelId; days?: number; /** The most days, when they gave a range. */ daysTo?: number; /** How long a session can be, in minutes. */ session?: Range; kit?: KitId }
 export interface Match { p: Program; score: number; reasons: string[]; note?: string }
 
 export function matchPrograms(a: Answers, max = 3): Match[] {
@@ -119,11 +120,18 @@ export function matchPrograms(a: Answers, max = 3): Match[] {
       else { score -= 15; notes.push("You may find it easy, so start heavier or further in."); }
     }
     if (a.days) {
-      const gap = p.days - a.days;
-      if (gap === 0) { score += 20; reasons.push(`${p.days} days a week, like you asked`); }
+      const most = Math.max(a.days, a.daysTo ?? a.days);
+      const gap = p.days > most ? p.days - most : Math.min(0, p.days - a.days);
+      if (gap === 0) { score += 20; reasons.push(most > a.days ? `${p.days} days a week fits your ${a.days} to ${most}` : `${p.days} days a week, like you asked`); }
       else if (gap < 0) { score += Math.max(0, 14 + gap * 6); reasons.push(`Only ${p.days} days a week`); }
       else if (p.id === "push-pull-legs" && a.days >= 3) { score -= 4; reasons.push("Works with 3 days too, one of each"); }
       else { score -= gap * 18; notes.push(`It asks for ${p.days} sessions a week.`); }
+    }
+    if (a.session) {
+      const has = minutesIn(p.minutes);
+      if (has && meets(has, a.session)) { score += 12; reasons.push("Sessions fit your time"); }
+      else if (has && a.session.max !== null && has.min > a.session.max) { score -= 25; notes.push(`Sessions run ${p.minutes}.`); }
+      else score -= 6;
     }
     if (a.kit) {
       if (p.kit.includes(a.kit)) { score += 15; reasons.push(p.kit[0] === a.kit || a.kit !== "gym" ? "Fits your setup" : "Works in a gym"); }

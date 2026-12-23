@@ -28,7 +28,8 @@ export const CATEGORY_LABELS: Record<Category, string> = {
 
 export type Energy = "low" | "medium" | "high";
 export type Social = "solo" | "social" | "either";
-export type Budget = "free" | "low" | "medium" | "any";
+/** A preset, or a range someone set in dollars: "20-60" or "20+". Read it with lib/range.ts. */
+export type Budget = "free" | "low" | "medium" | "any" | `${number}-${number}` | `${number}+`;
 export type TimeWindow = "evening" | "weekend" | "flexible";
 
 export type Role = "user" | "admin";

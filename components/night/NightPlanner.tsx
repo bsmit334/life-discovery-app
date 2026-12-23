@@ -8,12 +8,14 @@ import type { Media } from "@/lib/types";
 import FriendPicker from "../FriendPicker";
 import Icon from "../Icon";
 import Img from "../Img";
+import RangePick from "../RangePick";
 import OwnSpotSheet from "./OwnSpotSheet";
 
 type Around = { kind: "place" | "event"; id: string; title: string; sub: string; media: Media; date?: string; stop: StopKind; timed: boolean };
 type Row = { key: number; kind: StopKind; label: string; timeText: string; spot?: OwnSpot };
 const MAX_NIGHTS = 4;
 const ELSEWHERE = "*";
+const EACH = [{ v: "", l: "No limit" }, { v: "0-30", l: "Up to $30" }, { v: "30-60", l: "$30 to $60" }, { v: "60-100", l: "$60 to $100" }];
 const short = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
 
 /** Starting a night out: when, what kind, where, who. Lively fills in the spots to vote on. */
@@ -27,6 +29,7 @@ export default function NightPlanner({ today, nights, areas, city, invited, arou
   const [area, setArea] = useState("");
   const [near, setNear] = useState("");
   const [title, setTitle] = useState("");
+  const [budget, setBudget] = useState("");
   const [rows, setRows] = useState<Row[] | null>(null);
   const [typing, setTyping] = useState<Row | null>(null);
   const [dry, setDry] = useState(false);
@@ -48,7 +51,7 @@ export default function NightPlanner({ today, nights, areas, city, invited, arou
     setBusy(true);
     setErr("");
     try {
-      const p = await call<{ id: string }>("/api/plans/night", { dates, start, vibe, area: area === ELSEWHERE ? "" : area, near: area === ELSEWHERE ? near : "", dry, invite, title, ...(rows ? { stops: rows.map(({ kind, label, timeText, spot }) => ({ kind, label, timeText, spot })) } : {}), ...(around ? (around.kind === "event" ? { eventId: around.id } : { activityId: around.id }) : {}) });
+      const p = await call<{ id: string }>("/api/plans/night", { dates, start, vibe, area: area === ELSEWHERE ? "" : area, near: area === ELSEWHERE ? near : "", dry, invite, title, budget, ...(rows ? { stops: rows.map(({ kind, label, timeText, spot }) => ({ kind, label, timeText, spot })) } : {}), ...(around ? (around.kind === "event" ? { eventId: around.id } : { activityId: around.id }) : {}) });
       router.push(`/plan/${p.id}`);
     } catch (e) {
       setErr((e as Error).message);
@@ -163,6 +166,9 @@ export default function NightPlanner({ today, nights, areas, city, invited, arou
         </div>
       )}
       {!rows && <label className="night-check"><input type="checkbox" checked={dry} onChange={(e) => setDry(e.target.checked)} /> Skip the bars (dessert or bubble tea instead of drinks)</label>}
+
+      <RangePick label="Budget each (optional)" unit="$" own="My own" presets={EACH} value={budget} onChange={setBudget} />
+      {budget && <p className="muted small night-each">Your friends see this on the plan. We don't know every price, so check the menu or tickets before you book.</p>}
 
       <div>
         <label htmlFor="nt">Name it (optional)</label>

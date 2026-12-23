@@ -5,6 +5,8 @@ import Link from "next/link";
 import FoodGuide, { type EatCard } from "@/components/FoodGuide";
 import FoodTabs from "@/components/food/FoodTabs";
 import GuideCards from "@/components/GuideCards";
+import RangeParam from "@/components/RangeParam";
+import { meets, minutesIn, readRange } from "@/lib/range";
 import OwnCards from "@/components/own/OwnCards";
 import { myGuides, sharedGuides } from "@/lib/ownGuides";
 import { allPublished } from "@/lib/services";
@@ -19,14 +21,17 @@ import StoryRow from "@/components/StoryRow";
 
 export const dynamic = "force-dynamic";
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
+export default async function Page({ searchParams }: { searchParams: Promise<{ tab?: string; time?: string }> }) {
   // Anyone can browse; saving or planning asks a signed-out visitor to sign up.
   const { user: u, id: viewer } = await pageViewer();
-  const cook = (await searchParams).tab === "cook";
+  const sp = await searchParams;
+  const cook = sp.tab === "cook";
   const tabs = <FoodTabs on={cook ? "cook" : "out"} />;
   if (cook) {
     const [all, mine, theirs] = await Promise.all([allPublished(), u ? myGuides(u.id, "recipe") : null, sharedGuides(viewer, "recipe")]);
     const recipes = all.filter((a) => a.id.startsWith("gd_recipe-"));
+    const time = readRange(sp.time);
+    const shown = time ? recipes.filter((a) => { const t = minutesIn(a.timeText); return t && meets(t, time); }) : recipes;
     return (
       <main className="page">
         <Nav admin={u?.role === "admin"} name={u?.name} guest={!u} />
@@ -43,7 +48,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
         {mine?.guides.length ? <OwnCards items={mine.guides} /> : <div className="own-empty"><p>Keep the recipes you love in one place: family ones, ones you made up, ones you found online. Only you can see them unless you share one.</p><Link href="/food/diary" className="linkish small">Want to write down what you eat too? Try the food diary</Link></div>}
         {theirs.length > 0 && <><h2 className="section-title">From members</h2><OwnCards items={theirs} by /></>}
         <h2 className="section-title">From Lively</h2>
-        <GuideCards items={recipes} meta={(a) => `${a.timeText} · ${a.costText}`} />
+        <div className="range-set"><RangeParam name="time" label="Start to finish" unit="min" own="My own" presets={[{ v: "", l: "Any" }, { v: "0-20", l: "Up to 20 min" }, { v: "0-45", l: "Up to 45 min" }, { v: "60+", l: "An hour or more" }]} /></div>
+        {!shown.length && <p className="muted center" style={{ padding: 24 }}>No recipes take that long. Try a wider range.</p>}
+        <GuideCards items={shown} meta={(a) => `${a.timeText} · ${a.costText}`} />
       </main>
     );
   }

@@ -1,6 +1,8 @@
 import Link from "next/link";
 import Nav from "@/components/Nav";
 import StoryRow from "@/components/StoryRow";
+import RangeParam from "@/components/RangeParam";
+import { meets, moneyIn, rangeText, readRange } from "@/lib/range";
 import { pageViewer } from "@/lib/session";
 import { currentCity } from "@/lib/city";
 import { unsplash } from "@/lib/photos";
@@ -32,7 +34,7 @@ function Cards({ items }: { items: Card[] }) {
   );
 }
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ g?: string }> }) {
+export default async function Page({ searchParams }: { searchParams: Promise<{ g?: string; cost?: string }> }) {
   // Anyone can browse; saving or planning asks a signed-out visitor to sign up.
   const { user: u } = await pageViewer();
   const city = await currentCity();
@@ -48,7 +50,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ g
       return [{ href: `/activity/${id}`, title: b.title, summary: b.summary, photo: unsplash(b.photos[0], 640, 0.66), startup: fact("Startup cost"), earn: `People charge ${fact("What people charge")}`, group: g }];
     }),
   ];
-  const shown = group ? cards.filter((c) => c.group === group) : cards;
+  const inGroup = group ? cards.filter((c) => c.group === group) : cards;
+  const cost = readRange(sp.cost);
+  const costOf = (c: Card) => moneyIn(c.startup);
+  const shown = cost ? inGroup.filter((c) => { const m = costOf(c); return m && meets(m, cost); }) : inGroup;
+  const unsaid = cost ? inGroup.filter((c) => !costOf(c)) : [];
+  const tab = (g?: string) => { const q = new URLSearchParams({ ...(g ? { g } : {}), ...(cost ? { cost: rangeText(cost) } : {}) }).toString(); return `/hustles${q ? `?${q}` : ""}`; };
   const help = localList("business", city.id);
   const makers = localList("makers", city.id);
   const skills = await memberSkills(city.id, 12);
@@ -67,12 +74,15 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ g
       </section>
 
       <div className="tabs" role="navigation" aria-label="Kinds of hustle">
-        <Link href="/hustles" className={!group ? "on" : ""}>All</Link>
-        {GROUPS.map((g) => <Link key={g.id} href={`/hustles?g=${g.id}`} className={group === g.id ? "on" : ""}>{g.name}</Link>)}
+        <Link href={tab()} className={!group ? "on" : ""}>All</Link>
+        {GROUPS.map((g) => <Link key={g.id} href={tab(g.id)} className={group === g.id ? "on" : ""}>{g.name}</Link>)}
       </div>
       {group && <p className="muted" style={{ margin: "-4px 0 12px" }}>{GROUPS.find((g) => g.id === group)!.blurb}</p>}
 
+      <div className="range-set"><RangeParam name="cost" label="What you can put in to start" unit="$" own="My own" presets={[{ v: "", l: "Any" }, { v: "0-0", l: "Nothing" }, { v: "0-100", l: "Up to $100" }, { v: "100-500", l: "$100 to $500" }]} /></div>
+      {!shown.length && <p className="muted center" style={{ padding: 24 }}>Nothing starts in that range. Try a wider one.</p>}
       <Cards items={shown} />
+      {unsaid.length > 0 && <p className="muted small" style={{ margin: "10px 4px 0" }}>Startup cost varies too much to list for: {unsaid.map((c, i) => <span key={c.href}>{i > 0 && ", "}<Link href={c.href} className="linkish">{c.title}</Link></span>)}.</p>}
 
       <section className="cblock">
         <div className="row between">

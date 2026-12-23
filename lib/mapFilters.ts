@@ -268,6 +268,8 @@ export interface Picks {
 }
 export const NO_PICKS: Omit<Picks, "section"> = { q: "", on: [], area: "", free: false, noChains: false, website: false, within: 0 };
 export const DISTANCES = [1, 2, 5, 10];
+/** Any distance someone types, to a tenth of a kilometre. 0 when it makes no sense. */
+export const kmOf = (v: unknown) => { const n = Math.round(Number(v) * 10) / 10; return n > 0 && n <= 200 ? n : 0; };
 
 /** How many filters are on, not counting the section. */
 export const countPicks = (p: Picks) => (p.q.trim() ? 1 : 0) + p.on.length + (p.area ? 1 : 0) + (p.free ? 1 : 0) + (p.noChains ? 1 : 0) + (p.website ? 1 : 0) + (p.within ? 1 : 0);
@@ -378,6 +380,6 @@ export function picksFromParams(u: URLSearchParams): Picks {
   return {
     ...NO_PICKS, section, q: (u.get("q") ?? "").slice(0, 80), on: (u.get("f") ?? "").split(",").filter((x) => known.has(x)), area: (u.get("area") ?? "").slice(0, 60),
     free: only.includes("free"), noChains: only.includes("nochains"), website: only.includes("website"),
-    within: DISTANCES.includes(Number(u.get("km"))) ? Number(u.get("km")) : 0,
+    within: kmOf(u.get("km")),
   };
 }

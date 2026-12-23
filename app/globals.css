@@ -2605,7 +2605,7 @@ label.pill.night-date { margin: 0; }
 .finder-goal.on span { color: rgba(255,255,255,.85); }
 .finder-q { margin-top: 14px; }
 .finder-q > b { display: block; margin-bottom: 7px; }
-.finder-rows { display: grid; grid-template-columns: repeat(3, auto); justify-content: start; gap: 0 32px; }
+.finder-rows { display: grid; grid-template-columns: repeat(2, auto); justify-content: start; gap: 0 32px; }
 .finder-out { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 18px; }
 .finder-match { display: flex; flex-direction: column; background: #fff; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; color: var(--ink); }
 .finder-match.best { border: 2px solid var(--accent); }
@@ -3201,3 +3201,24 @@ body:has(.modal-back) .toast-row { top: calc(14px + var(--safe-top)); bottom: au
 .stop-spot { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 10px; align-items: center; background: var(--soft); border-radius: 12px; padding: 8px 12px; font-size: 14px; }
 .stop-spot b, .stop-spot .small.ellipsis { display: block; }
 .stop-more { justify-content: center; }
+
+/* Your own range (Dec 23): quick answers, then From and To */
+.range { display: grid; gap: 8px; min-width: 0; }
+.range-label { font-size: 14px; font-weight: 600; }
+.range-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.range-own { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
+.range .range-own { scroll-margin: 90px 0 120px; }
+.range-own > label { margin: 0; display: grid; gap: 4px; font-size: 13px; font-weight: 600; flex: 0 1 150px; min-width: 0; }
+.range-own > label input { width: 100%; min-width: 0; }
+.range-own > .small { flex: 1 1 100%; }
+.range-box { position: relative; display: block; }
+.range-box i { position: absolute; top: 50%; right: 14px; transform: translateY(-50%); font-style: normal; font-weight: 500; color: var(--muted); pointer-events: none; }
+.range-box i:first-child { right: auto; left: 14px; }
+.range-box i:first-child + input { padding-left: 28px; }
+.range-box input:not(:last-child) { padding-right: 48px; }
+.range-set { display: grid; gap: 14px; margin: 4px 4px 18px; }
+.qs-budget { margin-top: 14px; }
+.night-each { margin: -8px 0 0; }
+.we-own { margin-top: 8px; }
+.mf-group .range-label { font-size: 13px; }
+.finder-q .range { gap: 7px; }

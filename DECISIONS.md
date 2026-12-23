@@ -510,3 +510,11 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 - **Public forms say so.** Events, added places and a watch party "somewhere else" are seen by others, so they tell people not to put a home address there. "My place" on a watch party still goes to `plan_homes` only.
 - **What you post, you can fix.** Events, places, activities, skills and Journey entries can be edited and removed. Moving an event tells the people going.
 - **Undo instead of "are you sure?"** for taking a save off the board: the server puts the same save back, id and all.
+
+## 48. Set your own range (Dec 23, 2026, Brenden's request)
+
+- **Every fixed choice of budget, time or distance also takes your own range.** `components/RangePick.tsx` keeps the quick answers and adds From and To boxes; either can stay empty. `RangeParam.tsx` is the same thing kept in the page address, for lists the server filters.
+- **No database change.** A budget of your own is saved in the same column as "20-60" or "20+" (`lib/range.ts` reads both kinds).
+- **We never suggest prices we don't have.** Most places only have a price level guessed from their type, so a range moves suggestions up or down and hides nothing. Lists that do name a price (big trips, side hustle startup costs) filter on it. A night out's budget is shown to friends as what the host said, with a reminder to check prices.
+- **What doesn't say, we say.** Events without a start time and hustles without a startup cost are named or offered beside the results instead of quietly vanishing.
+- The map and restaurants still have no price filter, for the reason in 37.

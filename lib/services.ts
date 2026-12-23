@@ -21,6 +21,7 @@ import { deleteJourneyPhoto, journeyPaths, listJourneyPhotos } from "./journey";
 import { cityToday } from "./dates";
 import type { Activity, BoardItem, BoardState, Category, FeedbackAction, Preferences, Reflection, User } from "./types";
 import { BOARD_STATES, CATEGORIES } from "./types";
+import { cleanBudget } from "./range";
 
 import { AppError } from "./errors";
 import { cleanPlace, type OwnPlace } from "./place";
@@ -102,7 +103,6 @@ export async function getPreferences(userId: string): Promise<Preferences> {
   return prefsFor(await db(), userId);
 }
 
-const BUDGETS = ["free", "low", "medium", "any"];
 const ENERGIES = ["low", "medium", "high", "any"];
 const SOCIALS = ["solo", "social", "either"];
 const TIMES = ["evening", "weekend", "flexible"];
@@ -113,7 +113,7 @@ export async function savePreferences(userId: string, input: Partial<Preferences
     if (input.interests) p.interests = input.interests.filter((c): c is Category => (CATEGORIES as readonly string[]).includes(c));
     if (typeof input.curiousAbout === "string") p.curiousAbout = input.curiousAbout.slice(0, 500);
     if (typeof input.typicalDay === "string") p.typicalDay = input.typicalDay.slice(0, 500);
-    if (input.budget && BUDGETS.includes(input.budget)) p.budget = input.budget;
+    p.budget = cleanBudget(input.budget) ?? p.budget;
     if (input.energy && ENERGIES.includes(input.energy)) p.energy = input.energy;
     if (input.social && SOCIALS.includes(input.social)) p.social = input.social;
     if (input.time && TIMES.includes(input.time)) p.time = input.time;
