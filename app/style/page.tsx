@@ -27,7 +27,7 @@ function ShopGrid({ items }: { items: Activity[] }) {
     <div className="eat-grid">
       {items.map((a) => (
         <Link prefetch={false} key={a.id} href={`/activity/${a.id}`} className="eat-card">
-          <span className="eat-photo"><PlacePhoto src={a.media.site?.image} by={a.media.site?.label} name={a.title} /><span className="eat-tag">{a.costText}</span></span>
+          <span className="eat-photo"><PlacePhoto src={a.media.site?.image} by={a.media.site?.label} /><span className="eat-tag">{a.costText}</span></span>
           <span className="eat-body">
             <b className="ellipsis">{a.title}</b>
             <span className="small ellipsis">{a.address}</span>

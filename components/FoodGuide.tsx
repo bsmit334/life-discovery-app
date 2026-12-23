@@ -146,7 +146,7 @@ export default function FoodGuide({ places, saved: savedIds, tried: triedIds, cu
         {shown.slice(0, limit).map(({ p, d }) => (
           <article key={p.id} className="eat-card">
             <Link prefetch={false} href={`/activity/${p.id}`} className="eat-photo">
-              <PlacePhoto src={p.sitePhoto} by={p.siteLabel} name={p.name} />
+              <PlacePhoto src={p.sitePhoto} by={p.siteLabel} />
               <span className="eat-tag">{p.cuisine}</span>
             </Link>
             <div className="eat-body">

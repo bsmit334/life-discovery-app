@@ -610,7 +610,7 @@ th, td { text-align: left; padding: 10px 6px; border-bottom: 1px solid var(--lin
 .eat-photo { position: relative; display: block; border-radius: 12px; overflow: hidden; aspect-ratio: 1; background: var(--soft); }
 .eat-photo img { width: 100%; height: 100%; object-fit: cover; }
 .eat-tag { position: absolute; left: 6px; bottom: 6px; right: 6px; background: rgba(0,0,0,.6); color: #fff; font-size: 10px; font-weight: 600; padding: 3px 6px; border-radius: 999px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
-.eat-body { display: grid; gap: 2px; min-width: 0; }
+.eat-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; min-width: 0; }
 .eat-tags { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 2px; }
 .chip.mini { padding: 2px 8px; font-size: 11px; cursor: default; }
 .ellipsis { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
@@ -3205,9 +3205,9 @@ body:has(.modal-back) .toast-row { top: calc(14px + var(--safe-top)); bottom: au
 /* A photo still arriving shows a soft grey space, never the half that has come so far (components/PhotoGuard.tsx). */
 img[data-wait] { background-color: var(--soft); object-position: 0 -99999px; }
 
-/* a real place with no real photo yet: its name on a plain tile, never a stock photo */
-.place-tile { position: absolute; inset: 0; display: flex; align-items: flex-start; padding: 14px; background: linear-gradient(150deg, #1d5a45, #123a2d); }
-.place-tile span { color: #fff; font-size: 18px; font-weight: 600; line-height: 1.2; letter-spacing: -.01em; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+/* a real place with no real photo yet: a plain tile, never a stock photo */
+.place-tile { position: absolute; inset: 0; display: flex; align-items: flex-start; padding: 12px; background: linear-gradient(150deg, #1d5a45, #123a2d); }
+.place-tile span { color: rgba(255,255,255,.82); font-size: 13px; font-weight: 600; line-height: 1.25; }
 .map-card-pic { width: 84px; flex-shrink: 0; display: flex; flex-direction: column; gap: 4px; }
 .map-card-pic .muted { font-size: 11px; line-height: 1.25; overflow-wrap: anywhere; }
 .map-card-pic .map-row-ph { width: 84px; height: 84px; border-radius: 12px; }
