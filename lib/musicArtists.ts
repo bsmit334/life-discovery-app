@@ -157,5 +157,5 @@ export const BIG_NAMES: Record<keyof typeof ARTIST_LIST, string> = {
   latin: "Bad Bunny, Karol G, Shakira, Peso Pluma, Daddy Yankee, J Balvin, Feid, Fuerza Regida",
   kpop: "BTS, BLACKPINK, Stray Kids, TWICE, ENHYPEN, KATSEYE, TOMORROW X TOGETHER, ROSÉ, JENNIE",
   metal: "Metallica, Slipknot, Deftones, Ghost, Sleep Token, Mastodon, Korn, Iron Maiden, Architects",
-  classical: "Ludovico Einaudi, Philip Glass, Ólafur Arnalds, Yo-Yo Ma, Hans Zimmer, Joep Beving, Jóhann Jóhannsson",
+  classical: "Ludovico Einaudi, Philip Glass, Ólafur Arnalds, Yo-Yo Ma, Hans Zimmer, Joep Beving",
 };

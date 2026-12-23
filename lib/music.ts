@@ -36,7 +36,7 @@ export function readChart(json: Json): Release[] {
 }
 
 /** Remixes, live takes and alternate versions only stand in when there's nothing else. */
-const EXTRA = /\b(remix|remixes|live|version|unplugged|acoustic|instrumental|sped up|slowed)\b/i;
+const EXTRA = /\b(remix|remixes|live|version|unplugged|acoustic|instrumental|sped up|slowed|slowed down|edit|dj mix|remaster|remastered|extended)\b/i;
 
 /** Each artist's newest release that's out, keyed by our slug. */
 export function readNewest(json: Json, today: string): Record<string, Release> {
