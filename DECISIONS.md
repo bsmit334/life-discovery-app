@@ -601,16 +601,6 @@ friend requests and first messages from new people never reached a phone.
 - **Events have two ways to go,** on your own or with friends or a group. The link for clubs and teams is now "Text a link instead" in the same list.
 - **Price says Free** when our own written description says so (`saysFree`). Imported events only say it when the source gives a price.
 
-<<<<<<< HEAD
-## 55. Rec leagues (Dec 23, 2026, from Aaron's feedback)
-
-- **One page for leagues, `/leagues`,** by sport, by area and "I don't have a team", because the question is "which one can I join near me". Linked from Gym & sports, the rec league communities, and the idea pages for team sports. Not a new circle at the top: there are already eleven.
-- **`lib/leagues.ts` is the source of truth.** Rows are seeded so a league can be saved, planned and searched, and `refineLeague` lays the file over them when they're read. Editing the file updates the live site with no database change.
-- **No fees or deadlines.** They change every season and a wrong one costs someone money. "Sign up" goes straight to the league's page, and we say the date we checked it.
-- **"Join on your own" only where the league says so.** Everywhere else we say to ask.
-- **Photos show the sport and were each looked at.** A league's own preview picture is not used: it's often a logo, and nobody has checked it.
-- **Toronto Sport & Social Club is now JAM Sports,** and tssc.ca belongs to an IT company, so the old listing was corrected in place (people's saves are kept).
-=======
 ## 56. Opening a video never waits forever (Dec 23, 2026, Brenden's report)
 Picking a video on an iPhone stayed on "Opening..." with no way out. The page waited for the phone's video player to hand
 over a still picture, which iPhones don't always do, and there was no time limit.
@@ -619,4 +609,12 @@ over a still picture, which iPhones don't always do, and there was no time limit
 - **A still is optional.** Without one, the video still opens.
 - **Everything has a limit:** 20 seconds to open, then "Try again". Cancel works at any point, while uploading too.
 - **An upload that stops moving for 30 seconds starts over,** up to three tries.
->>>>>>> origin/main
+
+## 55. Rec leagues (Dec 23, 2026, from Aaron's feedback)
+
+- **One page for leagues, `/leagues`,** by sport, by area and "I don't have a team", because the question is "which one can I join near me". Linked from Gym & sports, the rec league communities, and the idea pages for team sports. Not a new circle at the top: there are already eleven.
+- **`lib/leagues.ts` is the source of truth.** Rows are seeded so a league can be saved, planned and searched, and `refineLeague` lays the file over them when they're read. Editing the file updates the live site with no database change.
+- **No fees or deadlines.** They change every season and a wrong one costs someone money. "Sign up" goes straight to the league's page, and we say the date we checked it.
+- **"Join on your own" only where the league says so.** Everywhere else we say to ask.
+- **Photos show the sport and were each looked at.** A league's own preview picture is not used: it's often a logo, and nobody has checked it.
+- **Toronto Sport & Social Club is now JAM Sports,** and tssc.ca belongs to an IT company, so the old listing was corrected in place (people's saves are kept).
