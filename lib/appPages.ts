@@ -30,6 +30,7 @@ export const APP_PAGES: AppPage[] = [
   { title: "Exercise guide", about: "How to do each move", href: "/gym?tab=moves", icon: "note", also: ["exercises", "moves", "how to lift", "form"] },
   { title: "Fitness classes", about: "Boxing, dance, spin and more near you", href: "/gym?tab=classes", icon: "calendar", also: ["classes", "studios", "martial arts", "yoga classes"] },
   { title: "Gyms, pools and rinks", about: "Places to train near you", href: "/gym?tab=places", icon: "pin", also: ["gyms", "pools", "rinks", "arenas", "swimming pool"] },
+  { title: "Rec leagues", about: "Adult leagues you can join, with or without a team", href: "/leagues", icon: "people", also: ["league", "join a team", "adult league", "beer league", "hockey league", "basketball league", "volleyball league", "soccer league", "softball", "slo pitch", "dodgeball", "sport and social club"] },
   { title: "Style", about: "Shops, thrift and ideas for what to wear", href: "/style", icon: "store", also: ["fashion", "clothes", "shopping", "outfits"] },
   { title: "Thrift and vintage", about: "Second-hand shops near you", href: "/style?tab=thrift", icon: "store", also: ["thrift", "vintage", "second hand", "used clothes"] },
   { title: "Careers", about: "Explore jobs and how to get into them", href: "/careers", icon: "trend", also: ["jobs", "work", "career quiz", "resume", "career plan"] },
