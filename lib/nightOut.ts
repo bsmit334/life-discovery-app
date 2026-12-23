@@ -14,6 +14,7 @@ import { searchActivities } from "./search";
 import { geocode } from "./community";
 import { addNight, addOption, addStop, editOption, eventMedia, spotSub, swapIdeas, venueOf, type Ref, type TypedSpot } from "./planStops";
 import type { Pin } from "./planSpots";
+import { readRange, sayRange } from "./ownRange";
 import { clock, hasIdeas, hop, leads, MAX_STOPS, minutesOf, startOf, STOP_KINDS, TIMES, VIBES, type Area, type SpotIdea, type StopKind } from "./nightKinds";
 import type { Activity } from "./types";
 
@@ -164,6 +165,8 @@ export interface NightInput {
   near?: unknown;
   /** The person's own list of stops, instead of a mood: { kind, label?, timeText, spot? }. */
   stops?: unknown;
+  /** What each person wants to spend, "30-60" or "30+". Everyone in the plan sees it. */
+  budget?: unknown;
 }
 
 const said = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
@@ -276,7 +279,8 @@ export async function planNight(userId: string, input: NightInput, browsing: Cit
   const mates = new Set((await listFriends(userId)).map((f) => f.username));
   const invite = (Array.isArray(input.invite) ? input.invite : []).filter((x): x is string => typeof x === "string" && mates.has(x.toLowerCase())).slice(0, 30);
   const title = typeof input.title === "string" && input.title.trim() ? input.title : around ? `${around.ref.title}`.slice(0, 120) : nameFor(dates);
-  const plan = await createPlan(userId, { title, planDate: dates.length === 1 ? dates[0] : undefined, timeText: stops.find((s) => s.timeText)?.timeText ?? "", invite });
+  const each = readRange(input.budget);
+  const plan = await createPlan(userId, { title, planDate: dates.length === 1 ? dates[0] : undefined, timeText: stops.find((s) => s.timeText)?.timeText ?? "", note: each ? `Budget: ${sayRange(each, "$").replace(/^Up/, "up")} each` : undefined, invite });
   await addNight(userId, plan.id, { area: area?.label, nights: dates, stops });
   return (await getPlan(plan.id, userId))!;
 }

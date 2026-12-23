@@ -9,10 +9,11 @@ import { CITIES, DEFAULT_CITY, type CityId } from "./cities";
 import { listEvents, todayInLondon, type CityEventView } from "./cityEvents";
 import { scoreActivity } from "./recommend";
 import { km } from "./geo";
+import { budgetRange, cleanBudget, meets, moneyIn } from "./ownRange";
 import { CATEGORIES, CATEGORY_LABELS, type Activity, type Budget, type Category, type Energy, type Social } from "./types";
 import { addDays, weekendRange } from "@/components/events/format";
 
-export type GuideWhen = "tonight" | "weekend" | "week" | "any";
+export type GuideWhen = "tonight" | "weekend" | "week" | "dates" | "any";
 
 export interface GuideAnswers {
   /** "What would you like more of?" */
@@ -23,6 +24,9 @@ export interface GuideAnswers {
   energy: Energy | "any";
   social: Social;
   when: GuideWhen;
+  /** Their own days, when `when` is "dates". */
+  from?: string;
+  to?: string;
 }
 
 export interface GuidePick {
@@ -65,26 +69,31 @@ export interface GuideResult {
   support: boolean;
 }
 
-const BUDGETS: Budget[] = ["free", "low", "medium", "any"];
 const ENERGIES = ["low", "medium", "high", "any"] as const;
 const SOCIALS: Social[] = ["solo", "social", "either"];
-const WHENS: GuideWhen[] = ["tonight", "weekend", "week", "any"];
+const WHENS: GuideWhen[] = ["tonight", "weekend", "week", "dates", "any"];
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const day = (v: unknown) => (typeof v === "string" && DAY.test(v) && !Number.isNaN(Date.parse(v)) ? v : undefined);
 
 /** Clean whatever the browser sent into a valid set of answers. */
 export function parseAnswers(raw: Record<string, unknown>): GuideAnswers {
   const pick = <T extends string>(v: unknown, ok: readonly T[], d: T): T => (ok as readonly string[]).includes(String(v)) ? (v as T) : d;
   const interests = Array.isArray(raw.interests) ? raw.interests.filter((c): c is Category => (CATEGORIES as readonly string[]).includes(String(c))).slice(0, 9) : [];
+  const days = [day(raw.from), day(raw.to)].filter((d): d is string => !!d).sort();
+  const when = pick(raw.when, WHENS, "any");
   return {
     interests,
     curious: String(raw.curious ?? "").slice(0, 300),
-    budget: pick(raw.budget, BUDGETS, "any"),
+    budget: cleanBudget(raw.budget) ?? "any",
     energy: pick(raw.energy, ENERGIES, "any"),
     social: pick(raw.social, SOCIALS, "either"),
-    when: pick(raw.when, WHENS, "any"),
+    when: when === "dates" && !days.length ? "any" : when,
+    ...(when === "dates" && days.length ? { from: days[0], to: days.at(-1)! } : {}),
   };
 }
 
-export function windowFor(when: GuideWhen, today = todayInLondon()): { from: string; to: string } | null {
+export function windowFor(when: GuideWhen, today = todayInLondon(), own?: { from?: string; to?: string }): { from: string; to: string } | null {
+  if (when === "dates" && own?.from && own.to && own.to >= today) return { from: own.from < today ? today : own.from, to: own.to };
   if (when === "tonight") return { from: today, to: today };
   if (when === "weekend") { const [from, to] = weekendRange(today); return { from, to }; }
   if (when === "week") return { from: today, to: addDays(today, 6) };
@@ -96,12 +105,12 @@ const toPick = (a: Activity, why: string[], fresh: boolean): GuidePick => ({
   photo: a.media.site?.image ?? a.media.url, address: a.address, fresh,
 });
 
-const COST_OK: Record<Budget, (e: CityEventView) => boolean> = {
-  any: () => true,
-  medium: () => true,
-  low: (e) => !/\$\s?(\d{3,}|[4-9]\d)/.test(e.priceText),
-  free: (e) => /free|no cost|\$0\b/i.test(e.priceText),
-};
+/** An event that names its price has to fit. One that doesn't stays in, unless they want free things only. */
+export function affords(budget: Budget, priceText: string): boolean {
+  if (budget === "any") return true;
+  const price = moneyIn(priceText);
+  return price ? meets(price, budgetRange(budget)) : budgetRange(budget).max !== 0;
+}
 
 /** The core of the Guide: three real picks, a few dated events, and (when a day is chosen) a plan. */
 export async function guide(viewerId: string, answers: GuideAnswers, city: CityId = DEFAULT_CITY): Promise<GuideResult> {
@@ -139,10 +148,10 @@ export async function guide(viewerId: string, answers: GuideAnswers, city: CityI
   if (fresh) picks.push(toPick(fresh.a, [`Something new: ${CATEGORY_LABELS[fresh.a.category].toLowerCase()}`, ...fresh.reasons.slice(0, 1)], true));
 
   // Dated events in the chosen window, matched to their interests and words.
-  const win = windowFor(answers.when);
+  const win = windowFor(answers.when, undefined, answers);
   const words = answers.curious.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 3);
   const evs = (await listEvents(viewerId, { city, from: win?.from, to: win?.to ?? addDays(todayInLondon(), 30), limit: 300 }).catch(() => [] as CityEventView[]))
-    .filter((e) => e.kind !== "promotion" && COST_OK[answers.budget](e))
+    .filter((e) => e.kind !== "promotion" && affords(answers.budget, e.priceText))
     .map((e) => {
       const hay = `${e.title} ${e.summary} ${e.tags.join(" ")}`.toLowerCase();
       const hits = words.filter((w) => hay.includes(w));
@@ -175,7 +184,7 @@ export async function guide(viewerId: string, answers: GuideAnswers, city: CityI
     const extra = picks.find((p) => !steps.some((s) => s.item.id === p.id));
     if (extra && steps.length < 3) steps.push({ label: "If you have time", item: extra });
     const date = ev ? (ev.startsOn < win.from ? win.from : ev.startsOn) : win.from;
-    if (steps.length) plan = { date, title: answers.when === "tonight" ? "Tonight" : answers.when === "weekend" ? "This weekend" : "This week", steps };
+    if (steps.length) plan = { date, title: answers.when === "tonight" ? "Tonight" : answers.when === "weekend" ? "This weekend" : answers.when === "dates" ? "Your dates" : "This week", steps };
   }
 
   return { picks, events, plan, window: win, support: DISTRESS.test(answers.curious) };

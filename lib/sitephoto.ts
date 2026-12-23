@@ -7,6 +7,7 @@ import { db, type Tx } from "./db";
 import { AppError } from "./errors";
 import { flagOn } from "./flags";
 import type { Activity } from "./types";
+import { workingLink } from "./deadSites";
 import { fetchWikiPhotos, WIKI_TITLES } from "./wikiphotos";
 import { WRONG_STOCK_PHOTO } from "./stockFixes";
 import { eateryPhoto } from "./eateryPhotos";
@@ -201,7 +202,7 @@ export interface Found { image: string | null; answered: boolean; taken?: boolea
 /** The same, and whether the website answered at all: a slow or broken site says nothing about its photo. */
 async function lookForPhoto(website: string, name: string): Promise<Found> {
   const found = (image: string | null, answered = true, taken = false): Found => ({ image, answered, taken });
-  const u = safeUrl(website);
+  const u = safeUrl(workingLink(website) ?? "");
   if (!u) return found(null);
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), FETCH_TIMEOUT_MS);

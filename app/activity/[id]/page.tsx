@@ -1,3 +1,4 @@
+import { LEAGUES_CHECKED, leagueById, leaguesLink } from "@/lib/leagues";
 import { WIKI_TITLES } from "@/lib/wikiphotos";
 import { CITIES, cityOfId } from "@/lib/cities";
 import { currentCityId } from "@/lib/city";
@@ -56,6 +57,7 @@ import { webSearchUrl } from "@/lib/placeInfo";
 
 import { GENERIC_TAGS } from "@/lib/tags";
 import { demoExtras, ideaExtras } from "@/lib/ideas";
+import { freeNote } from "@/lib/price";
 import { localizeActivity, localizeGuide, localLinks } from "@/lib/localize";
 import { tripMeta } from "@/lib/trips";
 import { photosFirst } from "@/lib/recommend";
@@ -119,6 +121,8 @@ export default async function Page({ params, searchParams }: Props) {
   if (WIKI_TITLES[a.id] && !a.media.site) after(() => ensureWikiPhoto(a.id).catch(() => {}));
   else if (a.website && !a.media.site && !isMemberItem(a.id)) after(() => ensureSitePhoto(a).catch(() => {}));
   // "I'm going" fits somewhere you can turn up on a night: real places, bars and nights out.
+  const league = leagueById(a.id);
+  const leagues = leaguesLink(a.id);
   const goable = a.status === "published" && (!!a.address || !!a.placeKind || a.category === "nightlife");
   // A skill people learn (guitar, pottery): members' lessons and videos of it.
   const skill = skillForActivity(a.id);
@@ -158,11 +162,11 @@ export default async function Page({ params, searchParams }: Props) {
   // Everything related, up top, so nobody has to scroll to find it.
   // Only accounts that posted about it or about the same kind of thing (not every "movement" post).
   const byId = new Map(all.map((x) => [x.id, x]));
-  const relevant = shownRelated.filter((p) => { const o = p.activityId ? byId.get(p.activityId) : undefined; return !!o && o.category === a.category && o.tags.some((t) => specific.includes(t)); });
+  const relevant = shownRelated.filter((p) => { const o = p.activityId ? byId.get(p.activityId) : undefined; return !!o && !(a.permission === "listing" && p.isDemo) && o.category === a.category && o.tags.some((t) => specific.includes(t)); });
   const accounts = [...new Map([...learn.videos.map((v) => v.post), ...memberPosts, ...relevant].map((p) => [p.author.username, p.author])).values()].slice(0, 10);
   const links = localLinks(a.id, [
     ...(g?.links ?? []).map((l) => ({ label: l.label, url: l.url })),
-    ...(!g && a.bookingUrl && !a.address ? [{ label: "Booking & details", url: a.bookingUrl }] : []),
+    ...(!g && a.bookingUrl && !a.address && !league ? [{ label: "Booking & details", url: a.bookingUrl }] : []),
     ...(idea?.links ?? []),
   ], city).slice(0, 6);
   const jumps = [
@@ -189,7 +193,7 @@ export default async function Page({ params, searchParams }: Props) {
           <div className="closeup-body">
             <span className="muted small">
               {CATEGORY_LABELS[a.category]}
-              {a.isDemo ? " · Idea" : a.permission === "listing" ? ` · Real place in ${CITIES[city].name}` : g ? ` · ${{ recipe: "Recipe", bigtrip: "Trip guide", skill: "Skill path", cert: "Certification", business: "Side business", workout: "Workout", team: "Local team", class: "Class guide", style: "Style guide", hobby: "Passion guide", hood: "Neighbourhood guide" }[g.kind]}` : ""}
+              {a.isDemo ? " · Idea" : trip ? ` · Trip from ${CITIES[city].name}` : a.tags.includes("festival") ? ` · Yearly event in ${CITIES[city].name}` : a.permission === "listing" ? ` · Real place in ${CITIES[city].name}` : g ? ` · ${{ recipe: "Recipe", bigtrip: "Trip guide", skill: "Skill path", cert: "Certification", business: "Side business", workout: "Workout", outdoor: "Outdoors", team: "Local team", class: "Class guide", style: "Style guide", hobby: "Passion guide", hood: "Neighbourhood guide" }[g.id.startsWith("gd_outdoor-") ? "outdoor" : g.kind]}` : ""}
               {a.status !== "published" ? ` · ${a.status}` : ""}
             </span>
             <h1 className="closeup-title">{a.title}</h1>
@@ -274,6 +278,7 @@ export default async function Page({ params, searchParams }: Props) {
             ) : (
               <div className="facts">
                 <span className="fact">{a.costText}</span>
+                {freeNote(a) && <span className="fact">{freeNote(a)}</span>}
                 <span className="fact">{a.timeText}</span>
                 {trip && <span className="fact">{trip.driveMins < 60 ? `${trip.driveMins} min` : `${Math.floor(trip.driveMins / 60)} h ${trip.driveMins % 60 || ""}`.trim()} from {CITIES[city].name}</span>}
                 {!isEatery && <span className="fact">{ENERGY[a.energy]}</span>}
@@ -281,25 +286,33 @@ export default async function Page({ params, searchParams }: Props) {
                 {a.location && !a.address && <span className="fact">{a.location}</span>}
               </div>
             )}
+            {league && !a.address && (
+              <div className="place-box">
+                <div><b>{league.solo ? "You can join on your own" : "Join with a team, or ask about open spots"}</b></div>
+                <div className="row"><OutLink activityId={a.id} className="btn dark sm" href={league.signup}>Sign up ↗︎</OutLink></div>
+                <p className="muted small" style={{ margin: 0 }}>Checked on their site, {LEAGUES_CHECKED}. It has this season&apos;s dates, nights and fees.</p>
+              </div>
+            )}
             {a.address && (
               <div className="place-box">
                 <div><b>{a.address}</b></div>
                 <div className="row">
                   {a.website
-                    ? <OutLink activityId={a.id} className="btn dark sm" href={a.website}>Website ↗︎</OutLink>
+                    ? <OutLink activityId={a.id} className="btn dark sm" href={a.website}>{league ? "Sign up" : "Website"} ↗︎</OutLink>
                     : !isEatery && <OutLink activityId={a.id} className="btn dark sm" href={webSearchUrl(a, CITIES[city].name)}>Search the web ↗︎</OutLink>}
                   {a.phone && <a className="btn sm" href={`tel:${a.phone.replace(/[^0-9+]/g, "")}`}>Call {a.phone}</a>}
                   {isEatery && <OutLink activityId={a.id} className="btn sm" href={mapsSearch({ name: a.title, address: a.address })}>Menu & reviews ↗︎</OutLink>}
                   {a.lat != null && <OutLink activityId={a.id} className="btn sm" href={`https://www.google.com/maps/dir/?api=1&destination=${a.lat},${a.lng}`}>Directions ↗︎</OutLink>}
                   {a.lat != null && <Link className="btn sm" href={`/map?place=${a.id}`}>See on map</Link>}
                 </div>
-                <p className="muted small" style={{ margin: 0 }}>{a.website ? "Check the website for current hours and prices." : "We don't have their website yet, so check hours before you go."}</p>
+                <p className="muted small" style={{ margin: 0 }}>{a.tags.includes("festival") ? `Check this year's dates${a.website ? " and prices on the website" : ""} before you go.` : a.website ? "Check the website for current hours and prices." : "We don't have their website yet, so check hours before you go."}</p>
               </div>
             )}
             {(a.category === "travel" || trip || g?.kind === "bigtrip") && (
               <ReferralLinks src="trip" title="Plan the trip" queries={{ stays: trip ? `${trip.region}, Ontario` : a.location ?? placeName(a.title), tours: a.location ?? placeName(a.title) }} />
             )}
             {(g?.kind === "skill" || g?.kind === "cert" || g?.kind === "business") && <ReferralLinks src="guide" title="Learn it online" queries={{ courses: a.title, books: a.title }} />}
+            {leagues && <Link href={leagues.href} className="btn">{leagues.label}</Link>}
             <SafetyNote title={a.title} category={a.category} tags={a.tags} />
             <StarterKit src="kit" item={a} />
             <div style={{ flex: 1 }} />
@@ -313,7 +326,7 @@ export default async function Page({ params, searchParams }: Props) {
             {a.status === "published" && <MinorActions activityId={a.id} />}
             {a.isDemo && <p className="muted small" style={{ margin: 0 }}>An idea to try anywhere: prices and times are typical, not for one place. Photo via Unsplash.</p>}
             {a.address && !claimedBy && <Link href={`/business?claim=${a.id}`} className="claim-link">Is this your business? Claim this location</Link>}
-            {a.permission === "listing" && <p className="muted small" style={{ margin: 0 }}>{a.media.site ? (a.media.site.url.includes("wikimedia.org") ? `Photo: ${a.media.site.label} (free licence).` : `Photo from ${a.media.site.label}, shown with credit. Businesses can ask us to remove it.`) : a.media.mapTile ? "Map of the spot until we have a real photo." : "Illustrative photo via Unsplash."} Location © OpenStreetMap contributors.</p>}
+            {a.permission === "listing" && <p className="muted small" style={{ margin: 0 }}>{a.media.site ? (a.media.site.url.includes("wikimedia.org") ? `Photo: ${a.media.site.label} (free licence).` : `Photo from ${a.media.site.label}, shown with credit. Businesses can ask us to remove it.`) : a.media.mapTile ? "Map of the spot until we have a real photo." : league ? "The photo shows the sport, not this league. Via Unsplash." : "Illustrative photo via Unsplash."} Location © OpenStreetMap contributors.</p>}
             {g && <p className="muted small" style={{ margin: 0 }}>{g.photoNote ?? "Photo via Unsplash."} Check official sites for current prices and rules.</p>}
           </div>
         </article>
@@ -395,7 +408,7 @@ export default async function Page({ params, searchParams }: Props) {
             <h2 className="section-title">How to begin</h2>
             <ol className="steps">{a.howToBegin.map((s) => <li key={s}>{s}</li>)}</ol>
             {a.accessibility && <p className="small"><b>Accessibility:</b> {a.accessibility}</p>}
-            {a.bookingUrl && !a.address && <OutLink activityId={a.id} className="btn" href={a.bookingUrl}>Booking & details ↗︎</OutLink>}
+            {a.bookingUrl && !a.address && !league && <OutLink activityId={a.id} className="btn" href={a.bookingUrl}>Booking & details ↗︎</OutLink>}
           </section>
         )}
       </div>

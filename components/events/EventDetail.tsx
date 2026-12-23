@@ -1,6 +1,8 @@
 "use client";
 import PhotoCredit from "../PhotoCredit";
 import SafetyNote from "../SafetyNote";
+import { eventMapUrl, linkLabel } from "@/lib/eventLinks";
+import { sourceLine } from "@/lib/eventSource";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -87,7 +89,7 @@ export default function EventDetail({ initial, photo, related, sameVenue, notes:
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
   const about = e.summary?.trim() || factualDescription(e, cityFull);
-  const mapUrl = e.address || e.venue ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${e.address ?? e.venue}, ${cityFull}`)}` : undefined;
+  const mapUrl = eventMapUrl(e, cityFull);
 
   return (
     <article className="panel stack ev-detail">
@@ -112,7 +114,7 @@ export default function EventDetail({ initial, photo, related, sameVenue, notes:
       <div className="ev-cta">
         <button className={`btn ${e.myRsvp === "going" ? "dark" : "primary"}`} aria-pressed={e.myRsvp === "going"} onClick={() => rsvp("going")}>{e.myRsvp === "going" ? "You're going" : "I'm going"}</button>
         <button className={`btn ${e.myRsvp === "interested" ? "dark" : ""}`} aria-pressed={e.myRsvp === "interested"} onClick={() => rsvp("interested")}>{e.myRsvp === "interested" ? "Interested" : "Maybe"}</button>
-        {e.url && <a className="btn" href={outHref(e.url, { src: "event" })} target="_blank" rel={outRel(e.url)}>Tickets & info</a>}
+        {e.url && <a className="btn" href={outHref(e.url, { src: "event" })} target="_blank" rel={outRel(e.url)}>{linkLabel(e)}</a>}
       </div>
       {e.myRsvp === "going" && going.myVisibility && (
         <div className="going-mine">
@@ -135,7 +137,7 @@ export default function EventDetail({ initial, photo, related, sameVenue, notes:
       <dl className="ev-facts">
         <div><dt>When</dt><dd>{longDateLabel(e.startsOn, e.endsOn)}{e.timeText && <><br />{e.timeText}</>}</dd></div>
         {e.venue && <div><dt>Where</dt><dd>{e.venue}{e.address && <><br /><span className="muted">{e.address}, {cityFull}</span></>}</dd></div>}
-        <div><dt>Price</dt><dd>{e.priceText || <span className="muted">See the official page</span>}</dd></div>
+        <div><dt>Price</dt><dd>{e.priceText || <span className="muted">{e.url ? (e.source === "member" ? "See the event link" : "See the official page") : e.source === "member" ? "Ask the organizer" : "Not listed yet. Check with the venue"}</span>}</dd></div>
       </dl>
       <p className="ev-about">{about}</p>
 
@@ -148,7 +150,7 @@ export default function EventDetail({ initial, photo, related, sameVenue, notes:
       {referral && <p className="muted small" style={{ margin: 0 }}>{DISCLOSURE}</p>}
       <p className="muted small" style={{ margin: 0 }}>
         {(e.going > 0 || e.interested > 0 || (e.hosted && e.capacity)) && <>{e.going} going{e.hosted && e.capacity ? ` of ${e.capacity} spots` : ""} · {e.interested} interested. </>}
-        {e.source !== "member" ? `Dates and lineups can change, so check the official page before you go.${e.verification ? ` ${e.verification}.` : ""}` : "Check the details with the organizer."}
+        {e.source !== "member" ? `Dates and lineups can change, so check ${e.url ? "the official page" : "with the venue"} before you go.${e.verification ? ` ${sourceLine(e.verification)}` : ""}` : "Check the details with the organizer."}
       </p>
       <SafetyNote title={e.title} category={e.category === "movement" ? "other" : e.category} tags={e.tags} />
       {err && <p className="error">{err}</p>}

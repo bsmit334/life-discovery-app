@@ -8,6 +8,9 @@ import { checkPassword, hashPassword, hashSession, MAX_PASSWORD, NO_ACCOUNT_HASH
 import { buildFeed, defaultPreferences, learnFromFeedback, learnFromReflection, learnFromSignal, type Signal } from "./recommend";
 import { sitePhotoMap } from "./sitephoto";
 import { present } from "./listed";
+import { localizeActivity } from "./localize";
+import { NOT_LISTED } from "./notListed";
+import { oncePerPlace } from "./samePlace";
 import { feedHistory, track, trackFromClient, viewedBefore, type EventType } from "./analytics";
 import {
   insertActivity, insertBoard, insertBusiness, insertUser, savePrefsRow, toActivity, toBoard, toBusiness, toFeedback,
@@ -18,6 +21,7 @@ import { deleteJourneyPhoto, journeyPaths, listJourneyPhotos } from "./journey";
 import { cityToday } from "./dates";
 import type { Activity, BoardItem, BoardState, Category, FeedbackAction, Preferences, Reflection, User } from "./types";
 import { BOARD_STATES, CATEGORIES } from "./types";
+import { cleanBudget } from "./ownRange";
 
 import { AppError } from "./errors";
 import { cleanPlace, type OwnPlace } from "./place";
@@ -99,7 +103,6 @@ export async function getPreferences(userId: string): Promise<Preferences> {
   return prefsFor(await db(), userId);
 }
 
-const BUDGETS = ["free", "low", "medium", "any"];
 const ENERGIES = ["low", "medium", "high", "any"];
 const SOCIALS = ["solo", "social", "either"];
 const TIMES = ["evening", "weekend", "flexible"];
@@ -110,7 +113,7 @@ export async function savePreferences(userId: string, input: Partial<Preferences
     if (input.interests) p.interests = input.interests.filter((c): c is Category => (CATEGORIES as readonly string[]).includes(c));
     if (typeof input.curiousAbout === "string") p.curiousAbout = input.curiousAbout.slice(0, 500);
     if (typeof input.typicalDay === "string") p.typicalDay = input.typicalDay.slice(0, 500);
-    if (input.budget && BUDGETS.includes(input.budget)) p.budget = input.budget;
+    p.budget = cleanBudget(input.budget) ?? p.budget;
     if (input.energy && ENERGIES.includes(input.energy)) p.energy = input.energy;
     if (input.social && SOCIALS.includes(input.social)) p.social = input.social;
     if (input.time && TIMES.includes(input.time)) p.time = input.time;
@@ -172,7 +175,8 @@ function loadOnce(city: CityId, v: number): Promise<Activity[]> {
 async function loadPublished(city: CityId, v: number): Promise<Activity[]> {
   const [rows, photos] = await Promise.all([(await db()).query(`select * from activities where status = 'published' and ${citySql(city)}`), sitePhotoMap()]);
   // Chains and fast-food brands stay out of discovery (feed, Guide, search, related places).
-  const list = rows.map((r) => present(r, photos)).filter((a) => !(a.placeKind === "eatery" && isMainstreamEatery(a)));
+  // Shared guides read for the city being browsed, here as on their own pages, and a place two sources both list shows once.
+  const list = oncePerPlace(rows.map((r) => localizeActivity(present(r, photos), city)).filter((a) => !NOT_LISTED.has(a.id) && !(a.placeKind === "eatery" && isMainstreamEatery(a))));
   keptListings.set(city, { at: Date.now(), v, list });
   return list;
 }
@@ -614,6 +618,12 @@ export async function exportMyData(userId: string) {
     social: await (await import("./interact")).exportInteractions(userId),
     ratings: (await q("activity_ratings")).map((r) => ({ activityId: r.activity_id, stars: r.stars, text: r.text, at: r.updated_at })),
     added: (await d.query("select id, title, status, created_at from activities where submitted_by = $1 and business_id is null", [userId])),
+    events: await d.query("select id, title, starts_on, status, created_at from city_events where submitted_by = $1 and source = 'member'", [userId]),
+    eventAnswers: (await q("city_event_rsvps")).map((r) => ({ eventId: r.event_id, answer: r.state, at: r.created_at })),
+    eventNotes: (await q("city_event_notes")).map((r) => ({ eventId: r.event_id, kind: r.kind, text: r.text, url: r.url, at: r.created_at })),
+    guides: await d.query("select id, title, intro, kind, stops, status, created_at from creator_guides where user_id = $1", [userId]).catch(() => []),
+    savedGuides: await q("guide_saves").then((rows) => rows.map((r) => r.guide_id)).catch(() => []),
+    offers: await d.query("select deal_id, code, created_at, redeemed_at from offer_claims where user_id = $1", [userId]).catch(() => []),
     activityLog: await q("events").then((rows) => rows.map((r) => ({ type: r.type, activityId: r.activity_id, slot: r.slot, at: r.created_at }))).catch(() => []),
   };
 }

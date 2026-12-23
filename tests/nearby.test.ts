@@ -1,3 +1,4 @@
+import { TWINS } from "@/lib/samePlace";
 import { beforeAll, describe, expect, it } from "vitest";
 import { freshDB } from "./helpers";
 import { allPublished } from "@/lib/services";
@@ -75,7 +76,11 @@ describe("places for an idea, on our own map", () => {
     expect(new Set(SPOTS.map((s) => s.id)).size).toBe(SPOTS.length);
     for (const s of SPOTS) {
       const city = cityOfId(s.id) as CityId;
-      expect(all[city].filter((a) => a.id === s.id).length, s.id).toBe(1);
+      // One that another source also listed shows under that one instead (lib/samePlace.ts).
+      if (TWINS[s.id]) continue; // shown once, under its other listing
+      const same = all[city].filter((a) => a.id === s.id || (a.title.toLowerCase().replace(/[^a-z0-9]/g, "") === s.name.toLowerCase().replace(/[^a-z0-9]/g, "")));
+      expect(all[city].filter((a) => a.id === s.id).length, s.id).toBeLessThanOrEqual(1);
+      expect(same.length, `${s.id} ${s.name}`).toBeGreaterThan(0);
       expect(km(CITIES[city].center, s), s.id).toBeLessThan(80);
     }
   });

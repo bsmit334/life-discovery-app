@@ -23,7 +23,7 @@ export function emailProvider(): "brevo" | "resend" | null {
 
 /** Where people can write to whoever runs Lively. Canada's anti-spam law wants it in promotional emails. */
 export const mailingAddress = () => (process.env.MAILING_ADDRESS || "").trim();
-const senderLine = () => [process.env.OPERATOR_NAME ? `Lively, run by ${process.env.OPERATOR_NAME}` : "Lively, London Ontario pilot", mailingAddress(), appUrl("/contact")].filter(Boolean).join(" · ");
+const senderLine = () => [process.env.OPERATOR_NAME ? `Lively, run by ${process.env.OPERATOR_NAME}` : "Lively, a pilot in London and Toronto, Ontario", mailingAddress(), appUrl("/contact")].filter(Boolean).join(" · ");
 
 export const emailConfigured = () => emailProvider() !== null;
 

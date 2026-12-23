@@ -4,6 +4,7 @@
 // master-list places with note fragments ("Vinyl and CDs"). This rewrites them at read time,
 // so the live database doesn't need re-seeding. Only facts we already hold are used: the
 // kind of place, its area and city, and the notes from the research list.
+import { festivalCost } from "./festivalCosts";
 import { prettyHours } from "./hours";
 import type { Activity } from "./types";
 
@@ -113,22 +114,119 @@ const MST_TEXT: Record<string, string> = {
   "mst_yuk-yuk-s-london": "Stand-up comedy in London: shows Friday at 8 pm and Saturday at 7:30 pm, with amateur nights on some Thursdays.",
 };
 
+// What to say instead of the import's "(Details not fully confirmed: address unverified.)".
+Object.assign(MST_TEXT, {
+  "mst_the-banquet": "A rooftop patio in London with arcade games, live music and cocktails. We couldn't confirm the address, so check before you go.",
+  "mst_shut-the-front-door-improv": "Game-show style improv in London, including a \"Major League Improv\" night. We couldn't confirm every detail, so check before you go.",
+  "mst_call-the-office": "A legendary punk and indie tavern in London. It was listed for sale, so make sure it's open before you go.",
+  "mst_london-music-club": "A folk and roots music club in London. We couldn't confirm the address, so check before you go.",
+  "mst_hyland-cinema": "An independent art-house cinema in London. We couldn't confirm every detail, so check before you go.",
+  "mst_aerosports": "A trampoline park in London. We couldn't confirm the address, so check before you go.",
+  "mst_funvilla": "Trampolines, a ninja course and wall climbing in London. We couldn't confirm the address, so check before you go.",
+  "mst_the-playground-london": "Indoor court sports in London, on five playing surfaces. We couldn't confirm the address, so check before you go.",
+  "mst_circle-r-ranch": "A ranch near Delaware, west of London, with horse riding, plus cross-country skiing and snowshoeing when there's snow. We couldn't confirm every detail, so check before you go.",
+  "mst_sharon-creek-conservation-area": "Trails at a conservation area near London, listed as open daily from 8 am to sunset. We couldn't confirm every detail, so check before you go.",
+  "mst_kains-woods-esa": "Forest trails in west London, protected as an Environmentally Significant Area. We couldn't confirm every detail, so check before you go.",
+  "mst_doidge-park": "A London park with a hill for tobogganing. We couldn't confirm every detail, so check before you go.",
+  "mst_london-children-s-museum": "London's children's museum. Good for a family day, or for volunteering. We couldn't confirm every detail, so check before you go.",
+  "mst_jonathon-bancroft-snell-gallery": "A London gallery for ceramics and fine art. We couldn't confirm the address, so check before you go.",
+  "mst_cottage-pottery-studio": "A London pottery studio with date nights, one-night workshops and classes that run several weeks. We couldn't confirm the address, so check before you go.",
+  "mst_hutton-house-community-pottery": "Community pottery classes in London: 8 weeks of wheel throwing or 6 weeks of hand-building. We couldn't confirm the address, so check before you go.",
+  "mst_crock-a-doodle": "Paint your own pottery in London: pick a piece, paint it, and they fire it for you. We couldn't confirm the address, so check before you go.",
+  "mst_creative-u-inc": "Painting and drawing classes in London for youth and adults. We couldn't confirm the address, so check before you go.",
+  "mst_4-cats-art-studio-byron": "An art studio in Byron, London, with weekly classes and memberships. We couldn't confirm the address, so check before you go.",
+  "mst_art-gallery-and-studio-of-lambeth": "Watercolour workshops and sip-and-paint nights in Lambeth, London. We couldn't confirm the address, so check before you go.",
+  "mst_london-district-weavers-and-spinners-gui": "A London guild, more than 70 years old, that runs weaving and spinning classes. We couldn't confirm the address, so check before you go.",
+  "mst_the-wagon-shed-arva": "Weaving, basket making, quilting and spinning in Arva, just north of London. We couldn't confirm the address, so check before you go.",
+  "mst_canadian-embroiderers-guild-london": "Embroidery and needlework classes with the London guild. We couldn't confirm the address, so check before you go.",
+  "mst_london-community-woodshop": "A shared woodshop in London with classes on the lathe, epoxy, cutting boards and other projects. We couldn't confirm the address, so check before you go.",
+  "mst_sunrise-stained-glass": "Stained glass in London: one-night workshops and 3-week classes. We couldn't confirm the address, so check before you go.",
+  "mst_heroes-comics": "A London comic shop that also sells Pokémon, Magic and sports cards. We couldn't confirm every detail, so check before you go.",
+  "mst_l-a-mood-comics-games": "Comics, board games, Pokémon and Magic in London. We couldn't confirm every detail, so check before you go.",
+  "mst_the-mana-lounge": "A London card game shop with Magic, Pokémon and Digimon events. We couldn't confirm every detail, so check before you go.",
+  "mst_card-cycle": "A London shop for Pokémon cards. We couldn't confirm every detail, so check before you go.",
+  "mst_pokanada": "A London shop for Pokémon cards. We couldn't confirm every detail, so check before you go.",
+  "mst_heaven-s-collectibles-tcg": "A London card shop for Pokémon and Magic. We couldn't confirm every detail, so check before you go.",
+  "mst_realm-hoppers": "A London card shop for Pokémon and Magic. We couldn't confirm every detail, so check before you go.",
+  "mst_the-game-chamber": "Pokémon, Magic and tabletop games in London. We couldn't confirm every detail, so check before you go.",
+  "mst_game-knight-leagues": "Pokémon and Magic leagues in London. We couldn't confirm every detail, so check before you go.",
+  "mst_gamers-emporium": "A London game shop for Pokémon and Magic. We couldn't confirm every detail, so check before you go.",
+  "mst_cellular-magician": "A London shop for Magic: The Gathering cards. We couldn't confirm every detail, so check before you go.",
+  "mst_game-cycle-wharncliffe": "Used and retro video games, plus Pokémon and Magic cards, on Wharncliffe in London. We couldn't confirm every detail, so check before you go.",
+  "mst_forest-city-coins-stamps": "Coins, stamps, sports cards, Pokémon and Magic in London. We couldn't confirm every detail, so check before you go.",
+  "mst_ea-collectibles": "Hockey, baseball, basketball and football cards in London. We couldn't confirm every detail, so check before you go.",
+  "mst_premium-sports-cards": "A London sports card shop that also sells Pokémon online. We couldn't confirm every detail, so check before you go.",
+  "mst_players-cards-and-collectibles": "A London sports card shop. We couldn't confirm every detail, so check before you go.",
+  "mst_beyond-the-pond-sports-cards-and-collect": "Hockey and other sports cards in London. We couldn't confirm every detail, so check before you go.",
+  "mst_warhammer-white-oaks-mall": "Warhammer miniatures, painting and games at White Oaks Mall in London. We couldn't confirm every detail, so check before you go.",
+  "mst_worlds-away": "A London shop for geek gifts and collectibles. Our information is from 2019, so make sure it's still open.",
+  "mst_ber-cool-stuff": "A London shop for geek gifts. Our information is from 2019, so make sure it's still open.",
+  "mst_sunrise-records": "Records and music merch in London. We couldn't confirm every detail, so check before you go.",
+  "mst_brown-dickson": "Rare and used books in London. We couldn't confirm every detail, so check before you go.",
+  "mst_j-aar-expo-centre": "The expo hall at Western Fair District in London. Check What's on for upcoming shows. We couldn't confirm every detail, so check before you go.",
+  "mst_london-lightning": "Pro basketball in London. The team sat out the 2025–26 season, so check their site to see if they're playing.",
+});
+
+/** Places map data put under a kind that is close but wrong. */
+const KIND_FIX: Record<string, string> = {
+  tor_osm_d91ba1444b724a21: "Music lessons", // Toronto Trumpet Studio, filed as a record shop
+  tor_osm_5c0a270cd3024533: "Theatre", // Toronto School of Puppetry, filed as live music
+};
+/** Map data's neighbourhood for these is wrong. */
+const AREA_FIX: Record<string, string> = { tor_osm_94da6ad35351462b: "The Beaches" }; // Woodbine Beach was in Koreatown
+const SCHOOL_LIBRARY = /universit|\bcollege\b(?! shaw)|\blaw\b|utoronto|ocadu|ryerson|centennialcollege/i;
+const CITY_LIBRARY = /toronto public library|torontopubliclibrary|\btpl\.ca/i;
+
+/** "4370 Dundas st. ,, London" -> "4370 Dundas st., London" */
+export const tidy = (s: string) => s.replace(/\s+,/g, ",").replace(/,(\s*,)+/g, ",").replace(/^[\s,]+/, "").replace(/ {2,}/g, " ").replace(/\bToronto, Toronto\b/g, "Toronto").trim();
+const tidied = (a: Activity): Activity => {
+  const t = { title: tidy(a.title), summary: tidy(a.summary), address: a.address && tidy(a.address), location: a.location && tidy(a.location) };
+  return t.title === a.title && t.summary === a.summary && t.address === a.address && t.location === a.location ? a : { ...a, ...t };
+};
+
 const VENUE_BLURB = /^(.+?) in (.+?), Toronto\. Listed from open map data: check their website or call before you go\.$/;
 const EATERY_LEAD = /^Local spot: an? /;
 const FEST = /^(.+?) in (London|Toronto), usually (.+?)\.\s*(.*)$/;
 const MONTHS = /\b(january|february|march|april|may|june|july|august|september|october|november|december|labour day|jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec)\b/g;
 
-function festivalSummary(a: Activity, m: RegExpExecArray): string {
+/** The last day named in "Nov 13, 2026–Jan 29, 2027" or "Jul 9–12, 2026", as YYYY-MM-DD. */
+export function lastDay(range: string): string | undefined {
+  const m = /(?:([A-Z][a-z]{2}) )?(\d{1,2}), (\d{4})$/.exec(range.trim());
+  if (!m) return;
+  const month = m[1] ?? /([A-Z][a-z]{2}) \d{1,2}[^A-Z]*$/.exec(range)?.[1];
+  const n = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"].indexOf(month ?? "") + 1;
+  return n ? `${m[3]}-${String(n).padStart(2, "0")}-${m[2].padStart(2, "0")}` : undefined;
+}
+
+const FEST_KIND: [RegExp, string][] = [
+  [/^festival$/i, "A festival"], [/^airshow$/i, "An air show"], [/^pets$/i, "A festival for dogs and their people"], [/^seasonal$/i, "A seasonal attraction"],
+  [/^concert series$/i, "A concert series"], [/^(card|collectibles) show$/i, "A $1 show"], [/^running$/i, "A running event"], [/^comic & fan convention$/i, "A comic and fan convention"],
+  [/^music crawl$/i, "A music crawl"], [/^community$/i, "A yearly event"], [/^music \+ art$/i, "A music and art festival"], [/^comic con$/i, "A comic convention"],
+];
+
+function festivalSummary(m: RegExpExecArray, today: string): string {
   const [, type, city, timingRaw, rest] = m;
   const historical = /\(historically\)/.test(timingRaw);
   const timing = timingRaw.replace(/\s*\(historically\)/, "").replace(MONTHS, (w) => w.replace(/\b\w/g, (c) => c.toUpperCase()));
-  const kind = /festival|fair|con$|parade|marathon/i.test(type) ? type.toLowerCase() : `${type.toLowerCase()} festival`;
-  const when = /^unknown$/i.test(timing) ? "" : ` It usually runs ${/^(early|mid|late)\b/i.test(timing) || /^[A-Z]/.test(timing) ? "in " : ""}${timing}${historical ? " (in past years)" : ""}.`;
+  const rule = FEST_KIND.find(([re]) => re.test(type));
+  const plain = /festival|fair|con$|parade|marathon/i.test(type) ? type.toLowerCase() : `${type.toLowerCase()} festival`;
+  const kind = rule ? type.replace(rule[0], rule[1]).replace(/^(A )(\w+)( show)$/, (_, a, b, c) => a + b.toLowerCase() + c) : `${an(plain)} ${plain}`;
+  const recurring = /^recurring/i.test(timing);
+  const when = /^unknown$/i.test(timing) ? "" : recurring ? " It runs several times a year." : ` It usually runs ${/ to |[a-z]–/i.test(timing) && !/\(/.test(timing) ? "from" : "in"} ${timing.replace(/^Fall$/, "fall").replace(/–/, " to ")}${historical ? " (in past years)" : ""}.`;
+  // Dates that haven't passed yet aren't "last held".
+  const held = /Last held ([^.]*\d{4})\./.exec(rest)?.[1];
+  const end = held && lastDay(held);
+  const upcoming = !!end && end >= today;
   const tail = rest
-    .replace(/Unverified details\.?/i, "Dates and details aren't confirmed yet, so check before you plan around it.")
+    .replace(/Last held (\d{4}) edition listed[^.]*\./i, "Its $1 edition is the last one we know of.")
+    .replace(/Last held /, upcoming ? (/[–-]/.test(held!) ? "This season: " : "Next one: ") : "Last held ")
+    .replace(/(Unverified details|Next edition verified|Next date unverified|Recurrence unknown)\.?/i, (x) =>
+      /^next edition/i.test(x) ? "" : /^next date/i.test(x) ? "We don't have the next date yet." : /^recur/i.test(x) ? "We don't know yet if it's coming back." : "Dates and details aren't confirmed yet, so check before you plan around it.")
     .replace(/Status for (\d{4}) not checked\.?/i, "Check the website for $1 dates.")
-    .replace(/Current edition running\.?/i, "Check the website for this year's dates and hours.");
-  return `${an(kind)} ${kind} in ${city}.${when} ${tail}`.replace(/\s+/g, " ").trim();
+    .replace(/(\d{4}) date TBA/i, "The $1 date isn't announced yet")
+    .replace(/2027 dates not announced; details unclear/i, "2027 dates not announced")
+    .replace(/Current edition running\.?/i, upcoming ? "" : "Check for this year's dates closer to the time.");
+  return `${kind} in ${city}.${when} ${tail}`.replace(/\s+/g, " ").trim();
 }
 
 // "Local spot: a Bakery sweets and bakery stop in X." -> "An independent bakery in X."
@@ -149,13 +247,18 @@ function eaterySummary(rest: string, city: string): string {
   return `An independent ${phrase} in ${area}.${tail}`.replace(/\s+/g, " ").trim();
 }
 
-export function refineListing(listing: Activity): Activity {
+export function refineListing(listing: Activity, today = new Date().toISOString().slice(0, 10)): Activity {
+  return listing.permission === "listing" ? tidied(describe(listing, today)) : describe(listing, today);
+}
+
+function describe(listing: Activity, today: string): Activity {
   const a = listing.timeText?.startsWith("Hours:") ? { ...listing, timeText: prettyHours(listing.timeText) } : listing;
   const id = a.id;
   if (MST_TEXT[id]) return { ...a, summary: MST_TEXT[id] };
   if (id.startsWith("fest_") || id.startsWith("tor_fest_")) {
     const m = FEST.exec(a.summary);
-    return m ? { ...a, summary: festivalSummary(a, m) } : a;
+    const timeText = !a.timeText || /^unknown$/i.test(a.timeText) ? "Dates not confirmed" : a.timeText.replace("(historically)", "(in past years)");
+    return { ...a, ...festivalCost(id), timeText, summary: m ? festivalSummary(m, today) : a.summary };
   }
   if (a.placeKind === "eatery" && EATERY_LEAD.test(a.summary)) {
     return { ...a, summary: eaterySummary(a.summary.replace(EATERY_LEAD, ""), cityOf(a)) };
@@ -170,8 +273,22 @@ export function refineListing(listing: Activity): Activity {
   if (id.startsWith("tor_")) {
     const m = VENUE_BLURB.exec(a.summary);
     if (m) {
-      const k = KINDS[m[1]];
-      const where = `${m[2]}, Toronto`;
+      const fixed = KIND_FIX[id];
+      const area = AREA_FIX[id] ?? m[2];
+      const where = `${area}, Toronto`;
+      if (m[1] === "Library" && !CITY_LIBRARY.test(`${a.title} ${a.website ?? ""}`) && SCHOOL_LIBRARY.test(`${a.title} ${a.website ?? ""}`)) {
+        return { ...a, summary: `A university, college or law library in ${where}. Mostly for students and members, so check if visitors can come in.`,
+          howToBegin: ["Check their visitor rules and hours", "Ask if you can read there without a card", "For free borrowing, use a Toronto Public Library branch"] };
+      }
+      if (m[1] === "Stadium" && /\b(arena|rink)\b/i.test(a.title)) {
+        return { ...a, summary: `An arena in ${where} with public skating, shinny or leagues depending on the season.`, howToBegin: GYM_STEPS["Arena & rink"] };
+      }
+      if (m[1] === "Bowling" && /lawn bowl/i.test(a.title)) {
+        return { ...a, summary: `A lawn bowling club in ${where}. Played outdoors in the warm months; many clubs run a learn-to-bowl day.`,
+          howToBegin: ["Ask about a learn-to-bowl day or open house", "Wear flat-soled shoes", "Go with a friend"] };
+      }
+      const k = KINDS[fixed ?? m[1]];
+      if (fixed) return { ...a, costText: a.costText === m[1] ? fixed : a.costText, tags: [...a.tags.filter((t) => t !== m[1].toLowerCase()), fixed.toLowerCase()], summary: k.s(where), howToBegin: k.steps };
       if (k) return { ...a, summary: k.s(where), howToBegin: k.steps };
       return { ...a, summary: `${an(m[1])} ${m[1].toLowerCase()} in ${where}. Details come from open map data, so check before you go.` };
     }

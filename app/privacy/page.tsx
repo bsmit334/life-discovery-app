@@ -14,7 +14,7 @@ export default function Page() {
       <h2>The short version</h2>
       <ul>
         <li>We collect what the app needs to work and to learn what you like. We don't sell your information or show you third-party ads.</li>
-        <li>Your Life Board, plans, goals, reflections and survey answers are private to you. Your profile, comments and the posts you share are visible to other members. Other members can find you by your name or username, and may see you suggested when you have friends in common; you can turn that off in Settings. Ratings you write and places or events you add are public, with your username. If you choose a Creator or Business account, your profile, links and posts are public, so anyone with the link can see them.</li>
+        <li>Your goals, reflections and survey answers are private to you. So are your Life Board and plans, until you share them or invite someone. Your profile, comments and the posts you share are visible to other members. Other members can find you by your name or username, and may see you suggested when you have friends in common; you can turn that off in Settings. Ratings you write and places or events you add are public, with your username. If you choose a Creator or Business account, your profile, links and posts are public, so anyone with the link can see them.</li>
         <li>Your location for "near me" stays in your browser and is never sent to us.</li>
         <li>You can download everything or delete your account at any time from Settings.</li>
       </ul>
@@ -29,7 +29,8 @@ export default function Page() {
           <tr><td>Life Board items, plans, goals, career plans, reflections and notes</td><td>So you can keep track of what you want to try and what you've done.</td></tr>
           <tr><td>Recipes and fitness plans you write</td><td>To keep them for you. Private unless you choose to share one with other members.</td></tr>
           <tr><td>Your food diary, if you use it: what you ate, calories, and a daily number if you set one</td><td>To show it back to you. Nobody else can see it, it is never used for recommendations, and you can delete all of it from the diary&apos;s settings.</td></tr>
-          <tr><td>Plan pieces you add to a Life Board: flow charts, bookings, links, checklists, budgets, progress goals and notes</td><td>To keep your plans in one place. Private to you. On a board you edit with friends, you can choose to share one with them. They never show to people who only view a board.</td></tr>
+          <tr><td>Photos you add to an album on a Life Board, and the day each was taken</td><td>To keep your memories in one place. They sit in private storage, and only you can open them unless you let the friends editing that board see them. In an album you share, everyone you invite sees every photo in it. They never show to people who only view a board. If someone reports a photo, a curator can open that one until the report is closed.</td></tr>
+          <tr><td>Plan pieces you add to a Life Board: flow charts, bookings, links, checklists, budgets, progress goals and notes</td><td>To keep your plans in one place. Private to you unless you share them. On a board you edit with friends, you can choose to share one with them. People who only view a board see flow charts, checklists and goals only if you turn that on, and then just the names and what&apos;s ticked off.</td></tr>
           <tr><td>Profile details, photos and videos you post, follows, likes, comments, stories, event RSVPs and event notes</td><td>To run the social features. These are visible to other members, and public for Creator and Business accounts. Photos and videos sit at long, unguessable web addresses, so someone who is given the exact address can open the file without logging in.</td></tr>
           <tr><td>If you answer a friend's invite without an account: the first name you type and whether you're in</td><td>To tell the people in that plan who's coming. Only they see your name. We don't ask for your email or phone number. You can remove your answer from the same page, and we delete it 30 days after the plan (or 180 days after you answer, if no day was set).</td></tr>
           <tr><td>Story activity: who watched, liked, voted or answered, your close friends, muted and hidden lists, and your archive of past photo stories</td><td>To run stories. The person who posted a story sees who watched and answered it. Your lists and archive are only for you. You can turn the archive off, or delete anything in it.</td></tr>
@@ -48,10 +49,10 @@ export default function Page() {
       </table>
 
       <h3>Photo and video details</h3>
-      <p>Phones often save the exact place a photo was taken inside the file. We remove that from JPEG, PNG and WebP photos on your device before they upload. We can't do this for videos or GIFs, so turn off location in your camera app first if that matters to you.</p>
+      <p>Phones often save the exact place a photo was taken inside the file. We remove that from videos and from JPEG, PNG and WebP photos on your device before they upload. We can't do this for GIFs.</p>
 
       <h3>Cookies and storage on your device</h3>
-      <p>We use only what the app needs: a cookie that keeps you logged in (30 days), one that remembers your city, one that lets you change your answer to an invite if you don't have an account (180 days), and one that lasts a day if a sign-up is refused because of age. Your browser also stores small things like tips you closed, who invited you and draft plans. There are no advertising or tracking cookies.</p>
+      <p>We use only what the app needs: a cookie that keeps you logged in (30 days), one that keeps your other accounts logged in if you add more than one on the same device (30 days), one that remembers your city, one that lets you change your answer to an invite if you don't have an account (180 days), and one that lasts a day if a sign-up is refused because of age. Your browser also stores small things like tips you closed, who invited you and draft plans. There are no advertising or tracking cookies.</p>
 
       <h2>Who else handles your information</h2>
       <p>We use a small number of service providers to run Lively. They process information only to provide their service to us.</p>
@@ -60,7 +61,8 @@ export default function Page() {
         <li><b>Supabase</b> stores the database and uploaded photos and videos, in Canada (Central region).</li>
         <li><b>An email provider</b> (Brevo or Resend) sends account emails such as email confirmation and password reset.</li>
         <li>If you turn on phone alerts, they are delivered by your browser's own service (<b>Apple</b>, <b>Google</b>, <b>Mozilla</b> or <b>Microsoft</b>). What the alert says is encrypted so only your device can read it.</li>
-        <li>Your browser loads photos from <b>Unsplash</b>, map tiles from <b>OpenStreetMap</b>, and photos from <b>Wikimedia</b>, and sometimes preview images from businesses' own websites. Those services see a normal web request from your device.</li>
+        <li>Your browser loads photos from <b>Unsplash</b>, map tiles from <b>OpenStreetMap</b>, and photos from <b>Wikimedia</b>, and sometimes preview images from the websites of businesses and event organizers. Those services see a normal web request from your device.</li>
+        <li>The Music page loads covers and song previews from <b>Apple Music</b>. Boards that hold a YouTube link load its picture from <b>YouTube</b>, and its player when you press play. Both see a normal web request from your device.</li>
       </ul>
       <p>Some of these providers are outside Canada, so your information may be processed under the laws of other countries. We may also disclose information if the law requires it.</p>
 

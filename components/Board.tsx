@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { call, uploadFile } from "@/lib/client";
 import Icon from "./Icon";
+import BarTint from "./BarTint";
 import ReflectionForm from "./ReflectionForm";
 import PlaceField from "./PlaceField";
 import { addressLine, NO_PLACE, placeMap, type OwnPlace } from "@/lib/place";
@@ -980,6 +981,7 @@ export default function Board({
 
   return (
     <div className={`lboard ${tab === "board" ? "on-canvas" : "off-canvas"} theme-${view.theme} font-${view.font} ${dark ? "dark" : ""} ${view.bgColor || view.bgPhoto ? "custom-bg" : ""}`} style={vars}>
+      {tab !== "board" && dark && <BarTint bg={view.bgColor || BOARD_THEMES[view.theme].bg} />}
       {/* ---------- the other parts of the page ---------- */}
       {tab !== "board" && (
         <header className="bpage-head">
@@ -1170,7 +1172,7 @@ export default function Board({
           {board && !sharedAlbum && !collection && items.length === 0 && scopedCards.length === 0 && (
             <div className="bempty">
               <h2>Fill {board.name}</h2>
-              <p>Pick saves from your personal board, then add your own words and photos. {board.visibility === "private" ? "Only you can see this board." : "Only photos, titles and your words show to others: never your notes, dates or Journey."}</p>
+              <p>Pick saves from your personal board, then add your own words and photos. {board.visibility === "private" ? "Only you can see this board." : "Others see photos, titles and your words, never your notes, dates or Journey."}</p>
               <div className="row" style={{ justifyContent: "center" }}>
                 {allItems.length > 0 && <button className="btn primary" onClick={() => setFilling(true)}>Add from my saves</button>}
                 <button className="btn" onClick={() => setComposing("new")}>Add words or a photo</button>
@@ -1180,7 +1182,7 @@ export default function Board({
           {!board && !collection && items.length === 0 && !starter && (
             <div className="bempty">
               <h2>Start your board</h2>
-              <p>Save anything that sparks something. A class, a trip, a place to eat, a goal. Your board fills up as you go, and it's only ever yours.</p>
+              <p>Save anything that sparks something. A class, a trip, a place to eat, a goal. Your board fills up as you go, and only you see it until you share it.</p>
               <div className="bempty-cards">
                 <Link href="/discover" className="bempty-card"><b>Explore ideas</b><span>Hobbies, classes and firsts near you</span></Link>
                 <Link href="/events" className="bempty-card"><b>What's on</b><span>Dated events worth planning around</span></Link>

@@ -70,5 +70,5 @@ export function refineGuide(a: Activity): Activity {
   guideMap ??= new Map(guideActivities().map((g) => [g.id, g]));
   const g = guideMap.get(a.id);
   if (!g) return a;
-  return { ...a, title: g.title, summary: g.summary, howToBegin: g.howToBegin, costText: g.costText, timeText: g.timeText, media: { ...g.media, site: a.media.site } };
+  return { ...a, title: g.title, summary: g.summary, howToBegin: g.howToBegin, costTier: g.costTier, costText: g.costText, timeText: g.timeText, media: { ...g.media, site: a.media.site } };
 }

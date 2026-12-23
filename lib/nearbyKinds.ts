@@ -253,7 +253,7 @@ export const IDEA_KINDS: Record<string, string> = {
   "plants-rare-houseplants": "plant-shop garden-centre",
   fragrances: "fragrance-shop",
   // Team and racquet sports
-  "rec-sports-leagues-soccer-volleyball-dodgeball-s": `sport-and-social-club ${REC}`,
+  "rec-sports-leagues-soccer-volleyball-dodgeball-s": `rec-league sport-and-social-club ${REC}`,
   "ultimate-frisbee": `~ultimate_(frisbee|players)|frisbee ask: ${REC}`,
   "beach-volleyball": "~volleyball beach",
   "ball-hockey": "~ball_hockey arena-and-rink",
