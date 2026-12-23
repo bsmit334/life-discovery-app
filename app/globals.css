@@ -1524,6 +1524,8 @@ h3 { font-size: 15px; }
 .shared-tile:nth-child(3n+2) img, .shared-tile:nth-child(3n+2) .fallback { aspect-ratio: 1; }
 .shared-cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 18px 8px 6px; background: linear-gradient(transparent, rgba(0,0,0,.6)); color: #fff; display: grid; font-size: 12px; }
 .shared-cap span { opacity: .85; }
+.shared-tile.words .fallback { align-items: flex-start; padding: 14px; } .shared-tile.words .fallback span { color: var(--ink); text-shadow: none; overflow-wrap: anywhere; }
+.shared-tile.words .shared-cap { background: none; color: var(--ink); padding: 0 14px 12px; }
 /* Member star ratings and recommendations */
 .stars { display: inline-flex; gap: 1px; vertical-align: -2px; }
 .star { position: relative; display: inline-block; color: #dcdcdc; line-height: 0; }
