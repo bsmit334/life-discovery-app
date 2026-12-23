@@ -119,8 +119,8 @@ export const canShrink = async (): Promise<boolean> => {
  * and without the location phones write inside videos. If anything about that fails, the original goes
  * up instead, as long as it fits. `end` drops everything after it.
  */
-export async function prepareVideo(file: File, opt: { signal?: AbortSignal; onProgress?: (pct: number) => void; end?: number } = {}): Promise<File> {
-  const { signal, onProgress, end } = opt;
+export async function prepareVideo(file: File, opt: { signal?: AbortSignal; onProgress?: (pct: number) => void; end?: number; max?: number } = {}): Promise<File> {
+  const { signal, onProgress, end, max = MAX_UPLOAD } = opt;
   let run: Conversion | undefined;
   let bump = () => {};
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -137,7 +137,7 @@ export async function prepareVideo(file: File, opt: { signal?: AbortSignal; onPr
       const [w, h, codec, d, pace] = await Promise.all([track.getDisplayWidth(), track.getDisplayHeight(), track.getCodec(), input.getDurationFromMetadata(), track.computePacketStats(60)]);
       const whole = d ?? (await input.computeDuration());
       const duration = end ? Math.min(end, whole) : whole;
-      const plan = planVideo({ codec, w, h, duration, size: whole ? (file.size * duration) / whole : file.size, fps: pace.averagePacketRate });
+      const plan = planVideo({ codec, w, h, duration, size: whole ? (file.size * duration) / whole : file.size, fps: pace.averagePacketRate }, max);
       const target = new mb.BufferTarget();
       const output = new mb.Output({ format: new mb.Mp4OutputFormat({ fastStart: "in-memory" }), target });
       run = await mb.Conversion.init({
@@ -158,15 +158,15 @@ export async function prepareVideo(file: File, opt: { signal?: AbortSignal; onPr
       return copy;
     })]);
     if (!made.size) throw new Error("Empty.");
-    if (made.size <= MAX_UPLOAD) return made;
+    if (made.size <= max) return made;
   } catch (e) {
     void run?.cancel().catch(() => {});
     if (e instanceof Stopped || signal?.aborted) throw new Stopped();
   } finally {
     clearTimeout(timer);
   }
-  if (file.size <= MAX_UPLOAD) return file;
-  throw new Error("We couldn't make that video small enough on this device. Try a shorter clip, up to 50 MB.");
+  if (file.size <= max) return file;
+  throw new Error(`We couldn't make that video small enough on this device. Try a shorter clip, up to ${Math.round(max / 1024 / 1024)} MB.`);
 }
 
 /** The still as a small file, to show wherever the video is a tile and while it loads. */

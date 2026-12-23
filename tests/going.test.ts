@@ -39,12 +39,12 @@ describe("I'm going", () => {
     const place = await aPlace();
     const tonight = cityToday();
     await setGoing(a.id, { activityId: place.id, night: tonight });
-    // Friend sees the name; a stranger and a guest only see a number.
+    // Friend sees the name; a stranger and a guest see nothing for just one person.
     const forB = await goingFor(place.id, b.id);
     expect(forB.total).toBe(1);
     expect(forB.people.map((p) => p.profile.username)).toEqual([a.username]);
     expect((await goingFor(place.id, c.id)).people).toEqual([]);
-    expect((await goingFor(place.id, c.id)).total).toBe(1);
+    expect((await goingFor(place.id, c.id)).total).toBe(0); // one person is never a number to a stranger
     expect((await goingFor(place.id, "guest")).people).toEqual([]);
     // On the board as a plan for that night.
     const item = (await listBoard(a.id)).find((x) => x.activityId === place.id)!;
@@ -86,7 +86,7 @@ describe("I'm going", () => {
     await setGoing(c.id, { activityId: place.id, night: cityToday(), visibility: "friends" });
     const out = await goingOut(b.id, [cityToday()], "london");
     const spot = out.spots.find((s) => s.id === place.id)!;
-    expect(spot.count).toBe(2);
+    expect(spot.count).toBe(1); // Cy isn't Bo's friend, and one hidden person isn't mentioned
     expect(spot.people.map((p) => p.username)).toEqual([a.username]);
     expect((await goingOut(a.id, [cityToday()], "london")).mine.map((m) => m.title)).toEqual([place.title]);
     expect((await visiblePlansOf(a.id, b.id)).map((p) => p.title)).toEqual([place.title]);
@@ -101,10 +101,10 @@ describe("I'm going", () => {
     expect((await eventGoing(ev.id, b.id)).people.map((p) => p.username)).toEqual([a.username]);
     expect((await eventGoing(ev.id, c.id)).people).toEqual([]);
     expect((await eventGoing(ev.id, a.id)).myVisibility).toBe("friends");
-    const before = (await setRsvp(c.id, ev.id, "going"))!.going;
+    await setRsvp(c.id, ev.id, "going");
     await (await import("@/lib/going")).setEventVisibility(c.id, ev.id, "private");
     const { getEvent } = await import("@/lib/cityEvents");
-    expect((await getEvent(ev.id, a.id))!.going).toBe(before - 1);
+    expect((await getEvent(ev.id, a.id))!.going).toBe(1);
   });
 });
 

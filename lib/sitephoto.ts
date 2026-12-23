@@ -7,23 +7,32 @@ import { db, type Tx } from "./db";
 import { AppError } from "./errors";
 import { flagOn } from "./flags";
 import type { Activity } from "./types";
+import { workingLink } from "./deadSites";
 import { fetchWikiPhotos, WIKI_TITLES } from "./wikiphotos";
 import { WRONG_STOCK_PHOTO } from "./stockFixes";
 import { eateryPhoto } from "./eateryPhotos";
 import { hasListingPhoto, withListingPhoto } from "./listingPhotos";
+import { readLostSites } from "./lostSites";
 import { LOST_WEBSITES, NO_WEBSITE_PHOTO, notAPhoto } from "./photoFilter";
 
 const STALE_DAYS = 30;
 const FETCH_TIMEOUT_MS = 15_000; // the page, then a few of its pictures
 /**
- * What a check found: "photo" is a website picture that passed lib/pictureCheck.ts and "empty" is nothing usable.
+ * What a check found: "photo" is a website picture that passed lib/pictureCheck.ts and "nothing" is no usable one.
+ * "taken" means the web address now shows gambling or is for sale, so nothing should link to it.
+ * "gone" means the web address no longer exists at all (not one that is slow, blocked or down for a while).
+ * "empty" is the same from the check's first version, which mistook dark photos for logos, so those are due again.
  * "ok" is a Wikimedia photo, or a website picture from before that check existed. Those were looked at by eye up
  * to REVIEWED; later ones held logos and gambling ads, so they stay hidden until they've been checked again.
  */
 const REVIEWED = "2026-12-23T01:00:00Z";
 const SHOWN = `(status = 'photo' or (status = 'ok' and (credit is not null or fetched_at < '${REVIEWED}')))`;
-const OLD_CHECK = `(s.status = 'none' or (s.status = 'ok' and s.credit is null and s.fetched_at >= '${REVIEWED}'))`;
-const DUE = `(s.activity_id is null or s.fetched_at < now() - interval '${STALE_DAYS} days' or ${OLD_CHECK})`;
+const OLD_CHECK = `(s.status in ('none', 'empty') or (s.status = 'ok' and s.credit is null and s.fetched_at >= '${REVIEWED}'))`;
+/** Hidden photos and links first, because those places had one a day ago. Then websites nobody has looked at, then the rest. */
+const HIDDEN_FIRST = `coalesce(s.status in ('ok', 'taken'), false) desc, s.fetched_at is not null`;
+// "taken" hides a place's link, so those are asked again every 3 days in case the site was cleaned up.
+const TAKEN_AGAIN = `(s.status = 'taken' and s.fetched_at < now() - interval '3 days')`;
+const DUE = `(s.activity_id is null or ${TAKEN_AGAIN} or s.fetched_at < now() - interval '${STALE_DAYS} days' or ${OLD_CHECK})`;
 const MAX_HTML_BYTES = 400_000;
 const MAX_IMAGE_BYTES = 6_000_000;
 
@@ -35,7 +44,7 @@ export const siteLabel = (url: string) => {
 };
 
 // City, government and social sites share one generic preview across many places, so skip them.
-const GENERIC_HOSTS = /(^|\.)(london\.ca|ontario\.ca|canada\.ca|gc\.ca|facebook\.com|instagram\.com|linktr\.ee|google\.com)$/i;
+const GENERIC_HOSTS = /(^|\.)(london\.ca|toronto\.ca|ontario\.ca|canada\.ca|gc\.ca|facebook\.com|instagram\.com|linktr\.ee|google\.com)$/i;
 // Listings with a website nobody else uses: chains and city pages would show the same photo everywhere.
 // A window count is one pass over the table. Counting per row took 25 seconds and froze the app on every restart.
 const UNIQUE_SITES = `(select id, title, website from (
@@ -126,19 +135,29 @@ export function pagePhotos(html: string, pageUrl: string): string[] {
 /** Words that say what a business is, not which one it is. */
 const COMMON = new Set("the and restaurant cafe coffee bar grill pizza kitchen house shop store bakery sushi thai indian chinese food foods family gym fitness studio club centre center toronto london ontario canada".split(" "));
 const plain = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/&#0?39;|&rsquo;|&#8217;|['’]/g, "");
-const GAMBLING = /(?<![a-z])(casino|slot (?:gacor|online|resmi|deposit)|slot\d+|gacor|togel|maxwin|rtp|judi|situs|jackpot|scatter|sportsbook|bookmakers?|betting|scommesse|aams|freebet|bandar|pragmatic play|pg soft)(?![a-z])/g;
+const GAMBLING = /(?<![a-z])(casino|slot (?:gacor|online|resmi|deposit)|slot\d+|gacor|togel|maxwin|rtp|judi|situs|jackpot|scatter|sportsbook|bookmakers?|betting|scommesse|aams|freebet|bandar|pragmatic play|pg soft|ufabet|baccarat|บาคาร่า)(?![a-z])/g;
 const DOMAIN_SELLER = /premium domain|domain (name )?(is |may be )?(available )?for sale|buy this domain|hugedomains|afternic|sedo domain/;
-/** Is this still the business's own site? Old web addresses get taken over by gambling pages and domain sellers. */
-export function isTheirSite(html: string, name: string): boolean {
-  const title = plain(/<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1] ?? "");
-  if (/casino|betting|togel|gacor|jackpot|judi|domain (is )?for sale|buy this domain|parked|coming soon|account suspended|under construction/.test(title)) return false;
-  const text = plain(html.replace(/https?:\/\/[^\s"'<>]+/g, " "));
-  const seen = plain(html.replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, " ").replace(/<(?!meta)[^>]*>/gi, " "));
-  if ((seen.match(GAMBLING) ?? []).length >= 3 || DOMAIN_SELLER.test(seen)) return false;
+const titleOf = (html: string) => plain(/<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1] ?? "");
+const seenIn = (html: string) => plain(html.replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, " ").replace(/<(?!meta)[^>]*>/gi, " "));
+/** Does this text say which business it is? Words such as "pizza" or "Toronto" don't count when there's anything else. */
+function names(text: string, name: string): boolean {
   const words = plain(name).split(/[^a-z0-9]+/).filter((w) => w.length > 2);
   const own = words.filter((w) => !COMMON.has(w));
   const need = own.length ? own : words;
   return !need.length || need.some((w) => text.includes(w));
+}
+/**
+ * Is this address a gambling page or for sale? Then nothing should link to it. That includes a business's own site
+ * that hackers filled with gambling links (Wafels and More), because members would land on those.
+ */
+export function isTakenOver(html: string): boolean {
+  const seen = seenIn(html);
+  return /casino|betting|togel|gacor|jackpot|judi|domain (is )?for sale|buy this domain/.test(titleOf(html)) || (seen.match(GAMBLING) ?? []).length >= 3 || DOMAIN_SELLER.test(seen);
+}
+/** Is this still the business's own site? */
+export function isTheirSite(html: string, name: string): boolean {
+  if (isTakenOver(html) || /parked|coming soon|account suspended|under construction/.test(titleOf(html))) return false;
+  return names(plain(html.replace(/https?:\/\/[^\s"'<>]+/g, " ")), name);
 }
 
 /** Addresses inside a private network or on this machine, which a public web address should never point to. */
@@ -186,22 +205,39 @@ async function readStart(res: Response, max: number): Promise<Buffer> {
  * Without a name (an event's page), only the sharing picture counts, since other photos there could be of anything.
  */
 export async function fetchPreviewImage(website: string, name = ""): Promise<string | null> {
-  const u = safeUrl(website);
-  if (!u) return null;
+  return (await lookForPhoto(website, name)).image;
+}
+
+/** Does this web address no longer exist? Asked twice, and only a clear "no such name" counts. */
+export async function isGone(host: string, ask: (h: string) => Promise<unknown> = lookup, waitMs = 1500): Promise<boolean> {
+  for (let i = 0; i < 2; i++) {
+    if (i) await new Promise((r) => setTimeout(r, waitMs));
+    try { await ask(host); return false; } catch (e) { if ((e as { code?: string }).code !== "ENOTFOUND") return false; }
+  }
+  return true;
+}
+
+export interface Found { image: string | null; answered: boolean; taken?: boolean; gone?: boolean }
+/** The same, and whether the website answered at all: a slow or broken site says nothing about its photo. */
+async function lookForPhoto(website: string, name: string): Promise<Found> {
+  const found = (image: string | null, answered = true, taken = false): Found => ({ image, answered, taken });
+  const u = safeUrl(workingLink(website) ?? "");
+  if (!u) return found(null);
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), FETCH_TIMEOUT_MS);
   try {
     const res = await fetchPublic(u, { signal: ctl.signal, headers: { "user-agent": UA, accept: "text/html" } });
-    if (!res?.ok || !(res.headers.get("content-type") ?? "").includes("html") || !res.body) return null;
+    if (!res || res.status >= 500 || res.status === 429) return found(null, false);
+    if (!res.ok || !(res.headers.get("content-type") ?? "").includes("html") || !res.body) return found(null);
     const html = (await readStart(res, MAX_HTML_BYTES)).toString("utf8");
-    if (name && !isTheirSite(html, name)) return null;
+    if (name && !isTheirSite(html, name)) return found(null, true, isTakenOver(html));
     const page = res.url || u.toString();
     const shared = extractPreviewImage(html, page);
-    if (shared && (await goodPicture(shared, ctl.signal, !!name, 400))) return shared;
-    if (name) for (const image of pagePhotos(html, page).filter((x) => x !== shared).slice(0, 4)) if (await goodPicture(image, ctl.signal, true, 600)) return image;
-    return null;
+    if (shared && (await goodPicture(shared, ctl.signal, !!name, 400))) return found(shared);
+    if (name) for (const image of pagePhotos(html, page).filter((x) => x !== shared).slice(0, 4)) if (await goodPicture(image, ctl.signal, true, 600)) return found(image);
+    return found(null);
   } catch {
-    return null;
+    return (await isGone(u.hostname)) ? { image: null, answered: true, gone: true } : found(null, false);
   } finally {
     clearTimeout(timer);
   }
@@ -217,11 +253,15 @@ async function goodPicture(image: string, signal: AbortSignal, forPlace: boolean
   return bytes.length < MAX_IMAGE_BYTES && (await (await import("./pictureCheck")).checkPicture(bytes, { photo: forPlace, minWidth }));
 }
 
-async function save(tx: Tx, activityId: string, image: string | null) {
+/** Keep what a check found. When the website didn't answer, a photo we already have stays, and we ask again in 3 days. */
+export async function savePhoto(tx: Tx, activityId: string, { image, answered, taken, gone }: Found) {
   await tx.query(
-    `insert into site_photos (activity_id, image, status, fetched_at) values ($1,$2,$3,now())
-     on conflict (activity_id) do update set image = excluded.image, status = excluded.status, fetched_at = excluded.fetched_at`,
-    [activityId, image, image ? "photo" : "empty"],
+    `insert into site_photos (activity_id, image, status, fetched_at) values ($1,$2,$3, case when $4::boolean then now() else now() - interval '${STALE_DAYS - 3} days' end)
+     on conflict (activity_id) do update set
+       image = case when $4::boolean or site_photos.status <> 'photo' then excluded.image else site_photos.image end,
+       status = case when $4::boolean or site_photos.status <> 'photo' then excluded.status else site_photos.status end,
+       fetched_at = excluded.fetched_at`,
+    [activityId, image, image ? "photo" : taken ? "taken" : gone ? "gone" : "nothing", answered],
   );
 }
 
@@ -245,15 +285,19 @@ let reading: Promise<Map<string, string>> | null = null;
 
 async function readPhotoMap(): Promise<Map<string, string>> {
   const d = await db();
+  await readLostSites();
   // credit columns arrive with supabase/012; before that, only website photos exist.
   const rows = await d.query(`select activity_id, image, credit, credit_url from site_photos where ${SHOWN} and not hidden`)
     .catch(() => d.query("select activity_id, image from site_photos where status = 'ok' and not hidden"))
     .catch(() => []);
   const credits = new Map<string, { label: string; url: string }>();
   for (const r of rows) if (r.credit) credits.set(r.activity_id as string, { label: r.credit as string, url: (r.credit_url as string) || "https://commons.wikimedia.org" });
+  // One picture on several places is the company's advert (a chain's, a mall's, the city's), not a photo of any of them.
+  const uses = new Map<string, number>();
+  for (const r of rows) if (!r.credit) uses.set(r.image as string, (uses.get(r.image as string) ?? 0) + 1);
   // Businesses' own photos can be switched off everywhere in Admin; free Wikimedia photos stay.
   const show = await websitePhotosOn();
-  cache = { at: Date.now(), map: new Map(rows.filter((r) => (show || r.credit) && !NO_WEBSITE_PHOTO.has(r.activity_id) && !LOST_WEBSITES.has(r.activity_id) && !notAPhoto(r.image)).map((r) => [r.activity_id as string, r.image as string])), credits };
+  cache = { at: Date.now(), map: new Map(rows.filter((r) => (r.credit || (show && uses.get(r.image as string) === 1)) && !NO_WEBSITE_PHOTO.has(r.activity_id) && !LOST_WEBSITES.has(r.activity_id) && !notAPhoto(r.image)).map((r) => [r.activity_id as string, r.image as string])), credits };
   // An owner who claimed the place and posted a photo of it knows best, so theirs goes first.
   const own = await d.query(
     `select distinct on (p.activity_id) p.id, p.activity_id, p.media_url, u.username from posts p
@@ -307,8 +351,8 @@ export async function ensureSitePhoto(a: Pick<Activity, "id" | "website" | "titl
   const [{ n }] = await d.query("select count(*)::int as n from activities where website = $1", [a.website]);
   if (n > 1) return;
   if (row && !row.due) return;
-  const image = await fetchPreviewImage(a.website, a.title);
-  await d.transaction((tx) => save(tx, a.id, image));
+  const found = await lookForPhoto(a.website, a.title);
+  await d.transaction((tx) => savePhoto(tx, a.id, found));
   cache = null;
 }
 
@@ -325,11 +369,11 @@ export async function adminRefreshSitePhotos(adminId: string, batch = 40) {
 }
 
 let lastWarm = 0;
-/** Quietly check a few more websites in the background (at most every 2 minutes per server, after the page has been sent). */
-export async function warmSitePhotos(batch = 60) {
-  if (Date.now() - lastWarm < 2 * 60_000) return;
+/** Quietly check more websites in the background, after the page has been sent: for 3 minutes, once every 5 per server. */
+export async function warmSitePhotos(batch = 300) {
+  if (Date.now() - lastWarm < 5 * 60_000) return;
   lastWarm = Date.now();
-  await refreshBatch(batch, 30_000).catch(() => {});
+  await refreshBatch(batch, 180_000).catch(() => {});
 }
 
 async function refreshBatch(batch: number, forMs = Infinity): Promise<number> {
@@ -338,15 +382,15 @@ async function refreshBatch(batch: number, forMs = Infinity): Promise<number> {
   const todo = !(await websitePhotosOn()) ? [] : await d.query(
     `select a.id, a.title, a.website from ${UNIQUE_SITES} a left join site_photos s on s.activity_id = a.id
      where ${DUE} and not (a.id = any($2::text[]))
-     order by s.fetched_at is not null, random() limit $1`,
+     order by ${HIDDEN_FIRST}, random() limit $1`,
     [batch, Object.keys(WIKI_TITLES)],
   );
   let i = 0;
   const worker = async () => {
     while (i < todo.length && Date.now() < until) {
       const r = todo[i++];
-      const image = await fetchPreviewImage(r.website, r.title);
-      await d.transaction((tx) => save(tx, r.id, image));
+      const found = await lookForPhoto(r.website, r.title);
+      await d.transaction((tx) => savePhoto(tx, r.id, found));
     }
   };
   await Promise.all(Array.from({ length: 12 }, worker));
@@ -407,7 +451,7 @@ export async function adminSitePhotos(adminId: string) {
      where ${DUE} and not (a.id = any($1::text[]))`,
     [Object.keys(WIKI_TITLES)],
   );
-  const [{ none }] = await d.query("select count(*)::int as none from site_photos where status in ('none','empty')");
+  const [{ none }] = await d.query("select count(*)::int as none from site_photos where status in ('none','empty','nothing','taken','gone')");
   return {
     left, none,
     photos: photos.map((r) => ({ activityId: r.activity_id, title: r.title, image: r.image, hidden: r.hidden, site: siteLabel(r.website ?? "") })),

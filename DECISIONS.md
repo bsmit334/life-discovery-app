@@ -601,6 +601,30 @@ friend requests and first messages from new people never reached a phone.
 - **Events have two ways to go,** on your own or with friends or a group. The link for clubs and teams is now "Text a link instead" in the same list.
 - **Price says Free** when our own written description says so (`saysFree`). Imported events only say it when the source gives a price.
 
+## 82. Chats can carry what Instagram's can, and plan (Dec 23, 2026, Brenden's request)
+
+- **Same in groups and one-to-one:** photos, videos, voice messages, polls, stickers, reactions, replies, pins (3) and edits (15 minutes), next to the shared cards from before. `lib/chatExtras.ts` holds the rules, `lib/chatFiles.ts` the files, `components/messages/{Composer,MessageBody,ChatKit,sheets,Voice}.tsx` the screens. Needs `supabase/044`; until then chats keep working with text and cards.
+- **Files are private.** A separate storage bucket with no public addresses. The app checks you can see the message each time, then hands out a link that lasts an hour. Photos are redrawn on the phone first, which removes where they were taken.
+- **Room is tight, so there are limits:** 250 MB for all chats together, 80 MB a person, 25 MB a video, 2 minutes of voice, and videos leave after 30 days. The free storage is 1 GB for the whole app. Raise `CHAT_ROOM`, `PER_PERSON` and `VIDEO_DAYS` if the storage plan grows.
+- **Videos are made smaller on the phone first,** with the same code as posts (`lib/videoFile.ts`), so bigger originals and up to 3 minutes fit, and the location comes out. Cancel works while that runs.
+- **No photos from strangers.** Photos, videos and voice wait until a message request is accepted.
+- **Blocks hold inside everything:** reactions, votes and quoted words of someone blocked either way aren't shown or counted. A reply never shows a newcomer what was said before they joined.
+- **A reported message keeps its files for the curator only,** even if it's unsent, until the report is dealt with.
+- **Reactions and votes don't alert anyone** or mark a chat unread.
+- **Reactions are a heart and plain words,** like the rest of Lively, plus any emoji from someone's own keyboard. Stickers are our own lettering. GIF search needs an outside account, so for now people can only send GIF files they have.
+- **Planning stays in the chat.** A day or place poll turns into a plan with one tap, everyone in the chat is on it, and the card takes In, Maybe or Can't right there (it uses `respondToPlan`, the same answer as the plan's own page).
+- **Left out:** calls, disappearing messages, live location, themes and scheduled messages.
+
+## 83. Saved places, usual spots and who's going (Dec 23, 2026, Brenden's request)
+- **Saved places (`/saved`) is the Life Board as a list of places,** with who's going soon on each. Nothing new is stored. `lib/saved.ts`.
+- **A number never points at one person.** People whose names you can't see are counted only once 3 of them are going on the same night, on places,
+  events, Going out and the map. Before this, a stranger could read "1 going". Lively-hosted events show their real count, because spots run out. `lib/nameRules.ts`.
+- **"Most popular" needs 3 people too.** With fewer, the page says nobody has shared a plan yet. No made-up or padded numbers.
+- **The map has Saved, Going tonight and Going this weekend.** They work together with the sections and filters. Pins get a friend's face or a number.
+  This layer is fetched per person and never kept by the hosting network; the big list of pins still is.
+- **Your usual spots come from your own plans, never from location:** places you said you'd be on 2 or more past nights, shown only to you. `lib/usual.ts`.
+  Plans are still deleted after the night. Only a tally per place is kept (`supabase/045_usual_spots.sql`), and removing a spot wipes it and stops the count.
+
 ## 79. Home is one feed: stories, a video or photo, then a mix (Dec 23, 2026, Brenden's request)
 
 - **A video or photo first, then things to do, taking turns.** People looked at the old Home for two seconds. Stories and the round section buttons stay at the top, where people know them. Then a full-width video or photo, This weekend, the swipe card, and plans and ideas with a video or photo between each.
@@ -644,6 +668,13 @@ over a still picture, which iPhones don't always do, and there was no time limit
 - **A still is optional.** Without one, the video still opens.
 - **Everything has a limit:** 20 seconds to open, then "Try again". Cancel works at any point, while uploading too.
 - **An upload that stops moving for 30 seconds starts over,** up to three tries.
+
+## 84. Any day, big nights, and new in town (Dec 23, 2026, Brenden's request)
+- **Going out and the map show any of the next 14 days,** then big nights further out: finals on our watch list and New Year's Eve, St. Patrick's Day, Canada Day and Halloween, up to 120 days ahead. `lib/bigNights.ts`.
+- **A big game lists sports bars** with "I'm going" on each, and says we don't know what a bar is showing.
+- **People you follow come first, then "Sharing with everyone".** Following someone doesn't show you their plans: they're friends with you, or they chose Everyone. Signed-out visitors still see no names.
+- **Numbers are people on Lively who said they're going,** and the page says so. We never say how busy a place is.
+- **`/new-here` keeps members' choices and our picks apart:** plans, ratings and posts first, then places picked by Lively, labelled that way. Usual spots are private and never feed into it.
 
 ## 57. Videos are made smaller before they upload (Dec 23, 2026, Brenden's request)
 Why videos were slow: phones sent the original file, and nothing showed until enough of it had arrived.
@@ -740,7 +771,38 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - **Photos show the sport and were each looked at.** A league's own preview picture is not used: it's often a logo, and nobody has checked it.
 - **Toronto Sport & Social Club is now JAM Sports,** and tssc.ca belongs to an IT company, so the old listing was corrected in place (people's saves are kept).
 
-## 74. The search page is for when you have something in mind (Dec 23, 2026, Brenden's request)
+## 74. The Guide: Surprise me does something (Dec 23, 2026, Brenden's report)
+
+- **"Surprise me" is a button, not an answer.** It was the "any" choice under energy, so tapping it looked broken. That choice now says "Any". The button shows one real listing straight away, mostly from an area the person didn't pick, and never repeats one until they've all been shown. It keeps to their budget, company and energy.
+- **What someone types is read as a phrase** (`fits()` in `lib/guide.ts`). "Live music" used to match a bait shop with "Live" in its name.
+
+## 85. Accuracy of the new Home, swiping and ranking (Dec 23, 2026)
+
+- **What the privacy policy says we delete is deleted even without `CRON_SECRET`.** `lib/upkeep.ts` does the clean-up first, then the events refresh. Vercel's schedule runs it; when that hasn't happened for 12 hours, the next member to open the app starts it.
+- **"Your first of the week" stays put from Monday to Sunday** (`lib/weeklyPick.ts`). It was picked from the feed's first twelve, which change every day.
+- **One month on a listing is a season too.** "Late July" counted as all year, so summer festivals were suggested in December.
+- **Sold-out shows stay on What's on but are never suggested** (`isSoldOut`): not in "Picked for you", swiping or Friday picks.
+- **"Ideas for tonight" and "for the weekend" are things you can finish then:** no 30-day programs, no bread that rests overnight.
+- **At most six rec leagues in the mix.** They all live on `/leagues`; as new listings they were filling "Picked for you".
+- **With friends, "You only see what you agree on"** replaces "what you both said yes to", because a stack can hold more than two people.
+
+## 86. "Learn a skill" leads with photos (Dec 23, 2026, Brenden's request)
+
+- **Photos first, lists folded away.** Members' newest videos, then a wall of picks, then one photo per kind of skill. The long lists live one tap in (`/skills?area=music`), and gym moves are folded by group.
+- **The picks are ours and say so.** "Good ones to start with", not "Popular": nobody has used enough skills yet to know what's popular.
+- **A photo has to show that skill.** `lib/skillPhotos.ts` is hand-checked. A skill without a good match is listed by name; it never borrows a photo of something near it.
+
+## 87. Trips you shape yourself (Dec 23, 2026)
+
+- **"Plan it" on a trip opens a planner, `/trip/[id]`,** instead of only a date. It starts from our guide, taken apart into stops you can move, swap, change or remove, or it starts empty. Any place at all works, not just our trips.
+- **Extras stay out of the way.** Days first; Ideas, Lists and Budget are one tap away, and link, notes and address sit inside a stop.
+- **Nothing gets lost.** Taking off a day, swapping a stop or picking fewer days than our guide puts what's left in Ideas.
+- **Extra options are real places with their own page** (`lib/tripExtras.ts`, every link opened and read on Dec 23) or our own listings within 40 km. We never show their prices or hours.
+- **One change at a time.** The browser and the server run the same small steps (`lib/tripPlan.ts`), so friends can edit together without undoing each other.
+- **Private to the people on it.** A link shows only the name, place and dates until someone joins. Taking someone off or blocking them changes the link.
+- **Costs are what people type.** We add them up and compare with their own range, and never guess a price.
+
+## 88. The search page is for when you have something in mind (Dec 23, 2026, Brenden's request)
 
 - **Home brings things to you, Explore is where you go looking.** Explore used to open on the same circles and "for you" cards as Home. It now opens on ways to start: tonight, this weekend, free, near me, with friends, then "find something near", sections and kinds of places by photo, the map, and people. The old cards are one tap away (`/discover?all=1`), which is also where Sponsored and Lively Pick cards for Explore show.
 - **"Coffee near Wortley" works.** `lib/spotKinds.ts` splits what from where, and `lib/searchSpots.ts` knows neighbourhoods, landmarks (checked on OpenStreetMap) and every place on Lively. "In" and "around" only count with the start of a neighbourhood or landmark name, because titles are full of them.

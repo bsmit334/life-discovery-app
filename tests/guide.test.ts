@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { freshDB } from "./helpers";
-import { guide, parseAnswers, windowFor } from "@/lib/guide";
+import { fits, guide, parseAnswers, surprise, windowFor } from "@/lib/guide";
 import { allPublished, getActivity, saveToBoard, signup } from "@/lib/services";
 import { listEvents } from "@/lib/cityEvents";
 import { GUEST_ID } from "@/lib/session";
@@ -51,7 +51,32 @@ describe("Lively Guide", () => {
     expect(res.support).toBe(true);
   });
 
-  it("weekend window runs Friday to Sunday", () => {
+  it("reads what someone typed as a phrase, not loose words", () => {
+    expect(fits("Live musics", "Irish pubs and live trad music").level).toBe(2);
+    expect(fits("Live musics", "Vinyl night music").level).toBe(1);
+    expect(fits("Live musics", "Jack's Live Bait fishing").level).toBe(0);
+    expect(fits("pottery, rock climbing", "Climbing gym").level).toBe(1);
+    expect(fits("making something", "Something for everyone").level).toBe(0);
+    expect(fits("", "anything").level).toBe(0);
+  });
+
+  it("surprises with something different every time, within the practical answers", async () => {
+    const answers = parseAnswers({ interests: ["movement"], budget: "free", social: "solo" });
+    const all = new Map((await allPublished()).map((a) => [a.id, a]));
+    const seen: string[] = [];
+    for (let i = 0; i < 12; i++) {
+      const p = (await surprise(GUEST_ID, answers, seen))!;
+      expect(seen).not.toContain(p.id);
+      const a = all.get(p.id)!;
+      expect(a.costTier).toBe(0);
+      expect(a.social).not.toBe("social");
+      seen.push(p.id);
+    }
+    const cats = new Set(seen.map((id) => all.get(id)!.category));
+    expect(cats.size).toBeGreaterThan(1);
+  });
+
+  it("the weekend window runs Friday to Sunday", () => {
     expect(windowFor("weekend", "2026-12-16")).toEqual({ from: "2026-12-18", to: "2026-12-20" }); // Wednesday
     expect(windowFor("weekend", "2026-12-19")).toEqual({ from: "2026-12-19", to: "2026-12-20" }); // Saturday
     expect(windowFor("tonight", "2026-12-19")).toEqual({ from: "2026-12-19", to: "2026-12-19" });

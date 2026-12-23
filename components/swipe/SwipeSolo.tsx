@@ -127,7 +127,7 @@ function End({ mix, saved, total, guest, today, settled, chips, stacks, onUndo, 
       )}
       {onSend && (
         <section className="invite-nudge" style={{ margin: "18px 0" }}>
-          <div><b>What would your friends pick?</b><span className="muted small">Send them the same cards. You only see what you both said yes to.</span></div>
+          <div><b>What would your friends pick?</b><span className="muted small">Send them the same cards. You only see what you agree on.</span></div>
           <button className="btn primary sm" disabled={sending} onClick={onSend}>{sending ? "Getting it ready..." : "Swipe with friends"}</button>
         </section>
       )}

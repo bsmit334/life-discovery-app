@@ -7,6 +7,7 @@ import { pageViewer } from "@/lib/session";
 import { allPublished, listBoard } from "@/lib/services";
 import { tripMeta } from "@/lib/trips";
 import { BIG_TRIPS } from "@/lib/guides/travel";
+import { listTrips, tripsOn } from "@/lib/tripStore";
 import StoryRow from "@/components/StoryRow";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +16,7 @@ export default async function Page() {
   // Anyone can browse; saving or planning asks a signed-out visitor to sign up.
   const { user: u } = await pageViewer();
   after(() => warmSitePhotos());
-  const [all, board] = await Promise.all([allPublished(await currentCityId()), (u ? listBoard(u.id) : Promise.resolve([]))]);
+  const [all, board, mine, planner] = await Promise.all([allPublished(await currentCityId()), (u ? listBoard(u.id) : Promise.resolve([])), u ? listTrips(u.id) : Promise.resolve([]), tripsOn()]);
   const byId = new Map(all.map((a) => [a.id, a]));
   const trips: TripCard[] = all.flatMap((a) => {
     const m = a.placeKind === "trip" ? tripMeta(a.id) : undefined;
@@ -29,7 +30,7 @@ export default async function Page() {
     <main className="page">
       <Nav admin={u?.role === "admin"} name={u?.name} guest={!u} />
       <StoryRow current="/travel" />
-      <TravelGuide city={await currentCityId()} trips={trips} bigTrips={bigTrips} plans={plans} />
+      <TravelGuide city={await currentCityId()} trips={trips} bigTrips={bigTrips} plans={plans} mine={mine.map((t) => ({ ...t, photo: t.activityId ? byId.get(t.activityId)?.media.url : undefined }))} planner={planner} />
     </main>
   );
 }

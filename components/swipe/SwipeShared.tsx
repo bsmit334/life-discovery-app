@@ -36,7 +36,7 @@ function Invite({ v, code, onJoined }: { v: StackView; code?: string; onJoined: 
     <form className="sw-invite stack" onSubmit={(e) => { e.preventDefault(); void join(); }}>
       <div className="sw-fan" aria-hidden>{[...v.covers].reverse().map((c) => <img key={c} src={c} alt="" referrerPolicy="no-referrer" />)}</div>
       <h1>{v.owner.name} wants to swipe with you</h1>
-      <p className="muted">{v.total} things to do. Swipe right on what you&apos;d do together, left to skip. You only see what you both said yes to, and nobody sees what you skipped.</p>
+      <p className="muted">{v.total} things to do. Swipe right on what you&apos;d do together, left to skip. You only see what you agree on, and nobody sees what you skipped.{!v.guest && " What you say yes to is saved to your Life Board too."}</p>
       {v.ended ? <p className="notice">This stack has closed. Ask {v.owner.name} to start a new one.</p> : (
         <>
           {v.guest && <input value={name} onChange={(e) => setName(e.target.value)} maxLength={24} placeholder="Your first name" aria-label="Your first name" autoComplete="given-name" />}

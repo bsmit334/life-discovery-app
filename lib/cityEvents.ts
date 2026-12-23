@@ -13,6 +13,7 @@ import { AppError } from "./errors";
 import { addressLine } from "./place";
 import { kindOfPath, objectExists, ownsPath, publicUrl } from "./storage";
 import { flagOn } from "./flags";
+import { eventGoingSql } from "./nameRules";
 import { CATEGORIES, type Category } from "./types";
 
 export type EventKind = "event" | "promotion" | "class";
@@ -88,6 +89,8 @@ export function listedAt(id: string, r: { title: string; venue: string }): { tit
   return { title: c?.title ?? r.title, venue: c?.venue ?? r.venue };
 }
 
+/** Still listed, with "Sold out" on it, but never suggested to someone. */
+export const isSoldOut = (e: Pick<CityEvent, "title" | "priceText">) => /\bsold[ -]out\b/i.test(`${e.title} ${e.priceText}`);
 export const toCityEvent = (row: Row): CityEvent => rowToEvent(corrected(row));
 const rowToEvent = (r: Row): CityEvent => ({
   id: r.id, title: r.title, summary: r.summary, kind: r.kind, category: r.category, tags: r.tags ?? [], startsOn: day(r.starts_on)!, endsOn: day(r.ends_on),
@@ -219,7 +222,7 @@ export async function listEvents(viewerId: string, o: ListOpts = {}): Promise<Ci
   params.push(Math.min(o.limit ?? 300, 500));
   const rows = await d.query(
     `select e.*, u.username as a_username, u.name as a_name,
-       (select count(*)::int from city_event_rsvps r where r.event_id = e.id and r.state = 'going' and r.visibility <> 'private') as going,
+       ${eventGoingSql("$2")} as going,
        (select count(*)::int from city_event_rsvps r where r.event_id = e.id and r.state = 'interested') as interested,
        (select r.state from city_event_rsvps r where r.event_id = e.id and r.user_id = $2) as my_rsvp
      from city_events e left join users u on u.id = e.submitted_by
@@ -241,7 +244,7 @@ export async function getEvent(id: string, viewerId: string): Promise<CityEventV
   const d = await db();
   const [r] = await d.query(
     `select e.*, u.username as a_username, u.name as a_name,
-       (select count(*)::int from city_event_rsvps r where r.event_id = e.id and r.state = 'going' and r.visibility <> 'private') as going,
+       ${eventGoingSql("$2")} as going,
        (select count(*)::int from city_event_rsvps r where r.event_id = e.id and r.state = 'interested') as interested,
        (select r.state from city_event_rsvps r where r.event_id = e.id and r.user_id = $2) as my_rsvp
      from city_events e left join users u on u.id = e.submitted_by where e.id = $1`,

@@ -1,7 +1,7 @@
 import { currentCity } from "@/lib/city";
 import Nav from "@/components/Nav";
 import WhatsOn from "@/components/events/WhatsOn";
-import { listEvents, todayInLondon } from "@/lib/cityEvents";
+import { isSoldOut, listEvents, todayInLondon } from "@/lib/cityEvents";
 import { pageViewer } from "@/lib/session";
 import { eventPhoto } from "@/lib/eventPhoto";
 import { warmEventImages } from "@/lib/eventImages";
@@ -31,7 +31,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ w
   const photos = Object.fromEntries(events.map((e) => [e.id, eventPhoto(e, places, used).src]));
   // A few that clearly fit them, from the next six weeks. The full list below stays in date order, so nothing is hidden.
   const soon = addDays(today, 42);
-  const forYou = prefs && !w ? rankEvents(events.filter((e) => e.kind !== "promotion" && !e.partnerPaid && !e.myRsvp && e.startsOn <= soon), prefs, { today, friends: friends.events }).filter((x) => x.fit >= FITS).slice(0, 6) : [];
+  const forYou = prefs && !w ? rankEvents(events.filter((e) => e.kind !== "promotion" && !e.partnerPaid && !e.myRsvp && !isSoldOut(e) && e.startsOn <= soon), prefs, { today, friends: friends.events }).filter((x) => x.fit >= FITS).slice(0, 6) : [];
   after(() => warmEventImages());
   return (
     <main className="page">
