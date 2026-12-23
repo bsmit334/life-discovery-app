@@ -4,6 +4,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import type { BoardCard, OverlapLevel, ShapeId } from "@/lib/boardTheme";
 import { CardFace, SHAPE_CLIP, type Piece } from "./Looks";
+import { hiddenPart } from "@/lib/freeBoard";
 import { TileMedia, daysUntil, photoOf, type Item, sheetSize, spokenTitle } from "./media";
 
 type Label = "cut" | "ransom" | "strip";
@@ -350,11 +351,13 @@ export function CollageLayout({ layout, pieces, photos, shapes, overlap, onOpen,
         for (const e of [...placed].sort((a, b) => b.rank - a.rank)) {
           if (!e.caption) continue;
           const cap = { x: e.rect.x, y: e.rect.y + e.rect.h * 0.8, w: e.rect.w, h: e.rect.h * 0.2 };
-          if (clearOf(cap, e)) texts.push(cap);
+          const turned = (o: Placed) => ({ ...o.rect, r: o.slot.r * spin, tape: !!o.slot.tape && layout !== "shapes" });
+          const front = placed.filter((o) => o !== e && o.rank > e.rank).map(turned);
+          if (clearOf(cap, e) && hiddenPart(turned(e), 88, front) === 0) texts.push(cap);
           else {
             e.caption = false;
-            // A section is never left without its name.
-            if (e.piece.kind === "item" && e.piece.item.section) e.label = "cut";
+            // The name moves onto the photo instead, wherever it's clear.
+            e.label = "cut";
           }
         }
         // Then labels and date badges, top pieces first, each in the first corner that's clear.
