@@ -493,3 +493,12 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 - **The page itself is the preview.** Nobody else sees a change until Save.
 - Sections only point at posts, so hidden, archived and deleted posts disappear from them by themselves. Section names get the same word check
   as bios, and a curator can reset a layout. Saved in `users.profile_style.design`, so there is no database update.
+
+## 45. Any address on a night out, and your own list of stops (Dec 22, 2026, Brenden's request)
+- **Any address works as a spot,** with a unit number and how to get in. The person says whether it's a public place or someone's home,
+  because that decides who sees it.
+- **A home's address follows the watch party rule** (`plan_homes`): whoever added it, whoever made the plan, friends that person invited,
+  and anyone they say yes to. It's never on the link, the poster or an alert, it isn't looked up on a map, and it's deleted a week later.
+  If someone types the street as the name, we call it "Sam's place" instead.
+- **The quick way stays the default.** "Choose the stops myself" opens the list; until then it's still a night, a mood and who's coming.
+- **Names and notes can change after the night is locked in** ("booked for 8 under Sam"). Times and order can't until it's opened up again.

@@ -485,6 +485,7 @@ export async function exportTogether(userId: string) {
     plansWithFriends: await q("select g.id, g.title, g.plan_date, g.time_text, g.note, m.status from group_plans g join plan_members m on m.plan_id = g.id where m.user_id = $1"),
     nightsOut: await exportNightVotes(userId),
     homeAddresses: await q("select h.plan_id, g.title, h.address, h.detail from plan_homes h join group_plans g on g.id = h.plan_id where g.owner_id = $1"),
+    spotAddresses: await q("select o.title, ps.address, ps.unit, ps.detail, ps.home from plan_spots ps join plan_options o on o.id = ps.option_id where ps.user_id = $1"),
     sharedBoards: await q("select b.id, b.title from shared_boards b join shared_board_members m on m.board_id = b.id where m.user_id = $1"),
     sharedBoardIdeasAdded: await q("select board_id, title, note, created_at from shared_board_items where added_by = $1"),
     notifications: await q("select kind, title, body, url, read_at, created_at from notifications where user_id = $1"),

@@ -219,7 +219,7 @@ export interface PublicPlan {
   kind: "plan"; owner: Inviter & { inviteCode: string }; planId: string; inviteCode: string; title: string; planDate?: string; timeText: string; note: string;
   goingCount: number; sharerIn: boolean; look: PosterLook; motif: Motif;
   /** A night out's stops: listed places only, never a spot a friend typed in. */
-  stops: { timeText: string; label: string; spot?: string; href?: string; address?: string; choices: number }[];
+  stops: { timeText: string; label: string; spot?: string; href?: string; address?: string; choices: number; private: boolean }[];
   /** The nights still being voted on. */
   nights: string[];
   activity?: { id: string; title: string; image?: string; gradient: string; address?: string };
@@ -275,9 +275,9 @@ export async function getSharedPage(token: string): Promise<PublicBoard | Public
   return {
     kind: "plan", owner, planId: p.id, inviteCode: p.invite_code, title: p.title,
     // Before the night is locked in, a stop with several spots shows how many there are, never a winner.
-    stops: leads(night).filter((x) => x.stop.options.length).map(({ stop, option }) => {
-      const spot = night.settled || stop.options.length === 1 ? option : undefined;
-      return { timeText: stop.timeText, label: stop.label, spot: spot?.title, href: spot?.href, address: spot?.address, choices: night.settled ? 0 : stop.options.length };
+    stops: leads(night).filter((x) => x.stop.options.length || x.stop.private).map(({ stop, option }) => {
+      const spot = night.settled || (stop.options.length === 1 && !stop.private) ? option : undefined;
+      return { timeText: stop.timeText, label: stop.label, spot: spot?.title, href: spot?.href, address: spot?.address, choices: night.settled ? 0 : stop.options.length + (stop.private ? 1 : 0), private: !!stop.private && !spot };
     }),
     nights: p.plan_date ? [] : night.nights.map((n) => n.date).sort(),
     planDate: p.plan_date ? (p.plan_date instanceof Date ? p.plan_date.toISOString() : String(p.plan_date)).slice(0, 10) : undefined,

@@ -40,7 +40,7 @@ export default async function PlanInvite({ token, plan: p, user }: { token: stri
               {p.stops.map((s, i) => (
                 <li key={i}>
                   <span className="muted small">{[s.timeText, s.label].filter(Boolean).join(", ")}</span>
-                  {s.spot ? <b>{s.href?.startsWith("/") ? <Link href={s.href}>{s.spot}</Link> : s.spot}</b> : <b>{s.choices ? `${s.choices} spots to choose from` : "Somewhere the group picked"}</b>}
+                  {s.spot ? <b>{s.href?.startsWith("/") ? <Link href={s.href}>{s.spot}</Link> : s.spot}</b> : <b>{s.choices > 1 ? `${s.choices} spots to choose from` : "Somewhere the group picked"}</b>}
                 </li>
               ))}
             </ol>
