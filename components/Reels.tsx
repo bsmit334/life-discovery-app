@@ -18,7 +18,7 @@ import PostMenu from "./PostMenu";
 import ReelFilterSheet from "./ReelFilterSheet";
 import { sendEvent } from "./track";
 import { slidesOf } from "@/lib/postMedia";
-import { shareLink, shareMessage } from "@/lib/share";
+import SendTo from "./messages/SendTo";
 
 type FriendItem = Exclude<ReelItem, { kind: "post" }>;
 const TAB_HREF: Record<ReelsTab, string> = { reels: "/reels", friends: "/reels?tab=friends" };
@@ -32,6 +32,7 @@ export default function Reels({ items: first, tab, filters, city, friends, board
   const [active, setActive] = useState(0);
   const [muted, setMuted] = useState(true);
   const [toast, setToast] = useState("");
+  const [sending, setSending] = useState<PostView | null>(null);
   const [menu, setMenu] = useState<PostView | null>(null);
   const [talk, setTalk] = useState<PostView | null>(null);
   const [planning, setPlanning] = useState<ReelItem | null>(null);
@@ -157,12 +158,6 @@ export default function Reels({ items: first, tab, filters, city, friends, board
     const here = forTab(filters, tab);
     apply({ ...NO_FILTERS, kinds: here.kinds.length ? [] : filters.kinds, following: here.following ? false : filters.following });
   };
-  async function share(p: PostView) {
-    const url = `${location.origin}/p/${p.id}`;
-    const msg = shareMessage(await shareLink(url, `@${p.author.username}`), url);
-    if (msg) flash(msg);
-  }
-
   return (
     <>
       <h1 className="sr-only">{tab === "friends" ? "Friends" : "Reels"}</h1>
@@ -219,7 +214,7 @@ export default function Reels({ items: first, tab, filters, city, friends, board
                 )}
                 {it.kind === "post" && (
                   <>
-                    <button onClick={() => share(it.post)} aria-label="Share"><Icon name="share" size={28} /><span>Share</span></button>
+                    <button onClick={() => setSending(it.post)} aria-label="Share"><Icon name="share" size={28} /><span>Share</span></button>
                     <button onClick={() => setMenu(it.post)} aria-label="More"><Icon name="dots" size={26} /></button>
                   </>
                 )}
@@ -284,6 +279,7 @@ export default function Reels({ items: first, tab, filters, city, friends, board
           </div>
         </div>
       )}
+      {sending && <SendTo share={{ kind: "post", id: sending.id }} link={`/p/${sending.id}`} text={`@${sending.author.username} on Lively`} onClose={() => setSending(null)} onDone={flash} />}
       {menu && (
         <PostMenu
           post={menu}

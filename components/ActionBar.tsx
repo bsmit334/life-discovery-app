@@ -6,6 +6,7 @@ import { useFeedback } from "./useFeedback";
 import Icon from "./Icon";
 import { chooseBoards } from "./SaveSheet";
 import ShareButton from "./ShareButton";
+import InviteFriends from "./invite/InviteFriends";
 import SendTo from "./messages/SendTo";
 
 /** Quiet text buttons under the details: tune the feed, or tell us something is wrong. */
@@ -54,7 +55,7 @@ export function MinorActions({ activityId }: { activityId: string }) {
 
 /**
  * One tap puts the idea on the Life Board, the same as on the cards. "Choose boards" sits right beside it,
- * before anything is saved, for the other boards or a new one. Sending and inviting go on the row below.
+ * before anything is saved, for the other boards or a new one. Inviting friends and sending it are on the row below.
  * It sits right under the summary, so nobody scrolls to find it.
  * Every button says what happened, right where it was tapped.
  */
@@ -73,6 +74,7 @@ export default function ActionBar({ activityId, onBoard, guest, title }: { activ
         {!guest && <button className="btn save-pick" onClick={() => chooseBoards({ activityId })}>Choose boards</button>}
       </div>
       <div className="save-row more">
+        <InviteFriends title={title} source={{ activityId }} guest={guest} auto />
         {guest
           ? <ShareButton kind="activity" id={activityId} title={title} text={`${title}. Want to try it with me?`} guest />
           : <button className="btn" onClick={() => setSending(true)} aria-label="Send to a friend"><Icon name="share" size={18} /> Send</button>}

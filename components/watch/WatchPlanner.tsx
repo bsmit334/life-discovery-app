@@ -2,13 +2,15 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { call } from "@/lib/client";
+import { inviteTo } from "@/lib/inviteTo";
+import type { Who } from "@/lib/planInvites";
 import { clock } from "@/lib/nightKinds";
 import { minutes, movieTitle, partyTitle, startLine, trailerUrl, type Game, type Movie, type WatchPlace } from "@/lib/watchKinds";
 import { addDays } from "../events/format";
 import { NO_PLACE, type OwnPlace } from "@/lib/place";
 import PlaceField from "../PlaceField";
-import FriendPicker from "../FriendPicker";
 import Icon from "../Icon";
+import WhoPicker, { whoCount, whoLabel } from "../invite/WhoPicker";
 import Poster from "../invite/Poster";
 
 const MAX_NIGHTS = 4;
@@ -39,7 +41,7 @@ export default function WatchPlanner({ game, movie, today, cityName, homes, invi
   const [unit, setUnit] = useState("");
   const [address, setAddress] = useState("");
   const [detail, setDetail] = useState("");
-  const [invite, setInvite] = useState<string[]>(invited);
+  const [who, setWho] = useState<Who>({ people: invited, groups: [] });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
 
@@ -59,10 +61,10 @@ export default function WatchPlanner({ game, movie, today, cityName, homes, invi
     setErr("");
     try {
       const p = await call<{ id: string }>("/api/plans/watch", {
-        gameId: game?.id, movieId: movie?.id, title: title.trim(), dates: chosen, place, arrive, invite,
+        gameId: game?.id, movieId: movie?.id, title: title.trim(), dates: chosen, place, arrive,
         ...(place === "home" ? { bring, address, unit, detail } : place === "other" ? { bring, somewhere } : { own }),
       });
-      router.push(`/plan/${p.id}`);
+      router.push(await inviteTo(p.id, who));
     } catch (e) {
       setErr((e as Error).message);
       setBusy(false);
@@ -157,7 +159,7 @@ export default function WatchPlanner({ game, movie, today, cityName, homes, invi
                 <input className="placef-unit" value={unit} maxLength={40} onChange={(e) => setUnit(e.target.value)} placeholder="Unit" aria-label="Unit or apartment" autoComplete="off" />
               </div>
               <input value={detail} maxLength={200} onChange={(e) => setDetail(e.target.value)} placeholder="Buzzer, parking, which door" aria-label="How to get in" />
-              <p className="muted small"><Icon name="lock" size={14} /> Only the friends you invite here can see this. It's never on the link or the poster, and it's deleted a week after.</p>
+              <p className="muted small"><Icon name="lock" size={14} /> Only friends you invite here can see this. Someone in a group chat who isn't your friend waits for your OK. It's never on the link or the poster, and it's deleted a week after.</p>
             </fieldset>
           ) : (
             <p className="muted small" style={{ margin: 0 }}>Send your address in the plan's group chat. Leave it out of the box above, because that shows on the invite.</p>
@@ -167,13 +169,13 @@ export default function WatchPlanner({ game, movie, today, cityName, homes, invi
 
       <fieldset>
         <legend>Who's coming</legend>
-        <FriendPicker value={invite} onChange={setInvite} />
+        <WhoPicker value={who} onChange={setWho} />
         <p className="muted small" style={{ margin: "8px 0 0" }}>You also get a link to send anyone else.</p>
       </fieldset>
 
       {err && <p className="error" role="alert">{err}</p>}
       <button type="button" className="btn primary block night-go" disabled={busy || !!missing} onClick={go}>
-        {busy ? "Setting it up..." : missing || (invite.length ? `Plan it and invite ${invite.length}` : "Plan it")}
+        {busy ? "Setting it up..." : missing || (whoCount(who) ? `Plan it and invite ${whoLabel(who)}` : "Plan it")}
       </button>
     </div>
   );

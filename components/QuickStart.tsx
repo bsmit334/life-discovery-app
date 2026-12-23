@@ -5,7 +5,7 @@ import { call } from "@/lib/client";
 import { CATEGORY_PHOTOS } from "@/lib/photos";
 import { BOARD_LOOKS, DEFAULT_STYLE, isCollageLayout, type BoardLookId } from "@/lib/boardTheme";
 import { CITIES, CITY_IDS, type CityId } from "@/lib/cities";
-import { shareLink, shareMessage } from "@/lib/share";
+import InviteSheet from "./invite/InviteSheet";
 import { CATEGORIES, CATEGORY_LABELS, type BoardItem, type Category, type Preferences } from "@/lib/types";
 import type { Starter, StarterPick } from "@/lib/quickstart";
 import { switchCity } from "./CitySwitcher";
@@ -51,8 +51,8 @@ export default function QuickStart({ name, initial, city: initialCity, next }: {
   const [saved, setSaved] = useState<BoardItem[]>([]);
   const [chosen, setChosen] = useState("");
   const [date, setDate] = useState("");
-  const [shared, setShared] = useState<{ id: string; url: string } | null>(null);
-  const [note, setNote] = useState("");
+  const [inviting, setInviting] = useState(false);
+  const [shared, setShared] = useState<{ id: string; people: string[] } | null>(null);
   const [swapped, setSwapped] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -130,15 +130,6 @@ export default function QuickStart({ name, initial, city: initialCity, next }: {
     if (!date) throw new Error("Pick a day first.");
     await call(`/api/board/${item.id}`, { state: "planning", planDate: date }, "PATCH");
     setStep("done");
-  });
-  const invite = () => run(async () => {
-    let s = shared;
-    if (!s) {
-      const p = await call<{ id: string; inviteCode?: string }>("/api/plans", { activityId: chosen, planDate: date });
-      s = { id: p.id, url: `${window.location.origin}/plan/${p.id}?code=${p.inviteCode}` };
-      setShared(s);
-    }
-    setNote(shareMessage(await shareLink(s.url, pick?.activity.title, `${pick?.activity.title} on ${niceDay(date)}. Are you in?`), s.url));
   });
 
   const style = useMemo(() => ({ ...DEFAULT_STYLE, ...BOARD_LOOKS[look] }), [look]);
@@ -242,11 +233,11 @@ export default function QuickStart({ name, initial, city: initialCity, next }: {
             </div>
           </div>
           <div className="stack">
-            <button type="button" className="btn block" disabled={busy} onClick={invite}><Icon name="people" size={16} /> {shared ? "Share the invite again" : "Invite a friend"}</button>
+            <button type="button" className="btn block" onClick={() => setInviting(true)}><Icon name="people" size={16} /> {shared ? "Invite more friends" : "Invite friends"}</button>
             <a className="btn block" href={calendarHref(pick.activity.title, date)} download={`${pick.activity.title.slice(0, 40)}.ics`}><Icon name="calendar" size={16} /> Add to calendar</a>
             <a className="btn block" href={`/activity/${pick.activity.id}`}>How to do it</a>
           </div>
-          <p className="muted small qs-note" aria-live="polite">{note}</p>
+          {inviting && <InviteSheet title={pick.activity.title} source={{ activityId: chosen, planDate: date }} askWhen={false} plan={shared ?? undefined} exclude={shared?.people} onPlan={(p) => setShared({ id: p.id, people: p.members.map((m) => m.username) })} onClose={() => setInviting(false)} />}
         </>
       )}
 
