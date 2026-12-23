@@ -1,4 +1,5 @@
 "use client";
+import MoreInLively from "../search/MoreInLively";
 import { useState } from "react";
 import type { SkillVideo } from "@/lib/skillVideos";
 import MoveVideos from "../skills/MoveVideos";
@@ -23,6 +24,7 @@ export default function ExerciseGuide({ videos = {}, guest = true }: { /** Membe
         {MOVE_GROUPS.map((g) => <button key={g} type="button" className={`chip ${group === g ? "on" : ""}`} aria-pressed={group === g} onClick={() => setGroup(group === g ? "" : g)}>{g}</button>)}
       </div>
       {!hits.length && <p className="muted small">No moves match that. Try a muscle, like back or calves.</p>}
+      {!hits.length && <MoreInLively q={q} />}
       {MOVE_GROUPS.map((g) => {
         const list = hits.filter(([, e]) => e.group === g);
         return list.length > 0 && (
