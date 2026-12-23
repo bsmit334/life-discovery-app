@@ -1,13 +1,15 @@
 "use client";
-// Opening a video someone picked.
+// Opening a video someone picked, and making it smaller before it's uploaded.
 // iPhones don't always answer when a page asks a <video> for a still picture (low power mode, for
 // one), so nothing here waits on that alone: we also read the file ourselves, and everything has a time limit.
-import type { Input, InputVideoTrack } from "mediabunny";
+import type { Conversion, Input, InputVideoTrack } from "mediabunny";
+import { MAX_UPLOAD, planVideo } from "./videoPlan";
 
 export interface VideoInfo { w: number; h: number; duration: number; thumb: string }
 
 const OPEN_MS = 20_000; // the longest we wait to learn a video's size and length
 const STILL_MS = 4_000; // a still picture is nice to have, so it gets less
+const STALL_MS = 20_000; // making it smaller, with no progress at all
 
 export class Stopped extends Error { constructor() { super("Stopped."); } }
 
@@ -44,7 +46,7 @@ const sizeFromFile = (file: Blob) => readFile(file, async (input, track) => {
 });
 
 /** A still from the video, 720 wide, read straight from the file. */
-const stillFromFile = (file: Blob, at: number): Promise<string> => readFile(file, async (_, track, mb) => {
+export const stillFromFile = (file: Blob, at: number): Promise<string> => readFile(file, async (_, track, mb) => {
   if (!(await track.canDecode())) throw new Error("Can't draw it.");
   const got = await new mb.CanvasSink(track, { width: 720 }).getCanvas((await track.getFirstTimestamp()) + at);
   if (!got) throw new Error("No picture there.");
@@ -99,4 +101,77 @@ export async function openVideo(file: Blob, url: string, signal?: AbortSignal): 
   } finally {
     el.close();
   }
+}
+
+/** Does the copy have its picture, all the way to the end? */
+const isWhole = (copy: Blob, duration: number) => readFile(copy, async (_, track) => (await track.getDisplayWidth()) > 0 && (await track.computeDuration()) > duration * 0.95 - 0.5)
+  .catch(() => false);
+
+/** Can this browser make videos smaller? Older ones send the original instead. */
+export const canShrink = async (): Promise<boolean> => {
+  if (typeof VideoEncoder === "undefined" || typeof VideoDecoder === "undefined") return false;
+  const { canEncodeVideo } = await import("mediabunny");
+  return within(canEncodeVideo("avc", { width: 720, height: 1280 }), 3000, "late").catch(() => false);
+};
+
+/**
+ * A smaller copy that starts playing sooner: 720p, H.264 (plays everywhere), its index at the front,
+ * and without the location phones write inside videos. If anything about that fails, the original goes
+ * up instead, as long as it fits. `end` drops everything after it.
+ */
+export async function prepareVideo(file: File, opt: { signal?: AbortSignal; onProgress?: (pct: number) => void; end?: number } = {}): Promise<File> {
+  const { signal, onProgress, end } = opt;
+  let run: Conversion | undefined;
+  let bump = () => {};
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const stalled = new Promise<never>((_, reject) => {
+    bump = () => { clearTimeout(timer); timer = setTimeout(() => reject(new Error("Stalled.")), STALL_MS); };
+    signal?.addEventListener("abort", () => reject(new Stopped()));
+    if (signal?.aborted) reject(new Stopped());
+  });
+  stalled.catch(() => {});
+  bump();
+  try {
+    const made = await Promise.race([stalled, readFile(file, async (input, track, mb) => {
+      const audio = await input.getPrimaryAudioTrack();
+      const [w, h, codec, d, pace] = await Promise.all([track.getDisplayWidth(), track.getDisplayHeight(), track.getCodec(), input.getDurationFromMetadata(), track.computePacketStats(60)]);
+      const whole = d ?? (await input.computeDuration());
+      const duration = end ? Math.min(end, whole) : whole;
+      const plan = planVideo({ codec, w, h, duration, size: whole ? (file.size * duration) / whole : file.size, fps: pace.averagePacketRate });
+      const target = new mb.BufferTarget();
+      const output = new mb.Output({ format: new mb.Mp4OutputFormat({ fastStart: "in-memory" }), target });
+      run = await mb.Conversion.init({
+        input, output, tracks: "primary", tags: {}, showWarnings: false,
+        ...(duration < whole ? { trim: { start: 0, end: duration } } : {}),
+        video: plan.way === "tidy" ? {} : {
+          codec: "avc", width: plan.w, height: plan.h, fit: "fill", bitrate: plan.bits, frameRate: plan.fps,
+          keyFrameInterval: 2, forceTranscode: true, allowTransformationMetadata: false,
+        },
+      });
+      // Never trade someone's sound for a smaller file.
+      if (!run.isValid || !run.utilizedTracks.includes(track) || (audio && !run.utilizedTracks.includes(audio))) throw new Error("Can't convert it here.");
+      run.onProgress = (p) => { bump(); onProgress?.(Math.min(99, Math.round(p * 100))); };
+      await run.execute();
+      const copy = new File([target.buffer!], "video.mp4", { type: "video/mp4" });
+      // Some browsers finish without an error and without a picture. Look before trusting it.
+      if (!(await isWhole(copy, duration))) throw new Error("It came out incomplete.");
+      return copy;
+    })]);
+    if (!made.size) throw new Error("Empty.");
+    if (made.size <= MAX_UPLOAD) return made;
+  } catch (e) {
+    void run?.cancel().catch(() => {});
+    if (e instanceof Stopped || signal?.aborted) throw new Stopped();
+  } finally {
+    clearTimeout(timer);
+  }
+  if (file.size <= MAX_UPLOAD) return file;
+  throw new Error("We couldn't make that video small enough on this device. Try a shorter clip, up to 50 MB.");
+}
+
+/** The still as a small file, to show wherever the video is a tile and while it loads. */
+export async function stillFile(dataUrl: string): Promise<File | null> {
+  if (!dataUrl.startsWith("data:image/jpeg")) return null;
+  const bytes = Uint8Array.from(atob(dataUrl.split(",")[1]), (c) => c.charCodeAt(0));
+  return new File([bytes], "still.jpg", { type: "image/jpeg" });
 }

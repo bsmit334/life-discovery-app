@@ -42,7 +42,7 @@ const UPLOAD_STALL_MS = 30_000;
 /** Worth another try: the connection dropped or stalled, or storage had a hiccup. */
 class Flaky extends Error {}
 
-function send(file: File, t: { uploadUrl: string; method: string }, onProgress?: (pct: number) => void, signal?: AbortSignal): Promise<void> {
+function send(file: File, t: { uploadUrl: string; method: string }, onProgress?: (pct: number) => void, signal?: AbortSignal, keep = true): Promise<void> {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) return reject(new Error("Stopped."));
     const x = new XMLHttpRequest();
@@ -56,6 +56,9 @@ function send(file: File, t: { uploadUrl: string; method: string }, onProgress?:
     signal?.addEventListener("abort", stop);
     x.open(t.method, t.uploadUrl);
     x.setRequestHeader("content-type", file.type);
+    // Phones may keep their copy for an hour, instead of asking storage again on every play.
+    // Left out on a second try, so it can never be the reason an upload fails.
+    if (keep) x.setRequestHeader("cache-control", "max-age=3600");
     x.upload.onprogress = (e) => { moving(); if (e.lengthComputable) onProgress?.(Math.round((e.loaded / e.total) * 100)); };
     x.onload = () => { end(); if (x.status >= 200 && x.status < 300) resolve(); else reject(new (x.status >= 500 ? Flaky : Error)("Upload failed. Try again.")); };
     x.onerror = () => { end(); reject(new Flaky("Upload failed. Check your connection.")); };
@@ -73,7 +76,7 @@ export async function uploadFile(original: File, onProgress?: (pct: number) => v
   for (let turn = 1; ; turn++) {
     const t = await call<{ path: string; kind: "image" | "video"; uploadUrl: string; method: string }>("/api/uploads", { contentType: file.type, size: file.size });
     try {
-      await send(file, t, onProgress, signal);
+      await send(file, t, onProgress, signal, turn === 1);
       return { path: t.path, kind: t.kind };
     } catch (e) {
       if (!(e instanceof Flaky) || turn === 3) throw e;
