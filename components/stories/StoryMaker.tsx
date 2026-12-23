@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { call, uploadFile } from "@/lib/client";
+import { openVideo } from "@/lib/videoFile";
 import { FILTERS, filterCss } from "@/lib/postMedia";
 import { BACKDROPS, edgeColors, fillSize, fitSize, H, paintStory, smallPhoto, W, type Art, type Filled, type Stroke, type View } from "@/lib/storyPhoto";
 import { cleanLink, COLORS, FONT_LABEL, FONTS, MAX_BATCH, MAX_STICKERS, MAX_STORY_SECONDS, type Audience, type Sticker, type TextSticker } from "@/lib/storyStickers";
@@ -46,11 +47,9 @@ async function open(file: File, url: string): Promise<Item> {
   const video = file.type.startsWith("video/");
   if (video) {
     if (file.size > 50 * 1024 * 1024) throw new Error("Videos can be up to 50 MB. Try a shorter clip.");
-    const v = document.createElement("video");
-    v.muted = true; v.playsInline = true; v.preload = "metadata"; v.src = url;
-    await new Promise<void>((ok, no) => { v.onloadedmetadata = () => ok(); v.onerror = () => no(new Error("That video can't be opened here. Try an MP4.")); });
+    const v = await openVideo(file, url).catch((e: Error) => { throw new Error(`That video ${e.message}`); });
     const end = Math.min(v.duration || 0, MAX_STORY_SECONDS);
-    return { ...blank(), kind: "video", file, url, w: v.videoWidth || W, h: v.videoHeight || H, back: ["#000", "#000"], fit: (v.videoWidth || 1) / (v.videoHeight || 1) < 0.7 ? "cover" : "contain", duration: v.duration || 0, end };
+    return { ...blank(), kind: "video", file, url, w: v.w || W, h: v.h || H, back: ["#000", "#000"], fit: (v.w || 1) / (v.h || 1) < 0.7 ? "cover" : "contain", duration: v.duration || 0, end };
   }
   const img = new Image();
   img.src = url;
