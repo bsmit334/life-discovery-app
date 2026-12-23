@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { call, uploadFile } from "@/lib/client";
 import Icon from "./Icon";
 import ReflectionForm from "./ReflectionForm";
+import PlaceField from "./PlaceField";
+import { addressLine, NO_PLACE, placeMap, type OwnPlace } from "@/lib/place";
 import PhotoPicker from "./board/PhotoPicker";
 import Canvas, { type Arrival, type CanvasHandle } from "./board/Canvas";
 import FreeBoard, { type FreeHandle } from "./board/FreeBoard";
@@ -64,12 +66,17 @@ function Stamp({ date, small }: { date: string; small?: boolean }) {
   );
 }
 
+const NO_DRAFT = { title: "", theme: "", notes: "", photo: "", place: NO_PLACE, planDate: "", link: "" };
+
 export default function Board({
+  placesOn = false,
   initial, name, style: savedStyle, styleSaved, reflections: initialReflections, journeyPhotos = {}, uploads, design, journey, starter, share, initialTab = "board",
   boards: initialBoards = [], current = null, boardsOn = false, personalVisibility = "private", others: initialOthers = [], me = "", pieces: initialPieces = [], piecesOn = false, album: initialAlbum = [], albumOn = false, initialSection = null, askInvite = false, askDesign = false,
 }: {
   /** Plan pieces (flow charts, bookings, links...) you can see on this board. Off until their table exists. */
   pieces?: PlanPiece[];
+  /** Whether a save can carry a place of its own yet. */
+  placesOn?: boolean;
   piecesOn?: boolean;
   /** Your own photos on this board, and whether adding them is switched on. */
   album?: AlbumPhoto[];
@@ -200,7 +207,19 @@ export default function Board({
   const [celebrate, setCelebrate] = useState<Item | null>(null);
   const [adding, setAdding] = useState(false);
   const [picking, setPicking] = useState<Picking>(null);
-  const [draft, setDraft] = useState({ title: "", theme: "", notes: "", photo: "" });
+  const [draft, setDraft] = useState(NO_DRAFT);
+  const [more, setMore] = useState(false);
+  // Editing where a save is, or what it's called, on its sheet.
+  const [placing, setPlacing] = useState<OwnPlace | null>(null);
+  const [naming, setNaming] = useState<string | null>(null);
+  // One line at the bottom: what was just saved, what went wrong, or a way to take a removal back.
+  const [toast, setToast] = useState<{ text: string; undo?: () => void } | null>(null);
+  useEffect(() => { setPlacing(null); setNaming(null); }, [editing?.id]);
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), toast.undo ? 8000 : 2600);
+    return () => clearTimeout(t);
+  }, [toast]);
   const [dragId, setDragId] = useState<string | null>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -702,23 +721,65 @@ export default function Board({
   const boardPhotos = [...new Set(ordered.map((i) => photoOf(i, style.photos, true)).filter((u): u is string => !!u))].slice(0, 12);
 
   // ---------- item changes ----------
-  async function patch(id: string, p: Partial<BoardItem>) {
-    const updated = await call<BoardItem>(`/api/board/${id}`, p, "PATCH");
-    setItems((xs) => xs.map((x) => (x.id === id ? { ...x, ...updated } : x)));
-    setEditing((e) => (e && e.id === id ? { ...e, ...updated } : e));
+  async function patch(id: string, p: Partial<Omit<BoardItem, "place">> & { place?: OwnPlace | null }, said?: string) {
+    try {
+      const updated = await call<BoardItem>(`/api/board/${id}`, p, "PATCH");
+      // A cleared date or place isn't in the answer, so say so rather than keep the old one.
+      const now = { ...updated, planDate: updated.planDate, place: updated.place };
+      setItems((xs) => xs.map((x) => (x.id === id ? { ...x, ...now } : x)));
+      setEditing((e) => (e && e.id === id ? { ...e, ...now } : e));
+      if (said) setToast({ text: said });
+      return true;
+    } catch (e) {
+      setToast({ text: (e as Error).message });
+      return false;
+    }
   }
   async function remove(id: string) {
-    await call(`/api/board/${id}`, undefined, "DELETE");
+    const gone = items.find((x) => x.id === id);
+    if (!gone) return;
+    const at = items.indexOf(gone), on = boards.filter((b) => b.itemIds.includes(id)).map((b) => b.id);
     setItems((xs) => xs.filter((x) => x.id !== id));
     setEditing(null);
+    const back = () => setItems((xs) => (xs.some((x) => x.id === id) ? xs : [...xs.slice(0, at), gone, ...xs.slice(at)]));
+    try {
+      await call(`/api/board/${id}`, undefined, "DELETE");
+    } catch (e) {
+      back();
+      return setToast({ text: (e as Error).message });
+    }
+    setToast({
+      text: `Removed ${gone.title}`,
+      undo: async () => {
+        setToast(null);
+        try {
+          const { activity: _a, cover: _c, ...plain } = gone;
+          await call("/api/board", { restore: plain });
+          back();
+          for (const b of on) await toggleMember(b, id, true);
+          setToast({ text: "Back on your board" });
+        } catch (e) {
+          setToast({ text: (e as Error).message });
+        }
+      },
+    });
   }
   async function addCustom() {
     if (!draft.title.trim()) return;
-    const item = await call<BoardItem>("/api/board", { title: draft.title, theme: keyFor(draft.theme), notes: draft.notes });
-    setItems((xs) => [{ ...item, activity: null }, ...xs]);
-    if (draft.photo) saveStyle({ photos: { ...style.photos, [item.id]: draft.photo } });
-    setDraft({ title: "", theme: "", notes: "", photo: "" });
-    setAdding(false);
+    try {
+      const item = await call<BoardItem>("/api/board", {
+        title: draft.title, theme: keyFor(draft.theme), notes: draft.notes, place: draft.place, planDate: draft.planDate || undefined,
+        links: draft.link.trim() ? [draft.link] : undefined,
+      });
+      setItems((xs) => [{ ...item, activity: null }, ...xs]);
+      if (draft.photo) saveStyle({ photos: { ...style.photos, [item.id]: draft.photo } });
+      setDraft(NO_DRAFT);
+      setMore(false);
+      setAdding(false);
+      setToast({ text: `Added ${item.title}` });
+    } catch (e) {
+      setToast({ text: (e as Error).message });
+    }
   }
 
   // ---------- arranging ----------
@@ -1534,7 +1595,15 @@ export default function Board({
             <div className="isheet-body stack">
               <div>
                 <div className="muted small">{themeLabel(editing.theme)}</div>
-                <h2 style={{ margin: "2px 0 0" }}>{editing.title}</h2>
+                {naming === null ? (
+                  <h2 style={{ margin: "2px 0 0" }}>{editing.title} <button className="icon-btn isheet-rename" aria-label="Change the name" onClick={() => setNaming(editing.title)}><Icon name="edit" size={16} /></button></h2>
+                ) : (
+                  <form className="isheet-name" onSubmit={(e) => { e.preventDefault(); if (naming.trim()) patch(editing.id, { title: naming }, "Name saved").then((ok) => ok && setNaming(null)); }}>
+                    <input aria-label="Name" value={naming} maxLength={120} autoFocus onChange={(e) => setNaming(e.target.value)} />
+                    <button className="btn primary sm" disabled={!naming.trim()}>Save</button>
+                    <button type="button" className="btn sm" onClick={() => setNaming(null)}>Cancel</button>
+                  </form>
+                )}
               </div>
               <div className="state-steps" role="group" aria-label="Where you are with this">
                 {STEPS.map((s, n) => {
@@ -1572,8 +1641,8 @@ export default function Board({
                 </button>
               </div>
               {collageLayout && shapePicker(editing)}
-              <div className="field"><label>Section</label>
-                <select value={editing.theme} onChange={(e) => (e.target.value === "__new" ? openNewSection(editing.id) : patch(editing.id, { theme: e.target.value }))}>
+              <div className="field"><label htmlFor="is-sec">Section</label>
+                <select id="is-sec" value={editing.theme} onChange={(e) => (e.target.value === "__new" ? openNewSection(editing.id) : patch(editing.id, { theme: e.target.value }))}>
                   {[...new Set([...sections.map(([k]) => k), editing.theme])].sort((a, b) => pathLabel(a).localeCompare(pathLabel(b))).map((k) => <option key={k} value={k}>{pathLabel(k)}</option>)}
                   <option value="__new">+ New section…</option>
                 </select>
@@ -1593,8 +1662,27 @@ export default function Board({
                   </div>
                 </div>
               )}
-              <div className="field"><label>Notes</label><textarea defaultValue={editing.notes} onBlur={(e) => patch(editing.id, { notes: e.target.value })} placeholder="Who to go with, what to bring, questions to ask…" /></div>
-              <div className="field"><label>Links (one per line)</label><textarea style={{ minHeight: 60 }} defaultValue={editing.links.join("\n")} onBlur={(e) => patch(editing.id, { links: e.target.value.split("\n").map((s) => s.trim()).filter(Boolean) })} placeholder="https://…" /></div>
+              {placing ? (
+                <div className="isheet-place">
+                  <PlaceField value={placing} onChange={setPlacing} note={<><Icon name="lock" size={13} /> Only you can see this, even when you share your board.</>} />
+                  <div className="row">
+                    <button className="btn primary sm" disabled={!placing.name.trim() && !placing.address.trim()} onClick={() => patch(editing.id, { place: placing }, "Place saved").then((ok) => ok && setPlacing(null))}>Save place</button>
+                    {editing.place && <button className="btn sm" onClick={() => patch(editing.id, { place: null }, "Place removed").then((ok) => ok && setPlacing(null))}>Remove</button>}
+                    <button className="btn sm" onClick={() => setPlacing(null)}>Cancel</button>
+                  </div>
+                </div>
+              ) : editing.place ? (
+                <div className="isheet-where">
+                  <Icon name="pin" size={18} />
+                  <span><b>{editing.place.name || addressLine(editing.place)}</b>{editing.place.name && addressLine(editing.place) && <span className="muted small">{addressLine(editing.place)}</span>}</span>
+                  <a className="btn sm" href={placeMap(editing.place)} target="_blank" rel="noopener noreferrer">Map</a>
+                  <button className="btn sm" onClick={() => setPlacing({ ...NO_PLACE, ...editing.place })}>Edit</button>
+                </div>
+              ) : placesOn ? (
+                <button className="btn block isheet-addplace" onClick={() => setPlacing(NO_PLACE)}><Icon name="pin" size={16} /> {editing.activity?.address ? "Going somewhere else for it? Add your own place" : "Add a place or address"}</button>
+              ) : null}
+              <div className="field"><label htmlFor="is-notes">Notes</label><textarea id="is-notes" key={`n${editing.id}`} defaultValue={editing.notes} onBlur={(e) => e.target.value !== editing.notes && patch(editing.id, { notes: e.target.value }, "Notes saved")} placeholder="Who to go with, what to bring, questions to ask…" /></div>
+              <div className="field"><label htmlFor="is-links">Links (one per line)</label><textarea id="is-links" key={`l${editing.id}`} style={{ minHeight: 60 }} defaultValue={editing.links.join("\n")} onBlur={(e) => e.target.value !== editing.links.join("\n") && patch(editing.id, { links: e.target.value.split("\n").map((s) => s.trim()).filter(Boolean) }, "Links saved")} placeholder="A menu, tickets, a video" /></div>
               <div className="row">
                 {!done(editing.state) && openHref(editing) && <button className="btn primary" onClick={() => { setReflecting(editing); setEditing(null); }}>I tried it</button>}
                 {board
@@ -1605,6 +1693,12 @@ export default function Board({
           </div>
         </div>
       )}
+      {toast && (
+        <div className="toast toast-row" role="status">
+          <span className="ellipsis">{toast.text}</span>
+          {toast.undo && <button onClick={toast.undo}>Undo</button>}
+        </div>
+      )}
       <datalist id="board-collections">{sections.map(([t]) => <option key={t} value={secLabel(t)} />)}</datalist>
 
       {/* ---------- add ---------- */}
@@ -1612,13 +1706,22 @@ export default function Board({
         <div className="modal-back" onClick={() => setAdding(false)}>
           <div className="modal stack" onClick={(e) => e.stopPropagation()}>
             <h2>Add to your board</h2>
-            <p className="muted small">A dream trip, a goal, something a friend told you about. Only you can see it.</p>
+            <p className="muted small">Anything at all: a dream trip, a goal, dinner at a friend's.</p>
             <button className="add-photo" onClick={() => setPicking({ kind: "draft" })} style={draft.photo ? { backgroundImage: `url("${draft.photo}")` } : undefined}>
               {!draft.photo && <><Icon name="image" size={22} /><span>Add a photo</span></>}
             </button>
-            <input placeholder="e.g. See the northern lights" value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
-            <input list="board-collections" placeholder="Section (e.g. Travel, Gym, Style)" value={draft.theme} onChange={(e) => setDraft({ ...draft, theme: e.target.value })} />
-            <textarea placeholder="Notes (optional)" value={draft.notes} onChange={(e) => setDraft({ ...draft, notes: e.target.value })} />
+            <div className="field"><label htmlFor="ad-t">What is it?</label><input id="ad-t" maxLength={120} placeholder="e.g. See the northern lights" value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} /></div>
+            <div className="field"><label htmlFor="ad-s">Section (optional)</label><input id="ad-s" list="board-collections" maxLength={40} placeholder="Pick one or type your own" value={draft.theme} onChange={(e) => setDraft({ ...draft, theme: e.target.value })} /></div>
+            {more ? (
+              <>
+                {placesOn && <PlaceField label="Where (optional)" value={draft.place} onChange={(place) => setDraft({ ...draft, place })} note={<><Icon name="lock" size={13} /> Only you can see the place, even when you share your board.</>} />}
+                <div className="field"><label htmlFor="ad-d">When (optional)</label><input id="ad-d" type="date" min={cityToday()} value={draft.planDate} onChange={(e) => setDraft({ ...draft, planDate: e.target.value })} /></div>
+                <div className="field"><label htmlFor="ad-l">Link (optional)</label><input id="ad-l" inputMode="url" placeholder="A menu, tickets, a video" value={draft.link} onChange={(e) => setDraft({ ...draft, link: e.target.value })} /></div>
+                <div className="field"><label htmlFor="ad-n">Notes (optional)</label><textarea id="ad-n" placeholder="Who to go with, what to bring" value={draft.notes} onChange={(e) => setDraft({ ...draft, notes: e.target.value })} /></div>
+              </>
+            ) : (
+              <button className="btn block" onClick={() => setMore(true)}><Icon name="plus" size={16} /> {placesOn ? "Add a place, date, link or notes" : "Add a date, link or notes"}</button>
+            )}
             <div className="row"><button className="btn primary" onClick={addCustom} disabled={!draft.title.trim()}>Add to board</button><button className="btn" onClick={() => setAdding(false)}>Cancel</button></div>
           </div>
         </div>
@@ -1834,7 +1937,7 @@ export default function Board({
         <PlanIt
           item={planning}
           onClose={() => setPlanning(null)}
-          onPlanned={async (date) => { await patch(planning.id, { planDate: date, state: "planning" }); }}
+          onPlanned={async (date) => { if (!(await patch(planning.id, { planDate: date, state: date ? "planning" : "curious" }))) throw new Error("That didn't save. Try again."); }}
         />
       )}
 
@@ -1846,6 +1949,7 @@ export default function Board({
             <p className="muted small">Only you can see this. It goes on your Journey and helps us suggest better things next time.</p>
             <ReflectionForm
               boardItemId={reflecting.id}
+              photosOn={uploads}
               onDone={(rid) => {
                 setLastReflection(rid ?? null);
                 const it = reflecting;

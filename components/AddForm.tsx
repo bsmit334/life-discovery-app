@@ -2,11 +2,12 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { call, uploadFile } from "@/lib/client";
-import type { AddKind } from "@/lib/community";
+import { call } from "@/lib/client";
+import type { AddInput, AddKind } from "@/lib/community";
 import type { Activity } from "@/lib/types";
 import { CATEGORIES, CATEGORY_LABELS } from "@/lib/types";
 import Icon from "./Icon";
+import OnePhoto from "./OnePhoto";
 
 const KINDS: { id: AddKind | "event"; label: string; hint: string }[] = [
   { id: "place", label: "Place", hint: "A spot you love: cafe, shop, trail, studio, court" },
@@ -15,55 +16,50 @@ const KINDS: { id: AddKind | "event"; label: string; hint: string }[] = [
   { id: "event", label: "Event", hint: "Happening on a date: a show, a class, a deal" },
 ];
 
-export default function AddForm({ kind: start, cityName, uploads, placeKinds }: { kind: AddKind; cityName: string; uploads: boolean; placeKinds: { id: string; label: string }[] }) {
+export type Editing = AddInput & { id: string; photo?: string };
+
+export default function AddForm({ kind: start, cityName, uploads, placeKinds, editing }: { editing?: Editing; kind: AddKind; cityName: string; uploads: boolean; placeKinds: { id: string; label: string }[] }) {
   const router = useRouter();
-  const [kind, setKind] = useState<AddKind>(start);
-  const [f, setF] = useState({ title: "", summary: "", category: "", placeKind: "venue", address: "", website: "", costText: "", timeText: "", tags: "", review: "" });
-  const [steps, setSteps] = useState(["", "", ""]);
+  const [kind, setKind] = useState<AddKind>(editing?.kind ?? start);
+  const [f, setF] = useState({
+    title: editing?.title ?? "", summary: editing?.summary ?? "", category: editing?.category ?? "", placeKind: editing?.placeKind ?? "venue", ownKind: "", address: editing?.address ?? "", unit: "",
+    website: editing?.website ?? "", costText: editing?.costText ?? "", timeText: editing?.timeText ?? "", tags: editing?.tags ?? "", review: "",
+  });
+  const [steps, setSteps] = useState([...(editing?.steps ?? []), "", "", ""].slice(0, Math.max(3, editing?.steps?.length ?? 0)));
   const [stars, setStars] = useState(0);
-  const [photo, setPhoto] = useState<{ path: string; preview: string } | null>(null);
-  const [progress, setProgress] = useState<number | null>(null);
+  const [photo, setPhoto] = useState<string | undefined>();
+  const [uploading, setUploading] = useState(false);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
-
-  async function pick(file?: File) {
-    if (!file) return;
-    if (!file.type.startsWith("image/")) return setErr("Pick a photo (JPG, PNG or WebP).");
-    if (file.size > 15 * 1024 * 1024) return setErr("That photo is over 15 MB.");
-    setErr("");
-    try {
-      setProgress(0);
-      const up = await uploadFile(file, setProgress);
-      setPhoto({ path: up.path, preview: URL.createObjectURL(file) });
-    } catch (e) { setErr((e as Error).message); }
-    setProgress(null);
-  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true); setErr("");
     try {
       const a = await call<Activity>("/api/community", {
-        kind, ...f, category: f.category || undefined, steps: steps.filter((s) => s.trim()), photoPath: photo?.path,
+        ...(editing ? { id: editing.id, removePhoto: photo === "" } : {}),
+        kind, ...f, placeKind: f.placeKind === "other" ? "venue" : f.placeKind, ownKind: f.placeKind === "other" && kind === "place" ? f.ownKind : f.category === "other" && kind === "activity" ? f.ownKind : undefined,
+        category: f.category === "other" ? undefined : f.category || undefined, steps: steps.filter((s) => s.trim()), photoPath: photo || undefined,
         stars: kind === "place" && stars ? stars : undefined, review: f.review,
-      });
+      }, editing ? "PATCH" : "POST");
       router.push(`/activity/${a.id}`);
+      router.refresh();
     } catch (x) { setErr((x as Error).message); setBusy(false); }
   }
 
   const isPlace = kind === "place";
   return (
     <form onSubmit={submit} className="panel stack">
-      <h1 style={{ fontSize: 28, margin: 0 }}>Add to Lively</h1>
-      <p className="muted small" style={{ margin: 0 }}>Know something people in {cityName} should try? Add it. It goes live right away with your username on it. Anyone can report it, and anything that breaks the rules is removed.</p>
-      <div className="add-kinds">
+      <h1 style={{ fontSize: 28, margin: 0 }}>{editing ? `Edit ${editing.title}` : "Add to Lively"}</h1>
+      {!editing && <p className="muted small" style={{ margin: 0 }}>Know something people in {cityName} should try? Add it. It goes live right away with your username on it. Anyone can report it, and anything that breaks the rules is removed.</p>}
+      {!editing && <div className="add-kinds">
         {KINDS.map((k) => k.id === "event"
           ? <Link key={k.id} href="/events/new" className="add-kind"><b>{k.label}</b><span>{k.hint}</span></Link>
           : <button type="button" key={k.id} className={`add-kind ${kind === k.id ? "on" : ""}`} onClick={() => setKind(k.id as AddKind)}><b>{k.label}</b><span>{k.hint}</span></button>)}
         <Link href="/food/recipes/new" className="add-kind"><b>Recipe</b><span>Your own, private unless you share it</span></Link>
         <Link href="/gym/plans/new" className="add-kind"><b>Fitness plan</b><span>Your workouts and days, private unless you share it</span></Link>
-      </div>
+      </div>}
 
       <div className="field"><label htmlFor="t">{isPlace ? "Name of the place" : kind === "skill" ? "Skill" : "What is it?"}</label>
         <input id="t" value={f.title} onChange={set("title")} maxLength={100} required placeholder={isPlace ? "e.g. Fire Roasted Coffee" : kind === "skill" ? "e.g. Bike repair basics" : "e.g. Sunday morning run club"} /></div>
@@ -73,11 +69,14 @@ export default function AddForm({ kind: start, cityName, uploads, placeKinds }: 
 
       {isPlace ? (
         <>
-          <div className="row" style={{ alignItems: "flex-start" }}>
-            <div className="field" style={{ flex: 2, minWidth: 220 }}><label htmlFor="a">Address</label><input id="a" value={f.address} onChange={set("address")} required maxLength={160} placeholder={`Street address in ${cityName}`} /></div>
-            <div className="field" style={{ flex: 1, minWidth: 160, marginTop: 0 }}><label htmlFor="pk">Kind of place</label>
-              <select id="pk" value={f.placeKind} onChange={set("placeKind")}>{placeKinds.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}</select></div>
+          <div className={`placef-pair ${editing ? "one" : ""}`}>
+            <div className="field"><label htmlFor="a">Address</label><input id="a" value={f.address} onChange={set("address")} required maxLength={160} placeholder={`Street address in ${cityName}`} autoComplete="off" /></div>
+            {!editing && <div className="field" style={{ marginTop: 0 }}><label htmlFor="un">Unit (optional)</label><input id="un" value={f.unit} onChange={set("unit")} maxLength={40} placeholder="Suite, floor" autoComplete="off" /></div>}
           </div>
+          <div className="field"><label htmlFor="pk">Kind of place</label>
+              <select id="pk" value={f.placeKind} onChange={set("placeKind")}>{placeKinds.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}<option value="other">Something else</option></select></div>
+          {f.placeKind === "other" && <div className="field"><label htmlFor="ok">What kind of place is it?</label><input id="ok" value={f.ownKind} onChange={set("ownKind")} maxLength={24} placeholder="e.g. makerspace, arcade, cottage rental" /></div>}
+          <p className="muted small" style={{ margin: 0 }}>Everyone can see this, so don't add someone's home.</p>
           <div className="field"><label htmlFor="w">Website or Instagram (optional)</label><input id="w" value={f.website} onChange={set("website")} placeholder="https://" /></div>
         </>
       ) : (
@@ -97,26 +96,15 @@ export default function AddForm({ kind: start, cityName, uploads, placeKinds }: 
         <div className="field" style={{ flex: 1, minWidth: 130, marginTop: 0 }}><label htmlFor="tm">{kind === "skill" ? "Time to learn" : "Time"} (optional)</label><input id="tm" value={f.timeText} onChange={set("timeText")} maxLength={60} placeholder={kind === "skill" ? "A few weekends" : "Weekday evenings"} /></div>
         {kind !== "skill" && (
           <div className="field" style={{ flex: 1, minWidth: 160, marginTop: 0 }}><label htmlFor="cat">Type</label>
-            <select id="cat" value={f.category} onChange={set("category")}><option value="">Community</option>{CATEGORIES.map((c) => <option key={c} value={c}>{CATEGORY_LABELS[c]}</option>)}</select></div>
+            <select id="cat" value={f.category} onChange={set("category")}><option value="">Not sure</option>{CATEGORIES.map((c) => <option key={c} value={c}>{CATEGORY_LABELS[c]}</option>)}<option value="other">Something else</option></select></div>
         )}
       </div>
+      {f.category === "other" && kind === "activity" && <div className="field"><label htmlFor="oc">What would you call it?</label><input id="oc" value={f.ownKind} onChange={set("ownKind")} maxLength={24} placeholder="e.g. birdwatching, volunteering" /></div>}
       <div className="field"><label htmlFor="tg">Tags (optional)</label><input id="tg" value={f.tags} onChange={set("tags")} placeholder="coffee, study spot, patio" /></div>
 
-      {uploads && (
-        <div className="field">
-          <label>Photo (optional, one you took)</label>
-          {photo ? (
-            <div className="row"><img src={photo.preview} alt="" className="add-photo" /><button type="button" className="btn sm" onClick={() => setPhoto(null)}>Remove</button></div>
-          ) : (
-            <label className="btn" style={{ alignSelf: "flex-start" }}>
-              <Icon name="image" size={18} /> {progress != null ? `Uploading ${progress}%` : "Add a photo"}
-              <input type="file" accept="image/*" hidden onChange={(e) => pick(e.target.files?.[0])} />
-            </label>
-          )}
-        </div>
-      )}
+      {uploads && <OnePhoto current={editing?.photo} onChange={setPhoto} onBusy={setUploading} onError={setErr} />}
 
-      {isPlace && (
+      {isPlace && !editing && (
         <div className="field">
           <label>Your rating (optional)</label>
           <div className="rate-stars" role="radiogroup" aria-label="Your rating">
@@ -131,7 +119,7 @@ export default function AddForm({ kind: start, cityName, uploads, placeKinds }: 
       )}
 
       {err && <p className="error">{err}</p>}
-      <button className="btn primary block" disabled={busy || progress != null}>{busy ? "Adding…" : `Add ${kind === "place" ? "this place" : kind === "skill" ? "this skill" : "this activity"}`}</button>
+      <button className="btn primary block" disabled={busy || uploading}>{editing ? (busy ? "Saving…" : "Save changes") : busy ? "Adding…" : `Add ${kind === "place" ? "this place" : kind === "skill" ? "this skill" : "this activity"}`}</button>
       <p className="muted small" style={{ margin: 0 }}>Only add things you've done or been to. Photos must be your own.</p>
     </form>
   );

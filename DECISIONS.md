@@ -502,3 +502,20 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
   If someone types the street as the name, we call it "Sam's place" instead.
 - **The quick way stays the default.** "Choose the stops myself" opens the list; until then it's still a night, a mood and who's coming.
 - **Names and notes can change after the night is locked in** ("booked for 8 under Sam"). Times and order can't until it's opened up again.
+
+## 46. Type your own, anywhere (Dec 23, 2026, Brenden's request)
+
+- **Every "where" takes any answer.** `components/PlaceField.tsx` suggests our places while someone types, keeps whatever they write, and always has an address and a unit box. It's on Life Board saves, events and watch parties. Pick-only lists got an own answer: kind of place, type of activity, school, sports bar or cinema, and first interests.
+- **A place on a Life Board save is private,** like notes: only the owner's board and data export read it (`board_items.place`, `supabase/042`). Until 042 runs, the box doesn't show.
+- **Public forms say so.** Events, added places and a watch party "somewhere else" are seen by others, so they tell people not to put a home address there. "My place" on a watch party still goes to `plan_homes` only.
+- **What you post, you can fix.** Events, places, activities, skills and Journey entries can be edited and removed. Moving an event tells the people going.
+- **Undo instead of "are you sure?"** for taking a save off the board: the server puts the same save back, id and all.
+
+## 47. Inviting friends in one go (Dec 23, 2026, Brenden's request)
+
+- **One button, one sheet.** "Invite friends" sits beside Save at the top of every place and idea. The sheet asks when (or decide later) and who, and never leaves the page. Tapping it again adds people to the same plan. Events, business pages, the night planner, watch parties and the plan page use the same list (`components/invite/WhoPicker.tsx`).
+- **A whole group chat counts as one pick.** Everyone who has joined it goes on the plan and the plan is posted in the chat (`lib/planInvites.ts`). They needn't all be your friends, because you already share a chat. People only asked to join aren't added.
+- **Friends still means you follow each other.** Anyone else can be picked too, but gets the plan as a message under the usual message request rules, not a place on it.
+- **Blocks hold.** Two people who blocked each other never end up on the same plan through an invite, and nobody is told why.
+- **A home address still waits** for the host's yes when someone came in through a chat and isn't the host's friend.
+- **There's always a link.** "Text a link instead" works with no friends on Lively at all, and people answer with just a first name.

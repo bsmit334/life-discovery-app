@@ -46,7 +46,7 @@ export default function NearbyPlaces({ heading, places, gear, self, center, city
       if (cancelled || map.current) return;
       L.current = lib;
       // One finger scrolls the page past the map on phones; the full map is one tap away.
-      const m = lib.map(box, { zoomControl: false, scrollWheelZoom: false, dragging: !lib.Browser.mobile, attributionControl: true }).setView([center.lat, center.lng], 12);
+      const m = lib.map(box, { zoomAnimation: false, zoomControl: false, scrollWheelZoom: false, dragging: !lib.Browser.mobile, attributionControl: true }).setView([center.lat, center.lng], 12);
       lib.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(m);
       lib.control.zoom({ position: "bottomright" }).addTo(m);
       layer.current = lib.layerGroup().addTo(m);
