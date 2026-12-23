@@ -5,6 +5,7 @@ import { requirePageUser } from "@/lib/session";
 import CreatorLinks from "@/components/CreatorLinks";
 import { guideStats } from "@/lib/creatorGuides";
 import { creatorReach, creatorStudio, getEarningIds, hasPublicPage } from "@/lib/creators";
+import { moreCounts } from "@/lib/postMore";
 import { programById } from "@/lib/affiliate";
 
 export const dynamic = "force-dynamic";
@@ -17,6 +18,7 @@ function Stat({ n, label }: { n: number; label: string }) {
 export default async function Page() {
   const u = await requirePageUser({ next: "/studio" });
   const s = await creatorStudio(u.id);
+  const more = await moreCounts(u.id);
   const t = s.totals;
   const publicPage = hasPublicPage(s.profile);
   const links = s.profile.links ?? [];
@@ -104,6 +106,7 @@ export default async function Page() {
                   {p.status === "hidden" ? " · Taken down" : ""}
                 </span>
                 <span className="small">{p.views30 + (reach?.postGuests[p.id] ?? 0)} views (30 days) · {p.likes} likes · {p.saves} saves · {p.plans} plans</span>
+                {more[p.id] && <span className="small" style={{ display: "block" }}>See more: {more[p.id].opens} opened · {more[p.id].taps} link taps</span>}
               </span>
             </Link>
           ))}

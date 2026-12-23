@@ -27,6 +27,13 @@ export default function Page() {
       </ul>
       <p>We look at each new account once before its posts reach Reels, the map and suggestions. Until then, they show on your page and to your followers.</p>
 
+      <h2>See more on posts</h2>
+      <ul>
+        <li>Use it for what goes with the post: the recipe, tips, where to buy or book what you showed.</li>
+        <li>Links have to go where they say. No scams, fake shops or anything illegal to sell.</li>
+        <li>If you earn from a link, tick the box that says so. If you were paid for the post, mark it as a paid partnership too.</li>
+      </ul>
+
       <h2>Comments</h2>
       <ul>
         <li>Threats, slurs, sexual harassment, and wishing or joking about sexual violence are blocked before they post.</li>

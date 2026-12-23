@@ -120,6 +120,7 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, follows
       const r = await call<{ followers: number; notice?: string }>(`/api/users/${profile.username}/follow`, { follow: next });
       setFollowers(r.followers);
       if (r.notice) flash(r.notice);
+      router.refresh(); // so going back to Reels doesn't show the old button
     } catch {
       setFollowing(!next);
     }

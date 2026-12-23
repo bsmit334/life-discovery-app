@@ -6,7 +6,7 @@ import { REPORT_KINDS } from "@/lib/reportKinds";
 import SkillPicker, { useSkills, type SkillPick } from "./skills/SkillPicker";
 
 /** "..." sheet: archive/delete your own post, or report someone else's. */
-export default function PostMenu({ post, mine, onClose, onDone }: { post: PostView; mine: boolean; onClose: () => void; onDone: (msg: string, removed?: boolean, patch?: Partial<PostView>) => void }) {
+export default function PostMenu({ post, mine, onMore, onClose, onDone }: { post: PostView; mine: boolean; /** Open the "See more" form. */ onMore: () => void; onClose: () => void; onDone: (msg: string, removed?: boolean, patch?: Partial<PostView>) => void }) {
   const [reporting, setReporting] = useState(false);
   const [reason, setReason] = useState("");
   const [kind, setKind] = useState("");
@@ -37,6 +37,7 @@ export default function PostMenu({ post, mine, onClose, onDone }: { post: PostVi
               onDone(pin ? "Pinned to the top of your profile" : "Unpinned", false, { pinned: pin });
             })}>{post.pinned ? "Unpin from profile" : "Pin to profile"}</button>}
             {!post.archived && post.status === "published" && <a href={`/stories/new?post=${post.id}`}>Add to your story</a>}
+            <button onClick={onMore}>{post.more ? "Edit See more" : "Add a recipe, notes or links"}</button>
             {post.mediaKind === "video" && <button onClick={async () => {
               setErr("");
               try {

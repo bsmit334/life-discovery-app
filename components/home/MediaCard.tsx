@@ -59,9 +59,9 @@ function Still({ yt, first }: { yt: string; first: boolean }) {
 }
 
 /** A member's post, with what you could do about it underneath. */
-export function PostedCard({ item, active, near, auto, first, muted, mine, onMute, onMenu, onSend, flash }: {
+export function PostedCard({ item, active, near, auto, first, muted, mine, more, onMore, onMute, onMenu, onSend, flash }: {
   item: HomePost; active: boolean; near: boolean; auto: boolean; first: boolean; muted: boolean; mine: boolean;
-  onMute: () => void; onMenu: (p: PostView) => void; onSend: (p: PostView) => void; flash: (m: string) => void;
+  /** What's under "See more", if anything. */ more?: string; onMore: () => void; onMute: () => void; onMenu: (p: PostView) => void; onSend: (p: PostView) => void; flash: (m: string) => void;
 }) {
   const p = item.post;
   const [like, setLike] = useState({ on: p.liked, n: p.likes });
@@ -131,6 +131,7 @@ export function PostedCard({ item, active, near, auto, first, muted, mine, onMut
         <button className="icon-btn hf-save" onClick={save} aria-pressed={saved} aria-label={saved ? "Saved. Choose boards" : "Save to your Life Board"}><Icon name={saved ? "bookmarked" : "bookmark"} size={23} /></button>
       </div>
       {p.caption && <p className="hf-caption"><Link prefetch={false} href={`/u/${p.author.username}`}><b>{p.author.username}</b></Link> <Link prefetch={false} href={`/p/${p.id}`}>{p.caption}</Link></p>}
+      {more && <button className="post-more hf-see" onClick={onMore}><Icon name="note" size={20} /><span><b>See more</b><span className="ellipsis">{more}</span></span><Icon name="right" size={16} /></button>}
       <span className="hf-ago">{timeAgo(p.createdAt)}</span>
       {idea && (
         <div className="hf-do boxed">
