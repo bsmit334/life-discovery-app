@@ -623,6 +623,16 @@ Why videos were slow: phones sent the original file, and nothing showed until en
 - **Reels loads the next video ahead,** and shows a play button when a phone in low power mode won't start one by itself.
 - **Phones may keep a photo or video for an hour.** Not longer, so something deleted or taken down doesn't linger.
 
+## 70. Several accounts on one device (Dec 23, 2026, Brenden's request)
+Brenden asked to log out or have multiple accounts. Log out was at the bottom of Settings; now it's also at the top, and under
+your username on your own profile, next to the accounts you can switch to.
+- **Like Instagram:** up to 5 accounts stay signed in and switching needs no password. Logging out of one moves to the next.
+  "Log out of all accounts" ends every one.
+- **No link between accounts is stored.** The waiting logins sit in a second http-only cookie, so there's no migration.
+- **Phone alerts follow the account in use.** A phone has one address, so the others stay quiet and reconnect when you switch back.
+- **What the browser keeps is kept per account** (`PERSONAL` in `components/accounts.ts`: add a key there when a page stores
+  personal choices), and every other open tab reloads after a switch, so nobody posts from the wrong account.
+
 ## 58. Your real Life Board on your profile (Dec 23, 2026, Brenden's request)
 The board tab on profiles showed a plain grid of saves. Brenden expected the Life Board itself, and other boards by choice.
 - **The board as designed.** When someone shares their Life Board, visitors get its layout, colours, sections (tap one to look
@@ -639,17 +649,6 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - `lib/boardView.ts` holds the rules both the board and the visitor's view use, so they can't drift apart. The choices are kept
   in the board's style (`look`, `plans`) and can only be set along with who can see it. No migration.
 
-<<<<<<< HEAD
-## 59. Several accounts on one device (Dec 23, 2026, Brenden's request)
-Brenden asked to log out or have multiple accounts. Log out was at the bottom of Settings; now it's also at the top, and under
-your username on your own profile, next to the accounts you can switch to.
-- **Like Instagram:** up to 5 accounts stay signed in and switching needs no password. Logging out of one moves to the next.
-  "Log out of all accounts" ends every one.
-- **No link between accounts is stored.** The waiting logins sit in a second http-only cookie, so there's no migration.
-- **Phone alerts follow the account in use.** A phone has one address, so the others stay quiet and reconnect when you switch back.
-- **What the browser keeps is kept per account** (`PERSONAL` in `components/accounts.ts`: add a key there when a page stores
-  personal choices), and every other open tab reloads after a switch, so nobody posts from the wrong account.
-=======
 ## 59. Invite anyone, by name or by phone number (Dec 23, 2026, Brenden's request)
 
 - **"Make it happen" has the same invite list as everywhere else:** friends, group chats, and a search for anyone on Lively. Someone you don't follow each other with gets the plan as a message, under the usual message request rules and blocks.
@@ -657,4 +656,3 @@ your username on your own profile, next to the accounts you can switch to.
 - **The number never reaches Lively.** It isn't sent, saved, or matched to an account (`lib/textInvite.ts`, `forServer`). It's only held in the open page, so a reload forgets it.
 - **One text per number, not one group text,** so people's numbers aren't shown to each other.
 - **Date and time boxes** drop the iPhone's own drawing, which adds padding on top of the width and ran off the screen. One rule in `globals.css` covers all of them.
->>>>>>> origin/main
