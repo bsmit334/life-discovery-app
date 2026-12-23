@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { call, uploadFile } from "@/lib/client";
 import Icon from "./Icon";
+import BarTint from "./BarTint";
 import ReflectionForm from "./ReflectionForm";
 import PlaceField from "./PlaceField";
 import { addressLine, NO_PLACE, placeMap, type OwnPlace } from "@/lib/place";
@@ -980,6 +981,7 @@ export default function Board({
 
   return (
     <div className={`lboard ${tab === "board" ? "on-canvas" : "off-canvas"} theme-${view.theme} font-${view.font} ${dark ? "dark" : ""} ${view.bgColor || view.bgPhoto ? "custom-bg" : ""}`} style={vars}>
+      {tab !== "board" && dark && <BarTint bg={view.bgColor || BOARD_THEMES[view.theme].bg} />}
       {/* ---------- the other parts of the page ---------- */}
       {tab !== "board" && (
         <header className="bpage-head">

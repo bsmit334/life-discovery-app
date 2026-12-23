@@ -647,7 +647,15 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - **One text per number, not one group text,** so people's numbers aren't shown to each other.
 - **Date and time boxes** drop the iPhone's own drawing, which adds padding on top of the width and ran off the screen. One rule in `globals.css` covers all of them.
 
-## 60. Set your own range (Dec 23, 2026, Brenden's request)
+## 60. Every screen checked on a phone (Dec 23, 2026, Brenden's request)
+
+- Words must stay readable whatever colours someone picks: `tests/readable.test.ts` checks every theme, every colour rule, and that no scrolling row has `pointer-events: none` (iPhones won't slide it, Chrome will).
+- White surfaces on a board (pop-ups, Journey cards, Design your life) use Lively's words, not the board's. Add a new white surface to the `.lboard :is(...)` reset in `app/globals.css`.
+- A dark profile or board page gives the phone top bar its own colour (`components/BarTint.tsx`).
+- `color-scheme: only light`: Lively has no dark mode of its own, so phones in dark mode don't repaint it.
+- On touch screens small controls keep their size but take touches 8px around them.
+
+## 71. Set your own range (Dec 23, 2026, Brenden's request)
 
 - **Every fixed choice of budget, time or distance also takes your own range.** `components/RangePick.tsx` keeps the quick answers and adds From and To boxes; either can stay empty. `RangeParam.tsx` is the same thing kept in the page address, for lists the server filters.
 - **No database change.** A budget of your own is saved in the same column as "20-60" or "20+" (`lib/ownRange.ts` reads both kinds; `lib/ranges.ts` is the board's own, for amounts on plans).
@@ -655,7 +663,7 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - **What doesn't say, we say.** Events without a start time and hustles without a startup cost are named or offered beside the results instead of quietly vanishing.
 - The map and restaurants still have no price filter, for the reason in 37.
 
-## 61. What the site says has to match (Dec 23, 2026, Brenden's request for a full audit)
+## 72. What the site says has to match (Dec 23, 2026, Brenden's request for a full audit)
 
 - **A listing's price, text and first steps come from one place.** `lib/price.ts` (parks and libraries are free, conservation areas aren't), `lib/festivalCosts.ts` (each festival's cost, only after reading it on a listing). What we can't confirm says "Check the price". "Free" is never a guess.
 - **Our own events are read from the code, not the database,** so a corrected price, time or description shows without re-seeding (`corrected()` in `lib/cityEvents.ts`).
@@ -665,7 +673,7 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - **"Private" says until when.** Boards can be shared now, so the front page, profile settings and privacy policy say "unless you share it". The policy also names board photo albums, Apple Music and YouTube. That counts as a real change, so members are asked to agree again.
 - **"Download my data" includes everything a member made:** events, event notes and answers, creator guides, saved guides and offer codes were missing.
 
-## 62. Rec leagues (Dec 23, 2026, from Aaron's feedback)
+## 73. Rec leagues (Dec 23, 2026, from Aaron's feedback)
 
 - **One page for leagues, `/leagues`,** by sport, by area and "I don't have a team", because the question is "which one can I join near me". Linked from Gym & sports, the rec league communities, and the idea pages for team sports. Not a new circle at the top: there are already eleven.
 - **`lib/leagues.ts` is the source of truth.** Rows are seeded so a league can be saved, planned and searched, and `refineLeague` lays the file over them when they're read. Editing the file updates the live site with no database change.
