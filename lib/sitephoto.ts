@@ -30,8 +30,8 @@ const SHOWN = `(status = 'photo' or (status = 'ok' and (credit is not null or fe
 const OLD_CHECK = `(s.status in ('none', 'empty') or (s.status = 'ok' and s.credit is null and s.fetched_at >= '${REVIEWED}'))`;
 /** Hidden photos and links first, because those places had one a day ago. Then websites nobody has looked at, then the rest. */
 const HIDDEN_FIRST = `coalesce(s.status in ('ok', 'taken'), false) desc, s.fetched_at is not null`;
-// "taken" hides a place's link, so those are asked again every 3 days, and once more for the ones saved before hacked pages were told apart.
-const TAKEN_AGAIN = `(s.status = 'taken' and (s.fetched_at < now() - interval '3 days' or s.fetched_at < '2026-12-23T07:00:00Z'))`;
+// "taken" hides a place's link, so those are asked again every 3 days in case the site was cleaned up.
+const TAKEN_AGAIN = `(s.status = 'taken' and s.fetched_at < now() - interval '3 days')`;
 const DUE = `(s.activity_id is null or ${TAKEN_AGAIN} or s.fetched_at < now() - interval '${STALE_DAYS} days' or ${OLD_CHECK})`;
 const MAX_HTML_BYTES = 400_000;
 const MAX_IMAGE_BYTES = 6_000_000;
@@ -139,7 +139,6 @@ const GAMBLING = /(?<![a-z])(casino|slot (?:gacor|online|resmi|deposit)|slot\d+|
 const DOMAIN_SELLER = /premium domain|domain (name )?(is |may be )?(available )?for sale|buy this domain|hugedomains|afternic|sedo domain/;
 const titleOf = (html: string) => plain(/<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1] ?? "");
 const seenIn = (html: string) => plain(html.replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, " ").replace(/<(?!meta)[^>]*>/gi, " "));
-const gamblingWords = (html: string) => (seenIn(html).match(GAMBLING) ?? []).length;
 /** Does this text say which business it is? Words such as "pizza" or "Toronto" don't count when there's anything else. */
 function names(text: string, name: string): boolean {
   const words = plain(name).split(/[^a-z0-9]+/).filter((w) => w.length > 2);
@@ -148,17 +147,16 @@ function names(text: string, name: string): boolean {
   return !need.length || need.some((w) => text.includes(w));
 }
 /**
- * Has this web address been taken over by a gambling page or a domain seller? Then nothing should link to it.
- * A page still titled with the business's name is its own site, even when hackers hid gambling links in it.
+ * Is this address a gambling page or for sale? Then nothing should link to it. That includes a business's own site
+ * that hackers filled with gambling links (Wafels and More), because members would land on those.
  */
-export function isTakenOver(html: string, name: string): boolean {
-  const title = titleOf(html);
-  if (/casino|betting|togel|gacor|jackpot|judi|domain (is )?for sale|buy this domain/.test(title) || DOMAIN_SELLER.test(seenIn(html))) return true;
-  return gamblingWords(html) >= 3 && !(title.trim() && names(title, name) && !title.match(GAMBLING));
+export function isTakenOver(html: string): boolean {
+  const seen = seenIn(html);
+  return /casino|betting|togel|gacor|jackpot|judi|domain (is )?for sale|buy this domain/.test(titleOf(html)) || (seen.match(GAMBLING) ?? []).length >= 3 || DOMAIN_SELLER.test(seen);
 }
-/** Can we trust the pictures here to be the business's own? A hacked page can show gambling pictures, so it can't. */
+/** Is this still the business's own site? */
 export function isTheirSite(html: string, name: string): boolean {
-  if (isTakenOver(html, name) || gamblingWords(html) >= 3 || /parked|coming soon|account suspended|under construction/.test(titleOf(html))) return false;
+  if (isTakenOver(html) || /parked|coming soon|account suspended|under construction/.test(titleOf(html))) return false;
   return names(plain(html.replace(/https?:\/\/[^\s"'<>]+/g, " ")), name);
 }
 
@@ -232,7 +230,7 @@ async function lookForPhoto(website: string, name: string): Promise<Found> {
     if (!res || res.status >= 500 || res.status === 429) return found(null, false);
     if (!res.ok || !(res.headers.get("content-type") ?? "").includes("html") || !res.body) return found(null);
     const html = (await readStart(res, MAX_HTML_BYTES)).toString("utf8");
-    if (name && !isTheirSite(html, name)) return found(null, true, isTakenOver(html, name));
+    if (name && !isTheirSite(html, name)) return found(null, true, isTakenOver(html));
     const page = res.url || u.toString();
     const shared = extractPreviewImage(html, page);
     if (shared && (await goodPicture(shared, ctl.signal, !!name, 400))) return found(shared);

@@ -46,13 +46,11 @@ describe("finding a photo on a place's own page", () => {
   });
   it("knows a taken-over address from a site that's only being built", () => {
     const spam = "<p>Situs slot gacor. Bonus maxwin, RTP hari ini.</p>";
-    expect(isTakenOver("<title>Situs slot gacor</title>", "Delilah's")).toBe(true);
-    expect(isTakenOver("<title>Welcome</title>" + spam, "Delilah's")).toBe(true);
-    expect(isTakenOver("<title>Delilah's</title><p>This premium domain is for sale</p>", "Delilah's")).toBe(true);
-    expect(isTakenOver("<title>Delilah's, coming soon</title>", "Delilah's")).toBe(false);
-    // Wafels and More: still their own site, with spam links hidden by a hacker. Keep the link, take no picture.
-    expect(isTakenOver("<title>Wafels and More</title>" + spam, "Wafels and More")).toBe(false);
-    expect(isTheirSite("<title>Wafels and More</title>" + spam, "Wafels and More")).toBe(false);
+    expect(isTakenOver("<title>Situs slot gacor</title>")).toBe(true);
+    expect(isTakenOver("<title>Welcome</title>" + spam)).toBe(true);
+    expect(isTakenOver("<title>Delilah's</title><p>This premium domain is for sale</p>")).toBe(true);
+    expect(isTakenOver("<title>Delilah's, coming soon</title>")).toBe(false);
+    expect(isTakenOver("<title>Wafels and More</title>" + spam)).toBe(true); // their own site, full of a hacker's casino links
   });
   it("calls an address gone only when it doesn't exist, twice in a row", async () => {
     const fails = (...codes: (string | null)[]) => async () => { const code = codes.shift(); if (code) throw Object.assign(new Error(), { code }); };
