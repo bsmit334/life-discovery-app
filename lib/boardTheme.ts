@@ -1,4 +1,5 @@
 // How a Life Board looks. Shared by the server (to clean what's saved) and the browser (to draw it).
+import { LABEL_MAX } from "./shortName";
 // Everything here is private to the board's owner.
 
 export const BOARD_THEMES = {
@@ -195,6 +196,8 @@ export interface BoardStyle {
   cards: BoardCard[];
   /** The shape you picked for an item on the collage layouts. Missing follows the layout. */
   shapes: Record<string, ShapeId>;
+  /** The name you gave a tile on this board. Missing shortens its title (lib/shortName). The save keeps its own title. */
+  labels: Record<string, string>;
   /** How much the collage layouts pile up. */
   overlap: OverlapLevel;
   /** true: the main board also shows every save that's inside a section, not just the section's photo. */
@@ -214,7 +217,7 @@ export interface BoardStyle {
 /** Taken off the board, or off the section it sits in ("section.id"). Others never see these. */
 export const isOff = (off: string[], id: string) => off.some((x) => x === id || x.endsWith(`.${id}`));
 
-export const DEFAULT_STYLE: BoardStyle = { title: "", tagline: "", theme: "lively", layout: "collage", coverId: null, order: [], sizes: {}, photos: {}, font: "clean", bgColor: null, bgPhoto: null, inkColor: null, accentColor: null, paperColor: null, free: {}, sections: [], cards: [], shapes: {}, overlap: 1, showAll: false, flat: [], off: [] };
+export const DEFAULT_STYLE: BoardStyle = { title: "", tagline: "", theme: "lively", layout: "collage", coverId: null, order: [], sizes: {}, photos: {}, font: "clean", bgColor: null, bgPhoto: null, inkColor: null, accentColor: null, paperColor: null, free: {}, sections: [], cards: [], shapes: {}, labels: {}, overlap: 1, showAll: false, flat: [], off: [] };
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 /** Freeform positions are per view: an item id, or "section.itemId" for a section's own arrangement. */
@@ -239,10 +242,14 @@ export function cleanPhotoUrl(v: unknown): string | null {
 export function cleanStyle(input: unknown, base: BoardStyle = DEFAULT_STYLE): BoardStyle {
   const i = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
   const has = (k: string) => Object.prototype.hasOwnProperty.call(i, k);
-  const out: BoardStyle = { ...DEFAULT_STYLE, ...base, order: [...base.order], sizes: { ...base.sizes }, photos: { ...base.photos }, free: { ...(base.free ?? {}) }, sections: [...(base.sections ?? [])], cards: [...(base.cards ?? [])], shapes: { ...(base.shapes ?? {}) }, overlap: base.overlap ?? 1, flat: [...(base.flat ?? [])], off: [...(base.off ?? [])] };
+  const out: BoardStyle = { ...DEFAULT_STYLE, ...base, order: [...base.order], sizes: { ...base.sizes }, photos: { ...base.photos }, free: { ...(base.free ?? {}) }, sections: [...(base.sections ?? [])], cards: [...(base.cards ?? [])], shapes: { ...(base.shapes ?? {}) }, labels: { ...(base.labels ?? {}) }, overlap: base.overlap ?? 1, flat: [...(base.flat ?? [])], off: [...(base.off ?? [])] };
   if (has("shapes") && i.shapes && typeof i.shapes === "object") {
     out.shapes = {};
     for (const [k, v] of Object.entries(i.shapes as Record<string, unknown>).slice(0, 2000)) if (ID.test(k) && typeof v === "string" && v in BOARD_SHAPES) out.shapes[k] = v as ShapeId;
+  }
+  if (has("labels") && i.labels && typeof i.labels === "object") {
+    out.labels = {};
+    for (const [k, v] of Object.entries(i.labels as Record<string, unknown>).slice(0, 2000)) if (ID.test(k) && str(v, LABEL_MAX)) out.labels[k] = str(v, LABEL_MAX);
   }
   if (has("overlap") && (i.overlap === 0 || i.overlap === 1 || i.overlap === 2)) out.overlap = i.overlap;
   if (has("flat") && Array.isArray(i.flat)) out.flat = [...new Set(i.flat.filter((x): x is string => typeof x === "string").map(sectionKey).filter(Boolean))].slice(0, 100);
