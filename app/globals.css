@@ -1427,7 +1427,7 @@ h3 { font-size: 15px; }
 .bstarter-count i.on { background: var(--accent); }
 .bstarter-count span { margin-left: 4px; }
 .journey-head.embedded { margin-top: 4px; }
-.journey-head.embedded h2 { font-size: 22px; margin: 0 0 4px; }
+.journey-head.embedded h1 { font-size: 22px; margin: 0 0 4px; }
 .jtodo { background: var(--soft); border-radius: 16px; padding: 12px 14px; margin: 4px 0 18px; }
 .jtodo b { display: block; margin-bottom: 8px; font-size: 14px; }
 /* An empty board keeps its header short, so the first picks show on the first screen. */
@@ -3166,6 +3166,56 @@ html:has(.lboard.on-canvas) { overflow: hidden; overscroll-behavior: none; }
 .pf-step.decision > span { border-radius: calc(var(--u) * 14) calc(var(--u) * 3); } .pf-step.decision i { font-style: normal; font-weight: 700; font-size: calc(var(--u) * 10); }
 .pf-step.milestone > span { background: var(--pf-band); color: var(--pf-on); } .pf-step.milestone i { box-shadow: none; } .pf-step.milestone.done i { background: none; } .pf-step.milestone.done b { color: inherit; }
 .pf-step.off > span { opacity: .45; } .pf-step.off > em { background: #8f8a83; }
+/* Type your own (Dec 23): places, units, undo, own photos */
+.as-label { display: block; font-size: 13px; font-weight: 600; margin: 0 0 6px 4px; }
+.placef { display: grid; gap: 12px; }
+.placef .field { margin: 0; min-width: 0; }
+.placef-name { position: relative; }
+.placef-hits { list-style: none; margin: 6px 0 0; padding: 6px; border: 1px solid var(--line); border-radius: 16px; background: #fff; color: var(--ink); box-shadow: 0 10px 28px rgba(0,0,0,.1); }
+.placef-hits { scroll-margin-bottom: calc(var(--nav-h) + 16px); }
+.placef-hits[hidden] { display: none; }
+.placef-hits li[role="option"] { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 12px; cursor: pointer; }
+.placef-hits li[role="option"]:hover, .placef-hits li.at { background: #eef5d6; }
+.placef-pin { width: 38px; height: 38px; flex: none; border-radius: 10px; overflow: hidden; background: #efefef; display: grid; place-items: center; }
+.placef-pin img { width: 100%; height: 100%; object-fit: cover; }
+.placef-text { display: grid; min-width: 0; }
+.placef-own { padding: 8px; }
+.placef-pair { display: grid; grid-template-columns: minmax(0, 1fr) 116px; gap: 10px; }
+.placef-pair.one { grid-template-columns: minmax(0, 1fr); }
+.placef-pair > .field label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.placef-note { margin: -4px 0 0 4px; }
+.placef-note svg { vertical-align: -2px; }
+.toast-row { display: flex; align-items: center; gap: 14px; max-width: min(92vw, 440px); z-index: 95; }
+.toast-row button { flex: none; background: none; border: 0; padding: 4px 2px; font: inherit; font-weight: 700; color: #c5dc58; cursor: pointer; }
+.isheet-rename { vertical-align: middle; width: 32px; height: 32px; }
+.isheet-name { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.isheet-name input { flex: 1 1 200px; }
+.isheet-where { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 16px; background: #f4f4f4; }
+.isheet-where > svg { flex: none; }
+.isheet-where > span { flex: 1; min-width: 0; display: grid; overflow-wrap: anywhere; }
+.isheet-place { display: grid; gap: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 16px; }
+.isheet-addplace { white-space: normal; }
+.one-photo { width: 96px; height: 96px; border-radius: 14px; object-fit: cover; }
+.refl-photos { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.refl-photos > span { position: relative; width: 72px; height: 72px; border-radius: 12px; overflow: hidden; background: #eee; }
+.refl-photos img, .refl-photos video { width: 100%; height: 100%; object-fit: cover; }
+.refl-photos span button { position: absolute; top: 0; right: 0; width: 28px; height: 28px; display: grid; place-items: center; border: 0; border-bottom-left-radius: 10px; background: rgba(0,0,0,.6); color: #fff; cursor: pointer; }
+.jacts { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 8px; }
+.jacts .linkish { min-height: 28px; }
+.own-line { margin: 0; display: flex; gap: 12px; align-items: baseline; }
+.set-jump { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 2px 0; }
+.set-jump::-webkit-scrollbar { display: none; }
+.set-jump .pill { flex: none; text-decoration: none; }
+@media (min-width: 640px) { .set-jump { flex-wrap: wrap; } }
+.set-sec { scroll-margin-top: calc(var(--top-h, 64px) + 14px); }
+.qs-own { display: grid; gap: 8px; margin: 16px 0 4px; text-align: left; }
+.qs-own input { flex: 1; min-width: 0; }
+.ce-results p { margin: 0; padding: 10px 14px; }
+/* An idea with no photo: a short banner instead of half a screen of green. */
+@media (max-width: 859px) { .isheet-media:has(> .tm-note) { min-height: 0; height: 150px; } .isheet-media:has(> .tm-note) .tm-note-title { font-size: 26px; } }
+.shared-item .shared-media:not(.has) { aspect-ratio: 16 / 10; }
+/* With a popup open, messages sit at the top so they never cover its buttons. */
+body:has(.modal-back) .toast-row { top: calc(14px + var(--safe-top)); bottom: auto; }
 /* any address as a spot, and your own list of stops */
 .place-fields { display: grid; gap: 14px; }
 .place-fields p { margin: 8px 0 0; }

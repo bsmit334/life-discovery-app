@@ -503,6 +503,14 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 - **The quick way stays the default.** "Choose the stops myself" opens the list; until then it's still a night, a mood and who's coming.
 - **Names and notes can change after the night is locked in** ("booked for 8 under Sam"). Times and order can't until it's opened up again.
 
+## 46. Type your own, anywhere (Dec 23, 2026, Brenden's request)
+
+- **Every "where" takes any answer.** `components/PlaceField.tsx` suggests our places while someone types, keeps whatever they write, and always has an address and a unit box. It's on Life Board saves, events and watch parties. Pick-only lists got an own answer: kind of place, type of activity, school, sports bar or cinema, and first interests.
+- **A place on a Life Board save is private,** like notes: only the owner's board and data export read it (`board_items.place`, `supabase/042`). Until 042 runs, the box doesn't show.
+- **Public forms say so.** Events, added places and a watch party "somewhere else" are seen by others, so they tell people not to put a home address there. "My place" on a watch party still goes to `plan_homes` only.
+- **What you post, you can fix.** Events, places, activities, skills and Journey entries can be edited and removed. Moving an event tells the people going.
+- **Undo instead of "are you sure?"** for taking a save off the board: the server puts the same save back, id and all.
+
 ## 47. Changing who can see a board (Dec 23, 2026, Brenden's request)
 - **One switch on every board**, the main Life Board included: Only me, People I pick (separate boards), Friends, Everyone, in any direction. It sits first in the row of board names, and in More and Style. `components/board/WhoSees.tsx`.
 - **It says what others will see before anything opens.** Notes, dates, plans, bookings, albums, records, goals and Journey never show, whatever you pick.

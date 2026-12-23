@@ -131,6 +131,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ w
         )}
 
         <div className="panel stack" style={{ gap: 6 }}>
+          <b>Going somewhere that isn't here?</b>
+          <p className="muted small" style={{ margin: 0 }}>Plan it with friends at any address, or add the place to Lively so you can say you're going.</p>
+          <div className="row"><Link href="/plan/new" className="btn sm">Plan it</Link><Link href="/add?kind=place" className="btn sm">Add the place</Link></div>
+        </div>
+
+        <div className="panel stack" style={{ gap: 6 }}>
           <b>How names work</b>
           <p className="muted small" style={{ margin: 0 }}>
             Everyone sees how many people are going, never who. Your friends (people you follow who follow you back) see your name. You can
