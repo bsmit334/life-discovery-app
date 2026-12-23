@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Nav from "@/components/Nav";
+import FriendsTabs from "@/components/FriendsTabs";
 import Avatar from "@/components/Avatar";
 import Img from "@/components/Img";
 import { requirePageUser } from "@/lib/session";
@@ -86,16 +87,12 @@ export default async function Page() {
           <h1>Following</h1>
           <p className="muted" style={{ margin: 0 }}>Posts, nights out and Life Board picks from people you follow.</p>
         </div>
-        <nav className="seg" aria-label="Friends">
-          <Link href="/feed" className="on">Following</Link>
-          <Link href="/going">Going out</Link>
-          <Link href="/friends">Plans and friends</Link>
-        </nav>
+        <FriendsTabs on="feed" />
         {feed.items.length === 0 ? (
           <div className="center stack" style={{ padding: "32px 12px" }}>
             <h2 style={{ margin: 0 }}>{feed.following === 0 ? "Follow people to see what they're up to" : "Nothing new yet"}</h2>
             <p className="muted" style={{ margin: 0 }}>
-              {feed.following === 0 ? "Find friends and local accounts in Reels or with the search bar." : "When people you follow post, say they're going out or share their Life Board, it shows up here."}
+              {feed.following === 0 ? "Find people you know by name, and local accounts in Reels." : "When people you follow post, say they're going out or share their Life Board, it shows up here."}
             </p>
             {suggested.length > 0 && (
               <div className="accounts-shelf" style={{ textAlign: "left" }}>
@@ -108,7 +105,7 @@ export default async function Page() {
                 ))}
               </div>
             )}
-            <Link href="/reels" className="btn primary">Browse Reels</Link>
+            <div className="row" style={{ justifyContent: "center" }}><Link href="/people" className="btn primary">Find friends</Link><Link href="/reels" className="btn">Browse Reels</Link></div>
           </div>
         ) : (
           <div className="feed-list">{feed.items.map((it, i) => <Row key={i} it={it} mine={mine} />)}</div>

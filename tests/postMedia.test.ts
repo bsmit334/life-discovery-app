@@ -3,7 +3,7 @@ import { freshDB } from "./helpers";
 import { signup } from "@/lib/services";
 import { createPost, deletePost, getPost } from "@/lib/social";
 import { createUpload, objectExists, writeLocal } from "@/lib/storage";
-import { cleanFraming, slidesOf } from "@/lib/postMedia";
+import { cleanFraming, isHeic, slidesOf, takePhotos } from "@/lib/postMedia";
 
 async function upload(userId: string, type = "image/jpeg") {
   const t = await createUpload(userId, type, 10);
@@ -56,6 +56,18 @@ describe("Instagram-style posts: carousels, reels, framing", () => {
     await deletePost(a.id, post.id);
     expect(await objectExists(mine)).toBe(false);
     expect(await objectExists(second)).toBe(false);
+  });
+
+  it("holds exactly 10 photos, and keeps the first ones when too many are picked", async () => {
+    const a = await me();
+    const ten = await Promise.all(Array.from({ length: 10 }, () => upload(a.id)));
+    const post = await createPost(a.id, { path: ten[0], rightsConfirmed: true, slides: ten.map((path) => ({ path })) });
+    expect(slidesOf((await getPost(post.id, a.id))!).map((s) => s.path)).toEqual(ten);
+    expect(takePhotos(0, [1, 2, 3])).toEqual({ keep: [1, 2, 3], note: "" });
+    expect(takePhotos(8, [1, 2, 3])).toEqual({ keep: [1, 2], note: "A post holds up to 10 photos, so 1 was left out." });
+    expect(takePhotos(10, [1]).keep).toEqual([]);
+    expect(isHeic({ type: "", name: "IMG_1.HEIC" })).toBe(true);
+    expect(isHeic({ type: "image/jpeg", name: "a.jpg" })).toBe(false);
   });
 
   it("older single-file posts still work", async () => {

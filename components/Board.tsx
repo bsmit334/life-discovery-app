@@ -7,7 +7,11 @@ import Icon from "./Icon";
 import ReflectionForm from "./ReflectionForm";
 import PhotoPicker from "./board/PhotoPicker";
 import Canvas, { type Arrival, type CanvasHandle } from "./board/Canvas";
-import FreeBoard from "./board/FreeBoard";
+import FreeBoard, { type FreeHandle } from "./board/FreeBoard";
+import ArrangeBar, { type Picked } from "./board/ArrangeBar";
+import Colours, { type ColourPatch } from "./board/Colours";
+import { measureBoard } from "./board/measure";
+import { BOARD_ID, SQUARE_SHAPES, TITLE_ID, boardWidth, freeScope, freeWidth } from "@/lib/freeBoard";
 import ReelsBoard from "./board/ReelsBoard";
 import CardComposer from "./board/CardComposer";
 import { CardFace, CoverLayout, ScrapbookLayout, VisionLayout, type Piece } from "./board/Looks";
@@ -26,7 +30,7 @@ import { TileMedia, photoOf, themeLabel, openHref, fmtDate, countdown, daysUntil
 import type { JourneyPhoto } from "@/lib/journey";
 import { BOARD_STATES, BOARD_STATE_LABELS, CATEGORY_LABELS, type BoardItem, type BoardState, type Reflection } from "@/lib/types";
 import {
-  BOARD_FONTS, BOARD_LAYOUTS, MAX_SECTION_DEPTH, BOARD_SHAPES, OVERLAP_LEVELS, isCollageLayout, type ShapeId, type OverlapLevel, BOARD_LOOKS, BOARD_THEMES, REELS_KEY, SECTION_PRESETS, TILE_SIZES, sectionKey, TILE_SIZE_LABELS, arrange, weave, autoSize, cleanStyle, sectionTileId,
+  BOARD_FONTS, newCardId, BOARD_LAYOUTS, MAX_SECTION_DEPTH, BOARD_SHAPES, OVERLAP_LEVELS, isCollageLayout, type ShapeId, type OverlapLevel, BOARD_LOOKS, BOARD_THEMES, REELS_KEY, SECTION_PRESETS, TILE_SIZES, sectionKey, TILE_SIZE_LABELS, arrange, weave, autoSize, cleanStyle, sectionTileId,
   type BoardCard, type BoardFontId, type BoardLayoutId, type BoardLookId, type BoardSection, type BoardStyle, type BoardThemeId, type TileSize,
 } from "@/lib/boardTheme";
 import { SECTION_PHOTOS, sectionPhoto } from "@/lib/photos";
@@ -48,7 +52,6 @@ export interface OtherBoard {
   /** "editor" when a friend invited you to edit their board. */
   role?: "owner" | "editor"; owner?: BoardPerson; editors?: BoardPerson[];
 }
-const SECTION_BG = ["#fbf5e5", "#ffffff", "#f3ede2", "#e7eedf", "#eef4dc", "#fde8e1", "#e3eefa", "#f1ecfa", "#164a3a", "#2b2724", "#121212", "#3b2f5a"];
 const VIS_LABEL: Record<OtherBoard["visibility"], string> = { private: "Only you", friends: "Friends can see this", public: "Anyone on Lively can see this" };
 type Picking = { kind: "item"; item: Item } | { kind: "cover" } | { kind: "draft" } | { kind: "bg" } | { kind: "section" } | null;
 
@@ -63,7 +66,7 @@ function Stamp({ date, small }: { date: string; small?: boolean }) {
 
 export default function Board({
   initial, name, style: savedStyle, styleSaved, reflections: initialReflections, journeyPhotos = {}, uploads, design, journey, starter, share, initialTab = "board",
-  boards: initialBoards = [], current = null, boardsOn = false, personalVisibility = "private", others: initialOthers = [], me = "", pieces: initialPieces = [], piecesOn = false, album: initialAlbum = [], albumOn = false, initialSection = null, askInvite = false,
+  boards: initialBoards = [], current = null, boardsOn = false, personalVisibility = "private", others: initialOthers = [], me = "", pieces: initialPieces = [], piecesOn = false, album: initialAlbum = [], albumOn = false, initialSection = null, askInvite = false, askDesign = false,
 }: {
   /** Plan pieces (flow charts, bookings, links...) you can see on this board. Off until their table exists. */
   pieces?: PlanPiece[];
@@ -73,6 +76,8 @@ export default function Board({
   albumOn?: boolean;
   /** A new couple or friends board opens on inviting the others. */
   askInvite?: boolean;
+  /** Opens ready to arrange: a board you're starting from scratch. */
+  askDesign?: boolean;
   /** The section to open first (from a link like /board?s=travel). */
   initialSection?: string | null;
   /** Your user id (to tell your saves from friends' on a shared board). */
@@ -177,7 +182,15 @@ export default function Board({
   const [sectionModal, setSectionModal] = useState<"new" | "edit" | null>(null);
   const [newSec, setNewSec] = useState<{ name: string; key: string; theme: BoardThemeId | null; layout: BoardLayoutId | null; moveId?: string; parent: string | null }>({ name: "", key: "", theme: null, layout: null, parent: null });
   const [filling, setFilling] = useState(false);
-  const [arranging, setArranging] = useState(false);
+  const [arranging, setArranging] = useState(askDesign);
+  // Arranging a board freely: the piece you picked, what to go back to on Undo, and the look before you began.
+  const [picked, setPicked] = useState<string | null>(null);
+  const [past, setPast] = useState<BoardStyle[]>([]);
+  const [colouring, setColouring] = useState(false);
+  const [askFree, setAskFree] = useState(false);
+  const before = useRef<BoardStyle | null>(null);
+  const lastChange = useRef(0);
+  const freeRef = useRef<FreeHandle>(null);
   const [customizing, setCustomizing] = useState(false);
   const [editing, setEditing] = useState<Item | null>(null);
   const [reflecting, setReflecting] = useState<Item | null>(null);
@@ -269,9 +282,13 @@ export default function Board({
   const sec = secConf(collection);
   const scopeItems = ordered.filter(inSection);
   // A section can have its own look; otherwise it follows the board.
+  // Freeform spots are kept per section, so each section can be arranged on its own.
+  const scope = collection ? freeScope(collection) : null;
+  // A board you arranged by hand doesn't make its sections hand-arranged too: they start from a collage.
+  const calm = style.layout !== "free" ? style.layout : scope && Object.keys(style.free).some((k) => k.startsWith(`${scope}.`)) ? "free" : "layered";
   const view: BoardStyle = collection === REELS_KEY
     ? { ...style, layout: "reels" }
-    : sec ? (() => {
+    : !sec ? (collection ? { ...style, layout: calm } : style) : (() => {
       // The nearest section (this one, then the ones it sits in) that set each part of the look.
       const chain = pathOf(sec.key).reverse().map((k) => secConf(k)).filter((x): x is BoardSection => !!x);
       const pick = <K extends keyof BoardSection>(key: K) => chain.find((x) => x[key] != null)?.[key];
@@ -280,20 +297,18 @@ export default function Board({
       return {
         ...style,
         theme: theme ?? style.theme,
-        layout: (pick("layout") as BoardLayoutId | undefined) ?? style.layout,
+        layout: sec.layout ?? chain.slice(1).find((x) => x.layout && x.layout !== "free")?.layout ?? calm,
         font: (pick("font") as BoardStyle["font"] | undefined) ?? style.font,
         overlap: (pick("overlap") as BoardStyle["overlap"] | undefined) ?? style.overlap,
-        ...(theme || bg ? { bgColor: bg ?? null, bgPhoto: null } : {}),
+        ...(theme || bg ? { bgColor: bg ?? null, bgPhoto: null, inkColor: null, accentColor: null, paperColor: null } : {}),
+        ...Object.fromEntries((["inkColor", "accentColor", "paperColor"] as const).map((k) => [k, pick(k)] as const).filter(([, v]) => v)),
       };
-    })() : style;
-  // Freeform spots are kept per section, so each section can be arranged on its own.
-  const scope = collection ? collection.replace(/[^A-Za-z0-9_-]/g, "-").slice(0, 64) : null;
+    })();
   const scopedFree = Object.fromEntries(Object.entries(style.free)
     .filter(([k]) => (scope ? k.startsWith(`${scope}.`) : !k.includes(".")))
     .map(([k, v]) => [scope ? k.slice(scope.length + 1) : k, v]));
   function saveFree(next: Record<string, typeof scopedFree[string]>) {
-    const others = Object.fromEntries(Object.entries(style.free).filter(([k]) => (scope ? !k.startsWith(`${scope}.`) : k.includes("."))));
-    saveStyle({ free: { ...others, ...Object.fromEntries(Object.entries(next).map(([k, v]) => [scope ? `${scope}.${k}` : k, v])) } });
+    saveStyle({ free: { ...style.free, ...Object.fromEntries(Object.entries(next).map(([k, v]) => [scope ? `${scope}.${k}` : k, v])) } });
   }
   function openNewSection(moveId?: string, asChild = false) {
     setNewSec({ name: "", key: "", theme: null, layout: null, moveId, parent: asChild && collection && collection !== REELS_KEY ? collection : null });
@@ -309,7 +324,8 @@ export default function Board({
     if (newSec.moveId) await patch(newSec.moveId, { theme: key });
     setSectionModal(null);
     setEditing(null);
-    setCollection(key);
+    if (arranging && view.layout === "free") remember();
+    else setCollection(key);
     setState("all");
     const kind = ALBUMS.find((x) => x.key === key);
     if (kind?.checklist && piecesOn && !plan.pieces.some((p) => p.section === key)) void plan.add("list", key, { title: kind.checklist, items: [] }).catch(() => {});
@@ -396,7 +412,7 @@ export default function Board({
   const loose = shown.filter((i) => !tucked.has(i.theme));
   // Flow charts, bookings and lists sit on the board too, unless you took them off it. Only you see them.
   const planTiles = state === "all" && collection !== REELS_KEY && view.layout !== "reels"
-    ? plan.pieces.filter((p) => p.kind !== "board" && p.section === (collection ?? "") && !style.off.includes(p.id)).map((of): Item => ({
+    ? plan.pieces.filter((p) => p.kind !== "board" && p.section === (collection ?? "")).map((of): Item => ({
       id: of.id, userId: me, title: pieceTitle(of), theme: of.section, state: "curious", notes: "", links: [], isPrivate: true, createdAt: "", updatedAt: "", activity: null, cover: null,
       piece: { of, photo: of.kind === "flow" ? firstPhoto([...allItems, ...initialOthers].filter((i) => of.data.saves.includes(i.id)).sort((x, y) => of.data.saves.indexOf(x.id) - of.data.saves.indexOf(y.id))) : null },
     } as Item))
@@ -411,11 +427,20 @@ export default function Board({
   const pairTiles = albumShown && pair ? [{ ...blank, id: PAIR_ID, title: "Then and now", pair } as unknown as Item] : [];
   // Your own words and photos sit among your saves. In a section, only the ones you put there.
   const scopedCards = state === "all" && collection !== REELS_KEY ? style.cards.filter((c) => (!collection || (!!c.section && scopeKeys!.has(c.section))) && !(c.section && tucked.has(c.section))) : [];
-  const onBoard = arrange([...folders, ...pairTiles, ...planTiles, ...photoTiles, ...loose], style.order);
+  // Taken off this board without being deleted. A plan piece or photo is only ever on one board, so its id is enough.
+  const offKey = (id: string) => (scope && !plan.pieces.some((p) => p.id === id) && !album.some((p) => p.id === id) ? `${scope}.${id}` : id);
+  const isOff = (id: string) => style.off.includes(offKey(id));
+  const could = [...folders, ...pairTiles, ...planTiles, ...photoTiles, ...loose];
+  const onBoard = arrange(could.filter((i) => !isOff(i.id)), style.order);
+  const takenOff = [
+    ...(isOff(TITLE_ID) ? [{ id: TITLE_ID, name: "The title" }] : []),
+    ...could.filter((i) => isOff(i.id)).map((i) => ({ id: i.id, name: i.title || "A photo" })),
+    ...scopedCards.filter((c) => isOff(c.id)).map((c) => ({ id: c.id, name: c.text || (c.kind === "photo" ? "Your photo" : "A shape") })),
+  ];
   const photos = { ...style.photos, ...secPhotos };
   const pieces: Piece[] = weave<Piece>(
     onBoard.map((i): Piece => ({ kind: "item", id: i.id, item: i })),
-    scopedCards.map((c): Piece => ({ kind: "card", id: c.id, card: c })),
+    scopedCards.filter((c) => !isOff(c.id)).map((c): Piece => ({ kind: "card", id: c.id, card: c })),
     style.order,
   );
   const everyTile = [...sections.map(([k]) => sectionTileId(k)), sectionTileId(REELS_KEY), ...linkTiles.map((x) => x.id), ...plan.pieces.map((x) => x.id), PAIR_ID, ...album.map((x) => x.id)].map((id) => ({ id }));
@@ -465,12 +490,136 @@ export default function Board({
       setBusyDelete(false);
     }
   }
+  // ---------- arranging freely ----------
+  /** Keeps what Undo goes back to. Changes that come in a burst (a colour being dragged about) count as one. */
+  function remember() {
+    const t = Date.now();
+    if (t - lastChange.current > 500) setPast((xs) => [...xs.slice(-39), style]);
+    lastChange.current = t;
+  }
+  function undo() {
+    const last = past[past.length - 1];
+    if (!last) return;
+    setPast(past.slice(0, -1));
+    lastChange.current = 0;
+    setPicked(null);
+    saveStyle(last);
+  }
+  function beginArranging() {
+    setPast([]);
+    setPicked(null);
+    setTools(false);
+    setCustomizing(false);
+    setSectionModal(null);
+    setAskFree(false);
+    setState("all");
+    setArranging(true);
+  }
+  /** Switch this board (or this section) to your own arrangement, starting from these places. */
+  function goFree(places: Record<string, typeof scopedFree[string]>, more: Partial<BoardStyle> = {}) {
+    before.current = style;
+    const free = { ...Object.fromEntries(Object.entries(style.free).filter(([k]) => (scope ? !k.startsWith(`${scope}.`) : k.includes(".")))), ...Object.fromEntries(Object.entries(places).map(([k, v]) => [scope ? `${scope}.${k}` : k, v])) };
+    if (scope) {
+      const cur = secConf(collection) ?? { key: collection!, name: secLabel(collection!), theme: null, layout: null, cover: null };
+      saveStyle({ ...more, free, sections: [...style.sections.filter((x) => x.key !== collection), { ...cur, layout: "free" as const }] });
+    } else saveStyle({ ...more, free, layout: "free", sections: style.sections.map((x) => (x.parent || x.layout ? x : { ...x, layout: style.layout === "free" ? null : style.layout })) });
+    beginArranging();
+  }
+  const freshWidth = () => boardWidth(window.innerWidth < 700 ? 600 : 1100);
+  /** Everything stays where it is on screen, and now you can move it. */
+  const freeHere = () => goFree(measureBoard(canvas.current?.scale() ?? 1) ?? { [BOARD_ID]: freshWidth() });
+  function moveFreely() {
+    if (view.layout === "free") { before.current = null; beginArranging(); }
+    else if (scopedFree[BOARD_ID]) { setCustomizing(false); setSectionModal(null); setAskFree(true); }
+    else freeHere();
+  }
+  /** A clear board. What was on it is only taken off, and can be put back from Add. */
+  function startBlank() {
+    goFree({ [BOARD_ID]: freshWidth() }, { off: [...new Set([...style.off, ...pieces.map((p) => offKey(p.id))])] });
+    setPast([style]);
+    before.current = null;
+  }
+  function doneArranging() {
+    // Nothing changed: keep the template, so new things keep finding their own place.
+    if (before.current && past.length === 0) saveStyle(before.current);
+    before.current = null;
+    setPicked(null);
+    setArranging(false);
+  }
+  /** Where everything is, including what you haven't moved yet. */
+  const places = () => ({ ...scopedFree, ...(freeRef.current?.places() ?? {}) });
+  function adjust(id: string, p: Partial<typeof scopedFree[string]>) {
+    remember();
+    const all = places();
+    saveFree({ ...all, [id]: { ...all[id], ...p } });
+  }
+  function layer(id: string, front: boolean) {
+    remember();
+    const all = places(), rest = Object.keys(all).filter((k) => k !== id && k !== BOARD_ID).sort((a, b) => all[a].z - all[b].z);
+    saveFree({ ...all, ...Object.fromEntries((front ? [...rest, id] : [id, ...rest]).map((k, z) => [k, { ...all[k], z }])) });
+  }
+  function takeOff(id: string) {
+    remember();
+    setPicked(null);
+    if (style.cards.some((c) => c.id === id)) saveStyle({ cards: style.cards.filter((c) => c.id !== id) });
+    else saveStyle({ off: [...style.off, offKey(id)] });
+  }
+  function putBack(id: string) {
+    if (arranging) remember();
+    saveStyle({ off: style.off.filter((x) => x !== offKey(id)) });
+    setSheet(null);
+  }
+  function addShape(shape: ShapeId) {
+    remember();
+    const n = style.cards.length;
+    saveStyle({ cards: [{ id: newCardId(), kind: "shape", text: "", color: palette[n % palette.length], photo: null, section: collection, shape }, ...style.cards] });
+    setSheet(null);
+  }
+  function copyCard(c: BoardCard) {
+    remember();
+    const all = places(), from = all[c.id], id = newCardId();
+    saveStyle({ cards: [{ ...c, id }, ...style.cards] });
+    saveFree({ ...all, [id]: { ...from, x: from.x + 4, y: from.y + 4, z: Math.max(...Object.values(all).map((q) => q.z)) + 1 } });
+    setPicked(id);
+  }
+  function recolour(p: ColourPatch) {
+    if (arranging) remember();
+    if (!collection) return saveStyle(p);
+    // A section keeps only what's different, so picking a combination also clears your own mix.
+    updateSection(p.theme ? { ...p } : { theme: sec?.theme ?? view.theme, ...p });
+  }
+  const sameColours = { on: !sec?.theme && !sec?.bgColor && !sec?.inkColor && !sec?.accentColor && !sec?.paperColor, theme: style.theme, back: () => { if (arranging) remember(); updateSection({ theme: null, bgColor: null, inkColor: null, accentColor: null, paperColor: null }); } };
+  const palette = [...new Set([view.accentColor ?? BOARD_THEMES[view.theme].accent, view.inkColor ?? BOARD_THEMES[view.theme].ink, "#f1b5a0", "#9ec5e8", "#f4d35e", view.paperColor ?? BOARD_THEMES[view.theme].card])];
+  function pickedPiece(): Picked | null {
+    if (!picked || !arranging) return null;
+    const pos = scopedFree[picked] ?? freeRef.current?.places()[picked];
+    if (!pos) return null;
+    if (picked === TITLE_ID) return isOff(TITLE_ID) ? null : { id: picked, name: "the title", kind: "title", pos };
+    const p = pieces.find((x) => x.id === picked);
+    if (!p) return null;
+    if (p.kind === "card") return { id: picked, name: p.card.text || "this piece", kind: "card", card: p.card, pos, shape: pos.s ?? "polaroid" };
+    return { id: picked, name: p.item.title || "this photo", kind: p.item.section ? "section" : "item", pos, shape: pos.s ?? (sheetSize(p.item) ? "rect" : p.item.section ? "round" : "polaroid") };
+  }
+  function editPicked(p: Picked) {
+    if (p.card) return setComposing(p.card);
+    if (p.kind === "title") return collection ? setSectionModal("edit") : setCustomizing(true);
+    const x = pieces.find((q) => q.id === p.id);
+    if (x?.kind === "item") { tapped.current = null; if (x.item.section) doneArranging(); openPiece(x.item); }
+  }
+  useEffect(() => {
+    if (!askDesign) return;
+    window.history.replaceState(null, "", `/board?b=${current}`);
+    if (!style.free[BOARD_ID]) saveFree({ [BOARD_ID]: freshWidth() });
+  }, []);
   function saveCard(c: BoardCard) {
+    if (arranging) remember();
     const exists = style.cards.some((x) => x.id === c.id);
     saveStyle({ cards: exists ? style.cards.map((x) => (x.id === c.id ? c : x)) : [c, ...style.cards] });
     setComposing(null);
   }
   function deleteCard(id: string) {
+    if (arranging) remember();
+    setPicked(null);
     saveStyle({ cards: style.cards.filter((x) => x.id !== id), order: style.order.filter((x) => x !== id) });
     setComposing(null);
   }
@@ -644,7 +793,7 @@ export default function Board({
     const rot = layout === "pinned" ? ({ "--tilt": `${tilt(i.id)}deg` } as CSSProperties) : undefined;
     if (!arranging) {
       return (
-        <button key={i.id} className={cls} style={rot} data-piece={i.piece || i.own ? i.id : undefined} onClick={() => openPiece(i)} aria-label={i.own ? spokenTitle(i) : !save ? `Open ${i.title}` : `${i.title}, ${label}`}>
+        <button key={i.id} data-pid={i.id} className={cls} style={rot} data-piece={i.piece || i.own ? i.id : undefined} onClick={() => openPiece(i)} aria-label={i.own ? spokenTitle(i) : !save ? `Open ${i.title}` : `${i.title}, ${label}`}>
           {layout === "pinned" && <span className="bt-pin" />}
           {body}
         </button>
@@ -679,7 +828,7 @@ export default function Board({
     const rot = view.layout === "pinned" ? ({ "--tilt": `${tilt(c.id)}deg` } as CSSProperties) : undefined;
     if (!arranging) {
       return (
-        <button key={c.id} className={`btile bcard sz-${size}`} style={rot} onClick={() => setComposing(c)} aria-label={c.text || "Your photo"}>
+        <button key={c.id} data-pid={c.id} className={`btile bcard sz-${size}`} style={rot} onClick={() => setComposing(c)} aria-label={c.text || "Your photo"}>
           {view.layout === "pinned" && <span className="bt-pin" />}
           <CardFace card={c} />
         </button>
@@ -704,30 +853,21 @@ export default function Board({
   const { vars, dark } = boardVars(view);
 
   // Boards that aren't a surface to move around: saved reels, and boards with nothing (or almost nothing) on them yet.
-  const plain = view.layout === "reels" || pieces.length === 0 || (!!starter && !board && !collection && items.length < 3 && plan.pieces.length + album.length === 0);
+  const free = view.layout === "free";
+  const plain = view.layout === "reels" || (pieces.length === 0 && !(free && state === "all" && (arranging || !!board || !!collection))) || (!arranging && !!starter && !board && !collection && items.length < 3 && plan.pieces.length + album.length === 0);
   const planCount = plan.pieces.filter((p) => p.kind !== "board" && (collection ? familyOf(collection).has(p.section) : true)).length;
-  const titled = !collageLayout && view.layout !== "vision" && view.layout !== "cover";
+  const titled = view.layout !== "free" && !collageLayout && view.layout !== "vision" && view.layout !== "cover";
   const SQUARES: Record<TileSize, number> = { s: 1, t: 2, w: 2, l: 4 };
   let photoN = 0;
   const squares = pieces.reduce((n, p) => n + (p.kind === "card" ? 1.5 : SQUARES[sizeOf(p.item, p.item.section || sheetSize(p.item) ? 0 : photoN++)]), 0);
   const body = (
     <>
-          {onBoard.length > 0 && view.layout === "free" && (
+          {free && !plain && (
             <FreeBoard
-              items={onBoard}
-              scale={() => canvas.current?.scale() ?? 1}
-              free={scopedFree}
-              arranging={arranging}
-              onOpen={openPiece}
-              onChange={saveFree}
-              media={(i) => (
-                <>
-                  <TileMedia i={i} photos={photos} large={(scopedFree[i.id]?.w ?? 0) > 30} />
-                  {done(i.state) && <Stamp date={triedAt(i)} small />}
-                  {i.planDate && !done(i.state) && daysUntil(i.planDate) >= 0 && <span className="bt-date"><Icon name="calendar" size={12} /> {countdown(i.planDate)}</span>}
-                </>
-              )}
-              caption={(i) => (i.section || sheetSize(i) || !i.title ? null : <span className="bt-caption">{i.title}</span>)}
+              pieces={pieces} photos={photos} free={scopedFree} handle={freeRef} scale={() => canvas.current?.scale() ?? 1}
+              title={isOff(TITLE_ID) ? undefined : collection ? secLabel(collection) : title} tagline={collection ? photoCount : board ? style.tagline : tagline}
+              arranging={arranging} picked={picked} onPick={setPicked} onChange={arranging ? (next) => { remember(); saveFree(next); } : undefined}
+              onOpen={openPiece} onCard={setComposing} onTitle={() => (collection ? setSectionModal("edit") : setCustomizing(true))} badge={badge}
             />
           )}
           {pieces.length > 0 && looksLayout && !arranging && view.layout === "vision" && (
@@ -847,18 +987,16 @@ export default function Board({
 
       {/* ---------- board: fills the screen, moves in every direction ---------- */}
       {tab === "board" && (
-        <div onClickCapture={(e) => { tapped.current = (e.target as Element).closest(".bc-world button"); }} className={`bc-shell ${plain ? "plain" : ""} ${collection ? "in-section" : ""}`}>
+        <div onClickCapture={(e) => { tapped.current = (e.target as Element).closest(".bc-world button"); }} className={`bc-shell ${plain ? "plain" : ""} ${collection ? "in-section" : ""} ${free ? "is-free" : ""}`}>
           {collection && (
             <button className="bc-back" onClick={stepOut}>
               <Icon name="back" size={16} /> <span>{collection !== REELS_KEY && secConf(collection)?.parent ? pathLabel(secConf(collection)!.parent!) : title}</span>
             </button>
           )}
           {state !== "all" && <button className="bc-filter" onClick={() => setState("all")}>Only {BOARD_STATE_LABELS[state].toLowerCase()} <Icon name="x" size={13} /></button>}
-          {arranging && (
+          {arranging && !free && (
             <div className="arrange-tip">
-              <Icon name="move" size={16} /> {view.layout === "free"
-                ? "Drag anything anywhere. Drag a corner to resize, and use the buttons to tilt or bring to the front."
-                : "Drag photos to reorder, or use the arrows. Change a tile's size or photo with the buttons on it."}
+              <Icon name="move" size={16} /> Drag photos to reorder, or use the arrows. Change a tile's size or photo with the buttons on it.
               <button className="btn dark" onClick={() => setArranging(false)}>Done</button>
             </div>
           )}
@@ -937,7 +1075,7 @@ export default function Board({
 
           {starter && !board && !collection && items.length < 3 && starter}
 
-          {board && items.length === 0 && scopedCards.length === 0 && (
+          {board && !collection && items.length === 0 && scopedCards.length === 0 && (
             <div className="bempty">
               <h2>Fill {board.name}</h2>
               <p>Pick saves from your personal board, then add your own words and photos. {board.visibility === "private" ? "Only you can see this board." : "Only photos, titles and your words show to others: never your notes, dates or Journey."}</p>
@@ -983,11 +1121,27 @@ export default function Board({
             <Canvas key={`${collection ?? ""}|${view.layout}|${arranging && looksLayout}`} handle={canvas} locked={arranging} spot={`${board?.id ?? ""}|${collection ?? ""}`} arrival={arranging ? null : arrival} onArrived={() => setArrival(null)}
               onLeave={arranging || (!collection && !board) ? undefined : stepBack}
               onDeep={arranging ? undefined : (id, el) => { const i = folders.find((x) => (x.section!.key || x.id) === id); if (i) { tapped.current = el; openPiece(i); } }} name={collection ? secLabel(collection) : title}
-              layout={arranging && looksLayout ? "grid" : view.layout} pieces={collageLayout ? intoSpreads(pieces).length * 7 : pieces.length} squares={squares} blocks={onlyFolders && view.layout === "collage" ? folders.length + (folders.length % 2) : undefined}>
-              {titled ? <header className="bc-title"><h1>{collection ? secLabel(collection) : title}</h1>{!collection && <p>{tagline}</p>}</header> : <h1 className="sr-only">{collection ? secLabel(collection) : title}</h1>}
+              wide={free ? freeWidth(scopedFree) : undefined} layout={arranging && looksLayout ? "grid" : view.layout} pieces={collageLayout ? intoSpreads(pieces).length * 7 : pieces.length} squares={squares} blocks={onlyFolders && view.layout === "collage" ? folders.length + (folders.length % 2) : undefined}>
+              {titled ? <header className="bc-title" data-pid={TITLE_ID}><h1>{collection ? secLabel(collection) : title}</h1>{!collection && <p>{tagline}</p>}</header> : <h1 className="sr-only">{collection ? secLabel(collection) : title}</h1>}
               {body}
             </Canvas>
           )}
+          {free && !plain && pieces.length === 0 && <div className="fb-empty"><b>Your board is empty</b><p>{arranging ? "Tap Add for a shape, your own words, a photo or a section. Then drag it wherever you like." : "Open Customize to add shapes, words, photos and sections."}</p></div>}
+          {arranging && free && (() => { const p = pickedPiece(); return (
+            <ArrangeBar picked={p} palette={palette} canUndo={past.length > 0} onAdd={() => setSheet("add")} onColours={() => setColouring(true)} onUndo={undo} onDone={doneArranging} onUnpick={() => setPicked(null)}
+              onEdit={() => editPicked(p!)} onFront={() => layer(p!.id, true)} onBack={() => layer(p!.id, false)} onCopy={() => copyCard(p!.card!)} onRemove={() => takeOff(p!.id)}
+              onTape={() => adjust(p!.id, { t: p!.pos.t === 1 ? undefined : 1 })}
+              onShape={(k) => {
+                const h = p!.pos.h ?? p!.pos.w * 1.25;
+                adjust(p!.id, { ...(p!.card?.kind === "shape" ? {} : { s: k }), ...(SQUARE_SHAPES.includes(k) ? { h: p!.pos.w } : { h }) });
+                if (p!.card?.kind === "shape") saveStyle({ cards: style.cards.map((c) => (c.id === p!.id ? { ...c, shape: k } : c)) });
+              }}
+              onColour={(v) => {
+                if (!p!.card || p!.card.kind === "photo") return adjust(p!.id, { b: v ?? undefined });
+                remember();
+                if (v) saveStyle({ cards: style.cards.map((c) => (c.id === p!.id ? { ...c, color: v } : c)) });
+              }} />
+          ); })()}
           {!arranging && !tools && (
             <button className="bc-open" aria-expanded={false} onClick={() => setTools(true)}><Icon name="brush" size={16} /> Customize</button>
           )}
@@ -996,7 +1150,7 @@ export default function Board({
               {collection !== REELS_KEY && <button className="main" onClick={() => setSheet("add")}><Icon name="plus" size={20} /><span>Add</span></button>}
               {collection !== REELS_KEY && <button onClick={() => setTab("plan")}><Icon name="flow" size={20} /><span>Plan</span>{planCount > 0 && <i className="bc-count" aria-label={`${planCount} in your plan`}>{planCount}</i>}</button>}
               {collection !== REELS_KEY && <button onClick={() => (collection ? setSectionModal("edit") : setCustomizing(true))}><Icon name="brush" size={20} /><span>Style</span></button>}
-              {!plain && pieces.length > 1 && <button onClick={() => setArranging(true)}><Icon name="move" size={20} /><span>Arrange</span></button>}
+              {!plain && (free || pieces.length > 0) && <button onClick={moveFreely}><Icon name="move" size={20} /><span>Arrange</span></button>}
               <button onClick={() => setSheet("more")}><Icon name="dots" size={20} /><span>More</span></button>
               <button className="shut" onClick={() => setTools(false)} aria-label="Close tools"><Icon name="x" size={16} /></button>
             </nav>
@@ -1012,6 +1166,20 @@ export default function Board({
               <h2 style={{ margin: 0 }}>Add to {collection ? secLabel(collection) : board ? board.name : "your board"}</h2>
               <button className="icon-btn" aria-label="Close" onClick={() => setSheet(null)}><Icon name="x" size={18} /></button>
             </div>
+            {free && (
+              <>
+                <h3 className="ps-head">A shape</h3>
+                <div className="fb-shapes">
+                  {(Object.keys(BOARD_SHAPES) as ShapeId[]).filter((k) => k !== "polaroid").map((k) => <button key={k} onClick={() => addShape(k)}><span className={`sp-ico sh-${k}`} />{BOARD_SHAPES[k]}</button>)}
+                </div>
+              </>
+            )}
+            {takenOff.length > 0 && (
+              <>
+                <h3 className="ps-head">Put back on the board</h3>
+                <div className="pills ps-wrap">{takenOff.slice(0, 60).map((x) => <button key={x.id} className="pill" onClick={() => putBack(x.id)}><Icon name="plus" size={12} /> {x.name}</button>)}</div>
+              </>
+            )}
             {piecesOn && (
               <>
                 <h3 className="ps-head">To plan with</h3>
@@ -1103,6 +1271,7 @@ export default function Board({
             {collection !== REELS_KEY && folderKeys.length > 0 && (
               <label className="tick"><input type="checkbox" checked={style.showAll} onChange={(e) => saveStyle({ showAll: e.target.checked })} /> Also show the saves inside each section here</label>
             )}
+            {!plain && !free && pieces.length > 1 && <button className="btn" style={{ justifySelf: "start" }} onClick={() => { setSheet(null); setArranging(true); }}><Icon name="grid" size={16} /> Change the order and sizes</button>}
             {board && isOwner && (
               <div className="row">
                 <button className="btn" onClick={() => { setSheet(null); setCustomizing(true); }}><Icon name={board.visibility === "private" ? "lock" : "people"} size={16} /> Who can see it</button>
@@ -1162,6 +1331,27 @@ export default function Board({
         );
       })()}
 
+      {/* ---------- colours while arranging ---------- */}
+      {colouring && (
+        <div className="modal-back clear" onClick={() => setColouring(false)}>
+          <div className="modal stack customize" role="dialog" aria-modal="true" aria-label="Colours" onClick={(e) => e.stopPropagation()}>
+            <Colours look={view} onChange={recolour} same={collection ? sameColours : undefined} />
+            <button className="btn primary block" onClick={() => setColouring(false)}>Done</button>
+          </div>
+        </div>
+      )}
+      {askFree && (
+        <div className="modal-back" onClick={() => setAskFree(false)}>
+          <div className="modal stack" role="dialog" aria-modal="true" aria-label="Arrange" onClick={(e) => e.stopPropagation()}>
+            <h2 style={{ margin: 0 }}>You've arranged this board before</h2>
+            <div className="ps-kinds">
+              <button onClick={() => goFree(scopedFree)}><span><Icon name="back" size={18} /></span><b>Go back to that one</b><small>Everything where you left it</small></button>
+              <button onClick={freeHere}><span><Icon name="move" size={18} /></span><b>Start from this one</b><small>Replaces your earlier arrangement</small></button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* ---------- customize ---------- */}
       {customizing && (
         <div className="modal-back" onClick={() => setCustomizing(false)}>
@@ -1181,8 +1371,16 @@ export default function Board({
                   </button>
                 ))}
               </div>
-              <p className="muted small" style={{ margin: "6px 0 0" }}>Or mix your own below.</p>
             </div>
+            {!collection && tab === "board" && (
+              <div className="field">
+                <label>Or design it yourself</label>
+                <div className="ps-kinds">
+                  <button onClick={moveFreely}><span><Icon name="move" size={18} /></span><b>Move things around</b><small>Drag, resize, turn and layer what's here</small></button>
+                  <button onClick={startBlank}><span><Icon name="plus" size={18} /></span><b>Start from scratch</b><small>A clear board. Nothing is deleted</small></button>
+                </div>
+              </div>
+            )}
             {board && (
               <div className="field">
                 <label>Made together</label>
@@ -1222,21 +1420,12 @@ export default function Board({
                 {(style.coverId || style.photos.__cover) && <button className="btn" onClick={() => { setPhoto("__cover", null); saveStyle({ coverId: null }); }}>Use a collage of my board</button>}
               </div>
             </div>
-            <div className="field">
-              <label>Theme</label>
-              <div className="theme-swatches">
-                {(Object.keys(BOARD_THEMES) as BoardThemeId[]).map((t) => (
-                  <button key={t} className={`swatch ${style.theme === t ? "on" : ""}`} style={themeVars(t)} onClick={() => saveStyle({ theme: t })} aria-pressed={style.theme === t}>
-                    <span className="swatch-chip"><i /><i /></span>{BOARD_THEMES[t].label}
-                  </button>
-                ))}
-              </div>
-            </div>
+            <Colours look={style} onChange={recolour} />
             <div className="field">
               <label>Layout</label>
               <div className="layout-opts">
                 {(Object.keys(BOARD_LAYOUTS) as BoardLayoutId[]).map((l) => (
-                  <button key={l} className={`layout-opt ${style.layout === l ? "on" : ""}`} onClick={() => saveStyle({ layout: l })} aria-pressed={style.layout === l}>
+                  <button key={l} className={`layout-opt ${style.layout === l ? "on" : ""}`} onClick={() => (l === "free" && view.layout !== "free" ? (plain ? startBlank() : moveFreely()) : saveStyle({ layout: l }))} aria-pressed={style.layout === l}>
                     <span className={`layout-icon li-${l}`}><i /><i /><i /><i /></span>
                     <b>{BOARD_LAYOUTS[l].label}</b><span>{BOARD_LAYOUTS[l].hint}</span>
                   </button>
@@ -1255,14 +1444,10 @@ export default function Board({
               </div>
             )}
             <div className="field">
-              <label>Background</label>
+              <label>Background photo</label>
               <div className="row">
-                <label className="btn color-btn">
-                  <span className="color-dot" style={{ background: style.bgColor ?? BOARD_THEMES[style.theme].bg }} /> Pick a colour
-                  <input type="color" value={style.bgColor ?? BOARD_THEMES[style.theme].bg} onChange={(e) => saveStyle({ bgColor: e.target.value })} />
-                </label>
                 <button className="btn" onClick={() => setPicking({ kind: "bg" })}><Icon name="image" size={16} /> {style.bgPhoto ? "Change photo" : "Use a photo"}</button>
-                {(style.bgColor || style.bgPhoto) && <button className="btn" onClick={() => saveStyle({ bgColor: null, bgPhoto: null })}>Use the theme</button>}
+                {style.bgPhoto && <button className="btn" onClick={() => saveStyle({ bgPhoto: null })}>Remove photo</button>}
               </div>
             </div>
             <div className="field">
@@ -1509,20 +1694,12 @@ export default function Board({
                 {sec?.cover && <button className="btn" onClick={() => updateSection({ cover: null })}>Use the usual photo</button>}
               </div>
             </div>
-            <div className="field">
-              <label>Theme</label>
-              <div className="theme-swatches">
-                <button className={`swatch ${!sec?.theme ? "on" : ""}`} style={themeVars(style.theme)} onClick={() => updateSection({ theme: null })}><span className="swatch-chip"><i /><i /></span>Same as board</button>
-                {(Object.keys(BOARD_THEMES) as BoardThemeId[]).map((t) => (
-                  <button key={t} className={`swatch ${sec?.theme === t ? "on" : ""}`} style={themeVars(t)} onClick={() => updateSection({ theme: t })}><span className="swatch-chip"><i /><i /></span>{BOARD_THEMES[t].label}</button>
-                ))}
-              </div>
-            </div>
+            <Colours look={view} onChange={recolour} same={sameColours} />
             <div className="field">
               <label>Layout</label>
               <div className="layout-opts">
                 {(Object.keys(BOARD_LAYOUTS) as BoardLayoutId[]).map((l) => (
-                  <button key={l} className={`layout-opt ${view.layout === l ? "on" : ""}`} onClick={() => updateSection({ layout: l })} aria-pressed={view.layout === l}>
+                  <button key={l} className={`layout-opt ${view.layout === l ? "on" : ""}`} onClick={() => (l === "free" && view.layout !== "free" ? (plain ? startBlank() : moveFreely()) : updateSection({ layout: l }))} aria-pressed={view.layout === l}>
                     <span className={`layout-icon li-${l}`}><i /><i /><i /><i /></span>
                     <b>{BOARD_LAYOUTS[l].label}</b><span>{BOARD_LAYOUTS[l].hint}</span>
                   </button>
@@ -1546,17 +1723,6 @@ export default function Board({
                 <button className={`pill ${!sec?.font ? "on" : ""}`} onClick={() => updateSection({ font: null })}>Same as board</button>
                 {(Object.keys(BOARD_FONTS) as BoardFontId[]).map((f) => (
                   <button key={f} className={`pill ${sec?.font === f ? "on" : ""}`} style={{ fontFamily: BOARD_FONTS[f].family }} onClick={() => updateSection({ font: f })}>{BOARD_FONTS[f].label}</button>
-                ))}
-              </div>
-            </div>
-            <div className="field">
-              <label>Background colour</label>
-              <div className="row" style={{ gap: 10, flexWrap: "wrap" }}>
-                <button className={`ccomp-color none ${!sec?.bgColor ? "on" : ""}`} onClick={() => updateSection({ bgColor: null })} aria-label="Same as the theme">
-                  <Icon name="x" size={12} />
-                </button>
-                {SECTION_BG.map((c) => (
-                  <button key={c} className={`ccomp-color ${sec?.bgColor === c ? "on" : ""}`} style={{ background: c }} onClick={() => updateSection({ bgColor: c })} aria-label={`Background ${c}`} aria-pressed={sec?.bgColor === c} />
                 ))}
               </div>
             </div>
