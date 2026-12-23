@@ -70,13 +70,22 @@ const opt = <T>(v: T | null | undefined) => (v === null ? undefined : v);
 export const saysFree = (summary: string) => /(?:^|[.!?] )Free(?:,|\.| to (?:walk|attend|enter|visit|watch|join)\b| entry\b| admission\b)|(?:\b[Aa]n?|'s) free [^.,]*?(?:festival|event|concert|show|market|New Year's Eve)\b/.test(summary);
 
 /**
- * Events from our own researched list are read with the list's current wording, price and time, so a
- * correction there shows at once. (The database copy was made once and is never refreshed.)
+ * Events from our own researched list are read as the list has them now (wording, price, dates, place and
+ * link), so a correction there shows at once. (The database copy was made once and is never refreshed.)
  */
 function corrected(r: Row): Row {
   if (r.source !== "curated") return r;
   const c = curatedById().get(r.id);
-  return c ? { ...r, summary: c.summary || r.summary, time_text: c.timeText || r.time_text, price_text: c.priceText || r.price_text } : r;
+  return c ? {
+    ...r, title: c.title, summary: c.summary || r.summary, time_text: c.timeText || r.time_text, price_text: c.priceText || r.price_text,
+    starts_on: c.startsOn, ends_on: c.endsOn ?? null, venue: c.venue, address: c.address ?? null, url: c.url ?? r.url, verification: c.verification,
+  } : r;
+}
+
+/** The same correction for screens that only read an event's name and place: a chat card, a search result, a friend's plan. */
+export function listedAt(id: string, r: { title: string; venue: string }): { title: string; venue: string } {
+  const c = curatedById().get(id);
+  return { title: c?.title ?? r.title, venue: c?.venue ?? r.venue };
 }
 
 export const toCityEvent = (row: Row): CityEvent => rowToEvent(corrected(row));
@@ -157,6 +166,17 @@ export async function seedCityEvents(database: Awaited<ReturnType<typeof db>>): 
     if (late > 0) {
       await database.transaction(async (tx) => {
         for (const e of timed) await tx.query("update city_events set time_text = $2 where id = $1 and source = 'curated' and time_text = ''", [e.id, e.timeText]);
+      });
+    }
+    // An event found to run longer than first listed stays on the list to its real last day.
+    const longer = list.filter((e) => e.endsOn);
+    const [{ short }] = await database.query<{ short: number }>(
+      "select count(*)::int as short from city_events e join unnest($1::text[], $2::text[]) as l(id, last) on l.id = e.id where e.source = 'curated' and coalesce(e.ends_on, e.starts_on) < l.last::date",
+      [longer.map((e) => e.id), longer.map((e) => e.endsOn)],
+    );
+    if (short > 0) {
+      await database.transaction(async (tx) => {
+        for (const e of longer) await tx.query("update city_events set ends_on = $2 where id = $1 and source = 'curated' and coalesce(ends_on, starts_on) < $2::date", [e.id, e.endsOn]);
       });
     }
     for (const s of DEFAULT_SOURCES) {

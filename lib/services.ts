@@ -11,6 +11,7 @@ import { topicsOf, type About } from "./topics";
 import { sitePhotoMap } from "./sitephoto";
 import { present } from "./listed";
 import { localizeActivity } from "./localize";
+import { NOT_LISTED } from "./notListed";
 import { oncePerPlace } from "./samePlace";
 import { feedHistory, track, trackFromClient, viewedBefore, type EventType } from "./analytics";
 import {
@@ -197,7 +198,7 @@ async function loadPublished(city: CityId, v: number): Promise<Activity[]> {
   const [rows, photos] = await Promise.all([(await db()).query(`select * from activities where status = 'published' and ${citySql(city)}`), sitePhotoMap()]);
   // Chains and fast-food brands stay out of discovery (feed, Guide, search, related places).
   // Shared guides read for the city being browsed, here as on their own pages, and a place two sources both list shows once.
-  const list = oncePerPlace(rows.map((r) => localizeActivity(present(r, photos), city)).filter((a) => !(a.placeKind === "eatery" && isMainstreamEatery(a))));
+  const list = oncePerPlace(rows.map((r) => localizeActivity(present(r, photos), city)).filter((a) => !NOT_LISTED.has(a.id) && !(a.placeKind === "eatery" && isMainstreamEatery(a))));
   keptListings.set(city, { at: Date.now(), v, list });
   return list;
 }
