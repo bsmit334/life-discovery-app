@@ -10,6 +10,7 @@ import { addDays, cityToday } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { createPlan, respondToPlan } from "@/lib/friends";
 import { addToGroup, createGroup, getGroup, listGroups, sendToGroup, unreadEverywhere } from "@/lib/groupChats";
+import { getLive } from "@/lib/live";
 import { acceptRequest, adminMessageReports, adminResolveMessageReport, editMessage, exportMessages, findCard, getThread, inbox, reportMessage, sendMessage, unsendMessage } from "@/lib/messages";
 import { deleteMyAccount, signup } from "@/lib/services";
 import { setFollow } from "@/lib/social";
@@ -308,5 +309,23 @@ describe("reactions, replies, polls, pins and edits", () => {
     await unsendMessage(a.id, m.id);
     expect((await getGroup(b.id, g)).messages.at(-1)!.deleted).toBe(true);
     await deleteMyAccount(b.id);
+  });
+});
+
+describe("banners while the app is open", () => {
+  beforeEach(freshDB);
+
+  it("say what arrived when a message has no words", async () => {
+    const { a, b, g } = await crew();
+    const since = new Date(Date.now() - 1000).toISOString();
+    const banner = async () => (await getLive(b.id, since)).fresh.filter((f) => f.kind === "message").map((f) => f.body);
+    const voice = await upload(a, "audio/mp4", { seconds: 3, peaks: [1, 5, 9] });
+    await sendToGroup(a.id, g, { files: [voice.id] });
+    expect(await banner()).toEqual(["Ann: Sent a voice message"]);
+    const pic = await upload(a, "image/jpeg", { small: true });
+    await sendMessage(a.id, b.username, { files: [pic.id] });
+    expect(await banner()).toContain("Sent a photo");
+    await sendToGroup(a.id, g, { poll: { question: "Which day works?", options: [{ text: "Friday" }, { text: "Saturday" }] } });
+    expect(await banner()).toContain("Ann: Poll: Which day works?");
   });
 });

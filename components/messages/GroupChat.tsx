@@ -149,6 +149,7 @@ export default function GroupChat({ initial, me }: { initial: GroupThread; me: s
                 {!m.deleted && <button className="dm-more" onClick={() => setMsgMenu(m)} aria-label="Message options"><Icon name="dots" size={16} /></button>}
               </div>
               {seen && m.id === lastMine?.id && !m.deleted && <div className="dm-seen gc-seen">Seen by {seen}</div>}
+              {!seen && m.mine && !m.event && !m.deleted && m.id === t.messages[t.messages.length - 1].id && <div className="dm-seen gc-seen">Sent</div>}
             </div>
           );
         })}

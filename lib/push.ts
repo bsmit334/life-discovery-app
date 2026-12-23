@@ -1,7 +1,8 @@
 // Opt-in phone alerts (web push). Off until someone taps "Turn on" on a device, and tied to that
 // device's login, so logging out stops them there.
-//  - Only things worth a buzz: messages from accepted chats, plans with friends, the Friday picks.
-//    Reactions, comments, stories, matches and message requests stay inside the app.
+//  - Only things worth a buzz: messages, friend requests, plans with friends, the Friday picks.
+//    Reactions, comments, stories and matches stay inside the app.
+//  - People you don't know yet (friend requests, message requests) get at most STRANGER_ALERTS_A_DAY buzzes a day between them.
 //  - The text of a message is never in the alert, only who it's from, because lock screens are public.
 //  - Quiet from 11 p.m. to 8 a.m. for everything except messages. Quiet alerts still show in the app.
 // Free: the app signs alerts with its own key pair, made on first use and kept in app_state.
@@ -20,7 +21,7 @@ export interface PushState {
   on: boolean;
   settings: PushSettings;
 }
-export interface PushMessage { title: string; body?: string; url?: string; /** A newer alert with the same tag replaces the older one. */ tag?: string }
+export interface PushMessage { title: string; body?: string; url?: string; /** A newer alert with the same tag replaces the older one. */ tag?: string; /** Hold to the night-time quiet even where the topic doesn't. */ quiet?: boolean }
 
 const DEFAULTS: PushSettings = { messages: true, plans: true, weekend: true };
 const MAX_DEVICES = 10;
@@ -130,7 +131,7 @@ export function isQuiet(at = new Date()): boolean {
 /** Send to every device this person turned alerts on for. Returns how many were accepted. Never throws. */
 export async function sendPush(userId: string, topic: PushTopic | "test", m: PushMessage, only?: { session: string }): Promise<number> {
   try {
-    if (topic !== "test" && topic !== "messages" && isQuiet()) return 0;
+    if (topic !== "test" && (topic !== "messages" || m.quiet) && isQuiet()) return 0;
     const d = await db();
     const devices = await d.query(
       `select p.id, p.endpoint, p.p256dh, p.auth from push_subscriptions p join sessions s on s.token = p.session_token
@@ -161,6 +162,23 @@ export async function sendPush(userId: string, topic: PushTopic | "test", m: Pus
   } catch (e) {
     if (!missingTable(e)) console.error("push failed", e);
     return 0;
+  }
+}
+
+const STRANGER_ALERTS_A_DAY = 5;
+
+/** Whether one more friend or message request may buzz their phone today (`except`: the conversation it's for). The rest still show in the app. */
+export async function strangerMayBuzz(userId: string, except?: string): Promise<boolean> {
+  try {
+    const [{ n }] = await (await db()).query(
+      `select (select count(*) from notifications where user_id = $1 and kind = 'new_follower' and dedupe_key like 'follow:%' and created_at > now() - interval '1 day')::int
+            + (select count(*) from conversations where (user_a = $1 or user_b = $1) and started_by <> $1 and status = 'request' and id is distinct from $2 and created_at > now() - interval '1 day')::int as n`,
+      [userId, except ?? null],
+    );
+    return n < STRANGER_ALERTS_A_DAY;
+  } catch (e) {
+    if (missingTable(e)) return true;
+    throw e;
   }
 }
 

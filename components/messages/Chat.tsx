@@ -105,7 +105,7 @@ export default function Chat({ initial }: { initial: Thread }) {
             </div>
           );
         })}
-        {seen && <div className="dm-seen">Seen</div>}
+        {lastMine && !lastMine.deleted && !t.awaitingReply && lastMine.id === t.messages[t.messages.length - 1].id && <div className="dm-seen">{seen ? "Seen" : "Sent"}</div>}
         {t.awaitingReply && t.messages.length > 0 && (
           <p className="muted small center" style={{ marginTop: 10 }}>
             Request sent. {name} will see your messages in their requests{t.requestsLeft !== undefined ? `. You can send ${t.requestsLeft} more until they accept.` : "."}

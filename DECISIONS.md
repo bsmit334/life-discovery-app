@@ -563,7 +563,20 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 - **New photos are announced once a day per person,** not once per photo.
 - **Room:** 300 photos a person and 600 MB in total, the same as before.
 
-## 52. Inviting friends in one go (Dec 23, 2026, Brenden's request)
+## 52. Friend requests and messages you can't miss (Dec 23, 2026, Brenden's request)
+Before this, a message or follow only changed a number in the top bar the next time you moved to another page, and
+friend requests and first messages from new people never reached a phone.
+- **In the app:** a banner slides in within about 20 seconds, on any signed-in page, for messages and every kind
+  of notification. Three or more at once become one ("5 new notifications"). Comments and story answers show who, not their words. Tap it to open. `/api/live` gives the two unread numbers and what's new in one request (components/live.ts).
+  In Reels on a phone, which has no top bar, the number sits on the Home tab.
+- **On phones with alerts on:** friend requests and the first message of a message request now buzz too, under the
+  "Messages and friend requests" switch. This replaces "message requests never buzz" in #25. Limits: at most 5 a day from people you don't
+  know yet, none from 11 p.m. to 8 a.m. The words of a message stay out of phone alerts; a request's words stay out of the banner too.
+- **Following a person is the friend request.** They see "Sam sent you a friend request" with a Follow back button on Notifications.
+  Creators and businesses still don't get one per follower.
+- **For the sender:** "Friend request sent to Sam" (only when it really was), and "Sent" under your latest message until it's seen.
+
+## 53. Inviting friends in one go (Dec 23, 2026, Brenden's request)
 
 - **One button, one sheet.** "Invite friends" sits under Save at the top of every place and idea. The sheet asks when (or decide later) and who, and never leaves the page. Tapping it again adds people to the same plan. Events, business pages, the night planner, watch parties and the plan page use the same list (`components/invite/WhoPicker.tsx`).
 - **A whole group chat counts as one pick.** Everyone who has joined it goes on the plan and the plan is posted in the chat (`lib/planInvites.ts`). They needn't all be your friends, because you already share a chat. People only asked to join aren't added.
@@ -572,7 +585,7 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 - **A home address still waits** for the host's yes when someone came in through a chat and isn't the host's friend.
 - **There's always a link.** "Text a link instead" works with no friends on Lively at all, and people answer with just a first name.
 
-## 53. Share inside Lively first (Dec 23, 2026, Brenden's request)
+## 54. Share inside Lively first (Dec 23, 2026, Brenden's request)
 
 - **Share opens "Send to"**: friends and group chats, and it arrives as a message with a card. "Copy link" and "Text or other apps" are underneath. Events, places, reels, profiles, creators' guides and your Life Board all work this way. Visitors who aren't signed in still get the phone's own share sheet.
 - **A card never opens more than its page does.** Your Life Board goes by its public link, so turning the link off closes the card too. An event photo that needs a credit stays on the event's page.
@@ -580,7 +593,7 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 - **Events have two ways to go,** on your own or with friends or a group. The link for clubs and teams is now "Text a link instead" in the same list.
 - **Price says Free** when our own written description says so (`saysFree`). Imported events only say it when the source gives a price.
 
-## 54. Chats can carry what Instagram's can, and plan (Dec 23, 2026, Brenden's request)
+## 55. Chats can carry what Instagram's can, and plan (Dec 23, 2026, Brenden's request)
 
 - **Same in groups and one-to-one:** photos, videos, voice messages, polls, stickers, reactions, replies, pins (3) and edits (15 minutes), next to the shared cards from before. `lib/chatExtras.ts` holds the rules, `lib/chatFiles.ts` the files, `components/messages/{Composer,MessageBody,ChatKit,sheets,Voice}.tsx` the screens. Needs `supabase/044`; until then chats keep working with text and cards.
 - **Files are private.** A separate storage bucket with no public addresses. The app checks you can see the message each time, then hands out a link that lasts an hour. Photos are redrawn on the phone first, which removes where they were taken.

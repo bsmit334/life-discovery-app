@@ -6,7 +6,7 @@ import type { ReminderSettings } from "@/lib/notifications";
 const ROWS: { key: keyof ReminderSettings; title: string; text: string }[] = [
   { key: "planReminders", title: "Reminders for my plans", text: "One reminder the day before something you've planned." },
   { key: "weeklyPicks", title: "Weekend picks", text: "Three ideas and what's on in London, once a week on Friday." },
-  { key: "friendActivity", title: "Friends", text: "When a friend is going out, invites you to a plan or a shared board, or says they're in." },
+  { key: "friendActivity", title: "Friends", text: "Friend requests, and when a friend is going out, invites you to a plan or a shared board, or says they're in." },
   { key: "email", title: "Also send these by email", text: "Off unless you turn it on. Every email has a link to switch it off." },
 ];
 
