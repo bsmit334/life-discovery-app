@@ -3408,7 +3408,7 @@ img[data-wait] { background-color: var(--soft); object-position: 0 -99999px; }
 .cx-files > span { position: relative; width: 72px; height: 72px; border-radius: 12px; overflow: hidden; background: var(--soft); flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
 .cx-files img { width: 100%; height: 100%; object-fit: cover; }
 .cx-files > span > button { position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; border-radius: 50%; border: 0; background: rgba(0,0,0,.65); color: #fff; display: flex; align-items: center; justify-content: center; padding: 0; cursor: pointer; }
-.cx-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 6px; }
+.cx-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 6px; margin-bottom: 14px; }
 .cx-grid button { border: 0; background: none; color: var(--ink); font: inherit; font-size: 12px; font-weight: 600; line-height: 1.25; display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer; padding: 0; }
 .cx-grid button > span { width: 56px; height: 56px; border-radius: 50%; background: var(--soft); display: flex; align-items: center; justify-content: center; }
 .cx-grid button:hover > span { background: var(--soft-2); }
@@ -3504,7 +3504,7 @@ img[data-wait] { background-color: var(--soft); object-position: 0 -99999px; }
 .stk-serif { font-family: Georgia, serif; font-weight: 400; font-style: italic; color: #8a1c4a; background: #ffe1ea; border-radius: 6px; font-size: 28px; }
 .stk-night { background: radial-gradient(circle at 78% 24%, #ffe9a8 0 9px, transparent 10px), #1c2350; color: #fff; border-radius: 22px; font-size: 23px; }
 .stk-script { font-family: "Snell Roundhand", "Segoe Script", "Brush Script MT", cursive; font-weight: 600; background: #dff0ff; color: #12406b; border-radius: 40px; font-size: 27px; letter-spacing: 0; }
-.stk-party { background: repeating-linear-gradient(45deg, #ff8fb1 0 10px, #ff9fbd 10px 20px); color: #fff; border-radius: 18px; text-shadow: 0 2px 0 #c43e6b; }
+.stk-party { background: repeating-linear-gradient(45deg, #ff8fb1 0 10px, #ff9fbd 10px 20px); color: #6d1233; border-radius: 18px; text-shadow: 0 2px 0 #ffd3e0; }
 .stk-outline { background: #fff; color: #164a3a; border: 4px solid #164a3a; border-radius: 16px; text-transform: uppercase; font-size: 22px; box-shadow: 5px 5px 0 #d7f26b; margin: 0 6px 6px 0; }
 .stk-cup { background: #6b4226; color: #fff4e3; border-radius: 10px 10px 34px 34px; min-height: 96px; font-size: 22px; }
 .stk-ticket { background: #f3e3c3; color: #6b2d12; font-family: Georgia, serif; -webkit-mask: radial-gradient(circle at 0 50%, transparent 11px, #000 12px) left/51% 100% no-repeat, radial-gradient(circle at 100% 50%, transparent 11px, #000 12px) right/51% 100% no-repeat; mask: radial-gradient(circle at 0 50%, transparent 11px, #000 12px) left/51% 100% no-repeat, radial-gradient(circle at 100% 50%, transparent 11px, #000 12px) right/51% 100% no-repeat; }
