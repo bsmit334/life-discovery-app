@@ -46,6 +46,8 @@ export const BLANK_NUTRITION: Nutrition = { kcal: null, protein: null, carbs: nu
 const obj = (v: unknown) => (v && typeof v === "object" && !Array.isArray(v) ? v : {}) as Record<string, unknown>;
 const list = (v: unknown) => (Array.isArray(v) ? v : []);
 export const line = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
+/** A pasted list, one thing per line. Bullets are dropped, and "1." on steps. */
+export const listRows = (s: string, steps = false) => s.split("\n").map((x) => x.replace(/^\s*[-•*–]\s+/, "").replace(steps ? /^\s*(?:step\s*)?\d{1,2}[.):]\s*/i : /^$/, "").trim()).filter(Boolean);
 const text = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\r/g, "").replace(/\n{3,}/g, "\n\n").trim().slice(0, max) : "");
 /** A number from 0 to max, or null when it's blank or makes no sense. */
 export function amount(v: unknown, max: number, places = 1): number | null {

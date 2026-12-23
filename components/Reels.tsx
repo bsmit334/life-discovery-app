@@ -21,6 +21,8 @@ import PullRefresh from "./PullRefresh";
 import ReelFilterSheet from "./ReelFilterSheet";
 import { sendEvent } from "./track";
 import { slidesOf } from "@/lib/postMedia";
+import MoreSheet from "./more/MoreSheet";
+import EditMore from "./more/EditMore";
 import SendTo from "./messages/SendTo";
 
 type FriendItem = Extract<ReelItem, { kind: "going" | "board" }>;
@@ -44,6 +46,8 @@ export default function Reels({ items: first, tab, filters, city, friends, board
   const [toast, setToast] = useState("");
   const [sending, setSending] = useState<PostView | null>(null);
   const [menu, setMenu] = useState<PostView | null>(null);
+  const [opened, setOpened] = useState<PostView | null>(null); // "See more"
+  const [editing, setEditing] = useState<PostView | null>(null);
   const [talk, setTalk] = useState<PostView | null>(null);
   const [planning, setPlanning] = useState<ReelItem | null>(null);
   const [choosing, setChoosing] = useState(false);
@@ -136,6 +140,7 @@ export default function Reels({ items: first, tab, filters, city, friends, board
     setToast(m);
     setTimeout(() => setToast(""), m.startsWith("Copy this link") ? 8000 : 1800);
   };
+  const openMore = (p: PostView) => { featuredClick(p); setOpened(p); };
   const patchPost = (id: string, p: Partial<PostView>) => setItems((xs) => xs.map((x) => (x.kind === "post" && x.key === id ? { ...x, post: { ...x.post, ...p } } : x)));
   /** Every post by the same person changes together. */
   const setFollowing = (authorId: string, following: boolean) => setItems((xs) => xs.map((x) => (x.kind === "post" && x.post.author.id === authorId ? { ...x, following } : x)));
@@ -237,6 +242,9 @@ export default function Reels({ items: first, tab, filters, city, friends, board
                 <button className="reel-mute" onClick={() => setMuted((m) => !m)} aria-label={muted ? "Unmute" : "Mute"}><Icon name={muted ? "muted" : "sound"} size={18} /></button>
               )}
               <div className="reel-rail">
+                {it.kind === "post" && it.post.more && (
+                  <button className="rail-more" onClick={() => openMore(it.post)} aria-label={`See more: ${it.post.more}`}><span className="more-dot"><Icon name="note" size={22} /></span><span>See more</span></button>
+                )}
                 {it.kind === "post" ? (
                   <>
                     <button onClick={() => like(it.post)} aria-label={it.post.liked ? "Unlike" : "Like"} className={it.post.liked ? "liked" : ""}>
@@ -271,6 +279,7 @@ export default function Reels({ items: first, tab, filters, city, friends, board
                     </div>
                     {it.post.featured ? <span className="paid-tag">{it.post.featured.label}</span> : it.post.sponsored && <span className="paid-tag">Paid partnership</span>}
                     <Caption text={it.post.caption} />
+                    {it.post.more && <button className="reel-more" onClick={() => openMore(it.post)}><Icon name="note" size={15} /><span className="ellipsis">{it.post.more}</span></button>}
                     {it.skills.length > 0 && <div className="reel-skills">{it.skills.map((s) => <Link key={s.id} prefetch={false} href={`/skills/${s.id}`}>{s.name}</Link>)}</div>}
                   </>
                 ) : isFriend(it) && (
@@ -331,8 +340,11 @@ export default function Reels({ items: first, tab, filters, city, friends, board
         </div>
       )}
       {sending && <SendTo share={{ kind: "post", id: sending.id }} link={`/p/${sending.id}`} text={`@${sending.author.username} on Lively`} onClose={() => setSending(null)} onDone={flash} />}
+      {opened && <MoreSheet post={opened} mine={opened.author.id === meId} onClose={() => setOpened(null)} onEdit={() => { setEditing(opened); setOpened(null); }} />}
+      {editing && <EditMore postId={editing.id} onClose={() => setEditing(null)} onSaved={(m, teaser) => { patchPost(editing.id, { more: teaser }); setEditing(null); flash(m); }} />}
       {menu && (
         <PostMenu
+          onMore={() => { setEditing(menu); setMenu(null); }}
           post={menu}
           mine={menu.author.id === meId}
           onClose={() => setMenu(null)}

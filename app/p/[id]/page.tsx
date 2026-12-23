@@ -9,6 +9,7 @@ import { getPost, getProfile } from "@/lib/social";
 import { getEarningIds, hasPublicPage, recordPageVisit, recordPostView } from "@/lib/creators";
 import PostSocial from "@/components/PostSocial";
 import { skillsOfPosts } from "@/lib/skillVideos";
+import { teasersFor } from "@/lib/postMore";
 import { myReactions, postTags } from "@/lib/interact";
 import { listComments, type CommentList } from "@/lib/comments";
 
@@ -48,12 +49,13 @@ export default async function Page({ params }: Props) {
   const [tags, comments, reacted] = u
     ? await Promise.all([postTags(post.id, u.id), listComments(post.id, u.id), myReactions(u.id, "post", [post.id])])
     : [[], { available: false, comments: [], canComment: false, mine: false } as CommentList, {} as Record<string, string>];
-  const skills = (await skillsOfPosts([post.id]))[post.id] ?? [];
+  const [skillsBy, more] = await Promise.all([skillsOfPosts([post.id]), teasersFor([post.id])]);
+  const skills = skillsBy[post.id] ?? [];
   const ids = post.author.accountType === "creator" && post.activityId && post.activityTitle ? await getEarningIds(post.author.id) : {};
   return (
     <main className="page">
       <Nav admin={u?.role === "admin"} name={u?.name} guest={!u} />
-      <PostCard initial={post} meId={u?.id ?? GUEST_ID} isFollowing={!!author?.isFollowing} guest={!u}
+      <PostCard initial={{ ...post, more: more[post.id] }} meId={u?.id ?? GUEST_ID} isFollowing={!!author?.isFollowing} guest={!u}
         extra={<>
           {skills.length > 0 && <div className="skill-list">{skills.map((s) => <Link key={s.id} prefetch={false} className="chip" href={`/skills/${s.id}`}>{s.name} ›</Link>)}</div>}
           {post.activityId && post.activityTitle && <CreatorBookLinks username={post.author.username} postId={post.id} activityId={post.activityId} activityTitle={post.activityTitle} ids={ids} />}

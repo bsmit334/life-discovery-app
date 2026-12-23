@@ -2,14 +2,12 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { call } from "@/lib/client";
-import { ownHref, type OwnGuide, type Recipe } from "@/lib/ownKinds";
+import { listRows, ownHref, type OwnGuide, type Recipe } from "@/lib/ownKinds";
 import FoodPicker, { type Picked } from "../food/FoodPicker";
 import Icon from "../Icon";
 import PhotoField from "./PhotoField";
 import WhoSees from "./WhoSees";
 
-// People paste recipes in, so lists are plain boxes with one thing per line. Bullets and "1." are dropped.
-const rows = (s: string, steps = false) => s.split("\n").map((x) => x.replace(/^\s*[-•*–]\s+/, "").replace(steps ? /^\s*(?:step\s*)?\d{1,2}[.):]\s*/i : /^$/, "").trim()).filter(Boolean);
 const NUMS = [["kcal", "Calories"], ["protein", "Protein (g)"], ["carbs", "Carbs (g)"], ["fat", "Fat (g)"]] as const;
 
 export default function RecipeEditor({ id, start, uploads }: { id?: string; start?: { title: string; data: Recipe; shared?: boolean }; uploads: boolean }) {
@@ -37,7 +35,7 @@ export default function RecipeEditor({ id, start, uploads }: { id?: string; star
     e.preventDefault();
     setBusy(true); setErr("");
     try {
-      const body = { kind: "recipe", title: f.title, shared, data: { ...f, ingredients: rows(f.ingredients), method: rows(f.method, true), photo, nutrition: nut, basedOn: d?.basedOn ?? "" } };
+      const body = { kind: "recipe", title: f.title, shared, data: { ...f, ingredients: listRows(f.ingredients), method: listRows(f.method, true), photo, nutrition: nut, basedOn: d?.basedOn ?? "" } };
       const g = await call<OwnGuide>(id ? `/api/own-guides/${id}` : "/api/own-guides", body, id ? "PUT" : "POST");
       router.push(ownHref(g));
       router.refresh();

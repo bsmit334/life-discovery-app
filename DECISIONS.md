@@ -865,3 +865,13 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - **Opening hours for a holiday** come from a named source in `lib/data/holiday-hours.json`, matched by hand, and the page says to call.
 - **What you type about someone stays with you.** Tastes are in the page address, not saved, and never go into the plan: the birthday person can open the plan too.
 - **A plan is an ordinary plan** with stops and votes (`planOccasion` uses `createPlan` and `addNight`), so invites, reminders and texting a link all work.
+
+## 96. "See more" on reels and posts (Dec 23, 2026, Brenden's request)
+
+- **Notes, a recipe, and products or links, in a sheet you pull up** from the button on the side of a reel. It's also on the post's page and on Home. Everyone can add one, when posting or later; businesses can fill it from the products on their page.
+- **One table** (`post_more`, supabase/049) with the content as one piece. `lib/moreKinds.ts` has the rules, `lib/postMore.ts` saves and reads. Until the update runs, nothing about it shows.
+- **Links open exactly as pasted.** They don't go through `/go`, so Lively's referral IDs are never added to someone else's link. The site's address always shows beside it, and only https links are allowed.
+- **"I earn from these links" is shown to everyone.** It's separate from Paid partnership, because someone can earn from links without being paid for the post.
+- **Businesses see totals, never people:** how often it was opened and each link tapped, once per person a day.
+- **A recipe can be saved** to someone's own recipes, privately, with credit and a link back.
+- **Not here:** selling inside Lively, and checking other shops' prices or stock.

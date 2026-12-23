@@ -5,6 +5,8 @@ import { call, uploadFile } from "@/lib/client";
 import { canShrink, openVideo, prepareVideo, stillFile, stillFromFile, Stopped, within } from "@/lib/videoFile";
 import { MAX_LONG_SECONDS, MAX_PICK, MAX_UPLOAD } from "@/lib/videoPlan";
 import FriendPicker from "./FriendPicker";
+import MoreEditor, { useMoreOptions } from "./more/MoreEditor";
+import { BLANK_MORE, inputOf, isBlank, type MoreDraft } from "@/lib/moreKinds";
 import SkillPicker, { useSkills, type SkillPick } from "./skills/SkillPicker";
 import {
   ASPECT_LABEL, ASPECT_RATIO, FILTERS, MAX_SLIDES, POST_ASPECTS, REEL_ASPECT, filterCss, isHeic, takePhotos,
@@ -106,6 +108,10 @@ export default function NewPost({ ideas, username, name, enabled, skill }: { /**
   const [rights, setRights] = useState(false);
   const [sponsored, setSponsored] = useState(false);
   const [tags, setTags] = useState<string[]>([]);
+  const [more, setMore] = useState<MoreDraft>(BLANK_MORE);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [morePhoto, setMorePhoto] = useState(false); // a product photo is still uploading
+  const moreOptions = useMoreOptions();
   const [tagOpen, setTagOpen] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
   const [err, setErr] = useState("");
@@ -140,7 +146,7 @@ export default function NewPost({ ideas, username, name, enabled, skill }: { /**
   const skillsOn = !!skillData?.on && items[0]?.kind === "video";
   const tagged = skillsOn && pick.skills.length > 0;
   // It has to be about something: a place, a topic or a skill.
-  const ready = rights && !!(idea || topic || tagged) && (!tagged || !!pick.kind);
+  const ready = rights && !morePhoto && !!(idea || topic || tagged) && (!tagged || !!pick.kind);
   const box = format === "reel" ? REEL_ASPECT : aspect;
   const patch = useCallback((p: Partial<Item>, i = cur) => setItems((xs) => xs.map((x, n) => (n === i ? { ...x, ...p } : x))), [cur]);
 
@@ -217,6 +223,8 @@ export default function NewPost({ ideas, username, name, enabled, skill }: { /**
     setPick({ skills: [], kind: "" });
     setRights(false);
     setSponsored(false);
+    setMore(BLANK_MORE);
+    setMoreOpen(false);
     setDiscard(false);
     setErr("");
   }
@@ -246,7 +254,7 @@ export default function NewPost({ ideas, username, name, enabled, skill }: { /**
       if (stop.signal.aborted) throw new Stopped();
       setProgress(100);
       const post = await call<{ id: string }>("/api/posts", {
-        path: slides[0].path, slides, format, aspect: box, caption, activityId: idea || undefined, topic: topic || undefined, rightsConfirmed: rights, sponsored,
+        path: slides[0].path, slides, format, aspect: box, caption, activityId: idea || undefined, topic: topic || undefined, rightsConfirmed: rights, sponsored, more: isBlank(more) ? undefined : inputOf(more),
       });
       if (tagged) await call(`/api/posts/${post.id}/skills`, pick).catch(() => {});
       // Tag friends after the post exists (a failed tag never loses the post).
@@ -460,6 +468,16 @@ export default function NewPost({ ideas, username, name, enabled, skill }: { /**
                 <button className="btn sm" onClick={() => setTagOpen(!tagOpen)}>{tagOpen ? "Done" : tags.length ? "Edit" : "Add"}</button>
               </div>
               {tagOpen && <FriendPicker value={tags} onChange={setTags} />}
+              {moreOptions?.on && (
+                <>
+                  <div className="ce-row">
+                    <span className="ce-row-label"><Icon name="note" size={20} /> <span>See more{isBlank(more) ? "" : " added"}<span className="muted small" style={{ display: "block" }}>A recipe, notes, or where to buy things. People open it from your {format === "reel" ? "reel" : "post"}.</span></span></span>
+                    <button className="btn sm" aria-expanded={moreOpen} onClick={() => setMoreOpen(!moreOpen)}>{moreOpen ? "Done" : isBlank(more) ? "Add" : "Edit"}</button>
+                  </div>
+                  {/* Kept in the page while closed, so a photo that's still uploading isn't lost. */}
+                  <div hidden={!moreOpen}><MoreEditor value={more} onChange={setMore} options={moreOptions} onBusy={setMorePhoto} /></div>
+                </>
+              )}
               <label className="ce-row ce-switch">
                 <span><b className="small">Paid partnership</b><span className="muted small" style={{ display: "block" }}>You were paid, gifted something or got a discount for this. We&apos;ll label it, as Canadian advertising rules require.</span></span>
                 <input type="checkbox" role="switch" checked={sponsored} onChange={(e) => setSponsored(e.target.checked)} />
