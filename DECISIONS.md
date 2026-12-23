@@ -503,7 +503,7 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 - **The quick way stays the default.** "Choose the stops myself" opens the list; until then it's still a night, a mood and who's coming.
 - **Names and notes can change after the night is locked in** ("booked for 8 under Sam"). Times and order can't until it's opened up again.
 
-## 46. One search for the whole app (Dec 22, 2026, Brenden's request)
+## 47. One search for the whole app (Dec 22, 2026, Brenden's request)
 
 - Every main search box (top bar, Explore, and the menu under the Lively name on phones) searches everything: Lively's own pages and settings, people, places and ideas, events, skills, careers, side hustles and programs, posts, boards, guides and recipes, plus your own saves, boards, plans and chats. Matches show while you type.
 - `lib/searchAll.ts` does the searching, `lib/appPages.ts` lists the app's own pages with the words people use for them. **A new page or setting belongs in that list**; a test checks that every link opens.
