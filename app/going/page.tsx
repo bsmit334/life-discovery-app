@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Nav from "@/components/Nav";
+import DayPills from "@/components/DayPills";
 import StoryRow from "@/components/StoryRow";
 import Img from "@/components/Img";
 import Avatar from "@/components/Avatar";
@@ -88,18 +89,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ w
           <h1>Going out</h1>
           <p className="muted" style={{ margin: 0 }}>See where people in {city.name} are heading {when}. Say you're going and your friends can join you.</p>
         </div>
-        <nav className="pills day-pills" aria-label="Which day">
-          {choices.map((n, i) => (
-            <span key={n.date} style={{ display: "contents" }}>
-              <Link href={i ? `/going?day=${n.date}` : "/going"} className={`pill ${!weekend && n.date === day.date ? "on" : ""}`} aria-current={!weekend && n.date === day.date ? "date" : undefined} replace scroll={false}>{n.big ? `${n.big} · ${n.label}` : n.label}</Link>
-              {i === 0 && <Link href="/going?when=weekend" className={`pill ${weekend ? "on" : ""}`} aria-current={weekend ? "date" : undefined} replace scroll={false}>This weekend</Link>}
-            </span>
-          ))}
-        </nav>
+        <DayPills days={choices.flatMap((n, i) => [
+          { href: i ? `/going?day=${n.date}` : "/going", label: n.big ? `${n.big} · ${n.label}` : n.label, on: !weekend && n.date === day.date },
+          ...(i === 0 ? [{ href: "/going?when=weekend", label: "This weekend", on: weekend }] : []),
+        ])} />
         {big && (
           <div className="panel stack" style={{ gap: 6 }}>
             <b>{big.name}</b>
-            <span className="muted small">{day.label}{big.game ? ` · ${big.game}` : ""}. Say where you&apos;ll be and see where everyone else is going.</span>
+            <p className="muted small" style={{ margin: 0 }}>{day.label}{big.game ? ` · ${big.game}` : ""}. Say where you&apos;ll be and see where other people are going.</p>
             {big.game && <div className="row"><Link href="/watch" className="btn sm">Host a watch party</Link></div>}
           </div>
         )}

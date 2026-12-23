@@ -37,7 +37,7 @@ export default async function Page() {
   const popular = out.spots.filter((s) => s.count >= MIN_HIDDEN).sort((x, y) => y.count - x.count || x.title.localeCompare(y.title)).slice(0, 8);
   // Ratings come back as stored: these are the same listings with their real photos.
   const ratedAs = await activitiesByIds(rated.map((r) => r.activity.id));
-  const strip = posts.slice(0, 12);
+  const strip = posts.filter((p) => !p.isDemo && !p.author.isDemo).slice(0, 12); // our own sample posts aren't what people are doing
   const used = new Set([...popular.map((p) => p.id), ...rated.map((r) => r.activity.id)]);
   // Real places with a photo of the place itself come first, then our own quality score.
   const best = (test: (a: Activity) => boolean) =>
@@ -59,7 +59,7 @@ export default async function Page() {
           <h1>New to {city.name}?</h1>
           <p className="muted" style={{ margin: 0 }}>Where people go, what they rate highest, and good places to start.</p>
         </div>
-        <div style={{ alignSelf: "center" }}><CitySwitcher /></div>
+        <div className="row" style={{ justifyContent: "center" }}><CitySwitcher /></div>
 
         {popular.length > 0 && (
           <section className="stack" style={{ gap: 10 }}>
@@ -104,8 +104,8 @@ export default async function Page() {
         )}
 
         {quiet && <p className="muted" style={{ margin: 0 }}>Not many members have shared what they do in {city.name} yet, so here&apos;s where we&apos;d start.</p>}
-        <h2 className="section-title" style={h2}>Good places to start</h2>
-        <p className="muted small" style={{ margin: "-6px 0 0" }}>Picked by Lively, not ranked by how many people go.</p>
+        <h2 className="section-title" style={{ ...h2, marginTop: 14 }}>Good places to start</h2>
+        <p className="muted small" style={{ margin: 0 }}>Picked by Lively, not ranked by how many people go.</p>
         {groups.filter((g) => g.rows.length).map((g) => (
           <section key={g.title} className="stack" style={{ gap: 10 }}>
             <div className="usual-head"><b>{g.title}</b><Link href={g.href} className="linkish small">More on the map</Link></div>

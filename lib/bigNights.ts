@@ -19,7 +19,7 @@ export function bigNights(today: string): BigNight[] {
   for (const g of FINALS) {
     const had = byDate.get(g.date);
     const game = [g.time && clock(g.time), g.on && `on ${g.on}`].filter(Boolean).join(" ");
-    byDate.set(g.date, had ? { date: g.date, name: `${had.name} and ${g.title}`, game: "See Watch for times and channels" } : { date: g.date, name: g.title, game });
+    byDate.set(g.date, had ? { date: g.date, name: /AFC|NFC/.test(g.title) ? "NFL championship games" : `${had.name} and ${g.title}`, game: "See Watch for times and channels" } : { date: g.date, name: g.title, game });
   }
   for (const y of [year, year + 1]) for (const [day, name] of HOLIDAYS) if (!byDate.has(`${y}-${day}`)) byDate.set(`${y}-${day}`, { date: `${y}-${day}`, name });
   return [...byDate.values()].filter((n) => n.date >= today && n.date <= last).sort((a, b) => a.date.localeCompare(b.date));
