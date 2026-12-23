@@ -822,3 +822,9 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - **Nothing is deleted.** `lib/demo.ts` holds the rule. Set `SHOW_DEMO_ACCOUNTS` to `1` in Vercel and redeploy to bring them back.
 - **Hidden works like a block** (`lib/nameRules.ts`), so new features that respect blocks leave them out too.
 - **Reels is short for now,** so while it has fewer than eight cards it ends by inviting people to post first or swipe through ideas.
+
+## 91. Pins, chains and things that aren't things to do (Dec 23, 2026)
+
+- **Pins match addresses.** Every pin was compared with other listings on the same street. 16 of about 10,000 were kilometres off: 13 moved to their address (`PLACE_FIXES`), 3 lost their pin because the address isn't on the map (`NO_PIN`, both in `lib/placeInfo.ts`).
+- **A repeated name is usually a chain.** 16 brands were described as "independent" and are now in `lib/chains.ts`.
+- **15 more businesses are hidden** (`lib/notListed.ts`). Do the pin, chain and name checks before adding a city: the scripts are in project files, overnight-checks.
