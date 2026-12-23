@@ -1,5 +1,6 @@
 import { TWINS } from "@/lib/samePlace";
 import { beforeAll, describe, expect, it } from "vitest";
+import { NOT_LISTED } from "@/lib/notListed";
 import { freshDB } from "./helpers";
 import { allPublished } from "@/lib/services";
 import { mapPlaces } from "@/lib/services";
@@ -78,6 +79,7 @@ describe("places for an idea, on our own map", () => {
       const city = cityOfId(s.id) as CityId;
       // One that another source also listed shows under that one instead (lib/samePlace.ts).
       if (TWINS[s.id]) continue; // shown once, under its other listing
+      if (NOT_LISTED.has(s.id)) { expect(all[city].some((a) => a.id === s.id), s.id).toBe(false); continue; } // closed or doesn't belong here
       const same = all[city].filter((a) => a.id === s.id || (a.title.toLowerCase().replace(/[^a-z0-9]/g, "") === s.name.toLowerCase().replace(/[^a-z0-9]/g, "")));
       expect(all[city].filter((a) => a.id === s.id).length, s.id).toBeLessThanOrEqual(1);
       expect(same.length, `${s.id} ${s.name}`).toBeGreaterThan(0);
