@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { call } from "@/lib/client";
 import { inviteTo } from "@/lib/inviteTo";
-import type { Who } from "@/lib/planInvites";
+import type { Invitees } from "@/lib/textInvite";
 import { clock } from "@/lib/nightKinds";
 import { minutes, movieTitle, partyTitle, startLine, trailerUrl, type Game, type Movie, type WatchPlace } from "@/lib/watchKinds";
 import { addDays } from "../events/format";
@@ -41,7 +41,7 @@ export default function WatchPlanner({ game, movie, today, cityName, homes, invi
   const [unit, setUnit] = useState("");
   const [address, setAddress] = useState("");
   const [detail, setDetail] = useState("");
-  const [who, setWho] = useState<Who>({ people: invited, groups: [] });
+  const [who, setWho] = useState<Invitees>({ people: invited, groups: [] });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
 
