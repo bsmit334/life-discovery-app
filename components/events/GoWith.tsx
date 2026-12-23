@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { call } from "@/lib/client";
+import type { GroupPlan } from "@/lib/friends";
 import type { CityEventView } from "@/lib/cityEvents";
 import InviteSheet from "../invite/InviteSheet";
 import { dateLabel } from "./format";
@@ -18,7 +19,7 @@ export default function GoWith({ e, guest }: { e: CityEventView; guest?: boolean
   const here = `/events/${e.id}`;
 
   const [inviting, setInviting] = useState(false);
-  const [made, setMade] = useState<{ id: string; people: string[] } | null>(null);
+  const [made, setMade] = useState<GroupPlan | null>(null);
   const source = () => ({
     activityId: e.activityId, title: e.title, planDate: e.startsOn, timeText: e.timeText,
     note: `${[e.venue, dateLabel(e.startsOn, e.endsOn)].filter(Boolean).join(", ")}. Details: ${window.location.origin}${here}`,
@@ -57,7 +58,7 @@ export default function GoWith({ e, guest }: { e: CityEventView; guest?: boolean
           Want company? Add a <b>Go together</b> note below with when and where to meet.
         </p>
       )}
-      {inviting && <InviteSheet title={e.title} source={source()} plan={made ?? undefined} exclude={made?.people} onPlan={(p) => setMade({ id: p.id, people: p.members.map((m) => m.username) })} askWhen={false} onClose={() => { setInviting(false); setMode(null); }} />}
+      {inviting && <InviteSheet title={e.title} source={source()} plan={made ?? undefined} exclude={made?.members.map((m) => m.username)} onPlan={setMade} askWhen={false} onClose={() => { setInviting(false); setMode(null); }} />}
       {err && <p className="error" style={{ margin: 0 }}>{err}</p>}
     </div>
   );
