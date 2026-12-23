@@ -3,6 +3,7 @@ import { useState } from "react";
 import { call } from "@/lib/client";
 import { shareLink } from "@/lib/share";
 import type { CityEventView } from "@/lib/cityEvents";
+import InviteSheet from "../invite/InviteSheet";
 import { dateLabel } from "./format";
 
 type Mode = "solo" | "friends" | "group";
@@ -20,25 +21,23 @@ export default function GoWith({ e, guest }: { e: CityEventView; guest?: boolean
   const [copied, setCopied] = useState(false);
   const here = `/events/${e.id}`;
 
-  async function plan() {
-    return call<{ id: string }>("/api/plans", {
-      activityId: e.activityId, title: e.title, planDate: e.startsOn, timeText: e.timeText,
-      note: `${[e.venue, dateLabel(e.startsOn, e.endsOn)].filter(Boolean).join(", ")}. Details: ${window.location.origin}${here}`,
-    });
-  }
+  const [inviting, setInviting] = useState(false);
+  const [made, setMade] = useState<{ id: string; people: string[] } | null>(null);
+  const source = () => ({
+    activityId: e.activityId, title: e.title, planDate: e.startsOn, timeText: e.timeText,
+    note: `${[e.venue, dateLabel(e.startsOn, e.endsOn)].filter(Boolean).join(", ")}. Details: ${window.location.origin}${here}`,
+  });
+  const plan = () => call<{ id: string }>("/api/plans", source());
 
   async function choose(m: Mode) {
     if (guest) return void (window.location.href = `/signup?next=${encodeURIComponent(here)}`);
     setErr("");
     setMode(m);
+    if (m === "friends") return setInviting(true);
     setBusy(true);
     try {
       if (m === "solo") {
         if (e.myRsvp !== "going") await call(`/api/city-events/${e.id}/rsvp`, { state: "going" });
-      } else if (m === "friends") {
-        const p = await plan();
-        window.location.href = `/plan/${p.id}`;
-        return;
       } else {
         const p = await plan();
         const link = await call<{ url: string }>("/api/share", { kind: "plan", id: p.id });
@@ -64,10 +63,10 @@ export default function GoWith({ e, guest }: { e: CityEventView; guest?: boolean
           <span>On my own</span><small>Say you're going and meet people there</small>
         </button>
         <button type="button" className={`go-opt ${mode === "friends" ? "on" : ""}`} onClick={() => choose("friends")} disabled={busy}>
-          <span>With friends</span><small>Make a plan and invite them</small>
+          <span>With friends</span><small>Pick friends or a whole group chat</small>
         </button>
         <button type="button" className={`go-opt ${mode === "group" ? "on" : ""}`} onClick={() => choose("group")} disabled={busy}>
-          <span>With a group</span><small>A link for your group chat, club or team</small>
+          <span>With a club or team</span><small>A link anyone can answer</small>
         </button>
       </div>
       <a className="linkish small" href={`/plan/new?event=${encodeURIComponent(e.id)}`}>Make a night of it: add food and drinks close by</a>
@@ -83,6 +82,7 @@ export default function GoWith({ e, guest }: { e: CityEventView; guest?: boolean
           <p className="muted small" style={{ margin: 0 }}>Anyone with this link can see the plan and say they're in. You can turn the link off from the plan page.</p>
         </div>
       )}
+      {inviting && <InviteSheet title={e.title} source={source()} plan={made ?? undefined} exclude={made?.people} onPlan={(p) => setMade({ id: p.id, people: p.members.map((m) => m.username) })} askWhen={false} onClose={() => { setInviting(false); setMode(null); }} />}
       {busy && mode !== "solo" && <p className="muted small" style={{ margin: 0 }}>Making your plan…</p>}
       {err && <p className="error" style={{ margin: 0 }}>{err}</p>}
     </div>

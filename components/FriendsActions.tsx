@@ -2,7 +2,9 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { call } from "@/lib/client";
+import { inviteTo } from "@/lib/inviteTo";
 import FriendPicker from "./FriendPicker";
+import WhoPicker, { NOBODY } from "./invite/WhoPicker";
 
 function Sheet({ title, children, onClose }: { title: string; children: React.ReactNode; onClose: () => void }) {
   return (
@@ -20,7 +22,7 @@ export function NewPlan() {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [f, setF] = useState({ title: "", planDate: "", timeText: "", note: "" });
-  const [invite, setInvite] = useState<string[]>([]);
+  const [invite, setInvite] = useState(NOBODY);
   const [err, setErr] = useState("");
   return (
     <>
@@ -32,13 +34,13 @@ export function NewPlan() {
             <div style={{ flex: 1 }}><label htmlFor="nd">Day (optional)</label><input id="nd" type="date" value={f.planDate} onChange={(e) => setF({ ...f, planDate: e.target.value })} /></div>
             <div style={{ flex: 1 }}><label htmlFor="ntm">Time (optional)</label><input id="ntm" value={f.timeText} onChange={(e) => setF({ ...f, timeText: e.target.value })} /></div>
           </div>
-          <div><label>Invite friends</label><FriendPicker value={invite} onChange={setInvite} /></div>
+          <div><label>Invite friends</label><WhoPicker value={invite} onChange={setInvite} /></div>
           {err && <p className="error">{err}</p>}
           <div className="row">
             <button className="btn primary" disabled={!f.title.trim()} onClick={async () => {
               try {
-                const p = await call<{ id: string }>("/api/plans", { ...f, invite });
-                router.push(`/plan/${p.id}`);
+                const p = await call<{ id: string }>("/api/plans", f);
+                router.push(await inviteTo(p.id, invite));
               } catch (e) {
                 setErr((e as Error).message);
               }
