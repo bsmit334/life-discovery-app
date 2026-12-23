@@ -418,7 +418,7 @@ export interface NewPostInput {
   format?: string;
   aspect?: string;
   /** Every slide in order (the first must be `path`). Older clients send only `path`. */
-  slides?: { path: string; filter?: string; x?: number; y?: number; start?: number; end?: number }[];
+  slides?: { path: string; filter?: string; x?: number; y?: number; start?: number; end?: number; /** A video's still, uploaded beside it. */ poster?: string }[];
 }
 
 const MAX_POSTS_A_DAY = 10; // real people don't post more; clip farms do
@@ -453,7 +453,10 @@ export async function createPost(userId: string, input: NewPostInput): Promise<P
     if (!ownsPath(userId, p)) throw new AppError(400, "Upload a photo or video first.");
     if (slides.some((x) => x.path === p)) continue;
     const kind = kindOfPath(p);
-    slides.push({ kind, url: publicUrl(p), path: p, ...cleanFraming(r as Record<string, unknown>, kind) });
+    const still = kind === "video" ? String(r.poster || "") : "";
+    // A still that didn't make it never costs someone their post.
+    const poster = still && ownsPath(userId, still) && kindOfPath(still) === "image" && (await objectExists(still)) ? { poster: publicUrl(still), posterPath: still } : {};
+    slides.push({ kind, url: publicUrl(p), path: p, ...cleanFraming(r as Record<string, unknown>, kind), ...poster });
   }
   if (slides.length > 1 && slides.some((x) => x.kind === "video")) throw new AppError(400, "Share one video on its own, or up to 10 photos together.");
   if (format === "reel" && slides[0].kind !== "video") throw new AppError(400, "Reels are videos. To share photos, choose Post.");
@@ -517,7 +520,7 @@ export async function deletePost(userId: string, postId: string) {
   const [row] = await d.query("select * from posts where id = $1", [postId]);
   if (!row || (row.user_id !== userId && !(await isAdmin(d, userId)))) throw new AppError(404, "Post not found.");
   await d.query("delete from posts where id = $1", [postId]);
-  const paths = new Set<string>([row.storage_path, ...(Array.isArray(row.slides) ? row.slides.map((x: Slide) => x.path) : [])].filter(Boolean));
+  const paths = new Set<string>([row.storage_path, ...(Array.isArray(row.slides) ? row.slides.flatMap((x: Slide) => [x.path, x.posterPath]) : [])].filter(Boolean));
   for (const p of paths) await removeObject(p);
 }
 
