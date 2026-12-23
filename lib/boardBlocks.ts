@@ -86,7 +86,8 @@ export async function addPiece(userId: string, input: Record<string, unknown>): 
     );
     return toPiece(row, userId);
   } catch (e) {
-    if (missingTable(e)) throw notSwitchedOn();
+    // A newer kind of piece also waits for its database update.
+    if (missingTable(e) || (e as { code?: string }).code === "23514") throw notSwitchedOn();
     throw e;
   }
 }

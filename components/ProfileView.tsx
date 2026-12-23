@@ -8,6 +8,7 @@ import type { PostView, Profile, ProfileLink } from "@/lib/types";
 import Avatar from "./Avatar";
 import CreatorGuideCards, { type GuideCard } from "./CreatorGuideCards";
 import ArrangeGrid from "./ArrangeGrid";
+import { PostThumb } from "./PostThumb";
 import Highlights from "./Highlights";
 import StoryViewer, { firstUnseen } from "./stories/StoryViewer";
 import type { StoryRing } from "@/lib/stories";
@@ -16,7 +17,6 @@ import type { Highlight } from "@/lib/highlights";
 import type { PageItem, PageSection } from "@/lib/pageKinds";
 import SectionView, { AddSection, NextUp } from "./PageSections";
 import Icon from "./Icon";
-import { filterCss, objectPosition, slidesOf } from "@/lib/postMedia";
 import type { SharedTile } from "@/lib/sharing";
 import type { SharedBoard } from "@/lib/boards";
 import SharedBoardView from "./board/SharedBoardView";
@@ -28,8 +28,8 @@ const STATE = { curious: "Curious", want_to_try: "Want to try", planning: "Plann
 type Stats = { posts: number; followers: number; following: number };
 
 /** Instagram-style profile: header with counts, bio and buttons, then a 3-column grid. */
-export default function ProfileView({ profile, stats, isMe, isFollowing, posts, tab, board = null, boardVisibility, otherBoards = [], openBoard, plans = [], blockedByMe = false, links = [], disclosure = [], guest, officialFor = [], highlights = [], uploads = false, admin = false, sections = [], openSection, nextUp, storyRing = null, guides = [] }: {
-  profile: Profile; stats: Stats; isMe: boolean; isFollowing: boolean; posts: PostView[]; tab: Tab;
+export default function ProfileView({ profile, stats, isMe, isFollowing, followsMe = false, posts, tab, board = null, boardVisibility, otherBoards = [], openBoard, plans = [], blockedByMe = false, links = [], disclosure = [], guest, officialFor = [], highlights = [], uploads = false, admin = false, sections = [], openSection, nextUp, storyRing = null, guides = [] }: {
+  profile: Profile; stats: Stats; isMe: boolean; isFollowing: boolean; /** They follow you: following back makes you friends. */ followsMe?: boolean; posts: PostView[]; tab: Tab;
   board?: SharedTile[] | null; boardVisibility?: "private" | "friends" | "public"; otherBoards?: SharedBoard[]; openBoard?: string; plans?: { title: string; href: string; when: string }[]; blockedByMe?: boolean;
   /** Link in bio (creator and business pages). */ links?: ProfileLink[]; disclosure?: string[];
   /** Locations this is the verified account for. */ officialFor?: { id: string; title: string }[];
@@ -197,6 +197,7 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, posts, 
             <Link href="/settings#profile" className="btn sm">Edit profile</Link>
             <button className="btn sm" onClick={share}>Share profile</button>
             <Link href="/board" className="btn sm">Life Board</Link>
+            <Link href="/people" className="btn sm find-btn" aria-label="Find friends" title="Find friends"><Icon name="adduser" size={18} /></Link>
           </>
         ) : (
           guest ? (
@@ -208,7 +209,7 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, posts, 
             <button className="btn sm" onClick={toggleBlock}>Unblock</button>
           ) : (
             <>
-              <button className={`btn sm ${following ? "" : "primary"}`} onClick={toggleFollow}>{following ? "Following" : "Follow"}</button>
+              <button className={`btn sm ${following ? "" : "primary"}`} onClick={toggleFollow}>{following ? (followsMe ? "Friends" : "Following") : followsMe ? "Follow back" : "Follow"}</button>
               <Link href={`/messages/${profile.username}`} className="btn sm">Message</Link>
               <button className="btn sm" onClick={share}>Share profile</button>
             </>
@@ -352,15 +353,6 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, posts, 
       {toast && <div className="toast" role="status">{toast}</div>}
     </div>
   );
-}
-
-/** A post's first photo or video, sized for the grid. */
-export function PostThumb({ p }: { p: PostView }) {
-  const s = slidesOf(p)[0];
-  const look = { filter: filterCss(s.filter), objectPosition: objectPosition(s) };
-  return p.mediaKind === "video"
-    ? <video src={`${p.mediaUrl}#t=${s.start ?? 0.1}`} muted playsInline preload="metadata" style={look} />
-    : <img src={p.mediaUrl.replace(/w=\d+/, "w=500").replace(/(\?|&)h=\d+/, "$1h=500")} alt="" loading="lazy" draggable={false} style={look} />;
 }
 
 export function AccountRow({ p, extra }: { p: Profile; extra?: React.ReactNode }) {

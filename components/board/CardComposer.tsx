@@ -78,6 +78,7 @@ export default function CardComposer({
               {CARD_COLORS.map((c) => (
                 <button key={c} className={`ccomp-color ${card.color === c ? "on" : ""}`} style={{ background: c }} onClick={() => set({ color: c })} aria-label={`Colour ${c}`} aria-pressed={card.color === c} />
               ))}
+              <AnyColour value={card.color} onPick={(c) => set({ color: c })} />
             </div>
           </div>
         )}
@@ -99,6 +100,7 @@ export default function CardComposer({
                 {CARD_COLORS.map((c) => (
                   <button key={c} className={`ccomp-color ${card.color === c ? "on" : ""}`} style={{ background: c }} onClick={() => set({ color: c })} aria-label={`Colour ${c}`} aria-pressed={card.color === c} />
                 ))}
+                <AnyColour value={card.color} onPick={(c) => set({ color: c })} />
               </div>
             </div>
           </>
@@ -128,4 +130,9 @@ export default function CardComposer({
       )}
     </>
   );
+}
+
+/** Any colour at all, from the device's own colour picker. */
+export function AnyColour({ value, onPick }: { value: string; onPick: (hex: string) => void }) {
+  return <label className="ccomp-color pick-any" title="Any colour"><input type="color" value={value} aria-label="Pick any colour" onChange={(e) => onPick(e.target.value)} /></label>;
 }
