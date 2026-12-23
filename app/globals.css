@@ -3348,19 +3348,3 @@ img[data-wait] { background-color: var(--soft); object-position: 0 -99999px; }
 .who-plans span { flex: 1; } .who-plans b { display: block; font-size: 15px; } .who-plans small { display: block; margin-top: 2px; font-size: 13px; color: var(--ink-2); } .who-plans input { flex: none; width: 22px; height: 22px; accent-color: #164a3a; }
 .modal.who-preview .lboard { isolation: isolate; } .modal.who-preview { padding: 0 12px 16px; width: min(760px, 100%); max-width: 760px; }
 .who-preview-top { position: sticky; top: 0; z-index: 60; display: flex; align-items: center; justify-content: space-between; margin: 0 -12px; padding: 12px 16px; background: #fff; border-bottom: 1px solid var(--line); }
-
-/* several accounts on one device (components/AccountSwitcher.tsx) */
-.acc-name { display: flex; align-items: center; gap: 6px; max-width: 100%; min-height: 44px; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
-.acc-name svg { flex: none; }
-.profile-userrow h1:has(.acc-name) { min-width: 0; }
-.acc-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 8px; border: 0; border-radius: 14px; background: none; font: inherit; color: var(--ink); text-align: left; cursor: pointer; }
-.acc-row:hover { background: var(--soft); }
-.acc-who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.acc-on { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: var(--accent-ink, #fff); }
-.acc-plus { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: var(--soft); }
-.modal.acc-sheet { max-width: 440px; } .acc-sheet h2 { margin: 0; }
-.acc-out { display: grid; gap: 8px; margin-top: 12px; padding-top: 16px; border-top: 1px solid var(--line); }
-.acc-panel { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 16px; } .acc-panel .acc-who { min-width: 160px; }
-@media (max-width: 480px) { .acc-panel .btn { width: 100%; } }
-.qs:has(+ .acc-link) { padding-bottom: 20px; }
-.acc-link { padding: 0 16px calc(96px + var(--safe-bottom, 0px)); } /* clear of the setup buttons */
