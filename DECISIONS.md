@@ -483,3 +483,11 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 - **Words stay text**, so the word check still reads them. Photos, shapes and filters are painted into one picture on the phone, so there's no new table and stories look the same to everyone.
 - **Life Board albums can fill a template.** Only photos you added yourself are offered, never a friend's from a shared board, and an album photo stays private unless you share the story. "Then and now" puts them in date order and works out the time between.
 - **Photos only.** A video in a template would have to be re-made on the phone, which is slow and often fails.
+
+## 45. Type your own, anywhere (Dec 23, 2026, Brenden's request)
+
+- **Every "where" takes any answer.** `components/PlaceField.tsx` suggests our places while someone types, keeps whatever they write, and always has an address and a unit box. It's on Life Board saves, events and watch parties. Pick-only lists got an own answer: kind of place, type of activity, school, sports bar or cinema, and first interests.
+- **A place on a Life Board save is private,** like notes: only the owner's board and data export read it (`board_items.place`, `supabase/042`). Until 042 runs, the box doesn't show.
+- **Public forms say so.** Events, added places and a watch party "somewhere else" are seen by others, so they tell people not to put a home address there. "My place" on a watch party still goes to `plan_homes` only.
+- **What you post, you can fix.** Events, places, activities, skills and Journey entries can be edited and removed. Moving an event tells the people going.
+- **Undo instead of "are you sure?"** for taking a save off the board: the server puts the same save back, id and all.

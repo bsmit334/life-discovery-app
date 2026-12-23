@@ -1427,7 +1427,7 @@ h3 { font-size: 15px; }
 .bstarter-count i.on { background: var(--accent); }
 .bstarter-count span { margin-left: 4px; }
 .journey-head.embedded { margin-top: 4px; }
-.journey-head.embedded h2 { font-size: 22px; margin: 0 0 4px; }
+.journey-head.embedded h1 { font-size: 22px; margin: 0 0 4px; }
 .jtodo { background: var(--soft); border-radius: 16px; padding: 12px 14px; margin: 4px 0 18px; }
 .jtodo b { display: block; margin-bottom: 8px; font-size: 14px; }
 /* An empty board keeps its header short, so the first picks show on the first screen. */

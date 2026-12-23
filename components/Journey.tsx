@@ -68,7 +68,7 @@ export default function Journey({ reflections, photos: initialPhotos, photosOn, 
   return (
     <div className="journey">
       <header className={`journey-head ${embedded ? "embedded" : ""}`}>
-        {embedded ? <h2>My Journey</h2> : <h1>My Journey</h1>}
+        <h1>My Journey</h1>
         <p>{reflections.length ? `${reflections.length} first${reflections.length === 1 ? "" : "s"} logged · ${loved} you loved · ${total} photos` : "Things you've tried, what you thought, and the photos to prove it."}</p>
         <button className="btn primary" onClick={() => { setTitle(""); setLogging(true); }}><Icon name="plus" size={18} /> Log something you did</button>
       </header>
@@ -100,7 +100,7 @@ export default function Journey({ reflections, photos: initialPhotos, photosOn, 
                 ) : null}
                 <div className="jbody">
                   <h3>{r.title}</h3>
-                  <div className="jrating" aria-label={`${r.enjoyment} of 5`}>
+                  <div className="jrating" role="img" aria-label={`${r.enjoyment} of 5`}>
                     {[1, 2, 3, 4, 5].map((n) => <span key={n} className={n <= r.enjoyment ? "on" : ""}><Icon name="star" size={15} /></span>)}
                     {r.wouldDoAgain && <em>Would do again</em>}
                   </div>
