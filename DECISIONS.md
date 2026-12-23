@@ -775,3 +775,13 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 
 - **"Surprise me" is a button, not an answer.** It was the "any" choice under energy, so tapping it looked broken. That choice now says "Any". The button shows one real listing straight away, mostly from an area the person didn't pick, and never repeats one until they've all been shown. It keeps to their budget, company and energy.
 - **What someone types is read as a phrase** (`fits()` in `lib/guide.ts`). "Live music" used to match a bait shop with "Live" in its name.
+
+## 85. Accuracy of the new Home, swiping and ranking (Dec 23, 2026)
+
+- **What the privacy policy says we delete is deleted even without `CRON_SECRET`.** `lib/upkeep.ts` does the clean-up first, then the events refresh. Vercel's schedule runs it; when that hasn't happened for 12 hours, the next member to open the app starts it.
+- **"Your first of the week" stays put from Monday to Sunday** (`lib/weeklyPick.ts`). It was picked from the feed's first twelve, which change every day.
+- **One month on a listing is a season too.** "Late July" counted as all year, so summer festivals were suggested in December.
+- **Sold-out shows stay on What's on but are never suggested** (`isSoldOut`): not in "Picked for you", swiping or Friday picks.
+- **"Ideas for tonight" and "for the weekend" are things you can finish then:** no 30-day programs, no bread that rests overnight.
+- **At most six rec leagues in the mix.** They all live on `/leagues`; as new listings they were filling "Picked for you".
+- **With friends, "You only see what you agree on"** replaces "what you both said yes to", because a stack can hold more than two people.

@@ -1,7 +1,7 @@
 // Builds stacks of cards for swiping (/swipe) out of the normal feed and What's on.
 // Only things with a real photo, that are in season and haven't been swiped lately.
 import { cityOfId, type CityId } from "./cities";
-import { listEvents, toCityEvent, type CityEvent } from "./cityEvents";
+import { isSoldOut, listEvents, toCityEvent, type CityEvent } from "./cityEvents";
 import { addDays, cityToday } from "./dates";
 import { db } from "./db";
 import { eventPhoto } from "./eventPhoto";
@@ -110,7 +110,7 @@ export async function cardPool(userId: string, city: CityId, mix: Mix, seen: Set
   }
   // Events: what they're into first, then soonest. One card per name, so a weekly night doesn't fill the stack.
   const names = new Set<string>(), used = new Set<string>();
-  const open = events.filter((e) => e.kind !== "promotion" && !e.partnerPaid && !e.myRsvp && !seen.has(`event:${e.id}`));
+  const open = events.filter((e) => e.kind !== "promotion" && !e.partnerPaid && !e.myRsvp && !isSoldOut(e) && !seen.has(`event:${e.id}`));
   for (const { event: e, why } of rankEvents(open, prefs, { today, friends: friends.events })) {
     const name = e.title.toLowerCase();
     if (names.has(name) || eventPhoto(e, places).generic) continue;

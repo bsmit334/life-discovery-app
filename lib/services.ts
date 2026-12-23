@@ -271,6 +271,8 @@ function boardSignal(state: BoardState): { event: EventType; signal?: Signal } {
  * (pubs, parks, shops...) are thin on detail. The feed gets a small daily sample of each, plus the ones about something
  * this person has shown they like: someone saving boxing classes should see the boxing gyms.
  */
+/** Rec leagues have their own page: a season is a commitment, and 40 of them would fill "Picked for you". */
+const isLeague = (id: string) => /^(tor_)?lg_/.test(id);
 const isOsmOnly = (id: string) => /^(tor_)?(osm|spot)_/.test(id);
 function feedPool(all: Activity[], seed: string, learned: Preferences["learned"], friends: FriendPicks) {
   const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
@@ -280,14 +282,14 @@ function feedPool(all: Activity[], seed: string, learned: Preferences["learned"]
     const fits = mixed.filter((x) => x.l >= 0.5).sort((x, y) => y.l - x.l).slice(0, matching);
     return [...new Set([...fits, ...mixed.slice(0, some), ...mixed.filter((x) => friends.has(x.a.id)).slice(0, 10)].map((x) => x.a))];
   };
-  const rest: Activity[] = [], eateries: Activity[] = [], gyms: Activity[] = [], osm: Activity[] = [];
+  const rest: Activity[] = [], eateries: Activity[] = [], gyms: Activity[] = [], osm: Activity[] = [], leagues: Activity[] = [];
   for (const a of all) {
     if (a.placeKind === "eatery") { if (a.tags.includes("local")) eateries.push(a); }
     else if (a.placeKind === "gym") { if (a.tags.includes("local")) gyms.push(a); }
-    else (isOsmOnly(a.id) ? osm : rest).push(a);
+    else (isLeague(a.id) ? leagues : isOsmOnly(a.id) ? osm : rest).push(a);
   }
   // Unusual cuisines first (Ethiopian before another pizza place), shuffled daily within each group.
-  return [...rest, ...sample(eateries, 10, 8, (a) => everydayRank(a.costText)), ...sample(gyms, 3, 8), ...sample(osm, 5, 10)];
+  return [...rest, ...sample(eateries, 10, 8, (a) => everydayRank(a.costText)), ...sample(gyms, 3, 8), ...sample(osm, 5, 10), ...sample(leagues, 2, 4)];
 }
 
 let batch: { ids: Set<string>; rows: Promise<Map<string, Record<string, unknown>>> } | null = null;

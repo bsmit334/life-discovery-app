@@ -34,6 +34,8 @@ import { getOwnProfile } from "@/lib/social";
 import { storageMode } from "@/lib/storage";
 import type { HomeMedia } from "@/lib/homeMix";
 import { homeMedia } from "@/lib/homeFeed";
+import { readiness } from "@/lib/quickstart";
+import { weeklyPick } from "@/lib/weeklyPick";
 import { partnerEventsFor } from "@/lib/eventPromo";
 import PartnerShelf from "@/components/events/PartnerShelf";
 
@@ -60,13 +62,14 @@ export default async function Home() {
   // Certificates and side businesses are better found in Careers than on Home.
   const paperwork = (r: Recommendation) => /^gd_(cert|biz|skill|hustle)-/.test(r.activity.id);
   const goodPhoto = (r: Recommendation) => hasRealPhoto(r.activity.media) && !paperwork(r);
-  const tonight = feed.filter((r) => /evening|night|hour|min/i.test(r.activity.timeText) && !/full day|weekend|saturday|several|week\b/i.test(r.activity.timeText) && goodPhoto(r)).slice(0, 8);
-  const weekend = feed.filter((r) => !tonight.includes(r) && /full day|half day|weekend|saturday|sunday|afternoon|morning/i.test(r.activity.timeText) && hasRealPhoto(r.activity.media)).slice(0, 8);
+  // Bread that rests overnight, or a recipe named for Sunday, isn't for tonight.
+  const month = Number(cityToday().slice(5, 7)) - 1;
+  const now = (r: Recommendation) => readiness(r.activity, month) > 0 && !/overnight|\bh (?:rest|slow)/i.test(r.activity.timeText) && !/\b(?:sun|satur|fri)day\b/i.test(r.activity.title);
+  const tonight = feed.filter((r) => now(r) && /evening|night|hour|min/i.test(r.activity.timeText) && !/full day|weekend|saturday|several|week\b/i.test(r.activity.timeText) && goodPhoto(r)).slice(0, 8);
+  const weekend = feed.filter((r) => !tonight.includes(r) && readiness(r.activity, month) > 0 && /full day|half day|weekend|saturday|sunday|afternoon|morning/i.test(r.activity.timeText) && hasRealPhoto(r.activity.media)).slice(0, 8);
   // "Your first of the week": one pick that stays the same all week, so there's time to plan it.
   const onBoard = new Set(board.map((b) => b.activityId));
-  const week = weekKey();
-  const weeklyPool = feed.filter((r) => !onBoard.has(r.activity.id) && r.slot !== "surprise" && goodPhoto(r)).slice(0, 12);
-  const weekly = weeklyPool.length ? weeklyPool[hash(u.id + week) % weeklyPool.length] : undefined;
+  const weekly = weeklyPick(feed.filter((r) => !onBoard.has(r.activity.id) && goodPhoto(r)), prefs, weekKey());
   // "Try this next": after you've tried something, ideas that build on it.
   const lastTried = board.filter((b) => (b.state === "tried" || b.state === "ongoing") && b.activityId).sort((x, y) => (y.updatedAt ?? "").localeCompare(x.updatedAt ?? ""))[0];
   const triedActivity = lastTried?.activityId ? await getActivity(lastTried.activityId, u.id) : null;
@@ -204,12 +207,6 @@ function Shelf({ title, recs }: { title: string; recs: Recommendation[] }) {
       </div>
     </>
   );
-}
-
-function hash(s: string) {
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
-  return h >>> 0;
 }
 
 /** The Monday of this week (YYYY-MM-DD), so the weekly pick changes every Monday. */
