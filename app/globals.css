@@ -3612,3 +3612,7 @@ img[data-wait] { background-color: var(--soft); object-position: 0 -99999px; }
 .date-choose label.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .date-choose label:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
 .date-choose input[type="radio"] { position: absolute; opacity: 0; width: 1px; height: 1px; min-height: 0; }
+
+/* Tapping a board's name renames it. */
+.can-rename .bc-title h1, .can-rename .bc-name, .can-rename .cl-title, .can-rename .vb-title, .can-rename .mc-title { cursor: pointer; pointer-events: auto; }
+.bswitch-chip.on svg { flex: none; }

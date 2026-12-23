@@ -855,3 +855,9 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - **Reels goes on:** new posts, then events, places, ideas and official videos, then posts you've watched and your own older ones, then more things to do. This replaces "the feed ends" in 32 for the unfiltered Reels tab. Filters, Friends and skill videos still end, because they show only what was asked for.
 - **Lively's cards never pass for a person's post.** They look pinned and say "From Lively". Nothing sits on top of YouTube's player.
 - **Watching orders your feed but doesn't teach taste yet.** That waits until there are a few hundred posts.
+
+## 95. Renaming a board (Dec 23, 2026, Brenden's request)
+
+- **Tap the name to change it.** It was a box partway down Customize, then Style. Now the name of the board you're on (top row, with a pencil), its title on the board, and the pencil in More all open one small sheet (`components/board/RenameBoard.tsx`). Boards inside a board work the same way from their title and More.
+- **One name.** A separate board's title is always its name (`toBoard` in `lib/boards.ts`), so the two can't drift apart. Your Life Board's own name now shows in the top row too, and leaving it empty brings back the usual one.
+- **Only the owner renames a separate board**, as before. Friends who can edit it don't see the pencil.

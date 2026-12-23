@@ -11,13 +11,14 @@ import { themeVars } from "./vars";
 import { readRecord } from "@/lib/records";
 import { cityToday } from "@/lib/dates";
 import type { BoardPerson } from "@/lib/boards";
+import { askRename } from "./RenameBoard";
 import { askInvite, askWhoSees, visIcon, visName, type Vis } from "./WhoSees";
 
 const NEW_BOARD = "lively:new-board";
 const IDEAS = ["2027 vision board", "Summer plans", "Glow up"];
 const LIFTS = ["Bench press", "Squat", "Deadlift"].map((name) => ({ name, now: "" }));
 
-export default function BoardSwitcher({ boards, current, main, albumsOn = false }: { boards: { id: string; name: string; visibility: Vis; ownerName?: string | null; editors?: number; album?: boolean }[]; current: string | null; /** Who sees your main Life Board. */ main: Vis; albumsOn?: boolean }) {
+export default function BoardSwitcher({ boards, current, main, mainName, albumsOn = false }: { boards: { id: string; name: string; visibility: Vis; ownerName?: string | null; editors?: number; album?: boolean }[]; current: string | null; /** Who sees your main Life Board. */ main: Vis; /** What you call your main Life Board, if you named it. */ mainName?: string; albumsOn?: boolean }) {
   const router = useRouter();
   const row = useRef<HTMLElement>(null);
   // With many boards, the one you're on may sit past the edge.
@@ -90,12 +91,14 @@ export default function BoardSwitcher({ boards, current, main, albumsOn = false 
             <Icon name={visIcon(seen, here?.editors)} size={14} /> {visName(seen, here?.editors)} <Icon name="right" size={12} />
           </button>
         )}
-        <Link href="/board" className={`bswitch-chip ${!current ? "on" : ""}`} aria-current={!current ? "page" : undefined}><Icon name={visIcon(main)} size={12} /> Life Board</Link>
+        {/* The board you're on: tap its name to change it. */}
+        {current ? <Link href="/board" className="bswitch-chip"><Icon name={visIcon(main)} size={12} /> {mainName || "Life Board"}</Link>
+          : <button className="bswitch-chip on" aria-current="page" aria-label={`${mainName || "Life Board"}. Rename`} onClick={askRename}>{mainName || "Life Board"} <Icon name="edit" size={13} /></button>}
         {boards.map((b) => (
-          <Fragment key={b.id}><Link href={`/board?b=${b.id}`} className={`bswitch-chip ${current === b.id ? "on" : ""}`} aria-current={current === b.id ? "page" : undefined}>
+          <Fragment key={b.id}>{b.id === current && !b.ownerName ? <button className="bswitch-chip on" aria-current="page" aria-label={`${b.name}. Rename`} onClick={askRename}>{b.name} <Icon name="edit" size={13} /></button> : <Link href={`/board?b=${b.id}`} className={`bswitch-chip ${current === b.id ? "on" : ""}`} aria-current={current === b.id ? "page" : undefined}>
             <Icon name={b.ownerName ? "people" : visIcon(b.visibility, b.editors)} size={12} /> {b.ownerName ? `${b.ownerName.split(" ")[0]}'s ${b.name}` : b.name}
             {(b.ownerName || ((b.editors ?? 0) > 0 && b.id !== current)) && <span className="bswitch-together">Together</span>}
-          </Link>
+          </Link>}
           {b.id === current && !b.ownerName && <button className="bswitch-chip" onClick={askInvite}><Icon name="adduser" size={14} /> Invite</button>}</Fragment>
         ))}
         <button className="bswitch-chip add" onClick={begin}><Icon name="plus" size={12} /> New board</button>

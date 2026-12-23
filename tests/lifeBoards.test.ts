@@ -135,6 +135,11 @@ describe("boards you make together", () => {
     await expect(updateBoard(b.id, lb.id, { add: aItem.id })).rejects.toThrow();
     await expect(updateBoard(b.id, lb.id, { add: cItem.id })).rejects.toThrow();
     await expect(updateBoard(b.id, lb.id, { name: "Mine now" })).rejects.toThrow();
+    // The title on the board is its name, whatever an editor's look says, and it follows a rename.
+    expect((await updateBoard(b.id, lb.id, { style: { title: "Mine now" } })).style.title).toBe("Summer");
+    await updateBoard(a.id, lb.id, { name: "  Summer   2027 " });
+    expect((await listBoards(b.id)).boards[0]).toMatchObject({ name: "Summer 2027", style: { title: "Summer 2027", layout: "torn" } });
+    expect((await updateBoard(a.id, lb.id, { name: "  " })).name).toBe("Summer 2027");
     await expect(updateBoard(b.id, lb.id, { visibility: "private" })).rejects.toThrow();
     await expect(deleteBoard(b.id, lb.id)).rejects.toThrow();
     await expect(addEditor(b.id, lb.id, c.id)).rejects.toThrow();
