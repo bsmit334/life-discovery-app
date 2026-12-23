@@ -224,7 +224,8 @@ export interface Found { image: string | null; answered: boolean; taken?: boolea
 /** The same, and whether the website answered at all: a slow or broken site says nothing about its photo. */
 async function lookForPhoto(website: string, name: string): Promise<Found> {
   const found = (image: string | null, answered = true, taken = false): Found => ({ image, answered, taken });
-  const u = safeUrl(workingLink(website) ?? "");
+  // An address on the "gone" list (lib/deadSites.ts) is still visited, so one that works again gets noticed.
+  const u = safeUrl(workingLink(website) ?? website);
   if (!u) return found(null);
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), FETCH_TIMEOUT_MS);
