@@ -8,7 +8,7 @@ import { checkPassword, hashPassword } from "./password";
 import { appUrl, emailConfigured, sendEmail } from "./email";
 
 /** Bump when the privacy policy or terms change in a way people should re-accept. */
-export const TERMS_VERSION = "2026-12-23.2"; // a date, then .2 for a second change the same day
+export const TERMS_VERSION = "2026-12-23.3"; // a date, then .2 for a second change the same day
 export const MIN_AGE = 18;
 
 const RESET_MINUTES = 60;

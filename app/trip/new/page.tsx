@@ -24,7 +24,7 @@ export default async function Page({ searchParams }: Props) {
       <div className="narrow">
         <Link href="/travel" className="muted small">Back to Travel</Link>
         {on ? (
-          <TripStart from={start ? { id: start.activity.id, title: start.title, place: start.place, days: start.days, photo: thumbOf(start.activity.media), costText: start.activity.costText } : null} />
+          <TripStart from={start ? { id: start.activity.id, title: start.title, place: start.place, days: start.days, planned: start.planned, photo: thumbOf(start.activity.media), costText: start.activity.costText } : null} />
         ) : (
           <div className="panel center" style={{ marginTop: 16 }}>
             <h2>The trip planner isn't switched on yet</h2>

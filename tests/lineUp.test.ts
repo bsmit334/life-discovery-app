@@ -9,7 +9,8 @@ import { sourceLine } from "@/lib/eventSource";
 import { homeCity } from "@/lib/notifications";
 import { freeNote, isFree, refineCost } from "@/lib/price";
 import { oncePerPlace } from "@/lib/samePlace";
-import { allPublished, exportMyData, signup } from "@/lib/services";
+import { kindsOf } from "@/lib/mapKinds";
+import { allPublished, exportMyData, mapPlaces, signup } from "@/lib/services";
 import type { Activity } from "@/lib/types";
 import { freshDB } from "./helpers";
 
@@ -75,6 +76,12 @@ describe("listings", () => {
     expect(isFree(act({ costText: "Free", costTier: 0 }))).toBe(true);
   });
 
+  it("the Free filter leaves out places that are only sometimes free", async () => {
+    for (const costText of ["Usually free", "Often free", "Low-cost or free", "By donation", "Animal shelter"]) expect(isFree({ costText, costTier: 0 }), costText).toBe(false);
+    for (const c of ["london", "toronto"] as const) for (const a of await mapPlaces(c)) {
+      if (kindsOf(a).split(" ").includes("is-free")) expect(a.costText, a.title).not.toMatch(/\b(usually|often|or) free|donation$/i);
+    }
+  });
   it("shows a place that came from two sources once, and keeps both kinds", () => {
     const a = act({ id: "osm_1", title: "Nickel Brook Brewing Co.", address: "1589 The Queensway", placeKind: "nightlife" as never, tags: ["bar"] });
     const b = act({ id: "eat_1", title: "Nickel Brook Brewing Co", address: "1589 The Queensway, Toronto", placeKind: "eatery" as never, tags: ["food"] });

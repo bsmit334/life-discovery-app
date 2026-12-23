@@ -2,6 +2,7 @@
 // and its area. Server only, because it reads the extra kinds file through lib/nearby.ts.
 import { isMainstreamEatery } from "./chains";
 import { extraKinds, slugOf } from "./nearby";
+import { isFree } from "./price";
 import type { Activity } from "./types";
 
 const EATERY_TYPES = new Set(["restaurant", "cafe", "bar-and-pub", "quick-bite", "sweets-and-bakery"]);
@@ -31,7 +32,7 @@ export function kindsOf(a: Place, area = namedArea(a)): string {
   if (a.placeKind !== "trip" && !NOT_KINDS.test(type) && !/free|\d|\$|fare|fee|ticket|admission|cost|donation/i.test(a.costText)) s.add(type);
   if (a.placeKind === "trip") s.add(slugOf(a.timeText));
   for (const k of extraKinds(a)) s.add(slugOf(k));
-  if ((a.costTier === 0 && !/under/i.test(a.costText)) || FREE_KINDS.some((k) => s.has(k))) s.add("is-free");
+  if (isFree(a) || FREE_KINDS.some((k) => s.has(k))) s.add("is-free");
   if (isMainstreamEatery(a)) s.add("is-chain");
   return [...s].sort().join(" ");
 }

@@ -30,9 +30,9 @@ export function refineCost(a: Activity): Activity {
   return a;
 }
 
-/** Free for real: not "~$3", "any gym" or "Startup: $0–100", which also sit at the lowest price level. */
+/** Free for real: not "~$3", "any gym", "Usually free" or "Startup: $0–100", which also sit at the lowest price level. */
 export function isFree(a: Priced): boolean {
-  return a.costTier === 0 && (FREE_TYPES.has(a.costText) || /\bfree\b/i.test(a.costText) && !/\$[1-9]|\$\d+[–-]|or free/i.test(a.costText));
+  return a.costTier === 0 && (FREE_TYPES.has(a.costText) || /\bfree\b/i.test(a.costText) && !/\$[1-9]|\$\d+[–-]|\b(or|often|usually) free/i.test(a.costText));
 }
 
 /** "Free to visit" beside a price line that only names the kind of place. */

@@ -828,3 +828,10 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - **Pins match addresses.** Every pin was compared with other listings on the same street. 16 of about 10,000 were kilometres off: 13 moved to their address (`PLACE_FIXES`), 3 lost their pin because the address isn't on the map (`NO_PIN`, both in `lib/placeInfo.ts`).
 - **A repeated name is usually a chain.** 16 brands were described as "independent" and are now in `lib/chains.ts`.
 - **15 more businesses are hidden** (`lib/notListed.ts`). Do the pin, chain and name checks before adding a city: the scripts are in project files, overnight-checks.
+
+## 92. Trips, skills and search say what's true (Dec 23, 2026, Brenden's request)
+
+- **The privacy policy covers trips and recent searches.** It says who can see a trip, what an invite link shows, that a trip goes for everyone when its maker deletes it or their account, and that map buttons open Google Maps.
+- **"Free" means always free.** The map and "Free places" used the price level alone, so places marked "Usually free", "By donation" or "Low-cost or free" counted. They now use `isFree` in `lib/price.ts`.
+- **No promise of videos until there are some.** The skills page mentions members' videos only when at least one skill has them.
+- **Trips start in the right place** (Montreal was "QC, Ontario"), and a guide with ideas but no day-by-day plan says so.

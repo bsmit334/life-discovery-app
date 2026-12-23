@@ -14,7 +14,7 @@ import { GYM_GROUPS, SKILLS, skillById, skillHref, skillOptions, type Skill, typ
 import { newestSkillVideos, skillCounts, skillTagsOn } from "@/lib/skillVideos";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Learn a skill · Lively", description: "Pick a skill, from bench press to guitar, and watch real people teach it." };
+export const metadata: Metadata = { title: "Learn a skill · Lively", description: "Pick a skill, from bench press to guitar, and see where to start." };
 
 const AREA_IDS = Object.keys(AREAS) as SkillArea[];
 /** The shape of each photo on the wall, in order: a mix, so it reads as a wall and not a table. */
@@ -37,7 +37,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
         </div>
         {area ? <Area area={area} counts={counts} /> : (
           <>
-            <p className="muted skill-lead">Find something to try, with videos from members.</p>
+            <p className="muted skill-lead">{Object.keys(counts).length ? "Find something to try, with videos from members." : "Find something to try and see where to start. Good at one? Share a video."}</p>
             <SkillSearch options={skillOptions()} counts={counts}>
               {fresh.length > 0 && (
                 <section>

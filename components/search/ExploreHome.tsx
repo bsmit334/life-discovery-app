@@ -78,7 +78,7 @@ export default function ExploreHome({ city, start, people, top, guest }: { city:
       )}
 
       <div className="row explore-end">
-        <Link href="/discover?all=1" className="btn primary">Ideas picked for you</Link>
+        <Link href="/discover?all=1" className="btn primary">{guest ? "Browse ideas" : "Ideas picked for you"}</Link>
         <Link href="/add" className="btn"><Icon name="plus" size={16} /> Add a place</Link>
       </div>
     </div>
