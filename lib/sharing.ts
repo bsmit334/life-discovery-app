@@ -12,7 +12,7 @@ import type { Activity, BoardState, PostView, Profile } from "./types";
 export const BOARD_VISIBILITIES = ["private", "friends", "public"] as const;
 export type BoardVisibility = (typeof BOARD_VISIBILITIES)[number];
 export const BOARD_VISIBILITY_LABELS: Record<BoardVisibility, { label: string; hint: string }> = {
-  private: { label: "Only me", hint: "Your board stays private." },
+  private: { label: "Only me", hint: "Your board stays private, and its share link is turned off." },
   friends: { label: "Friends", hint: "People you follow who follow you back can see it on your profile." },
   public: { label: "Everyone", hint: "Any member can see it on your profile." },
 };
@@ -30,10 +30,22 @@ export async function getBoardVisibility(userId: string): Promise<{ available: b
   }
 }
 
+/** Whether your Life Board has a public link that works right now (anyone with it sees the board, whatever the setting). */
+export async function boardLinkOn(userId: string): Promise<boolean> {
+  try {
+    return (await (await db()).query("select 1 from share_links where user_id = $1 and kind = 'board' and active", [userId])).length > 0;
+  } catch (e) {
+    if (columnMissing(e)) return false;
+    throw e;
+  }
+}
+
 export async function setBoardVisibility(userId: string, visibility: unknown): Promise<{ visibility: BoardVisibility }> {
   if (!BOARD_VISIBILITIES.includes(visibility as BoardVisibility)) throw new AppError(400, "Pick who can see your board.");
   try {
     await (await db()).query("update users set board_visibility = $2 where id = $1", [userId, visibility]);
+    // "Only me" means only you: the public link stops working too. You can turn it back on.
+    if (visibility === "private" && (await boardLinkOn(userId))) await (await db()).query("update share_links set active = false where user_id = $1 and kind = 'board'", [userId]);
   } catch (e) {
     if (columnMissing(e)) throw notSwitchedOn();
     throw e;
@@ -44,6 +56,11 @@ export async function setBoardVisibility(userId: string, visibility: unknown): P
 /** SQL: may viewer $1 see the board of the user in column `owner` (with board_visibility in `vis`)? */
 const boardVisibleSql = (owner: string, vis: string) =>
   `(${owner} = $1 or ($1 <> 'guest' and ${notBlockedSql("$1", owner)} and (${vis} = 'public' or (${vis} = 'friends' and ${mutualSql("$1", owner)}))))`;
+
+/** SQL: this save (alias `b`) hasn't been taken off its owner's Life Board. What you take off, others stop seeing too. */
+export const stillOnSql = (b: string) =>
+  `not exists (select 1 from board_styles bs, jsonb_array_elements_text(coalesce(bs.style->'off', '[]'::jsonb)) o
+     where bs.user_id = ${b}.user_id and (o = ${b}.id or right(o, length(${b}.id) + 1) = '.' || ${b}.id))`;
 
 export interface SharedTile { id: string; title: string; state: BoardState; activity?: Activity; planDate?: string }
 
@@ -56,7 +73,7 @@ export async function boardForViewer(ownerId: string, viewerId: string): Promise
     const rows = await d.query(
       `select a.*, b.id as b_id, b.title as b_title, b.state as b_state, b.plan_date as b_plan
          from board_items b left join activities a on a.id = b.activity_id and a.status = 'published'
-        where b.user_id = $1 order by b.updated_at desc limit 120`,
+        where b.user_id = $1 and ${stillOnSql("b")} order by b.updated_at desc limit 120`,
       [ownerId],
     );
     return rows.map((r) => ({ id: r.b_id, title: r.b_title, state: r.b_state, planDate: r.b_plan ?? undefined, activity: r.id ? toActivity(r) : undefined }));
@@ -71,7 +88,7 @@ export async function boardItemOwnerFor(viewerId: string, itemId: string): Promi
   try {
     const [r] = await (await db()).query(
       `select b.user_id, b.title, u.username from board_items b join users u on u.id = b.user_id
-        where b.id = $2 and ${boardVisibleSql("u.id", "u.board_visibility")}`,
+        where b.id = $2 and ${boardVisibleSql("u.id", "u.board_visibility")} and ${stillOnSql("b")}`,
       [viewerId, itemId],
     );
     return r ? { ownerId: r.user_id, username: r.username, title: r.title } : null;
@@ -151,7 +168,7 @@ export async function followingFeed(
       `select a.*, b.id as b_id, b.state as b_state, b.updated_at as b_at, ${USER_COLS}
          from board_items b join follows f on f.follower_id = $1 and f.followee_id = b.user_id
          join users u on u.id = b.user_id join activities a on a.id = b.activity_id and a.status = 'published'
-        where b.updated_at >= $2 and ${boardVisibleSql("u.id", "u.board_visibility")}
+        where b.updated_at >= $2 and ${boardVisibleSql("u.id", "u.board_visibility")} and ${stillOnSql("b")}
           and ${who("b.user_id")} and ${activity.sql}
         order by b.updated_at desc limit 40`,
       [viewerId, since, ...activity.params],

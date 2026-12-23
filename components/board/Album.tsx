@@ -8,6 +8,9 @@ import Icon from "../Icon";
 import { call } from "@/lib/client";
 import { apart, photoDay, photoSrc, takenDay, type AlbumPhoto } from "@/lib/albums";
 import { cityToday, fmtDate } from "@/lib/dates";
+import { REPORT_KINDS, type ReportKind } from "@/lib/reportKinds";
+
+const ALBUM_REASONS = ["privacy", "unsafe", "copyright", "other"] as const satisfies readonly ReportKind[];
 
 const full = { month: "short", day: "numeric", year: "numeric" } as const;
 export const photoDate = (p: AlbumPhoto) => fmtDate(photoDay(p), full);
@@ -49,8 +52,8 @@ async function send(f: File, to: { section: string; boardId: string | null; shar
   return j as AlbumPhoto;
 }
 
-export function AddPhotos({ section, name, boardId, together, onAdded, onClose }: {
-  section: string; name: string; boardId: string | null; together: boolean; onAdded: (p: AlbumPhoto) => void; onClose: () => void;
+export function AddPhotos({ section, name, boardId, together, album = null, onAdded, onClose }: {
+  section: string; name: string; boardId: string | null; together: boolean; /** In a shared album: who sees what you add. */ album?: string | null; onAdded: (p: AlbumPhoto) => void; onClose: () => void;
 }) {
   const [shared, setShared] = useState(false);
   const [at, setAt] = useState<{ n: number; of: number } | null>(null);
@@ -92,22 +95,38 @@ export function AddPhotos({ section, name, boardId, together, onAdded, onClose }
             <button className="btn sm" onClick={() => void add(failed.files)}>Try again</button>
           </div>
         )}
-        {together && <label className="tick"><input type="checkbox" checked={shared} disabled={!!at} onChange={(e) => setShared(e.target.checked)} /> <span>Let the friends editing this board see these. Ask the people in them first.</span></label>}
-        <p className="muted small" style={{ margin: 0 }}><Icon name="lock" size={12} /> {together && shared ? "Only you and the friends editing this board can open them." : "Only you can open these, even if other people can see your board."}</p>
+        {together && album === null && <label className="tick"><input type="checkbox" checked={shared} disabled={!!at} onChange={(e) => setShared(e.target.checked)} /> <span>Let the friends editing this board see these. Ask the people in them first.</span></label>}
+        <p className="muted small" style={{ margin: 0 }}><Icon name="lock" size={12} /> {album !== null ? `You and ${album} will see these. Nobody else can. Ask the people in them first.` : together && shared ? "Only you and the friends editing this board can open them." : "Only you can open these, even if other people can see your board."}</p>
       </div>
     </div>
   );
 }
 
-export function PhotoView({ photo: p, all, together, places, onGo, onChange, onRemove, onClose }: {
-  photo: AlbumPhoto; all: AlbumPhoto[]; together: boolean; places: { key: string; name: string }[];
+export function PhotoView({ photo: p, all, together, album = false, owner = false, places, onGo, onChange, onRemove, onClose }: {
+  photo: AlbumPhoto; all: AlbumPhoto[]; together: boolean; /** In a shared album, where everything is seen by everyone in it. */ album?: boolean; /** You made this board, so you can take other people's photos off it. */ owner?: boolean; places: { key: string; name: string }[];
   onGo: (id: string) => void; onChange: (p: AlbumPhoto) => void; onRemove: (id: string) => void; onClose: () => void;
 }) {
   const [caption, setCaption] = useState(p.caption);
   const [error, setError] = useState("");
   const [sure, setSure] = useState(false);
   const [busy, setBusy] = useState(false);
-  useEffect(() => { setCaption(p.caption); setError(""); setSure(false); }, [p.id]);
+  const [reporting, setReporting] = useState(false);
+  const [why, setWhy] = useState<ReportKind | null>(null);
+  const [told, setTold] = useState(false);
+  useEffect(() => { setCaption(p.caption); setError(""); setSure(false); setReporting(false); setWhy(null); setTold(false); }, [p.id]);
+  const by = p.by?.split(" ")[0] || "them";
+  async function takeOff() {
+    setBusy(true);
+    setError("");
+    try { await call(`/api/board/photos/${p.id}`, undefined, "DELETE"); onRemove(p.id); } catch (e) { setError((e as Error).message); }
+    setBusy(false);
+  }
+  async function report() {
+    setBusy(true);
+    setError("");
+    try { await call(`/api/board/photos/${p.id}/report`, { kind: why }); setTold(true); setReporting(false); } catch (e) { setError((e as Error).message); }
+    setBusy(false);
+  }
   const at = all.findIndex((x) => x.id === p.id), prev = all[at - 1], next = all[at + 1];
   const save = async (d: Record<string, unknown>) => {
     setError("");
@@ -143,14 +162,29 @@ export function PhotoView({ photo: p, all, together, places, onGo, onChange, onR
                 <div className="field"><label htmlFor="al-d">Date</label><input id="al-d" type="date" max={cityToday()} value={photoDay(p)} onChange={(e) => { if (e.target.value) void save({ takenOn: e.target.value }); }} /></div>
                 <div className="field"><label htmlFor="al-s">On</label><select id="al-s" value={p.section} onChange={(e) => void save({ section: e.target.value })}>{places.map((x) => <option key={x.key} value={x.key}>{x.name}</option>)}</select></div>
               </div>
-              {together && <label className="tick"><input type="checkbox" checked={p.shared} onChange={(e) => void save({ shared: e.target.checked })} /> <span>Friends editing this board can see it</span></label>}
-              <p className="muted small" style={{ margin: "4px 0 10px" }}><Icon name="lock" size={12} /> {p.shared ? "You and the friends editing this board." : "Only you can see this."}</p>
+              {together && !album && <label className="tick"><input type="checkbox" checked={p.shared} onChange={(e) => void save({ shared: e.target.checked })} /> <span>Friends editing this board can see it</span></label>}
+              <p className="muted small" style={{ margin: "4px 0 10px" }}><Icon name="lock" size={12} /> {album ? "Everyone in this album can see it." : p.shared ? "You and the friends editing this board." : "Only you can see this."}</p>
               <Link className="btn sm" style={{ marginBottom: 10 }} href={`/stories/new?photo=${p.id}`}><Icon name="plus" size={14} /> Add to your story</Link>
               {sure ? (
                 <div className="row"><button className="btn sm bdel" disabled={busy} onClick={async () => { setBusy(true); setError(""); try { await call(`/api/board/photos/${p.id}`, undefined, "DELETE"); onRemove(p.id); } catch (e) { setError((e as Error).message); setBusy(false); } }}>{busy ? "Deleting..." : "Delete for good"}</button><button className="btn sm" disabled={busy} onClick={() => setSure(false)}>Keep it</button></div>
               ) : <button className="btn sm" onClick={() => setSure(true)}><Icon name="trash" size={14} /> Delete photo</button>}
             </>
-          ) : <><b>{p.caption || photoDate(p)}</b><p className="muted small">Added by {p.by?.split(" ")[0]}, {photoDate(p)}</p></>}
+          ) : <><b>{p.caption || photoDate(p)}</b><p className="muted small">Added by {by}, {photoDate(p)}</p>
+            <a className="btn sm" href={photoSrc(p.id, "full")} download={`${(p.caption || "photo").replace(/[^A-Za-z0-9 _-]/g, "").trim() || "photo"}.jpg`}><Icon name="image" size={14} /> Save a copy</a>
+            {told ? <p className="small" role="status">Thanks. We&apos;ll look at it. {owner ? "You can also take it out." : "You can also ask the person who made this to take it out."}</p> : reporting ? (
+              <div className="al-why">
+                <b>What&apos;s wrong with it?</b>
+                {ALBUM_REASONS.map((k) => <label key={k} className="tick"><input type="radio" name="al-why" checked={why === k} onChange={() => setWhy(k)} /> <span>{REPORT_KINDS[k]}</span></label>)}
+                <p className="muted small" style={{ margin: 0 }}>Someone at Lively opens the photo to check it. {by} isn&apos;t told who reported it.</p>
+                <div className="row"><button className="btn sm" disabled={!why || busy} onClick={() => void report()}>{busy ? "Sending..." : "Send report"}</button><button className="btn sm" disabled={busy} onClick={() => setReporting(false)}>Cancel</button></div>
+              </div>
+            ) : (
+              <div className="row" style={{ marginTop: 8 }}>
+                {owner && !sure && <button className="btn sm" onClick={() => setSure(true)}><Icon name="x" size={14} /> Take it out</button>}
+                {owner && sure && <><button className="btn sm bdel" disabled={busy} onClick={() => void takeOff()}>{busy ? "Taking it out..." : `Give it back to ${by}`}</button><button className="btn sm" disabled={busy} onClick={() => setSure(false)}>Keep it</button></>}
+                {!sure && <button className="btn sm" onClick={() => setReporting(true)}><Icon name="flag" size={14} /> Report</button>}
+              </div>
+            )}</>}
           {error && <p className="pc-error" role="alert">{error}</p>}
         </div>
       </div>

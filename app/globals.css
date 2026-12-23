@@ -3124,6 +3124,48 @@ html:has(.lboard.on-canvas) { overflow: hidden; overscroll-behavior: none; }
 .reel-skills { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 0; }
 .reel-skills a { background: rgba(255,255,255,.2); color: #fff; border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 600; text-decoration: none; }
 
+/* Who can see a board: the button beside your board names, and its sheet. */
+.who-chip { position: sticky; left: 0; z-index: 1; background: #fff; font-weight: 700; cursor: pointer; } .who-chip svg:last-child { transform: rotate(90deg); opacity: .6; }
+.who-change { margin-left: 6px; color: var(--ink-2); font-weight: 500; }
+.who-opts { display: grid; gap: 8px; }
+.who-opts button { display: grid; grid-template-columns: 24px 1fr 20px; align-items: center; gap: 12px; min-height: 60px; padding: 10px 14px; text-align: left; border: 1.5px solid var(--line); border-radius: 14px; background: #fff; color: var(--ink); font: inherit; cursor: pointer; }
+.who-opts button.on { border-color: #164a3a; background: #f3f8f5; }
+.who-opts b { display: block; font-size: 15px; } .who-opts small { display: block; margin-top: 2px; font-size: 13px; color: var(--ink-2); overflow-wrap: anywhere; }
+.who-opts i { width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid #b9b9b9; } .who-opts .on i { border: 6px solid #164a3a; }
+.who-note { background: #f5f5f3; border-radius: 14px; padding: 12px 14px; display: grid; gap: 6px; } .who-note p { margin: 0; font-size: 14px; line-height: 1.45; }
+.who-note.warn { background: #fdf3dc; }
+.who-done { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 600; color: #164a3a; }
+
+/* More detail on flow chart steps: kinds, answers, colours, photos, and everything written out. */
+.fc-sum { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 0 12px 10px; font-size: 13px; color: var(--b-sub); } .fc-sum b { color: var(--b-ink); } .fc-sum .chip.on { background: var(--b-ink); color: var(--b-bg); }
+.fc-card { flex-wrap: wrap; } .fc-open { flex: 1 1 0; }
+.fc-card.tint { background: var(--fc-tint); --b-ink: #1f1b17; --b-sub: #5b544b; color: #1f1b17; }
+.fc-card.decision { border-radius: 14px 4px; border: 1.5px dashed color-mix(in srgb, var(--b-ink) 55%, transparent); }
+.fc-card.milestone:not(.tint) { background: #164a3a; --b-ink: #fff; --b-sub: rgba(255,255,255,.78); color: #fff; }
+.fc-card.milestone .fc-tick { color: color-mix(in srgb, var(--b-ink) 60%, transparent); } .fc-card.milestone.done .fc-tick { color: #164a3a; }
+.fc-card.off { opacity: .5; box-shadow: 0 0 0 1px color-mix(in srgb, var(--b-ink) 14%, transparent); }
+.fc-pics { flex: 0 0 100%; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; height: 74px; border: 0; padding: 0; background: none; cursor: pointer; border-radius: 13px 13px 0 0; overflow: hidden; } .fc-pics .tm { width: 100%; height: 100%; min-width: 0; object-fit: cover; display: block; }
+.fc-branch { position: relative; z-index: 1; display: block; width: max-content; max-width: 150px; margin: 0 auto -8px; padding: 3px 10px; border-radius: 99px; background: var(--b-ink); color: var(--b-bg); font-size: 12px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .fc-branch.off { opacity: .5; }
+.fc-line .fc-branch { margin: 0 0 -6px 12px; }
+.fc-meta span { min-width: 0; overflow-wrap: anywhere; } .fc-meta svg { flex: 0 0 auto; }
+.fc-note { display: block; margin-top: 7px; font-size: 13px; line-height: 1.4; color: var(--b-ink); white-space: pre-line; overflow-wrap: anywhere; }
+.fc-tree.full .fc-card { width: 216px; } .fc-tree.full.list .fc-card { width: 100%; }
+@media (min-width: 800px) { .fc-tree.full .fc-card { width: 250px; } .fc-tree.full.list .fc-card { width: 100%; } }
+.fc-more { flex: 0 0 100%; padding: 0 12px 12px; } .fc-more .fc-tasks { padding: 0; }
+.fc-link { display: flex; align-items: center; gap: 6px; min-height: 32px; font-size: 13px; font-weight: 600; color: inherit; } .fc-link span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: underline; text-underline-offset: 3px; }
+.fc-month { display: grid; gap: 8px; } .fc-month h4 { margin: 8px 0 0; font-size: 14px; color: var(--b-ink); }
+.fc-dated { display: grid; grid-template-columns: 52px 1fr; align-items: start; gap: 8px; } .fc-dated > span { padding-top: 13px; font-size: 13px; font-weight: 600; color: var(--b-sub); }
+.fs-link { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 12px; border-radius: 12px; background: var(--soft); font-size: 14px; font-weight: 600; color: var(--ink); } .fs-link span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fs-saves { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 8px; } .fs-saves > div { flex: 0 0 84px; text-align: center; }
+.fs-saves > div > button:first-child { position: relative; display: block; width: 84px; height: 84px; border: 0; padding: 0; border-radius: 12px; overflow: hidden; background: var(--soft); cursor: pointer; } .fs-saves > .on > button:first-child { box-shadow: 0 0 0 3px #164a3a; } .fs-saves button:disabled { opacity: .45; }
+.fs-saves .tm { width: 100%; height: 100%; object-fit: cover; display: block; } .fs-saves button > span:last-child:not(.tm) { position: absolute; right: 6px; top: 6px; width: 22px; height: 22px; border-radius: 50%; background: #164a3a; color: #fff; display: grid; place-items: center; }
+.fs-saves small { display: block; margin-top: 4px; font-size: 11px; line-height: 1.25; color: var(--ink-2); max-height: 2.5em; overflow: hidden; }
+.fs-colors { display: flex; gap: 10px; } .fs-colors button { width: 38px; height: 38px; border-radius: 50%; border: 1px solid rgba(0,0,0,.18); background: #fff; cursor: pointer; padding: 0; } .fs-colors button.on { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #164a3a; }
+.fs-wrap { flex-wrap: wrap; overflow: visible; }
+.pf-step > em { position: absolute; z-index: 1; left: 50%; top: calc(var(--u) * -19); transform: translateX(-50%); max-width: 96%; padding: 0 calc(var(--u) * 6); border-radius: 99px; background: #1f1b17; color: #fff; font-style: normal; font-weight: 700; font-size: calc(var(--u) * 10); line-height: 1.5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pf-step.decision > span { border-radius: calc(var(--u) * 14) calc(var(--u) * 3); } .pf-step.decision i { font-style: normal; font-weight: 700; font-size: calc(var(--u) * 10); }
+.pf-step.milestone > span { background: var(--pf-band); color: var(--pf-on); } .pf-step.milestone i { box-shadow: none; } .pf-step.milestone.done i { background: none; } .pf-step.milestone.done b { color: inherit; }
+.pf-step.off > span { opacity: .45; } .pf-step.off > em { background: #8f8a83; }
 /* Type your own (Dec 23): places, units, undo, own photos */
 .as-label { display: block; font-size: 13px; font-weight: 600; margin: 0 0 6px 4px; }
 .placef { display: grid; gap: 12px; }
@@ -3201,3 +3243,32 @@ body:has(.modal-back) .toast-row { top: calc(14px + var(--safe-top)); bottom: au
 .stop-spot { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 10px; align-items: center; background: var(--soft); border-radius: 12px; padding: 8px 12px; font-size: 14px; }
 .stop-spot b, .stop-spot .small.ellipsis { display: block; }
 .stop-more { justify-content: center; }
+
+/* Picking the boards something is saved to. */
+.save-list { display: grid; gap: 8px; }
+.save-list > button { display: grid; grid-template-columns: 1fr 24px; align-items: center; gap: 12px; min-height: 58px; padding: 9px 14px; text-align: left; border: 1.5px solid var(--line); border-radius: 14px; background: #fff; color: var(--ink); font: inherit; cursor: pointer; }
+.save-list > button.on { border-color: #164a3a; background: #f3f8f5; } .save-list > button:disabled { opacity: .55; cursor: default; }
+.save-list b { display: block; font-size: 15px; overflow-wrap: anywhere; } .save-list small { display: block; margin-top: 1px; font-size: 13px; color: var(--ink-2); }
+.save-list i { width: 24px; height: 24px; border-radius: 7px; border: 1.5px solid #b9b9b9; display: grid; place-items: center; color: #fff; } .save-list .on i { background: #164a3a; border-color: #164a3a; }
+.save-inside { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 0 6px 14px; }
+.save-new { display: grid; gap: 10px; padding: 14px; border-radius: 14px; background: #f5f5f3; } .save-new .pills { flex-wrap: wrap; }
+.save-make { justify-self: start; }
+
+/* Ranges: two amount boxes with "to" between them (budgets), and a fainter bar for the high end. */
+.pc-range { display: flex; align-items: center; gap: 6px; } .pc-range small { color: var(--muted); flex: 0 0 auto; } .pc-range input { min-width: 0; flex: 1; padding: 10px 12px; }
+.pc-row.money { flex-wrap: wrap; } .pc-row.money > input { flex: 1 1 60%; } .pc-row.money .pc-range { order: 3; flex: 1 1 100%; } .pc-row.money + .pc-row.money { margin-top: 8px; }
+@media (min-width: 560px) { .pc-row.money { flex-wrap: nowrap; } .pc-row.money > input { flex: 1 1 0; } .pc-row.money .pc-range { order: 0; flex: 0 0 210px; } }
+.pc-meter { position: relative; } .pc-meter i { position: relative; z-index: 1; } .pc-meter u { position: absolute; inset: 0 auto 0 0; background: currentColor; opacity: .28; border-radius: inherit; } .pc-meter.near u { background: #d98a1f; opacity: .55; }
+.pc-spent { display: flex; gap: 8px; margin: 0 0 6px 30px; } .pc-spent input { flex: 1; min-width: 0; padding: 8px 12px; }
+.pc-list .pc-spent input { width: auto; height: auto; margin: 0; padding: 8px 12px; } .pf-num.two { font-size: 11.5cqmin; line-height: 1.2; }
+
+/* Activity page: save and choose boards side by side, then send (and anything else about people) below. */
+.save-row > .btn { min-width: 0; white-space: nowrap; } .save-row .save-pick { padding: 14px 16px; } .save-row.more { margin-top: -4px; } .save-row.more > * { flex: 1; justify-content: center; }
+
+/* Shared albums: two buttons under the board, and the report form beside a photo. */
+.bc-two { position: absolute; left: 50%; transform: translateX(-50%); bottom: var(--bc-b); z-index: 4; display: flex; gap: 8px; } .bc-two .bc-open { position: static; transform: none; white-space: nowrap; } .bc-open.strong { background: #164a3a; color: #fff; }
+.al-why { display: grid; gap: 6px; margin-top: 10px; } .bt b .bswitch-together { font-style: normal; vertical-align: 2px; }
+
+/* Shared albums: two buttons under the board, and the report form beside a photo. */
+.bc-two { position: absolute; left: 50%; transform: translateX(-50%); bottom: var(--bc-b); z-index: 4; display: flex; gap: 8px; } .bc-two .bc-open { position: static; transform: none; white-space: nowrap; } .bc-open.strong { background: #164a3a; color: #fff; }
+.al-why { display: grid; gap: 6px; margin-top: 10px; } .bt b .bswitch-together { font-style: normal; vertical-align: 2px; }

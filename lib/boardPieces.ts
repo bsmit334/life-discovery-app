@@ -1,6 +1,7 @@
 // Plan pieces on a Life Board section: flow charts, bookings, links, checklists, budgets, progress
 // goals, notes, and boards inside boards. Pure code, shared by the server and the browser.
 // They are kept apart from the board's look (style) because the look is what visitors get to see.
+import { dollarRange, dollars, twoBoxes } from "./ranges";
 import { cleanRecords, type Records } from "./records";
 import { cleanFlow, day, line, text, webLink, type Flow } from "./flow";
 
@@ -25,8 +26,25 @@ export type BookingType = keyof typeof BOOKING_TYPES;
 export interface Booking { type: BookingType; title: string; start: string | null; end: string | null; time: string; place: string; code: string; cost: string; link: string | null; note: string }
 export interface LinkPiece { title: string; url: string; note: string }
 export interface ListPiece { title: string; items: { id: string; text: string; done: boolean }[] }
-export interface Budget { title: string; target: number | null; items: { id: string; text: string; amount: number; paid: boolean }[] }
-export interface Tracker { title: string; unit: string; start: number; goal: number; log: { at: string; value: number }[] }
+export interface BudgetRow {
+  id: string; text: string;
+  /** What it costs, or the low end when it's a range. */
+  amount: number;
+  /** The high end, only there for a range. */
+  amountMax?: number;
+  paid: boolean;
+  /** What a range came to in the end. */
+  spent?: number;
+}
+export interface Budget {
+  title: string;
+  /** The most you want to spend. */
+  target: number | null;
+  /** The low end, when what you want to spend is a range. */
+  targetFrom?: number;
+  items: BudgetRow[];
+}
+export interface Tracker { title: string; unit: string; start: number; /** With a range, the end you reach first. */ goal: number; /** The far end of a range. */ goalTo?: number; log: { at: string; value: number }[] }
 export interface NotePiece { title: string; text: string }
 export interface BoardLink { boardId: string }
 /** Points at a recipe or fitness plan you wrote. The server fills in everything but the id. */
@@ -52,6 +70,11 @@ const obj = (v: unknown) => (v && typeof v === "object" && !Array.isArray(v) ? v
 const num = (v: unknown): number | null => {
   const n = typeof v === "number" ? v : typeof v === "string" && v.trim() ? Number(v.replace(/[$,\s]/g, "")) : NaN;
   return Number.isFinite(n) && Math.abs(n) <= 1e9 ? Math.round(n * 100) / 100 : null;
+};
+/** One amount or a range, from a "from" and a "to". Null when it can't be read or is far too big. */
+const range = (from: unknown, to: unknown) => {
+  const r = twoBoxes(from, to);
+  return r && r !== "bad" && Math.abs(r.from) <= 1e9 && Math.abs(r.to) <= 1e9 ? r : null;
 };
 function rows<T>(v: unknown, max: number, make: (x: Record<string, unknown>, id: string) => T | null): T[] {
   const seen = new Set<string>();
@@ -86,14 +109,27 @@ export function cleanPiece<K extends PieceKind>(kind: K, input: unknown): PieceD
       }
       case "list": return { title: line(i.title, 80) || "Checklist", items: rows(i.items, 200, (x, id) => { const t = line(x.text, 160); return t ? { id, text: t, done: x.done === true } : null; }) };
       case "budget": {
-        const target = num(i.target);
-        return { title: line(i.title, 80) || "Budget", target: target && target > 0 ? target : null, items: rows(i.items, 200, (x, id) => { const t = line(x.text, 120); return t ? { id, text: t, amount: num(x.amount) ?? 0, paid: x.paid === true } : null; }) };
+        const t = range(i.targetFrom ?? i.target, i.targetFrom == null ? undefined : i.target), target = t && t.to > 0 ? t : null;
+        return {
+          title: line(i.title, 80) || "Budget", target: target?.to ?? null, ...(target && target.from > 0 && target.from < target.to ? { targetFrom: target.from } : {}),
+          items: rows(i.items, 200, (x, id): BudgetRow | null => {
+            const name = line(x.text, 120), a = range(x.amount, x.amountMax) ?? { from: 0, to: 0 };
+            if (!name) return null;
+            const row: BudgetRow = { id, text: name, amount: a.from, paid: x.paid === true };
+            if (a.to === a.from) return row;
+            const spent = row.paid ? num(x.spent) : null;
+            return { ...row, amountMax: a.to, ...(spent !== null && spent >= 0 ? { spent } : {}) };
+          }),
+        };
       }
       case "tracker": {
-        const start = num(i.start) ?? 0, goal = num(i.goal);
+        const start = num(i.start) ?? 0, r = range(i.goal, i.goalTo);
+        if (r && r.from < r.to && start > r.from && start < r.to) return { error: "You're starting inside that range already. Pick a goal above or below where you start." };
+        // Working down to 150 to 155 gets there at 155. Working up to 10 to 12 gets there at 10.
+        const [goal, far] = !r ? [null, null] : start >= r.to ? [r.to, r.from] : [r.from, r.to];
         if (goal === null || goal === start) return { error: "Set a goal number that's different from where you start." };
         const log = (Array.isArray(i.log) ? i.log : []).map(obj).flatMap((x) => { const at = day(x.at), value = num(x.value); return at && value !== null ? [{ at, value }] : []; });
-        return { title: line(i.title, 80) || "Progress", unit: line(i.unit, 16), start, goal, log: log.sort((a, b) => a.at.localeCompare(b.at)).slice(-400) };
+        return { title: line(i.title, 80) || "Progress", unit: line(i.unit, 16), start, goal, ...(far !== goal ? { goalTo: far! } : {}), log: log.sort((a, b) => a.at.localeCompare(b.at)).slice(-400) };
       }
       case "note": {
         const t = text(i.text, 6000);
@@ -147,11 +183,22 @@ export function trackerNow(t: Tracker) {
   const pct = Math.round(Math.min(1, Math.max(0, (now - t.start) / (t.goal - t.start))) * 100);
   return { now, pct };
 }
+/** What a budget adds up to. With ranges in it, each sum has a low and a high end. */
 export function budgetSum(b: Budget) {
-  const total = Math.round(b.items.reduce((a, x) => a + x.amount, 0) * 100) / 100;
-  const paid = Math.round(b.items.reduce((a, x) => a + (x.paid ? x.amount : 0), 0) * 100) / 100;
-  return { total, paid, left: b.target === null ? null : Math.round((b.target - total) * 100) / 100 };
+  const add = (rows: BudgetRow[], high: boolean) => Math.round(rows.reduce((a, x) => a + (x.paid && x.spent !== undefined ? x.spent : high ? x.amountMax ?? x.amount : x.amount) * 100, 0)) / 100;
+  const paid = b.items.filter((x) => x.paid);
+  const total = add(b.items, false), totalMax = add(b.items, true);
+  const left = (n: number) => (b.target === null ? null : Math.round((b.target - n) * 100) / 100);
+  return { total, totalMax, paid: add(paid, false), paidMax: add(paid, true), /** If everything comes in low. */ left: left(total), /** If everything comes in high. */ leftMin: left(totalMax) };
 }
+/** Where that leaves you, in words. Empty without a limit. */
+export function budgetLeft(s: ReturnType<typeof budgetSum>): string {
+  if (s.left === null || s.leftMin === null) return "";
+  if (s.leftMin >= 0) return `${dollarRange(s.leftMin, s.left)} left`;
+  if (s.left < 0) return `${dollarRange(-s.left, -s.leftMin)} over`;
+  return `could go ${dollars(-s.leftMin)} over`;
+}
+export const trackerGoal = (t: Tracker) => (t.goalTo === undefined ? [t.goal] : [Math.min(t.goal, t.goalTo), Math.max(t.goal, t.goalTo)]);
 export const newPieceRow = () => `r${Math.random().toString(36).slice(2, 10)}`;
 
 /** Lists that come with a ready-made plan. */
