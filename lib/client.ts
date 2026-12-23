@@ -1,4 +1,5 @@
 "use client";
+import { withoutPlace } from "./videoPrivacy";
 export async function call<T = any>(url: string, data?: unknown, method = "POST"): Promise<T> {
   const res = await fetch(url, {
     method,
@@ -68,11 +69,13 @@ function send(file: File, t: { uploadUrl: string; method: string }, onProgress?:
 }
 
 /**
- * Upload a photo or video: remove hidden details from photos, ask the server for a one-time URL, then send the file
+ * Upload a photo or video: remove hidden details like where it was taken, ask the server for a one-time URL, then send the file
  * straight there. A dropped or stalled connection gets two more tries, each with a new URL.
  */
 export async function uploadFile(original: File, onProgress?: (pct: number) => void, signal?: AbortSignal): Promise<{ path: string; kind: "image" | "video" }> {
-  const file = await withoutHiddenDetails(original);
+  const file = original.type.startsWith("video/")
+    ? await withoutPlace(original).catch(() => { throw new Error("We couldn't read that video. Try a different one, or a new recording of it."); })
+    : await withoutHiddenDetails(original);
   for (let turn = 1; ; turn++) {
     const t = await call<{ path: string; kind: "image" | "video"; uploadUrl: string; method: string }>("/api/uploads", { contentType: file.type, size: file.size });
     try {
