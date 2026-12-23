@@ -19,7 +19,8 @@ import type { Activity, AccountType, BoardItem, Post, PostView, Profile } from "
 import { REAL_ACCOUNT } from "./accountReview";
 import { farmSignals } from "./moderation";
 import { screenProfileText, screenText } from "./moderationServer";
-import { isPostTopic } from "./postTopics";
+import { isPostTopic, TOPIC_CATEGORY, type PostTopic } from "./postTopics";
+import type { About } from "./topics";
 import { blockState, isBlockedEitherWay } from "./blocks";
 
 // Posts from accounts you blocked, or that blocked you, never show up ($1 is the viewer).
@@ -363,6 +364,10 @@ export async function profilePosts(username: string, viewerId: string, tab: "pos
   return rows.map(toView).map((p) => (pins.includes(p.id) ? { ...p, pinned: true } : p));
 }
 
+export async function followingIds(viewerId: string): Promise<Set<string>> {
+  return new Set((await (await db()).query("select followee_id from follows where follower_id = $1", [viewerId])).map((r) => r.followee_id as string));
+}
+
 /** Reels: everything public, newest first, with accounts you follow pulled forward. */
 export async function reelsFeed(viewerId: string, opts: { startId?: string; limit?: number; where?: (from: number) => { sql: string; params: unknown[] } } = {}): Promise<PostView[]> {
   const d = await db();
@@ -521,11 +526,31 @@ export async function deletePost(userId: string, postId: string) {
   for (const p of paths) await removeObject(p);
 }
 
+/** What posts are about, for matching them to someone's taste: the idea they're tagged to, their topic and the caption. */
+export async function aboutPosts(posts: Pick<Post, "id" | "caption" | "activityId">[]): Promise<Map<string, About>> {
+  if (!posts.length) return new Map();
+  const rows = await (await db()).query("select p.id, p.topic, a.category, a.tags, a.title from posts p left join activities a on a.id = p.activity_id and a.status = 'published' where p.id = any($1::text[])", [posts.map((p) => p.id)]);
+  const by = new Map(rows.map((r) => [r.id as string, r]));
+  return new Map(posts.map((p) => {
+    const r = by.get(p.id);
+    return [p.id, { category: r?.category ?? (r?.topic ? TOPIC_CATEGORY[r.topic as PostTopic] : undefined), tags: r?.tags ?? [], title: [r?.title, p.caption.slice(0, 300)].filter(Boolean).join(" | ") }];
+  }));
+}
+/** Learn from a post someone liked or saved. Your own posts teach nothing: you already know what you're into. */
+async function learnFromPost(userId: string, post: PostView, signal: "like" | "save", undo = false) {
+  if (post.userId === userId) return;
+  const about = (await aboutPosts([post])).get(post.id);
+  if (about) await (await import("./services")).learnAbout(userId, about, signal, undo);
+}
+
 export async function setLike(userId: string, postId: string, like: boolean) {
   const d = await db();
-  if (!(await getPost(postId, userId))) throw new AppError(404, "Post not found.");
-  if (like) await d.query("insert into post_likes (user_id, post_id) values ($1,$2) on conflict do nothing", [userId, postId]);
-  else await d.query("delete from post_likes where user_id = $1 and post_id = $2", [userId, postId]);
+  const post = await getPost(postId, userId);
+  if (!post) throw new AppError(404, "Post not found.");
+  const changed = like
+    ? await d.query("insert into post_likes (user_id, post_id) values ($1,$2) on conflict do nothing returning 1 as ok", [userId, postId])
+    : await d.query("delete from post_likes where user_id = $1 and post_id = $2 returning 1 as ok", [userId, postId]);
+  if (changed.length) await learnFromPost(userId, post, "like", !like);
   const [{ n }] = await d.query("select count(*)::int as n from post_likes where post_id = $1", [postId]);
   return { liked: like, likes: n };
 }
@@ -534,7 +559,8 @@ export async function setLike(userId: string, postId: string, like: boolean) {
 export async function savePost(userId: string, postId: string): Promise<BoardItem> {
   const post = await getPost(postId, userId);
   if (!post) throw new AppError(404, "Post not found.");
-  return (await db()).transaction(async (tx) => {
+  let fresh = false;
+  const saved = await (await db()).transaction(async (tx) => {
     const activityId = post.activityTitle ? post.activityId : undefined; // only link ideas that are live
     const [existing] = await tx.query("select * from board_items where user_id = $1 and (post_id = $2 or ($3::text is not null and activity_id = $3))", [userId, postId, activityId ?? null]);
     if (existing) {
@@ -557,8 +583,11 @@ export async function savePost(userId: string, postId: string): Promise<BoardIte
       links: [], isPrivate: true, createdAt: now(), updatedAt: now(),
     };
     await insertBoard(tx, item);
+    fresh = true;
     return item;
   });
+  if (fresh) await learnFromPost(userId, post, "save");
+  return saved;
 }
 
 

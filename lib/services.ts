@@ -5,7 +5,9 @@ import { citySql, DEFAULT_CITY, type CityId } from "./cities";
 import crypto from "node:crypto";
 import { db, listingsVersion, newId, now, type Tx } from "./db";
 import { checkPassword, hashPassword, hashSession, MAX_PASSWORD, NO_ACCOUNT_HASH, sessionKeys, verifyPassword } from "./password";
-import { buildFeed, defaultPreferences, learnFromFeedback, learnFromReflection, learnFromSignal, type Signal } from "./recommend";
+import { buildFeed, defaultPreferences, type FriendPicks } from "./recommend";
+import { fade, forget, learn, learnedList, learnFromReflection, type Learned, type Signal } from "./taste";
+import { topicsOf, type About } from "./topics";
 import { sitePhotoMap, withSitePhoto } from "./sitephoto";
 import { refinePlace } from "./placeInfo";
 import { refineListing } from "./listingText";
@@ -95,11 +97,31 @@ async function requireAdmin(tx: Tx, userId: string) {
 
 async function prefsFor(tx: Tx, userId: string): Promise<Preferences> {
   const [row] = await tx.query("select * from preferences where user_id = $1", [userId]);
-  return row ? toPrefs(row) : defaultPreferences(userId);
+  if (!row) return defaultPreferences(userId);
+  const p = toPrefs(row);
+  p.learned = fade(p.learned, p.updatedAt);
+  return p;
+}
+
+/** Change what's been learned about someone. Saving the date with it is what lets old tastes fade. */
+async function teach(tx: Tx, userId: string, change: (p: Preferences) => void): Promise<void> {
+  const p = await prefsFor(tx, userId);
+  change(p);
+  p.updatedAt = now();
+  await savePrefsRow(tx, p);
 }
 
 export async function getPreferences(userId: string): Promise<Preferences> {
   return prefsFor(await db(), userId);
+}
+
+/** "What Lively has learned", for Settings. */
+export async function getLearned(userId: string): Promise<Learned[]> {
+  return learnedList((await getPreferences(userId)).learned);
+}
+export async function forgetLearned(userId: string, key: unknown): Promise<Learned[]> {
+  await (await db()).transaction((tx) => teach(tx, userId, (p) => { forget(p, String(key)); }));
+  return getLearned(userId);
 }
 
 const BUDGETS = ["free", "low", "medium", "any"];
@@ -190,29 +212,33 @@ export async function mapPlaces(city: CityId = DEFAULT_CITY): Promise<Activity[]
 
 export async function getFeed(userId: string, city: CityId = DEFAULT_CITY) {
   const d = await db();
-  const [activities, prefs, feedback, board, history] = await Promise.all([
+  const [activities, prefs, feedback, board, history, friends] = await Promise.all([
     allPublished(city),
     prefsFor(d, userId),
     d.query("select * from feedback where user_id = $1", [userId]).then((r) => r.map(toFeedback)),
     d.query("select * from board_items where user_id = $1", [userId]).then((r) => r.map(toBoard)),
     feedHistory(userId),
+    // Loaded here because sharing.ts uses this file (tests/importCircles).
+    import("./sharing").then((m) => m.friendPicks(userId)).then((f) => f.activities).catch((): FriendPicks => new Map()),
   ]);
   const day = new Date().toISOString().slice(0, 10);
   // Score freshness against the start of the day, so the order holds steady between loads
   // (and pages) instead of reshuffling near-ties every millisecond.
   const nowMs = Date.parse(day);
-  return buildFeed({ activities: feedPool(activities, userId + day), prefs, feedback, board, ...history, seed: userId + day, nowMs });
+  return buildFeed({ activities: feedPool(activities, userId + day, prefs.learned, friends), prefs, feedback, board, friends, ...history, seed: userId + day, nowMs });
 }
 
-/** Teach the recommender from an implicit signal (opened, saved, planned, tapped a link, swiped past). `undo` takes one back. */
+/** Teach the recommender from something someone did with a listing. `undo` takes one back. */
 export async function learnSignal(userId: string, activityId: string, signal: Signal, undo = false) {
   await (await db()).transaction(async (tx) => {
     const [row] = await tx.query("select * from activities where id = $1", [activityId]);
-    if (!row) return;
-    const p = await prefsFor(tx, userId);
-    learnFromSignal(p, toActivity(row), signal, undo);
-    await savePrefsRow(tx, p);
+    if (row) await teach(tx, userId, (p) => learn(p, toActivity(row), signal, undo));
   });
+}
+
+/** The same for things that aren't listings: events and posts. */
+export async function learnAbout(userId: string, about: About, signal: Signal, undo = false) {
+  await (await db()).transaction((tx) => teach(tx, userId, (p) => learn(p, about, signal, undo)));
 }
 
 /** Someone opened an activity's page. Only the first open nudges their recommendations. */
@@ -238,24 +264,32 @@ export async function recordClientEvents(userId: string, events: unknown) {
 /** Map a Life Board state to the analytics event and learning signal it represents. */
 function boardSignal(state: BoardState): { event: EventType; signal?: Signal } {
   if (state === "planning") return { event: "plan", signal: "plan" };
-  if (state === "tried" || state === "ongoing") return { event: "tried" };
+  if (state === "tried" || state === "ongoing") return { event: "tried", signal: "went" };
   return { event: "save", signal: "save" };
 }
 
 /**
- * The places-to-eat directory has ~900 entries; showing them all would bury everything else.
- * The feed gets a small daily sample of local (non-chain) spots; the Food page has the rest.
+ * The places-to-eat directory has ~900 entries; showing them all would bury everything else, and map-only listings
+ * (pubs, parks, shops...) are thin on detail. The feed gets a small daily sample of each, plus the ones about something
+ * this person has shown they like: someone saving boxing classes should see the boxing gyms.
  */
 const isOsmOnly = (id: string) => /^(tor_)?(osm|spot)_/.test(id);
-function feedPool(all: Activity[], seed: string, eateries = 10) {
+function feedPool(all: Activity[], seed: string, learned: Preferences["learned"], friends: FriendPicks) {
   const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
+  const liked = (a: Activity) => Math.max(0, ...topicsOf(a).map((t) => learned[`topic:${t}`] ?? 0));
+  const sample = (list: Activity[], some: number, matching: number, order: (a: Activity) => number = () => 0) => {
+    const mixed = list.map((a) => ({ a, o: order(a), h: hash(seed + a.id), l: liked(a) })).sort((x, y) => x.o - y.o || x.h - y.h);
+    const fits = mixed.filter((x) => x.l >= 0.5).sort((x, y) => y.l - x.l).slice(0, matching);
+    return [...new Set([...fits, ...mixed.slice(0, some), ...mixed.filter((x) => friends.has(x.a.id)).slice(0, 10)].map((x) => x.a))];
+  };
+  const rest: Activity[] = [], eateries: Activity[] = [], gyms: Activity[] = [], osm: Activity[] = [];
+  for (const a of all) {
+    if (a.placeKind === "eatery") { if (a.tags.includes("local")) eateries.push(a); }
+    else if (a.placeKind === "gym") { if (a.tags.includes("local")) gyms.push(a); }
+    else (isOsmOnly(a.id) ? osm : rest).push(a);
+  }
   // Unusual cuisines first (Ethiopian before another pizza place), shuffled daily within each group.
-  const eat = all.filter((a) => a.placeKind === "eatery" && a.tags.includes("local"))
-    .sort((x, y) => everydayRank(x.costText) - everydayRank(y.costText) || hash(seed + x.id) - hash(seed + y.id)).slice(0, eateries);
-  const gyms = all.filter((a) => a.placeKind === "gym" && a.tags.includes("local")).sort((x, y) => hash(seed + x.id) - hash(seed + y.id)).slice(0, 3);
-  // OpenStreetMap-only listings (pubs, parks, shops...) are thin on detail: a few a day.
-  const osm = all.filter((a) => isOsmOnly(a.id)).sort((x, y) => hash(seed + x.id) - hash(seed + y.id)).slice(0, 5);
-  return [...all.filter((a) => a.placeKind !== "eatery" && a.placeKind !== "gym" && !isOsmOnly(a.id)), ...eat, ...gyms, ...osm];
+  return [...rest, ...sample(eateries, 10, 8, (a) => everydayRank(a.costText)), ...sample(gyms, 3, 8), ...sample(osm, 5, 10)];
 }
 
 let batch: { ids: Set<string>; rows: Promise<Map<string, Record<string, unknown>>> } | null = null;
@@ -333,9 +367,7 @@ export async function recordFeedback(userId: string, activityId: string, action:
   const out = await (await db()).transaction(async (tx) => {
     const a = await publishedActivity(tx, activityId);
     await tx.query("insert into feedback (id,user_id,activity_id,action,created_at) values ($1,$2,$3,$4,$5)", [newId("fb"), userId, activityId, action, now()]);
-    const p = await prefsFor(tx, userId);
-    learnFromFeedback(p, a, action);
-    await savePrefsRow(tx, p);
+    await teach(tx, userId, (p) => learn(p, a, action));
     let boardItem: BoardItem | undefined;
     if (action === "want_to_try") boardItem = await upsertBoard(tx, userId, a, "want_to_try");
     return { ok: true, boardItem };
@@ -525,11 +557,7 @@ export async function addReflection(
     );
     if (activityId) {
       const [row] = await tx.query("select * from activities where id = $1", [activityId]);
-      if (row) {
-        const p = await prefsFor(tx, userId);
-        learnFromReflection(p, toActivity(row), enjoyment, reflection.wouldDoAgain);
-        await savePrefsRow(tx, p);
-      }
+      if (row) await teach(tx, userId, (p) => learnFromReflection(p, toActivity(row), enjoyment, reflection.wouldDoAgain));
     }
     return { reflection, showSupport: DISTRESS.test(reflection.text), title: title ?? (own || undefined) };
   });

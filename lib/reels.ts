@@ -9,7 +9,8 @@ import type { PostTopic } from "./postTopics";
 import { forTab, type ReelFilters, type ReelsTab } from "./reelFilters";
 import { activitiesByIds } from "./services";
 import { followingFeed, type FeedWhere } from "./sharing";
-import { getPost, reelsFeed } from "./social";
+import { rankPosts } from "./rankPosts";
+import { followingIds, getPost, reelsFeed } from "./social";
 import { videosForSkill, skillsOfPosts, type SkillTag } from "./skillVideos";
 import { skillById } from "./skills";
 import type { Activity, Category, Media, PostView, Profile } from "./types";
@@ -141,7 +142,10 @@ export async function reelsPage(viewerId: string, opts: { tab: ReelsTab; filters
   }
   if (opts.tab === "friends") return { ...base, ...(await friendCards(viewerId, f, opts.city)) };
   const filtered = f.topics.length > 0 || f.doable || f.near || f.free || f.board || f.following;
-  const posts = await reelsFeed(viewerId, { startId: opts.startId, where: whereFor(f, opts.city, "post") });
+  const found = await reelsFeed(viewerId, { startId: opts.startId, where: whereFor(f, opts.city, "post") });
+  // The one they tapped stays first; the rest follow their taste.
+  const lead = opts.startId && found[0]?.id === opts.startId ? 1 : 0;
+  const posts = [...found.slice(0, lead), ...await rankPosts(viewerId, found.slice(lead), await followingIds(viewerId))];
   // Paid posts would ignore what someone just asked for, so they only run in the unfiltered feed.
   const all = filtered ? posts : await withFeaturedPosts(posts, viewerId, opts.city, (id) => getPost(id, viewerId));
   return { ...base, friends: 0, items: await postCards(viewerId, all) };

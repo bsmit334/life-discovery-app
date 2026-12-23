@@ -1,13 +1,17 @@
 // Recommendation logic, deliberately simple and explainable (see DECISIONS.md).
-// score = interest affinity + learned affinity + practical fit + quality + freshness - fatigue
+// score = taste (lib/taste.ts: interests, topics and tags learned from what they do) + practical fit + quality
+//         + freshness + something a friend openly shared - fatigue
 // The feed then mixes three kinds of picks so nobody is locked into one label:
 //   familiar  - what you said you like, or have shown you like
 //   adjacent  - shares something with what you saved, tried or do now ("because you liked X")
 //   surprise  - an area you haven't explored yet
 // How often surprises appear adapts to the person: if they engage with them, a few more;
 // if they skip them, a few fewer (always between 1 in 6 and 1 in 3).
-import type { Activity, BoardItem, Category, Feedback, FeedbackAction, Preferences } from "./types";
+import type { Activity, BoardItem, Category, Feedback, Preferences } from "./types";
+import { inSeason } from "./season";
 import { specificTags } from "./tags";
+import { FITS, tasteOf, toldTopics } from "./taste";
+import { topicLabel, topicsOf, type Topic } from "./topics";
 import { CATEGORY_LABELS } from "./types";
 
 export type Slot = "familiar" | "adjacent" | "surprise";
@@ -17,6 +21,8 @@ export interface Recommendation {
   score: number;
   slot: Slot;
   reasons: string[];
+  /** Close to something they've shown they like. */
+  fits?: boolean;
   /** Set on a paid, labelled Featured card (lib/placements.ts). */
   featured?: { placementId: string; label: string; surface: "home" | "explore" | "reels" };
   /** Set on a free card that Lively chose by hand (lib/picks.ts). Nobody paid for it. */
@@ -51,15 +57,16 @@ export const hasRealPhoto = (m: Activity["media"]) => m.kind !== "placeholder" &
 /**
  * Photo grids look unfinished when maps and plain tiles bunch up near the top. Keep the order, but let
  * only one card without a photo through after every `every` photo cards. The others follow at the end.
+ * One that fits this person well only waits half as long: many hobby shops have no photo yet.
  */
-export function photosFirst<T extends { activity: { media: Activity["media"] } }>(recs: T[], every = 11): T[] {
+export function photosFirst<T extends { activity: { media: Activity["media"] }; fits?: boolean }>(recs: T[], every = 11): T[] {
   const plain = recs.filter((r) => !hasRealPhoto(r.activity.media));
   const out: T[] = [];
   let n = 0;
   for (const r of recs) {
     if (!hasRealPhoto(r.activity.media)) continue;
     out.push(r);
-    if (++n % every === 0 && plain.length) out.push(plain.shift()!);
+    if (plain.length && ++n >= (plain[0].fits ? Math.ceil(every / 2) : every)) { out.push(plain.shift()!); n = 0; }
   }
   return [...out, ...plain];
 }
@@ -68,8 +75,6 @@ export function photosFirst<T extends { activity: { media: Activity["media"] } }
 export const EXPLORATION_EVERY = 4;
 /** Every Nth card (that isn't a surprise) is an "adjacent" pick when one is available. */
 export const ADJACENT_EVERY = 3;
-
-const clamp = (n: number, lo = -3, hi = 3) => Math.max(lo, Math.min(hi, n));
 
 export function defaultPreferences(userId: string): Preferences {
   return {
@@ -87,46 +92,6 @@ export function defaultPreferences(userId: string): Preferences {
   };
 }
 
-const FEEDBACK_WEIGHTS: Record<FeedbackAction, { cat: number; tag: number }> = {
-  interested: { cat: 0.5, tag: 0.3 },
-  want_to_try: { cat: 1, tag: 0.5 },
-  not_for_me: { cat: -0.6, tag: -0.4 },
-};
-
-/** Update learned weights in place from one feedback action. */
-export function learnFromFeedback(prefs: Preferences, activity: Activity, action: FeedbackAction) {
-  const w = FEEDBACK_WEIGHTS[action];
-  bump(prefs, `cat:${activity.category}`, w.cat);
-  for (const t of activity.tags) bump(prefs, `tag:${t}`, w.tag);
-}
-
-/** Lighter, implicit signals from what people do (not just what they tap). */
-export type Signal = "view" | "save" | "plan" | "outbound" | "skip";
-const SIGNAL_WEIGHTS: Record<Signal, { cat: number; tag: number }> = {
-  view: { cat: 0.1, tag: 0.05 }, // opened the details
-  save: { cat: 0.3, tag: 0.2 }, // saved to Curious
-  plan: { cat: 0.6, tag: 0.4 }, // moved to Planning
-  outbound: { cat: 0.3, tag: 0.2 }, // tapped the website, booking or directions link
-  skip: { cat: -0.1, tag: -0.08 }, // swiped past it (/swipe): far milder than "Not for me"
-};
-
-export function learnFromSignal(prefs: Preferences, activity: Activity, signal: Signal, undo = false) {
-  const w = SIGNAL_WEIGHTS[signal], way = undo ? -1 : 1;
-  bump(prefs, `cat:${activity.category}`, w.cat * way);
-  for (const t of activity.tags) bump(prefs, `tag:${t}`, w.tag * way);
-}
-
-/** Reflections after trying something are the strongest signal we have. */
-export function learnFromReflection(prefs: Preferences, activity: Activity, enjoyment: number, wouldDoAgain: boolean) {
-  const delta = (enjoyment - 3) * 0.4 + (wouldDoAgain ? 0.3 : -0.3);
-  bump(prefs, `cat:${activity.category}`, delta);
-  for (const t of activity.tags) bump(prefs, `tag:${t}`, delta * 0.75);
-}
-
-function bump(prefs: Preferences, key: string, delta: number) {
-  prefs.learned[key] = clamp((prefs.learned[key] ?? 0) + delta);
-}
-
 // Common words that say nothing about interests ("Matches \"the\"" was showing up).
 const STOPWORDS = new Set("the and for you your are was were with from that this have has had not but all any can our out who what when where which how why its into onto than then them they their there these those just like more most some very really much many also get got about after before over under again only own same too will would could should been being doing does did its i'm im day days week weeks time times work working job jobs stuff thing things lot lots try want need make made going go new one two three".split(" "));
 function words(s: string): string[] {
@@ -140,24 +105,28 @@ function jitter(seed: string): number {
   return ((h >>> 0) % 1000) / 1000;
 }
 
-export function scoreActivity(a: Activity, prefs: Preferences, nowMs = Date.now()): { score: number; reasons: string[]; affinity: number } {
-  const reasons: string[] = [];
-  let affinity = 0;
+/** How far down an out-of-season idea goes: still there to save, but not in January's first picks. */
+const OUT_OF_SEASON = 2.5;
 
-  if (prefs.interests.includes(a.category)) {
-    affinity += 2;
-    reasons.push(`You said you're into ${CATEGORY_LABELS[a.category].toLowerCase()}`);
-  }
-  const catLearned = prefs.learned[`cat:${a.category}`] ?? 0;
-  const tagLearned = a.tags.reduce((s, t) => s + (prefs.learned[`tag:${t}`] ?? 0), 0) / Math.max(1, a.tags.length);
-  affinity += catLearned + tagLearned * 1.5;
-  if (catLearned + tagLearned > 0.6) reasons.push("Similar to things you've saved");
+let lastTold: { text: string; topics: Set<Topic> } | undefined;
+/** The same few sentences are checked against thousands of listings in a row. */
+function toldTopicsOf(text: string) {
+  if (lastTold?.text !== text) lastTold = { text, topics: toldTopics({ curiousAbout: text }) };
+  return lastTold.topics;
+}
 
-  const curious = new Set(words(prefs.curiousAbout + " " + prefs.typicalDay));
-  const hits = [...a.tags.flatMap((t) => t.split("-")), ...words(a.title)].filter((w) => curious.has(w));
-  if (hits.length) {
+export function scoreActivity(a: Activity, prefs: Preferences, nowMs = Date.now(), common?: (tag: string) => number): { score: number; reasons: string[]; affinity: number; topic?: Topic } {
+  const taste = tasteOf(a, prefs, common);
+  const reasons = [...taste.reasons];
+  let affinity = taste.score;
+
+  const told = prefs.curiousAbout + " " + prefs.typicalDay;
+  const curious = new Set(words(told));
+  const hits = curious.size ? [...a.tags.flatMap((t) => t.split("-")), ...words(a.title)].filter((w) => curious.has(w)) : [];
+  const said = curious.size ? topicsOf(a).find((t) => toldTopicsOf(told).has(t)) : undefined;
+  if (hits.length || said) {
     affinity += 1.2;
-    reasons.push(`Matches "${hits[0]}" from what you told us`);
+    reasons.push(hits.length ? `Matches "${hits[0]}" from what you told us` : `Fits what you told us: ${topicLabel(said!).toLowerCase()}`);
   }
 
   let fit = 0;
@@ -177,11 +146,12 @@ export function scoreActivity(a: Activity, prefs: Preferences, nowMs = Date.now(
   if (prefs.social === "solo" && a.social !== "social") reasons.push("Works solo");
   if (prefs.social === "social" && a.social === "social") reasons.push("A good way to meet people");
   if (prefs.time === "evening" && /full day|weekend/i.test(a.timeText)) fit -= 0.6;
+  if (!inSeason(a, new Date(nowMs).getMonth())) fit -= OUT_OF_SEASON;
 
   const ageDays = (nowMs - Date.parse(a.createdAt)) / 864e5;
   const freshness = Math.max(0, 0.3 - ageDays / 100);
   const score = affinity + fit + a.quality * 0.5 + freshness;
-  return { score, reasons, affinity };
+  return { score, reasons, affinity, topic: taste.topic };
 }
 
 /** What a person has been shown and how they responded, by slot (last 30 days). */
@@ -202,6 +172,9 @@ export function explorationEvery(stats?: SlotStats): number {
   return Math.round(1 / share);
 }
 
+/** What friends have openly shared, by activity id (lib/sharing.ts friendPicks). Never holds anything private. */
+export type FriendPicks = Map<string, "going" | "saved">;
+
 export interface FeedInput {
   activities: Activity[];
   prefs: Preferences;
@@ -210,17 +183,42 @@ export interface FeedInput {
   /** How many times each activity was shown to this user recently (for fatigue). */
   impressions?: Record<string, number>;
   slotStats?: SlotStats;
+  friends?: FriendPicks;
   seed?: string;
   nowMs?: number;
 }
 
-type Scored = { a: Activity; score: number; reasons: string[]; affinity: number };
+type Scored = { a: Activity; score: number; reasons: string[]; affinity: number; topic?: Topic };
 
-export function buildFeed({ activities, prefs, feedback, board, impressions = {}, slotStats, seed = "", nowMs = Date.now() }: FeedInput): Recommendation[] {
+/** Said when nothing about the person explains a pick. */
+export const NO_REASON = "A good one to start with";
+/** Certificates, side businesses, programs and big trips are commitments, not a "something different" for tonight. */
+const isBigStep = (a: Activity) => /^gd_(cert|biz|hustle|skill|workout)-/.test(a.id) || a.category === "career" || a.tags.includes("big-trip");
+/** Every Nth card may be one without a real photo. Pages that show photos leave them out, and the mix still holds. */
+const PLAIN_EVERY = 6;
+/** Each card on the same topic among the last few costs this much, so one hobby leads without filling the screen. */
+const SAME_TOPIC = 0.45;
+
+export function buildFeed({ activities, prefs, feedback, board, impressions = {}, slotStats, friends, seed = "", nowMs = Date.now() }: FeedInput): Recommendation[] {
   const rejected = new Set(feedback.filter((f) => f.action === "not_for_me").map((f) => f.activityId));
   const reacted = new Set(feedback.map((f) => f.activityId));
   const onBoard = new Set(board.map((b) => b.activityId).filter(Boolean) as string[]);
   const byId = new Map(activities.map((a) => [a.id, a]));
+
+  // How widespread each tag is, and in which areas: sharing a rare tag means more than sharing a common one.
+  const tagCount = new Map<string, number>();
+  const tagInPicked = new Map<string, Map<Category, number>>();
+  for (const a of activities) for (const t of specificTags(a.tags)) {
+    tagCount.set(t, (tagCount.get(t) ?? 0) + 1);
+    if (prefs.interests.includes(a.category)) {
+      const by = tagInPicked.get(t) ?? new Map<Category, number>();
+      by.set(a.category, (by.get(a.category) ?? 0) + 1);
+      tagInPicked.set(t, by);
+    }
+  }
+  const all = Math.log(Math.max(10, activities.length));
+  const common = (t: string) => Math.min(0.9, Math.log(tagCount.get(t) ?? 1) / all);
+  const links = (a: Activity) => specificTags(a.tags).filter((t) => common(t) < 0.5);
 
   // "Sources": things this person liked, saved, tried or does now. Adjacent picks hang off these.
   const sources: { a: Activity; why: string }[] = [];
@@ -233,21 +231,29 @@ export function buildFeed({ activities, prefs, feedback, board, impressions = {}
   for (const b of boardOrder) if (b.state === "tried") addSource(b.activityId, "Because you tried %s");
   for (const b of boardOrder) addSource(b.activityId, "Because you saved %s");
   for (const f of feedback) if (f.action !== "not_for_me") addSource(f.activityId, "Because you liked %s");
-  // Only specific tags link two things: "indoor" or "idea" would make anything "because you saved" anything.
-  const sourceTags = new Set(sources.flatMap((s) => specificTags(s.a.tags)));
-  // Tags that show up in the categories someone picked, so we can suggest neighbours early on.
-  const interestTags = new Map<string, Category>();
-  for (const a of activities) if (prefs.interests.includes(a.category)) for (const t of specificTags(a.tags)) if (!interestTags.has(t)) interestTags.set(t, a.category);
+  // What two things have in common: a topic, or a tag that few things have. The first source with it gives the reason.
+  const bySource = new Map<string, { a: Activity; why: string }[]>();
+  const marks = (a: Activity) => [...topicsOf(a), ...links(a).map((t) => `#${t}`)];
+  for (const s of sources) for (const m of marks(s.a)) bySource.set(m, [...(bySource.get(m) ?? []), s]);
+  /** The picked area a tag mostly belongs to. "City" is in a museum and in Cancun, so it links neither to collecting. */
+  const areaOf = (t: string): Category | undefined => {
+    for (const [c, n] of tagInPicked.get(t) ?? []) if (n / tagCount.get(t)! >= 0.3 && n > 1) return c;
+  };
 
   const scored: Scored[] = activities
     .filter((a) => a.status === "published" && !rejected.has(a.id) && !onBoard.has(a.id))
     .map((a) => {
-      const s = scoreActivity(a, prefs, nowMs);
+      const s = scoreActivity(a, prefs, nowMs, common);
       // Already reacted to: let the feed move on to new things.
       const seen = reacted.has(a.id) ? -1.5 : 0;
       // Shown several times and passed over: ease it back so the feed stays fresh.
       const fatigue = reacted.has(a.id) ? 0 : Math.min(1.5, Math.max(0, (impressions[a.id] ?? 0) - 2) * 0.3);
-      return { a, ...s, score: s.score + seen - fatigue + jitter(seed + a.id) * 0.3 };
+      // A certificate or a week away needs more than one shared topic to come up early.
+      const big = isBigStep(a) && !prefs.interests.includes(a.category) ? 0.8 : 0;
+      // A nudge, not a takeover: it can't lift something they clearly don't like.
+      const friend = s.affinity > -0.5 ? friends?.get(a.id) : undefined;
+      if (friend) s.reasons.unshift(friend === "going" ? "A friend is going" : "On a board a friend shares with you");
+      return { a, ...s, score: s.score + seen - fatigue - big + (friend === "going" ? 0.8 : friend ? 0.5 : 0) + jitter(seed + a.id) * 0.3 };
     })
     .sort((x, y) => y.score - x.score);
 
@@ -256,23 +262,25 @@ export function buildFeed({ activities, prefs, feedback, board, impressions = {}
   const isUnexplored = (a: Activity) =>
     !prefs.interests.includes(a.category) && learnedCat(a) <= 0 && !sources.some((s) => s.a.category === a.category);
   const adjacentReason = (a: Activity): string | undefined => {
-    const shared = a.tags.find((t) => sourceTags.has(t));
-    if (shared) {
+    for (const m of marks(a)) {
+      const from = bySource.get(m);
       // Prefer a saved thing from the same category, so the reason reads as a real connection.
-      const src = sources.find((s) => s.a.tags.includes(shared) && s.a.category === a.category) ?? sources.find((s) => s.a.tags.includes(shared))!;
-      return src.why.replace("%s", `"${src.a.title}"`);
+      const src = from?.find((s) => s.a.category === a.category) ?? from?.[0];
+      if (src) return src.why.replace("%s", `"${src.a.title}"`);
     }
-    const t = a.tags.find((x) => interestTags.has(x));
     // Plain words only: tags are internal labels (some come from imports), so never show them.
-    if (t) return `Because you're into ${CATEGORY_LABELS[interestTags.get(t)!].toLowerCase()}`;
+    for (const t of links(a)) { const c = areaOf(t); if (c) return `Because you're into ${CATEGORY_LABELS[c].toLowerCase()}`; }
     return undefined;
   };
 
+  // The mix is made from cards with a real photo, because those are the ones pages show first.
+  const pretty = scored.filter((s) => hasRealPhoto(s.a.media));
+  const plain = scored.filter((s) => !hasRealPhoto(s.a.media));
   const fresh = (s: Scored) => !reacted.has(s.a.id);
-  const surprisePool = scored.filter((s) => isUnexplored(s.a) && fresh(s)).sort((x, y) => y.score - y.affinity - (x.score - x.affinity));
-  const adjacentPool = scored.filter((s) => !isFamiliar(s.a) && !isUnexplored(s.a) && fresh(s) && adjacentReason(s.a));
-  const adjacentEarly = scored.filter((s) => !isFamiliar(s.a) && fresh(s) && adjacentReason(s.a) && !adjacentPool.includes(s));
-  const adjacentAll = [...adjacentPool, ...adjacentEarly];
+  const light = (s: Scored) => !isBigStep(s.a);
+  const surprises = pretty.filter((s) => isUnexplored(s.a) && fresh(s)).sort((x, y) => y.score - y.affinity - (x.score - x.affinity));
+  const surprisePool = [...surprises.filter(light), ...surprises.filter((s) => !light(s))];
+  const adjacentAll = pretty.filter((s) => !isFamiliar(s.a) && fresh(s) && adjacentReason(s.a));
 
   const every = explorationEvery(slotStats);
   const out: Recommendation[] = [];
@@ -286,36 +294,36 @@ export function buildFeed({ activities, prefs, feedback, board, impressions = {}
     for (const s of surprisePool) {
       if (used.has(s.a.id) || looked.has(s.a.category)) continue;
       looked.add(s.a.category);
-      if (!best || (surprised.get(s.a.category) ?? 0) < (surprised.get(best.a.category) ?? 0)) best = s;
+      // Areas made up only of big steps wait until the lighter ones run out.
+      if (!best || (light(s) || !light(best)) && (surprised.get(s.a.category) ?? 0) < (surprised.get(best.a.category) ?? 0)) best = s;
     }
     if (best) surprised.set(best.a.category, (surprised.get(best.a.category) ?? 0) + 1);
     return best;
   };
-  const next = (pool: Scored[]) => pool.find((s) => !used.has(s.a.id));
-  /** Best remaining overall, but avoid three of the same category in a row when there's a close alternative. */
-  const nextMain = () => {
-    const last = out.slice(-2).map((r) => r.activity.category);
+  const recent: Scored[] = [];
+  const kindOf = (s: Scored) => s.topic ?? s.a.category;
+  /**
+   * Best remaining, with some variety: each card like the last few has to be that much better to come next, and three
+   * of the same area in a row are avoided when there's a close alternative.
+   */
+  const pickFrom = (pool: Scored[]) => {
+    const last = recent.slice(-2).map((r) => r.a.category);
     const repeat = last.length === 2 && last[0] === last[1] ? last[0] : undefined;
-    let first: Scored | undefined;
-    let looked = 0;
-    for (const s of scored) {
+    let best: Scored | undefined, top = -Infinity, first: Scored | undefined, looked = 0;
+    for (const s of pool) {
       if (used.has(s.a.id)) continue;
       first ??= s;
-      if (!repeat || s.a.category !== repeat) return s;
-      if (++looked >= 6) break;
+      // Scores only fall from here, so nothing further down can win.
+      if (s.score < top || ++looked > 60) break;
+      const worth = s.score - recent.filter((r) => kindOf(r) === kindOf(s)).length * SAME_TOPIC - (s.a.category === repeat ? 2 : 0);
+      if (worth > top) { top = worth; best = s; }
     }
-    return first;
+    return best ?? first;
   };
-
-  while (out.length < scored.length) {
-    const pos = out.length + 1;
-    const wantSurprise = pos % every === 0;
-    const wantAdjacent = !wantSurprise && pos % ADJACENT_EVERY === 0;
-    let pick = wantSurprise ? nextSurprise() : wantAdjacent ? next(adjacentAll) : undefined;
-    pick ??= nextMain();
-    if (!pick) break;
+  const add = (pick: Scored, wantSurprise: boolean) => {
     used.add(pick.a.id);
-
+    recent.push(pick);
+    if (recent.length > 5) recent.shift();
     let slot: Slot = "familiar";
     const reasons = [...pick.reasons];
     const adj = adjacentReason(pick.a);
@@ -326,8 +334,18 @@ export function buildFeed({ activities, prefs, feedback, board, impressions = {}
       slot = "adjacent";
       reasons.unshift(adj);
     }
-    if (reasons.length === 0) reasons.push("Popular with people getting started");
-    out.push({ activity: pick.a, score: pick.score, slot, reasons: reasons.slice(0, 3) });
+    if (reasons.length === 0) reasons.push(NO_REASON);
+    out.push({ activity: pick.a, score: pick.score, slot, reasons: reasons.slice(0, 3), ...(pick.affinity >= FITS ? { fits: true } : {}) });
+  };
+
+  for (let pos = 1; pos <= pretty.length; pos++) {
+    const wantSurprise = pos % every === 0;
+    const wantAdjacent = !wantSurprise && pos % ADJACENT_EVERY === 0;
+    const pick = (wantSurprise ? nextSurprise() : wantAdjacent ? pickFrom(adjacentAll) : undefined) ?? pickFrom(pretty);
+    if (!pick) break;
+    add(pick, wantSurprise);
+    if (pos % PLAIN_EVERY === 0) { const p = plain.find((s) => !used.has(s.a.id)); if (p) add(p, false); }
   }
+  for (const p of plain) if (!used.has(p.a.id)) add(p, false);
   return out;
 }

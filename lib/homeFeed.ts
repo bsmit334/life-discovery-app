@@ -5,7 +5,8 @@ import { cityToday } from "./dates";
 import { mixMedia, MAX_POSTS, type HomeMedia, type HomePost } from "./homeMix";
 import { liveVideos, OFFICIAL_VIDEOS, type VideoCard, type VideoEvent } from "./officialVideos";
 import { postCards } from "./reels";
-import { reelsFeed } from "./social";
+import { rankPosts } from "./rankPosts";
+import { followingIds, reelsFeed } from "./social";
 import { currentMovies, upcomingGames } from "./watch";
 
 const DAYS = 60;
@@ -13,10 +14,11 @@ const DAYS = 60;
 /** Real members' recent posts, by the same rules as Reels (blocks, new accounts, hidden posts). Demo posts stay out. */
 async function memberPosts(viewerId: string): Promise<HomePost[]> {
   const posts = await reelsFeed(viewerId, {
-    limit: MAX_POSTS,
+    limit: MAX_POSTS * 3,
     where: (from) => ({ sql: `not p.is_demo and not u.is_demo and p.created_at > now() - make_interval(days => $${from})`, params: [DAYS] }),
   });
-  return (await postCards(viewerId, posts)).filter((c): c is HomePost => c.kind === "post");
+  const best = (await rankPosts(viewerId, posts, await followingIds(viewerId))).slice(0, MAX_POSTS);
+  return (await postCards(viewerId, best)).filter((c): c is HomePost => c.kind === "post");
 }
 
 async function videoEvents(city: CityId, today: string): Promise<VideoEvent[]> {

@@ -9,10 +9,12 @@ import { officialVideos } from "./homeFeed";
 import { localizeActivity } from "./localize";
 import { smallPhoto } from "./photoSize";
 import { inSeason, readiness } from "./quickstart";
-import { hasRealPhoto, type Recommendation } from "./recommend";
+import { hasRealPhoto, NO_REASON, type Recommendation } from "./recommend";
 import { allPublished, getFeed, getPreferences, getPublishedActivities } from "./services";
+import { friendPicks } from "./sharing";
 import { MIXES, STACK_SIZE, type CardKind, type Mix, type SwipeCard } from "./swipeKinds";
-import type { Activity, Category } from "./types";
+import { rankEvents } from "./taste";
+import type { Activity } from "./types";
 
 const EVENT_DAYS = 21;
 const CARD_PHOTO = 900;
@@ -96,24 +98,24 @@ export async function cardPool(userId: string, city: CityId, mix: Mix, seen: Set
   const today = cityToday();
   const month = Number(today.slice(5, 7)) - 1;
   const wantsEvents = mix === "all" || mix === "events";
-  const [feed, places, events, prefs] = await Promise.all([
+  const [feed, places, events, prefs, friends] = await Promise.all([
     mix === "events" ? [] : ready ?? getFeed(userId, city), allPublished(city),
-    wantsEvents ? listEvents(userId, { city, from: today, to: addDays(today, EVENT_DAYS), limit: 200 }).catch(() => []) : [], getPreferences(userId),
+    wantsEvents ? listEvents(userId, { city, from: today, to: addDays(today, EVENT_DAYS), limit: 200 }).catch(() => []) : [], getPreferences(userId), wantsEvents ? friendPicks(userId) : { events: new Set<string>() },
   ]);
   const cards: SwipeCard[] = [];
   for (const r of feed) {
     if (seen.has(`activity:${r.activity.id}`) || !kindOfActivity(r.activity) || !inSeason(r.activity, month)) continue;
-    const c = activityCard(localizeActivity(r.activity, city), r.reasons.find((x) => !x.startsWith("Popular with")), month);
+    const c = activityCard(localizeActivity(r.activity, city), r.reasons.find((x) => x !== NO_REASON), month);
     if (c) cards.push(c);
   }
   // Events: what they're into first, then soonest. One card per name, so a weekly night doesn't fill the stack.
   const names = new Set<string>(), used = new Set<string>();
-  const likes = (c: Category) => (prefs.interests.includes(c) ? 1 : 0) + Math.max(-1, Math.min(1, prefs.learned[`cat:${c}`] ?? 0));
-  for (const e of events.filter((e) => e.kind !== "promotion" && !e.partnerPaid && !e.myRsvp && !seen.has(`event:${e.id}`)).sort((x, y) => likes(y.category) - likes(x.category) || x.startsOn.localeCompare(y.startsOn))) {
+  const open = events.filter((e) => e.kind !== "promotion" && !e.partnerPaid && !e.myRsvp && !seen.has(`event:${e.id}`));
+  for (const { event: e, why } of rankEvents(open, prefs, { today, friends: friends.events })) {
     const name = e.title.toLowerCase();
     if (names.has(name) || eventPhoto(e, places).generic) continue;
     names.add(name);
-    cards.push(eventCard(e, places, used, today));
+    cards.push({ ...eventCard(e, places, used, today), why });
   }
   await withVideos(cards, city);
   return cards;

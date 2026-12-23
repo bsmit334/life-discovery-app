@@ -15,8 +15,10 @@ import { trustStatus } from "@/lib/trust";
 import { surveyStatus } from "@/lib/survey";
 import VerifyEmailBanner from "@/components/VerifyEmailBanner";
 import PilotSurveyPrompt from "@/components/PilotSurvey";
-import { allPublished, getActivity, getFeed, listBoard, listReflections } from "@/lib/services";
+import { allPublished, getActivity, getFeed, getPreferences, listBoard, listReflections } from "@/lib/services";
 import { BOARD_STATE_LABELS } from "@/lib/types";
+import { friendPicks } from "@/lib/sharing";
+import { FITS, rankEvents } from "@/lib/taste";
 import { hasRealPhoto, toCard, type Recommendation } from "@/lib/recommend";
 import { cityToday, daysUntil } from "@/lib/dates";
 import { listEvents, todayInLondon, type CityEventView } from "@/lib/cityEvents";
@@ -47,11 +49,11 @@ export default async function Home() {
   // Real dated events for this weekend, from What's on.
   const [wkFrom, wkTo] = weekendRange(todayInLondon());
   // Everything that doesn't depend on something else is asked for together, so nobody waits for one after another.
-  const [feed, board, reflections, weekendEvents, partners, trust, survey, stories, matches, me, media] = await Promise.all([
+  const [feed, board, reflections, weekendEvents, partners, trust, survey, stories, matches, me, prefs, friends, media] = await Promise.all([
     getFeed(u.id, city), listBoard(u.id), listReflections(u.id),
     listEvents(u.id, { city, from: wkFrom, to: wkTo, limit: 60 }).catch(() => [] as CityEventView[]),
     partnerEventsFor(u.id, city), // Lively partners' events (labelled), only for people whose interests match them.
-    trustStatus(u.id), surveyStatus(u.id), storyRings(u.id), friendMatches(u.id, 8), getOwnProfile(u.id),
+    trustStatus(u.id), surveyStatus(u.id), storyRings(u.id), friendMatches(u.id, 8), getOwnProfile(u.id), getPreferences(u.id), friendPicks(u.id),
     // Videos and photos: members' posts, topped up with official ones while there are few.
     homeMedia(u.id, city).catch((e) => { console.warn("home videos:", (e as Error).message); return [] as HomeMedia[]; }),
   ]);
@@ -77,14 +79,14 @@ export default async function Home() {
   const rest = await withFeatured(await withPicks(feed.filter((r) => !used.has(r.activity.id) && r.activity.category !== "career" && goodPhoto(r)).slice(0, IDEAS), u.id, city), u.id, "home", city);
   const plans = await Promise.all(board.filter((b) => b.state === "planning" || b.state === "want_to_try").slice(0, 8).map(async (b) => ({ ...b, activity: b.activityId ? await getActivity(b.activityId, u.id) : null })));
   const tried = reflections.length;
-  const thisWeekend = weekendEvents
-    .filter((e) => e.kind !== "promotion")
-    .slice(0, 8);
+  // The eight that fit them best, not the first eight by date.
+  const thisWeekend = rankEvents(weekendEvents.filter((e) => e.kind !== "promotion"), prefs, { today: todayInLondon(), friends: friends.events }).slice(0, 8);
   const places = thisWeekend.length || partners.length ? await allPublished() : [];
-  // Events with their own or their venue's photo first; general category photos last.
+  // What clearly fits them first, then events with their own or their venue's photo; general category photos last.
   const shown = new Set<string>();
   const partnerCards = partners.map((e) => ({ e, photo: eventPhoto(e, places, shown).src }));
-  const weekendCards = thisWeekend.filter((e) => !partners.some((p) => p.id === e.id)).map((e) => ({ e, photo: eventPhoto(e, places, shown) })).sort((x, y) => Number(x.photo.generic) - Number(y.photo.generic));
+  const weekendCards = thisWeekend.filter(({ event: e }) => !partners.some((p) => p.id === e.id)).map(({ event: e, fit }) => ({ e, fit, photo: eventPhoto(e, places, shown) }))
+    .sort((x, y) => Number(y.fit >= FITS) - Number(x.fit >= FITS) || Number(x.photo.generic) - Number(y.photo.generic));
   const cards = rest.map(toCard);
   const ideas = (n: number, title: string) => cards.length > n * 4 && <><h2 className="section-title">{title}</h2><PinGrid recs={cards.slice(n * 4, n * 4 + 4)} /></>;
 

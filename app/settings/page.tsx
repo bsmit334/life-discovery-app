@@ -1,10 +1,11 @@
 import Link from "next/link";
 import Nav from "@/components/Nav";
+import LearnedList from "@/components/LearnedList";
 import PreferencesForm from "@/components/PreferencesForm";
 import AccountActions from "@/components/AccountActions";
 import EditProfile from "@/components/EditProfile";
 import { requirePageUser } from "@/lib/session";
-import { getPreferences, listBoard, listReflections } from "@/lib/services";
+import { getLearned, getPreferences, listBoard, listReflections } from "@/lib/services";
 import { getOwnProfile } from "@/lib/social";
 import { storageMode } from "@/lib/storage";
 import RemindersForm from "@/components/RemindersForm";
@@ -52,8 +53,9 @@ export default async function Page() {
         </div>
         <section id="school" className="set-sec"><CommunitySettings initial={await getCommunity(u.id)} /></section>
         <h2 id="interests" className="section-title center set-sec">Your interests</h2>
-        <p className="muted center">Your feed uses these answers plus your Interested / Want to try / Not for me taps. It never locks you into a type: about 1 in 4 ideas is deliberately something different.</p>
+        <p className="muted center">What you see first comes from these answers and from what you do: things you try, plan, save and skip. About 1 in 4 ideas is deliberately something different.</p>
         <PreferencesForm initial={await getPreferences(u.id)} />
+        <LearnedList initial={await getLearned(u.id)} />
         <section id="privacy" className="set-sec"><SharingSettings initial={boardVis.visibility} available={boardVis.available} blocked={blocked} username={own.username} findable={findable} /></section>
         <section id="alerts" className="set-sec stack"><PhoneAlerts />
         <RemindersForm initial={reminders} available={available} emailReady={emailConfigured()} /></section>

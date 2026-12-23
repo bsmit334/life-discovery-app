@@ -612,3 +612,17 @@ friend requests and first messages from new people never reached a phone.
 - **A match becomes a plan** with the people who said yes. The first person to pick a night makes it; everyone else gets the link.
 - **Certificates, careers, promotions and paid spots are never cards,** and neither is anything without a real photo or out of season.
 - **Database: `supabase/043_swipe.sql`.** Until it runs, swiping alone works and the device remembers today's cards; swiping with friends stays hidden.
+
+## 54. Ordering by taste (Dec 23, 2026, Brenden's request)
+- **One taste score for everything:** ideas, places, events, members' posts and swipe cards. `lib/taste.ts` (the maths), `lib/topics.ts` (what things are about), `lib/recommend.ts` (the mix).
+- **Topics, not just areas.** Saving a boxing gym used to lift all of Movement. Now it lifts boxing and martial arts a lot, and Movement a little. Topics also join up tags that name one hobby differently, and events, which have few tags.
+- **What counts, most to least:** did it (more if they enjoyed it, less if they didn't), planned it or going, saved or swiped right, liked a post, opened it. Skips count a little against, "Not for me" more. Taking something back takes back what it taught.
+- **Old tastes halve every 120 days.** Interests someone picked never fade.
+- **Also in the score:** budget, energy, solo or social, season, and a small lift for what a friend openly shares.
+- **Variety stays:** about 1 in 4 is from an area they haven't explored, and one topic can't fill the screen.
+- **Friends' plans:** same rules as the Friends tab. Private boards and plans, and anyone blocked, never count. The reason says "a friend", never who.
+- **Not used:** gender, age, the food diary, private notes, location (we don't store it). Paid posts are added afterwards, labelled, and can't change the order.
+- **People can see it and change it:** "Why this?" on a card's menu, and "What Lively has learned" in Settings, where each thing can be removed.
+- **What's on keeps its date order.** A short "Picked for you" row sits on top.
+- **Measured** on 7 made-up people with one hobby and 4 saves each: 3.9 of the first 12 ideas were about their hobby, up from 2.1. The weights are still guesses until real people use it.
+- **No database change.**

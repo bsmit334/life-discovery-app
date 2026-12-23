@@ -6,7 +6,7 @@ import { cityToday } from "./dates";
 import { db, now } from "./db";
 import { AppError, missingTable } from "./errors";
 import type { Recommendation } from "./recommend";
-import { addCustomBoardItem, deleteBoardItem, learnSignal, listBoard, saveToBoard } from "./services";
+import { addCustomBoardItem, deleteBoardItem, learnAbout, learnSignal, listBoard, saveToBoard } from "./services";
 import { siteUrl } from "./siteUrl";
 import { cardPool, cardsByKey, pickStack } from "./swipeDeck";
 import { STACK_SIZE, type Mix, type SwipeCard, type TodayStack } from "./swipeKinds";
@@ -61,14 +61,17 @@ export async function saveCard(userId: string, c: SwipeCard): Promise<Saved> {
   }
   const had = board.find((b) => b.links.some((l) => l.endsWith(c.href)));
   if (had) return { itemId: had.id, fresh: false };
-  return { itemId: (await addCustomBoardItem(userId, { title: c.title, theme: c.category, notes: c.line, links: [eventLink(c)] })).id, fresh: true };
+  const item = await addCustomBoardItem(userId, { title: c.title, theme: c.category, notes: c.line, links: [eventLink(c)] });
+  await learnAbout(userId, c, "save");
+  return { itemId: item.id, fresh: true };
 }
 
 export async function answerCard(userId: string, input: { card?: unknown; yes?: unknown; mix: Mix }): Promise<Partial<Saved>> {
   const c = await cardFor(input.card);
   const yes = input.yes === true;
   const saved = yes ? await saveCard(userId, c) : {};
-  if (!yes && c.kind !== "event") await learnSignal(userId, c.key.slice("activity:".length), "skip");
+  if (!yes && c.kind === "event") await learnAbout(userId, c, "skip");
+  else if (!yes) await learnSignal(userId, c.key.slice("activity:".length), "skip");
   await off(async () => {
     await (await db()).query(
       "insert into swipe_seen (user_id, card, mix, yes, created_at) values ($1,$2,$3,$4,$5) on conflict (user_id, card) do update set yes = excluded.yes, mix = excluded.mix, created_at = excluded.created_at",
@@ -89,6 +92,7 @@ export async function undoSave(userId: string, c: SwipeCard, yes: boolean, itemI
   const activityId = c.kind === "event" ? null : c.key.slice("activity:".length);
   if (!yes) {
     if (activityId) await learnSignal(userId, activityId, "skip", true);
+    else await learnAbout(userId, c, "skip", true);
     return;
   }
   // Only the save this card made: the id has to be theirs and be for this card.
@@ -96,6 +100,7 @@ export async function undoSave(userId: string, c: SwipeCard, yes: boolean, itemI
   if (!item || (activityId ? item.activityId !== activityId : !item.links.some((l) => l.endsWith(c.href)))) return;
   await deleteBoardItem(userId, item.id);
   if (activityId) await learnSignal(userId, activityId, "save", true);
+  else await learnAbout(userId, c, "save", true);
 }
 
 export async function exportSwipes(userId: string) {
