@@ -113,10 +113,12 @@ export default function NightPlanner({ today, nights, areas, city, invited, arou
                   <select aria-label={`Stop ${i + 1}: what kind`} value={r.kind} onChange={(e) => change(r.key, { kind: e.target.value as StopKind })}>
                     {STOP_KINDS.map((k) => <option key={k} value={k}>{STOP_LABELS[k]}</option>)}
                   </select>
-                  <input type="time" aria-label={`Stop ${i + 1}: time`} value={toTimeInput(r.timeText)} onChange={(e) => change(r.key, { timeText: fromTimeInput(e.target.value) })} />
                   <button type="button" className="icon-btn" aria-label={`Remove stop ${i + 1}`} disabled={rows.length === 1} onClick={() => setRows(rows.filter((x) => x.key !== r.key))}><Icon name="x" size={16} /></button>
                 </div>
-                {custom && <input className="stop-name" aria-label={`Stop ${i + 1}: name`} value={r.label} maxLength={40} placeholder="Name it (optional): Pre-drinks" onChange={(e) => change(r.key, { label: e.target.value })} />}
+                <div className="stop-pair">
+                  <input type="time" aria-label={`Stop ${i + 1}: time`} value={toTimeInput(r.timeText)} onChange={(e) => change(r.key, { timeText: fromTimeInput(e.target.value) })} />
+                  {custom && <input aria-label={`Stop ${i + 1}: name`} value={r.label} maxLength={40} placeholder="Name (optional)" onChange={(e) => change(r.key, { label: e.target.value })} />}
+                </div>
                 {r.spot ? (
                   <div className="stop-spot">
                     <Icon name={r.spot.home ? "lock" : "pin"} size={18} />
@@ -124,7 +126,7 @@ export default function NightPlanner({ today, nights, areas, city, invited, arou
                     <button type="button" className="linkish small" onClick={() => setTyping(r)}>Edit</button>
                     <button type="button" className="linkish small" onClick={() => change(r.key, { spot: undefined })}>Clear</button>
                   </div>
-                ) : <button type="button" className="linkish small stop-know" onClick={() => setTyping(r)}><Icon name="pin" size={14} /> I know where: type any {custom ? "address" : "place"}</button>}
+                ) : <button type="button" className="btn sm stop-know" onClick={() => setTyping(r)}><Icon name="pin" size={14} /> I know where we're going</button>}
               </li>
             ))}
           </ol>

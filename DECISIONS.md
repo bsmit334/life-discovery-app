@@ -474,3 +474,12 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
   Whether that works depends on which page a fresh server opens first: `/food` first broke that server until the next deploy.
 - `lib/db.ts` now loads the starter content only when it's needed, and `lib/services.ts` loads friends, messages, social and placements where it uses them.
 - **`tests/importCircles.test.ts` fails if a circle comes back** and names it. Run it before every publish: it takes two seconds.
+
+## 43. Any address on a night out, and your own list of stops (Dec 22, 2026, Brenden's request)
+- **Any address works as a spot,** with a unit number and how to get in. The person says whether it's a public place or someone's home,
+  because that decides who sees it.
+- **A home's address follows the watch party rule** (`plan_homes`): whoever added it, whoever made the plan, friends that person invited,
+  and anyone they say yes to. It's never on the link, the poster or an alert, it isn't looked up on a map, and it's deleted a week later.
+  If someone types the street as the name, we call it "Sam's place" instead.
+- **The quick way stays the default.** "Choose the stops myself" opens the list; until then it's still a night, a mood and who's coming.
+- **Names and notes can change after the night is locked in** ("booked for 8 under Sam"). Times and order can't until it's opened up again.

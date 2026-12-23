@@ -3143,9 +3143,11 @@ html:has(.lboard.on-canvas) { overflow: hidden; overscroll-behavior: none; }
 .route-more .spot-own { width: 100%; }
 .stop-list { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 10px; }
 .stop-list li { border: 1.5px solid var(--line); border-radius: 16px; padding: 10px; display: grid; gap: 8px; }
-.stop-line { display: grid; grid-template-columns: auto minmax(0, 1fr) 124px auto; gap: 8px; align-items: center; }
-.stop-line select, .stop-line input { min-width: 0; width: 100%; padding-left: 10px; padding-right: 6px; }
-.stop-know { justify-self: start; min-height: 32px; }
+.stop-line { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.stop-pair { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 8px; }
+.stop-pair input { min-width: 0; width: 100%; padding-left: 12px; padding-right: 8px; }
+.stop-know { justify-self: start; }
+.night-route li + li { margin-top: 14px; }
 .stop-spot { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 10px; align-items: center; background: var(--soft); border-radius: 12px; padding: 8px 12px; font-size: 14px; }
 .stop-spot b, .stop-spot .small.ellipsis { display: block; }
 .stop-more { justify-content: center; }
