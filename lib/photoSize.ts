@@ -2,7 +2,7 @@
 // copy if the address asks for one. Anything else is used as it is.
 export function smallPhoto(url: string, width = 500): string {
   try {
-    if (/^https:\/\/(thumb|upload)\.wikimedia\.org\/.*\/thumb\/.*\/1280px-/.test(url)) return url.replace("/1280px-", `/${width <= 330 ? 330 : 500}px-`); // only their standard sizes
+    if (/^https:\/\/(thumb|upload)\.wikimedia\.org\/.*\/thumb\/.*\/1280px-/.test(url)) return url.replace("/1280px-", `/${width <= 330 ? 330 : width <= 500 ? 500 : 960}px-`); // only their standard sizes
     const u = new URL(url);
     if (u.hostname === "images.unsplash.com") {
       const w = Number(u.searchParams.get("w")), h = Number(u.searchParams.get("h"));

@@ -3,6 +3,7 @@ import "./stories.css";
 import "./own.css";
 import "./profile-design.css";
 import type { Metadata, Viewport } from "next";
+import PhotoGuard from "@/components/PhotoGuard";
 import PwaSetup from "@/components/PwaSetup";
 import PageChrome from "@/components/PageChrome";
 import InstallTip from "@/components/InstallTip";
@@ -42,6 +43,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <PageChrome />
         {children}
+        <PhotoGuard />
         <InstallTip />
         <PwaSetup />
       </body>

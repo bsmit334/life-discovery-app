@@ -3201,3 +3201,6 @@ body:has(.modal-back) .toast-row { top: calc(14px + var(--safe-top)); bottom: au
 .stop-spot { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 10px; align-items: center; background: var(--soft); border-radius: 12px; padding: 8px 12px; font-size: 14px; }
 .stop-spot b, .stop-spot .small.ellipsis { display: block; }
 .stop-more { justify-content: center; }
+
+/* A photo still arriving shows a soft grey space, never the half that has come so far (components/PhotoGuard.tsx). */
+img[data-wait] { background-color: var(--soft); object-position: 0 -99999px; }
