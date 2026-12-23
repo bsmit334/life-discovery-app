@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { boardVars } from "./vars";
 import { CardFace, CoverLayout, ScrapbookLayout, VisionLayout, type Piece } from "./Looks";
 import { CollageLayout } from "./Collage";
-import { TileMedia, photoOf, sheetSize, themeLabel, tilt, type Item } from "./media";
+import { TileMedia, labelOf, photoOf, sheetSize, themeLabel, tilt, type Item } from "./media";
 import { pieceTitle } from "./PlanFace";
 import FreeBoard from "./FreeBoard";
 import Icon from "../Icon";
@@ -28,7 +28,7 @@ export default function SharedBoardView({ board, still }: { board: SharedBoard; 
   const [looking, setLooking] = useState<Item | null>(null);
   const s = board.style;
   const items = useMemo(() => arrange(board.tiles.map((t) => ({
-    ...BLANK, id: t.id, title: t.title, theme: t.theme, state: t.state, activity: t.activity ?? null, activityId: t.activity?.id ?? null,
+    ...BLANK, id: t.id, title: t.title, label: s.labels[t.id], theme: t.theme, state: t.state, activity: t.activity ?? null, activityId: t.activity?.id ?? null,
     cover: t.photo ? { kind: "image" as const, url: t.photo, href: "#" } : null,
   }) as unknown as Item), s.order), [board]);
 
@@ -119,10 +119,10 @@ export default function SharedBoardView({ board, still }: { board: SharedBoard; 
                 {pin}
                 <div className="bt-media">
                   <TileMedia i={i} photos={photos} large={z === "l"} />
-                  {view.layout !== "grid" && view.layout !== "pinned" && named && !note && <><span className="bt-shade" /><span className="bt-title">{i.title}</span></>}
+                  {view.layout !== "grid" && view.layout !== "pinned" && named && !note && <><span className="bt-shade" /><span className="bt-title">{labelOf(i)}</span></>}
                   {badge(i)}
                 </div>
-                {(view.layout === "grid" || view.layout === "pinned") && named && !(note && view.layout === "pinned") && <span className="bt-caption">{i.title}</span>}
+                {(view.layout === "grid" || view.layout === "pinned") && named && !(note && view.layout === "pinned") && <span className="bt-caption">{labelOf(i)}</span>}
               </button>
             );
           })}

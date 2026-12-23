@@ -7,6 +7,7 @@ import { bestOf, sayRecord } from "@/lib/records";
 import { smallPhoto } from "@/lib/photoSize";
 import { BOOKING_TYPES, PIECE_KINDS, budgetSum, trackerGoal, isVideo, linkInfo, trackerNow, youtubeId, type Piece } from "@/lib/boardPieces";
 import { dollars, shortRange } from "@/lib/ranges";
+import { fitText, shortName } from "@/lib/shortName";
 import { FLOW_BOX, FLOW_COLORS, drawFlow, flowProgress, skippedIn, type Flow } from "@/lib/flow";
 
 /** A plan piece's name, for its tile. */
@@ -34,23 +35,23 @@ export default function PlanFace({ piece: p, photo }: { piece: Piece; photo?: st
       const b = p.data, soon = b.start ? away(b.start) : "";
       return card(b.type === "other" ? "Save the date" : BOOKING_TYPES[b.type], (
         <>
-          <b className="pf-title">{b.title}</b>
+          <b className="pf-title">{shortName(b.title, 40)}</b>
           <span className="pf-foot"><span>{b.start ? `${dayOf(b.start)}${b.end ? ` to ${dayOf(b.end)}` : ""}` : b.place}</span>{soon && <em>{soon}</em>}</span>
         </>
       ), "ticket");
     }
     case "link": {
       const k = linkInfo(p.data.url), yt = youtubeId(p.data.url);
-      if (isVideo(p.data.url)) return <span className="tm pf pf-video">{yt && <img src={`https://i.ytimg.com/vi/${yt}/hqdefault.jpg`} alt="" loading="lazy" referrerPolicy="no-referrer" />}<span className="pf-play"><Icon name="play" size={16} /></span><b className="pf-title">{p.data.title}</b></span>;
-      return card(k.label, <><span className="pf-file" style={{ background: k.tone }}>{k.short}</span><b className="pf-title">{p.data.title}</b></>);
+      if (isVideo(p.data.url)) return <span className="tm pf pf-video">{yt && <img src={`https://i.ytimg.com/vi/${yt}/hqdefault.jpg`} alt="" loading="lazy" referrerPolicy="no-referrer" />}<span className="pf-play"><Icon name="play" size={16} /></span><b className="pf-title">{shortName(p.data.title, 40)}</b></span>;
+      return card(k.label, <><span className="pf-file" style={{ background: k.tone }}>{k.short}</span><b className="pf-title">{shortName(p.data.title, 40)}</b></>);
     }
     case "list": {
       const done = p.data.items.filter((x) => x.done).length;
       const rows = [...p.data.items].sort((a, b) => Number(a.done) - Number(b.done)).slice(0, 5);
       return card(p.data.items.length ? `${done} of ${p.data.items.length} done` : "Checklist", (
         <>
-          <b className="pf-title">{p.data.title}</b>
-          <span className="pf-rows">{rows.map((x) => <span key={x.id} className={x.done ? "done" : ""}><i />{x.text}</span>)}</span>
+          <b className="pf-title">{shortName(p.data.title, 40)}</b>
+          <span className="pf-rows">{rows.map((x) => <span key={x.id} className={x.done ? "done" : ""}><i />{shortName(x.text, 24)}</span>)}</span>
         </>
       ));
     }
@@ -70,7 +71,7 @@ export default function PlanFace({ piece: p, photo }: { piece: Piece; photo?: st
       return card(p.data.title, <><b className="pf-num">{n(now)}</b><span className="pf-foot"><span>of {trackerGoal(p.data).map(n).join(" to ")}</span></span><Meter pct={pct} /></>);
     }
     case "note":
-      return card("Note", <>{p.data.title && <b className="pf-title">{p.data.title}</b>}<span className="pf-text">{p.data.text}</span></>, "sticky");
+      return card("Note", <>{p.data.title && <b className="pf-title">{shortName(p.data.title, 40)}</b>}<span className="pf-text">{p.data.text}</span></>, "sticky");
     case "records": {
       const rows = p.data.items.flatMap((i) => { const b = bestOf(i); return b ? [{ i, b }] : []; }).sort((x, y) => y.b.at.localeCompare(x.b.at)).slice(0, 4);
       return card(p.data.title, rows.length
@@ -80,7 +81,7 @@ export default function PlanFace({ piece: p, photo }: { piece: Piece; photo?: st
     case "recipe":
     case "program": {
       const g = p.data;
-      const words = <><b className="pf-title">{g.title}</b>{g.facts && <span className="pf-foot"><span>{g.facts}</span></span>}</>;
+      const words = <><b className="pf-title">{shortName(g.title, 40)}</b>{g.facts && <span className="pf-foot"><span>{g.facts}</span></span>}</>;
       return g.photo ? <span className="tm pf pf-photo"><img src={smallPhoto(g.photo)} alt="" loading="lazy" referrerPolicy="no-referrer" /><span className="pf-in">{words}</span></span> : card(PIECE_KINDS[p.kind].label, words);
     }
     default:
@@ -102,12 +103,12 @@ function FlowFace({ flow, photo }: { flow: Flow; photo: string | null }) {
           <svg viewBox={`0 0 ${d.w} ${d.h}`} aria-hidden>{d.lines.map(([a, b, c, e], k) => <line key={k} x1={a} y1={b} x2={c} y2={e} />)}</svg>
           <span className={`pf-goal ${photo ? "pic" : ""}`} style={at(0, 0, d.w, FLOW_BOX.goal)}>
             {photo && <img src={photo} alt="" referrerPolicy="no-referrer" />}
-            <span><small>My goal</small><b>{flow.goal}</b></span>
+            <span><small>My goal</small><b style={{ fontSize: `calc(var(--u) * ${fitText(flow.goal, d.w - 24, FLOW_BOX.goal - 20, 21, 9)})` }}>{flow.goal}</b></span>
           </span>
           {d.boxes.map(({ node: n, x, y }) => (
             <span key={n.id} className={`pf-step ${n.done ? "done" : ""} ${pr.next?.id === n.id && !n.done ? "next" : ""} ${n.kind ?? ""} ${off.has(n.id) ? "off" : ""}`} style={at(x, y, FLOW_BOX.w, FLOW_BOX.h)}>
               {n.branch && <em>{n.branch}</em>}
-              <span style={n.color ? { background: FLOW_COLORS[n.color], color: "#1f1b17" } : undefined}><i>{n.kind === "milestone" ? <Icon name="star" size={9} /> : n.kind === "decision" && !n.done ? "?" : n.done && <Icon name="check" size={9} />}</i><b>{n.title}</b></span>
+              <span style={n.color ? { background: FLOW_COLORS[n.color], color: "#1f1b17" } : undefined}><i>{n.kind === "milestone" ? <Icon name="star" size={9} /> : n.kind === "decision" && !n.done ? "?" : n.done && <Icon name="check" size={9} />}</i><b style={{ fontSize: `calc(var(--u) * ${fitText(n.title, FLOW_BOX.w - 36, FLOW_BOX.h - 4, 12.5, 7)})` }}>{shortName(n.title, 60)}</b></span>
             </span>
           ))}
         </span>

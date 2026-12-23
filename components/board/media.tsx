@@ -8,8 +8,11 @@ import { photoSrc, type AlbumPhoto } from "@/lib/albums";
 import PlanFace from "./PlanFace";
 import { PairFace } from "./Album";
 import { fmtDate } from "@/lib/dates";
+import { shortName } from "@/lib/shortName";
 
 export type Item = BoardItem & { activity: Activity | null; cover?: { kind: "image" | "video"; url: string; href: string } | null;
+  /** The name you gave it on this board, in place of its title. */
+  label?: string;
   /** On a board you share with friends: the friend who added it (their save, not yours). */
   addedBy?: string;
   /** Not a save: a section of the board, shown as a photo that opens its own board. */
@@ -24,6 +27,9 @@ export type Item = BoardItem & { activity: Activity | null; cover?: { kind: "ima
 /** Things on the board that are there to be read, so they're never cropped, covered or captioned. */
 export const sheetSize = (i: Item): "big" | "small" | null => (i.pair || i.piece?.of.kind === "flow" ? "big" : i.piece ? "small" : null);
 export const spokenTitle = (i: Item) => i.title || (i.own ? "Your photo" : "");
+
+/** The words on its tile: the name you chose, or its title made short enough to show whole. */
+export const labelOf = (i: Item, max?: number) => i.label || (i.section ? i.title : shortName(i.title, max));
 
 export const themeLabel = (t: string) => CATEGORY_LABELS[t as Category] ?? (t ? t.replace(/^./, (c) => c.toUpperCase()) : "My ideas");
 export const openHref = (i: Item) => (i.cover ? i.cover.href : i.activityId ? `/activity/${i.activityId}` : null);
@@ -67,7 +73,7 @@ export function TileMedia({ i, photos, large, controls }: { i: Item; photos: Rec
   return (
     <div className="tm tm-note" data-sec={i.section ? i.section.key || i.id : undefined}>
       <span className="tm-note-kicker">{i.section ? sectionLine(i) : themeLabel(i.theme)}</span>
-      <span className="tm-note-title">{i.title}</span>
+      <span className="tm-note-title">{labelOf(i, 48)}</span>
     </div>
   );
 }

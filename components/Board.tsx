@@ -32,7 +32,8 @@ import { isFolder as folds, lookIn, placesIn, SHOWN_PIECES } from "@/lib/boardVi
 import ShareAlbum from "./board/ShareAlbum";
 import WhoSees, { type Shown, useAskInvite, useWhoSees, visIcon, visName } from "./board/WhoSees";
 import { boardVars, themeVars } from "./board/vars";
-import { TileMedia, photoOf, themeLabel, openHref, fmtDate, countdown, daysUntil, tilt, type Item, sheetSize, spokenTitle } from "./board/media";
+import { labelOf, TileMedia, photoOf, themeLabel, openHref, fmtDate, countdown, daysUntil, tilt, type Item, sheetSize, spokenTitle } from "./board/media";
+import { LABEL_MAX, shortName } from "@/lib/shortName";
 import type { JourneyPhoto } from "@/lib/journey";
 import { BOARD_STATES, BOARD_STATE_LABELS, CATEGORY_LABELS, type BoardItem, type BoardState, type Reflection } from "@/lib/types";
 import {
@@ -464,7 +465,7 @@ export default function Board({
   ];
   const photos = { ...style.photos, ...secPhotos };
   const pieces: Piece[] = weave<Piece>(
-    onBoard.map((i): Piece => ({ kind: "item", id: i.id, item: i })),
+    onBoard.map((i): Piece => ({ kind: "item", id: i.id, item: style.labels[i.id] ? { ...i, label: style.labels[i.id] } : i })),
     scopedCards.filter((c) => !isOff(c.id)).map((c): Piece => ({ kind: "card", id: c.id, card: c })),
     style.order,
   );
@@ -706,6 +707,15 @@ export default function Board({
     if (!p) { window.location.href = "/board"; return; }
     setBoards((xs) => xs.map((x) => (x.id === board.id ? { ...x, editors: (x.editors ?? []).filter((e) => e.id !== p.id) } : x)));
   }
+  /** The words on its tile, which can be shorter than its title. */
+  const nameField = (it: Item) => (
+    <div className="field">
+      <label htmlFor="is-label">Name on the board</label>
+      <input id="is-label" key={`b${it.id}`} defaultValue={style.labels[it.id] ?? ""} maxLength={LABEL_MAX} placeholder={shortName(it.title)}
+        onBlur={(e) => { const v = e.target.value.replace(/\s+/g, " ").trim(); if (v === (style.labels[it.id] ?? "")) return; const { [it.id]: _, ...rest } = style.labels; saveStyle({ labels: v ? { ...rest, [it.id]: v } : rest }); }} />
+      <p className="muted small" style={{ margin: "6px 0 0" }}>{it.cover ? "Only the board changes. The post keeps its own caption." : "Only this board changes. Leave it empty for the usual name."}</p>
+    </div>
+  );
   const shapePicker = (editing: Item) => (
     <div className="field">
                   <label>Shape on the collage</label>
@@ -862,9 +872,9 @@ export default function Board({
           {save && !done(i.state) && <span className="bt-state">{label}</span>}
           {done(i.state) && <Stamp date={triedAt(i)} small={size === "s" || layout === "grid"} />}
           {i.planDate && !done(i.state) && daysUntil(i.planDate) >= 0 && <span className="bt-date"><Icon name="calendar" size={12} /> {countdown(i.planDate)}</span>}
-          {layout === "collage" && !isNote && named && <span className="bt-title">{i.title}</span>}
+          {layout === "collage" && !isNote && named && <span className="bt-title">{labelOf(i)}</span>}
         </div>
-        {layout !== "collage" && named && !(isNote && layout === "pinned") && <span className="bt-caption">{i.title}</span>}
+        {layout !== "collage" && named && !(isNote && layout === "pinned") && <span className="bt-caption">{labelOf(i)}</span>}
 
       </>
     );
@@ -1026,7 +1036,7 @@ export default function Board({
                     <span className="dyg-photo"><TileMedia i={i} photos={style.photos} /></span>
                     <span className="dyg-body">
                       <small>{niceDay(i.planDate!)}</small>
-                      <b className="ellipsis">{i.title}</b>
+                      <b>{labelOf(i)}</b>
                       <span className="row" style={{ gap: 6, flexWrap: "nowrap" }}>
                         <button className="btn primary sm" onClick={() => setReflecting(i)}>I went</button>
                         <button className="btn sm" onClick={() => setPlanning(i)}>New night</button>
@@ -1046,7 +1056,7 @@ export default function Board({
                   <button key={i.id} className="upnext-card" onClick={() => setEditing(i)}>
                     <TileMedia i={i} photos={style.photos} />
                     <span className="upnext-when">{countdown(i.planDate!)}</span>
-                    <span className="upnext-title">{i.title}</span>
+                    <span className="upnext-title">{labelOf(i)}</span>
                   </button>
                 ))}
               </div>
@@ -1614,6 +1624,7 @@ export default function Board({
                 <button className="btn" onClick={() => setPicking({ kind: "item", item: editing })}><Icon name="image" size={16} /> Change photo here</button>
                 {board && <button className="btn" style={{ marginLeft: "auto", color: "var(--bad)", background: "transparent" }} onClick={() => { toggleMember(board.id, editing.id, false); setEditing(null); }}>Take off this board</button>}
               </div>
+              {nameField(editing)}
               {collageLayout && shapePicker(editing)}
               <p className="muted small" style={{ margin: 0 }}>Their notes and dates stay private to them. Taking it off this board doesn't remove their save.</p>
             </div>
@@ -1678,6 +1689,7 @@ export default function Board({
                   {style.coverId === editing.id ? "Board cover" : "Make board cover"}
                 </button>
               </div>
+              {nameField(editing)}
               {collageLayout && shapePicker(editing)}
               <div className="field"><label htmlFor="is-sec">Section</label>
                 <select id="is-sec" value={editing.theme} onChange={(e) => (e.target.value === "__new" ? openNewSection(editing.id) : patch(editing.id, { theme: e.target.value }))}>

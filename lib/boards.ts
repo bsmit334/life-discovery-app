@@ -122,7 +122,7 @@ async function mine(userId: string, id: string): Promise<LifeBoard> {
   return b;
 }
 
-export async function createBoard(userId: string, input: { name?: unknown; visibility?: unknown; itemIds?: unknown; type?: unknown; answers?: unknown; scratch?: unknown; theme?: unknown }): Promise<LifeBoard> {
+export async function createBoard(userId: string, input: { name?: unknown; visibility?: unknown; itemIds?: unknown; type?: unknown; answers?: unknown; scratch?: unknown; theme?: unknown; friends?: unknown }): Promise<LifeBoard> {
   const name = cleanName(input.name);
   if (!name) throw new AppError(400, "Give your board a name.");
   // Photos in an album are only for the people invited to it.
@@ -149,6 +149,12 @@ export async function createBoard(userId: string, input: { name?: unknown; visib
     for (const p of setup.pieces) {
       // The board is made either way: a piece that can't be added (plan pieces off, or at the limit) is just left out.
       try { await addPiece(userId, { ...p, boardId: id }); } catch (e) { if (!(e instanceof AppError)) throw e; break; }
+    }
+  }
+  // The friends picked while making it. The board is made either way: someone who can't be added is left out.
+  if (Array.isArray(input.friends)) {
+    for (const f of [...new Set(input.friends)].slice(0, MAX_MEMBERS)) {
+      try { await addEditor(userId, id, f); } catch (e) { if (!(e instanceof AppError)) throw e; }
     }
   }
   return mine(userId, id);
@@ -274,15 +280,15 @@ export async function foldBoard(userId: string, id: string): Promise<{ section: 
 }
 
 /** Friends (mutual follows) the owner could invite. */
-export async function inviteOptions(userId: string, boardId: string): Promise<BoardPerson[]> {
-  const b = await mine(userId, boardId);
+export async function inviteOptions(userId: string, boardId: string | null): Promise<BoardPerson[]> {
+  const b = boardId ? await mine(userId, boardId) : null;
   const rows = await (await db()).query(
     `select u.id, u.name, u.username from users u
       where u.id <> $1 and ${mutualSql("$1", "u.id")} and ${notBlockedSql("$1", "u.id")}
       order by u.name limit 200`,
     [userId],
   );
-  const have = new Set(b.editors.map((e) => e.id));
+  const have = new Set(b?.editors.map((e) => e.id));
   return rows.filter((r) => !have.has(r.id)).map((r) => ({ id: r.id, name: r.name, username: r.username ?? null }));
 }
 
@@ -394,7 +400,7 @@ export function forVisitors(b: { id: string; name: string; visibility: BoardVisi
   return {
     id: b.id, name: b.name, visibility: b.visibility, tiles, folders, pieces,
     style: {
-      ...rest, cards, sections, order: s.order.filter((x) => ids.has(x)), sizes: keep(s.sizes), photos: keep(s.photos), shapes: keep(s.shapes), flat: s.flat.filter((k) => used.has(k)),
+      ...rest, cards, sections, order: s.order.filter((x) => ids.has(x)), sizes: keep(s.sizes), photos: keep(s.photos), shapes: keep(s.shapes), labels: keep(s.labels), flat: s.flat.filter((k) => used.has(k)),
       off: s.off.filter((x) => x === TITLE_ID || (x.endsWith(`.${TITLE_ID}`) && known(x))), coverId: s.coverId && ids.has(s.coverId) ? s.coverId : null, free: Object.fromEntries(Object.entries(s.free).filter(([k]) => known(k))),
     },
   };
