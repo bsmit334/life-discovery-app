@@ -4,8 +4,8 @@ import { db } from "@/lib/db";
 import { signup } from "@/lib/services";
 import { adminClearProfilePicture, arrangeGrid, createPost, deletePost, getProfile, saveProfileDesign, updatePost, updateProfile } from "@/lib/social";
 import { createUpload, writeLocal } from "@/lib/storage";
-import { BOARD_THEMES, type BoardThemeId } from "@/lib/boardTheme";
-import { MAX_SECTIONS, applyLook, cleanDesign, collageSpans, coloursOf, contrast, fillSections, isPlain, plainDesign, scrapbookPages, type ProfileDesign } from "@/lib/profileDesign";
+import { BOARD_THEMES, contrast, type BoardThemeId } from "@/lib/boardTheme";
+import { MAX_SECTIONS, applyLook, cleanDesign, collageSpans, coloursOf, fillSections, isPlain, plainDesign, scrapbookPages, type ProfileDesign } from "@/lib/profileDesign";
 
 const P = (id: string, mediaKind = "image") => ({ id, mediaKind });
 

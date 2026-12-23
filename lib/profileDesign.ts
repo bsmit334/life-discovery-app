@@ -1,6 +1,6 @@
 // How someone lays out the posts on their profile: sections, layouts, photo shapes, colours and lettering.
 // Shared by the server (to clean what's saved) and the browser (to draw it). No design at all = the standard grid.
-import { BOARD_FONTS, BOARD_THEMES, type BoardFontId, type BoardThemeId, type ShapeId } from "./boardTheme";
+import { BOARD_FONTS, BOARD_THEMES, contrast, type BoardFontId, type BoardThemeId, type ShapeId } from "./boardTheme";
 
 export const PROFILE_LAYOUTS = {
   grid: { label: "Grid", hint: "Three across, neat and even" },
@@ -110,11 +110,6 @@ export function fillSections<P extends { id: string; mediaKind: string }>(d: Pro
 
 // ---------- colours ----------
 
-const lum = (hex: string) => {
-  const [r, g, b] = [1, 3, 5].map((i) => { const c = parseInt(hex.slice(i, i + 2), 16) / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-};
-export const contrast = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
 const mix = (a: string, b: string, t: number) => "#" + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * t + parseInt(b.slice(i, i + 2), 16) * (1 - t)).toString(16).padStart(2, "0")).join("");
 
 export interface ProfileColours { bg: string; ink: string; sub: string; accent: string; onAccent: string }
