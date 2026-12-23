@@ -22,6 +22,7 @@ import { levelText, PROGRAMS, programHref, programActivityId } from "./programs"
 import { keyTerms, matchScore, searchActivities, searchTerms, withoutCity } from "./search";
 import { SEARCH_GROUPS, type SearchGroup, type SearchGroupId, type SearchHit } from "./searchKinds";
 import { allPublished } from "./services";
+import { skillPhoto } from "./skillPhotos";
 import { SKILLS, skillHref } from "./skills";
 import { CATEGORY_LABELS, type Activity } from "./types";
 
@@ -49,7 +50,7 @@ export const hasOwnPage = (activityId: string) => ownPage.has(activityId);
 function learnHits(terms: string[]): SearchHit[] {
   const out: SearchHit[] = [];
   const add = (h: Omit<SearchHit, "group">) => { if (h.score) out.push({ ...h, group: "learn" }); };
-  for (const s of SKILLS) add({ key: `skill:${s.id}`, title: s.name, sub: "Skill", href: skillHref(s.id), icon: "star", score: matchScore(terms, { title: s.name, also: s.also }) });
+  for (const s of SKILLS) add({ key: `skill:${s.id}`, title: s.name, sub: "Skill", href: skillHref(s.id), image: skillPhoto(s.id, 160, 1), icon: "star", score: matchScore(terms, { title: s.name, also: s.also }) });
   for (const c of CAREERS) add({ key: `career:${c.id}`, title: c.title, sub: join("Career", c.oneLiner), href: `/careers/${c.id}`, image: thumb(careerPhoto(c.id, 160, 1)), icon: "trend", score: matchScore(terms, { title: c.title, also: [c.jobBank], rest: `${c.oneLiner} ${c.skills.join(" ")}` }) });
   for (const h of HUSTLES) add({ key: `hustle:${h.id}`, title: h.title, sub: join(h.kind === "skill" ? "Skill that can pay" : "Side hustle", h.summary), href: `/hustles/${h.id}`, image: unsplash(h.photo, 160, 1), icon: "money", score: matchScore(terms, { title: h.title, kind: h.tags.join(" "), rest: h.summary }) });
   for (const p of PROGRAMS) add({ key: `program:${p.id}`, title: p.title, sub: join("Training program", levelText(p), `${p.days} days a week`), href: programHref(p), image: unsplash(p.photo, 160, 1), icon: "trend", score: matchScore(terms, { title: p.title, also: [p.sport ?? ""], kind: `${p.goals.join(" ")} ${p.kitText} training program workout`, rest: p.summary }) });

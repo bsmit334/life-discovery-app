@@ -3117,9 +3117,9 @@ html:has(.lboard.on-canvas) { overflow: hidden; overscroll-behavior: none; }
 .skill-note { margin: 6px 0 0 4px; }
 .skill-n { color: var(--muted); font-weight: 400; }
 .skill-lead { margin: 4px 0 14px; }
-.skill-head { flex-wrap: nowrap; align-items: flex-end; }
-.skill-head h1 { margin: 2px 0 0; }
-.skill-head .btn, .skill-head .linkish { flex: none; margin-bottom: 12px; }
+.skill-head { flex-wrap: nowrap; align-items: center; }
+.skill-head h1 { margin: 0; }
+.skill-head .btn, .skill-head .linkish { flex: none; }
 .skill-kind { font-size: 14px; font-weight: 600; margin: 4px 0 8px; }
 .skill-how { background: var(--soft); border-radius: var(--radius); padding: 14px 16px; margin: 12px 0; }
 .skill-how p { margin: 0 0 6px; }
@@ -3132,6 +3132,41 @@ html:has(.lboard.on-canvas) { overflow: hidden; overscroll-behavior: none; }
 .skill-tile > .ellipsis { display: block; }
 .skill-cap { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 13px; font-weight: 600; line-height: 1.3; margin-top: 6px; }
 .post-strip.skill-strip { grid-auto-columns: 128px; gap: 10px; margin-bottom: 14px; }
+/* "Learn a skill": photos first, the long lists folded away */
+.skill-wall { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 118px; grid-auto-flow: dense; gap: 8px; }
+.skill-wall > .tall { grid-row: span 2; }
+.skill-wall > .wide { grid-column: 1 / -1; }
+.skill-areas-grid, .skill-photos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.skill-areas-grid > * { aspect-ratio: 16 / 10; }
+.skill-areas-grid > :last-child:nth-child(odd) { grid-column: 1 / -1; aspect-ratio: 32 / 10; }
+.skill-photos { margin: 14px 0; }
+.skill-photos > * { aspect-ratio: 1; }
+.skill-photos > :last-child:nth-child(odd) { grid-column: 1 / -1; aspect-ratio: 2; }
+.skill-pic { position: relative; display: block; overflow: hidden; border-radius: 14px; background: #3a3a3a; color: #fff; text-decoration: none; }
+.skill-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .3s; }
+.skill-pic::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, rgba(0,0,0,.78), rgba(0,0,0,.3) 38%, transparent 70%); }
+.skill-pic > :is(span, div) { position: absolute; left: 12px; right: 12px; bottom: 10px; z-index: 1; font-size: 15px; font-weight: 600; line-height: 1.2; }
+.skill-pic small { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; }
+@media (hover: hover) { .skill-pic:hover img { transform: scale(1.04); } }
+.skill-fold { border-top: 1px solid var(--line); }
+.skill-fold:last-of-type { border-bottom: 1px solid var(--line); }
+.skill-fold summary { display: flex; justify-content: space-between; align-items: center; min-height: 50px; font-weight: 600; cursor: pointer; list-style: none; }
+.skill-fold summary::-webkit-details-marker { display: none; }
+.skill-fold summary .skill-n { display: inline-flex; align-items: center; gap: 6px; }
+.skill-fold summary svg { transform: rotate(90deg); transition: transform .15s; }
+.skill-fold[open] summary svg { transform: rotate(-90deg); }
+.skill-fold .skill-list { margin: 0 0 16px; }
+.skill-cover { height: 210px; margin: 6px 0 12px; }
+.skill-cover > div { font-size: 13px; font-weight: 400; bottom: 14px; left: 16px; }
+.skill-cover h1 { margin: 2px 0 0; font-size: 28px; }
+@media (min-width: 700px) {
+  .skill-wall { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 150px; gap: 12px; }
+  .skill-wall > .wide { grid-column: span 2; }
+  .skill-areas-grid, .skill-photos { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .skill-areas-grid > :last-child:nth-child(odd) { grid-column: auto; aspect-ratio: 16 / 10; }
+  .skill-photos > :last-child:nth-child(odd) { grid-column: auto; aspect-ratio: 1; }
+  .skill-cover { height: 300px; }
+}
 .reel-skills { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 0; }
 .reel-skills a { background: rgba(255,255,255,.2); color: #fff; border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 600; text-decoration: none; }
 

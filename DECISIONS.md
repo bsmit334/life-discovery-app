@@ -691,3 +691,9 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - **"Join on your own" only where the league says so.** Everywhere else we say to ask.
 - **Photos show the sport and were each looked at.** A league's own preview picture is not used: it's often a logo, and nobody has checked it.
 - **Toronto Sport & Social Club is now JAM Sports,** and tssc.ca belongs to an IT company, so the old listing was corrected in place (people's saves are kept).
+
+## 74. "Learn a skill" leads with photos (Dec 23, 2026, Brenden's request)
+
+- **Photos first, lists folded away.** Members' newest videos, then a wall of picks, then one photo per kind of skill. The long lists live one tap in (`/skills?area=music`), and gym moves are folded by group.
+- **The picks are ours and say so.** "Good ones to start with", not "Popular": nobody has used enough skills yet to know what's popular.
+- **A photo has to show that skill.** `lib/skillPhotos.ts` is hand-checked. A skill without a good match is listed by name; it never borrows a photo of something near it.
