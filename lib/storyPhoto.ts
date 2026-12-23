@@ -1,5 +1,7 @@
 // Browser only: turns a photo, its background, filter and drawing into one 1080 x 1920 picture.
 import { filterCss } from "./postMedia";
+import { cropRect, decorSvg, edge, svgUrl, type Crop, type Slot, type Template } from "./storyTemplates";
+import type { TextSticker } from "./storyStickers";
 
 export const W = 1080, H = 1920;
 /** Where a photo sits: size is a multiple of "the whole photo just fits"; x and y are its centre in percent. */
@@ -63,7 +65,82 @@ export function filterMatrix(css: string): M {
   return m;
 }
 
-export async function paintStory(p: { url?: string; w: number; h: number; view: View; filter: string; back: [string, string]; strokes: Stroke[] }): Promise<File> {
+/** A photo in one of a template's spaces. */
+export interface Filled { url: string; w: number; h: number; crop: Crop; /** YYYY-MM-DD, when we know the day it was taken. */ day?: string | null }
+export interface Art { t: Template; photos: (Filled | null)[]; pct: number; /** Words written for spots this template doesn't have. */ kept?: TextSticker[] }
+
+async function load(url: string): Promise<HTMLImageElement> {
+  const img = new Image();
+  img.src = url;
+  await img.decode();
+  return img;
+}
+function layer(w: number, h: number, css: string, draw: (l: CanvasRenderingContext2D) => void): HTMLCanvasElement {
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  const l = c.getContext("2d")!;
+  draw(l);
+  if (css) {
+    const m = filterMatrix(css);
+    const d = l.getImageData(0, 0, w, h);
+    const a = d.data;
+    for (let i = 0; i < a.length; i += 4) {
+      if (!a[i + 3]) continue;
+      const r = a[i], gr = a[i + 1], b = a[i + 2];
+      a[i] = m[0] * r + m[1] * gr + m[2] * b + m[3];
+      a[i + 1] = m[4] * r + m[5] * gr + m[6] * b + m[7];
+      a[i + 2] = m[8] * r + m[9] * gr + m[10] * b + m[11];
+    }
+    l.putImageData(d, 0, 0);
+  }
+  return c;
+}
+/** Rounded corners by hand: older iPhones have no roundRect. */
+function box(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+  const k = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + k, y);
+  ctx.arcTo(x + w, y, x + w, y + h, k);
+  ctx.arcTo(x + w, y + h, x, y + h, k);
+  ctx.arcTo(x, y + h, x, y, k);
+  ctx.arcTo(x, y, x + w, y, k);
+  ctx.closePath();
+}
+async function paintSlot(ctx: CanvasRenderingContext2D, s: Slot, p: Filled, css: string) {
+  const img = await load(p.url);
+  const r = cropRect(s, p.w, p.h, p.crop);
+  const pic = layer(s.w, s.h, css, (l) => { l.imageSmoothingQuality = "high"; l.drawImage(img, r.x, r.y, r.w, r.h); });
+  const e = edge(s);
+  ctx.save();
+  ctx.translate(s.x + s.w / 2, s.y + s.h / 2);
+  ctx.rotate(((s.rot ?? 0) * Math.PI) / 180);
+  ctx.translate(-s.w / 2, -s.h / 2);
+  if (e.side) {
+    ctx.save();
+    ctx.shadowColor = "rgba(0,0,0,.28)";
+    ctx.shadowBlur = 36;
+    ctx.shadowOffsetY = 12;
+    ctx.fillStyle = "#fff";
+    box(ctx, -e.side, -e.side, s.w + e.side * 2, s.h + e.side + e.bottom, e.round);
+    ctx.fill();
+    ctx.restore();
+  }
+  ctx.save();
+  box(ctx, 0, 0, s.w, s.h, e.side ? 0 : e.round);
+  ctx.clip();
+  ctx.drawImage(pic, 0, 0);
+  ctx.restore();
+  if (s.frame === "tape") {
+    ctx.translate(s.w / 2, -e.side);
+    ctx.rotate(-0.05);
+    ctx.fillStyle = "rgba(242,217,140,.85)";
+    ctx.fillRect(-90, -28, 180, 56);
+  }
+  ctx.restore();
+}
+
+export async function paintStory(p: { url?: string; w: number; h: number; view: View; filter: string; back: [string, string]; strokes: Stroke[]; art?: Art }): Promise<File> {
   const c = document.createElement("canvas");
   c.width = W;
   c.height = H;
@@ -73,34 +150,21 @@ export async function paintStory(p: { url?: string; w: number; h: number; view: 
   g.addColorStop(1, p.back[1]);
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, W, H);
-  if (p.url) {
-    const img = new Image();
-    img.src = p.url;
-    await img.decode();
+  const css = filterCss(p.filter) ?? "";
+  if (p.art) {
+    const svg = decorSvg(p.art.t, p.back, p.art.pct);
+    if (svg) ctx.drawImage(await load(svgUrl(svg)), 0, 0, W, H);
+    // One at a time, so a phone never holds nine open photos at once.
+    for (const [i, s] of p.art.t.slots.entries()) { const f = p.art.photos[i]; if (f) await paintSlot(ctx, s, f, css); }
+  } else if (p.url) {
+    const img = await load(p.url);
     const fit = fitSize(p.w, p.h);
-    const layer = document.createElement("canvas");
-    layer.width = W;
-    layer.height = H;
-    const l = layer.getContext("2d")!;
-    l.translate((p.view.x / 100) * W, (p.view.y / 100) * H);
-    l.rotate((p.view.rot * Math.PI) / 180);
-    l.scale(p.view.size, p.view.size);
-    l.drawImage(img, -fit.w / 2, -fit.h / 2, fit.w, fit.h);
-    const css = filterCss(p.filter);
-    if (css) {
-      const m = filterMatrix(css);
-      const d = l.getImageData(0, 0, W, H);
-      const a = d.data;
-      for (let i = 0; i < a.length; i += 4) {
-        if (!a[i + 3]) continue;
-        const r = a[i], gr = a[i + 1], b = a[i + 2];
-        a[i] = m[0] * r + m[1] * gr + m[2] * b + m[3];
-        a[i + 1] = m[4] * r + m[5] * gr + m[6] * b + m[7];
-        a[i + 2] = m[8] * r + m[9] * gr + m[10] * b + m[11];
-      }
-      l.putImageData(d, 0, 0);
-    }
-    ctx.drawImage(layer, 0, 0);
+    ctx.drawImage(layer(W, H, css, (l) => {
+      l.translate((p.view.x / 100) * W, (p.view.y / 100) * H);
+      l.rotate((p.view.rot * Math.PI) / 180);
+      l.scale(p.view.size, p.view.size);
+      l.drawImage(img, -fit.w / 2, -fit.h / 2, fit.w, fit.h);
+    }), 0, 0);
   }
   ctx.lineCap = ctx.lineJoin = "round";
   for (const s of p.strokes) {
@@ -114,4 +178,20 @@ export async function paintStory(p: { url?: string; w: number; h: number; view: 
   const blob = await new Promise<Blob | null>((r) => c.toBlob(r, "image/jpeg", 0.9));
   if (!blob) throw new Error("Couldn't prepare that photo. Try again.");
   return new File([blob], "story.jpg", { type: "image/jpeg" });
+}
+
+/** A photo made small enough that a phone can hold nine of them, turned the right way up and without its camera details. */
+export async function smallPhoto(file: Blob): Promise<{ blob: Blob; w: number; h: number }> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await load(url).catch(() => { throw new Error("That photo can't be opened here. Try a JPG or PNG, or a screenshot of it."); });
+    const k = Math.min(1, 1800 / Math.max(img.naturalWidth, img.naturalHeight));
+    const w = Math.max(1, Math.round(img.naturalWidth * k)), h = Math.max(1, Math.round(img.naturalHeight * k));
+    const c = layer(w, h, "", (l) => { l.fillStyle = "#fff"; l.fillRect(0, 0, w, h); l.imageSmoothingQuality = "high"; l.drawImage(img, 0, 0, w, h); });
+    const blob = await new Promise<Blob | null>((r) => c.toBlob(r, "image/jpeg", 0.9));
+    if (!blob) throw new Error("Couldn't prepare that photo. Try again.");
+    return { blob, w, h };
+  } finally {
+    URL.revokeObjectURL(url);
+  }
 }

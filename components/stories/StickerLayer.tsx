@@ -12,7 +12,7 @@ const inkOn = (hex: string) => (parseInt(hex.slice(1, 3), 16) * 0.3 + parseInt(h
 /** What a sticker looks like, with nothing to tap. The maker and highlights use it as it is. */
 export function StickerFace({ s }: { s: Sticker }) {
   switch (s.kind) {
-    case "text": return <span className={`st-text st-f-${s.font} ${s.box ? "box" : ""}`} style={s.box ? { background: s.color, color: inkOn(s.color) } : { color: s.color }}>{s.text}</span>;
+    case "text": return <span className={`st-text st-f-${s.font} ${s.box ? "box" : ""}`} style={s.box ? { background: s.color, color: inkOn(s.color) } : { color: s.color, textShadow: inkOn(s.color) === "#fff" ? "none" : undefined }}>{s.text}</span>;
     case "mention": return <span className="st-pill">@{s.username}</span>;
     case "place": return <span className="st-pill"><Icon name="pin" />{s.title}</span>;
     case "link": return <span className="st-pill link"><Icon name="link" />{s.label}</span>;

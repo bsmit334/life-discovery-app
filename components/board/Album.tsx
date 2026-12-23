@@ -3,6 +3,7 @@
 // They're private: the pictures come from an address that only works for you (and, for a photo you
 // share, the friends editing that board with you).
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import Icon from "../Icon";
 import { call } from "@/lib/client";
 import { apart, photoDay, photoSrc, takenDay, type AlbumPhoto } from "@/lib/albums";
@@ -144,6 +145,7 @@ export function PhotoView({ photo: p, all, together, places, onGo, onChange, onR
               </div>
               {together && <label className="tick"><input type="checkbox" checked={p.shared} onChange={(e) => void save({ shared: e.target.checked })} /> <span>Friends editing this board can see it</span></label>}
               <p className="muted small" style={{ margin: "4px 0 10px" }}><Icon name="lock" size={12} /> {p.shared ? "You and the friends editing this board." : "Only you can see this."}</p>
+              <Link className="btn sm" style={{ marginBottom: 10 }} href={`/stories/new?photo=${p.id}`}><Icon name="plus" size={14} /> Add to your story</Link>
               {sure ? (
                 <div className="row"><button className="btn sm bdel" disabled={busy} onClick={async () => { setBusy(true); setError(""); try { await call(`/api/board/photos/${p.id}`, undefined, "DELETE"); onRemove(p.id); } catch (e) { setError((e as Error).message); setBusy(false); } }}>{busy ? "Deleting..." : "Delete for good"}</button><button className="btn sm" disabled={busy} onClick={() => setSure(false)}>Keep it</button></div>
               ) : <button className="btn sm" onClick={() => setSure(true)}><Icon name="trash" size={14} /> Delete photo</button>}
@@ -198,6 +200,7 @@ export function CompareView({ photos, first, onClose }: { photos: AlbumPhoto[]; 
           </div>
         )}
         <p className="muted small" style={{ margin: 0 }}>{apart(photoDay(a), photoDay(b))}</p>
+        <Link className="btn sm" style={{ justifySelf: "start" }} href={`/stories/new?t=thennow&photos=${a.id},${b.id}`}><Icon name="plus" size={14} /> Make a story of these</Link>
         {photos.length > 2 && <>{pick(0, "Then")}{pick(1, "Now")}</>}
       </div>
     </div>
