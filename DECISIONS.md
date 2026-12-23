@@ -563,7 +563,20 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 - **New photos are announced once a day per person,** not once per photo.
 - **Room:** 300 photos a person and 600 MB in total, the same as before.
 
-## 52. Set your own range (Dec 23, 2026, Brenden's request)
+## 52. Friend requests and messages you can't miss (Dec 23, 2026, Brenden's request)
+Before this, a message or follow only changed a number in the top bar the next time you moved to another page, and
+friend requests and first messages from new people never reached a phone.
+- **In the app:** a banner slides in within about 20 seconds, on any signed-in page, for messages and every kind
+  of notification. Three or more at once become one ("5 new notifications"). Comments and story answers show who, not their words. Tap it to open. `/api/live` gives the two unread numbers and what's new in one request (components/live.ts).
+  In Reels on a phone, which has no top bar, the number sits on the Home tab.
+- **On phones with alerts on:** friend requests and the first message of a message request now buzz too, under the
+  "Messages and friend requests" switch. This replaces "message requests never buzz" in #25. Limits: at most 5 a day from people you don't
+  know yet, none from 11 p.m. to 8 a.m. The words of a message stay out of phone alerts; a request's words stay out of the banner too.
+- **Following a person is the friend request.** They see "Sam sent you a friend request" with a Follow back button on Notifications.
+  Creators and businesses still don't get one per follower.
+- **For the sender:** "Friend request sent to Sam" (only when it really was), and "Sent" under your latest message until it's seen.
+
+## 53. Set your own range (Dec 23, 2026, Brenden's request)
 
 - **Every fixed choice of budget, time or distance also takes your own range.** `components/RangePick.tsx` keeps the quick answers and adds From and To boxes; either can stay empty. `RangeParam.tsx` is the same thing kept in the page address, for lists the server filters.
 - **No database change.** A budget of your own is saved in the same column as "20-60" or "20+" (`lib/ownRange.ts` reads both kinds; `lib/ranges.ts` is the board's own, for amounts on plans).
@@ -571,7 +584,7 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 - **What doesn't say, we say.** Events without a start time and hustles without a startup cost are named or offered beside the results instead of quietly vanishing.
 - The map and restaurants still have no price filter, for the reason in 37.
 
-## 53. What the site says has to match (Dec 23, 2026, Brenden's request for a full audit)
+## 54. What the site says has to match (Dec 23, 2026, Brenden's request for a full audit)
 
 - **A listing's price, text and first steps come from one place.** `lib/price.ts` (parks and libraries are free, conservation areas aren't), `lib/festivalCosts.ts` (each festival's cost, only after reading it on a listing). What we can't confirm says "Check the price". "Free" is never a guess.
 - **Our own events are read from the code, not the database,** so a corrected price, time or description shows without re-seeding (`corrected()` in `lib/cityEvents.ts`).
