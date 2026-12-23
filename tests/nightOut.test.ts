@@ -251,8 +251,11 @@ describe("planning a night out", () => {
     await putSpot(bo.id, made.id, { optionId, title: "Bo's", address: "88 Secret St, London", unit: "5C", home: true }, "london"); // still editable once locked in
     expect((await spot(ann.id)).address).toBe("88 Secret St, London, Unit 5C");
     const link = await createShareLink(ann.id, "plan", made.id);
-    expect(JSON.stringify(await getSharedPage(link.token))).not.toMatch(/Secret|5C|Bo's/);
-    for (const u of [ann, bo, cy, di]) expect(JSON.stringify(await listNotifications(u.id))).not.toMatch(/Secret|5C|4B/);
+    const shared = (await getSharedPage(link.token))!;
+    expect(JSON.stringify(shared)).not.toMatch(/Secret|Unit \d|Bo's/);
+    // The link says the first stop is private. It doesn't name a spot that lost the vote.
+    expect(shared.kind === "plan" && shared.stops[0]).toMatchObject({ label: "Food", spot: undefined, private: true });
+    for (const u of [ann, bo, cy, di]) expect(JSON.stringify(await listNotifications(u.id))).not.toMatch(/Secret|Unit \d/);
     expect((await exportMyData(bo.id)).spotAddresses).toHaveLength(1);
     expect((await exportMyData(ann.id)).spotAddresses).toHaveLength(0);
 

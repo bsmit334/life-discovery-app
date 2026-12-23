@@ -117,8 +117,11 @@ export async function loadNight(planId: string, viewerId: string, member: boolea
       }
       const list = mine.map(toOption).filter((o): o is StopOption => !!o);
       const picked = list.find((o) => o.id === s.picked_option);
-      const best = [...list].sort((a, b) => b.votes - a.votes)[0];
-      out.push({ id: s.id, kind: s.kind, label: (member && s.label) || STOP_LABELS[s.kind as StopKind], note: (member && s.note) || "", timeText: s.time_text, options: list, leadId: (picked ?? best)?.id, picked: !!picked });
+      // Never name a runner-up as the plan when the real choice is a private spot.
+      const unseen = list.length < mine.length && mine.some((o) => !o.activity_id && !o.event_id);
+      const secret = !!s.picked_option && !picked && unseen;
+      const best = secret ? undefined : [...list].sort((a, b) => b.votes - a.votes)[0];
+      out.push({ id: s.id, kind: s.kind, label: (member && s.label) || STOP_LABELS[s.kind as StopKind], note: (member && s.note) || "", timeText: s.time_text, options: list, leadId: (picked ?? best)?.id, picked: !!picked, ...(unseen ? { private: true } : {}) });
     }
     return { stops: out, nights, settled: !!plan?.settled_at, custom: !!own, voted: new Set(votes.map((v) => v.id)).size };
   } catch (e) {

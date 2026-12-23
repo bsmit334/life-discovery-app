@@ -113,6 +113,8 @@ export interface NightStop {
   /** The spot that wins right now: the one that was picked, or the most votes. */
   leadId?: string;
   picked: boolean;
+  /** Someone with only the link: a spot a friend typed in is on this stop, and we don't say which. */
+  private?: boolean;
 }
 export interface NightChoice { optionId: string; date: string; votes: number; voters: Profile[]; mine: boolean }
 export interface Night {
