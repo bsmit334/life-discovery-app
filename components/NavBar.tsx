@@ -1,11 +1,12 @@
 "use client";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { CITIES, CITY_IDS, type CityId } from "@/lib/cities";
 import Avatar from "./Avatar";
 import Icon from "./Icon";
 import CitySwitcher, { switchCity, useCity } from "./CitySwitcher";
+import SearchBox from "./search/SearchBox";
 import { useScrollBar } from "./useScrollBar";
 import TermsNotice from "./TermsNotice";
 import { forgetLive, useLiveCounts } from "./live";
@@ -50,7 +51,7 @@ function CountButton({ href, label, icon, n, active }: { href: string; label: st
   );
 }
 
-/** Phones: the Lively name opens a short menu with the city and the places that have no tab of their own. */
+/** Phones: the Lively name opens a short menu with a search of the whole app, the city and the places that have no tab of their own. */
 function LogoMenu({ guest, admin, onOpen }: { guest?: boolean; admin?: boolean; onOpen: (open: boolean) => void }) {
   const router = useRouter();
   const saved = useCity();
@@ -87,6 +88,7 @@ function LogoMenu({ guest, admin, onOpen }: { guest?: boolean; admin?: boolean; 
       </button>
       {open && (
         <div className="logo-pop">
+          <Suspense fallback={<div className="search" />}><SearchBox onGo={() => setOpen(false)} /></Suspense>
           {links.map((l) => <Link key={l.href} href={l.href} onClick={() => setOpen(false)}>{l.label}<Icon name={l.icon} size={20} /></Link>)}
           <div className="logo-cities" role="group" aria-label="City">
             {CITY_IDS.map((id) => <button key={id} type="button" className={`pill ${id === city ? "on" : ""}`} aria-pressed={id === city} onClick={() => pick(id)}>{CITIES[id].name}</button>)}
@@ -94,28 +96,6 @@ function LogoMenu({ guest, admin, onOpen }: { guest?: boolean; admin?: boolean; 
         </div>
       )}
     </div>
-  );
-}
-
-export function SearchBox({ className = "search" }: { className?: string }) {
-  const router = useRouter();
-  const params = useSearchParams();
-  const inUrl = params.get("q") ?? "";
-  const [q, setQ] = useState(inUrl);
-  // "Clear" and the back button change the address: keep the box in step with it.
-  useEffect(() => setQ(inUrl), [inUrl]);
-  return (
-    <form
-      className={className}
-      role="search"
-      onSubmit={(e) => {
-        e.preventDefault();
-        router.push(q.trim() ? `/discover?q=${encodeURIComponent(q.trim())}` : "/discover");
-      }}
-    >
-      <Icon name="search" size={18} />
-      <input type="search" enterKeyHint="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search places, events, people" aria-label="Search places, ideas, events and accounts" />
-    </form>
   );
 }
 

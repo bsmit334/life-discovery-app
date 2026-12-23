@@ -2,22 +2,23 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
-import { SearchBox } from "./NavBar";
+import SearchBox from "./search/SearchBox";
+import { ResultGroup, SearchTabs, TopResult } from "./search/SearchResults";
 import { fmtKm, km, locate } from "@/lib/geo";
 import { CITIES, type CityId } from "@/lib/cities";
 import PinGrid from "./PinGrid";
 import StoryRow from "./StoryRow";
-import Avatar from "./Avatar";
 import { RatingBadge } from "./Stars";
 import Icon from "./Icon";
+import { isCapped, searchHref, type SearchGroup, type SearchGroupId } from "@/lib/searchKinds";
 import type { CardRec } from "@/lib/recommend";
-import { CATEGORIES, CATEGORY_LABELS, type Category, type Profile } from "@/lib/types";
+import { CATEGORIES, CATEGORY_LABELS, type Category } from "@/lib/types";
 
 export interface TopRatedItem { id: string; title: string; photo?: string; sub: string; avg: number; count: number }
 
 export interface FoundEvent { id: string; title: string; when: string; venue: string; photo: string }
 
-export default function Discover({ recs, q, cat, events = [], accounts = [], city = "london", top = [] }: { recs: CardRec[]; q: string; cat: Category | "all"; events?: FoundEvent[]; accounts?: (Profile & { followers: number })[]; city?: CityId; top?: TopRatedItem[] }) {
+export default function Discover({ recs, q, cat, events = [], found = [], kind = null, city = "london", top = [] }: { recs: CardRec[]; q: string; cat: Category | "all"; events?: FoundEvent[]; /** What a search found across the whole app, best group first. */ found?: SearchGroup[]; /** Showing one kind of result. */ kind?: SearchGroupId | null; city?: CityId; top?: TopRatedItem[] }) {
   const router = useRouter();
   const [near, setNear] = useState<{ lat: number; lng: number; label: string } | null>(null);
   const [radius, setRadius] = useState(10);
@@ -54,22 +55,32 @@ export default function Discover({ recs, q, cat, events = [], accounts = [], cit
   const cards = useMemo(() => located.filter((r) => !isRow(r)), [located, q]); // eslint-disable-line react-hooks/exhaustive-deps
   const [allRows, setAllRows] = useState(false);
   useEffect(() => setAllRows(false), [q, cat]);
-  const go = (c: Category | "all") => router.push(`/discover?${new URLSearchParams({ ...(q ? { q } : {}), ...(c !== "all" ? { cat: c } : {}) })}`);
+  const go = (c: Category | "all") => router.push(`/discover?${new URLSearchParams({ ...(q ? { q } : {}), ...(q ? { in: "places" } : {}), ...(c !== "all" ? { cat: c } : {}) })}`);
+  // Searching: a short list of every kind that matched, best first. Places and events have their own look once picked.
+  const places = !q || kind === "places";
+  const top1 = !kind && found[0]?.hits[0]?.score >= 60 ? found[0].hits[0] : undefined;
+  const lists = found.filter((g) => (kind ? g.id === kind && kind !== "places" : true))
+    .map((g) => ({ ...g, hits: g.hits.filter((h) => h.key !== top1?.key && !(kind === "events" && h.key.startsWith("event:"))) }))
+    .filter((g) => g.hits.length > 0);
+  const total = found.reduce((n, g) => n + g.hits.length, 0);
+  const browsing = !q || total > 0;
 
   return (
     <>
       <h1 className="sr-only">{q ? `Search results for ${q}` : "Explore"}</h1>
       <Suspense fallback={<div className="search explore-search" />}><SearchBox className="search explore-search" /></Suspense>
       {!q && <StoryRow />}
-      <div className="pills">
-        <Link href={accounts.length ? `/people?q=${encodeURIComponent(q)}` : "/people"} className="pill hub"><Icon name="adduser" size={16} /> Find friends</Link>
+      {q && <SearchTabs q={q} kind={kind} groups={found} />}
+      {places && browsing && <div className="pills">
+        {!q && <Link href="/people" className="pill hub"><Icon name="adduser" size={16} /> Find friends</Link>}
         <button className={`pill ${near ? "on" : ""}`} onClick={nearMe} disabled={asking}>{asking ? "Finding you…" : "Near me"}</button>
-        <Link href="/map" className="pill mobile-only">Map</Link>
-        <button className={`pill ${cat === "all" ? "on" : ""}`} onClick={() => go("all")}>For you</button>
+        {!q && <Link href="/map" className="pill mobile-only">Map</Link>}
+        <button className={`pill ${cat === "all" ? "on" : ""}`} onClick={() => go("all")}>{q ? "All topics" : "For you"}</button>
         {CATEGORIES.map((c) => <button key={c} className={`pill ${cat === c ? "on" : ""}`} onClick={() => go(c)}>{CATEGORY_LABELS[c]}</button>)}
-      </div>
-      {q && <p className="muted search-count" role="status">{shown.length >= 120 ? "Top 120 matches" : `${shown.length} ${shown.length === 1 ? "idea or place" : "ideas and places"}`}{events.length ? `, ${events.length}${events.length === 10 ? "+" : ""} event${events.length === 1 ? "" : "s"}` : ""} for “{q}” · <Link href="/discover" className="linkish">Clear</Link></p>}
-      {events.length > 0 && cat === "all" && (
+      </div>}
+      {q && total > 0 && <p className="muted search-count" role="status">{kind ? `Results` : `${total}${found.some(isCapped) ? "+" : ""} result${total === 1 ? "" : "s"}`} for “{q}” · <Link href="/discover" className="linkish">Clear</Link></p>}
+      {top1 && <TopResult hit={top1} />}
+      {events.length > 0 && (
         <section style={{ margin: "0 0 18px" }}>
           <h2 className="section-title" style={{ margin: "6px 4px 10px" }}>Events</h2>
           <div className="shelf">
@@ -83,22 +94,8 @@ export default function Discover({ recs, q, cat, events = [], accounts = [], cit
           </div>
         </section>
       )}
-      {accounts.length > 0 && (
-        <section style={{ margin: "4px 0 18px" }}>
-          <h2 className="section-title" style={{ margin: "6px 4px 10px" }}>Accounts</h2>
-          <div className="accounts-shelf">
-            {accounts.map((a) => (
-              <Link prefetch={false} key={a.id} href={`/u/${a.username}`} className="account-card">
-                <Avatar p={a} size={64} />
-                <b className="ellipsis">{a.username}</b>
-                <span className="muted small ellipsis">{a.accountType === "business" ? "Business" : a.name}</span>
-                <span className="muted small">{a.followers} follower{a.followers === 1 ? "" : "s"}</span>
-              </Link>
-            ))}
-          </div>
-        </section>
-      )}
-      {near && (
+      {lists.map((g) => <ResultGroup key={g.id} q={q} group={kind === "events" ? { ...g, label: "From business pages" } : g} all={!!kind} />)}
+      {near && places && (
         <div className="row" style={{ margin: "0 4px 12px" }}>
           <span className="muted small">Real places within</span>
           {[2, 5, 10, 25].map((r) => <button key={r} className={`chip ${radius === r ? "on" : ""}`} onClick={() => setRadius(r)}>{r} km</button>)}
@@ -128,7 +125,7 @@ export default function Discover({ recs, q, cat, events = [], accounts = [], cit
           ) : null}
         </section>
       )}
-      {rows.length > 0 && (
+      {places && rows.length > 0 && (
         <section style={{ margin: "0 0 22px" }}>
           <h2 className="section-title" style={{ margin: "6px 4px 10px" }}>Places</h2>
           <div className="place-row">
@@ -145,20 +142,21 @@ export default function Discover({ recs, q, cat, events = [], accounts = [], cit
           {!allRows && rows.length > 8 && <div className="center" style={{ marginTop: 12 }}><button className="btn sm" onClick={() => setAllRows(true)}>Show all {rows.length} places</button></div>}
         </section>
       )}
-      {q && cards.length > 0 && (events.length > 0 || accounts.length > 0 || rows.length > 0) && <h2 className="section-title" style={{ margin: "6px 4px 10px" }}>{rows.length ? "Ideas" : "Ideas and places"}</h2>}
-      <PinGrid
+      {q && places && cards.length > 0 && rows.length > 0 && <h2 className="section-title" style={{ margin: "6px 4px 10px" }}>Ideas</h2>}
+      {(places || !total) && <PinGrid
         recs={cards}
         empty={rows.length > 0 ? null :
           <div className="center" style={{ padding: "60px 20px" }}>
-            <h2>{near ? `Nothing within ${radius} km` : q ? `No places or ideas for “${q}”` : "Nothing here yet"}</h2>
-            <p className="muted">{near ? "Try a wider distance." : q ? "Check the spelling, or try one simpler word like pizza, climbing or music." : "Try another topic."}</p>
+            <h2>{near && places && browsing ? `Nothing within ${radius} km` : q ? total ? `No places or ideas for “${q}”` : `Nothing in Lively for “${q}” yet` : "Nothing here yet"}</h2>
+            <p className="muted">{near && places && browsing ? "Try a wider distance." : q ? "Check the spelling, or try one simpler word like pizza, climbing or music." : "Try another topic."}</p>
             <div className="row" style={{ justifyContent: "center" }}>
               {q && <Link href="/discover" className="btn primary">Browse everything</Link>}
               <Link href="/add" className="btn">Add a place</Link>
             </div>
           </div>
         }
-      />
+      />}
+      {kind && !places && total > 0 && !lists.length && !events.length && <p className="muted center" style={{ padding: "40px 20px" }}>None of these for “{q}”. <Link href={searchHref(q)} className="linkish">See everything</Link></p>}
     </>
   );
 }
