@@ -891,3 +891,12 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - **Tap the name to change it.** It was a box partway down Customize, then Style. Now the name of the board you're on (top row, with a pencil), its title on the board, and the pencil in More all open one small sheet (`components/board/RenameBoard.tsx`). Boards inside a board work the same way from their title and More.
 - **One name.** A separate board's title is always its name (`toBoard` in `lib/boards.ts`), so the two can't drift apart. Your Life Board's own name now shows in the top row too, and leaving it empty brings back the usual one.
 - **Only the owner renames a separate board**, as before. Friends who can edit it don't see the pencil.
+
+## 99. Customizing a board in place (Dec 23, 2026, Brenden's request)
+
+- **You see the change as you make it.** Customize was a menu, then Style, then a sheet more than three screens long that covered the board. Now it opens one low panel (beside the board on a computer) with the whole board in view: Look, Colours, Layout, Words, Photos (`components/board/CustomizePanel.tsx`).
+- **Undo on every step,** and "Surprise me" mixes a look, colours and a font. Trying things is safe.
+- **Hold any piece to change just that one,** or tap it while customizing: photo, name, size, shape, order, take it off. A right click does the same on a computer. On a board you arranged yourself, it opens the arranging tools with that piece picked.
+- **Boards inside a board use the same panel,** and can have a ready-made look too, or "Same as board".
+- **Three buttons on the board:** add, Customize, and More. Plan, Move things around, who can edit it and what it sits inside are in More.
+- **The panel's tools open under your finger while holding,** so the lift that ends a hold is ignored (`quietLift` in `components/Board.tsx`).

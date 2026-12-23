@@ -13,10 +13,12 @@ export function useAskRename(open: () => void) {
   });
 }
 
-export default function RenameBoard({ name, usual, what, max, onSave, onClose }: {
+export default function RenameBoard({ name, usual, heading, what, max, onSave, onClose }: {
   name: string;
   /** What it's called when left empty (your Life Board). Without it, a name is needed. */
   usual?: string;
+  /** For other words on the board, like a photo's name. */
+  heading?: string;
   what: "board" | "album";
   max: number;
   onSave: (name: string) => Promise<void>;
@@ -25,6 +27,7 @@ export default function RenameBoard({ name, usual, what, max, onSave, onClose }:
   const [value, setValue] = useState(name);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const says = heading ?? `Rename this ${what}`;
   async function save() {
     const next = value.replace(/\s+/g, " ").trim();
     if (next === name) return onClose();
@@ -40,10 +43,10 @@ export default function RenameBoard({ name, usual, what, max, onSave, onClose }:
   }
   return (
     <div className="modal-back" onClick={() => !busy && onClose()}>
-      <form className="modal stack" role="dialog" aria-modal="true" aria-label={`Rename this ${what}`} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => { if (e.key === "Escape" && !busy) onClose(); }}
+      <form className="modal stack" role="dialog" aria-modal="true" aria-label={says} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => { if (e.key === "Escape" && !busy) onClose(); }}
         onSubmit={(e) => { e.preventDefault(); void save(); }}>
         <div className="row between" style={{ flexWrap: "nowrap" }}>
-          <h2 style={{ margin: 0 }}>Rename this {what}</h2>
+          <h2 style={{ margin: 0 }}>{says}</h2>
           <button type="button" className="icon-btn" aria-label="Close" disabled={busy} onClick={onClose}><Icon name="x" size={18} /></button>
         </div>
         <div className="field">
@@ -51,7 +54,7 @@ export default function RenameBoard({ name, usual, what, max, onSave, onClose }:
           {usual && <p className="muted small" style={{ margin: "6px 0 0" }}>Leave it empty to go back to "{usual}".</p>}
         </div>
         {error && <p className="error small">{error}</p>}
-        <button className="btn primary block" disabled={busy || (!usual && !value.trim())}>{busy ? "Saving..." : "Save name"}</button>
+        <button className="btn primary block" disabled={busy || (!usual && !value.trim())}>{busy ? "Saving..." : heading ? "Save" : "Save name"}</button>
       </form>
     </div>
   );

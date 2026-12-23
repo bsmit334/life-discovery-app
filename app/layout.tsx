@@ -4,6 +4,7 @@ import "./stories.css";
 import "./own.css";
 import "./music.css";
 import "./profile-design.css";
+import "./board-customize.css";
 import "./accounts.css";
 import "./trips.css";
 import "./more.css";

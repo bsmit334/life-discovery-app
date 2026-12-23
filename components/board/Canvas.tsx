@@ -6,7 +6,7 @@ import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, u
 import Icon from "../Icon";
 import { MAX_ZOOM, fitAll, keepInside, layBoard, minZoom, onPiece, openView, steppedBack, zoomAt, type Laid, type Room, type Size, type View } from "@/lib/canvas";
 
-export interface CanvasHandle { scale: () => number; stepOut: () => boolean; flyTo: (el: Element, then: () => void) => void; show: (el: Element) => void }
+export interface CanvasHandle { scale: () => number; stepOut: () => boolean; flyTo: (el: Element, then: () => void) => void; show: (el: Element) => void; reveal: (el: Element | null) => void }
 
 /** How you got here: into a section through its photo, or back out of one. */
 export type Arrival = { way: "in"; photo: string | null } | { way: "out"; from: string };
@@ -15,7 +15,7 @@ const lastSeen = new Map<string, { view: View; width: number }>();
 
 const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-export default function Canvas({ children, layout, squares, blocks, pieces, wide, name, handle, locked, spot, arrival, onArrived, onLeave, onDeep }: {
+export default function Canvas({ children, layout, squares, blocks, pieces, wide, name, handle, locked, whole = false, spot, arrival, onArrived, onLeave, onDeep }: {
   children: ReactNode;
   /** What it's laid out from (see layBoard). */
   layout: string; squares: number; blocks?: number; pieces: number;
@@ -26,6 +26,8 @@ export default function Canvas({ children, layout, squares, blocks, pieces, wide
   handle?: Ref<CanvasHandle>;
   /** While arranging: dragging a piece moves the piece, not the board. */
   locked: boolean;
+  /** While customizing: the whole board stays in view, so you see what a change does. */
+  whole?: boolean;
   /** Which board this is, to remember where you were on it. */
   spot: string;
   arrival: Arrival | null;
@@ -90,7 +92,9 @@ export default function Canvas({ children, layout, squares, blocks, pieces, wide
   const own = useRef(wide);
   useEffect(() => { own.current = wide; });
   /** How the board opens: filling the screen. One you arranged yourself never opens with its sides cut off. */
+  const all = useRef(whole);
   const opening = (): View => {
+    if (all.current) return inside({ x: 0, y: 0, s: Math.min(1.5, fitAll(board(), screen(), room())) });
     const v = openView(board(), screen(), room()), g = room(), fits = (screen().w - g.left - g.right) / board().w;
     return own.current && v.s > fits ? inside({ s: fits, x: g.left, y: g.top }) : v;
   };
@@ -121,6 +125,14 @@ export default function Canvas({ children, layout, squares, blocks, pieces, wide
       const cx = r.left - p.left + r.width / 2, cy = r.top - p.top + r.height / 2;
       glide(inside({ s, x: g.left + w / 2 - (cx - v.x) * k, y: g.top + h / 2 - (cy - v.y) * k }), 420);
     },
+    // Move just enough that a piece isn't hidden behind the controls. Without one, only settle inside the screen.
+    reveal: (el) => {
+      const v = view.current, p = port.current!.getBoundingClientRect(), g = room(), r = el?.getBoundingClientRect();
+      const dy = r ? (r.top < p.top + g.top ? p.top + g.top - r.top : r.bottom > p.bottom - g.bottom ? Math.max(p.bottom - g.bottom - r.bottom, p.top + g.top - r.top) : 0) : 0;
+      const dx = r ? (r.left < p.left + g.left ? p.left + g.left - r.left : r.right > p.right - g.right ? Math.max(p.right - g.right - r.right, p.left + g.left - r.left) : 0) : 0;
+      if (el) touched.current = true;
+      glide(inside({ ...v, x: v.x + dx, y: v.y + dy }), 220);
+    },
     flyTo: (el, then) => {
       // Zoomed right in, coming back to the same spot would only show this photo again.
       kept.current = view.current.s > 1.7 ? opening() : view.current;
@@ -130,6 +142,18 @@ export default function Canvas({ children, layout, squares, blocks, pieces, wide
       glide({ s: v.s * k, x: p.width / 2 - (cx - v.x) * k, y: p.height / 2 - (cy - v.y) * k }, 300, then);
     },
   }), [glide, stepOut]);
+
+  // Pull back to the whole board while customizing, then return to where you were.
+  const prior = useRef<View | null>(null);
+  useEffect(() => {
+    if (all.current === whole) return;
+    all.current = whole;
+    if (whole) { prior.current = touched.current ? view.current : null; touched.current = false; glide(opening(), 320); return; }
+    const back = prior.current;
+    prior.current = null;
+    touched.current = !!back;
+    glide(back ? inside(back) : opening(), 320);
+  }, [whole]);
 
   // Lay the board out to match the screen's shape. Only the width counts on phones, so the
   // address bar or keyboard coming and going doesn't rearrange everything.
