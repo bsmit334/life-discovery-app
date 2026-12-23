@@ -2,6 +2,8 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { call, uploadFile } from "@/lib/client";
+import { canShrink, openVideo, prepareVideo } from "@/lib/videoFile";
+import { MAX_PICK, MAX_UPLOAD } from "@/lib/videoPlan";
 import { FILTERS, filterCss } from "@/lib/postMedia";
 import { BACKDROPS, edgeColors, fillSize, fitSize, H, paintStory, smallPhoto, W, type Art, type Filled, type Stroke, type View } from "@/lib/storyPhoto";
 import { cleanLink, COLORS, FONT_LABEL, FONTS, MAX_BATCH, MAX_STICKERS, MAX_STORY_SECONDS, type Audience, type Sticker, type TextSticker } from "@/lib/storyStickers";
@@ -45,12 +47,10 @@ const mmss = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).
 async function open(file: File, url: string): Promise<Item> {
   const video = file.type.startsWith("video/");
   if (video) {
-    if (file.size > 50 * 1024 * 1024) throw new Error("Videos can be up to 50 MB. Try a shorter clip.");
-    const v = document.createElement("video");
-    v.muted = true; v.playsInline = true; v.preload = "metadata"; v.src = url;
-    await new Promise<void>((ok, no) => { v.onloadedmetadata = () => ok(); v.onerror = () => no(new Error("That video can't be opened here. Try an MP4.")); });
+    if (file.size > MAX_UPLOAD && (file.size > MAX_PICK || !(await canShrink()))) throw new Error("That video is too big to send from this device. Try a shorter clip, up to 50 MB.");
+    const v = await openVideo(file, url).catch((e: Error) => { throw new Error(`That video ${e.message}`); });
     const end = Math.min(v.duration || 0, MAX_STORY_SECONDS);
-    return { ...blank(), kind: "video", file, url, w: v.videoWidth || W, h: v.videoHeight || H, back: ["#000", "#000"], fit: (v.videoWidth || 1) / (v.videoHeight || 1) < 0.7 ? "cover" : "contain", duration: v.duration || 0, end };
+    return { ...blank(), kind: "video", file, url, w: v.w || W, h: v.h || H, back: ["#000", "#000"], fit: (v.w || 1) / (v.h || 1) < 0.7 ? "cover" : "contain", duration: v.duration || 0, end };
   }
   const img = new Image();
   img.src = url;
@@ -382,7 +382,7 @@ export default function StoryMaker({ uploads, start, onClose, onDone }: { upload
         const n = total - left.length + 1;
         const say = (pct: number) => setProgress(total > 1 ? `Sharing ${n} of ${total}... ${pct}%` : `Sharing... ${pct}%`);
         say(0);
-        const file = x.kind === "video" ? x.file! : await paintStory({ url: x.url, w: x.w, h: x.h, view: x.view, filter: x.filter, back: x.back, strokes: x.strokes, art: x.art });
+        const file = x.kind === "video" ? await prepareVideo(x.file!, { end: x.end, onProgress: (pct) => setProgress(`Getting your video ready... ${pct}%`) }) : await paintStory({ url: x.url, w: x.w, h: x.h, view: x.view, filter: x.filter, back: x.back, strokes: x.strokes, art: x.art });
         const up = await uploadFile(file, say);
         await call("/api/stories", {
           path: up.path, audience, stickers: x.stickers.filter((s) => !x.hints?.includes(s.id)),

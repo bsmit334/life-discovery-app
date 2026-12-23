@@ -1,0 +1,29 @@
+# Finds real photos of places on their own websites. Each call checks a few hundred sites, so this calls
+# the app until none are left (at most 12 times a run), four times a day.
+# Needs the repository secret CRON_SECRET, the same one "Refresh events" uses.
+name: Find place photos
+
+on:
+  schedule:
+    - cron: "40 1,7,13,19 * * *"
+  workflow_dispatch:
+
+jobs:
+  photos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check websites for photos
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          SITE_URL: ${{ vars.SITE_URL || 'https://life-discovery-app.vercel.app' }}
+        run: |
+          if [ -z "$CRON_SECRET" ]; then
+            echo "::warning::Add the CRON_SECRET repository secret (same value as in Vercel) to turn on the photo check."
+            exit 0
+          fi
+          for i in $(seq 1 12); do
+            out=$(curl -fsS --max-time 90 -H "Authorization: Bearer $CRON_SECRET" "$SITE_URL/api/cron/site-photos")
+            echo "$out"
+            case "$out" in *'"left":0'*) break ;; esac
+          done

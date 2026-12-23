@@ -2,6 +2,7 @@
 // Three sources: the curated list researched by hand (lib/data/city-events.json), official
 // feeds and APIs fetched once a day (lib/feeds.ts), and members' own posts, which go live
 // right away and can be reported and hidden.
+import { eventImage } from "./photoFilter";
 import { screenText } from "./moderationServer";
 import { DEFAULT_CITY, eventCitySql, TORONTO_PREFIX, type CityId } from "./cities";
 import curated from "./data/city-events.json";
@@ -82,7 +83,7 @@ export const toCityEvent = (row: Row): CityEvent => rowToEvent(corrected(row));
 const rowToEvent = (r: Row): CityEvent => ({
   id: r.id, title: r.title, summary: r.summary, kind: r.kind, category: r.category, tags: r.tags ?? [], startsOn: day(r.starts_on)!, endsOn: day(r.ends_on),
   timeText: r.time_text, venue: r.venue, address: opt(r.address), lat: r.lat == null ? undefined : Number(r.lat), lng: r.lng == null ? undefined : Number(r.lng),
-  url: opt(r.url), imageUrl: opt(r.image_url), imageCredit: opt(r.image_credit), priceText: r.price_text || (r.source === "curated" && saysFree(r.summary) ? "Free" : ""), source: r.source, sourceId: opt(r.source_id), externalId: opt(r.external_id),
+  url: opt(r.url), imageUrl: eventImage(r.image_url), imageCredit: opt(r.image_credit), priceText: r.price_text || (r.source === "curated" && saysFree(r.summary) ? "Free" : ""), source: r.source, sourceId: opt(r.source_id), externalId: opt(r.external_id),
   verification: r.verification, activityId: opt(r.activity_id), submittedBy: opt(r.submitted_by), status: r.status,
   hosted: r.hosted ? true : undefined, capacity: r.capacity == null ? undefined : Number(r.capacity),
   partner: r.partner && (!r.partner_until || String(day(r.partner_until)) >= todayInLondon()) ? String(r.partner) : undefined,

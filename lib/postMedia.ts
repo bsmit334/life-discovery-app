@@ -50,6 +50,9 @@ export interface Slide {
   y?: number;
   start?: number;
   end?: number;
+  /** A still from the video, shown as its tile and while it loads. */
+  poster?: string;
+  posterPath?: string;
 }
 
 const num = (v: unknown, lo: number, hi: number): number | undefined => {

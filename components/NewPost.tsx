@@ -2,6 +2,8 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { call, uploadFile } from "@/lib/client";
+import { canShrink, openVideo, prepareVideo, stillFile, stillFromFile, Stopped, within } from "@/lib/videoFile";
+import { MAX_LONG_SECONDS, MAX_PICK, MAX_UPLOAD } from "@/lib/videoPlan";
 import FriendPicker from "./FriendPicker";
 import SkillPicker, { useSkills, type SkillPick } from "./skills/SkillPicker";
 import {
@@ -14,8 +16,8 @@ import Icon from "./Icon";
 
 // Instagram-style create flow: choose Post or Reel, pick photos or a video, crop (drag to
 // frame, zoom), add a filter and trim, then write the caption and share. Photos have the
-// crop and filter baked in here before upload. Videos keep the original file; the crop,
-// filter and trim are saved with the post and applied when it plays.
+// crop and filter baked in here before upload. Videos are made smaller while you edit
+// (lib/videoFile.ts); their crop, filter and trim are saved with the post and applied when it plays.
 
 type Kind = "image" | "video";
 interface Item {
@@ -38,7 +40,6 @@ type Step = "pick" | "crop" | "edit" | "caption";
 
 const IMAGE_OK = /^image\/(jpeg|png|webp|gif|avif|bmp)$/;
 const VIDEO_OK = /^video\/(mp4|quicktime|webm)$/;
-const MAX_BYTES = 50 * 1024 * 1024;
 const OUT_W = 1080;
 
 const fmt = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
@@ -52,34 +53,19 @@ function placement(it: Item, W: number, H: number) {
   return { left: (W - dw) * (it.x / 100), top: (H - dh) * (it.y / 100), dw, dh };
 }
 
-function loadInfo(file: File, url: string): Promise<{ w: number; h: number; duration: number; thumb: string }> {
-  return new Promise((resolve, reject) => {
-    if (!file.type.startsWith("video/")) {
-      const img = new Image();
-      img.onload = () => resolve({ w: img.naturalWidth, h: img.naturalHeight, duration: 0, thumb: url });
-      img.onerror = () => reject(new Error("can't be opened in this browser. Try a JPG or PNG, or a screenshot of it."));
-      img.src = url;
-      return;
-    }
-    const v = document.createElement("video");
-    v.muted = true;
-    v.playsInline = true;
-    v.preload = "auto";
-    v.onloadedmetadata = () => { v.currentTime = Math.min(0.2, (v.duration || 1) / 2); };
-    v.onseeked = () => {
-      let thumb = "";
-      try {
-        const c = document.createElement("canvas");
-        c.width = 240;
-        c.height = Math.round((240 * v.videoHeight) / Math.max(1, v.videoWidth));
-        c.getContext("2d")!.drawImage(v, 0, 0, c.width, c.height);
-        thumb = c.toDataURL("image/jpeg", 0.7);
-      } catch { /* a still isn't essential */ }
-      resolve({ w: v.videoWidth, h: v.videoHeight, duration: v.duration || 0, thumb });
-    };
-    v.onerror = () => reject(new Error("can't be opened in this browser. Try an MP4."));
-    v.src = url;
-  });
+/** A video being made smaller in the background. */
+interface Prep { stop: AbortController; done: Promise<File>; pct: number; onPct?: (pct: number) => void; /** Already uploaded, so trying again doesn't send it twice. */ path?: string }
+/** What we're doing right now, and which files to try again if it doesn't work. */
+interface Opening { video: boolean; slow: boolean }
+
+function loadInfo(file: File, url: string, signal: AbortSignal): Promise<{ w: number; h: number; duration: number; thumb: string }> {
+  if (file.type.startsWith("video/")) return openVideo(file, url, signal);
+  return within(new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve({ w: img.naturalWidth, h: img.naturalHeight, duration: 0, thumb: url });
+    img.onerror = () => reject(new Error("can't be opened in this browser. Try a JPG or PNG, or a screenshot of it."));
+    img.src = url;
+  }), 20_000, "is taking too long to open.", signal);
 }
 
 /** Crop and filter a photo into a JPEG at 1080 px wide. */
@@ -128,8 +114,26 @@ export default function NewPost({ ideas, username, name, enabled, skill }: { /**
   const [over, setOver] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const urls = useRef<string[]>([]);
+  const [opening, setOpening] = useState<Opening | null>(null);
+  const [again, setAgain] = useState<File[]>([]);
+  const [readying, setReadying] = useState(false); // sharing, but the video isn't small enough yet
+  const job = useRef<AbortController>(undefined); // the opening or sharing that Cancel stops
+  const preps = useRef(new Map<string, Prep>());
 
-  useEffect(() => () => urls.current.forEach((u) => URL.revokeObjectURL(u)), []);
+  useEffect(() => {
+    const kept = preps.current, made = urls.current;
+    return () => { job.current?.abort(); kept.forEach((p) => p.stop.abort()); made.forEach((u) => URL.revokeObjectURL(u)); };
+  }, []);
+
+  /** Starts as soon as a video is picked, so it's usually done by the time the caption is. */
+  function prepare(key: string, file: File) {
+    const p: Prep = { stop: new AbortController(), pct: 0, done: Promise.resolve(file) };
+    p.done = prepareVideo(file, { signal: p.stop.signal, onProgress: (n) => { p.pct = n; p.onPct?.(n); } });
+    p.done.catch(() => {}); // told when they share
+    preps.current.set(key, p);
+    return p;
+  }
+  const forget = (key: string) => { preps.current.get(key)?.stop.abort(); preps.current.delete(key); };
 
   const it = items[cur];
   // Skills are for videos, once tagging is switched on.
@@ -148,21 +152,29 @@ export default function NewPost({ ideas, username, name, enabled, skill }: { /**
     const all = [...items.map((x) => x.file), ...files];
     const videos = all.filter((f) => f.type.startsWith("video/"));
     if (files.some((f) => !IMAGE_OK.test(f.type) && !isHeic(f) && !VIDEO_OK.test(f.type))) return setErr("Pick photos (JPG, PNG, WebP) or a video (MP4, MOV, WebM).");
-    if (files.some((f) => f.size > MAX_BYTES)) return setErr("Each file can be up to 50 MB. Try a shorter clip.");
+    if (files.some((f) => !f.type.startsWith("video/") && f.size > MAX_UPLOAD)) return setErr("Each photo can be up to 50 MB.");
     if (format === "reel" && (all.length > 1 || !videos.length)) return setErr("A reel is one video. To share photos, choose Post.");
     if (videos.length && all.length > 1) return setErr("Share one video on its own, or up to 10 photos together.");
     const { keep, note } = takePhotos(items.length, files);
     files = keep;
+    setAgain([]);
     setBusy(true);
+    setOpening({ video: videos.length > 0, slow: false });
+    const stop = (job.current = new AbortController());
+    const slow = setTimeout(() => setOpening((o) => o && { ...o, slow: true }), 6000);
     try {
+      const big = files.find((f) => f.type.startsWith("video/") && f.size > MAX_UPLOAD);
+      if (big && (big.size > MAX_PICK || !(await canShrink()))) return setErr("That video is too big to send from this device. Try a shorter clip, up to 50 MB.");
       const fresh: Item[] = [];
       const bad: string[] = [];
       for (const f of files) {
         const url = URL.createObjectURL(f);
         urls.current.push(url);
         // One photo that won't open doesn't lose the others.
-        const info = await loadInfo(f, url).catch((e: Error) => { bad.push(e.message); return null; });
+        const info = await loadInfo(f, url, stop.signal).catch((e: Error) => { if (e instanceof Stopped) throw e; bad.push(e.message); return null; });
         if (!info) continue;
+        if (f === big && info.duration > MAX_LONG_SECONDS) return setErr(`Videos this big can be up to ${MAX_LONG_SECONDS / 60} minutes long. Trim it in Photos first, then pick it again.`);
+        if (f.type.startsWith("video/")) prepare(url, f);
         fresh.push({
           key: url, file: f, url, kind: f.type.startsWith("video/") ? "video" : "image", ...info,
           zoom: 1, x: 50, y: 50, filter: "none", start: 0, end: info.duration,
@@ -170,7 +182,7 @@ export default function NewPost({ ideas, username, name, enabled, skill }: { /**
       }
       const one = files[0]?.type.startsWith("video/") ? "That video" : "That photo";
       setErr([note, bad.length ? (files.length === 1 ? `${one} ${bad[0]}` : `${bad.length} of those photos ${bad[0]}`) : ""].filter(Boolean).join(" "));
-      if (!fresh.length) return;
+      if (!fresh.length) return setAgain(files);
       setItems((xs) => [...xs, ...fresh]);
       if (!items.length) {
         setCur(0);
@@ -178,13 +190,16 @@ export default function NewPost({ ideas, username, name, enabled, skill }: { /**
         setStep("crop");
       } else setCur(items.length);
     } catch (e) {
-      setErr((e as Error).message);
+      if (!(e instanceof Stopped)) setErr((e as Error).message);
     } finally {
+      clearTimeout(slow);
+      setOpening(null);
       setBusy(false);
     }
   }
 
   function remove(i: number) {
+    forget(items[i].key);
     const next = items.filter((_, n) => n !== i);
     setItems(next);
     setCur((c) => Math.max(0, Math.min(c > i ? c - 1 : c, next.length - 1)));
@@ -192,6 +207,7 @@ export default function NewPost({ ideas, username, name, enabled, skill }: { /**
   }
 
   function reset() {
+    items.forEach((x) => forget(x.key));
     setItems([]);
     setCur(0);
     setStep("pick");
@@ -208,24 +224,26 @@ export default function NewPost({ ideas, username, name, enabled, skill }: { /**
   async function share() {
     if (!items.length || !ready) return;
     setErr("");
+    const stop = (job.current = new AbortController());
     try {
       setProgress(0);
       const slides: Record<string, unknown>[] = [];
       for (let n = 0; n < items.length; n++) {
         const x = items[n];
-        const report = (pct: number) => setProgress(Math.round(((n + pct / 100) / items.length) * 100));
+        const report = (pct: number) => !stop.signal.aborted && setProgress(Math.round(((n + pct / 100) / items.length) * 100));
         if (bakeable(x)) {
           const b = await bake(x, box);
-          const up = await uploadFile(b.file, report);
+          const up = await uploadFile(b.file, report, stop.signal);
           slides.push({ path: up.path, ...(b.filterBaked ? {} : { filter: x.filter }) });
         } else {
-          const up = await uploadFile(x.file, report);
+          const { path, poster } = x.kind === "video" ? await sendVideo(x, report, stop.signal) : { ...(await uploadFile(x.file, report, stop.signal)), poster: undefined };
           slides.push({
-            path: up.path, filter: x.filter, x: x.x, y: x.y,
+            path, poster, filter: x.filter, x: x.x, y: x.y,
             ...(x.kind === "video" ? { start: x.start, end: x.end < x.duration - 0.2 ? x.end : undefined } : {}),
           });
         }
       }
+      if (stop.signal.aborted) throw new Stopped();
       setProgress(100);
       const post = await call<{ id: string }>("/api/posts", {
         path: slides[0].path, slides, format, aspect: box, caption, activityId: idea || undefined, topic: topic || undefined, rightsConfirmed: rights, sponsored,
@@ -236,9 +254,30 @@ export default function NewPost({ ideas, username, name, enabled, skill }: { /**
       router.push(`/p/${post.id}`);
       router.refresh();
     } catch (e) {
-      setErr((e as Error).message);
+      setErr(stop.signal.aborted ? "Stopped. Nothing was posted." : (e as Error).message);
+      setReadying(false);
       setProgress(null);
     }
+  }
+
+  /** Waits for the smaller copy, then sends it with a still to show before it plays. */
+  async function sendVideo(x: Item, report: (pct: number) => void, signal: AbortSignal): Promise<{ path: string; poster?: string }> {
+    const p = preps.current.get(x.key) ?? prepare(x.key, x.file);
+    if (!p.path) {
+      setReadying(true);
+      report(p.pct);
+      p.onPct = report;
+      const file = await within(p.done, 15 * 60_000, "That video is taking too long to get ready. Try a shorter clip.", signal)
+        .catch((e) => { if (!(e instanceof Stopped)) forget(x.key); throw e; }) // Share again starts it over
+        .finally(() => { p.onPct = undefined; });
+      setReadying(false);
+      report(0);
+      p.path = (await uploadFile(file, report, signal)).path;
+    }
+    const url = x.start > 0 ? await within(stillFromFile(x.file, x.start), 4000, "late", signal).catch(() => "") : x.thumb;
+    const still = await stillFile(url);
+    const poster = still ? await within(uploadFile(still, undefined, signal), 15_000, "late", signal).then((u) => u.path, () => undefined) : undefined;
+    return { path: p.path, poster };
   }
 
   if (!enabled) {
@@ -269,15 +308,23 @@ export default function NewPost({ ideas, username, name, enabled, skill }: { /**
           {skill && <p className="ce-label">For {skill.name}</p>}
           <p className="ce-drop-title"><span className="drag-word">{format === "reel" ? "Drag a video here" : "Drag photos and videos here"}</span><span className="tap-word">{format === "reel" ? "Pick a video to share" : "Pick up to 10 photos, or a video"}</span></p>
           <p className="muted small" style={{ margin: 0 }}>
-            {format === "reel" ? "Vertical videos fill the screen in Reels. Up to 50 MB." : "People swipe through your photos in one post. You can add more after you pick. Up to 50 MB each."}
+            {format === "reel" ? "Vertical videos fill the screen in Reels. Up to 5 minutes works best." : "People swipe through your photos in one post. You can add more after you pick."}
           </p>
-          <button className="btn primary" disabled={busy} onClick={() => input.current?.click()}>{busy ? "Opening..." : "Select from your device"}</button>
+          {opening ? (
+            <div className="ce-wait" role="status">
+              <span className="ce-spin" aria-hidden />
+              <p><b>Opening your {opening.video ? "video" : "photos"}...</b></p>
+              {opening.slow && <p className="muted small">Still working on it. {opening.video ? "Low Power Mode, or a video that's still in iCloud, can slow this down." : "Big photos take a little longer."}</p>}
+              <button className="btn" onClick={() => job.current?.abort()}>Cancel</button>
+            </div>
+          ) : <button className="btn primary" disabled={busy} onClick={() => input.current?.click()}>Select from your device</button>}
           {fileInput}
           {err && <p className="error">{err}</p>}
+          {!busy && again.length > 0 && <button className="btn" onClick={() => add(again)}>Try again</button>}
         </div>
         <div className="ce-modes" role="tablist" aria-label="What are you making?">
           {(["post", "reel"] as PostFormat[]).map((f) => (
-            <button key={f} role="tab" aria-selected={format === f} className={format === f ? "on" : ""} onClick={() => { setFormat(f); setErr(""); }}>
+            <button key={f} role="tab" aria-selected={format === f} className={format === f ? "on" : ""} disabled={busy} onClick={() => { setFormat(f); setErr(""); setAgain([]); }}>
               {f === "post" ? "Post" : "Reel"}
             </button>
           ))}
@@ -423,8 +470,10 @@ export default function NewPost({ ideas, username, name, enabled, skill }: { /**
               </label>
               {err && <p className="error">{err}</p>}
               <button className="btn primary block" disabled={!ready || progress !== null} onClick={share}>
-                {progress === null ? "Share" : progress < 100 ? `Uploading... ${progress}%` : "Posting..."}
+                {progress === null ? "Share" : readying ? `Getting your video ready... ${progress}%` : progress < 100 ? `Uploading... ${progress}%` : "Posting..."}
               </button>
+              {readying && <p className="muted small" style={{ margin: 0 }}>We&apos;re making it smaller so it uploads and plays faster. Keep Lively open.</p>}
+              {progress !== null && (readying || progress < 100) && <button className="btn block" onClick={() => job.current?.abort()}>Cancel</button>}
               {tagged && !pick.kind ? <p className="muted small" style={{ margin: 0 }}>Say what kind of video it is to share.</p> : !(idea || topic || tagged) ? <p className="muted small" style={{ margin: 0 }}>{skillsOn ? "Tag a skill or a place, or pick what it's about, to share." : "Tag a place or pick what it's about to share."}</p> : !rights && <p className="muted small" style={{ margin: 0 }}>Tick the box above to share.</p>}
               <p className="muted small" style={{ margin: 0 }}>Posts are public to everyone signed in and appear on @{username}{format === "reel" ? " and in Reels" : ""}. If your account is new, a curator has a quick look before your posts reach Reels. Anyone can report a post; curators can remove it.</p>
             </div>
@@ -501,7 +550,7 @@ function Stage({ it, aspect, editable, onChange }: { it?: Item; aspect: Aspect; 
       >
         {it.kind === "video"
           ? <video
-              ref={vid} key={it.key} src={it.url} style={mediaStyle} muted autoPlay loop playsInline
+              ref={vid} key={it.key} src={it.url} poster={it.thumb || undefined} style={mediaStyle} muted autoPlay loop playsInline
               onTimeUpdate={(e) => { const v = e.currentTarget; if (v.currentTime >= it.end || v.currentTime < it.start - 0.25) v.currentTime = it.start; }}
             />
           : <img key={it.key} src={it.url} alt="" draggable={false} style={mediaStyle} />}

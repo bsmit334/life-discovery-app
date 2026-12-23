@@ -6,7 +6,8 @@ import { missingTable } from "./errors";
 import { mutualSql, notBlockedSql } from "./going";
 import { stillOnSql } from "./sharing";
 import { notify } from "./notifications";
-import { toActivity, toProfile } from "./repo";
+import { listed } from "./listed";
+import { toProfile } from "./repo";
 import type { Activity, Profile } from "./types";
 
 export interface FriendMatch { activity: Activity; friends: Profile[] }
@@ -27,9 +28,10 @@ export async function friendMatches(userId: string, limit = 8): Promise<FriendMa
         order by greatest(mine.updated_at, theirs.updated_at) desc limit 200`,
       [userId],
     );
+    const show = await listed();
     const by = new Map<string, FriendMatch>();
     for (const r of rows) {
-      const m = by.get(r.id) ?? { activity: toActivity(r), friends: [] };
+      const m = by.get(r.id) ?? { activity: show(r), friends: [] };
       if (!m.friends.some((f) => f.id === r.f_id)) m.friends.push(toProfile({ id: r.f_id, username: r.f_username, name: r.f_name, avatar_url: r.f_avatar }));
       by.set(r.id, m);
     }

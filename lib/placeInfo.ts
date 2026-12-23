@@ -5,6 +5,7 @@
 //   1. PLACE_FIXES: hand-checked website, phone and address (verified Dec 21, 2026).
 //   2. Type from the name: "Extreme Indoor Golf" is indoor golf, whatever the map says.
 //   3. Fuller summaries for the generic open-data blurbs.
+import { LOST_WEBSITES } from "./photoFilter";
 import locations from "./data/master-locations.json";
 import type { Activity } from "./types";
 
@@ -145,6 +146,11 @@ export function refinePlace(a: Activity): Activity {
   if (fix) {
     out = { ...out, website: fix.website ?? out.website, bookingUrl: out.bookingUrl ?? fix.website, phone: fix.phone ?? out.phone,
       address: fix.address ?? out.address, location: fix.address ?? out.location, lat: fix.lat ?? out.lat, lng: fix.lng ?? out.lng };
+  }
+  if (LOST_WEBSITES.has(a.id)) {
+    const old = a.website;
+    out = { ...out, website: undefined, bookingUrl: out.bookingUrl === old ? undefined : out.bookingUrl,
+      howToBegin: out.howToBegin.map((x) => (/their (web)?site/i.test(x) ? "Look up the menu and reviews on Google Maps" : x)) };
   }
   const city = cityOf(a);
   const m = OSM_BLURB.exec(out.summary);

@@ -513,6 +513,14 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 - **The quick way stays the default.** "Choose the stops myself" opens the list; until then it's still a night, a mood and who's coming.
 - **Names and notes can change after the night is locked in** ("booked for 8 under Sam"). Times and order can't until it's opened up again.
 
+## 55. One search for the whole app (Dec 22, 2026, Brenden's request)
+
+- Every main search box (top bar, Explore, and the menu under the Lively name on phones) searches everything: Lively's own pages and settings, people, places and ideas, events, skills, careers, side hustles and programs, posts, boards, guides and recipes, plus your own saves, boards, plans and chats. Matches show while you type.
+- `lib/searchAll.ts` does the searching, `lib/appPages.ts` lists the app's own pages with the words people use for them. **A new page or setting belongs in that list**; a test checks that every link opens.
+- A search never shows more than the page it links to. Private boards, plans and chats are only found by the people in them. Posts, boards and guides by someone you've blocked, someone who left search, or a new account a curator hasn't looked at stay out. Chat messages are not searched. What people type is never stored.
+- Boxes that search one section (Food, What's on, Skills, exercises, Find friends) still do only that, and offer matches from the rest of Lively when they come up short.
+- An exact name beats a name that starts with the words, which beats words in a description. There's no spelling correction yet.
+
 ## 46. Type your own, anywhere (Dec 23, 2026, Brenden's request)
 
 - **Every "where" takes any answer.** `components/PlaceField.tsx` suggests our places while someone types, keeps whatever they write, and always has an address and a unit box. It's on Life Board saves, events and watch parties. Pick-only lists got an own answer: kind of place, type of activity, school, sports bar or cinema, and first interests.
@@ -593,7 +601,27 @@ friend requests and first messages from new people never reached a phone.
 - **Events have two ways to go,** on your own or with friends or a group. The link for clubs and teams is now "Text a link instead" in the same list.
 - **Price says Free** when our own written description says so (`saysFree`). Imported events only say it when the source gives a price.
 
-## 55. Set your own range (Dec 23, 2026, Brenden's request)
+## 56. Opening a video never waits forever (Dec 23, 2026, Brenden's report)
+Picking a video on an iPhone stayed on "Opening..." with no way out. The page waited for the phone's video player to hand
+over a still picture, which iPhones don't always do, and there was no time limit.
+- **We read the file ourselves** (the mediabunny library, only downloaded when someone picks a video) at the same time as
+  asking the player. The first answer wins. `lib/videoFile.ts`, used by posts and stories.
+- **A still is optional.** Without one, the video still opens.
+- **Everything has a limit:** 20 seconds to open, then "Try again". Cancel works at any point, while uploading too.
+- **An upload that stops moving for 30 seconds starts over,** up to three tries.
+
+## 57. Videos are made smaller before they upload (Dec 23, 2026, Brenden's request)
+Why videos were slow: phones sent the original file, and nothing showed until enough of it had arrived.
+- **The phone makes a 720p H.264 copy while you write the caption,** so it's often done by the time you tap Share. A 46 MB
+  4K test clip became 3 MB. No paid video service. `lib/videoFile.ts`, with the rules in `lib/videoPlan.ts`.
+- **Bigger originals are fine now:** up to 5 minutes, where the browser can do this. What gets stored still has to be under 50 MB.
+- **The copy leaves out the location** phones write inside videos. The original keeps it, so it's only sent when a copy can't be made.
+- **If a copy stalls, comes out without its picture or would lose the sound, the original goes up instead,** if it's under 50 MB.
+- **Each new video has a still** (`poster` on the slide, no database change). Tiles show the still instead of loading the video.
+- **Reels loads the next video ahead,** and shows a play button when a phone in low power mode won't start one by itself.
+- **Phones may keep a photo or video for an hour.** Not longer, so something deleted or taken down doesn't linger.
+
+## 58. Set your own range (Dec 23, 2026, Brenden's request)
 
 - **Every fixed choice of budget, time or distance also takes your own range.** `components/RangePick.tsx` keeps the quick answers and adds From and To boxes; either can stay empty. `RangeParam.tsx` is the same thing kept in the page address, for lists the server filters.
 - **No database change.** A budget of your own is saved in the same column as "20-60" or "20+" (`lib/ownRange.ts` reads both kinds; `lib/ranges.ts` is the board's own, for amounts on plans).
@@ -601,7 +629,7 @@ friend requests and first messages from new people never reached a phone.
 - **What doesn't say, we say.** Events without a start time and hustles without a startup cost are named or offered beside the results instead of quietly vanishing.
 - The map and restaurants still have no price filter, for the reason in 37.
 
-## 56. What the site says has to match (Dec 23, 2026, Brenden's request for a full audit)
+## 59. What the site says has to match (Dec 23, 2026, Brenden's request for a full audit)
 
 - **A listing's price, text and first steps come from one place.** `lib/price.ts` (parks and libraries are free, conservation areas aren't), `lib/festivalCosts.ts` (each festival's cost, only after reading it on a listing). What we can't confirm says "Check the price". "Free" is never a guess.
 - **Our own events are read from the code, not the database,** so a corrected price, time or description shows without re-seeding (`corrected()` in `lib/cityEvents.ts`).

@@ -8,8 +8,11 @@
 // Add a place by mapping its activity id to the exact English Wikipedia article title.
 
 import { IDEA_WIKI } from "./ideas";
+import placeWiki from "./data/place-wiki.json";
 
 export const WIKI_TITLES: Record<string, string> = {
+  // Matched by name and location (within 400 m, parks 1.5 km), then by the photo's own file name, Dec 23, 2026.
+  ...placeWiki,
   // London, Ontario
   ldn_tvp: "Thames Valley Parkway",
   ldn_springbank: "Springbank Park",
@@ -18,7 +21,7 @@ export const WIKI_TITLES: Record<string, string> = {
   ldn_medway: "Medway Creek",
   ldn_boler: "Boler Mountain",
   "ldn_storybook-skating": "Storybook Gardens",
-  "ldn_victoria-park-rink": "Victoria Park (London, Ontario)",
+  "ldn_victoria-park-rink": "Victoria Park, London, Ontario",
   "ldn_covent-market": "Covent Garden Market (London, Ontario)",
   "ldn_covent-rink": "Covent Garden Market (London, Ontario)",
   "ldn_western-fair-market": "Western Fair District",
@@ -33,7 +36,7 @@ export const WIKI_TITLES: Record<string, string> = {
   ldn_banting: "Banting House",
   "ldn_eldon-house": "Eldon House",
   "ldn_pioneer-village": "Fanshawe Pioneer Village",
-  ldn_cronyn: "Cronyn Observatory",
+  ldn_cronyn: "Hume Cronyn Memorial Observatory",
   "ldn_childrens-museum-adults": "100 Kellogg Lane",
   "ldn_london-knights": "Canada Life Place",
   "ldn_london-majors": "Labatt Memorial Park",

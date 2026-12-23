@@ -8,6 +8,7 @@ import { useMemo, useState } from "react";
 import { call } from "@/lib/client";
 import { announceSaved } from "@/components/SaveSheet";
 import { unsplash } from "@/lib/photos";
+import { photoLayers } from "@/lib/photoSize";
 import type { BoardItem } from "@/lib/types";
 
 export interface TripCard {
@@ -156,7 +157,7 @@ export default function TravelGuide({ trips, bigTrips, plans: initialPlans, city
           <div className="trip-grid">
             {shown.map((t) => (
               <article key={t.id} className="trip-card">
-                <Link prefetch={false} href={`/activity/${t.id}`} className="trip-photo" style={{ backgroundImage: t.sitePhoto ? `url("${t.sitePhoto}"), url("${t.photo}")` : `url("${t.photo}")` }}>
+                <Link prefetch={false} href={`/activity/${t.id}`} className="trip-photo" style={{ backgroundImage: photoLayers(t.sitePhoto, t.photo) }}>
                   <span className="trip-badge">{t.how === "Train" ? "Train" : "Drive"} {fmtDrive(t.driveMins)}</span>
                   <span className="trip-len">{t.length}</span>
                   {t.credit && <span className="eat-credit" style={{ top: "auto", bottom: 6 }}>Photo: {t.credit}</span>}

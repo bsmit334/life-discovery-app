@@ -2,6 +2,7 @@ import { after } from "next/server";
 import Link from "next/link";
 import Nav from "@/components/Nav";
 import GuideCards from "@/components/GuideCards";
+import PlacePhoto from "@/components/PlacePhoto";
 import OutLink from "@/components/OutLink";
 import { pageViewer } from "@/lib/session";
 import { currentCity } from "@/lib/city";
@@ -26,7 +27,7 @@ function ShopGrid({ items }: { items: Activity[] }) {
     <div className="eat-grid">
       {items.map((a) => (
         <Link prefetch={false} key={a.id} href={`/activity/${a.id}`} className="eat-card">
-          <span className="eat-photo"><span className="bg-photo" style={{ backgroundImage: a.media.site ? `url("${a.media.site.image}"), url("${a.media.url}")` : `url("${a.media.url}")` }} />{a.media.site && <span className="eat-credit">Photo: {a.media.site.label}</span>}<span className="eat-tag">{a.costText}</span></span>
+          <span className="eat-photo"><PlacePhoto src={a.media.site?.image} by={a.media.site?.label} /><span className="eat-tag">{a.costText}</span></span>
           <span className="eat-body">
             <b className="ellipsis">{a.title}</b>
             <span className="small ellipsis">{a.address}</span>

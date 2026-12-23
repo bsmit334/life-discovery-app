@@ -6,14 +6,10 @@ import crypto from "node:crypto";
 import { db, listingsVersion, newId, now, type Tx } from "./db";
 import { checkPassword, hashPassword, hashSession, MAX_PASSWORD, NO_ACCOUNT_HASH, sessionKeys, verifyPassword } from "./password";
 import { buildFeed, defaultPreferences, learnFromFeedback, learnFromReflection, learnFromSignal, type Signal } from "./recommend";
-import { sitePhotoMap, withSitePhoto } from "./sitephoto";
-import { refinePlace } from "./placeInfo";
-import { refineListing } from "./listingText";
-import { refineIdea } from "./ideas";
-import { refineGuide } from "./guides";
+import { sitePhotoMap } from "./sitephoto";
+import { present } from "./listed";
 import { localizeActivity } from "./localize";
 import { oncePerPlace } from "./samePlace";
-import { refineCost } from "./price";
 import { feedHistory, track, trackFromClient, viewedBefore, type EventType } from "./analytics";
 import {
   insertActivity, insertBoard, insertBusiness, insertUser, savePrefsRow, toActivity, toBoard, toBusiness, toFeedback,
@@ -140,9 +136,6 @@ export async function resetLearning(userId: string) {
 }
 
 // ---------- feed & feedback ----------
-
-/** A listing as pages show it: the row plus every read-time fix. */
-const present = (r: Record<string, unknown>, photos: Map<string, string>) => withSitePhoto(refineCost(refineGuide(refineIdea(refineListing(refinePlace(toActivity(r)))))), photos);
 
 const LISTINGS_FRESH_MS = 2 * 60_000;
 const LISTINGS_MAX_MS = 15 * 60_000;

@@ -1,4 +1,5 @@
 "use client";
+import MoreInLively from "./search/MoreInLively";
 import Link from "next/link";
 import { prettyHours } from "@/lib/hours";
 import { useEffect, useMemo, useState } from "react";
@@ -6,6 +7,7 @@ import { call } from "@/lib/client";
 import { announceSaved, chooseBoards, useSaveChanged } from "@/components/SaveSheet";
 import { fmtKm, km, locate } from "@/lib/geo";
 import { CITIES, type CityId } from "@/lib/cities";
+import PlacePhoto from "./PlacePhoto";
 import { unsplash } from "@/lib/photos";
 import { outHref, outRel } from "@/lib/affiliate";
 
@@ -39,7 +41,7 @@ const KINDS = [
 const PAGE = 48;
 const mapsSearch = (e: EatCard) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${e.name} ${e.address}`)}`;
 
-export default function FoodGuide({ places, saved: savedIds, tried: triedIds, cuisines, photos, city = "london" }: { /** The stock photo for each cuisine. */ photos: Record<string, string>; places: EatCard[]; saved: string[]; tried: string[]; cuisines: { name: string; count: number; photo: string }[]; city?: CityId }) {
+export default function FoodGuide({ places, saved: savedIds, tried: triedIds, cuisines, city = "london" }: { places: EatCard[]; saved: string[]; tried: string[]; cuisines: { name: string; count: number; photo: string }[]; city?: CityId }) {
   const [q, setQ] = useState("");
   const [kind, setKind] = useState("all");
   const [cuisine, setCuisine] = useState("");
@@ -147,14 +149,7 @@ export default function FoodGuide({ places, saved: savedIds, tried: triedIds, cu
         {shown.slice(0, limit).map(({ p, d }) => (
           <article key={p.id} className="eat-card">
             <Link prefetch={false} href={`/activity/${p.id}`} className="eat-photo">
-              <img
-                src={p.sitePhoto ?? unsplash(photos[p.cuisine], 400, 0.7)}
-                alt=""
-                loading="lazy"
-                referrerPolicy="no-referrer"
-                onError={(e) => { const t = e.currentTarget; if (p.sitePhoto && t.dataset.fallback !== "1") { t.dataset.fallback = "1"; t.src = unsplash(photos[p.cuisine], 400, 0.7); } }}
-              />
-              {p.sitePhoto && <span className="eat-credit">Photo: {p.siteLabel}</span>}
+              <PlacePhoto src={p.sitePhoto} by={p.siteLabel} />
               <span className="eat-tag">{p.cuisine}</span>
             </Link>
             <div className="eat-body">
@@ -178,6 +173,7 @@ export default function FoodGuide({ places, saved: savedIds, tried: triedIds, cu
       </div>
       {shown.length > limit && <div className="center" style={{ margin: 20 }}><button className="btn" onClick={() => setLimit((l) => l + PAGE)}>Show more ({shown.length - limit} left)</button></div>}
       {!shown.length && <div className="center" style={{ padding: 40 }}><p className="muted">Nothing matches. Try turning off “Local spots only” or clearing the search.</p></div>}
+      {!shown.length && <MoreInLively q={q} />}
       <p className="muted small center" style={{ margin: "24px 8px" }}>
         {city === "toronto" ? "Places come from Overture Maps open data." : "Places come from OpenStreetMap (© OpenStreetMap contributors)."} A photo with a credit is the restaurant&apos;s own. The rest show the type of food, not the restaurant. Missing a spot? It may not be on the map yet; businesses can add themselves on the <Link href="/business" className="linkish">For businesses</Link> page.
       </p>
