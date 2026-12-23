@@ -9,8 +9,9 @@ const READABLE = 4.5;
 const themes = Object.entries(BOARD_THEMES);
 
 // Every rule in every stylesheet, as { selector, body }. Comments and @media wrappers are dropped.
-const rules = readdirSync("app").filter((f) => f.endsWith(".css")).flatMap((file) => {
-  const css = readFileSync(`app/${file}`, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+const sheets = ["app", "components"].flatMap((dir) => (readdirSync(dir, { recursive: true }) as string[]).filter((f) => f.endsWith(".css")).map((f) => `${dir}/${f}`));
+const rules = sheets.flatMap((file) => {
+  const css = readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
   return [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ file, selector: m[1].trim(), body: m[2] }));
 });
 const last = (body: string, name: string) => [...body.matchAll(new RegExp(`(?:^|[;\\s])${name}:\\s*([^;]+)`, "g"))].pop()?.[1].trim();
