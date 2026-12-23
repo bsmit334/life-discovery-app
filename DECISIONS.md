@@ -601,6 +601,7 @@ friend requests and first messages from new people never reached a phone.
 - **Events have two ways to go,** on your own or with friends or a group. The link for clubs and teams is now "Text a link instead" in the same list.
 - **Price says Free** when our own written description says so (`saysFree`). Imported events only say it when the source gives a price.
 
+<<<<<<< HEAD
 ## 60. Saved places, usual spots and who's going (Dec 23, 2026, Brenden's request)
 - **Saved places (`/saved`) is the Life Board as a list of places,** with who's going soon on each. Nothing new is stored. `lib/saved.ts`.
 - **A number never points at one person.** People whose names you can't see are counted only once 3 of them are going on the same night, on places,
@@ -610,3 +611,13 @@ friend requests and first messages from new people never reached a phone.
   This layer is fetched per person and never kept by the hosting network; the big list of pins still is.
 - **Your usual spots come from your own plans, never from location:** places you said you'd be on 2 or more past nights, shown only to you. `lib/usual.ts`.
   Plans are still deleted after the night. Only a tally per place is kept (`supabase/045_usual_spots.sql`), and removing a spot wipes it and stops the count.
+=======
+## 56. Opening a video never waits forever (Dec 23, 2026, Brenden's report)
+Picking a video on an iPhone stayed on "Opening..." with no way out. The page waited for the phone's video player to hand
+over a still picture, which iPhones don't always do, and there was no time limit.
+- **We read the file ourselves** (the mediabunny library, only downloaded when someone picks a video) at the same time as
+  asking the player. The first answer wins. `lib/videoFile.ts`, used by posts and stories.
+- **A still is optional.** Without one, the video still opens.
+- **Everything has a limit:** 20 seconds to open, then "Try again". Cancel works at any point, while uploading too.
+- **An upload that stops moving for 30 seconds starts over,** up to three tries.
+>>>>>>> origin/main

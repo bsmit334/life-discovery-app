@@ -9,6 +9,7 @@
 //    shown and not counted).
 //  - Blocked accounts never see each other's names, plans, boards or activity.
 //  - Plans are for a night and drop off once the night is over. No location, no check-ins.
+import { eventImage } from "./photoFilter";
 import { db, newId, now, type Tx } from "./db";
 import { AppError, missingTable, notSwitchedOn } from "./errors";
 import { cityOfId, type CityId } from "./cities";
@@ -276,7 +277,7 @@ export async function goingOut(viewerId: string, nights: string[], city: CityId)
       for (const r of rs.filter((x) => x.user_id === viewerId)) mine.push({ title: e.title, href: `/events/${e.id}`, night, visibility: cleanVisibility(r.visibility) });
       if (!count) continue;
       spots.push({
-        kind: "event", id: e.id, href: `/events/${e.id}`, title: e.title, sub: [e.venue, e.time_text].filter(Boolean).join(" · "), image: e.image_credit && !previews ? undefined : e.image_url ?? undefined,
+        kind: "event", id: e.id, href: `/events/${e.id}`, title: e.title, sub: [e.venue, e.time_text].filter(Boolean).join(" · "), image: e.image_credit && !previews ? undefined : eventImage(e.image_url),
         count, nights: [night], people: uniq(rs.filter((r) => r.visible && r.user_id !== viewerId && r.username).map(person)),
       });
     }

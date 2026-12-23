@@ -7,6 +7,7 @@ import { call } from "@/lib/client";
 import { announceSaved, chooseBoards, useSaveChanged } from "@/components/SaveSheet";
 import { fmtKm, km, locate } from "@/lib/geo";
 import { CITIES, type CityId } from "@/lib/cities";
+import PlacePhoto from "./PlacePhoto";
 import { unsplash } from "@/lib/photos";
 import { outHref, outRel } from "@/lib/affiliate";
 
@@ -40,7 +41,7 @@ const KINDS = [
 const PAGE = 48;
 const mapsSearch = (e: EatCard) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${e.name} ${e.address}`)}`;
 
-export default function FoodGuide({ places, saved: savedIds, tried: triedIds, cuisines, photos, city = "london" }: { /** The stock photo for each cuisine. */ photos: Record<string, string>; places: EatCard[]; saved: string[]; tried: string[]; cuisines: { name: string; count: number; photo: string }[]; city?: CityId }) {
+export default function FoodGuide({ places, saved: savedIds, tried: triedIds, cuisines, city = "london" }: { places: EatCard[]; saved: string[]; tried: string[]; cuisines: { name: string; count: number; photo: string }[]; city?: CityId }) {
   const [q, setQ] = useState("");
   const [kind, setKind] = useState("all");
   const [cuisine, setCuisine] = useState("");
@@ -148,14 +149,7 @@ export default function FoodGuide({ places, saved: savedIds, tried: triedIds, cu
         {shown.slice(0, limit).map(({ p, d }) => (
           <article key={p.id} className="eat-card">
             <Link prefetch={false} href={`/activity/${p.id}`} className="eat-photo">
-              <img
-                src={p.sitePhoto ?? unsplash(photos[p.cuisine], 400, 0.7)}
-                alt=""
-                loading="lazy"
-                referrerPolicy="no-referrer"
-                onError={(e) => { const t = e.currentTarget; if (p.sitePhoto && t.dataset.fallback !== "1") { t.dataset.fallback = "1"; t.src = unsplash(photos[p.cuisine], 400, 0.7); } }}
-              />
-              {p.sitePhoto && <span className="eat-credit">Photo: {p.siteLabel}</span>}
+              <PlacePhoto src={p.sitePhoto} by={p.siteLabel} />
               <span className="eat-tag">{p.cuisine}</span>
             </Link>
             <div className="eat-body">
