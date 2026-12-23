@@ -1,4 +1,5 @@
 "use client";
+import "./reels.css";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
@@ -10,22 +11,29 @@ import { filterLabels, filtersToString, forTab, NO_FILTERS, REELS_COOKIE, type R
 import Avatar from "./Avatar";
 import Comments from "./Comments";
 import PlanIt from "./board/PlanIt";
+import { OfficialPlayer } from "./home/MediaCard";
 import Icon from "./Icon";
 import { say } from "./live";
 import Img from "./Img";
 import PostMedia, { SlideMedia, TrimmedVideo } from "./PostMedia";
 import PostMenu from "./PostMenu";
+import PullRefresh from "./PullRefresh";
 import ReelFilterSheet from "./ReelFilterSheet";
 import { sendEvent } from "./track";
 import { slidesOf } from "@/lib/postMedia";
 import SendTo from "./messages/SendTo";
 
-type FriendItem = Exclude<ReelItem, { kind: "post" }>;
+type FriendItem = Extract<ReelItem, { kind: "going" | "board" }>;
+type LivelyItem = Extract<ReelItem, { kind: "lively" }>;
+type OfficialItem = Extract<ReelItem, { kind: "official" }>;
+const isFriend = (it: ReelItem): it is FriendItem => it.kind === "going" || it.kind === "board";
+/** What a screen reader calls each one. */
+const nameOf = (it: ReelItem) => (it.kind === "post" ? `Post by ${it.post.author.username}` : it.kind === "lively" ? `${it.label}: ${it.idea.title}` : it.kind === "official" ? `${it.video.title}: ${it.video.what}` : `${it.user.username} ${it.line}: ${it.idea.title}`);
 const TAB_HREF: Record<ReelsTab, string> = { reels: "/reels", friends: "/reels?tab=friends" };
 
-/** Full-screen vertical feed: swipe/scroll one card at a time; videos autoplay muted. It ends: no endless scroll. */
-export default function Reels({ items: first, tab, filters, city, friends, boardCount, meId, skill }: {
-  items: ReelItem[]; tab: ReelsTab; filters: ReelFilters; city: string; friends: number; boardCount: number; meId: string; /** Watching one skill's videos. */ skill?: { id: string; name: string };
+/** Full-screen vertical feed: swipe/scroll one card at a time; videos autoplay muted. After the posts come things to do in the city, until those run out. */
+export default function Reels({ items: first, tab, filters, city, friends, boardCount, meId, skill, more = false }: {
+  items: ReelItem[]; tab: ReelsTab; filters: ReelFilters; city: string; friends: number; boardCount: number; meId: string; /** Watching one skill's videos. */ skill?: { id: string; name: string }; /** More can be asked for near the end. */ more?: boolean;
 }) {
   const router = useRouter();
   const [items, setItems] = useState(first);
@@ -42,6 +50,26 @@ export default function Reels({ items: first, tab, filters, city, friends, board
   const [loading, startLoading] = useTransition();
   const on = skill ? [] : filterLabels(filters, tab, city);
   const root = useRef<HTMLDivElement>(null);
+  // The next few things to do, asked for a few cards before the end so nobody waits.
+  const [done, setDone] = useState(!more);
+  const [failed, setFailed] = useState(false);
+  const asking = useRef(false);
+  const load = async () => {
+    if (asking.current) return;
+    asking.current = true;
+    setFailed(false);
+    try {
+      const seen = items.flatMap((x) => (x.kind === "official" ? [x.key, x.covers] : [x.key]));
+      const next = await call<{ items: ReelItem[]; done: boolean }>("/api/reels/more", { seen });
+      setItems((xs) => { const have = new Set(xs.map((x) => x.key)); return [...xs, ...next.items.filter((x) => !have.has(x.key))]; });
+      setDone(next.done);
+    } catch { setFailed(true); }
+    asking.current = false;
+  };
+  useEffect(() => { if (!done && !failed && active >= items.length - 4) load(); }, [active, items.length, done, failed]);
+  // Official videos only start by themselves for people who haven't asked for less motion or less data.
+  const [auto, setAuto] = useState(false);
+  useEffect(() => { setAuto(!(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData && !matchMedia("(prefers-reduced-motion: reduce)").matches); }, []);
   const seenFeatured = useRef(new Set<string>());
   // Featured (paid) reels: count one impression per visit, for the business's totals.
   useEffect(() => {
@@ -74,6 +102,13 @@ export default function Reels({ items: first, tab, filters, city, friends, board
 
   // Count a view once a post has been on screen for 2 seconds (totals only, for the creator).
   const viewed = useRef(new Set<string>());
+  // Ideas count as seen the way they do on Home, so they step back next time.
+  useEffect(() => {
+    const it = items[active];
+    if (it?.kind !== "lively" || !it.idea.plan || viewed.current.has(it.key)) return;
+    const t = setTimeout(() => { viewed.current.add(it.key); sendEvent({ type: "impression", activityId: it.idea.id }); }, 1000);
+    return () => clearTimeout(t);
+  }, [active, items]);
   useEffect(() => {
     const p = postOf(items[active]);
     if (!p || p.author.id === meId || viewed.current.has(p.id)) return;
@@ -113,10 +148,10 @@ export default function Reels({ items: first, tab, filters, city, friends, board
       flash((e as Error).message);
     }
   }
-  const targetOf = (it: ReelItem) => (it.kind === "post" ? { postId: it.key } : { activityId: it.idea.id });
-  useSaveChanged((t, saved) => setItems((xs) => xs.map((x) => (t.postId ? x.key === t.postId : x.kind !== "post" && x.idea.id === t.activityId) ? { ...x, saved } : x)));
+  const targetOf = (it: ReelItem) => (it.kind === "post" ? { postId: it.key } : { activityId: it.idea?.id });
+  useSaveChanged((t, saved) => setItems((xs) => xs.map((x) => (t.postId ? x.key === t.postId : x.kind !== "post" && x.idea?.id === t.activityId) ? { ...x, saved } : x)));
   const putOnBoard = (it: ReelItem) =>
-    it.kind === "post" ? call<BoardItem>(`/api/posts/${it.key}/save`) : call<BoardItem>("/api/board", { activityId: it.idea.id, state: "curious" });
+    it.kind === "post" ? call<BoardItem>(`/api/posts/${it.key}/save`) : call<BoardItem>("/api/board", { activityId: it.idea?.id, state: "curious" });
   async function save(it: ReelItem) {
     if (it.saved) return chooseBoards(targetOf(it));
     change(it.key, { saved: true });
@@ -188,13 +223,14 @@ export default function Reels({ items: first, tab, filters, city, friends, board
           </div>
         )}
       </div>
+      {!skill && <PullRefresh scroller={root} href={TAB_HREF[tab]} />}
       <div className="reels" ref={root}>
         {items.map((it, i) => (
-          <section className="reel" data-i={i} key={it.key} aria-label={it.kind === "post" ? `Post by ${it.post.author.username}` : `${it.user.username} ${it.line}: ${it.idea.title}`}>
+          <section className="reel" data-i={i} key={it.key} aria-label={nameOf(it)}>
             <div className={`reel-frame ${it.kind === "post" ? "" : "is-pick"}`}>
               {it.kind === "post" ? (
                 <Media p={it.post} active={i === active} next={i === active + 1} near={Math.abs(i - active) <= 2} muted={muted} blocked={blocked} onPlay={() => setBlocked(false)} onTap={() => setMuted((m) => !m)} onDoubleTap={() => !it.post.liked && like(it.post, true)} />
-              ) : <PickMedia it={it} near={Math.abs(i - active) <= 2} />}
+              ) : it.kind === "official" ? <OfficialReel it={it} active={i === active} auto={auto} near={Math.abs(i - active) <= 2} /> : <PickMedia it={it} near={Math.abs(i - active) <= 2} />}
               {it.kind === "post" && it.post.mediaKind === "video" && (
                 <button className="reel-mute" onClick={() => setMuted((m) => !m)} aria-label={muted ? "Unmute" : "Mute"}><Icon name={muted ? "muted" : "sound"} size={18} /></button>
               )}
@@ -206,10 +242,10 @@ export default function Reels({ items: first, tab, filters, city, friends, board
                     </button>
                     <button onClick={() => setTalk(it.post)} aria-label="Comments"><Icon name="chat" size={28} /><span>Comment</span></button>
                   </>
-                ) : it.react && (
+                ) : isFriend(it) && it.react && (
                   <button onClick={() => imIn(it)} aria-pressed={it.react.mine === "in"} className={it.react.mine === "in" ? "kept" : ""}><Icon name="people" size={30} /><span>I&apos;m in</span></button>
                 )}
-                {(it.kind === "post" || it.idea.plan) && (
+                {(it.kind === "post" || it.idea?.plan) && (
                   <button onClick={() => save(it)} aria-label={it.saved ? "Saved. Choose boards" : "Save to Life Board"} className={it.saved ? "kept" : ""}>
                     <Icon name={it.saved ? "bookmarked" : "bookmark"} size={28} /><span>{it.saved ? "Saved" : "Save"}</span>
                   </button>
@@ -235,7 +271,7 @@ export default function Reels({ items: first, tab, filters, city, friends, board
                     <Caption text={it.post.caption} />
                     {it.skills.length > 0 && <div className="reel-skills">{it.skills.map((s) => <Link key={s.id} prefetch={false} href={`/skills/${s.id}`}>{s.name}</Link>)}</div>}
                   </>
-                ) : (
+                ) : isFriend(it) && (
                   <div className="row" style={{ flexWrap: "nowrap", gap: 10 }}>
                     <Link prefetch={false} href={`/u/${it.user.username}`} aria-label={`${it.user.username}'s profile`}><Avatar p={it.user} size={34} ring /></Link>
                     <span className="pick-who">
@@ -243,6 +279,15 @@ export default function Reels({ items: first, tab, filters, city, friends, board
                       {it.also.length === 0 ? ` ${it.line}` : ` and ${it.also.length === 1 ? it.also[0] : `${it.also.length} other friends`} ${it.kind === "going" ? "are going" : "picked this too"}`}
                     </span>
                   </div>
+                )}
+                {it.kind === "official" && (
+                  <>
+                    <p className="ro-from">{it.video.what} from <a href={`https://www.youtube.com/watch?v=${it.video.yt}`} target="_blank" rel="noopener">{it.video.by} on YouTube</a></p>
+                    <div className="reel-do">
+                      <Link prefetch={false} href={it.video.href}><b className="ellipsis">{it.video.title}</b><span className="ellipsis">{it.video.facts}</span></Link>
+                      <Link prefetch={false} href={it.video.href} className="go">{it.video.go}</Link>
+                    </div>
+                  </>
                 )}
                 {it.idea && (
                   <div className="reel-do">
@@ -261,7 +306,9 @@ export default function Reels({ items: first, tab, filters, city, friends, board
           </section>
         ))}
         <section className="reel" data-i={items.length} aria-label="End of the feed">
-          <div className="reel-frame reel-end"><EndCard skill={skill} tab={tab} empty={items.length === 0} thin={items.length < 8} filtered={on.length > 0} friends={friends} onClear={clear} onFilter={() => setChoosing(true)} /></div>
+          {!done ? (
+            <div className="reel-frame reel-end"><div>{failed ? <><h2>More didn&apos;t load</h2><p>Check your connection.</p><button className="btn end-go" onClick={load}>Try again</button></> : <span className="ro-wait" role="status" aria-label="Loading more" />}</div></div>
+          ) : <div className="reel-frame reel-end"><EndCard skill={skill} tab={tab} empty={items.length === 0} thin={items.length < 8} filtered={on.length > 0} friends={friends} onClear={clear} onFilter={() => setChoosing(true)} /></div>}
         </section>
       </div>
       {choosing && <ReelFilterSheet value={filters} tab={tab} city={city} boardCount={boardCount} busy={loading} onApply={apply} onClose={() => setChoosing(false)} />}
@@ -301,18 +348,23 @@ export default function Reels({ items: first, tab, filters, city, friends, board
 
 const postOf = (it: ReelItem | undefined) => (it?.kind === "post" ? it.post : undefined);
 
-/** A friend's pick isn't a video, so it looks like what it is: a photo pinned to a board, or a night with a date on it. */
-function PickMedia({ it, near }: { it: FriendItem; near: boolean }) {
+/** An official video, in YouTube's own player with nothing on top of it. The words go underneath. */
+function OfficialReel({ it, active, auto, near }: { it: OfficialItem; active: boolean; auto: boolean; near: boolean }) {
+  return <div className="ro"><div className={`ro-frame ${it.video.tall ? "tall" : ""}`}>{near && <OfficialPlayer v={it.video} active={active} auto={auto} />}</div></div>;
+}
+
+/** A friend's pick isn't a video, so it looks like what it is: a photo pinned to a board, or a night with a date on it. Lively's own suggestions look the same and say they're from Lively. */
+function PickMedia({ it, near }: { it: FriendItem | LivelyItem; near: boolean }) {
   if (!near) return <div className="pick" />;
-  const photo = it.media ? <Img media={it.media} large /> : it.image ? <img src={it.image} alt="" referrerPolicy="no-referrer" /> : <div className="fallback" />;
+  const photo = isFriend(it) && it.media ? <Img media={it.media} large /> : it.image ? <img src={it.image} alt="" referrerPolicy="no-referrer" /> : <div className="fallback" />;
   return (
     <div className="pick">
-      <Link href={it.idea.href} className={`pick-card ${it.kind}`} aria-label={it.idea.title}>
-        {it.kind === "board" && <span className="pick-pin" aria-hidden />}
+      <Link href={it.idea.href} className={`pick-card ${it.kind === "lively" ? (it.idea.plan ? "board" : "going") : it.kind}`} aria-label={it.idea.title}>
+        {(it.kind === "board" || (it.kind === "lively" && it.idea.plan)) && <span className="pick-pin" aria-hidden />}
         {it.when && <span className="pick-when">{it.when}</span>}
         <span className="pick-photo">{photo}</span>
         <span className="pick-title">{it.idea.title}</span>
-        <span className="pick-from">{it.kind === "going" ? "Night out" : `From ${it.user.username}'s Life Board`}</span>
+        <span className="pick-from">{it.kind === "lively" ? `${it.label} · From Lively${it.credit ? ` · Photo: ${it.credit}` : ""}` : it.kind === "going" ? "Night out" : `From ${it.user.username}'s Life Board`}</span>
       </Link>
     </div>
   );

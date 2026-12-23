@@ -846,7 +846,17 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - **A no is easy.** It needs no name, never buzzes the sender's phone, and can't be answered with new days. "Another day" can.
 - **No typed addresses.** The link can reach anyone, so your own ideas and notes can't hold street addresses, phone numbers or links.
 
-## 94. Planning big days (Dec 23, 2026, Brenden's request)
+## 94. Home and Reels look new when you come back (Dec 23, 2026, Brenden's choice)
+
+- **Why.** Home's top 24 ideas were the same all day, and Reels ran out after three posts. The study behind this: "How feed algorithms work, and how to improve Lively's".
+- **Refresh on arrival or on request, never while someone is looking.** A visit ends after half an hour away (`lib/visits.ts`). Ideas shown on an earlier visit lose up to 1.5 points, half of that after four days, so good ones come round again. Within a visit the order holds still.
+- **Pull down for a fresh feed** (`components/PullRefresh.tsx`), or tap the tab you're already on. Coming back to an open app after three hours does it too, unless something is open or being typed. The time comes from the server (`/api/refresh`), because shown ideas are stamped with its clock.
+- **Rows on Home count as seen too** (`IdeaShelf`), but only the cards that were really on screen.
+- **Reels goes on:** new posts, then events, places, ideas and official videos, then posts you've watched and your own older ones, then more things to do. This replaces "the feed ends" in 32 for the unfiltered Reels tab. Filters, Friends and skill videos still end, because they show only what was asked for.
+- **Lively's cards never pass for a person's post.** They look pinned and say "From Lively". Nothing sits on top of YouTube's player.
+- **Watching orders your feed but doesn't teach taste yet.** That waits until there are a few hundred posts.
+
+## 95. Planning big days (Dec 23, 2026, Brenden's request)
 
 - **One place for every occasion.** `/occasions` takes a sentence ("birthday dinner for 8, she loves sushi, under $50") or a tap. Details are always optional. `lib/occasions.ts` has the days, the words and the reading of a sentence, with no AI service and no database.
 - **Big days come up by themselves.** From 31 days before (`LEAD_DAYS`) each one shows on Home, soonest first, and anyone can hide one. It's never a notification. Brenden: "That's not a good thing to send notifications about."

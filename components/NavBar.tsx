@@ -10,6 +10,7 @@ import SearchBox from "./search/SearchBox";
 import { useScrollBar } from "./useScrollBar";
 import TermsNotice from "./TermsNotice";
 import { forgetLive, useLiveCounts } from "./live";
+import { AGAIN } from "./PullRefresh";
 
 const LINKS = [
   { href: "/home", label: "Home", icon: "home" },
@@ -41,6 +42,8 @@ export interface NavBarProps { admin?: boolean; name?: string; username?: string
 // put between pages instead of blinking off and on. Only ever set in the browser.
 let last: NavBarProps | null = null;
 export const lastNav = () => last;
+/** Tapping the tab you're on goes back to the top, and from the top asks for a fresh feed (components/PullRefresh.tsx). */
+const again = (e: React.MouseEvent) => { if (!window.dispatchEvent(new Event(AGAIN, { cancelable: true }))) e.preventDefault(); };
 /** Round button with the number of new things on it (messages, notifications). */
 function CountButton({ href, label, icon, n, active }: { href: string; label: string; icon: string; n: number; active: string }) {
   return (
@@ -134,7 +137,7 @@ export default function NavBar({ admin, name = "", username = "", avatarUrl, imm
         </Link>
         <CitySwitcher />
         <nav className="top-links" aria-label="Main">
-          {(guest ? GUEST_LINKS : LINKS).map((l) => <Link key={l.href} href={l.href} className={active(l.href)} aria-current={active(l.href) ? "page" : undefined}>{l.label}</Link>)}
+          {(guest ? GUEST_LINKS : LINKS).map((l) => <Link key={l.href} href={l.href} onClick={path === l.href ? again : undefined} className={active(l.href)} aria-current={active(l.href) ? "page" : undefined}>{l.label}</Link>)}
           {admin && <Link href="/admin" className={active("/admin")}>Admin</Link>}
         </nav>
         <Suspense fallback={<div className="search" />}><SearchBox /></Suspense>
@@ -160,7 +163,7 @@ export default function NavBar({ admin, name = "", username = "", avatarUrl, imm
                 <Link href={`/signup?next=${encodeURIComponent(path)}`}><Icon name="user" size={24} /><span>Sign up</span></Link>
               </>
             : <>
-                {TABS.map((l) => <Link key={l.href} href={l.href} className={tabActive(l.href)} aria-current={tabActive(l.href) ? "page" : undefined} aria-label={l.href === "/home" && hidden ? `Home, ${hidden} new` : l.label}><Icon name={l.icon} size={26} />{l.href === "/home" && hidden > 0 && <span className="bell-count">{hidden > 9 ? "9+" : hidden}</span>}</Link>)}
+                {TABS.map((l) => <Link key={l.href} href={l.href} onClick={path === l.href ? again : undefined} className={tabActive(l.href)} aria-current={tabActive(l.href) ? "page" : undefined} aria-label={l.href === "/home" && hidden ? `Home, ${hidden} new` : l.label}><Icon name={l.icon} size={26} />{l.href === "/home" && hidden > 0 && <span className="bell-count">{hidden > 9 ? "9+" : hidden}</span>}</Link>)}
                 <Link href="/profile" className={onProfile} aria-current={onProfile ? "page" : undefined} aria-label="Your profile"><Avatar p={{ name, username, avatarUrl }} size={28} /></Link>
               </>}
         </nav>

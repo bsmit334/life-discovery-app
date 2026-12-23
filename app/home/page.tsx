@@ -9,6 +9,7 @@ import PinGrid from "@/components/PinGrid";
 import PlanButton from "@/components/PlanButton";
 import EventCards from "@/components/home/EventCards";
 import HomeFeed from "@/components/home/HomeFeed";
+import IdeaShelf from "@/components/home/IdeaShelf";
 import SwipeHome from "@/components/swipe/SwipeHome";
 import StoryRow, { SectionCircles } from "@/components/StoryRow";
 import { requirePageUser } from "@/lib/session";
@@ -18,6 +19,7 @@ import VerifyEmailBanner from "@/components/VerifyEmailBanner";
 import PilotSurveyPrompt from "@/components/PilotSurvey";
 import { allPublished, getActivity, getFeed, getPreferences, listBoard, listReflections } from "@/lib/services";
 import { BOARD_STATE_LABELS } from "@/lib/types";
+import { refreshedAt } from "@/lib/freshness";
 import { friendPicks } from "@/lib/sharing";
 import { FITS, rankEvents } from "@/lib/taste";
 import { hasRealPhoto, toCard, type Recommendation } from "@/lib/recommend";
@@ -53,17 +55,17 @@ export const maxDuration = 300;
 export default async function Home() {
   const u = await requirePageUser();
   after(() => warmSitePhotos());
-  const city = await currentCityId();
+  const [city, refreshed] = await Promise.all([currentCityId(), refreshedAt()]);
   // Real dated events for this weekend, from What's on.
   const [wkFrom, wkTo] = weekendRange(todayInLondon());
   // Everything that doesn't depend on something else is asked for together, so nobody waits for one after another.
   const [feed, board, reflections, weekendEvents, partners, trust, survey, stories, matches, me, prefs, friends, media] = await Promise.all([
-    getFeed(u.id, city), listBoard(u.id), listReflections(u.id),
+    getFeed(u.id, city, refreshed), listBoard(u.id), listReflections(u.id),
     listEvents(u.id, { city, from: wkFrom, to: wkTo, limit: 60 }).catch(() => [] as CityEventView[]),
     partnerEventsFor(u.id, city), // Lively partners' events (labelled), only for people whose interests match them.
     trustStatus(u.id), surveyStatus(u.id), storyRings(u.id), friendMatches(u.id, 8), getOwnProfile(u.id), getPreferences(u.id), friendPicks(u.id),
     // Videos and photos: members' posts, topped up with official ones while there are few.
-    homeMedia(u.id, city).catch((e) => { console.warn("home videos:", (e as Error).message); return [] as HomeMedia[]; }),
+    homeMedia(u.id, city, refreshed).catch((e) => { console.warn("home videos:", (e as Error).message); return [] as HomeMedia[]; }),
   ]);
   // Certificates and side businesses are better found in Careers than on Home.
   const paperwork = (r: Recommendation) => /^gd_(cert|biz|skill|hustle)-/.test(r.activity.id);
@@ -148,11 +150,11 @@ export default async function Home() {
           </div>
         </section>
       ),
-    tonight.length > 0 && <Shelf title="Ideas for tonight" recs={tonight} />,
+    tonight.length > 0 && <IdeaShelf title="Ideas for tonight" recs={tonight.map(toCard)} />,
     ideas(1, "Something new to try"),
     partnerCards.length > 0 && <PartnerShelf items={partnerCards} />,
-    triedActivity && next.length > 0 && <Shelf title={`You tried ${triedActivity.title}. Try this next`} recs={next} />,
-    weekend.length > 0 && <Shelf title="Ideas for the weekend" recs={weekend} />,
+    triedActivity && next.length > 0 && <IdeaShelf title={`You tried ${triedActivity.title}. Try this next`} recs={next.map(toCard)} />,
+    weekend.length > 0 && <IdeaShelf title="Ideas for the weekend" recs={weekend.map(toCard)} />,
     survey.due && <PilotSurveyPrompt />,
     ideas(2, "More ideas for you"),
   ].filter(Boolean);
@@ -161,7 +163,9 @@ export default async function Home() {
     <main className="page home-page">
       <Nav admin={u.role === "admin"} name={u.name} />
       <h1 className="sr-only">Home</h1>
+      {/* A refresh is a new feed: start again from the top. */}
       <HomeFeed
+        key={refreshed}
         meId={u.id}
         media={media}
         blocks={blocks}
@@ -189,24 +193,6 @@ export default async function Home() {
         }
       />
     </main>
-  );
-}
-
-function Shelf({ title, recs }: { title: string; recs: Recommendation[] }) {
-  if (!recs.length) return null;
-  return (
-    <>
-      <h2 className="section-title">{title}</h2>
-      <div className="shelf">
-        {recs.map((r) => (
-          <Link prefetch={false} key={r.activity.id} href={`/activity/${r.activity.id}`} className="shelf-card">
-            <Img media={r.activity.media} alt={r.activity.title} />
-            <div className="pin-title">{r.activity.title}</div>
-            <div className="pin-why">{r.activity.costText}</div>
-          </Link>
-        ))}
-      </div>
-    </>
   );
 }
 
