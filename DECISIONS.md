@@ -785,3 +785,9 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - **"Ideas for tonight" and "for the weekend" are things you can finish then:** no 30-day programs, no bread that rests overnight.
 - **At most six rec leagues in the mix.** They all live on `/leagues`; as new listings they were filling "Picked for you".
 - **With friends, "You only see what you agree on"** replaces "what you both said yes to", because a stack can hold more than two people.
+
+## 86. "Learn a skill" leads with photos (Dec 23, 2026, Brenden's request)
+
+- **Photos first, lists folded away.** Members' newest videos, then a wall of picks, then one photo per kind of skill. The long lists live one tap in (`/skills?area=music`), and gym moves are folded by group.
+- **The picks are ours and say so.** "Good ones to start with", not "Popular": nobody has used enough skills yet to know what's popular.
+- **A photo has to show that skill.** `lib/skillPhotos.ts` is hand-checked. A skill without a good match is listed by name; it never borrows a photo of something near it.
