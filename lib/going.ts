@@ -16,7 +16,7 @@ import { toActivity, toProfile } from "./repo";
 import { listBoard, saveToBoard, updateBoardItem } from "./services";
 import type { Activity, Profile } from "./types";
 import { notify } from "./notifications";
-import { previewPhotosOn } from "./cityEvents";
+import { listedAt, previewPhotosOn } from "./cityEvents";
 
 export const VISIBILITIES = ["friends", "public", "private"] as const;
 export type Visibility = (typeof VISIBILITIES)[number];
@@ -233,7 +233,7 @@ export async function goingOut(viewerId: string, nights: string[], city: CityId)
     const evIds = [...new Set(eventRows.map((r) => r.event_id))].filter((id) => cityMatch(id, city));
     const acts = actIds.length ? (await d.query("select * from activities where id = any($1::text[])", [actIds])).map(toActivity) : [];
     const previews = await previewPhotosOn();
-    const evs = evIds.length ? await d.query("select id, title, venue, starts_on, ends_on, time_text, image_url, image_credit, category from city_events where id = any($1::text[])", [evIds]) : [];
+    const evs: Record<string, any>[] = evIds.length ? (await d.query("select id, title, venue, starts_on, ends_on, time_text, image_url, image_credit, category from city_events where id = any($1::text[])", [evIds])).map((e) => ({ ...e, ...listedAt(e.id, { title: e.title, venue: e.venue }) })) : [];
     const person = (r: Record<string, any>) => toProfile({ id: r.user_id, username: r.username, name: r.u_name, avatar_url: r.avatar_url, account_type: r.account_type, is_demo: r.u_demo, bio: r.bio, website: r.website });
     const spots: OutSpot[] = [];
     const mine: { title: string; href: string; night: string; planId?: string; visibility: Visibility }[] = [];
