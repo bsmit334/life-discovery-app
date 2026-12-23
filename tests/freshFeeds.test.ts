@@ -5,8 +5,10 @@ import { db } from "@/lib/db";
 import { mixMedia } from "@/lib/homeMix";
 import { homeIdea } from "@/lib/homeMore";
 import { NO_FILTERS } from "@/lib/reelFilters";
-import { reelsPage, type ReelItem } from "@/lib/reels";
-import { reelsMore, shuffleFront } from "@/lib/reelsMore";
+import { freshOrder, reelsPage, type ReelItem } from "@/lib/reels";
+import { bestCard, EVERY } from "@/lib/reelSuggestions";
+import { topicsOf } from "@/lib/topics";
+import type { SwipeCard } from "@/lib/swipeKinds";
 import { getFeed, savePreferences, signup } from "@/lib/services";
 import { setFollow } from "@/lib/social";
 import { stepBack, visitStart } from "@/lib/visits";
@@ -68,10 +70,9 @@ describe("Home's first video", () => {
   });
 });
 
-describe("Reels goes on after the posts", () => {
+describe("Reels is members' posts", () => {
   let me: { id: string }, ann: { id: string };
   const page = (o: Partial<Parameters<typeof reelsPage>[1]> = {}) => reelsPage(me.id, { tab: "reels", filters: NO_FILTERS, city: "london", ...o });
-  const keys = (xs: ReelItem[]) => xs.flatMap((x) => (x.kind === "official" ? [x.key, x.covers] : [x.key]));
   beforeAll(async () => {
     vi.useFakeTimers({ toFake: ["Date"], now: Date.parse("2026-12-23T18:00:00Z") });
     await freshDB();
@@ -81,15 +82,12 @@ describe("Reels goes on after the posts", () => {
   });
   afterAll(() => { vi.useRealTimers(); });
 
-  it("new posts, then things to do marked as Lively's, then watched posts and your own", async () => {
+  it("only shows posts while there are few: new ones, then watched ones and your own", async () => {
     await (await db()).query("insert into post_views (post_id, viewer_id, day) values ('p1', $1, '2026-12-23')", [me.id]);
     const p = await page();
-    const order = p.items.map((i) => i.key);
-    expect(p.more).toBe(true);
-    expect(order[0]).toBe("p2");
-    expect(p.items[1].kind).not.toBe("post");
-    expect(order.slice(-2).sort()).toEqual(["mine", "p1"]);
-    for (const i of p.items) if (i.kind === "lively") expect(i.image && i.idea.title && i.idea.href && i.label).toBeTruthy();
+    expect(p.items.every((i) => i.kind === "post")).toBe(true);
+    expect(p.items[0].key).toBe("p2");
+    expect(p.items.slice(1).map((i) => i.key).sort()).toEqual(["mine", "p1"]);
   });
   it("a post opened from a link still comes first", async () => {
     expect((await page({ startId: "p1" })).items[0].key).toBe("p1");
@@ -104,29 +102,43 @@ describe("Reels goes on after the posts", () => {
   });
   it("filters and the Friends tab only show what was asked for", async () => {
     expect((await page({ filters: { ...NO_FILTERS, doable: true } })).items.every((i) => i.kind === "post")).toBe(true);
-    expect((await page({ tab: "friends" })).more).toBeUndefined();
+    expect((await page({ tab: "friends" })).items.some((i) => i.kind === "lively")).toBe(false);
   });
-  it("never repeats, never shows an event twice, and ends", async () => {
-    const seen: string[] = [];
-    let done = false, videos = 0;
-    for (let n = 0; n < 12 && !done; n++) {
-      const r = await reelsMore(me.id, "london", { seen });
-      const k = keys(r.items);
-      expect(k.filter((x) => seen.includes(x))).toEqual([]);
-      expect(new Set(k).size).toBe(k.length);
-      seen.push(...k);
-      videos += r.items.filter((i) => i.kind === "official").length;
-      done = r.done;
+  it("puts one thing to plan in every tenth place, never a video from outside, and never the same one twice", async () => {
+    for (let n = 0; n < 28; n++) await (await db()).query("insert into posts (id, user_id, media_kind, media_url, created_at) values ($1,$2,'image','https://images.unsplash.com/x?w=1','2026-12-23T11:00:00Z')", [`x${n}`, ann.id]);
+    const { items } = await page();
+    const at = items.flatMap((i, n) => (i.kind === "lively" ? [n + 1] : []));
+    expect(at).toEqual([EVERY, EVERY * 2, EVERY * 3]);
+    expect(items.every((i) => i.kind === "post" || i.kind === "lively")).toBe(true);
+    const cards = items.flatMap((i) => (i.kind === "lively" ? [i] : []));
+    expect(new Set(cards.map((c) => c.idea.title)).size).toBe(3);
+    for (const c of cards) expect(c.image && c.idea.title && c.idea.href && c.label).toBeTruthy();
+    // One of the three is somewhere to take someone.
+    expect(cards[1]).toMatchObject({ label: "Make it a date", ask: expect.stringMatching(/^\/plan\/date\?(activity|event)=/) });
+    expect((await page({ filters: { ...NO_FILTERS, following: true } })).items.some((i) => i.kind === "lively")).toBe(false);
+  });
+  it("a refresh always changes what's at the top, even when they've seen everything", () => {
+    const k = (...xs: string[]) => xs.map((key) => ({ key })), keys = (xs: { key: string }[]) => xs.map((x) => x.key);
+    for (let since = 1; since < 40; since++) {
+      const seen = freshOrder([], k("a", "b", "c"), { since, from: "a" });
+      expect(seen[0].key).not.toBe("a");
+      expect(keys(seen).sort()).toEqual(["a", "b", "c"]);
+      expect(keys(freshOrder(k("n"), k("a", "b"), { since, from: "a" }))[0]).toBe("n");
+      expect(keys(freshOrder(k("n", "m"), k("a"), { since, from: "n" }))).toEqual(["m", "n", "a"]);
+      expect(keys(freshOrder(k("n"), k("a", "b"), { since, from: "n" })).at(-1)).toBe("n");
     }
-    expect(seen.length).toBeGreaterThan(50);
-    expect(videos).toBeGreaterThan(2);
-    const all = (await reelsMore(me.id, "london", { seen: "nonsense" })).items;
-    expect(all.length).toBeGreaterThan(5);
+    expect(keys(freshOrder(k("n"), k("a", "b"), {}))).toEqual(["n", "a", "b"]);
+    expect(keys(freshOrder([], k("a"), { since: 1, from: "a" }))).toEqual(["a"]);
   });
-  it("mixes up only the front", () => {
-    const xs = [..."abcdefghijkl"];
-    const s = shuffleFront(xs, (x) => x, "seed", 4);
-    expect(s.slice(4)).toEqual(xs.slice(4));
-    expect([...s].sort()).toEqual(xs);
+  it("goes with what they've been scrolling, over what ranks a little higher", () => {
+    const card = (id: string, tags: string[], kind: SwipeCard["kind"] = "hobby") => ({ key: `activity:${id}`, kind, title: id, photo: id, line: "", about: "", facts: [], steps: [], href: "", category: "creative", tags, soon: true }) as SwipeCard;
+    const cards = [card("chess", ["chess"]), card("clay", ["pottery"]), card("walk", ["hiking"], "place")];
+    const topic = topicsOf(cards[1])[0];
+    expect(topic).toBeTruthy();
+    expect(bestCard(cards, new Map([[topic, 2]]))).toMatchObject({ card: { title: "clay" }, matches: true });
+    expect(bestCard(cards, new Map([[topic, 2]]), { used: [cards[1]] })!.matches).toBe(false);
+    // It only says so about what was just above it, not something from long ago.
+    expect(bestCard(cards, new Map([[topic, 2]]), { recent: new Set() })!.matches).toBe(false);
+    expect(bestCard(cards, new Map(), { twoOnly: true })!.card.title).toBe("walk");
   });
 });

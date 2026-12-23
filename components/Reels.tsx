@@ -11,7 +11,6 @@ import { filterLabels, filtersToString, forTab, NO_FILTERS, REELS_COOKIE, type R
 import Avatar from "./Avatar";
 import Comments from "./Comments";
 import PlanIt from "./board/PlanIt";
-import { OfficialPlayer } from "./home/MediaCard";
 import Icon from "./Icon";
 import { say } from "./live";
 import Img from "./Img";
@@ -27,15 +26,14 @@ import SendTo from "./messages/SendTo";
 
 type FriendItem = Extract<ReelItem, { kind: "going" | "board" }>;
 type LivelyItem = Extract<ReelItem, { kind: "lively" }>;
-type OfficialItem = Extract<ReelItem, { kind: "official" }>;
 const isFriend = (it: ReelItem): it is FriendItem => it.kind === "going" || it.kind === "board";
 /** What a screen reader calls each one. */
-const nameOf = (it: ReelItem) => (it.kind === "post" ? `Post by ${it.post.author.username}` : it.kind === "lively" ? `${it.label}: ${it.idea.title}` : it.kind === "official" ? `${it.video.title}: ${it.video.what}` : `${it.user.username} ${it.line}: ${it.idea.title}`);
+const nameOf = (it: ReelItem) => (it.kind === "post" ? `Post by ${it.post.author.username}` : it.kind === "lively" ? `${it.label}: ${it.idea.title}` : `${it.user.username} ${it.line}: ${it.idea.title}`);
 const TAB_HREF: Record<ReelsTab, string> = { reels: "/reels", friends: "/reels?tab=friends" };
 
-/** Full-screen vertical feed: swipe/scroll one card at a time; videos autoplay muted. After the posts come things to do in the city, until those run out. */
-export default function Reels({ items: first, tab, filters, city, friends, boardCount, meId, skill, more = false }: {
-  items: ReelItem[]; tab: ReelsTab; filters: ReelFilters; city: string; friends: number; boardCount: number; meId: string; /** Watching one skill's videos. */ skill?: { id: string; name: string }; /** More can be asked for near the end. */ more?: boolean;
+/** Full-screen vertical feed: swipe/scroll one card at a time; videos autoplay muted. Members' posts, with one thing to plan in every tenth place. */
+export default function Reels({ items: first, tab, filters, city, friends, boardCount, meId, skill, unseen }: {
+  items: ReelItem[]; tab: ReelsTab; filters: ReelFilters; city: string; friends: number; boardCount: number; meId: string; /** How many of these they haven't watched. Only for the whole feed. */ unseen?: number; /** Watching one skill's videos. */ skill?: { id: string; name: string };
 }) {
   const router = useRouter();
   const [items, setItems] = useState(first);
@@ -54,26 +52,6 @@ export default function Reels({ items: first, tab, filters, city, friends, board
   const [loading, startLoading] = useTransition();
   const on = skill ? [] : filterLabels(filters, tab, city);
   const root = useRef<HTMLDivElement>(null);
-  // The next few things to do, asked for a few cards before the end so nobody waits.
-  const [done, setDone] = useState(!more);
-  const [failed, setFailed] = useState(false);
-  const asking = useRef(false);
-  const load = async () => {
-    if (asking.current) return;
-    asking.current = true;
-    setFailed(false);
-    try {
-      const seen = items.flatMap((x) => (x.kind === "official" ? [x.key, x.covers] : [x.key]));
-      const next = await call<{ items: ReelItem[]; done: boolean }>("/api/reels/more", { seen });
-      setItems((xs) => { const have = new Set(xs.map((x) => x.key)); return [...xs, ...next.items.filter((x) => !have.has(x.key))]; });
-      setDone(next.done);
-    } catch { setFailed(true); }
-    asking.current = false;
-  };
-  useEffect(() => { if (!done && !failed && active >= items.length - 4) load(); }, [active, items.length, done, failed]);
-  // Official videos only start by themselves for people who haven't asked for less motion or less data.
-  const [auto, setAuto] = useState(false);
-  useEffect(() => { setAuto(!(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData && !matchMedia("(prefers-reduced-motion: reduce)").matches); }, []);
   const seenFeatured = useRef(new Set<string>());
   // Featured (paid) reels: count one impression per visit, for the business's totals.
   useEffect(() => {
@@ -230,14 +208,14 @@ export default function Reels({ items: first, tab, filters, city, friends, board
           </div>
         )}
       </div>
-      {!skill && <PullRefresh scroller={root} href={TAB_HREF[tab]} />}
+      {!skill && <PullRefresh scroller={root} href={TAB_HREF[tab]} top={first[0]?.key} note={unseen === 0 ? (first.length > 1 ? "No new reels yet. Here they are in a new order" : "No new reels yet") : undefined} />}
       <div className="reels" ref={root}>
         {items.map((it, i) => (
           <section className="reel" data-i={i} key={it.key} aria-label={nameOf(it)}>
             <div className={`reel-frame ${it.kind === "post" ? "" : "is-pick"}`}>
               {it.kind === "post" ? (
                 <Media p={it.post} active={i === active} next={i === active + 1} near={Math.abs(i - active) <= 2} muted={muted} blocked={blocked} onPlay={() => setBlocked(false)} onTap={() => setMuted((m) => !m)} onDoubleTap={() => !it.post.liked && like(it.post, true)} />
-              ) : it.kind === "official" ? <OfficialReel it={it} active={i === active} auto={auto} near={Math.abs(i - active) <= 2} /> : <PickMedia it={it} near={Math.abs(i - active) <= 2} />}
+              ) : <PickMedia it={it} near={Math.abs(i - active) <= 2} />}
               {it.kind === "post" && it.post.mediaKind === "video" && (
                 <button className="reel-mute" onClick={() => setMuted((m) => !m)} aria-label={muted ? "Unmute" : "Mute"}><Icon name={muted ? "muted" : "sound"} size={18} /></button>
               )}
@@ -291,15 +269,6 @@ export default function Reels({ items: first, tab, filters, city, friends, board
                     </span>
                   </div>
                 )}
-                {it.kind === "official" && (
-                  <>
-                    <p className="ro-from">{it.video.what} from <a href={`https://www.youtube.com/watch?v=${it.video.yt}`} target="_blank" rel="noopener">{it.video.by} on YouTube</a></p>
-                    <div className="reel-do">
-                      <Link prefetch={false} href={it.video.href}><b className="ellipsis">{it.video.title}</b><span className="ellipsis">{it.video.facts}</span></Link>
-                      <Link prefetch={false} href={it.video.href} className="go">{it.video.go}</Link>
-                    </div>
-                  </>
-                )}
                 {it.idea && (
                   <div className="reel-do">
                     <Link href={it.idea.href} onClick={() => it.kind === "post" && featuredClick(it.post)}>
@@ -307,7 +276,8 @@ export default function Reels({ items: first, tab, filters, city, friends, board
                       <b className="ellipsis">{it.kind === "post" ? it.idea.title : [it.idea.cost, it.idea.time].filter(Boolean).join(" · ") || "See details"}</b>
                       <span className="ellipsis">{(it.kind === "post" ? [it.idea.cost, it.idea.time, it.idea.where].filter(Boolean).join(" · ") : it.idea.where) || "See details"}</span>
                     </Link>
-                    {it.idea.plan
+                    {it.kind === "lively" && it.ask ? <Link prefetch={false} href={it.ask} className="go">Ask someone</Link>
+                      : it.idea.plan
                       ? <button onClick={() => setPlanning(it)} aria-label={`Plan it: ${it.idea.title}`}>Plan it</button>
                       : <Link href={it.idea.href} className="go">See event</Link>}
                   </div>
@@ -317,9 +287,7 @@ export default function Reels({ items: first, tab, filters, city, friends, board
           </section>
         ))}
         <section className="reel" data-i={items.length} aria-label="End of the feed">
-          {!done ? (
-            <div className="reel-frame reel-end"><div>{failed ? <><h2>More didn&apos;t load</h2><p>Check your connection.</p><button className="btn end-go" onClick={load}>Try again</button></> : <span className="ro-wait" role="status" aria-label="Loading more" />}</div></div>
-          ) : <div className="reel-frame reel-end"><EndCard skill={skill} tab={tab} empty={items.length === 0} thin={items.length < 8} filtered={on.length > 0} friends={friends} onClear={clear} onFilter={() => setChoosing(true)} /></div>}
+          <div className="reel-frame reel-end"><EndCard skill={skill} tab={tab} empty={items.length === 0} thin={items.length < 8} filtered={on.length > 0} friends={friends} onClear={clear} onFilter={() => setChoosing(true)} onAgain={() => root.current?.scrollTo({ top: 0 })} /></div>
         </section>
       </div>
       {choosing && <ReelFilterSheet value={filters} tab={tab} city={city} boardCount={boardCount} busy={loading} onApply={apply} onClose={() => setChoosing(false)} />}
@@ -362,11 +330,6 @@ export default function Reels({ items: first, tab, filters, city, friends, board
 
 const postOf = (it: ReelItem | undefined) => (it?.kind === "post" ? it.post : undefined);
 
-/** An official video, in YouTube's own player with nothing on top of it. The words go underneath. */
-function OfficialReel({ it, active, auto, near }: { it: OfficialItem; active: boolean; auto: boolean; near: boolean }) {
-  return <div className="ro"><div className={`ro-frame ${it.video.tall ? "tall" : ""}`}>{near && <OfficialPlayer v={it.video} active={active} auto={auto} />}</div></div>;
-}
-
 /** A friend's pick isn't a video, so it looks like what it is: a photo pinned to a board, or a night with a date on it. Lively's own suggestions look the same and say they're from Lively. */
 function PickMedia({ it, near }: { it: FriendItem | LivelyItem; near: boolean }) {
   if (!near) return <div className="pick" />;
@@ -375,16 +338,16 @@ function PickMedia({ it, near }: { it: FriendItem | LivelyItem; near: boolean })
     <div className="pick">
       <Link href={it.idea.href} className={`pick-card ${it.kind === "lively" ? (it.idea.plan ? "board" : "going") : it.kind}`} aria-label={it.idea.title}>
         {(it.kind === "board" || (it.kind === "lively" && it.idea.plan)) && <span className="pick-pin" aria-hidden />}
-        {it.when && <span className="pick-when">{it.when}</span>}
+        {(it.when || it.kind === "lively") && <span className="pick-when">{it.when ?? (it as LivelyItem).label}</span>}
         <span className="pick-photo">{photo}</span>
         <span className="pick-title">{it.idea.title}</span>
-        <span className="pick-from">{it.kind === "lively" ? `${it.label} · From Lively${it.credit ? ` · Photo: ${it.credit}` : ""}` : it.kind === "going" ? "Night out" : `From ${it.user.username}'s Life Board`}</span>
+        <span className="pick-from">{it.kind === "lively" ? `${it.when ? `${it.label} · ` : ""}From Lively${it.credit ? ` · Photo: ${it.credit}` : ""}` : it.kind === "going" ? "Night out" : `From ${it.user.username}'s Life Board`}</span>
       </Link>
     </div>
   );
 }
 
-function EndCard({ skill, tab, empty, thin, filtered, friends, onClear, onFilter }: { skill?: { id: string; name: string }; tab: ReelsTab; empty: boolean; thin: boolean; filtered: boolean; friends: number; onClear: () => void; onFilter: () => void }) {
+function EndCard({ skill, tab, empty, thin, filtered, friends, onClear, onFilter, onAgain }: { skill?: { id: string; name: string }; tab: ReelsTab; empty: boolean; thin: boolean; filtered: boolean; friends: number; onClear: () => void; onFilter: () => void; onAgain: () => void }) {
   if (skill) return (
     <div>
       <h2>{empty ? `No ${skill.name.toLowerCase()} videos yet` : "That's all of them so far"}</h2>
@@ -423,7 +386,15 @@ function EndCard({ skill, tab, empty, thin, filtered, friends, onClear, onFilter
       <h2>{empty ? "Be the first to post" : "You're early, so go first"}</h2>
       <p>Everything here comes from real people. Share a photo or video of something you tried and you&apos;ll be what others see next.</p>
       <Link className="btn end-go" href="/new">Post something</Link>
-      <Link className="btn end-alt" href="/swipe">Swipe things to do</Link>
+      {empty ? <Link className="btn end-alt" href="/swipe">Swipe things to do</Link> : <button className="btn end-alt" onClick={onAgain}>Watch again</button>}
+    </div>
+  );
+  if (tab === "reels") return (
+    <div>
+      <h2>That&apos;s every Reel for now</h2>
+      <p>Done something fun lately? Post it and you&apos;ll be what others see next.</p>
+      <Link className="btn end-go" href="/new">Post something</Link>
+      <button className="btn end-alt" onClick={onAgain}>Watch again</button>
     </div>
   );
   return (
@@ -431,7 +402,7 @@ function EndCard({ skill, tab, empty, thin, filtered, friends, onClear, onFilter
       <h2>You&apos;re all caught up</h2>
       <p>Now the fun part. Pick one thing you saved and put a day on it.</p>
       <Link className="btn end-go" href="/board">Open my Life Board</Link>
-      {tab === "reels" ? <Link className="btn end-alt" href={TAB_HREF.friends} replace>See what friends are doing</Link> : <Link className="btn end-alt" href={TAB_HREF.reels} replace>Back to Reels</Link>}
+      <Link className="btn end-alt" href={TAB_HREF.reels} replace>Back to Reels</Link>
     </div>
   );
 }
