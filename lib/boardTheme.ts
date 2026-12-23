@@ -205,6 +205,10 @@ export interface BoardStyle {
   off: string[];
   /** A shared album: a board only for photos, seen only by the people invited to it. Set when it's made, never changed. */
   album?: true;
+  /** Your Life Board only: others see it the way you designed it, with your words. Without this they get a simple grid. */
+  look?: true;
+  /** Others also see the goals, flow charts and checklists on it. Both are only set from "Who can see it". */
+  plans?: true;
 }
 
 /** Taken off the board, or off the section it sits in ("section.id"). Others never see these. */
@@ -244,6 +248,8 @@ export function cleanStyle(input: unknown, base: BoardStyle = DEFAULT_STYLE): Bo
   if (has("flat") && Array.isArray(i.flat)) out.flat = [...new Set(i.flat.filter((x): x is string => typeof x === "string").map(sectionKey).filter(Boolean))].slice(0, 100);
   if (has("off") && Array.isArray(i.off)) out.off = [...new Set(i.off.filter((x): x is string => typeof x === "string" && FREE_KEY.test(x)))].slice(0, 2000);
   if (i.album === true) out.album = true;
+  if (i.look === true) out.look = true;
+  if (i.plans === true) out.plans = true;
   if (has("showAll")) out.showAll = i.showAll === true;
   if (has("title")) out.title = str(i.title, 60);
   if (has("tagline")) out.tagline = str(i.tagline, 140);

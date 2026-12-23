@@ -28,8 +28,9 @@ import { pieceTitle } from "./board/PlanFace";
 import { isVideo, PIECE_KINDS, type Piece as PlanPiece, type PieceKind } from "@/lib/boardPieces";
 import PlanIt, { niceDay } from "./board/PlanIt";
 import { isOff as takenOffBoard } from "@/lib/boardTheme";
+import { isFolder as folds, lookIn, placesIn, SHOWN_PIECES } from "@/lib/boardView";
 import ShareAlbum from "./board/ShareAlbum";
-import WhoSees, { useAskInvite, useWhoSees, visIcon, visName } from "./board/WhoSees";
+import WhoSees, { type Shown, useAskInvite, useWhoSees, visIcon, visName } from "./board/WhoSees";
 import { boardVars, themeVars } from "./board/vars";
 import { TileMedia, photoOf, themeLabel, openHref, fmtDate, countdown, daysUntil, tilt, type Item, sheetSize, spokenTitle } from "./board/media";
 import type { JourneyPhoto } from "@/lib/journey";
@@ -78,7 +79,7 @@ const NO_DRAFT = { title: "", theme: "", notes: "", photo: "", place: NO_PLACE, 
 export default function Board({
   placesOn = false,
   initial, name, style: savedStyle, styleSaved, reflections: initialReflections, journeyPhotos = {}, uploads, design, journey, starter, share, initialTab = "board",
-  boards: initialBoards = [], current = null, boardsOn = false, personalVisibility = "private", username = "", others: initialOthers = [], me = "", pieces: initialPieces = [], piecesOn = false, album: initialAlbum = [], albumOn = false, initialSection = null, askInvite = false, askDesign = false, askWho = false,
+  boards: initialBoards = [], current = null, boardsOn = false, personalVisibility = "private", username = "", others: initialOthers = [], me = "", pieces: initialPieces = [], piecesOn = false, album: initialAlbum = [], albumOn = false, initialSection = null, askInvite = false, askDesign = false, askWho = false, askLook = false,
 }: {
   /** Plan pieces (flow charts, bookings, links...) you can see on this board. Off until their table exists. */
   pieces?: PlanPiece[];
@@ -92,6 +93,8 @@ export default function Board({
   askInvite?: boolean;
   /** Opens on who can see it (from your profile). */
   askWho?: boolean;
+  /** ...with the way you designed it already picked. */
+  askLook?: boolean;
   /** Opens ready to arrange: a board you're starting from scratch. */
   askDesign?: boolean;
   /** The section to open first (from a link like /board?s=travel). */
@@ -327,29 +330,8 @@ export default function Board({
   // A section can have its own look; otherwise it follows the board.
   // Freeform spots are kept per section, so each section can be arranged on its own.
   const scope = collection ? freeScope(collection) : null;
-  // A board you arranged by hand doesn't make its sections hand-arranged too: they start from a collage.
-  const calm = style.layout !== "free" ? style.layout : scope && Object.keys(style.free).some((k) => k.startsWith(`${scope}.`)) ? "free" : "layered";
-  const view: BoardStyle = collection === REELS_KEY
-    ? { ...style, layout: "reels" }
-    : !sec ? (collection ? { ...style, layout: calm } : style) : (() => {
-      // The nearest section (this one, then the ones it sits in) that set each part of the look.
-      const chain = pathOf(sec.key).reverse().map((k) => secConf(k)).filter((x): x is BoardSection => !!x);
-      const pick = <K extends keyof BoardSection>(key: K) => chain.find((x) => x[key] != null)?.[key];
-      const theme = pick("theme") as BoardThemeId | undefined;
-      const bg = pick("bgColor") as string | undefined;
-      return {
-        ...style,
-        theme: theme ?? style.theme,
-        layout: sec.layout ?? chain.slice(1).find((x) => x.layout && x.layout !== "free")?.layout ?? calm,
-        font: (pick("font") as BoardStyle["font"] | undefined) ?? style.font,
-        overlap: (pick("overlap") as BoardStyle["overlap"] | undefined) ?? style.overlap,
-        ...(theme || bg ? { bgColor: bg ?? null, bgPhoto: null, inkColor: null, accentColor: null, paperColor: null } : {}),
-        ...Object.fromEntries((["inkColor", "accentColor", "paperColor"] as const).map((k) => [k, pick(k)] as const).filter(([, v]) => v)),
-      };
-    })();
-  const scopedFree = Object.fromEntries(Object.entries(style.free)
-    .filter(([k]) => (scope ? k.startsWith(`${scope}.`) : !k.includes(".")))
-    .map(([k, v]) => [scope ? k.slice(scope.length + 1) : k, v]));
+  const view: BoardStyle = lookIn(style, collection);
+  const scopedFree = placesIn(style, collection);
   function saveFree(next: Record<string, typeof scopedFree[string]>) {
     saveStyle({ free: { ...style.free, ...Object.fromEntries(Object.entries(next).map(([k, v]) => [scope ? `${scope}.${k}` : k, v])) } });
   }
@@ -442,7 +424,7 @@ export default function Board({
   };
   // A part of your life becomes a section once you make it one or plan it. On a fuller board, kinds of
   // saves gather into sections by themselves; a small board just shows everything.
-  const isFolder = (k: string) => !!secConf(k) || (k !== "my ideas" && !style.flat.includes(k) && ((countIn(k).length > 1 && items.length > 8) || plan.pieces.some((p) => p.section === k) || album.some((p) => p.section === k)));
+  const isFolder = (k: string) => folds(style, k, items, plan.pieces.some((p) => p.section === k) || album.some((p) => p.section === k));
   const folderKeys = collection === REELS_KEY ? [] : collection ? childrenOf(collection) : [...topSections.map(([k]) => k).filter(isFolder), ...(savedReels.length > 1 ? [REELS_KEY] : [])];
   const linkTiles = plan.pieces.flatMap((p) => {
     const to = p.kind === "board" && p.section === (collection ?? "") ? boards.find((b) => b.id === p.data.boardId) : undefined;
@@ -675,14 +657,16 @@ export default function Board({
     const b = await call<OtherBoard>(`/api/boards/${board.id}`, p, "PATCH");
     setBoards((xs) => xs.map((x) => (x.id === board.id ? { ...x, name: b.name, visibility: b.visibility } : x)));
   }
-  async function saveVisibility(v: OtherBoard["visibility"], alone: boolean) {
+  async function saveVisibility(v: OtherBoard["visibility"], alone: boolean, shown: Shown) {
     if (board) {
-      const b = await call<OtherBoard>(`/api/boards/${board.id}`, { visibility: v, alone }, "PATCH");
+      const b = await call<OtherBoard>(`/api/boards/${board.id}`, { visibility: v, alone, plans: shown.plans }, "PATCH");
       setBoards((xs) => xs.map((x) => (x.id === board.id ? { ...x, visibility: b.visibility, editors: b.editors, itemIds: b.itemIds } : x)));
     } else {
-      await call("/api/me/board-visibility", { visibility: v });
+      await call("/api/me/board-visibility", { visibility: v, ...shown });
       setMainVis(v);
     }
+    const on = v !== "private";
+    setStyle((cur) => ({ ...cur, look: !board && on && shown.look ? true : undefined, plans: on && shown.plans ? true : undefined }));
     router.refresh(); // the board names above and the share link
   }
   async function deleteThisBoard() {
@@ -1186,7 +1170,7 @@ export default function Board({
           {board && !sharedAlbum && !collection && items.length === 0 && scopedCards.length === 0 && (
             <div className="bempty">
               <h2>Fill {board.name}</h2>
-              <p>Pick saves from your personal board, then add your own words and photos. {board.visibility === "private" ? "Only you can see this board." : "Only photos, titles and your words show to others: never your notes, dates or Journey."}</p>
+              <p>Pick saves from your personal board, then add your own words and photos. {board.visibility === "private" ? "Only you can see this board." : "Others see photos, titles and your words, never your notes, dates or Journey."}</p>
               <div className="row" style={{ justifyContent: "center" }}>
                 {allItems.length > 0 && <button className="btn primary" onClick={() => setFilling(true)}>Add from my saves</button>}
                 <button className="btn" onClick={() => setComposing("new")}>Add words or a photo</button>
@@ -1579,7 +1563,7 @@ export default function Board({
       {/* ---------- who can see it ---------- */}
       {who && isOwner && (
         <WhoSees board={board ? { ...board, editors: board.editors ?? [] } : null} main={mainVis} saves={Math.min(items.filter((i) => !takenOffBoard(style.off, i.id)).length, board ? Infinity : 120)} username={username}
-          album={sharedAlbum} onSave={saveVisibility} onInvite={() => void openInvite()} onClose={() => setWho(false)} />
+          album={sharedAlbum} shown={{ look: !!style.look, plans: !!style.plans }} askLook={askLook} plansOn={plan.pieces.filter((p) => p.mine && (SHOWN_PIECES as readonly string[]).includes(p.kind) && !takenOffBoard(style.off, p.id)).length} onSave={saveVisibility} onInvite={() => void openInvite()} onClose={() => setWho(false)} />
       )}
 
       {/* ---------- invite friends to edit ---------- */}
