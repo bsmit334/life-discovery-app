@@ -601,7 +601,7 @@ friend requests and first messages from new people never reached a phone.
 - **Events have two ways to go,** on your own or with friends or a group. The link for clubs and teams is now "Text a link instead" in the same list.
 - **Price says Free** when our own written description says so (`saysFree`). Imported events only say it when the source gives a price.
 
-## 53. Opening a video never waits forever (Dec 23, 2026, Brenden's report)
+## 56. Opening a video never waits forever (Dec 23, 2026, Brenden's report)
 Picking a video on an iPhone stayed on "Opening..." with no way out. The page waited for the phone's video player to hand
 over a still picture, which iPhones don't always do, and there was no time limit.
 - **We read the file ourselves** (the mediabunny library, only downloaded when someone picks a video) at the same time as
