@@ -1,13 +1,19 @@
 // The order of videos and photos on Home. Pure, so it can be tested without a database.
 import type { VideoCard } from "./officialVideos";
+import type { CardRec } from "./recommend";
 import type { ReelItem } from "./reels";
 
 export type HomePost = Extract<ReelItem, { kind: "post" }>;
 export type HomeMedia = ({ kind: "post"; key: string } & { item: HomePost }) | { kind: "official"; key: string; video: VideoCard };
 
-/** Home always has about this many videos and photos while members' posts are few. */
+/** An event in one of Home's sideways rows. */
+export interface HomeEvent { id: string; title: string; startsOn: string; endsOn?: string; venue: string; priceText?: string; photo: string }
+/** What loads as you keep scrolling (lib/homeMore.ts). `done`: that was the last of it. */
+export interface HomeMore { cards: CardRec[]; media: HomeMedia | null; events: HomeEvent[]; done: boolean }
+
+/** Home opens with about this many videos and photos while members' posts are few. */
 export const MEDIA_SLOTS = 8;
-/** With plenty of members' posts it can hold a few more, all of them members'. It still ends. */
+/** With plenty of members' posts it can hold a few more, all of them members'. The rest come as you scroll. */
 export const MAX_POSTS = 12;
 /** A post older than this isn't news, so it doesn't open the page. */
 const FRESH_DAYS = 14;

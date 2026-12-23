@@ -7,6 +7,7 @@ import Nav from "@/components/Nav";
 import Img from "@/components/Img";
 import PinGrid from "@/components/PinGrid";
 import PlanButton from "@/components/PlanButton";
+import EventCards from "@/components/home/EventCards";
 import HomeFeed from "@/components/home/HomeFeed";
 import SwipeHome from "@/components/swipe/SwipeHome";
 import StoryRow, { SectionCircles } from "@/components/StoryRow";
@@ -22,7 +23,7 @@ import { FITS, rankEvents } from "@/lib/taste";
 import { hasRealPhoto, toCard, type Recommendation } from "@/lib/recommend";
 import { cityToday, daysUntil } from "@/lib/dates";
 import { listEvents, todayInLondon, type CityEventView } from "@/lib/cityEvents";
-import { dateLabel, weekendRange } from "@/components/events/format";
+import { weekendRange } from "@/components/events/format";
 import { eventPhoto } from "@/lib/eventPhoto";
 import { withFeatured } from "@/lib/placements";
 import { withPicks } from "@/lib/picks";
@@ -41,7 +42,7 @@ import PartnerShelf from "@/components/events/PartnerShelf";
 
 export const dynamic = "force-dynamic";
 
-/** Home is a short read. Everything else is in Explore. */
+/** Ideas on the page to begin with. More load as you scroll (lib/homeMore.ts). */
 const IDEAS = 12;
 
 /** The website check that runs after the page is sent (warmSitePhotos) takes up to 3 minutes. */
@@ -94,27 +95,17 @@ export default async function Home() {
   const weekendCards = thisWeekend.filter(({ event: e }) => !partners.some((p) => p.id === e.id)).map(({ event: e, fit }) => ({ e, fit, photo: eventPhoto(e, places, shown) }))
     .sort((x, y) => Number(y.fit >= FITS) - Number(x.fit >= FITS) || Number(x.photo.generic) - Number(y.photo.generic));
   const cards = rest.map(toCard);
-  const ideas = (n: number, title: string) => cards.length > n * 4 && <><h2 className="section-title">{title}</h2><PinGrid recs={cards.slice(n * 4, n * 4 + 4)} /></>;
+  const ideas = (n: number, title: string) => cards.length > n * 4 && <><h2 className="section-title">{title}</h2><PinGrid even recs={cards.slice(n * 4, n * 4 + 4)} /></>;
+
+  // Everything on the page already, so scrolling on never brings it back.
+  const onPage = [...used, ...cards.map((c) => c.activity.id), ...weekendCards.map(({ e }) => e.id), ...partnerCards.map(({ e }) => e.id)].filter((x): x is string => !!x);
 
   // What goes between the videos, most time-sensitive first. Empty ones drop out.
   const blocks: React.ReactNode[] = [
     thisWeekend.length > 0 && (
         <>
           <div className="row between"><h2 className="section-title">This weekend in {CITIES[city].name}</h2><Link href="/events?when=weekend" className="btn sm">See all</Link></div>
-          <div className="shelf" style={{ marginBottom: 18 }}>
-            {weekendCards.map(({ e, photo }) => (
-              <Link prefetch={false} key={e.id} href={`/events/${e.id}`} className="shelf-card wk-card">
-                <div className="wk-photo">
-                  <img src={photo.src} alt="" loading="lazy" referrerPolicy="no-referrer" />
-                  {e.startsOn < wkFrom
-                    ? <span className="wk-date">Now on</span>
-                    : <span className="wk-date"><b>{new Date(`${e.startsOn}T12:00:00`).getDate()}</b>{new Date(`${e.startsOn}T12:00:00`).toLocaleDateString("en-CA", { month: "short" })}</span>}
-                </div>
-                <div className="pin-title">{e.title}</div>
-                <div className="pin-why">{[dateLabel(e.startsOn, e.endsOn), e.venue, e.priceText].filter(Boolean).join(" · ")}</div>
-              </Link>
-            ))}
-          </div>
+          <EventCards from={wkFrom} events={weekendCards.map(({ e, photo }) => ({ id: e.id, title: e.title, startsOn: e.startsOn, endsOn: e.endsOn, venue: e.venue, priceText: e.priceText, photo: photo.src }))} />
         </>
       ),
     plans.length > 0 && (
@@ -170,6 +161,9 @@ export default async function Home() {
         meId={u.id}
         media={media}
         blocks={blocks}
+        onPage={onPage}
+        city={CITIES[city].name}
+        today={todayInLondon()}
         swipe={<SwipeHome userId={u.id} city={city} feed={feed} />}
         lead={weekly && (
           <Link prefetch={false} href={`/activity/${weekly.activity.id}`} className="hf-lead"><Img media={weekly.activity.media} large alt="" /><b>{weekly.activity.title}</b></Link>
@@ -184,8 +178,8 @@ export default async function Home() {
         }
         end={
           <section className="hf-end">
-            <h2>That&apos;s it for today</h2>
-            <p className="muted">{tried ? `${tried} first${tried > 1 ? "s" : ""} logged so far. ` : ""}Pick one thing you liked and put a day on it. <Link href="/recap" className="linkish">See your month</Link></p>
+            <h2>You&apos;ve seen it all for now</h2>
+            <p className="muted">{tried ? `${tried} first${tried > 1 ? "s" : ""} logged so far. ` : ""}Come back tomorrow for more, or pick one thing you liked and put a day on it. <Link href="/recap" className="linkish">See your month</Link></p>
             <div className="row"><Link href="/board" className="btn primary">Open my Life Board</Link><Link href="/discover" className="btn white">Explore everything</Link></div>
           </section>
         }

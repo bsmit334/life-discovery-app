@@ -631,7 +631,8 @@ friend requests and first messages from new people never reached a phone.
 - **Members' posts come first and replace everything else.** Home holds 8 videos and photos. Each member's post takes a place an official video had, so those thin out and disappear by themselves (`lib/homeMix.ts`). Same rules as Reels for who may appear; demo posts never do.
 - **Until then: official videos only** (`lib/officialVideos.ts`): the artist's, studio's, league's or team's own upload, in YouTube's own player, each leading to a dated event, movie or game, and gone once that's over. No re-uploads, no stock people pretending to be members. To retire them, empty the list.
 - **YouTube's player rules:** nothing over the player (so the install tip no longer floats on Home), one playing at a time, only while it's on screen, and it's told which site it's on.
-- **It ends.** About 8 videos and 12 ideas plus a few shelves, then "That's it for today". The old Home ran to 180 ideas; those are in Explore.
+- **It keeps going (changed Dec 23, 2026, Brenden's request; it used to end after about 12 ideas).** As you scroll, more loads a piece at a time: a video or photo, eight cards (two of them places nearby), and every other time a row of events (`lib/homeMore.ts`). Nothing shows twice. It stops only when there's nothing left with a real photo.
+- **Photo cards sit in real columns** (`components/PinGrid.tsx`, `lib/cardColumns.ts`), not CSS columns. Safari keeps the old height when a card changes size, which left blank spaces as tall as a card. On Home the photos are all one shape, in straight rows: short sets in uneven columns ended up to a card apart.
 - **Light on phones:** one still loads first. The player starts only after a video has been on screen for a moment, without sound, and never by itself with Reduce Motion or Data Saver on.
 
 ## 80. Swiping through things to do (Dec 23, 2026, Brenden's request)

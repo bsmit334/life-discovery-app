@@ -151,12 +151,16 @@ hr.sep { border: 0; border-top: 1px solid var(--line); margin: 20px 0; }
 }
 
 /* masonry grid */
-.masonry { column-count: 2; column-gap: 12px; }
-@media (min-width: 640px) { .masonry { column-count: 3; } }
-@media (min-width: 960px) { .masonry { column-count: 4; column-gap: 16px; } }
-@media (min-width: 1280px) { .masonry { column-count: 5; } }
-@media (min-width: 1600px) { .masonry { column-count: 6; } }
-.pin { break-inside: avoid; margin-bottom: 18px; display: block; }
+/* Columns are filled by components/PinGrid.tsx. No CSS columns here: Safari leaves blank space under them. */
+.masonry { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 12px; align-items: start; }
+.pin-col { min-width: 0; }
+.masonry.even .pin-col { display: contents; }
+/* Wide screens, until the page knows how many columns fit: plain rows. */
+@media (min-width: 640px) { .masonry.wait { grid-template-columns: repeat(3, minmax(0, 1fr)); } .masonry.wait .pin-col { display: contents; } }
+@media (min-width: 960px) { .masonry { column-gap: 16px; } .masonry.wait { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 1280px) { .masonry.wait { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+@media (min-width: 1600px) { .masonry.wait { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+.pin { margin-bottom: 18px; display: block; }
 .pin-media { position: relative; border-radius: var(--radius); overflow: hidden; background: var(--soft); cursor: zoom-in; display: block; }
 /* The space is set before the photo arrives, so cards below never shift as photos load. */
 .pin-media img { width: 100%; height: auto; aspect-ratio: 10 / 13; object-fit: cover; }
