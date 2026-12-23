@@ -156,7 +156,7 @@ export default function FreeBoard({ pieces, photos, free, title, tagline, arrang
             <Shape shape={shape} id={p.id} back={q.b}>
               {bare ? <span className="cl-wordtile" style={{ "--fs": typeSize(name, q.w * 0.8, h * 0.76, 0.56) } as CSSProperties}><b>{name}</b></span>
                 : item ? <TileMedia i={item} photos={photos} large={q.w > 34} /> : <CardFace card={card!} />}
-              {shape === "polaroid" && <span className="cl-polcap">{name}</span>}
+              {shape === "polaroid" && <span className="cl-polcap">{at === 86 ? name : ""}</span>}
             </Shape>
             {name && !bare && !sheet && (shape !== "polaroid" || at !== 86) && <span className="fb-name" style={{ top: `${at}%` }}>{name}</span>}
             {b && <span className="fb-badge">{b}</span>}

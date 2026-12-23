@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { BOARD_THEMES, DEFAULT_STYLE, cleanStyle, contrast } from "../lib/boardTheme";
-import { BOARD_ID, TITLE_ID, boardWidth, freeDefault, freeWidth, pull, turnTo, typeSize } from "../lib/freeBoard";
+import { covers, nameSpot, BOARD_ID, TITLE_ID, boardWidth, freeDefault, freeWidth, pull, turnTo, typeSize } from "../lib/freeBoard";
 import { boardsForViewer, createBoard, foldBoard, updateBoard } from "../lib/boards";
 import { getBoardStyle } from "../lib/boardStyle";
 import { signup } from "../lib/services";
@@ -79,5 +79,22 @@ describe("boards made from scratch", () => {
     expect(style.free[`${section.replace(/[^A-Za-z0-9_-]/g, "-")}.c_zzzz0001`].x).toBe(7);
     expect(style.sections.find((x) => x.key === section)?.layout).toBe("free");
     expect(style.layout).toBe(DEFAULT_STYLE.layout);
+  });
+});
+
+describe("names on photos stay readable", () => {
+  const photo = { x: 5, y: 5, w: 42, h: 45, r: -3, z: 1 };
+  it("keeps a caption at the bottom when nothing is in front", () => {
+    expect(nameSpot("a", { a: photo, b: { x: 50, y: 5, w: 42, h: 45, r: 2, z: 2 } })).toBe(86);
+  });
+  it("moves it when only the tape of the piece in front reaches it", () => {
+    const front = { x: 5, y: 47.5, w: 46, h: 50, r: 0, z: 2 };
+    expect(nameSpot("a", { a: { ...photo, r: 0 }, b: front })).toBe(86);
+    expect(nameSpot("a", { a: { ...photo, r: 0 }, b: { ...front, t: 1 } })).toBe(12);
+  });
+  it("counts the tilt of the piece in front", () => {
+    const front = { x: 5, y: 47, w: 46, h: 50, r: 0, z: 2 };
+    expect(covers(front, 8, 46.5)).toBe(false);
+    expect(covers({ ...front, r: 6 }, 8, 46.5)).toBe(true);
   });
 });
