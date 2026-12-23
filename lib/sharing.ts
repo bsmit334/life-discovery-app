@@ -3,7 +3,7 @@
 // photos only: never notes, goals, your Journey or anything you wrote.
 import { eventImage } from "./photoFilter";
 import { db } from "./db";
-import { previewPhotosOn } from "./cityEvents";
+import { listedAt, previewPhotosOn } from "./cityEvents";
 import { AppError, missingTable, notSwitchedOn } from "./errors";
 import { getBoardStyle, setShown, type Shown } from "./boardStyle";
 import { cleanStyle } from "./boardTheme";
@@ -186,7 +186,8 @@ export async function followingFeed(
     );
     for (const r of evs) {
       const night = dateStr(r.starts_on) < today ? today : dateStr(r.starts_on);
-      items.push({ kind: "going", at: iso(r.r_at), user: personFrom(r), title: r.e_title, href: `/events/${r.e_id}`, night, nightText: nightLabel(night, today), image: r.image_credit && !previews ? undefined : eventImage(r.image_url), event: { cost: r.price_text, time: r.time_text, where: r.venue } });
+      const now = listedAt(r.e_id, { title: r.e_title, venue: r.venue });
+      items.push({ kind: "going", at: iso(r.r_at), user: personFrom(r), title: now.title, href: `/events/${r.e_id}`, night, nightText: nightLabel(night, today), image: r.image_credit && !previews ? undefined : eventImage(r.image_url), event: { cost: r.price_text, time: r.time_text, where: now.venue } });
     }
     const saves = await d.query(
       `select a.*, b.id as b_id, b.theme as b_theme, b.state as b_state, b.updated_at as b_at, ${USER_COLS}
