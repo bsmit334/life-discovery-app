@@ -1,4 +1,6 @@
 import type { DateIdea } from "@/lib/dateKinds";
+import { timesIn } from "@/lib/calendarKinds";
+import AddToCalendar from "../calendar/AddToCalendar";
 import Icon from "../Icon";
 import Img from "../Img";
 import { shortDay } from "./DayPick";
@@ -16,7 +18,7 @@ export function IdeaRow({ idea: i }: { idea: DateIdea }) {
 }
 
 /** Where and when, once there's a yes. */
-export default function DateDetails({ idea, day, calendar }: { idea: DateIdea; day: string; calendar?: string }) {
+export default function DateDetails({ idea, day, calendar }: { idea: DateIdea; day: string; calendar?: { path: string; id: string } }) {
   const when = new Date(`${day}T12:00:00`).toLocaleDateString("en-CA", { weekday: "long", month: "long", day: "numeric" });
   return (
     <div className="date-list">
@@ -24,7 +26,7 @@ export default function DateDetails({ idea, day, calendar }: { idea: DateIdea; d
       {idea.href ? <a href={idea.href} style={{ color: "inherit" }}><IdeaRow idea={idea} /></a> : <IdeaRow idea={idea} />}
       {idea.address && <p className="muted small" style={{ margin: 0 }}>{idea.address}</p>}
       <div className="invite-actions">
-        {calendar && <a className="btn" href={calendar}>Add to calendar</a>}
+        {calendar && <AddToCalendar entry={{ uid: `plan-${calendar.id}`, title: idea.title, date: day, ...timesIn(idea.timeText), place: idea.kind === "own" ? undefined : [idea.title, idea.address].filter(Boolean).join(", "), path: calendar.path }} />}
         {idea.address && <a className="btn" href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(idea.address)}`} target="_blank" rel="noopener noreferrer">Directions</a>}
       </div>
       {!idea.timeText && <p className="muted small" style={{ margin: 0 }}>No time yet, so agree on one together.</p>}

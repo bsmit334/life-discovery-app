@@ -68,7 +68,7 @@ export default function DateSent({ initial, token, today, nights }: { initial: D
           <h1 style={{ margin: "0 0 6px" }}>{heading}</h1>
           <p className="muted" style={{ margin: 0 }}>{line}</p>
         </div>
-        {a.picked && <DateDetails idea={a.picked.idea} day={a.picked.day} calendar={token ? `/s/${token}/calendar` : undefined} />}
+        {a.picked && <DateDetails idea={a.picked.idea} day={a.picked.day} calendar={{ path: `/plan/${a.planId}`, id: a.planId }} />}
         {a.picked?.username && <Link href={`/messages/${a.picked.username}`} className="btn block"><Icon name="chat" size={18} /> Message {a.picked.name}</Link>}
         {a.status === "waiting" && !a.past && token && (
           <>
