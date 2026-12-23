@@ -21,6 +21,7 @@ export interface ProfileStyle {
   order?: string[];
   /** Sections, colours and shapes for their posts (lib/profileDesign.ts). None: the standard grid. */
   design?: ProfileDesign;
+  /** Turned off "Show me in search and suggestions" (lib/people.ts). */ unlisted?: boolean;
 }
 
 /** Ready-made banners: photos (Unsplash) and plain colours in the Lively palette. */

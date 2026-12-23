@@ -7,7 +7,7 @@ import type { Notification } from "@/lib/notifications";
 
 const ICON: Record<string, string> = {
   plan_invite: "people", plan_rsvp: "people", plan_change: "people", board_invite: "board", board_item: "board",
-  friend_going: "people", plan_reminder: "bell", weekly_picks: "compass", claim: "store",
+  friend_going: "people", new_follower: "adduser", invite_joined: "adduser", plan_reminder: "bell", weekly_picks: "compass", claim: "store",
 };
 
 /** The list stays as it was when opened (unread ones highlighted), then everything is marked read. */

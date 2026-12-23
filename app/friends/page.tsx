@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Nav from "@/components/Nav";
+import FriendsTabs from "@/components/FriendsTabs";
 import Avatar from "@/components/Avatar";
 import { NewBoard, NewPlan } from "@/components/FriendsActions";
 import { requirePageUser } from "@/lib/session";
@@ -27,11 +28,7 @@ export default async function Page() {
           <h1>Friends</h1>
           <p className="muted" style={{ margin: 0 }}>New things are easier with someone. Make a plan, see who's in, or fill a board together.</p>
         </div>
-        <nav className="seg" aria-label="Friends">
-          <Link href="/feed">Following</Link>
-          <Link href="/going">Going out</Link>
-          <Link href="/friends" className="on">Plans and friends</Link>
-        </nav>
+        <FriendsTabs on="friends" />
         {!plans.available && <p className="notice">Plans with friends and shared boards switch on after a quick database update.</p>}
 
         <div className="row between">
@@ -86,10 +83,13 @@ export default async function Page() {
           </div>
         )}
 
-        <h2 className="section-title" style={{ marginBottom: 0 }}>Your friends</h2>
+        <div className="row between">
+          <h2 className="section-title" style={{ margin: 0 }}>Your friends</h2>
+          <Link href="/people" className="btn sm">Find friends</Link>
+        </div>
         <p className="muted small" style={{ margin: 0 }}>Friends are people you follow who follow you back. Only friends can invite you to things, so you won't get invites from strangers.</p>
         {friends.length === 0 ? (
-          <p className="muted">None yet. Search for people you know with the search bar, follow them, and once they follow back they show up here. You can also send anyone a plan's invite link.</p>
+          <p className="muted">None yet. <Link href="/people" className="linkish">Find people you know</Link>, follow them, and once they follow back they show up here. You can also send anyone a plan's invite link.</p>
         ) : (
           <div className="accounts-shelf" style={{ display: "flex", gap: 16, overflowX: "auto", paddingBottom: 6 }}>
             {friends.map((f) => (

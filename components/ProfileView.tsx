@@ -31,8 +31,8 @@ const STATE = { curious: "Curious", want_to_try: "Want to try", planning: "Plann
 type Stats = { posts: number; followers: number; following: number };
 
 /** Instagram-style profile: header with counts, bio and buttons, then a 3-column grid. */
-export default function ProfileView({ profile, stats, isMe, isFollowing, posts, tab, board = null, boardVisibility, otherBoards = [], openBoard, plans = [], blockedByMe = false, links = [], disclosure = [], guest, officialFor = [], highlights = [], uploads = false, admin = false, sections = [], openSection, nextUp, storyRing = null, guides = [], design: savedDesign = null }: {
-  profile: Profile; stats: Stats; isMe: boolean; isFollowing: boolean; posts: PostView[]; tab: Tab;
+export default function ProfileView({ profile, stats, isMe, isFollowing, followsMe = false, posts, tab, board = null, boardVisibility, otherBoards = [], openBoard, plans = [], blockedByMe = false, links = [], disclosure = [], guest, officialFor = [], highlights = [], uploads = false, admin = false, sections = [], openSection, nextUp, storyRing = null, guides = [], design: savedDesign = null }: {
+  profile: Profile; stats: Stats; isMe: boolean; isFollowing: boolean; /** They follow you: following back makes you friends. */ followsMe?: boolean; posts: PostView[]; tab: Tab;
   board?: SharedTile[] | null; boardVisibility?: "private" | "friends" | "public"; otherBoards?: SharedBoard[]; openBoard?: string; plans?: { title: string; href: string; when: string }[]; blockedByMe?: boolean;
   /** Link in bio (creator and business pages). */ links?: ProfileLink[]; disclosure?: string[];
   /** Locations this is the verified account for. */ officialFor?: { id: string; title: string }[];
@@ -210,6 +210,7 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, posts, 
             <Link href="/settings#profile" className="btn sm">Edit profile</Link>
             <button className="btn sm" onClick={share}>Share profile</button>
             <Link href="/board" className="btn sm">Life Board</Link>
+            <Link href="/people" className="btn sm find-btn" aria-label="Find friends" title="Find friends"><Icon name="adduser" size={18} /></Link>
           </>
         ) : (
           guest ? (
@@ -221,7 +222,7 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, posts, 
             <button className="btn sm" onClick={toggleBlock}>Unblock</button>
           ) : (
             <>
-              <button className={`btn sm ${following ? "" : "primary"}`} onClick={toggleFollow}>{following ? "Following" : "Follow"}</button>
+              <button className={`btn sm ${following ? "" : "primary"}`} onClick={toggleFollow}>{following ? (followsMe ? "Friends" : "Following") : followsMe ? "Follow back" : "Follow"}</button>
               <Link href={`/messages/${profile.username}`} className="btn sm">Message</Link>
               <button className="btn sm" onClick={share}>Share profile</button>
             </>

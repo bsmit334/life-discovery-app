@@ -11,6 +11,7 @@ import { cleanDesign, isPlain, onlyVisible, pickedIds, type ProfileDesign } from
 import { cleanAspect, cleanFormat, cleanFraming, MAX_SLIDES, type Slide } from "./postMedia";
 import { REPORT_KINDS, type ReportKind } from "./reportKinds";
 export { REPORT_KINDS, type ReportKind };
+export { searchAccounts } from "./people";
 import { insertBoard, insertPost, toActivity, toBoard, toPost, toProfile } from "./repo";
 import { objectExists, ownsPath, kindOfPath, publicUrl, removeObject } from "./storage";
 import type { Activity, AccountType, BoardItem, Post, PostView, Profile } from "./types";
@@ -79,10 +80,11 @@ export async function getProfile(username: string, viewerId: string) {
     `select (select count(*)::int from posts where user_id = $1 and not archived and status = 'published') as posts,
             (select count(*)::int from follows where followee_id = $1) as followers,
             (select count(*)::int from follows where follower_id = $1) as following,
-            exists(select 1 from follows where follower_id = $2 and followee_id = $1) as is_following`,
+            exists(select 1 from follows where follower_id = $2 and followee_id = $1) as is_following,
+            exists(select 1 from follows where follower_id = $1 and followee_id = $2) as follows_me`,
     [profile.id, viewerId],
   );
-  return { profile, isMe, design: await designFor(d, row, isMe), blockedByMe: block.byMe, isFollowing: !!c.is_following, stats: { posts: c.posts, followers: c.followers, following: c.following } };
+  return { profile, isMe, design: await designFor(d, row, isMe), blockedByMe: block.byMe, isFollowing: !!c.is_following, followsMe: !isMe && !!c.follows_me, stats: { posts: c.posts, followers: c.followers, following: c.following } };
 }
 
 /** Their own layout, without posts this viewer can't see. Null: the standard grid. */
@@ -242,24 +244,6 @@ export async function arrangeGrid(userId: string, input: { order?: unknown; pins
   });
 }
 
-export async function searchAccounts(q: string, viewerId: string, limit = 20): Promise<(Profile & { followers: number; isFollowing: boolean })[]> {
-  const term = q.trim().replace(/^@/, "").toLowerCase();
-  if (!term) return [];
-  const like = `%${term.replace(/[\\%_]/g, (c) => "\\" + c)}%`;
-  const rows = await (await db()).query(
-    `select u.*, (select count(*)::int from follows where followee_id = u.id) as followers,
-            exists(select 1 from follows where follower_id = $2 and followee_id = u.id) as is_following
-       from users u
-      where u.username is not null and u.role = 'user' and to_jsonb(u)->>'suspended_at' is null
-        and not exists (select 1 from user_blocks bk where bk.blocker_id = u.id and bk.blocked_id = $2)
-        and (u.username ilike $1 or u.name ilike $1 or u.bio ilike $1)
-      order by (u.username ilike $3) desc, followers desc, u.username
-      limit $4`,
-    [like, viewerId, `${term}%`, limit],
-  );
-  return rows.map((r) => ({ ...toProfile(r), followers: r.followers, isFollowing: !!r.is_following }));
-}
-
 /** Accounts to follow when your Following page is still empty: people and places that have posted something. */
 export async function suggestedAccounts(viewerId: string, limit = 8): Promise<Profile[]> {
   const rows = await (await db()).query(
@@ -277,13 +261,28 @@ export async function suggestedAccounts(viewerId: string, limit = 8): Promise<Pr
 
 // ---------- follows ----------
 
+/** Without this, nobody knew to follow back and become friends. Once per person, however often they unfollow and follow again. */
+async function tellFollowed(followerId: string, followeeId: string, accountType: string) {
+  const d = await db();
+  const [me] = await d.query(
+    "select name, username, is_demo, exists(select 1 from follows where follower_id = $2 and followee_id = $1) as mutual from users where id = $1", [followerId, followeeId]);
+  if (!me?.username || me.is_demo) return;
+  const who = me.name || me.username;
+  if (me.mutual) await notify(followeeId, { kind: "new_follower", title: `You and ${who} are friends now`, body: "You follow each other, so you can make plans and share boards together.", url: `/u/${me.username}`, dedupe: `friends:${followerId}` });
+  // Creators and businesses would get one of these for every follower.
+  else if (accountType === "person") await notify(followeeId, { kind: "new_follower", title: `${who} followed you`, body: "Know them? Follow back and you're friends.", url: `/u/${me.username}`, dedupe: `follow:${followerId}` });
+}
+
 export async function setFollow(userId: string, username: string, follow: boolean) {
   const d = await db();
   const row = await profileRow(d, username);
   if (!row) throw new AppError(404, "Account not found.");
   if (row.id === userId) throw new AppError(400, "You can't follow yourself.");
   if (follow && (await isBlockedEitherWay(userId, row.id))) throw new AppError(404, "Account not found.");
-  if (follow) await d.query("insert into follows (follower_id, followee_id) values ($1,$2) on conflict do nothing", [userId, row.id]);
+  if (follow) {
+    const added = await d.query("insert into follows (follower_id, followee_id) values ($1,$2) on conflict do nothing returning follower_id", [userId, row.id]);
+    if (added.length) await tellFollowed(userId, row.id, row.account_type);
+  }
   else await d.query("delete from follows where follower_id = $1 and followee_id = $2", [userId, row.id]);
   const [{ n }] = await d.query("select count(*)::int as n from follows where followee_id = $1", [row.id]);
   return { following: follow, followers: n };
