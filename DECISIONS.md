@@ -936,3 +936,10 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - **Writing is never lost quietly.** Pages save as you type. If the same page changed on another device, you choose which to keep (`savePage`). Deleting a board with a journal in it moves the journal up; only deleting the journal itself deletes its pages.
 - **Page photos use the private album storage,** filed under `jr:<page>`, which no section can be named, so they never appear on the board or in the story picker.
 - **No streaks and no reminders.** Reminders could come later through phone alerts, if people ask.
+
+## 104. Find friends on Home (Dec 24, 2026, Brenden's request)
+
+- **A row of people you probably know, to slide through and follow without leaving Home** (`components/home/FriendFinder.tsx`), right after this weekend's events. It replaces the "Lively is better with your people" box, so inviting is its last card.
+- **Still no strangers.** People already in a group chat or going to a plan with you now count as a real link too, beside followers, invites and friends in common. A date invite never does.
+- **With nobody to suggest, it's a search and an invite.** Most new members start there, and random members in that space would be neither useful nor private.
+- Suggestions start from the people near you instead of looking at every member, because Home asks each time it opens.

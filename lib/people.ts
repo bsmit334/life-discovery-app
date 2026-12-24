@@ -1,6 +1,6 @@
 // Finding people: search by name or username, and people you probably know already. Friends are people
 // who follow each other. We only suggest someone when there's a real link (they follow you, one of you
-// invited the other, or you have friends in common). Nobody is searchable by email, phone, school or
+// invited the other, you share a group chat or a plan, or you have friends in common). Nobody is searchable by email, phone, school or
 // location, and anyone can take themselves out of search and suggestions in Settings.
 import { notDemoSql } from "./demo";
 import { db } from "./db";
@@ -10,7 +10,7 @@ import type { AccountType, Profile } from "./types";
 
 /** Where the two of you stand: friends follow each other. */
 export type Relation = "friends" | "following" | "follows_you" | "none";
-export interface FoundPerson { id: string; username: string; name: string; avatarUrl?: string; accountType: AccountType; relation: Relation; mutuals: number; /** Why they're suggested, when it isn't friends in common. */ invite?: "invited_you" | "you_invited" }
+export interface FoundPerson { id: string; username: string; name: string; avatarUrl?: string; accountType: AccountType; relation: Relation; mutuals: number; /** Why they're suggested, when it isn't friends in common. */ invite?: "invited_you" | "you_invited"; /** You're both in a group chat or a plan already. */ together?: "chat" | "plan" }
 export interface PeopleSuggestions { followsYou: FoundPerson[]; mayKnow: FoundPerson[] }
 
 const FOLLOWS = (a: string, b: string) => `exists (select 1 from follows fx where fx.follower_id = ${a} and fx.followee_id = ${b})`;
@@ -25,7 +25,7 @@ const COLUMNS = `u.*, ${FOLLOWS("$1", "u.id")} as i_follow, ${FOLLOWS("u.id", "$
 const relationOf = (r: Record<string, unknown>): Relation => (r.i_follow && r.follows_me ? "friends" : r.i_follow ? "following" : r.follows_me ? "follows_you" : "none");
 const toFound = (r: Record<string, any>): FoundPerson => {
   const p = toProfile(r);
-  return { id: p.id, username: p.username, name: p.name, avatarUrl: p.avatarUrl, accountType: p.accountType, relation: relationOf(r), mutuals: r.mutuals ?? 0, ...(r.invite && { invite: r.invite }) };
+  return { id: p.id, username: p.username, name: p.name, avatarUrl: p.avatarUrl, accountType: p.accountType, relation: relationOf(r), mutuals: r.mutuals ?? 0, ...(r.invite && { invite: r.invite }), ...(r.together && { together: r.together }) };
 };
 
 /** The words of a search, each made safe for LIKE. "@sam lee" finds "Samantha Lee". */
@@ -58,18 +58,33 @@ export async function searchPeople(q: string, viewerId: string, limit = 30): Pro
   return (await search(q, viewerId, limit, "u.id <> $1 and u.account_type <> 'business' and not u.is_demo")).map(toFound);
 }
 
+// Date invites stay quiet: a date, or its chat, never becomes a reason to suggest someone.
+const notDate = (planId: string) => `not exists (select 1 from date_asks da where da.plan_id = ${planId})`;
+/** Everyone who has joined a group chat I'm in, and everyone going to a plan I'm going to. */
+const CHAT_MATES = `select b.user_id from group_chat_members a join group_chat_members b on b.chat_id = a.chat_id and b.status = 'active' join group_chats g on g.id = a.chat_id
+  where a.user_id = $1 and a.status = 'active' and (g.plan_id is null or ${notDate("g.plan_id")})`;
+const PLAN_MATES = `select b.user_id from plan_members a join plan_members b on b.plan_id = a.plan_id and b.status = 'in' where a.user_id = $1 and a.status = 'in' and ${notDate("a.plan_id")}`;
+
 /** People to follow back, and people you probably know. */
 export async function suggestPeople(viewerId: string): Promise<PeopleSuggestions> {
-  const invitedBy = "to_jsonb(u)->>'invited_by'";
+  const invitedMe = "(select to_jsonb(me)->>'invited_by' from users me where me.id = $1)";
   const rows = await (await db()).query(
-    `select * from (
+    // Starts from the people near you, so it doesn't look at every member (this runs each time Home opens).
+    `with chat_mates as (${CHAT_MATES}), plan_mates as (${PLAN_MATES}), near as (
+       select follower_id as id from follows where followee_id = $1
+       union select b.followee_id from follows a join follows b on b.follower_id = a.followee_id where a.follower_id = $1
+       union select user_id from chat_mates union select user_id from plan_mates
+       union select id from users i where i.invited_by = $1 union select ${invitedMe}
+     )
+     select * from (
        select ${COLUMNS},
-              case when u.id = (select to_jsonb(me)->>'invited_by' from users me where me.id = $1) then 'invited_you' when ${invitedBy} = $1 then 'you_invited' end as invite
+              case when u.id = ${invitedMe} then 'invited_you' when to_jsonb(u)->>'invited_by' = $1 then 'you_invited' end as invite,
+              case when u.id in (select user_id from chat_mates) then 'chat' when u.id in (select user_id from plan_mates) then 'plan' end as together
          from users u
-        where ${OPEN} and ${FINDABLE} and u.id <> $1 and u.account_type <> 'business' and not u.is_demo
+        where u.id in (select id from near) and ${OPEN} and ${FINDABLE} and u.id <> $1 and u.account_type <> 'business' and not u.is_demo
           and coalesce(to_jsonb(u)->>'review_status', 'ok') <> 'limited' and not ${FOLLOWS("$1", "u.id")}
-     ) x where x.follows_me or x.invite is not null or x.mutuals > 0
-     order by x.follows_me desc, (x.invite is not null) desc, x.mutuals desc, x.created_at desc limit 60`,
+     ) x where x.follows_me or x.invite is not null or x.together is not null or x.mutuals > 0
+     order by x.follows_me desc, (x.invite is not null) desc, (x.together is not null) desc, x.mutuals desc, x.created_at desc limit 60`,
     [viewerId],
   );
   const all = rows.map(toFound);

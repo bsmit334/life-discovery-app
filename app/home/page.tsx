@@ -9,6 +9,7 @@ import PinGrid from "@/components/PinGrid";
 import PlanButton from "@/components/PlanButton";
 import EventCards from "@/components/home/EventCards";
 import HomeFeed from "@/components/home/HomeFeed";
+import FriendFinder from "@/components/home/FriendFinder";
 import SectionCard from "@/components/home/SectionCard";
 import IdeaShelf from "@/components/home/IdeaShelf";
 import SwipeHome from "@/components/swipe/SwipeHome";
@@ -34,6 +35,7 @@ import StoriesBar from "@/components/StoriesBar";
 import FriendMatches from "@/components/FriendMatches";
 import { storyRings } from "@/lib/stories";
 import { friendMatches } from "@/lib/matches";
+import { suggestPeople } from "@/lib/people";
 import { getOwnProfile } from "@/lib/social";
 import { storageMode } from "@/lib/storage";
 import type { HomeMedia } from "@/lib/homeMix";
@@ -52,6 +54,8 @@ export const dynamic = "force-dynamic";
 
 /** Ideas on the page to begin with. More load as you scroll (lib/homeMore.ts). */
 const IDEAS = 12;
+/** People in Find friends. The rest are on /people. */
+const PEOPLE = 15;
 
 /** The website check that runs after the page is sent (warmSitePhotos) takes up to 3 minutes. */
 export const maxDuration = 300;
@@ -63,7 +67,7 @@ export default async function Home() {
   // Real dated events for this weekend, from What's on.
   const [wkFrom, wkTo] = weekendRange(todayInLondon());
   // Everything that doesn't depend on something else is asked for together, so nobody waits for one after another.
-  const [feed, board, reflections, weekendEvents, partners, trust, survey, stories, matches, me, prefs, friends, media, all, off, seenBefore] = await Promise.all([
+  const [feed, board, reflections, weekendEvents, partners, trust, survey, stories, matches, me, prefs, friends, media, all, off, seenBefore, people] = await Promise.all([
     getFeed(u.id, city, refreshed), listBoard(u.id), listReflections(u.id),
     listEvents(u.id, { city, from: wkFrom, to: wkTo, limit: 60 }).catch(() => [] as CityEventView[]),
     partnerEventsFor(u.id, city), // Lively partners' events (labelled), only for people whose interests match them.
@@ -71,6 +75,7 @@ export default async function Home() {
     // Videos and photos: members' posts, topped up with official ones while there are few.
     homeMedia(u.id, city, refreshed, from).catch((e) => { console.warn("home videos:", (e as Error).message); return [] as HomeMedia[]; }),
     allPublished(city), setAside(u.id), shownBefore(u.id, refreshed),
+    suggestPeople(u.id).then((s) => [...s.followsYou, ...s.mayKnow].slice(0, PEOPLE)).catch((e) => { console.warn("home friends:", (e as Error).message); return []; }),
   ]);
   // Certificates and side businesses are better found in Careers than on Home.
   const paperwork = (r: Recommendation) => /^gd_(cert|biz|skill|hustle)-/.test(r.activity.id);
@@ -121,6 +126,7 @@ export default async function Home() {
           <EventCards from={wkFrom} events={weekendCards.map(({ e, photo }) => ({ id: e.id, title: e.title, startsOn: e.startsOn, endsOn: e.endsOn, venue: e.venue, priceText: e.priceText, photo: photo.src }))} />
         </>
       ),
+    <FriendFinder people={people} />,
     plans.length > 0 && (
         <>
           <div className="row between"><h2 className="section-title">Your plans</h2><Link href="/board" className="btn sm">See board</Link></div>
@@ -141,10 +147,6 @@ export default async function Home() {
     matches.length > 0 && <FriendMatches matches={matches} />,
     ideas(0, "Picked for you"),
     section(0),
-    <section className="invite-nudge">
-        <div><b>Lively is better with your people</b><span className="muted small">See who&apos;s going and make plans together. Invite a friend or your group chat.</span></div>
-        <Link href="/invite" className="btn primary sm">Invite friends</Link>
-      </section>,
     weekly && (
         <section className="weekly-first">
           <Link prefetch={false} href={`/activity/${weekly.activity.id}`} className="weekly-photo"><Img media={weekly.activity.media} alt={weekly.activity.title} /></Link>

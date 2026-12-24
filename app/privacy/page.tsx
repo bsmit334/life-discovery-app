@@ -14,7 +14,7 @@ export default function Page() {
       <h2>The short version</h2>
       <ul>
         <li>We collect what the app needs to work and to learn what you like. We don't sell your information or show you third-party ads.</li>
-        <li>Your goals, reflections and survey answers are private to you. So are your Life Board, plans and trips, until you share them or invite someone. Your profile, comments and the posts you share are visible to other members. Other members can find you by your name or username, and may see you suggested when you have friends in common; you can turn that off in Settings. Ratings you write and places or events you add are public, with your username. If you choose a Creator or Business account, your profile, links and posts are public, so anyone with the link can see them.</li>
+        <li>Your goals, reflections and survey answers are private to you. So are your Life Board, plans and trips, until you share them or invite someone. Your profile, comments and the posts you share are visible to other members. Other members can find you by your name or username, and may see you suggested when you have friends in common, share a group chat or a plan, or one of you invited the other; you can turn that off in Settings. Ratings you write and places or events you add are public, with your username. If you choose a Creator or Business account, your profile, links and posts are public, so anyone with the link can see them.</li>
         <li>Your location for "near me" stays in your browser and is never sent to us.</li>
         <li>You can download everything or delete your account at any time from Settings.</li>
       </ul>

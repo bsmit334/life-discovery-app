@@ -4,6 +4,8 @@ import { db } from "@/lib/db";
 import { setBlock } from "@/lib/blocks";
 import { listNotifications } from "@/lib/notifications";
 import { isFindable, searchAccounts, searchPeople, setFindable, suggestPeople } from "@/lib/people";
+import { createPlan, respondToPlan } from "@/lib/friends";
+import { createGroup } from "@/lib/groupChats";
 import { signup } from "@/lib/services";
 import { getProfile, setFollow, updateProfile } from "@/lib/social";
 
@@ -82,6 +84,26 @@ describe("finding friends", () => {
     expect(names(s.followsYou)).toEqual(["Fan"]);
     expect(s.mayKnow.map((p) => [p.name, p.invite, p.mutuals])).toEqual([["Invited", "you_invited", 0], ["Far", undefined, 1]]);
     expect((await suggestPeople(guest.id)).mayKnow.map((p) => [p.name, p.invite])).toEqual([["Mia", "invited_you"]]);
+  });
+
+  it("suggests people you share a group chat or a plan with, once they've joined, but never from a date", async () => {
+    const [me, hub, cam, pat] = [await join("Mia"), await join("Hub"), await join("Cam"), await join("Pat")];
+    for (const [a, b] of [[me, hub], [hub, me], [hub, cam], [cam, hub], [hub, pat], [pat, hub]]) await setFollow(a.id, b.username, true);
+    await createGroup(hub.id, { usernames: [me.username, cam.username], title: "Crew" });
+    const plan = await createPlan(hub.id, { title: "Bowling", invite: [me.username, pat.username] });
+    // Friends in common would suggest them anyway, so end that before looking.
+    await setFollow(hub.id, cam.username, false);
+    await setFollow(hub.id, pat.username, false);
+    const got = async () => (await suggestPeople(me.id)).mayKnow.map((p) => [p.name, p.together]);
+    expect(await got()).toEqual([["Cam", "chat"]]);
+    await respondToPlan(me.id, plan.id, "in");
+    expect(await got()).toEqual([["Cam", "chat"]]);
+    await respondToPlan(pat.id, plan.id, "in");
+    expect(await got()).toEqual([["Pat", "plan"], ["Cam", "chat"]]);
+    await (await db()).query("insert into date_asks (plan_id, ideas) values ($1, '[]')", [plan.id]);
+    expect(await got()).toEqual([["Cam", "chat"]]);
+    await (await db()).query("update group_chat_members set status = 'left' where user_id = $1", [cam.id]);
+    expect(await got()).toEqual([]);
   });
 
   it("tells you once when someone follows you, and when you become friends", async () => {
