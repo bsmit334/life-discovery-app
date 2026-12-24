@@ -21,12 +21,17 @@ function flush() {
   if (queue.length) timer = setTimeout(flush, 500);
 }
 
-/** Send what's waiting and wait for it to land (two seconds at most). For just before a feed is worked out again. */
-export async function flushEvents() {
+/** Take what's waiting, to send along with something else. */
+export function takeEvents(): Ev[] {
   clearTimeout(timer);
   timer = undefined;
-  if (!queue.length) return;
-  const body = JSON.stringify({ events: queue.splice(0, 60) });
+  return queue.splice(0, 60);
+}
+
+/** Send these and wait for them to land (two seconds at most). For just before a feed is worked out again. */
+export async function sendNow(events: Ev[]) {
+  if (!events.length) return;
+  const body = JSON.stringify({ events });
   await fetch("/api/events", { method: "POST", headers: { "content-type": "application/json" }, body, keepalive: true, signal: AbortSignal.timeout?.(2000) }).catch(() => {});
 }
 

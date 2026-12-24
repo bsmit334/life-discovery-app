@@ -4,7 +4,7 @@
 // right away and can be reported and hidden.
 import { eventImage } from "./photoFilter";
 import { screenText } from "./moderationServer";
-import { DEFAULT_CITY, eventCitySql, TORONTO_PREFIX, type CityId } from "./cities";
+import { DEFAULT_CITY, eventCitySql, TORONTO_PREFIX, todayIn, type CityId } from "./cities";
 import curated from "./data/city-events.json";
 import torontoCurated from "./data/toronto/city-events.json";
 import descriptions from "./data/event-descriptions.json";
@@ -105,7 +105,7 @@ const rowToEvent = (r: Row): CityEvent => ({
 
 /** Today's date in London, Ontario (YYYY-MM-DD). */
 export function todayInLondon(d = new Date()): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+  return todayIn("london", d);
 }
 
 // ---------- guessing a category from the text ----------

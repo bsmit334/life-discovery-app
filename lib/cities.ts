@@ -65,9 +65,10 @@ export function citySql(city: CityId, col = "id"): string {
   return `(not ${esc(TORONTO_PREFIX)})`;
 }
 
+const CITY_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto", year: "numeric", month: "2-digit", day: "2-digit" }); // slow to make, so made once
 /** Today's date (YYYY-MM-DD) in the city. Both cities are on Eastern time. */
 export function todayIn(_city: CityId, d = new Date()): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+  return CITY_DAY.format(d);
 }
 
 /** SQL condition for What's on events: Toronto event ids also start with "tor_"; nothing is shared. */
