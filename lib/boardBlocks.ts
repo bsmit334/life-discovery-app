@@ -10,9 +10,13 @@ import { cleanPiece, PIECE_KINDS, type Piece, type PieceKind } from "./boardPiec
 import { pieceForVisitors, SHOWN_PIECES } from "./boardView";
 import { reach } from "./boards";
 import { ownPiece } from "./ownGuides";
+import { isBook } from "./bookKinds";
+import { settleBook } from "./bookServer";
 
 export const MAX_PIECES = 400;
 const MAX_BYTES = 120_000;
+/** A cookbook or a long list holds many small things. */
+const MAX_BOOK_BYTES = 300_000;
 
 const parse = (v: unknown) => (typeof v === "string" ? JSON.parse(v) : v);
 const toPiece = (r: Record<string, any>, userId: string): Piece => ({
@@ -66,7 +70,7 @@ export async function onMyBoard(userId: string, path: string): Promise<boolean> 
   }
 }
 
-async function checked(userId: string, kind: PieceKind, data: unknown, boardId: string | null) {
+async function checked(userId: string, kind: PieceKind, data: unknown, boardId: string | null, editor = userId, before: unknown = null) {
   let clean = cleanPiece(kind, data);
   if ("error" in clean) throw new AppError(400, clean.error as string);
   if (kind === "board") {
@@ -75,8 +79,10 @@ async function checked(userId: string, kind: PieceKind, data: unknown, boardId: 
     await reach(userId, to);
   }
   if (kind === "recipe" || kind === "program") clean = await ownPiece(userId, kind, (clean as { guideId: string }).guideId);
+  if (isBook(kind)) clean = (await settleBook(editor, kind, clean as Parameters<typeof settleBook>[2], before as Parameters<typeof settleBook>[3])) as typeof clean;
   const json = JSON.stringify(clean);
-  if (Buffer.byteLength(json) > MAX_BYTES) throw new AppError(400, "That's too big for one piece. Split it into two.");
+  if (isBook(kind) && Buffer.byteLength(json) > MAX_BOOK_BYTES) throw new AppError(400, "This is full. Start a second one, or shorten some notes.");
+  if (!isBook(kind) && Buffer.byteLength(json) > MAX_BYTES) throw new AppError(400, "That's too big for one piece. Split it into two.");
   return json;
 }
 
@@ -108,7 +114,7 @@ export async function addPiece(userId: string, input: Record<string, unknown>): 
 }
 
 /** A piece you made, or one shared with you on a board you still edit. */
-async function find(userId: string, id: string): Promise<Record<string, any>> {
+export async function reachPiece(userId: string, id: string): Promise<Record<string, any>> {
   let row;
   try {
     [row] = await (await db()).query("select b.*, u.name as by_name from board_blocks b join users u on u.id = b.user_id where b.id = $1", [id]);
@@ -130,10 +136,10 @@ async function find(userId: string, id: string): Promise<Record<string, any>> {
  * people editing at once can't silently wipe out each other's work.
  */
 export async function updatePiece(userId: string, id: string, input: Record<string, unknown>): Promise<Piece> {
-  const row = await find(userId, id);
+  const row = await reachPiece(userId, id);
   const mine = row.user_id === userId;
   if (!mine && (input.section !== undefined || input.shared !== undefined || input.position !== undefined)) throw new AppError(403, "Only the person who made this can move or share it.");
-  const json = input.data !== undefined ? await checked(row.user_id, row.kind, input.data, row.board_id) : JSON.stringify(parse(row.data));
+  const json = input.data !== undefined ? await checked(row.user_id, row.kind, input.data, row.board_id, userId, parse(row.data)) : JSON.stringify(parse(row.data));
   const section = input.section !== undefined ? sectionKey(String(input.section)) : row.section;
   const shared = input.shared !== undefined ? input.shared === true && !!row.board_id && row.kind !== "journal" : row.shared;
   const position = typeof input.position === "number" && Number.isFinite(input.position) ? input.position : Number(row.position);
@@ -149,7 +155,7 @@ export async function updatePiece(userId: string, id: string, input: Record<stri
 }
 
 export async function removePiece(userId: string, id: string): Promise<{ ok: true }> {
-  const row = await find(userId, id);
+  const row = await reachPiece(userId, id);
   if (row.user_id !== userId) throw new AppError(403, "Only the person who made this can remove it.");
   if (row.kind === "journal") await (await import("./journalStore")).clearJournal(userId, id);
   await (await db()).query("delete from board_blocks where id = $1 and user_id = $2", [id, userId]);

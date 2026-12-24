@@ -16,6 +16,7 @@ import { myShareLink } from "@/lib/growth";
 import { listBoards, othersOnBoard } from "@/lib/boards";
 import { listPieces } from "@/lib/boardBlocks";
 import { journalPeeks } from "@/lib/journalStore";
+import { trainedDays } from "@/lib/workoutStore";
 import { cityToday } from "@/lib/dates";
 import { albumPeeks, listPhotos } from "@/lib/boardPhotos";
 import { REELS_KEY, sectionKey } from "@/lib/boardTheme";
@@ -25,7 +26,7 @@ import BoardSwitcher, { ShareBoardPromo } from "@/components/board/BoardSwitcher
 
 export const dynamic = "force-dynamic";
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ s?: string; tab?: string; welcome?: string; b?: string; invite?: string; design?: string; who?: string; journal?: string }> }) {
+export default async function Page({ searchParams }: { searchParams: Promise<{ s?: string; tab?: string; welcome?: string; b?: string; invite?: string; design?: string; who?: string; journal?: string; book?: string }> }) {
   const sp = await searchParams;
   const u = await requirePageUser();
   const items = await Promise.all(
@@ -40,7 +41,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
   ]);
   // Another of your boards, if you picked one; otherwise your personal board.
   const current = other.boards.find((b) => b.id === sp.b) ?? null;
-  const [plan, album, books] = await Promise.all([listPieces(u.id, current?.id ?? null), listPhotos(u.id, current?.id ?? null), journalPeeks(u.id)]);
+  const [plan, album, books, trained] = await Promise.all([listPieces(u.id, current?.id ?? null), listPhotos(u.id, current?.id ?? null), journalPeeks(u.id), trainedDays(u.id)]);
   const peeks = await albumPeeks(u.id, other.boards.filter((b) => b.style.album).map((b) => b.id));
   const section = sp.s === REELS_KEY ? REELS_KEY : typeof sp.s === "string" ? sectionKey(sp.s) || null : null;
   // On a board you share with friends, their saves on it too: titles, photos and the idea only.
@@ -85,6 +86,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
         journals={plan.available && books.available ? books.peeks : null}
         did={did}
         askJournal={typeof sp.journal === "string" ? sp.journal : null}
+        trained={plan.available ? trained : null}
+        askBook={typeof sp.book === "string" ? sp.book : null}
         piecesOn={plan.available}
         placesOn={await boardPlacesOn()}
         album={album.photos}

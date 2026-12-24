@@ -4,6 +4,9 @@
 import { dollarRange, dollars, twoBoxes } from "./ranges";
 import { cleanRecords, type Records } from "./records";
 import { cleanJournal, type Journal } from "./journalKinds";
+import { cleanWorkoutPlan, type WorkoutPlan } from "./workoutKinds";
+import { cleanCookbook, type Cookbook } from "./cookbookKinds";
+import { cleanCollection, type Collection } from "./collectionKinds";
 import { cleanFlow, day, line, text, webLink, type Flow } from "./flow";
 
 export const PIECE_KINDS = {
@@ -16,6 +19,9 @@ export const PIECE_KINDS = {
   records: { label: "Personal records", hint: "Your best lifts, times and distances, with their history", icon: "star" },
   note: { label: "Note", hint: "Longer writing, all in one place", icon: "note" },
   journal: { label: "Journal", hint: "A diary and goal tracker, only for you", icon: "book" },
+  workout: { label: "Workout plan", hint: "Build your week, follow it at the gym and see yourself improve", icon: "weights" },
+  cookbook: { label: "Cookbook", hint: "Your recipes in chapters, a meal plan and a shopping list", icon: "pot" },
+  collection: { label: "Your own list", hint: "Books, movies, outfits, gifts: any list, with your own details", icon: "grid" },
   recipe: { label: "Recipe", hint: "One of your own recipes, one tap away", icon: "bookmark" },
   program: { label: "Fitness plan", hint: "A training plan you wrote", icon: "trend" },
   board: { label: "Another board", hint: "Open one of your other boards from here", icon: "board" },
@@ -51,7 +57,7 @@ export interface NotePiece { title: string; text: string }
 export interface BoardLink { boardId: string }
 /** Points at a recipe or fitness plan you wrote. The server fills in everything but the id. */
 export interface OwnPiece { guideId: string; title: string; photo: string | null; facts: string }
-export interface PieceData { flow: Flow; booking: Booking; link: LinkPiece; list: ListPiece; budget: Budget; tracker: Tracker; note: NotePiece; records: Records; journal: Journal; recipe: OwnPiece; program: OwnPiece; board: BoardLink }
+export interface PieceData { flow: Flow; booking: Booking; link: LinkPiece; list: ListPiece; budget: Budget; tracker: Tracker; note: NotePiece; records: Records; journal: Journal; workout: WorkoutPlan; cookbook: Cookbook; collection: Collection; recipe: OwnPiece; program: OwnPiece; board: BoardLink }
 
 export type Piece = { [K in PieceKind]: {
   id: string; kind: K; data: PieceData[K];
@@ -139,6 +145,9 @@ export function cleanPiece<K extends PieceKind>(kind: K, input: unknown): PieceD
       }
       case "records": return cleanRecords(i);
       case "journal": return cleanJournal(i);
+      case "workout": return cleanWorkoutPlan(i);
+      case "cookbook": return cleanCookbook(i);
+      case "collection": return cleanCollection(i);
       case "recipe":
       case "program":
         return typeof i.guideId === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(i.guideId) ? { guideId: i.guideId, title: line(i.title, 100), photo: webLink(i.photo), facts: line(i.facts, 120) } : { error: kind === "recipe" ? "Pick a recipe." : "Pick a plan." };

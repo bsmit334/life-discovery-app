@@ -7,6 +7,8 @@ import { smallPhoto } from "@/lib/photoSize";
 import { BOOKING_TYPES, PIECE_KINDS, budgetSum, trackerGoal, isVideo, linkInfo, trackerNow, youtubeId, type Piece } from "@/lib/boardPieces";
 import Mood from "./Mood";
 import { pageVars } from "./JournalSetup";
+import BookFace from "./books/BookFace";
+import type { WorkoutLog } from "@/lib/workoutKinds";
 import { photoSrc } from "@/lib/albums";
 import { addDays, cityToday, daysUntil, fmtDate } from "@/lib/dates";
 import { mondayOf, pageDay, step, type Journal, type JournalPeek } from "@/lib/journalKinds";
@@ -26,9 +28,10 @@ const away = (d: string) => {
   return n === 0 ? "Today" : n === 1 ? "Tomorrow" : n > 1 ? `In ${n} days` : "";
 };
 
-export default function PlanFace({ piece: p, photo, peek, follow }: { piece: Piece; photo?: string | null; peek?: JournalPeek; follow?: string }) {
+export default function PlanFace({ piece: p, photo, peek, trained, follow }: { piece: Piece; photo?: string | null; peek?: JournalPeek; trained?: WorkoutLog[] | null; follow?: string }) {
   if (p.kind === "flow") return <FlowFace flow={p.data} photo={photo ?? null} />;
   if (p.kind === "journal") return <JournalFace j={p.data} peek={peek} follow={follow} />;
+  if (p.kind === "workout" || p.kind === "cookbook" || p.kind === "collection") return <BookFace piece={p} trained={trained} follow={follow} />;
   const card = (kicker: string, body: ReactNode, tone = "") => (
     <span className={`tm pf ${tone}`}>
       <span className="pf-in"><small className="pf-kick"><Icon name={PIECE_KINDS[p.kind].icon} size={12} /> <span>{kicker}</span></small>{body}</span>

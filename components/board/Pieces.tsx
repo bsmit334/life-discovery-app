@@ -14,6 +14,9 @@ import AddToCalendar from "../calendar/AddToCalendar";
 import { bookingEntry } from "@/lib/calendarKinds";
 import { JournalFace } from "./PlanFace";
 import type { JournalPeek } from "@/lib/journalKinds";
+import BookFace from "./books/BookFace";
+import { isBook } from "@/lib/bookKinds";
+import type { WorkoutLog } from "@/lib/workoutKinds";
 import { TileMedia, countdown, daysUntil, fmtDate, photoOf, type Item } from "./media";
 import type { PieceApi } from "./usePieces";
 import { smallPhoto } from "@/lib/photoSize";
@@ -26,7 +29,7 @@ export interface LinkedBoard { id: string; name: string; itemIds: string[] }
 const shortDay = (d: string) => fmtDate(d, { weekday: "short", month: "short", day: "numeric" });
 const clock = (t: string) => { const [h, m] = t.split(":").map(Number); return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`; };
 
-export default function Pieces({ api, section, label, items, sectionItems, photos, boards, boardId, together, onOpenItem, only, journals = null, onOpenJournal }: {
+export default function Pieces({ api, section, label, items, sectionItems, photos, boards, boardId, together, onOpenItem, only, journals = null, trained = null, onOpenBook }: {
   api: PieceApi;
   /** The section you're in. "" is the board itself. */
   section: string;
@@ -38,7 +41,10 @@ export default function Pieces({ api, section, label, items, sectionItems, photo
   onOpenItem: (i: Item) => void;
   /** What your journals show, once they're switched on. */
   journals?: Record<string, JournalPeek> | null;
-  onOpenJournal?: (id: string) => void;
+  /** The workouts you did lately, once workout plans, cookbooks and lists are switched on. */
+  trained?: WorkoutLog[] | null;
+  /** Opens a journal, workout plan, cookbook or list. */
+  onOpenBook?: (id: string) => void;
   /** Just this piece, opened from the board. */
   only?: string;
 }) {
@@ -127,7 +133,8 @@ export default function Pieces({ api, section, label, items, sectionItems, photo
               case "tracker": return <div key={p.id} className="pc">{head(p.data.title)}<TrackerCard t={p.data} onChange={(d) => api.change(p.id, { data: d })} /></div>;
               case "note": return <div key={p.id} className="pc">{head(p.data.title || "Note")}{p.data.text && <button className="pc-note" onClick={() => edit(p)}>{p.data.text}</button>}</div>;
               case "records": return <div key={p.id} className="pc">{head(p.data.title)}<RecordsCard r={p.data} onChange={(d) => api.change(p.id, { data: d })} onEdit={() => edit(p)} /></div>;
-              case "journal": return <div key={p.id} className="pc">{head(p.data.title)}<button className="pc-journal" aria-label={`Open ${p.data.title}`} onClick={() => onOpenJournal?.(p.id)}><JournalFace j={p.data} peek={journals?.[p.id]} /></button></div>;
+              case "journal": return <div key={p.id} className="pc">{head(p.data.title)}<button className="pc-journal" aria-label={`Open ${p.data.title}`} onClick={() => onOpenBook?.(p.id)}><JournalFace j={p.data} peek={journals?.[p.id]} /></button></div>;
+              case "workout": case "cookbook": case "collection": return <div key={p.id} className="pc"><div className="pc-head"><Icon name={PIECE_KINDS[p.kind].icon} size={15} /><b>{p.data.title}</b>{who(p)}</div><button className="pc-journal" aria-label={`Open ${p.data.title}`} onClick={() => onOpenBook?.(p.id)}><BookFace piece={p} trained={trained} /></button></div>;
               case "recipe":
               case "program": return (
                 <div key={p.id} className="pc pc-board">
@@ -162,12 +169,15 @@ export default function Pieces({ api, section, label, items, sectionItems, photo
 
       {sheet && (
         <PieceSheet
-          journalsOn={!!journals} kind={sheet.kind} piece={sheet.piece} section={section} together={together} items={items.filter((i) => !i.addedBy)} sectionItems={sectionItems} photos={photos}
+          journalsOn={!!journals} booksOn={!!trained} kind={sheet.kind} piece={sheet.piece} section={section} together={together} items={items.filter((i) => !i.addedBy)} sectionItems={sectionItems} photos={photos}
           boards={boards.filter((b) => b.id !== boardId)} inspo={inspo}
           onClose={() => setSheet(null)}
           onSave={async (kind, data, shared) => {
             if (sheet.piece) api.change(sheet.piece.id, { data, ...(sheet.piece.mine && shared !== sheet.piece.shared ? { shared } : {}) });
-            else await api.add(kind, section, data, shared);
+            else {
+              const p = await api.add(kind, section, data, shared);
+              if (isBook(p.kind)) onOpenBook?.(p.id);
+            }
             setSheet(null);
           }}
           onRemove={async () => { if (sheet.piece) await api.remove(sheet.piece.id); setSheet(null); }}

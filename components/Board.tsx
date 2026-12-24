@@ -35,6 +35,9 @@ import CustomizePanel, { PiecePanel, lookPatch, type PanelTab } from "./board/Cu
 import JournalBook from "./board/JournalBook";
 import { JournalFace } from "./board/PlanFace";
 import type { DidThis, JournalPeek } from "@/lib/journalKinds";
+import dynamic from "next/dynamic";
+import { isBook } from "@/lib/bookKinds";
+import type { WorkoutLog } from "@/lib/workoutKinds";
 import RenameBoard, { useAskRename } from "./board/RenameBoard";
 import WhoSees, { type Shown, useAskInvite, useWhoSees, visIcon } from "./board/WhoSees";
 import { boardVars, themeVars } from "./board/vars";
@@ -47,6 +50,13 @@ import {
   type BoardCard, type BoardFontId, type BoardLayoutId, type BoardSection, type BoardStyle, type BoardThemeId, type TileSize,
 } from "@/lib/boardTheme";
 import { SECTION_PHOTOS, sectionPhoto } from "@/lib/photos";
+
+// Workout plans, cookbooks and lists bring their own screens, so they only load when one is opened.
+const WorkoutBook = dynamic(() => import("./board/books/WorkoutBook"), { ssr: false });
+const CookbookBook = dynamic(() => import("./board/books/CookbookBook"), { ssr: false });
+const CollectionBook = dynamic(() => import("./board/books/CollectionBook"), { ssr: false });
+/** Opens as a book of its own, and moves up instead of being deleted with the board around it. */
+const keeps = (k?: string) => k === "journal" || (!!k && isBook(k));
 
 /** The then-and-now tile's place on the board. */
 const PAIR_ID = "then-and-now";
@@ -88,7 +98,7 @@ const NO_DRAFT = { title: "", theme: "", notes: "", photo: "", place: NO_PLACE, 
 export default function Board({
   placesOn = false,
   initial, name, style: savedStyle, styleSaved, reflections: initialReflections, journeyPhotos = {}, uploads, design, journey, starter, share, initialTab = "board",
-  boards: initialBoards = [], current = null, boardsOn = false, personalVisibility = "private", username = "", others: initialOthers = [], me = "", pieces: initialPieces = [], piecesOn = false, album: initialAlbum = [], albumOn = false, initialSection = null, askInvite = false, askDesign = false, askWho = false, askLook = false, journals = null, did = [], askJournal = null,
+  boards: initialBoards = [], current = null, boardsOn = false, personalVisibility = "private", username = "", others: initialOthers = [], me = "", pieces: initialPieces = [], piecesOn = false, album: initialAlbum = [], albumOn = false, initialSection = null, askInvite = false, askDesign = false, askWho = false, askLook = false, journals = null, did = [], askJournal = null, trained: initialTrained = null, askBook = null,
 }: {
   /** What each of your journals shows on the board. null until they're switched on. */
   journals?: Record<string, JournalPeek> | null;
@@ -96,6 +106,10 @@ export default function Board({
   did?: DidThis[];
   /** The journal to open first: its id, or "open" for whichever you have (or a new one). */
   askJournal?: string | null;
+  /** The workouts you did lately, for the plans' tiles. null until workout plans, cookbooks and lists are switched on. */
+  trained?: WorkoutLog[] | null;
+  /** The one to open first: its id, or a kind ("workout") for whichever you have (or a new one). */
+  askBook?: string | null;
   /** Plan pieces (flow charts, bookings, links...) you can see on this board. Off until their table exists. */
   pieces?: PlanPiece[];
   /** Whether a save can carry a place of its own yet. */
@@ -161,8 +175,9 @@ export default function Board({
   /** The kind of plan piece you're making, the one you have open, and the one to move the board to. */
   const [newPiece, setNewPiece] = useState<PieceKind | "video" | null>(null);
   const [viewing, setViewing] = useState<string | null>(null);
-  /** Your journals: what their tiles show, and the one that's open. */
+  /** What the tiles of your journals and workout plans show, and the journal, plan, cookbook or list that's open. */
   const [peeks, setPeeks] = useState(journals ?? {});
+  const [trained, setTrained] = useState(initialTrained);
   const [book, setBook] = useState<string | null>(null);
   const [showing, setShowing] = useState<string | null>(null);
   /** Your own photos: all of them on this board, the section you're adding to, and the one (or the comparison) you have open. */
@@ -224,7 +239,7 @@ export default function Board({
       const k = q.get("s");
       setArrival(latest.current(k));
       openCollection(k);
-      setBook(q.get("journal"));
+      setBook(q.get("journal") ?? q.get("book"));
       openTab(t in TAB_NAMES ? (t as Tab) : "board");
       setState("all");
       setArranging(false);
@@ -421,8 +436,8 @@ export default function Board({
       }
       if (withSaves) {
         for (const i of items.filter((x) => inside.has(x.theme) && !x.addedBy)) await remove(i.id);
-        // A journal can hold years of writing, so it only goes when you delete the journal itself.
-        for (const p of minePieces) if (p.kind === "journal") plan.change(p.id, { section: up ?? "" }); else await plan.remove(p.id);
+        // Journals, workout plans, cookbooks and lists hold a lot of work, so each only goes when you delete it itself.
+        for (const p of minePieces) if (keeps(p.kind)) plan.change(p.id, { section: up ?? "" }); else await plan.remove(p.id);
       } else {
         // On another board the save itself isn't changed, because your Life Board files it by the same section.
         if (!board) for (const i of items.filter((x) => x.theme === key)) await patch(i.id, { theme: up ?? "my ideas" });
@@ -477,7 +492,7 @@ export default function Board({
   const planTiles = state === "all" && collection !== REELS_KEY && view.layout !== "reels"
     ? plan.pieces.filter((p) => p.kind !== "board" && p.section === (collection ?? "")).map((of): Item => ({
       id: of.id, userId: me, title: pieceTitle(of), theme: of.section, state: "curious", notes: "", links: [], isPrivate: true, createdAt: "", updatedAt: "", activity: null, cover: null,
-      piece: { of, ...(of.kind === "journal" ? { peek: peeks[of.id], follow: view.paperColor ?? undefined } : {}), photo: of.kind === "flow" ? firstPhoto([...allItems, ...initialOthers].filter((i) => of.data.saves.includes(i.id)).sort((x, y) => of.data.saves.indexOf(x.id) - of.data.saves.indexOf(y.id))) : null },
+      piece: { of, ...(of.kind === "journal" ? { peek: peeks[of.id], follow: view.paperColor ?? undefined } : isBook(of.kind) ? { trained, follow: view.paperColor ?? undefined } : {}), photo: of.kind === "flow" ? firstPhoto([...allItems, ...initialOthers].filter((i) => of.data.saves.includes(i.id)).sort((x, y) => of.data.saves.indexOf(x.id) - of.data.saves.indexOf(y.id))) : null },
     } as Item))
     : [];
   // Your own photos, newest first, and the first and latest side by side where that's the point.
@@ -511,19 +526,22 @@ export default function Board({
   const seen = openPhoto ? album.find((p) => p.id === openPhoto) : undefined;
   const myJournals = plan.pieces.flatMap((p) => (p.kind === "journal" && p.mine ? [p] : []));
   const reading = book ? myJournals.find((p) => p.id === book) : undefined;
-  // An open journal has its own address, so the phone's back button closes it instead of leaving the board.
-  function openBook(id: string) {
+  const opened = book && trained ? plan.pieces.find((p) => p.id === book && isBook(p.kind)) : undefined;
+  // An open journal or book has its own address, so the phone's back button closes it instead of leaving the board.
+  // Screens inside a book add their own steps on top (see useScreens).
+  function openBook(id: string, kind: "journal" | "book" = myJournals.some((p) => p.id === id) ? "journal" : "book") {
     setViewing(null);
     setBook(id);
     const u = new URL(window.location.href);
-    u.searchParams.set("journal", id);
+    u.searchParams.set(kind, id);
     window.history.pushState({ book: true }, "", u);
   }
   function closeBook() {
     setBook(null);
-    if (window.history.state?.book) return window.history.back();
+    if (window.history.state?.book) return window.history.go(-1 - (window.history.state.depth ?? 0));
     const u = new URL(window.location.href);
     u.searchParams.delete("journal");
+    u.searchParams.delete("book");
     window.history.replaceState(null, "", u);
   }
   useEffect(() => {
@@ -536,6 +554,19 @@ export default function Board({
       window.history.replaceState(null, "", u);
       if (askJournal === "open") setNewPiece("journal");
     }
+  }, []);
+  useEffect(() => {
+    if (!askBook) return;
+    // After the page has settled, so the board itself is the step to go back to.
+    const t = setTimeout(() => {
+      const u = new URL(window.location.href);
+      u.searchParams.delete("book");
+      window.history.replaceState(null, "", u);
+      if (!trained) return;
+      const first = plan.pieces.find((p) => (isBook(askBook) ? p.kind === askBook && p.mine : p.id === askBook && isBook(p.kind)));
+      if (first) openBook(first.id, "book"); else if (isBook(askBook)) setNewPiece(askBook);
+    }, 60);
+    return () => clearTimeout(t);
   }, []);
   const viewed = viewing ? plan.pieces.find((p) => p.id === viewing) : undefined;
   // Something you just added: the board moves to it once it's laid out.
@@ -551,7 +582,7 @@ export default function Board({
   const onlyFolders = folders.length > 0 && pieces.length === folders.length;
   /** Tap a section and the board moves into its photo, then it opens. Anything else opens its details. */
   function openPiece(i: Item) {
-    if (i.piece?.of.kind === "journal") return openBook(i.id);
+    if (i.piece && keeps(i.piece.of.kind)) return openBook(i.id);
     if (i.piece) return setViewing(i.id);
     if (i.own) return setOpenPhoto(i.own.id);
     if (i.pair) return setComparing(true);
@@ -974,7 +1005,7 @@ export default function Board({
     // Your photos keep roughly their own shape.
     if (i.own && view.layout !== "grid") return style.sizes[i.id] ?? (n % 5 === 0 ? "l" : i.own.h > i.own.w * 1.15 ? "t" : i.own.w > i.own.h * 1.15 ? "w" : "s");
     if (i.own) return style.sizes[i.id] ?? "s";
-    return style.sizes[i.id] ?? (i.section || k === "flow" ? "l" : k ? (k === "list" || k === "note" ? "t" : k === "booking" || k === "journal" ? "w" : "s") : autoSize(n));
+    return style.sizes[i.id] ?? (i.section || k === "flow" ? "l" : k ? (k === "list" || k === "note" ? "t" : k === "booking" || keeps(k) ? "w" : "s") : autoSize(n));
   }
   function cycleSize(i: Item, n: number) {
     const cur = sizeOf(i, n);
@@ -1221,7 +1252,7 @@ export default function Board({
               {!collection && <PlansOverview pieces={plan.pieces} labelOf={(k) => (k ? pathLabel(k) : title)} onOpen={(k) => { if (k) { setCollection(k); setState("all"); } }} />}
               {(collection || items.length > 0 || plan.pieces.length > 0) && (
                 <Pieces key={collection ?? ""} api={plan} section={collection ?? ""} label={collection ? secLabel(collection) : title} items={[...allItems, ...initialOthers]} sectionItems={scopeItems}
-                  photos={style.photos} boards={boards} boardId={current} together={together} onOpenItem={setEditing} journals={journals ? peeks : null} onOpenJournal={openBook} />
+                  photos={style.photos} boards={boards} boardId={current} together={together} onOpenItem={setEditing} journals={journals ? peeks : null} trained={trained} onOpenBook={openBook} />
               )}
             </>
           )}
@@ -1437,7 +1468,7 @@ export default function Board({
               <>
                 <h3 className="ps-head">To plan with</h3>
                 <div className="ps-kinds short">
-                  {(Object.keys(PIECE_KINDS) as PieceKind[]).filter((k) => k !== "board" && (k !== "journal" || !!journals)).map((k) => (
+                  {(Object.keys(PIECE_KINDS) as PieceKind[]).filter((k) => k !== "board" && (k !== "journal" || !!journals) && (!isBook(k) || !!trained)).map((k) => (
                     <button key={k} onClick={() => { setSheet(null); setNewPiece(k); }}><span><Icon name={PIECE_KINDS[k].icon} size={18} /></span><b>{PIECE_KINDS[k].label}</b><small>{PIECE_KINDS[k].hint}</small></button>
                   ))}
                   <button onClick={() => { setSheet(null); setNewPiece("video"); }}><span><Icon name="play" size={18} /></span><b>Video</b><small>From YouTube, TikTok or Instagram</small></button>
@@ -1462,14 +1493,14 @@ export default function Board({
 
       {newPiece && (
         <PieceSheet
-          journalsOn={!!journals} kind={newPiece === "video" ? "link" : newPiece} video={newPiece === "video"} section={collection ?? ""} together={together} items={[...allItems, ...initialOthers].filter((i) => !i.addedBy)} sectionItems={scopeItems} photos={style.photos}
+          journalsOn={!!journals} booksOn={!!trained} kind={newPiece === "video" ? "link" : newPiece} video={newPiece === "video"} section={collection ?? ""} together={together} items={[...allItems, ...initialOthers].filter((i) => !i.addedBy)} sectionItems={scopeItems} photos={style.photos}
           boards={boards.filter((b) => b.id !== current)} inspo={collection ? scopeItems.filter((i) => !i.addedBy && photoOf(i, style.photos)).slice(0, 4).map((i) => i.id) : []}
           onClose={() => setNewPiece(null)}
           onSave={async (kind, data, shared) => {
             const p = await plan.add(kind, collection ?? "", data, shared);
             setNewPiece(null);
             setState("all");
-            if (p.kind === "journal") openBook(p.id); else setShowing(p.id);
+            if (keeps(p.kind)) openBook(p.id, p.kind === "journal" ? "journal" : "book"); else setShowing(p.id);
           }}
           onRemove={async () => {}}
           makeBoard={async (n) => (await call<{ id: string }>("/api/boards", { name: n })).id}
@@ -1495,6 +1526,16 @@ export default function Board({
           onPeek={(p) => setPeeks((xs) => ({ ...xs, [reading.id]: p }))} onChange={(data) => plan.change(reading.id, { data })}
           onRemove={async () => { await plan.remove(reading.id); closeBook(); }} onClose={closeBook} />
       )}
+
+      {opened && (() => {
+        const book = {
+          id: opened.id, onChange: (data: unknown) => plan.change(opened.id, { data }), mine: opened.mine, together, shared: opened.shared, onShared: (on: boolean) => plan.change(opened.id, { shared: on }),
+          follow: view.paperColor ?? undefined, uploads, error: plan.error, onRemove: async () => { await plan.remove(opened.id); closeBook(); }, onClose: closeBook,
+        };
+        return opened.kind === "workout" ? <WorkoutBook key={opened.id} {...book} data={opened.data} onLogged={setTrained} />
+          : opened.kind === "cookbook" ? <CookbookBook key={opened.id} {...book} data={opened.data} />
+          : opened.kind === "collection" ? <CollectionBook key={opened.id} {...book} data={opened.data} /> : null;
+      })()}
 
       {/* ---------- a plan piece, opened from the board ---------- */}
       {viewed && (
@@ -1597,8 +1638,8 @@ export default function Board({
         const k = deleting.key, inside = k ? familyOf(k) : null;
         const own = k ? items.filter((x) => inside!.has(x.theme) && !x.addedBy) : [];
         const saves = k ? countIn(k).length : 0, boardsInside = inside ? inside.size - 1 : 0;
-        const plans = k ? plan.pieces.filter((x) => x.mine && x.kind !== "journal" && inside!.has(x.section)).length : 0;
-        const books = k ? myJournals.filter((x) => inside!.has(x.section)).length : 0;
+        const plans = k ? plan.pieces.filter((x) => x.mine && !keeps(x.kind) && inside!.has(x.section)).length : 0;
+        const books = k ? plan.pieces.filter((x) => x.mine && keeps(x.kind) && inside!.has(x.section)) : [];
         const pics = k ? album.filter((x) => x.mine && inside!.has(x.section)).length : 0;
         const up = k && secConf(k)?.parent ? secLabel(secConf(k)!.parent!) : board ? board.name : "your Life Board";
         const name = k ? secLabel(k) : board?.name ?? "";
@@ -1609,7 +1650,7 @@ export default function Board({
             <div className="modal stack" role="alertdialog" aria-modal="true" aria-label={`Delete ${name}`} onClick={(e) => e.stopPropagation()}>
               <h2 style={{ margin: 0 }}>Delete {name}?</h2>
               {k ? (
-                <p className="muted" style={{ margin: 0 }}>{saves || plans || pics || books || boardsInside ? `What you saved and planned in it can stay. It moves to ${up}${boardsInside ? ", and so do the boards inside" : ""}.` : "There's nothing saved in it."}</p>
+                <p className="muted" style={{ margin: 0 }}>{saves || plans || pics || books.length || boardsInside ? `What you saved and planned in it can stay. It moves to ${up}${boardsInside ? ", and so do the boards inside" : ""}.` : "There's nothing saved in it."}</p>
               ) : (
                 <p className="muted" style={{ margin: 0 }}>Your saves and plans stay on your Life Board. The look, and any words and photos you added only here, are gone for good.{(board?.editors?.length ?? 0) > 0 ? ` ${some(board!.editors!.length, "friend")} will lose it too.` : ""}</p>
               )}
@@ -1617,7 +1658,7 @@ export default function Board({
               <button className="btn primary block" disabled={busyDelete} onClick={() => (k ? deleteSection(k, false) : deleteThisBoard())}>{busyDelete ? "Deleting..." : k && (saves || plans || pics || boardsInside) ? "Delete board, keep what's in it" : "Delete board"}</button>
               {/* Only on your own Life Board: elsewhere the saves belong to it, so they're never deleted from another board. */}
               {k && !board && also && <button className="btn block bdel" disabled={busyDelete} onClick={() => deleteSection(k, true)}>Delete everything in it too ({also})</button>}
-              {books > 0 && <p className="muted small center" style={{ margin: 0 }}>{books === 1 ? "Your journal isn't deleted. It moves" : "Your journals aren't deleted. They move"} to {up}.</p>}
+              {books.length > 0 && <p className="muted small center" style={{ margin: 0 }}>{books.length === 1 ? `${pieceTitle(books[0])} isn't deleted. It moves` : `${books.slice(0, 3).map(pieceTitle).join(", ")}${books.length > 3 ? ` and ${books.length - 3} more` : ""} aren't deleted. They move`} to {up}.</p>}
               {k && !board && own.length + pics > 0 && <p className="muted small center" style={{ margin: 0 }}>Deleting everything can't be undone. {own.length > 0 && "It also comes off any other board you put it on. "}Your Journey stays.</p>}
               <button className="btn block" disabled={busyDelete} onClick={() => setDeleting(null)}>Cancel</button>
             </div>

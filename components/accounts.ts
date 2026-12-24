@@ -8,7 +8,7 @@ import type { Changed } from "@/lib/deviceAccounts";
 const STAMP_KEY = "lively-account-changed";
 const NOTE_KEY = "lively-account-note";
 /** Personal things kept in the browser. Add a key here when a page stores someone's own choices. */
-const PERSONAL = ["lively-music-taste", "careerPlans.v1", "lively.boardStyle", "lively-recent-searches", "lively-hidden-days"];
+const PERSONAL = ["lively-workout-now", "lively-music-taste", "careerPlans.v1", "lively.boardStyle", "lively-recent-searches", "lively-hidden-days"];
 
 /** This tab is on its way to a new page already. */
 let moving = false;
