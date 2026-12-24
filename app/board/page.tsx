@@ -11,7 +11,6 @@ import { listJourneyPhotos } from "@/lib/journey";
 import { currentCityId } from "@/lib/city";
 import Journey from "@/components/Journey";
 import BoardStarter from "@/components/BoardStarter";
-import ShareLinkPanel from "@/components/ShareLinkPanel";
 import { myShareLink } from "@/lib/growth";
 import { listBoards, othersOnBoard } from "@/lib/boards";
 import { listPieces } from "@/lib/boardBlocks";
@@ -25,7 +24,7 @@ import BoardSwitcher, { ShareBoardPromo } from "@/components/board/BoardSwitcher
 
 export const dynamic = "force-dynamic";
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ s?: string; tab?: string; welcome?: string; b?: string; invite?: string; design?: string; who?: string; journal?: string }> }) {
+export default async function Page({ searchParams }: { searchParams: Promise<{ s?: string; tab?: string; welcome?: string; b?: string; invite?: string; design?: string; who?: string; journal?: string; share?: string }> }) {
   const sp = await searchParams;
   const u = await requirePageUser();
   const items = await Promise.all(
@@ -109,7 +108,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
         initialTab={(current || section) && tab !== "plan" ? "board" : tab}
         journey={<Journey embedded reflections={journeyRows} photos={journey.photos} photosOn={journey.available && storageMode() !== "off"} />}
         starter={starter.length ? <BoardStarter recs={starter} have={items.length} welcome={sp.welcome === "1"} /> : undefined}
-        share={<div className="board-share"><ShareLinkPanel key={shareLink?.token ?? "off"} kind="board" token={shareLink?.token} title={`${u.name}'s Life Board`} />{other.available && other.boards.length === 0 && <ShareBoardPromo />}</div>}
+        share={other.available && other.boards.length === 0 ? <div className="board-share"><ShareBoardPromo /></div> : undefined}
+        shareToken={shareLink?.token}
+        askShare={sp.share === "1"}
         design={<LifeDesign initial={goals.goals} available={goals.available} areas={LIFE_AREAS.map((a) => ({ ...a }))} />}
       />
     </main>

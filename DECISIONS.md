@@ -951,3 +951,12 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - **The first page after a quiet spell answers from memory.** Listings and photos up to 6 hours old are shown at once and a newer copy is read after the page is sent (`lib/afterPage.ts`). With few visitors, nearly every visit used to wait for all of them. A hidden listing can appear on one more page this way; its own page always checks.
 - **What someone saw is saved in one trip**, not one per card, and the login check brings `onboarded` with it, so no page asks for that separately.
 - Date formatters are slow to make: make one and reuse it, never one per item.
+
+## 106. Share your board in other apps (Dec 24, 2026, Brenden's request)
+
+- **A Share button on the board itself** opens a picture of it, made in the board's own colours and layout, with the Lively logo, "Make your own board" and our address along the bottom. Story (9:16) or Post (4:5). `lib/boardPicture.ts` picks and places, `app/api/board/picture` draws, `components/board/ShareBoard.tsx` is the sheet.
+- **It goes through the phone's own share menu,** where Instagram, TikTok, Snapchat and the rest appear. A website can't open Instagram's story maker directly with a picture; only an app from the App Store can. Only the picture is passed on, because adding a link or words can make Instagram disappear from that menu. The link is a separate button, for Instagram's link sticker.
+- **The picture is ready before you tap Share,** since phones only open the menu straight from a tap.
+- **Built from what visitors would see** (`forVisitors`), so notes, dates, places, plans, journals and albums can't be in it, and what friends added to a shared board stays out. You can leave anything else out before posting. Works on private boards too, because you're the one posting it.
+- **Photos: your own uploads and free stock photos only** (`mayPost`). A business's photo or someone else's post would need a credit or their yes, so those show as words. It also means the server never fetches an address someone pasted.
+- **Copying the link** turns on the public page for your Life Board, as before, and the sheet says so and can turn it off. Other boards have no public page, so their link invites people to Lively.
