@@ -58,3 +58,23 @@
   .cz .fb-shapes { flex-wrap: wrap; overflow: visible; }
   .cz-acts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); overflow: visible; }
 }
+/* Sharing a board as a picture. */
+.sb-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 14px; background: var(--soft); }
+.sb-tabs button { min-height: 40px; border: 0; border-radius: 11px; background: none; color: var(--ink-2); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.sb-tabs button.on { background: #fff; color: var(--ink); box-shadow: 0 1px 4px rgba(0,0,0,.12); }
+.sb-pic { position: relative; justify-self: center; align-self: center; display: grid; place-items: center; height: min(46vh, 440px); aspect-ratio: 9 / 16; max-width: 100%; border-radius: 16px; overflow: hidden; background: var(--soft); }
+.sb-pic.sb-post { aspect-ratio: 4 / 5; }
+.sb-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.sb-pic.loading img { opacity: .45; }
+.sb-pic > span { position: relative; padding: 8px 14px; border-radius: 999px; background: #fff; color: var(--ink); font-size: 13px; font-weight: 600; text-align: center; }
+.sb-how { margin: 0; text-align: center; }
+.sb-note { margin: 0; padding: 10px 14px; border-radius: 12px; background: #eef4dc; color: #164a3a; overflow-wrap: anywhere; }
+.sb-more { display: flex; flex-wrap: wrap; gap: 8px; }
+.sb-more .btn { flex: 1 1 calc(50% - 8px); }
+.sb-parts { display: grid; gap: 12px; }
+.sb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 8px; }
+.sb-grid button { position: relative; aspect-ratio: 1; padding: 0; border: 0; border-radius: 12px; overflow: hidden; background: var(--soft); color: var(--ink); font: inherit; cursor: pointer; opacity: .4; }
+.sb-grid button.on { opacity: 1; }
+.sb-grid img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sb-grid span { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; padding: 0 6px; font-size: 11px; font-weight: 600; line-height: 1.2; }
+.sb-grid i { position: absolute; right: 5px; bottom: 5px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #164a3a; color: #fff; }

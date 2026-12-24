@@ -1,5 +1,5 @@
-/** Fetch an image for a server-drawn picture (4 s at most), as a data URL. Null if it can't. */
-export async function imageDataUrl(src: string | undefined, base: string, maxBytes = 6_000_000): Promise<string | null> {
+/** Fetch an image for a server-drawn picture (4 s at most). Null if it can't. */
+export async function imageBytes(src: string | undefined, base: string, maxBytes = 6_000_000): Promise<{ type: string; data: Buffer } | null> {
   if (!src) return null;
   try {
     const ctl = new AbortController();
@@ -8,10 +8,15 @@ export async function imageDataUrl(src: string | undefined, base: string, maxByt
     clearTimeout(t);
     const type = res.headers.get("content-type") ?? "";
     if (!res.ok || !/^image\/(jpeg|png|webp|gif)/.test(type)) return null;
-    const buf = Buffer.from(await res.arrayBuffer());
-    if (buf.length > maxBytes) return null;
-    return `data:${type.split(";")[0]};base64,${buf.toString("base64")}`;
+    const data = Buffer.from(await res.arrayBuffer());
+    return data.length > maxBytes ? null : { type: type.split(";")[0], data };
   } catch {
     return null;
   }
+}
+
+/** The same, as a data URL. */
+export async function imageDataUrl(src: string | undefined, base: string, maxBytes = 6_000_000): Promise<string | null> {
+  const got = await imageBytes(src, base, maxBytes);
+  return got && `data:${got.type};base64,${got.data.toString("base64")}`;
 }
