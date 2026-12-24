@@ -6,9 +6,9 @@ import { db, newId } from "./db";
 import { cityToday } from "./dates";
 import { AppError, missingTable, notSwitchedOn } from "./errors";
 import { addPhoto, deletePhoto, pagePhotos } from "./boardPhotos";
-import { MAX_ANSWER, MAX_PAGE_PHOTOS, MAX_QUESTIONS, MAX_TEXT, MOODS, isBlank, isDay, pageDay, type Answer, type Every, type JournalPage, type JournalPeek, type PageLine } from "./journalKinds";
+import { MAX_ANSWER, MAX_PAGE_PHOTOS, MAX_QUESTIONS, MAX_TEXT, MOODS, cleanMarks, isBlank, isDay, pageDay, type Answer, type Every, type GoalMark, type GoalWeek, type JournalPage, type JournalPeek, type PageLine } from "./journalKinds";
 
-const parse = (v: unknown) => (typeof v === "string" ? JSON.parse(v) : v) as { text?: string; mood?: number | null; answers?: Answer[] };
+const parse = (v: unknown) => (typeof v === "string" ? JSON.parse(v) : v) as { text?: string; mood?: number | null; answers?: Answer[]; goals?: GoalMark[] };
 const COLS = "e.id, e.every, to_char(e.day, 'YYYY-MM-DD') as day, e.data, e.updated_at";
 const place = (entryId: string) => `jr:${entryId}`;
 const stamp = (v: unknown) => new Date(v as string).toISOString();
@@ -26,9 +26,9 @@ const guarded = async <T>(fn: () => Promise<T>): Promise<T> => fn().catch((e) =>
 const rowOf = async (journalId: string, every: Every, day: string) => (await (await db()).query(`select ${COLS} from journal_entries e where e.journal_id = $1 and e.every = $2 and e.day = $3`, [journalId, every, day]))[0];
 async function toPage(userId: string, r: Record<string, any>): Promise<JournalPage> {
   const d = parse(r.data);
-  return { every: r.every, day: r.day, text: d.text ?? "", mood: d.mood ?? null, answers: d.answers ?? [], photos: await pagePhotos(userId, place(r.id)), updatedAt: stamp(r.updated_at) };
+  return { every: r.every, day: r.day, text: d.text ?? "", mood: d.mood ?? null, answers: d.answers ?? [], goals: d.goals ?? [], photos: await pagePhotos(userId, place(r.id)), updatedAt: stamp(r.updated_at) };
 }
-const blank = (every: Every, day: string): JournalPage => ({ every, day, text: "", mood: null, answers: [], photos: [], updatedAt: null });
+const blank = (every: Every, day: string): JournalPage => ({ every, day, text: "", mood: null, answers: [], goals: [], photos: [], updatedAt: null });
 
 export const readPage = (userId: string, journalId: string, every: unknown, day: unknown) => guarded(async () => {
   const at = which(every, day);
@@ -47,8 +47,17 @@ export const listPages = (userId: string, journalId: string): Promise<{ pages: P
     const d = parse(r.data);
     const words = [d.text ?? "", ...(d.answers ?? []).map((a) => a.text)].find((t) => t.trim()) ?? "";
     const flat = words.replace(/\s+/g, " ").trim(), peek = flat.length > 140 ? `${flat.slice(0, 140).replace(/\s+\S*$/, "")}...` : flat;
-    return { every: r.every, day: r.day, mood: d.mood ?? null, peek, photos: r.photos };
+    return { every: r.every, day: r.day, mood: d.mood ?? null, peek, photos: r.photos, goals: d.goals?.length ?? 0 };
   }) };
+});
+
+/** What's been marked for each goal, added up by week. */
+export const goalLog = (userId: string, journalId: string): Promise<{ weeks: GoalWeek[] }> => guarded(async () => {
+  await mine(userId, journalId);
+  const rows = await (await db()).query(
+    `select g->>'id' as id, to_char(date_trunc('week', e.day::timestamp), 'YYYY-MM-DD') as week, sum((g->>'value')::numeric)::float as value
+       from journal_entries e cross join lateral jsonb_array_elements(coalesce(e.data->'goals', '[]'::jsonb)) g where e.journal_id = $1 group by 1, 2 order by 2`, [journalId]);
+  return { weeks: rows.map((r) => ({ id: r.id, week: r.week, value: Number(r.value) })) };
 });
 
 function cleanPage(input: Record<string, unknown>) {
@@ -67,7 +76,7 @@ function cleanPage(input: Record<string, unknown>) {
   });
   // Answers to questions you've since taken off the journal are kept too, so there can be more than it asks now.
   if (answers.length > MAX_QUESTIONS * 5) throw new AppError(400, "That's too many answers for one page.");
-  return { text: words(input.text, MAX_TEXT), mood: MOODS.some((m) => m.id === input.mood) ? (input.mood as number) : null, answers };
+  return { text: words(input.text, MAX_TEXT), mood: MOODS.some((m) => m.id === input.mood) ? (input.mood as number) : null, answers, goals: cleanMarks(input.goals) };
 }
 
 /**
@@ -138,11 +147,11 @@ export async function journalPeeks(userId: string): Promise<{ available: boolean
   try {
     const d = await db();
     const rows = await d.query(
-      `select * from (select e.journal_id, e.every, to_char(e.day, 'YYYY-MM-DD') as day, e.data->>'mood' as mood, count(*) over (partition by e.journal_id)::int as n,
+      `select * from (select e.journal_id, e.every, to_char(e.day, 'YYYY-MM-DD') as day, e.data->>'mood' as mood, e.data->'goals' as goals, count(*) over (partition by e.journal_id)::int as n,
          row_number() over (partition by e.journal_id order by e.day desc) as k from journal_entries e where e.user_id = $1) x where k <= 14 order by k`, [userId]);
     const pics = rows.length ? await d.query("select distinct on (e.journal_id) e.journal_id, p.id from board_photos p join journal_entries e on p.section = 'jr:' || e.id where p.user_id = $1 and e.user_id = $1 order by e.journal_id, e.day desc, p.created_at desc", [userId]) : [];
     const peeks: Record<string, JournalPeek> = {};
-    for (const r of rows) (peeks[r.journal_id] ??= { count: r.n, recent: [], photo: pics.find((p) => p.journal_id === r.journal_id)?.id ?? null }).recent.push({ every: r.every, day: r.day, mood: r.mood ? Number(r.mood) : null });
+    for (const r of rows) (peeks[r.journal_id] ??= { count: r.n, recent: [], photo: pics.find((p) => p.journal_id === r.journal_id)?.id ?? null }).recent.push({ every: r.every, day: r.day, mood: r.mood ? Number(r.mood) : null, goals: ((r.goals ?? []) as GoalMark[]).map((g) => g.id) });
     return { available: true, peeks };
   } catch (e) {
     if (missingTable(e)) return { available: false, peeks: {} };

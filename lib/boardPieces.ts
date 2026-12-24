@@ -15,7 +15,7 @@ export const PIECE_KINDS = {
   tracker: { label: "Progress goal", hint: "A number to reach: savings, weight on the bar, books", icon: "trend" },
   records: { label: "Personal records", hint: "Your best lifts, times and distances, with their history", icon: "star" },
   note: { label: "Note", hint: "Longer writing, all in one place", icon: "note" },
-  journal: { label: "Journal", hint: "A page for every day or week, only for you", icon: "book" },
+  journal: { label: "Journal", hint: "A diary and goal tracker, only for you", icon: "book" },
   recipe: { label: "Recipe", hint: "One of your own recipes, one tap away", icon: "bookmark" },
   program: { label: "Fitness plan", hint: "A training plan you wrote", icon: "trend" },
   board: { label: "Another board", hint: "Open one of your other boards from here", icon: "board" },

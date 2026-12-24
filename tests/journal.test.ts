@@ -8,8 +8,8 @@ import { addEditor, createBoard, removeEditor } from "@/lib/boards";
 import { addPiece, listPieces, removePiece, updatePiece } from "@/lib/boardBlocks";
 import { listPhotos, myPhotos, readPhoto } from "@/lib/boardPhotos";
 import { getPrivate } from "@/lib/storage";
-import { addPagePhoto, deletePage, journalPeeks, listPages, readPage, savePage } from "@/lib/journalStore";
-import { JOURNAL_KITS, PAGE_COLOURS, cleanJournal, inkOn, mondayOf, pageName, peekWith, type JournalPage } from "@/lib/journalKinds";
+import { addPagePhoto, deletePage, goalLog, journalPeeks, listPages, readPage, savePage } from "@/lib/journalStore";
+import { JOURNAL_KITS, PAGE_COLOURS, cleanJournal, goalNow, inkOn, mondayOf, pageName, peekWith, relog, type JournalPage } from "@/lib/journalKinds";
 import { contrast } from "@/lib/boardTheme";
 
 const jpeg = (n = 200) => { const b = new Uint8Array(n); b.set([0xff, 0xd8, 0xff, 0xe0]); return b; };
@@ -25,7 +25,7 @@ const saved = (r: Awaited<ReturnType<typeof savePage>>): JournalPage => { if (!(
 describe("what a journal is made of", () => {
   it("cleans what's sent, and the ready-made ones are already clean", () => {
     expect(cleanJournal({ every: "week", color: "red", font: "constructor", paper: "x", questions: [{ id: "a", text: " Best  part " }, { id: "a", text: "again" }, { id: "b", text: " " }] }))
-      .toEqual({ title: "Weekly journal", every: "week", color: null, font: "clean", paper: "plain", questions: [{ id: "a", text: "Best part" }], mood: true, photos: true, did: true, cover: false });
+      .toEqual({ title: "Weekly journal", every: "week", color: null, font: "clean", paper: "plain", questions: [{ id: "a", text: "Best part" }], goals: [], words: true, mood: true, photos: true, did: true, cover: false });
     for (const k of JOURNAL_KITS) expect(cleanJournal(k.journal)).toEqual(k.journal);
   });
   it("files weeks under their Monday and names pages", () => {
@@ -37,7 +37,7 @@ describe("what a journal is made of", () => {
     for (const c of [...PAGE_COLOURS, "#808080", "#ff0000", "#00ff00", "#777777"]) expect(contrast(inkOn(c), c), c).toBeGreaterThanOrEqual(4.5);
   });
   it("keeps the tile's count right", () => {
-    const pg = { every: "day" as const, day: today, mood: 4, photos: [] };
+    const pg = { every: "day" as const, day: today, mood: 4, photos: [], goals: [] };
     const one = peekWith(undefined, false, pg, true);
     expect(one).toMatchObject({ count: 1, recent: [{ day: today, mood: 4 }] });
     expect(peekWith(one, true, { ...pg, mood: 2 }, true)).toMatchObject({ count: 1, recent: [{ mood: 2 }] });
@@ -61,8 +61,8 @@ describe("the pages", () => {
     const p = saved(await write("Snow today\nCold", { mood: 4, answers: [{ id: "q1", q: "Best part?", text: "Skating" }] }));
     expect(await readPage(ann, j, "day", today)).toEqual(p);
     expect(p).toMatchObject({ text: "Snow today\nCold", mood: 4, answers: [{ id: "q1", q: "Best part?", text: "Skating" }] });
-    expect((await listPages(ann, j)).pages).toEqual([{ every: "day", day: today, mood: 4, peek: "Snow today Cold", photos: 0 }]);
-    expect((await journalPeeks(ann)).peeks[j]).toEqual({ count: 1, recent: [{ every: "day", day: today, mood: 4 }], photo: null });
+    expect((await listPages(ann, j)).pages).toEqual([{ every: "day", day: today, mood: 4, peek: "Snow today Cold", photos: 0, goals: 0 }]);
+    expect((await journalPeeks(ann)).peeks[j]).toEqual({ count: 1, recent: [{ every: "day", day: today, mood: 4, goals: [] }], photo: null });
     saved(await write("", { base: p.updatedAt }));
     expect((await listPages(ann, j)).pages).toEqual([]);
   });
@@ -72,6 +72,24 @@ describe("the pages", () => {
     expect(await write("old phone", { base: p.updatedAt })).toMatchObject({ conflict: { text: "two", updatedAt: two.updatedAt } });
     expect(await write("never opened", { base: null })).toHaveProperty("conflict");
     expect(saved(await write("mine", { base: p.updatedAt, force: true })).text).toBe("mine");
+  });
+  it("tracks goals across days and weeks, and a page can be only goals", async () => {
+    const [move, read] = JOURNAL_KITS.find((k) => k.id === "goals")!.journal.goals, mon = mondayOf(addDays(today, -7));
+    for (const [d, goals] of [[mon, [{ id: "move", value: 1 }, { id: "read", value: "1.5" }]], [addDays(mon, 6), [{ id: "move", value: 1 }]], [today, [{ id: "read", value: 2 }, { id: "read", value: 9 }, { id: "x y", value: 1 }, { id: "bad", value: -4 }]]] as const)
+      saved(await savePage(ann, j, { every: "day", day: d, goals }));
+    saved(await savePage(ann, j, { every: "week", day: mon, goals: [{ id: "move", value: 2 }] }));
+    const { weeks } = await goalLog(ann, j);
+    expect(goalNow(move, weeks, mon)).toMatchObject({ now: 4, done: true });
+    expect(goalNow(move, weeks, mondayOf(today))).toMatchObject({ now: 0, done: false });
+    expect(goalNow(read, weeks, mon)).toMatchObject({ now: 3.5, words: "3.5 of 12 books" });
+    expect(goalNow(read, relog(weeks, "read", mondayOf(today), -2), mon).now).toBe(1.5);
+    expect((await readPage(ann, j, "day", today)).goals).toEqual([{ id: "read", value: 2 }]);
+    expect((await journalPeeks(ann)).peeks[j].recent.find((r) => r.every === "day" && r.day === today)?.goals).toEqual(["read"]);
+    await expect(goalLog(bo, j)).rejects.toMatchObject({ status: 404 });
+    // Unticking the only thing on a page takes the page out.
+    const p = await readPage(ann, j, "day", today);
+    saved(await savePage(ann, j, { every: "day", day: today, goals: [], base: p.updatedAt }));
+    expect((await listPages(ann, j)).pages.map((x) => x.day)).not.toContain(today);
   });
   it("refuses days to come, odd days, and writing that would be cut short", async () => {
     await expect(savePage(ann, j, { every: "day", day: addDays(today, 1), text: "x" })).rejects.toMatchObject({ status: 400 });

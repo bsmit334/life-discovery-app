@@ -103,6 +103,7 @@ export function JournalFace({ j, peek, follow }: { j: Journal; peek?: JournalPee
   const today = cityToday(), now = pageDay(j.every, today), start = j.every === "week" ? step("week", now, -5) : mondayOf(today);
   const slots = Array.from({ length: j.every === "week" ? 6 : 7 }, (_, n) => (j.every === "week" ? step("week", start, n) : addDays(start, n)));
   const at = (d: string) => peek?.recent.find((r) => r.every === j.every && r.day === d);
+  const marked = j.goals.filter((g) => at(now)?.goals?.includes(g.id)).length;
   const pic = j.cover ? peek?.photo : null;
   return (
     <span className={`tm pf pf-j ${pic ? "pic" : `jpaper-${j.paper}`}`} style={pageVars(j, follow)}>
@@ -111,7 +112,7 @@ export function JournalFace({ j, peek, follow }: { j: Journal; peek?: JournalPee
         <small className="pf-kick"><Icon name="book" size={12} /> <span>{j.every === "week" ? "Every week" : "Every day"}</span></small>
         <b className="pf-title">{shortName(j.title, 40)}</b>
         <span className="pf-days">{slots.map((d) => { const r = at(d); return <span key={d}>{r?.mood ? <Mood n={r.mood} /> : <i className={r ? "yes" : ""} />}{j.every === "day" && fmtDate(d, { weekday: "narrow" })}</span>; })}</span>
-        <span className="pf-foot"><span>{at(now) ? (j.every === "week" ? "This week is started" : "Today is written") : j.every === "week" ? "Write this week's page" : "Write today's page"}</span></span>
+        <span className="pf-foot"><span>{at(now) ? (!j.words ? (j.every === "week" ? "This week" : "Today") : j.every === "week" ? "This week is started" : "Today is written") : !j.words ? "Mark your goals" : j.every === "week" ? "Write this week's page" : "Write today's page"}</span>{j.goals.length > 0 && <span>{marked} of {j.goals.length} {j.goals.length === 1 ? "goal" : "goals"}</span>}</span>
       </span>
     </span>
   );
