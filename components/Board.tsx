@@ -39,6 +39,7 @@ import dynamic from "next/dynamic";
 import { isBook } from "@/lib/bookKinds";
 import type { WorkoutLog } from "@/lib/workoutKinds";
 import RenameBoard, { useAskRename } from "./board/RenameBoard";
+import ShareBoard from "./board/ShareBoard";
 import WhoSees, { type Shown, useAskInvite, useWhoSees, visIcon } from "./board/WhoSees";
 import { boardVars, themeVars } from "./board/vars";
 import { labelOf, TileMedia, photoOf, themeLabel, openHref, fmtDate, countdown, daysUntil, tilt, type Item, sheetSize, spokenTitle } from "./board/media";
@@ -97,7 +98,7 @@ const NO_DRAFT = { title: "", theme: "", notes: "", photo: "", place: NO_PLACE, 
 
 export default function Board({
   placesOn = false,
-  initial, name, style: savedStyle, styleSaved, reflections: initialReflections, journeyPhotos = {}, uploads, design, journey, starter, share, initialTab = "board",
+  initial, name, style: savedStyle, styleSaved, reflections: initialReflections, journeyPhotos = {}, uploads, design, journey, starter, share, shareToken, askShare, initialTab = "board",
   boards: initialBoards = [], current = null, boardsOn = false, personalVisibility = "private", username = "", others: initialOthers = [], me = "", pieces: initialPieces = [], piecesOn = false, album: initialAlbum = [], albumOn = false, initialSection = null, askInvite = false, askDesign = false, askWho = false, askLook = false, journals = null, did = [], askJournal = null, trained: initialTrained = null, askBook = null,
 }: {
   /** What each of your journals shows on the board. null until they're switched on. */
@@ -139,8 +140,12 @@ export default function Board({
   personalVisibility?: OtherBoard["visibility"];
   /** For the link to how others see your board. */
   username?: string;
-  /** Share my board: a public link anyone can open. */
+  /** Shown with sharing: start a board with friends. */
   share?: ReactNode;
+  /** Your Life Board's public link, if it's on. */
+  shareToken?: string;
+  /** Opened to share it (from search). */
+  askShare?: boolean;
   /** Your Journey (things you've tried, with your own photos), shown as a tab of the board. */
   journey?: ReactNode;
   /** First-visit picks ("save 3 things to start your board"), shown while the board is nearly empty. */
@@ -163,6 +168,9 @@ export default function Board({
   const isOwner = !board || board.role !== "editor";
   const [mainVis, setMainVis] = useState(personalVisibility);
   const [who, setWho] = useState(askWho);
+  // Post a picture of the whole board in other apps. Not for albums or a friend's board.
+  const mayShare = isOwner && !board?.album && items.length > 0;
+  const [posting, setPosting] = useState(!!askShare);
   useWhoSees(() => setWho(true));
   const vis = board ? board.visibility : mainVis;
   const invited = board?.editors?.length ?? 0;
@@ -1436,6 +1444,7 @@ export default function Board({
               {sharedAlbum && pieces.length > 0 && <button className="bc-open strong" onClick={() => setAddPhotos(collection ?? "")}><Icon name="plus" size={16} /> Add photos</button>}
               {canShare && here.length > 0 && <button className="bc-open" onClick={() => setSharing({ key: collection!, name: secLabel(collection!), photos: here.length })}><Icon name="adduser" size={16} /> Share album</button>}
               {collection !== REELS_KEY && <button className="bc-open" onClick={() => customize()}><Icon name="brush" size={16} /> Customize</button>}
+              {mayShare && !collection && <button className="bc-open round" onClick={() => setPosting(true)} aria-label="Share your board"><Icon name="share" size={18} /></button>}
               <button className="bc-open round" onClick={() => setSheet("more")} aria-label="More"><Icon name="dots" size={18} /></button>
             </div>
           )}
@@ -1582,6 +1591,7 @@ export default function Board({
             {!plain && !free && pieces.length > 1 && <button className="btn" style={{ justifySelf: "start" }} onClick={() => { setSheet(null); setArranging(true); }}><Icon name="grid" size={16} /> Change the order and sizes</button>}
             {isOwner && !collection && (
               <div className="row">
+                {mayShare && <button className="btn" onClick={() => { setSheet(null); setPosting(true); }}><Icon name="share" size={16} /> Share it</button>}
                 <button className="btn" onClick={() => { setSheet(null); setWho(true); }}><Icon name={visIcon(vis, invited)} size={16} /> Who can see it</button>
                 {board && <button className="btn" onClick={() => { setSheet(null); void openInvite(); }}><Icon name="plus" size={16} /> Invite friends</button>}
               </div>
@@ -1748,6 +1758,9 @@ export default function Board({
         <RenameBoard name={collection ? secLabel(collection) : board ? board.name : style.title} usual={collection || board ? undefined : usualTitle} what={sharedAlbum && !collection ? "album" : "board"} max={collection ? 40 : 60}
           onSave={rename} onClose={() => setRenaming(false)} />
       )}
+
+      {/* ---------- share it in other apps ---------- */}
+      {posting && mayShare && <ShareBoard board={board?.id ?? null} name={title} token={shareToken} onClose={() => setPosting(false)} />}
 
       {/* ---------- who can see it ---------- */}
       {who && isOwner && (
