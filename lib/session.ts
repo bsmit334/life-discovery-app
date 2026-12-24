@@ -2,18 +2,21 @@ import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { NextResponse } from "next/server";
-import { AppError, getPreferences, userFromSession, type PublicUser } from "./services";
+import { AppError, userFromSession, type PublicUser, type SessionUser } from "./services";
 
 export const SESSION_COOKIE = "ldp_session";
 
 /** Cookie options: Secure whenever the site is served over https (always, online). */
 export function cookieOptions(req: Request) {
-  const https = req.headers.get("x-forwarded-proto") === "https" || new URL(req.url).protocol === "https:";
+  return cookieOptionsFor(req.headers.get("x-forwarded-proto") === "https" || new URL(req.url).protocol === "https:");
+}
+/** The same where there's no request to look at (server actions). */
+export function cookieOptionsFor(https: boolean) {
   return { httpOnly: true, sameSite: "lax" as const, secure: https, path: "/", maxAge: 30 * 86400 };
 }
 
 /** Looked up once per page load, however many parts of the page ask. */
-export const currentUser = cache(async (): Promise<PublicUser | null> => {
+export const currentUser = cache(async (): Promise<SessionUser | null> => {
   const jar = await cookies();
   return await userFromSession(jar.get(SESSION_COOKIE)?.value);
 });
@@ -23,7 +26,7 @@ export async function requirePageUser(opts: { allowUnonboarded?: boolean; admin?
   const u = await currentUser();
   if (!u) redirect(loginUrl(opts.next));
   if (opts.admin && u.role !== "admin") redirect("/home");
-  if (!opts.allowUnonboarded && u.role !== "admin" && !(await getPreferences(u.id)).onboarded) redirect("/onboarding");
+  if (!opts.allowUnonboarded && u.role !== "admin" && !u.onboarded) redirect("/onboarding");
   return u;
 }
 
@@ -37,7 +40,7 @@ export function loginUrl(next?: string): string {
 export const GUEST_ID = "guest";
 export async function pageViewer(): Promise<{ user: PublicUser | null; id: string }> {
   const u = await currentUser();
-  if (u && u.role !== "admin" && !(await getPreferences(u.id)).onboarded) redirect("/onboarding");
+  if (u && u.role !== "admin" && !u.onboarded) redirect("/onboarding");
   return { user: u, id: u?.id ?? GUEST_ID };
 }
 

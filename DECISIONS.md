@@ -943,3 +943,11 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - **Still no strangers.** People already in a group chat or going to a plan with you now count as a real link too, beside followers, invites and friends in common. A date invite never does.
 - **With nobody to suggest, it's a search and an invite.** Most new members start there, and random members in that space would be neither useful nor private.
 - Suggestions start from the people near you instead of looking at every member, because Home asks each time it opens.
+
+## 105. Faster refreshes (Dec 24, 2026, Brenden's request)
+
+- **Pull to refresh is one trip to the server, not three** (`lib/refreshFeed.ts`, a server action). It saves what they just saw, marks the feed as fresh, and the new page comes back in the same answer. If a new version went live while the app was open, the action no longer exists, so `PullRefresh` falls back to the old way through `/api/refresh`.
+- **A pull that starts on a video counts in the iPhone Home Screen app.** A YouTube player keeps its touches to itself and nothing may be drawn over it, so pulling on the video Home opens with did nothing. There, Home now watches for the page stretching past its top. In Safari, start the pull above the video.
+- **The first page after a quiet spell answers from memory.** Listings and photos up to 6 hours old are shown at once and a newer copy is read after the page is sent (`lib/afterPage.ts`). With few visitors, nearly every visit used to wait for all of them. A hidden listing can appear on one more page this way; its own page always checks.
+- **What someone saw is saved in one trip**, not one per card, and the login check brings `onboarded` with it, so no page asks for that separately.
+- Date formatters are slow to make: make one and reuse it, never one per item.

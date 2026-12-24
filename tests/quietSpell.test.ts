@@ -1,0 +1,51 @@
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { freshDB } from "./helpers";
+import { track } from "@/lib/analytics";
+import { db, resetConnection } from "@/lib/db";
+import { allPublished, signup } from "@/lib/services";
+import { sitePhotoMap } from "@/lib/sitephoto";
+
+// The first page after a quiet spell answers from memory, and the newer copy is there for the next one.
+describe("after a quiet spell", () => {
+  beforeAll(freshDB);
+  afterAll(async () => { vi.useRealTimers(); await resetConnection(); });
+
+  it("listings and photos don't make the page wait, then catch up", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const [list, photos] = [await allPublished("london"), await sitePhotoMap()];
+    // Changed on another server: this one isn't told.
+    const id = list.find((a) => a.website)!.id;
+    const d = await db();
+    await d.query("insert into /* quiet */ site_photos (activity_id, image, status, credit) values ($1, 'https://example.com/new.jpg', 'ok', 'Someone') on conflict (activity_id) do update set image = excluded.image, status = 'ok', credit = 'Someone'", [id]);
+    vi.setSystemTime(Date.now() + 30 * 60_000);
+    const real = d.query;
+    let waiting = 0;
+    d.query = (async (s: string, p?: unknown[]) => { waiting++; await new Promise((r) => setTimeout(r, 50)); return real(s, p); }) as typeof d.query;
+    expect(await sitePhotoMap()).toBe(photos);
+    expect((await allPublished("london"))[0]).toBe(list[0]);
+    expect(waiting).toBeGreaterThan(0); // the newer copies are on their way
+    d.query = real;
+    await vi.waitFor(async () => expect((await allPublished("london"))[0]).not.toBe(list[0]), { timeout: 20_000 });
+    expect((await sitePhotoMap()).get(id)).toBe("https://example.com/new.jpg");
+    // Much older than that, and a page does wait for the real thing.
+    vi.setSystemTime(Date.now() + 7 * 3600_000);
+    const old = (await allPublished("london"))[0];
+    vi.setSystemTime(Date.now() + 7 * 3600_000);
+    expect((await allPublished("london"))[0]).not.toBe(old);
+  }, 60_000);
+
+  it("saves a screenful of seen cards in one trip", async () => {
+    const u = await signup({ email: "quiet@test.dev", name: "Quinn", password: "test-pass-1" });
+    const ids = (await allPublished("london")).slice(0, 20).map((a) => a.id);
+    const d = await db(), real = d.query;
+    let trips = 0;
+    d.query = ((s: string, p?: unknown[]) => { trips++; return real(s, p); }) as typeof d.query;
+    await track(u.id, ids.map((activityId, i) => ({ type: "impression" as const, activityId, slot: i % 2 ? "surprise" : undefined })));
+    d.query = real;
+    expect(trips).toBe(1);
+    const rows = await d.query("select activity_id, slot, type from events where user_id = $1", [u.id]);
+    expect(new Set(rows.map((r) => r.activity_id))).toEqual(new Set(ids));
+    expect(rows.filter((r) => r.slot === "surprise")).toHaveLength(10);
+    expect(rows.filter((r) => r.slot === null)).toHaveLength(10);
+  });
+});

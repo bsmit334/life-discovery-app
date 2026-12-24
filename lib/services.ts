@@ -26,6 +26,7 @@ import type { Activity, BoardItem, BoardState, Category, FeedbackAction, Prefere
 import { BOARD_STATES, CATEGORIES } from "./types";
 import { cleanBudget } from "./ownRange";
 
+import { afterPage } from "./afterPage";
 import { AppError } from "./errors";
 import { cleanPlace, type OwnPlace } from "./place";
 import { screenProfileText } from "./moderationServer";
@@ -78,10 +79,12 @@ export async function logout(token: string) {
   await (await db()).query("delete from sessions where token = any($1::text[])", [sessionKeys(token)]);
 }
 
-export async function userFromSession(token: string | undefined): Promise<PublicUser | null> {
+/** Whoever is logged in. `onboarded` comes along because every page checks it: one trip to the database instead of two. */
+export type SessionUser = PublicUser & { onboarded: boolean };
+export async function userFromSession(token: string | undefined): Promise<SessionUser | null> {
   if (!token) return null;
-  const [row] = await (await db()).query("select u.* from sessions s join users u on u.id = s.user_id where s.token = any($1::text[]) and s.expires_at > now()", [sessionKeys(token)]);
-  return row && !row.suspended_at ? { ...toPublic(toUser(row)), avatarUrl: (row.avatar_url as string | null) ?? undefined } : null;
+  const [row] = await (await db()).query("select u.*, coalesce(p.onboarded, false) as onboarded from sessions s join users u on u.id = s.user_id left join preferences p on p.user_id = u.id where s.token = any($1::text[]) and s.expires_at > now()", [sessionKeys(token)]);
+  return row && !row.suspended_at ? { ...toPublic(toUser(row)), avatarUrl: (row.avatar_url as string | null) ?? undefined, onboarded: !!row.onboarded } : null;
 }
 
 /** The key this login is stored under, for things tied to a device (phone alerts). */
@@ -162,13 +165,14 @@ export async function resetLearning(userId: string) {
 // ---------- feed & feedback ----------
 
 const LISTINGS_FRESH_MS = 2 * 60_000;
-const LISTINGS_MAX_MS = 15 * 60_000;
-const keptListings = new Map<CityId, { at: number; v: number; list: Activity[]; loading?: Promise<Activity[]> }>();
+/** Older than this and a page waits for a new copy. Long, because the first visit after a quiet spell used to wait for all of them. */
+const LISTINGS_MAX_MS = 6 * 3600_000;
+const keptListings = new Map<CityId, { at: number; v: number; list: Activity[]; renewing?: boolean }>();
 
 /**
  * Every published listing for one city (plus the ones that suit any city). There are thousands and nearly
  * every page needs them, so each server keeps them in memory: changes made on this server show at once,
- * changes made on another one within about two minutes. Shared between visitors: never edit an item in place.
+ * changes made on another one within about two minutes, or on the second page after a quiet spell. Shared between visitors: never edit an item in place.
  */
 export async function allPublished(city: CityId = DEFAULT_CITY): Promise<Activity[]> {
   await db(); // a first start adds listings: count those before looking at what we kept
@@ -179,7 +183,10 @@ export async function allPublished(city: CityId = DEFAULT_CITY): Promise<Activit
     if (age < LISTINGS_FRESH_MS) return [...kept.list];
     // A little old: answer now, and fetch a newer copy for the next page.
     if (age < LISTINGS_MAX_MS) {
-      kept.loading ??= loadPublished(city, v).catch(() => kept.list).finally(() => { kept.loading = undefined; });
+      if (!kept.renewing) {
+        kept.renewing = true;
+        afterPage(() => loadPublished(city, v).finally(() => { kept.renewing = false; }));
+      }
       return [...kept.list];
     }
   }
@@ -409,7 +416,8 @@ export async function saveToBoard(userId: string, activityId: string, state: Boa
 
 /** Whether a save can carry its own place yet (migration 042). */
 export async function boardPlacesOn(): Promise<boolean> {
-  return (await (await db()).query("select 1 from information_schema.columns where table_schema = 'public' and table_name = 'board_items' and column_name = 'place'")).length > 0;
+  // Not information_schema: that takes 5 ms, and every board asks.
+  return (await (await db()).query("select 1 from pg_attribute where attrelid = to_regclass('public.board_items') and attname = 'place' and not attisdropped")).length > 0;
 }
 
 export async function addCustomBoardItem(userId: string, input: { title: string; theme?: string; notes?: string; state?: BoardState; place?: unknown; planDate?: unknown; links?: unknown }) {

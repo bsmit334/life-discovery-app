@@ -47,6 +47,7 @@ export async function track(userId: string, events: TrackInput | TrackInput[]): 
   if (!list.length) return;
   try {
     const d = await db();
+    const rows: unknown[][] = [];
     for (const e of list) {
       let slot = e.slot && SLOTS.includes(e.slot) ? e.slot : null;
       if (!slot && e.activityId && e.type !== "impression") {
@@ -56,10 +57,14 @@ export async function track(userId: string, events: TrackInput | TrackInput[]): 
         );
         slot = r?.slot ?? null;
       }
-      await d.query("insert into events (id,user_id,type,activity_id,slot,created_at) values ($1,$2,$3,$4,$5,$6)", [
-        newId("evt"), userId, e.type, e.activityId ?? null, slot, now(),
-      ]);
+      rows.push([newId("evt"), e.type, e.activityId ?? null, slot]);
     }
+    // One trip for all of them: a screen of cards is a dozen or more, and a refresh waits for this.
+    await d.query(
+      `insert into events (id,user_id,type,activity_id,slot,created_at)
+       select id, $1, type, activity_id, slot, $2 from unnest($3::text[], $4::text[], $5::text[], $6::text[]) as e(id, type, activity_id, slot)`,
+      [userId, now(), ...[0, 1, 2, 3].map((i) => rows.map((r) => r[i]))],
+    );
   } catch (err) {
     console.warn("analytics: event not recorded", (err as Error).message);
   }

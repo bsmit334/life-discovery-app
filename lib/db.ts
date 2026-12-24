@@ -24,7 +24,7 @@ const noteWrite = (sql: string) => { if (CHANGES_LISTINGS.test(sql)) listings++;
 
 async function connectPg(url: string): Promise<Database> {
   const { Pool } = (await import("pg")).default;
-  const pool = new Pool({ connectionString: url, max: 6, ssl: /localhost|127\.0\.0\.1/.test(url) ? undefined : { rejectUnauthorized: false } });
+  const pool = new Pool({ connectionString: url, max: 10, ssl: /localhost|127\.0\.0\.1/.test(url) ? undefined : { rejectUnauthorized: false } });
   // The database closes idle connections now and then. Without this listener that would crash the server mid-visit.
   pool.on("error", (e) => console.warn("idle database connection closed:", e.message));
   return {

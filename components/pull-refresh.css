@@ -15,3 +15,5 @@
 @media (prefers-reduced-motion: reduce) { .ptr-said span { animation: none; } }
 /* Lively has its own pull down on these pages, so the browser's doesn't run as well. */
 html:has(.ptr) { overscroll-behavior-y: none; }
+/* Except in the iPhone Home Screen app, which has none of its own: a pull that starts on a video can only be noticed by the page stretching. */
+@media (display-mode: standalone) { @supports (-webkit-touch-callout: none) { html:has(.ptr), html:has(.ptr) body { overscroll-behavior-y: auto; } } }

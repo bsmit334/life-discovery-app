@@ -4,7 +4,8 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { call } from "@/lib/client";
 import Icon from "./Icon";
-import { flushEvents } from "./track";
+import { refreshFeed } from "@/lib/refreshFeed";
+import { sendNow, takeEvents } from "./track";
 
 /** How far to pull before letting go refreshes, in pixels the marker moves (half of what the finger does). */
 const FAR = 56, MOST = 84;
@@ -15,6 +16,8 @@ export const AGAIN = "lively:again";
 /** The refreshed feed is a new page, so it picks up from here that it should say so. */
 let landed = 0;
 const NOTE_MS = 2600;
+/** Resting at the top this long before a pull counts, so a fast flick back up that bounces doesn't refresh. */
+const REST_MS = 250;
 const BUSY = ".modal-back, .modal, .st-root, [role=dialog]";
 
 /**
@@ -45,14 +48,24 @@ export default function PullRefresh({ scroller, href, onStart, top: first, note 
     busy.current = true;
     setAsking(true);
     setSaid("");
+    const events = takeEvents(), key = opens.current;
+    const land = () => { landed = Date.now(); starting.current?.(); toTop(false); };
     try {
-      await flushEvents(); // what they just saw has to be known before a new order is worked out
-      await call("/api/refresh", { top: opens.current });
-      landed = Date.now();
-      starting.current?.();
-      toTop(false);
-      start(() => { if (href) router.replace(href, { scroll: false }); router.refresh(); });
-    } catch { setSaid("Couldn't refresh. Try again"); } // the feed they have is still there
+      // The usual way: one trip that brings the new page back with it. It answers for the address they're on.
+      let done = false;
+      if (!href || href === location.pathname + location.search) {
+        land();
+        // It fails when a new version went live while this page was open: the longer way below still works.
+        done = await refreshFeed(key, events).then(() => true, () => false);
+      }
+      if (!done) {
+        landed = 0;
+        await sendNow(events);
+        await call("/api/refresh", { top: key });
+        land();
+        start(() => { if (href) router.replace(href, { scroll: false }); router.refresh(); });
+      }
+    } catch { landed = 0; setSaid("Couldn't refresh. Try again"); } // the feed they have is still there
     setAsking(false);
   }, [router, href, toTop]);
 
@@ -75,11 +88,37 @@ export default function PullRefresh({ scroller, href, onStart, top: first, note 
     const up = () => { if (from && now >= FAR) refresh(); from = null; now = 0; setPull(0); };
     const stop = () => { from = null; now = 0; setPull(0); };
     const on = { passive: true } as const;
+    // A video player keeps its touches to itself, and Home often opens with one, so a pull that starts there is never
+    // heard above. On an iPhone the page still stretches past its top (see pull-refresh.css), and that is.
+    let rested = Date.now(), held = false; // when it last came to rest at the top (0: it hasn't), and whether this stretch counts
+    const stretch = () => {
+      const y = top();
+      if (y >= 0) {
+        if (held) setPull(0);
+        held = false;
+        rested = y === 0 ? Date.now() : 0;
+        return;
+      }
+      // A touch we do hear is counted above, so the page springing back after it isn't a second pull.
+      if (from) rested = 0;
+      if (from || busy.current || document.querySelector(BUSY)) return;
+      if (!held) {
+        held = rested > 0 && Date.now() - rested >= REST_MS;
+        rested = 0;
+        if (!held) return;
+      }
+      if (-y < FAR) return setPull(-y);
+      held = false;
+      setPull(0);
+      refresh();
+    };
+    if (!scroller) window.addEventListener("scroll", stretch, on);
     el.addEventListener("touchstart", down as EventListener, on);
     el.addEventListener("touchmove", move as EventListener, on);
     el.addEventListener("touchend", up, on);
     el.addEventListener("touchcancel", stop, on);
     return () => {
+      window.removeEventListener("scroll", stretch);
       el.removeEventListener("touchstart", down as EventListener);
       el.removeEventListener("touchmove", move as EventListener);
       el.removeEventListener("touchend", up);

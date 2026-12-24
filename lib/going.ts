@@ -12,7 +12,7 @@
 import { eventImage } from "./photoFilter";
 import { db, newId, now, type Tx } from "./db";
 import { AppError, missingTable, notSwitchedOn } from "./errors";
-import { cityOfId, type CityId } from "./cities";
+import { cityOfId, todayIn, type CityId } from "./cities";
 import { toProfile } from "./repo";
 import { activitiesByIds, listBoard, saveToBoard, updateBoardItem } from "./services";
 import type { Activity, Profile } from "./types";
@@ -37,7 +37,7 @@ const MAX_DAYS_AHEAD = 13;
 
 /** Today's date where the pilot cities are (London and Toronto share a time zone). */
 export function cityToday(at: Date = new Date()): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto", year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
+  return todayIn("london", at);
 }
 export function addDays(date: string, n: number): string {
   const d = new Date(date + "T12:00:00Z");

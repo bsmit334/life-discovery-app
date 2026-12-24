@@ -48,7 +48,8 @@ export interface VideoCard {
 }
 export interface VideoEvent { id: string; title: string; date: string; venue: string; time: string }
 
-const day = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("en-CA", { weekday: "short", month: "short", day: "numeric" });
+const DAY = new Intl.DateTimeFormat("en-CA", { weekday: "short", month: "short", day: "numeric" });
+const day = (d: string) => DAY.format(new Date(`${d}T12:00:00`));
 /** A movie gets a place a few weeks before it opens, not half a year. */
 const MOVIE_AHEAD_DAYS = 30;
 

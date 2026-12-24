@@ -4,6 +4,7 @@
 // (for example when a business asks), and the place falls back to its usual photo.
 import { lookup, resolve4 } from "node:dns/promises";
 import { db, type Tx } from "./db";
+import { afterPage } from "./afterPage";
 import { AppError } from "./errors";
 import { flagOn } from "./flags";
 import type { Activity } from "./types";
@@ -281,38 +282,51 @@ export const forgetPhotoCache = () => { cache = null; };
 // ---------- reading ----------
 let cache: { at: number; map: Map<string, string>; credits: Map<string, { label: string; url: string }> } | null = null;
 
-/** Visible website (and Wikimedia) photos by activity id (cached for a minute). */
+const PHOTOS_FRESH_MS = 60_000;
+const PHOTOS_MAX_MS = 6 * 3600_000;
+/** Visible website (and Wikimedia) photos by activity id. After a minute, the next page still gets these and a newer copy is fetched behind it. */
 export async function sitePhotoMap(): Promise<Map<string, string>> {
-  if (cache && Date.now() - cache.at < 60_000) return cache.map;
-  return (reading ??= readPhotoMap().finally(() => { reading = null; }));
+  const age = cache ? Date.now() - cache.at : Infinity;
+  if (cache && age < PHOTOS_FRESH_MS) return cache.map;
+  if (!cache || age >= PHOTOS_MAX_MS) return readOnce();
+  if (!renewing) {
+    renewing = true;
+    afterPage(() => readOnce().finally(() => { renewing = false; }));
+  }
+  return cache.map;
 }
+let renewing = false;
+const readOnce = () => (reading ??= readPhotoMap().finally(() => { reading = null; }));
 /** The photos already read, for code inside a database transaction, which must not wait for another query. */
 export const photosInMemory = (): Map<string, string> => cache?.map ?? new Map();
 let reading: Promise<Map<string, string>> | null = null;
 
 async function readPhotoMap(): Promise<Map<string, string>> {
   const d = await db();
-  await readLostSites();
-  // credit columns arrive with supabase/012; before that, only website photos exist.
-  const rows = await d.query(`select activity_id, image, credit, credit_url from site_photos where ${SHOWN} and not hidden`)
-    .catch(() => d.query("select activity_id, image from site_photos where status = 'ok' and not hidden"))
-    .catch(() => []);
+  // Asked for together, so a page never waits for one after another.
+  const [rows, own, show] = await Promise.all([
+    // credit columns arrive with supabase/012; before that, only website photos exist.
+    d.query(`select activity_id, image, credit, credit_url from site_photos where ${SHOWN} and not hidden`)
+      .catch(() => d.query("select activity_id, image from site_photos where status = 'ok' and not hidden"))
+      .catch(() => []),
+    // An owner who claimed the place and posted a photo of it knows best, so theirs goes first.
+    d.query(
+      `select distinct on (p.activity_id) p.id, p.activity_id, p.media_url, u.username from posts p
+       join listing_claims c on c.activity_id = p.activity_id and c.user_id = p.user_id and c.status = 'approved'
+       join users u on u.id = p.user_id
+       where p.media_kind = 'image' and p.status = 'published' and not p.archived and not p.is_demo and u.username is not null and u.suspended_at is null and p.media_url like 'https://%'
+       order by p.activity_id, p.created_at desc`,
+    ).catch(() => []),
+    // Businesses' own photos can be switched off everywhere in Admin; free Wikimedia photos stay.
+    websitePhotosOn(),
+    readLostSites(),
+  ]);
   const credits = new Map<string, { label: string; url: string }>();
   for (const r of rows) if (r.credit) credits.set(r.activity_id as string, { label: r.credit as string, url: (r.credit_url as string) || "https://commons.wikimedia.org" });
   // One picture on several places is the company's advert (a chain's, a mall's, the city's), not a photo of any of them.
   const uses = new Map<string, number>();
   for (const r of rows) if (!r.credit) uses.set(r.image as string, (uses.get(r.image as string) ?? 0) + 1);
-  // Businesses' own photos can be switched off everywhere in Admin; free Wikimedia photos stay.
-  const show = await websitePhotosOn();
   cache = { at: Date.now(), map: new Map(rows.filter((r) => (r.credit || (show && uses.get(r.image as string) === 1)) && !NO_WEBSITE_PHOTO.has(r.activity_id) && !LOST_WEBSITES.has(r.activity_id) && !notAPhoto(r.image)).map((r) => [r.activity_id as string, r.image as string])), credits };
-  // An owner who claimed the place and posted a photo of it knows best, so theirs goes first.
-  const own = await d.query(
-    `select distinct on (p.activity_id) p.id, p.activity_id, p.media_url, u.username from posts p
-     join listing_claims c on c.activity_id = p.activity_id and c.user_id = p.user_id and c.status = 'approved'
-     join users u on u.id = p.user_id
-     where p.media_kind = 'image' and p.status = 'published' and not p.archived and not p.is_demo and u.username is not null and u.suspended_at is null and p.media_url like 'https://%'
-     order by p.activity_id, p.created_at desc`,
-  ).catch(() => []);
   for (const p of own) {
     cache.map.set(p.activity_id as string, p.media_url as string);
     credits.set(p.activity_id as string, { label: `@${p.username}`, url: `/p/${p.id}` });

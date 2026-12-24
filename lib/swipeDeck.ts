@@ -28,7 +28,8 @@ export function kindOfActivity(a: Pick<Activity, "id" | "category" | "placeKind"
   return a.category === "learning" ? "skill" : "hobby";
 }
 
-const day = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-CA", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+const DAY = new Intl.DateTimeFormat("en-CA", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+const day = (d: string) => DAY.format(new Date(`${d}T12:00:00Z`));
 export const eventDays = (e: Pick<CityEvent, "startsOn" | "endsOn">, today = cityToday()) =>
   !e.endsOn || e.endsOn === e.startsOn ? (e.startsOn === today ? "Today" : day(e.startsOn)) : e.startsOn <= today ? `Until ${day(e.endsOn)}` : `${day(e.startsOn)} to ${day(e.endsOn)}`;
 
