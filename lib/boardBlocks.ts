@@ -97,7 +97,7 @@ export async function addPiece(userId: string, input: Record<string, unknown>): 
     const [row] = await d.query(
       `insert into board_blocks (id, user_id, board_id, section, kind, data, position, shared, created_at, updated_at)
        values ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9, $9) returning *`,
-      [newId("bb"), userId, boardId, sectionKey(String(input.section ?? "")), input.kind, json, Number(last) + 1, !!boardId && input.shared === true, now()],
+      [newId("bb"), userId, boardId, sectionKey(String(input.section ?? "")), input.kind, json, Number(last) + 1, !!boardId && input.shared === true && input.kind !== "journal", now()],
     );
     return toPiece(row, userId);
   } catch (e) {
@@ -135,7 +135,7 @@ export async function updatePiece(userId: string, id: string, input: Record<stri
   if (!mine && (input.section !== undefined || input.shared !== undefined || input.position !== undefined)) throw new AppError(403, "Only the person who made this can move or share it.");
   const json = input.data !== undefined ? await checked(row.user_id, row.kind, input.data, row.board_id) : JSON.stringify(parse(row.data));
   const section = input.section !== undefined ? sectionKey(String(input.section)) : row.section;
-  const shared = input.shared !== undefined ? input.shared === true && !!row.board_id : row.shared;
+  const shared = input.shared !== undefined ? input.shared === true && !!row.board_id && row.kind !== "journal" : row.shared;
   const position = typeof input.position === "number" && Number.isFinite(input.position) ? input.position : Number(row.position);
   const base = typeof input.base === "string" ? input.base : new Date(row.updated_at).toISOString();
   // Always later than the version it replaces, so each version has its own time.
@@ -151,6 +151,7 @@ export async function updatePiece(userId: string, id: string, input: Record<stri
 export async function removePiece(userId: string, id: string): Promise<{ ok: true }> {
   const row = await find(userId, id);
   if (row.user_id !== userId) throw new AppError(403, "Only the person who made this can remove it.");
+  if (row.kind === "journal") await (await import("./journalStore")).clearJournal(userId, id);
   await (await db()).query("delete from board_blocks where id = $1 and user_id = $2", [id, userId]);
   return { ok: true };
 }

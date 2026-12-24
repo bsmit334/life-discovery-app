@@ -116,7 +116,7 @@ describe("who sees a plan", () => {
 
   it("works before the table exists online", async () => {
     const { a } = await people();
-    await (await db()).query("drop table board_blocks");
+    await (await db()).query("drop table board_blocks cascade");
     expect(await listPieces(a.id, null)).toEqual({ available: false, pieces: [] });
     await expect(addPiece(a.id, { kind: "note", data: { text: "x" } })).rejects.toMatchObject({ status: 503 });
     const lb = await createBoard(a.id, { name: "Trip" });

@@ -3,6 +3,7 @@
 // They are kept apart from the board's look (style) because the look is what visitors get to see.
 import { dollarRange, dollars, twoBoxes } from "./ranges";
 import { cleanRecords, type Records } from "./records";
+import { cleanJournal, type Journal } from "./journalKinds";
 import { cleanFlow, day, line, text, webLink, type Flow } from "./flow";
 
 export const PIECE_KINDS = {
@@ -14,6 +15,7 @@ export const PIECE_KINDS = {
   tracker: { label: "Progress goal", hint: "A number to reach: savings, weight on the bar, books", icon: "trend" },
   records: { label: "Personal records", hint: "Your best lifts, times and distances, with their history", icon: "star" },
   note: { label: "Note", hint: "Longer writing, all in one place", icon: "note" },
+  journal: { label: "Journal", hint: "A diary and goal tracker, only for you", icon: "book" },
   recipe: { label: "Recipe", hint: "One of your own recipes, one tap away", icon: "bookmark" },
   program: { label: "Fitness plan", hint: "A training plan you wrote", icon: "trend" },
   board: { label: "Another board", hint: "Open one of your other boards from here", icon: "board" },
@@ -49,7 +51,7 @@ export interface NotePiece { title: string; text: string }
 export interface BoardLink { boardId: string }
 /** Points at a recipe or fitness plan you wrote. The server fills in everything but the id. */
 export interface OwnPiece { guideId: string; title: string; photo: string | null; facts: string }
-export interface PieceData { flow: Flow; booking: Booking; link: LinkPiece; list: ListPiece; budget: Budget; tracker: Tracker; note: NotePiece; records: Records; recipe: OwnPiece; program: OwnPiece; board: BoardLink }
+export interface PieceData { flow: Flow; booking: Booking; link: LinkPiece; list: ListPiece; budget: Budget; tracker: Tracker; note: NotePiece; records: Records; journal: Journal; recipe: OwnPiece; program: OwnPiece; board: BoardLink }
 
 export type Piece = { [K in PieceKind]: {
   id: string; kind: K; data: PieceData[K];
@@ -136,6 +138,7 @@ export function cleanPiece<K extends PieceKind>(kind: K, input: unknown): PieceD
         return t || line(i.title, 80) ? { title: line(i.title, 80), text: t } : { error: "Write something first." };
       }
       case "records": return cleanRecords(i);
+      case "journal": return cleanJournal(i);
       case "recipe":
       case "program":
         return typeof i.guideId === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(i.guideId) ? { guideId: i.guideId, title: line(i.title, 100), photo: webLink(i.photo), facts: line(i.facts, 120) } : { error: kind === "recipe" ? "Pick a recipe." : "Pick a plan." };

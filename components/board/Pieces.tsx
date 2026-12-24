@@ -12,6 +12,8 @@ import RecordsCard from "./RecordsCard";
 import PieceSheet from "./PieceSheet";
 import AddToCalendar from "../calendar/AddToCalendar";
 import { bookingEntry } from "@/lib/calendarKinds";
+import { JournalFace } from "./PlanFace";
+import type { JournalPeek } from "@/lib/journalKinds";
 import { TileMedia, countdown, daysUntil, fmtDate, photoOf, type Item } from "./media";
 import type { PieceApi } from "./usePieces";
 import { smallPhoto } from "@/lib/photoSize";
@@ -24,7 +26,7 @@ export interface LinkedBoard { id: string; name: string; itemIds: string[] }
 const shortDay = (d: string) => fmtDate(d, { weekday: "short", month: "short", day: "numeric" });
 const clock = (t: string) => { const [h, m] = t.split(":").map(Number); return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`; };
 
-export default function Pieces({ api, section, label, items, sectionItems, photos, boards, boardId, together, onOpenItem, only }: {
+export default function Pieces({ api, section, label, items, sectionItems, photos, boards, boardId, together, onOpenItem, only, journals = null, onOpenJournal }: {
   api: PieceApi;
   /** The section you're in. "" is the board itself. */
   section: string;
@@ -34,6 +36,9 @@ export default function Pieces({ api, section, label, items, sectionItems, photo
   /** This board is edited with friends. */
   together: boolean;
   onOpenItem: (i: Item) => void;
+  /** What your journals show, once they're switched on. */
+  journals?: Record<string, JournalPeek> | null;
+  onOpenJournal?: (id: string) => void;
   /** Just this piece, opened from the board. */
   only?: string;
 }) {
@@ -122,6 +127,7 @@ export default function Pieces({ api, section, label, items, sectionItems, photo
               case "tracker": return <div key={p.id} className="pc">{head(p.data.title)}<TrackerCard t={p.data} onChange={(d) => api.change(p.id, { data: d })} /></div>;
               case "note": return <div key={p.id} className="pc">{head(p.data.title || "Note")}{p.data.text && <button className="pc-note" onClick={() => edit(p)}>{p.data.text}</button>}</div>;
               case "records": return <div key={p.id} className="pc">{head(p.data.title)}<RecordsCard r={p.data} onChange={(d) => api.change(p.id, { data: d })} onEdit={() => edit(p)} /></div>;
+              case "journal": return <div key={p.id} className="pc">{head(p.data.title)}<button className="pc-journal" aria-label={`Open ${p.data.title}`} onClick={() => onOpenJournal?.(p.id)}><JournalFace j={p.data} peek={journals?.[p.id]} /></button></div>;
               case "recipe":
               case "program": return (
                 <div key={p.id} className="pc pc-board">
@@ -156,7 +162,7 @@ export default function Pieces({ api, section, label, items, sectionItems, photo
 
       {sheet && (
         <PieceSheet
-          kind={sheet.kind} piece={sheet.piece} section={section} together={together} items={items.filter((i) => !i.addedBy)} sectionItems={sectionItems} photos={photos}
+          journalsOn={!!journals} kind={sheet.kind} piece={sheet.piece} section={section} together={together} items={items.filter((i) => !i.addedBy)} sectionItems={sectionItems} photos={photos}
           boards={boards.filter((b) => b.id !== boardId)} inspo={inspo}
           onClose={() => setSheet(null)}
           onSave={async (kind, data, shared) => {

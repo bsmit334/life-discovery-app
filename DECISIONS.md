@@ -925,3 +925,14 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - **Boards inside a board use the same panel,** and can have a ready-made look too, or "Same as board".
 - **Three buttons on the board:** add, Customize, and More. Plan, Move things around, who can edit it and what it sits inside are in More.
 - **The panel's tools open under your finger while holding,** so the lift that ends a hold is ignored (`quietLift` in `components/Board.tsx`).
+
+## 103. Journals on the board (Dec 23, 2026, Brenden's request)
+
+- **A journal is a piece of the board** (`journal` in `lib/boardPieces.ts`), added like a list or a note. Its pages have their own table (`supabase/051_journals.sql`), so years of writing never travel with the board. Until it runs, journals stay hidden.
+- **Daily or weekly, and yours to design:** six ready-made ones, then the name, page colour (or the board's own), paper, writing, and up to eight questions of your own. Switching between daily and weekly keeps every page; older ones are under Look back.
+- **A diary and a goal tracker in one, and goals are optional** (Brenden, Dec 24). A goal is either so many times a week, ticked off on each page, or a number to reach that each page adds to. They're set in the journal and marked on its pages, so there's no second database update. Writing can be turned off to keep only the goals. Goals like a body weight or a bench press, where the latest number counts, stay with the board's Progress goal.
+- **Always private.** It can't be shared, even on a board edited with friends, and the server refuses. The tile shows which days have a page and how they felt, never the words. Nothing in it feeds recommendations.
+- **It sits beside Journey, not instead of it.** Journey is the list of firsts. A page offers what you tried or planned that day to write about, and the Journey tab lists your journals.
+- **Writing is never lost quietly.** Pages save as you type. If the same page changed on another device, you choose which to keep (`savePage`). Deleting a board with a journal in it moves the journal up; only deleting the journal itself deletes its pages.
+- **Page photos use the private album storage,** filed under `jr:<page>`, which no section can be named, so they never appear on the board or in the story picker.
+- **No streaks and no reminders.** Reminders could come later through phone alerts, if people ask.

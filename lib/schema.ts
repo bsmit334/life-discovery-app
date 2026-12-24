@@ -1254,8 +1254,6 @@ create table if not exists food_settings (
 alter table own_guides enable row level security;
 alter table food_entries enable row level security;
 alter table food_settings enable row level security;
-alter table board_blocks drop constraint if exists board_blocks_kind_check;
-alter table board_blocks add constraint board_blocks_kind_check check (kind in ('flow','booking','link','list','budget','tracker','note','board','recipe','program','records'));
 -- a plan at someone's home: the address, kept apart from the plan (supabase/037)
 create table if not exists plan_homes (
   plan_id text primary key references group_plans(id) on delete cascade,
@@ -1462,4 +1460,20 @@ create table if not exists calendar_feeds (
   created_at timestamptz not null default now()
 );
 alter table calendar_feeds enable row level security;
+-- journals on the Life Board (supabase/051)
+create table if not exists journal_entries (
+  id text primary key,
+  journal_id text not null references board_blocks(id) on delete cascade,
+  user_id text not null references users(id) on delete cascade,
+  every text not null check (every in ('day','week')),
+  day date not null,
+  data jsonb not null default '{}',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (journal_id, every, day)
+);
+create index if not exists journal_entries_user_idx on journal_entries(user_id, day);
+alter table journal_entries enable row level security;
+alter table board_blocks drop constraint if exists board_blocks_kind_check;
+alter table board_blocks add constraint board_blocks_kind_check check (kind in ('flow','booking','link','list','budget','tracker','note','board','recipe','program','records','journal'));
 `;

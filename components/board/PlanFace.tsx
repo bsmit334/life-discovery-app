@@ -2,10 +2,14 @@
 // It fills whatever tile it's given and everything in it scales with the tile. Tapping it opens the real one.
 import type { CSSProperties, ReactNode } from "react";
 import Icon from "../Icon";
-import { daysUntil } from "@/lib/dates";
 import { bestOf, sayRecord } from "@/lib/records";
 import { smallPhoto } from "@/lib/photoSize";
 import { BOOKING_TYPES, PIECE_KINDS, budgetSum, trackerGoal, isVideo, linkInfo, trackerNow, youtubeId, type Piece } from "@/lib/boardPieces";
+import Mood from "./Mood";
+import { pageVars } from "./JournalSetup";
+import { photoSrc } from "@/lib/albums";
+import { addDays, cityToday, daysUntil, fmtDate } from "@/lib/dates";
+import { mondayOf, pageDay, step, type Journal, type JournalPeek } from "@/lib/journalKinds";
 import { dollars, shortRange } from "@/lib/ranges";
 import { fitText, shortName } from "@/lib/shortName";
 import { FLOW_BOX, FLOW_COLORS, drawFlow, flowProgress, skippedIn, type Flow } from "@/lib/flow";
@@ -22,8 +26,9 @@ const away = (d: string) => {
   return n === 0 ? "Today" : n === 1 ? "Tomorrow" : n > 1 ? `In ${n} days` : "";
 };
 
-export default function PlanFace({ piece: p, photo }: { piece: Piece; photo?: string | null }) {
+export default function PlanFace({ piece: p, photo, peek, follow }: { piece: Piece; photo?: string | null; peek?: JournalPeek; follow?: string }) {
   if (p.kind === "flow") return <FlowFace flow={p.data} photo={photo ?? null} />;
+  if (p.kind === "journal") return <JournalFace j={p.data} peek={peek} follow={follow} />;
   const card = (kicker: string, body: ReactNode, tone = "") => (
     <span className={`tm pf ${tone}`}>
       <span className="pf-in"><small className="pf-kick"><Icon name={PIECE_KINDS[p.kind].icon} size={12} /> <span>{kicker}</span></small>{body}</span>
@@ -91,6 +96,26 @@ export default function PlanFace({ piece: p, photo }: { piece: Piece; photo?: st
 
 function Meter({ pct, over }: { pct: number; over?: boolean }) {
   return <span className={`pf-meter ${over ? "over" : ""}`}><i style={{ width: `${Math.min(100, Math.max(0, pct))}%` }} /></span>;
+}
+
+/** A journal's cover: which days or weeks have a page and how they felt. Never what you wrote. */
+export function JournalFace({ j, peek, follow }: { j: Journal; peek?: JournalPeek; follow?: string }) {
+  const today = cityToday(), now = pageDay(j.every, today), start = j.every === "week" ? step("week", now, -5) : mondayOf(today);
+  const slots = Array.from({ length: j.every === "week" ? 6 : 7 }, (_, n) => (j.every === "week" ? step("week", start, n) : addDays(start, n)));
+  const at = (d: string) => peek?.recent.find((r) => r.every === j.every && r.day === d);
+  const marked = j.goals.filter((g) => at(now)?.goals?.includes(g.id)).length;
+  const pic = j.cover ? peek?.photo : null;
+  return (
+    <span className={`tm pf pf-j ${pic ? "pic" : `jpaper-${j.paper}`}`} style={pageVars(j, follow)}>
+      {pic && <img src={photoSrc(pic, "small")} alt="" loading="lazy" />}
+      <span className="pf-in">
+        <small className="pf-kick"><Icon name="book" size={12} /> <span>{j.every === "week" ? "Every week" : "Every day"}</span></small>
+        <b className="pf-title">{shortName(j.title, 40)}</b>
+        <span className="pf-days">{slots.map((d) => { const r = at(d); return <span key={d}>{r?.mood ? <Mood n={r.mood} /> : <i className={r ? "yes" : ""} />}{j.every === "day" && fmtDate(d, { weekday: "narrow" })}</span>; })}</span>
+        <span className="pf-foot"><span>{at(now) ? (!j.words ? (j.every === "week" ? "This week" : "Today") : j.every === "week" ? "This week is started" : "Today is written") : !j.words ? "Mark your goals" : j.every === "week" ? "Write this week's page" : "Write today's page"}</span>{j.goals.length > 0 && <span>{marked} of {j.goals.length} {j.goals.length === 1 ? "goal" : "goals"}</span>}</span>
+      </span>
+    </span>
+  );
 }
 
 function FlowFace({ flow, photo }: { flow: Flow; photo: string | null }) {
