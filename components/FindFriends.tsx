@@ -6,36 +6,10 @@ import type { FoundPerson, PeopleSuggestions, Relation } from "@/lib/people";
 import Avatar from "./Avatar";
 import Icon from "./Icon";
 import MoreInLively from "./search/MoreInLively";
-import { say } from "./live";
-
-const LABEL: Record<Relation, string> = { friends: "Friends", following: "Following", follows_you: "Follow back", none: "Follow" };
-const FLIP: Record<Relation, Relation> = { friends: "follows_you", following: "none", follows_you: "friends", none: "following" };
-
-function why(p: FoundPerson, relation: Relation): string {
-  if (relation === "friends") return "You're friends";
-  if (relation === "follows_you") return "Follows you";
-  if (p.invite) return p.invite === "invited_you" ? "Invited you to Lively" : "Joined from your invite";
-  if (p.mutuals) return `${p.mutuals} friend${p.mutuals === 1 ? "" : "s"} in common`;
-  return p.accountType === "creator" ? "Creator" : "";
-}
+import { FOLLOW_LABEL, useFollow, why } from "./useFollow";
 
 function Person({ p, relation, onChange }: { p: FoundPerson; relation: Relation; onChange: (r: Relation) => void }) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const follows = relation === "friends" || relation === "following";
-  async function toggle() {
-    setBusy(true);
-    setError("");
-    onChange(FLIP[relation]);
-    try {
-      const r = await call<{ notice?: string }>(`/api/users/${p.username}/follow`, { follow: !follows });
-      if (r.notice) say(r.notice);
-    } catch (e) {
-      onChange(relation);
-      setError((e as Error).message);
-    }
-    setBusy(false);
-  }
+  const { busy, error, follows, label, toggle } = useFollow(p, relation, onChange);
   const note = why(p, relation);
   return (
     <li className="found-person">
@@ -48,7 +22,7 @@ function Person({ p, relation, onChange }: { p: FoundPerson; relation: Relation;
           {error && <span className="small" role="alert">{error}</span>}
         </span>
       </Link>
-      <button type="button" className={`btn sm ${follows ? "" : "primary"}`} onClick={toggle} disabled={busy} aria-label={follows ? `${LABEL[relation]}. Unfollow ${p.name}` : `${LABEL[relation]}: ${p.name}`}>{LABEL[relation]}</button>
+      <button type="button" className={`btn sm ${follows ? "" : "primary"}`} onClick={toggle} disabled={busy} aria-label={label}>{FOLLOW_LABEL[relation]}</button>
     </li>
   );
 }
