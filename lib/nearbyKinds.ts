@@ -461,6 +461,68 @@ export const IDEA_KINDS: Record<string, string> = {
   // Firsts
   "make-your-first-mug-on-a-wheel": "pottery-studio pottery ceramics",
   "watch-a-knights-game": "~knights|marlies|maple_leafs hockey",
+  // Games and puzzles
+  "jigsaw-puzzles": `gear: ${TOYS} game-shop thrift ask: library`,
+  "crosswords-and-word-games": "gear: bookshop game-shop ask: library",
+  "euchre": "card-club older-adult-centre ask: community-centre board-game-cafe",
+  "cribbage": "card-club older-adult-centre gear: game-shop ask: board-game-cafe",
+  "bridge-card-game": "card-club older-adult-centre ask: community-centre library",
+  "mahjong-nights": "board-game-cafe board-games gear: game-shop",
+  "crokinole": "board-game-cafe board-games gear: game-shop toy-shop antiques",
+  "bingo-nights": "~bingo ask: community-centre",
+  // Gentle movement and lawn games
+  "tai-chi": "~tai_chi|taoist martial-arts yoga-studio",
+  "aquafit": "pool ymca",
+  "lawn-bowling": "lawn-bowling ~lawn_bowling",
+  "bocce-and-shuffleboard": "~bocce|shuffleboard ask: community-centre park",
+  "walking-group": "trail park hiking-trail garden",
+  "gentle-yoga-and-stretching": "yoga-studio community-centre",
+  "pickleball": "pickleball tennis-and-pickleball community-centre",
+  "dance-fitness": "~zumba dance-studio community-centre gym",
+  "barre": "~\\bbarre\\b pilates-studio pilates dance-studio",
+  "folk-and-country-dancing": "~scottish|ukrainian|folk_danc ask: cultural-centre community-centre",
+  // Crafts
+  "paint-by-numbers": "gear: craft-shop toy-shop",
+  "diamond-painting": "gear: craft-shop",
+  "adult-colouring-books": "gear: craft-shop bookshop ask: library",
+  "punch-needle-and-rug-hooking": "yarn-and-fabric-shop fibre-arts gear: craft-shop",
+  "dollhouses-and-miniature-rooms": "gear: hobby-and-model-shop hobby-shop craft-shop antiques",
+  "photo-albums": "gear: photo-and-camera-shop craft-shop",
+  "planners-and-bullet-journals": "gear: craft-shop bookshop",
+  "charity-knitting-and-sewing": "ask: yarn-and-fabric-shop community-centre library",
+  // Kitchen and table
+  "jam-pickles-and-preserving": "farmers-market market pick-your-own-farm ask: cooking-classes",
+  "cookie-decorating": "~cake_decorating cooking-classes gear: baking-supplies",
+  "family-recipe-book": "",
+  "afternoon-tea": "tea-shop ~tea_room|tea_house|high_tea gear: bakery",
+  "cookbook-club": "library bookshop farmers-market market",
+  "picnics": "park garden beach",
+  // Garden and nature
+  "growing-vegetables": "garden-centre community-garden plant-shop",
+  "cut-flower-garden": "garden-centre plant-shop community-garden",
+  "garden-clubs-and-flower-shows": "garden-centre garden community-garden",
+  "pollinator-garden": "garden-centre garden nature-area community-garden",
+  "backyard-bird-feeding": "ask: garden-centre nature-area",
+  // Memories, music and days out
+  "write-your-life-story": "library",
+  "record-family-stories": "",
+  "letter-writing-and-pen-pals": "gear: craft-shop bookshop",
+  "community-band": "ask: performance-hall instrument-shop",
+  "historic-houses-and-walks": "~eldon_house|spadina_museum|casa_loma|historic museum neighbourhood",
+  "matinees": "theatre performance-hall independent-cinema cinema",
+  // Community
+  "repair-cafe": "ask: library makerspace community-centre bike-co-op",
+  "clubs-for-55-and-older": "older-adult-centre community-centre",
+  // Beauty, style and friends
+  "skincare-routine": "ask: day-spa",
+  "braiding-and-hairstyling": "ask: beauty-and-barber-school",
+  "spa-night-at-home": "gear: craft-shop fragrance-shop",
+  "clothing-swaps": "ask: thrift vintage-and-second-hand-clothing community-centre",
+  "photo-shoot-with-friends": "photo-spot garden neighbourhood park",
+  "decorate-your-room": "thrift habitat-restore antiques plant-shop gear: craft-shop",
+  "vision-board-night": "gear: craft-shop thrift",
+  "themed-nights-in": "",
+  "romance-and-fantasy-reading": "library bookshop used-bookshop",
 };
 
 /** Example ideas (act_) and guides (gd_), by id. "=key" reuses an idea's kinds. */

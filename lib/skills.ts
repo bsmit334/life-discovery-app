@@ -5,10 +5,10 @@ import { EXERCISES, MOVE_GROUPS } from "./programs/exercises";
 import type { PostTopic } from "./postTopics";
 import { MAX_PICKS } from "./skillLabels";
 
-export type SkillArea = "gym" | "sports" | "dance" | "music" | "performing" | "art" | "making" | "food" | "outdoors" | "games" | "home" | "tech" | "learning";
+export type SkillArea = "gym" | "sports" | "dance" | "music" | "performing" | "art" | "making" | "food" | "outdoors" | "games" | "beauty" | "home" | "tech" | "learning";
 const TOPIC: Record<SkillArea, PostTopic> = {
   gym: "fitness", sports: "fitness", dance: "fitness", music: "music", performing: "music", art: "making", making: "making",
-  food: "food", outdoors: "outdoors", games: "making", home: "learning", tech: "learning", learning: "learning",
+  food: "food", outdoors: "outdoors", games: "making", beauty: "style", home: "learning", tech: "learning", learning: "learning",
 };
 
 /** What a video does for someone learning. "song" is only offered for music. */
@@ -39,7 +39,11 @@ const LIST: Partial<Record<SkillArea, string>> = {
     curling | Curling | |
     ultimate-frisbee | Ultimate frisbee | |
     tennis | Tennis | |
-    pickleball | Pickleball | | -
+    pickleball | Pickleball | |
+    lawn-bowling | Lawn bowling and bocce | shuffleboard, lawn bowls | lawn-bowling, bocce-and-shuffleboard
+    tai-chi | Tai chi | qigong |
+    aquafit | Aquafit | water aerobics |
+    barre | Barre | |
     badminton | Badminton | |
     squash | Squash and racquetball | | squash-and-racquetball
     table-tennis | Table tennis | ping pong |
@@ -52,7 +56,7 @@ const LIST: Partial<Record<SkillArea, string>> = {
     calisthenics | Calisthenics | handstand, muscle up |
     olympic-lifting | Olympic lifting | snatch, clean and jerk, powerlifting | powerlifting-and-olympic-lifting
     pilates | Pilates | reformer | pilates-mat-and-reformer | gd_class-pilates
-    yoga | Yoga | |
+    yoga | Yoga | stretching, chair yoga | yoga, gentle-yoga-and-stretching
     boxing | Boxing | | boxing | gd_class-boxing
     muay-thai | Muay Thai and kickboxing | | muay-thai-and-kickboxing | gd_class-muay-thai
     bjj | Brazilian jiu-jitsu | bjj, grappling | brazilian-jiu-jitsu | gd_class-bjj
@@ -74,6 +78,8 @@ const LIST: Partial<Record<SkillArea, string>> = {
     ballroom | Ballroom | waltz, tango |
     ballet | Ballet and contemporary | | contemporary-and-ballet-adult-beginner
     line-dancing | Line dancing | country dance |
+    folk-dancing | Folk and country dancing | square dancing, scottish country dancing | folk-and-country-dancing
+    dance-fitness | Dance fitness | zumba |
     bollywood-dance | Belly dance and Bollywood | | belly-dance-and-bollywood
     pole-fitness | Pole fitness | | pole-fitness | gd_class-pole-fitness`,
   music: `
@@ -87,6 +93,7 @@ const LIST: Partial<Record<SkillArea, string>> = {
     djing | DJing | beatmatching, mixing songs | djing | gd_hustle-dj
     music-production | Music production | ableton, fl studio, beats | music-production-ableton-fl-studio, synthesizers-and-modular | gd_hustle-music-production
     songwriting | Songwriting | |
+    band-instruments | Band instruments | trumpet, clarinet, saxophone, flute, concert band | community-band
     rapping | Rapping and freestyle | | rapping-and-freestyle
     live-sound | Recording and live sound | audio engineering | audio-engineering-and-live-sound`,
   performing: `
@@ -104,19 +111,21 @@ const LIST: Partial<Record<SkillArea, string>> = {
     watercolour | Watercolour | watercolor |
     painting | Acrylic and oil painting | | acrylic-painting, oil-painting, sip-and-paint-nights
     printmaking | Printmaking | lino | printmaking-lino-block
+    easy-art | Colouring and paint by numbers | colouring books, diamond painting | adult-colouring-books, paint-by-numbers, diamond-painting
     street-art | Murals and street art | graffiti | mural-and-street-art
     digital-art | Digital illustration | procreate | digital-illustration-procreate
     tattoo-art | Tattoo art | flash | tattoo-art-flash-design
     calligraphy | Calligraphy and lettering | | calligraphy-and-hand-lettering
-    photography | Photography | camera, portraits | photography-digital, photo-walks, nature-photography | gd_hobby-photo-walk, gd_biz-photography, gd_hustle-stock-photography
+    photography | Photography | camera, portraits | photography-digital, photo-walks, nature-photography, photo-shoot-with-friends | gd_hobby-photo-walk, gd_biz-photography, gd_hustle-stock-photography
     film-photography | Film photography | 35mm, darkroom |
     astrophotography | Astrophotography | |
     video-making | Filming and video editing | videography, premiere, capcut, davinci | videography-and-editing, short-film-making, video-editing | gd_hustle-video-editing
     drone-flying | Drone flying | | drone-photography
-    creative-writing | Creative writing | poetry, novel, screenwriting | creative-writing, poetry-and-spoken-word, screenwriting, nanowrimo-style-writing-sprints`,
+    creative-writing | Creative writing | poetry, novel, screenwriting | creative-writing, poetry-and-spoken-word, screenwriting, nanowrimo-style-writing-sprints, letter-writing-and-pen-pals`,
   making: `
     pottery | Pottery | wheel throwing, ceramics | pottery-wheel-throwing, hand-building-pottery, make-your-first-mug-on-a-wheel
-    knitting | Knitting | |
+    knitting | Knitting | wool, scarves | knitting, charity-knitting-and-sewing
+    rug-hooking | Punch needle and rug hooking | | punch-needle-and-rug-hooking
     crochet | Crochet | amigurumi |
     embroidery | Embroidery and cross-stitch | | embroidery, cross-stitch
     sewing | Sewing | | sewing-and-garment-making, sewing-repairs, upcycling-and-visible-mending
@@ -135,6 +144,8 @@ const LIST: Partial<Record<SkillArea, string>> = {
     stained-glass | Stained glass | |
     glass-blowing | Glass blowing | | glass-blowing, fused-glass
     bookbinding | Bookbinding | |
+    paper-crafts | Scrapbooks and paper crafts | scrapbooking, card making, bullet journal, photo album | scrapbooking-and-junk-journaling, card-making, photo-albums, planners-and-bullet-journals, vision-board-night
+    miniatures | Dollhouses and miniatures | book nook | dollhouses-and-miniature-rooms
     origami | Origami | |
     candle-making | Candle making | | candle-making | gd_hustle-candle-making
     soap-making | Soap making | |
@@ -146,10 +157,11 @@ const LIST: Partial<Record<SkillArea, string>> = {
     3d-printing | 3D printing | |
     laser-cutting | Laser cutting | |`,
   food: `
-    cooking | Cooking | knife skills, recipe | cooking-basics, cooking-classes, meal-prep, cook-a-dinner-party-for-6
+    cooking | Cooking | knife skills, recipe | cooking-basics, cooking-classes, meal-prep, cook-a-dinner-party-for-6, family-recipe-book, cookbook-club
     bread-baking | Bread baking | sourdough | sourdough-and-bread-baking
-    cake-decorating | Cakes and baking | cake, cookies, pastry | cake-decorating | gd_hustle-home-baking
+    cake-decorating | Cakes and baking | cake, cookies, pastry | cake-decorating, cookie-decorating | gd_hustle-home-baking
     bbq | BBQ and smoking | grilling, brisket | bbq-and-smoking
+    preserving | Jam, pickles and preserving | canning | jam-pickles-and-preserving
     fermentation | Fermentation | kimchi, kombucha | fermentation-kimchi-kombucha
     pasta-making | Pasta making | |
     sushi-making | Sushi making | |
@@ -166,12 +178,16 @@ const LIST: Partial<Record<SkillArea, string>> = {
     fishing | Fishing | fly fishing, casting | fishing, ice-fishing
     bushcraft | Bushcraft and survival | | bushcraft-and-survival-skills
     horseback-riding | Horseback riding | |
-    birdwatching | Birdwatching | birding |
-    gardening | Gardening | | gardening-community-plots
+    birdwatching | Birdwatching | birding, bird feeder | birdwatching, backyard-bird-feeding
+    gardening | Gardening | growing vegetables, pollinator garden | gardening-community-plots, growing-vegetables, cut-flower-garden, pollinator-garden, garden-clubs-and-flower-shows
     houseplants | Houseplants and bonsai | propagating | houseplants, bonsai, plants-rare-houseplants | gd_hobby-houseplants
     beekeeping | Beekeeping | |`,
   games: `
     chess | Chess | openings |
+    card-games | Euchre, cribbage and bridge | card games | euchre, cribbage, bridge-card-game
+    puzzles | Puzzles and crosswords | jigsaw, word search, sudoku | jigsaw-puzzles, crosswords-and-word-games, puzzles-jigsaw-cryptic-crosswords
+    mahjong | Mahjong | | mahjong-nights, go-mahjong-and-backgammon
+    crokinole | Crokinole | |
     speedcubing | Rubik's cube | speedcubing | rubik-s-cube-speedcubing
     dungeons-and-dragons | Dungeons & Dragons | dnd, d&d | dungeons-dragons, play-your-first-d-d-session
     trading-cards | Trading card games | pokemon, magic the gathering | pok-mon-tcg-league-play, pok-mon-tcg-collecting, magic-the-gathering-commander-draft-friday-night, one-piece-card-game, disney-lorcana, yu-gi-oh
@@ -182,9 +198,13 @@ const LIST: Partial<Record<SkillArea, string>> = {
     home-repair | Home repair and DIY | drywall, plumbing, painting a room | home-repair-and-diy, basic-electrical-and-plumbing
     car-care | Car care and repair | oil change, detailing | basic-car-maintenance, auto-mechanics | gd_biz-detailing
     bike-repair | Bike repair | flat tire | bike-repair | gd_hustle-bike-flipping
-    hair | Barbering and hair | haircut, braids, fade | barbering-and-hair
+    decorating | Decorating a room | interior design, room makeover | decorate-your-room`,
+  beauty: `
     makeup | Makeup | | makeup-artistry
-    nail-art | Nail art | nails |`,
+    nail-art | Nail art | nails, manicure |
+    skincare | Skincare | skin care, face mask | skincare-routine, spa-night-at-home
+    braiding | Braiding and hairstyling | braids, updo | braiding-and-hairstyling
+    hair | Barbering and haircuts | haircut, fade | barbering-and-hair`,
   tech: `
     coding | Coding | python, javascript, programming | coding-python-web-dev | gd_skill-web-developer
     websites | Building a website | web design | building-a-website | gd_hustle-first-website-ai, gd_biz-web-design
@@ -203,7 +223,8 @@ const LIST: Partial<Record<SkillArea, string>> = {
     astronomy | Astronomy | stargazing, telescope | astronomy, stargazing
     first-aid | First aid and CPR | | first-aid-and-cpr, wilderness-first-aid | gd_cert-first-aid
     typing | Touch typing | | typing-speed
-    memory | Memory training | | memory-training`,
+    memory | Memory training | | memory-training
+    family-history | Family history | genealogy, memoir, life story | genealogy, write-your-life-story, record-family-stories`,
 };
 
 const split = (s = "") => s.split(",").map((x) => x.trim()).filter(Boolean);

@@ -157,7 +157,7 @@ Run `supabase/040_post_skills.sql` once. Until it runs, videos post as before, t
 
 ## The AI helper
 
-Members ask for a change in their own words ("make Friday's workout shorter"), see it before and after, then save or undo it. It covers Life Boards, workout and fitness plans, recipes, cookbooks, lists, and the food diary for people who allow it. The page is `/helper`. How it works: `lib/helper/`, and DECISIONS 111.
+Members ask for a change in their own words ("make Friday's workout shorter"), see it before and after, then save or undo it. It covers Life Boards, workout and fitness plans, recipes, cookbooks, lists, and the food diary for people who allow it. The page is `/helper`. How it works: `lib/helper/`, and DECISIONS 112.
 
 **It is off.** Until the steps below are done, members see nothing, and admins get a free practice version that knows a few phrases and never contacts an AI.
 
