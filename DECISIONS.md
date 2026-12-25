@@ -1001,3 +1001,13 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - **The rules from section 39 still hold.** We never suggest a target, being over looks the same as being under, and three targets that add up to under 1,200 calories aren't accepted.
 - **Calories left blank are worked out from the grams** (4 for protein and carbs, 9 for fat), only for food typed in by hand.
 - **The 7-day average leaves out today and days with no macros,** so an unfinished day doesn't pull it down. Things without macros are counted out loud under the day's totals.
+
+## Boards without edges (Dec 25, 2026, Brenden's request)
+
+- **You can keep going in every direction,** on every board. Dragging has no edges, a flick stops before the last of the board leaves the screen, and "Back to your board" shows when nothing is in view.
+- **On a board you arrange yourself, pieces can go anywhere,** also left of and above where it started. A piece held at the side of the screen keeps going, and something new lands in the middle of what you're looking at. Ready-made layouts still place their own pieces; "Move things around" turns one into your own.
+- **There is a last point, 2,000,000 pixels each way** (`FAR`), about 5,000 phone screens. Past that, phones draw blurry and shaky. The counts that remain (2,000 words and shapes, 5,000 saves on a separate board, 2,000 plan pieces) only stop a broken page from filling the database. The old limit of 60 words and shapes dropped the 61st without saying so.
+- **Photo storage limits stay** (300 photos a person), because those cost money.
+- **A spread-out board opens on the part around its name** (`layOf`), so it never opens as specks. "See the whole board" still shows all of it. Pictures for sharing use that same part.
+- **Only what's near the screen is drawn** once a board has more than 40 pieces. The rest keeps its place, name and button, so keyboards and screen readers still reach it.
+- **On profiles and shared links** a board shows that main part, with "See the whole board" opening the rest over the full screen.

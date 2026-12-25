@@ -23,7 +23,7 @@ import { notify } from "./notifications";
 import type { Activity, BoardState } from "./types";
 
 export const MAX_BOARDS = 20;
-export const MAX_BOARD_ITEMS = 300;
+export const MAX_BOARD_ITEMS = 5000;
 export const MAX_MEMBERS = 20;
 
 export interface BoardPerson { id: string; name: string; username: string | null }
