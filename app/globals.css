@@ -1086,9 +1086,9 @@ h3 { font-size: 15px; }
 .bnone { text-align: center; color: var(--b-sub); padding: 40px 0; }
 
 /* note tile (your own idea with no photo) */
-.tm-note { display: flex; flex-direction: column; justify-content: space-between; padding: 14px; background: #164a3a; color: #fff; text-align: left; }
+.tm-note { display: flex; flex-direction: column; justify-content: space-between; padding: 14px; background: var(--note, #164a3a); color: var(--note-on, #fff); text-align: left; }
 .theme-forest .tm-note { background: #c5dc58; color: #164a3a; }
-.tm-note-kicker { font-size: 10px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--lime); }
+.tm-note-kicker { font-size: 10px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--note-top, var(--lime)); }
 .theme-forest .tm-note-kicker { color: #164a3a; }
 .tm-note-title { font-size: 18px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.12; }
 

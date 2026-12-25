@@ -5,8 +5,8 @@ import { useEffect, type ReactNode } from "react";
 import Icon from "../Icon";
 import Colours, { type ColourPatch } from "./Colours";
 import {
-  BOARD_FONTS, BOARD_LAYOUTS, BOARD_LOOKS, BOARD_SHAPES, OVERLAP_LEVELS, TILE_SIZES, TILE_SIZE_LABELS, isCollageLayout,
-  type BoardFontId, type BoardLayoutId, type BoardLookId, type BoardSection, type BoardStyle, type OverlapLevel, type ShapeId, type TileSize,
+  BOARD_FONTS, BOARD_LAYOUTS, BOARD_LOOKS, BOARD_SHAPES, FINE, OVERLAP_LEVELS, TILE_SIZES, TILE_SIZE_LABELS, finePartsFor, isCollageLayout,
+  type BoardFontId, type BoardLayoutId, type BoardLookId, type BoardSection, type BoardStyle, type Fine, type FinePart, type OverlapLevel, type ShapeId, type TileSize,
 } from "@/lib/boardTheme";
 
 export type PanelTab = "look" | "colours" | "layout" | "words" | "photos";
@@ -14,9 +14,9 @@ const TABS: Record<PanelTab, { label: string; icon: string }> = {
   look: { label: "Look", icon: "spark" }, colours: { label: "Colours", icon: "brush" }, layout: { label: "Layout", icon: "grid" }, words: { label: "Words", icon: "edit" }, photos: { label: "Photos", icon: "image" },
 };
 const LOOKS = Object.keys(BOARD_LOOKS) as BoardLookId[];
-export type LookPatch = Partial<Pick<BoardStyle, "theme" | "layout" | "font" | "bgColor" | "inkColor" | "accentColor" | "paperColor">>;
+export type LookPatch = Partial<Pick<BoardStyle, "theme" | "layout" | "font" | "bgColor" | "inkColor" | "accentColor" | "paperColor" | "fine">>;
 /** What a ready-made look sets. Your own colours give way to it. */
-export const lookPatch = (k: BoardLookId): LookPatch => ({ theme: BOARD_LOOKS[k].theme, layout: BOARD_LOOKS[k].layout, font: BOARD_LOOKS[k].font, bgColor: null, inkColor: null, accentColor: null, paperColor: null });
+export const lookPatch = (k: BoardLookId): LookPatch => ({ theme: BOARD_LOOKS[k].theme, layout: BOARD_LOOKS[k].layout, font: BOARD_LOOKS[k].font, fine: null, bgColor: null, inkColor: null, accentColor: null, paperColor: null });
 export const lookOf = (s: Pick<BoardStyle, "theme" | "layout" | "bgColor" | "inkColor" | "accentColor" | "paperColor">): BoardLookId | null =>
   s.bgColor || s.inkColor || s.accentColor || s.paperColor ? null : LOOKS.find((k) => BOARD_LOOKS[k].theme === s.theme && BOARD_LOOKS[k].layout === s.layout) ?? null;
 
@@ -40,7 +40,7 @@ function Shell({ label, title, canUndo, onUndo, onBack, onDone, children, foot }
   );
 }
 
-export default function CustomizePanel({ tab, onTab, name, look, section, canUndo, onUndo, onDone, onLook, onColours, sameColours, onLayout, onOverlap, onFont, onFollow, onShuffle, onMove, onBlank, onRename, onTagline, photos }: {
+export default function CustomizePanel({ tab, onTab, name, look, section, canUndo, onUndo, onDone, onLook, onColours, sameColours, onLayout, onOverlap, onFont, onFine, onFollow, onShuffle, onMove, onBlank, onRename, onTagline, photos }: {
   tab: PanelTab;
   onTab: (t: PanelTab) => void;
   name: string;
@@ -54,6 +54,8 @@ export default function CustomizePanel({ tab, onTab, name, look, section, canUnd
   onColours: (p: ColourPatch) => void;
   sameColours?: Parameters<typeof Colours>[0]["same"];
   onLayout: (l: BoardLayoutId | null) => void; onOverlap: (v: OverlapLevel | null) => void; onFont: (f: BoardFontId | null) => void;
+  /** Space, corners, frame, names. undefined: back to how the layout comes. */
+  onFine: (p: { [K in FinePart]?: Fine[K] | undefined }) => void;
   /** Drop a section's own look. */
   onFollow: () => void;
   onShuffle: () => void;
@@ -62,7 +64,7 @@ export default function CustomizePanel({ tab, onTab, name, look, section, canUnd
   photos: { label: string; hint: string; set: boolean; pick: () => void; clear: () => void; clearLabel: string }[];
 }) {
   const inside = section !== undefined, on = lookOf(look), pile = isCollageLayout(look.layout);
-  const follows = inside && !section?.theme && !section?.layout && !section?.font && !section?.bgColor && !section?.inkColor && !section?.accentColor && !section?.paperColor;
+  const follows = inside && !section?.theme && !section?.layout && !section?.font && !section?.bgColor && !section?.inkColor && !section?.accentColor && !section?.paperColor && !section?.fine;
   return (
     <Shell label={`Customize ${name}`} title={name} canUndo={canUndo} onUndo={onUndo} onDone={onDone} foot={(
       <nav className="cz-tabs" aria-label="What to change">
@@ -97,6 +99,12 @@ export default function CustomizePanel({ tab, onTab, name, look, section, canUnd
             {onMove && <button className={`chip ${look.layout === "free" ? "on" : ""}`} onClick={onMove}><Icon name="move" size={14} /> Move things yourself</button>}
             <button className="chip" onClick={onBlank}><Icon name="plus" size={14} /> Start from scratch</button>
           </div>
+          {finePartsFor(look.layout).map((part) => (
+            <div key={part} className="cz-fine" role="group" aria-label={FINE[part].label}>
+              <b>{FINE[part].label}</b>
+              <div>{Object.entries(FINE[part].options).map(([k, label]) => { const sel = look.fine?.[part] === k; return <button key={k} className={`chip ${sel ? "on" : ""}`} aria-pressed={sel} onClick={() => onFine({ [part]: sel ? undefined : k })}>{label}</button>; })}</div>
+            </div>
+          ))}
           {pile && (
             <div className="cz-line" role="group" aria-label="How much it piles up">
               {([0, 1, 2] as OverlapLevel[]).map((v) => { const sel = (look.overlap ?? 1) === v; return <button key={v} className={`chip ${sel ? "on" : ""}`} aria-pressed={sel} onClick={() => onOverlap(v)}>{OVERLAP_LEVELS[v]}</button>; })}
