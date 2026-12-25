@@ -4,10 +4,15 @@ import { isCollageLayout } from "./boardTheme";
 
 export interface View { x: number; y: number; s: number }
 export interface Size { w: number; h: number }
+/** Part of a board, in its own pixels. Pieces can sit left of and above where the board starts, so x and y can be below 0. */
+export interface Box extends Size { x: number; y: number }
+type Area = Size & { x?: number; y?: number };
 /** Room kept clear around the board for the controls that float over it. */
 export interface Room { top: number; right: number; bottom: number; left: number }
 
 export const MAX_ZOOM = 3;
+/** The board goes on in every direction. This far out (about 5,000 phone screens) phones stop drawing sharply, so moving stops there. */
+export const FARTHEST = 2_000_000;
 const CELL = 180;
 
 export interface Laid { width: number; cols: number; vision: number; pinned: number; spreads: number }
@@ -31,13 +36,13 @@ export function layBoard(layout: string, count: { squares: number; blocks?: numb
 }
 
 /** Small enough to see the whole board at once. */
-export function fitAll(board: Size, screen: Size, room: Room): number {
+export function fitAll(board: Area, screen: Size, room: Room): number {
   return Math.min(MAX_ZOOM, (screen.w - room.left - room.right) / Math.max(1, board.w), (screen.h - room.top - room.bottom) / Math.max(1, board.h));
 }
-export const minZoom = (board: Size, screen: Size, room: Room) => Math.min(1, fitAll(board, screen, room)) * 0.9;
+export const minZoom = (board: Area, screen: Size, room: Room, spare = 0.9) => Math.min(1, fitAll(board, screen, room)) * spare;
 
 /** Where the board opens: filling the screen, never so small it can't be read or so big it blurs. */
-export function openView(board: Size, screen: Size, room: Room): View {
+export function openView(board: Area, screen: Size, room: Room): View {
   const fill = Math.max((screen.w - room.left - room.right) / Math.max(1, board.w), (screen.h - room.top) / Math.max(1, board.h));
   // When fitting the width already fills most of the height, nothing is cut off at the side for the sake of a small gap.
   const across = (screen.w - room.left - room.right) / Math.max(1, board.w);
@@ -47,14 +52,32 @@ export function openView(board: Size, screen: Size, room: Room): View {
   return keepInside({ x: room.left, y: room.top, s }, board, screen, room);
 }
 
-/** Never lets the board get lost off screen: its edges stop at the edges of the screen, or it sits centred when it's smaller. */
-export function keepInside(v: View, board: Size, screen: Size, room: Room): View {
+/** Lines the board up with the screen: its edges stop at the edges of the screen, or it sits centred when it's smaller. For opening a board, not for moving around it. */
+export function keepInside(v: View, board: Area, screen: Size, room: Room): View {
   const axis = (at: number, len: number, full: number, before: number, after: number) => {
     const free = full - before - after;
     if (len <= free) return before + (free - len) / 2;
     return Math.min(before, Math.max(full - after - len, at));
   };
-  return { s: v.s, x: axis(v.x, board.w * v.s, screen.w, room.left, room.right), y: axis(v.y, board.h * v.s, screen.h, room.top, room.bottom) };
+  const ox = (board.x ?? 0) * v.s, oy = (board.y ?? 0) * v.s;
+  return { s: v.s, x: axis(v.x + ox, board.w * v.s, screen.w, room.left, room.right) - ox, y: axis(v.y + oy, board.h * v.s, screen.h, room.top, room.bottom) - oy };
+}
+
+/** Moving around has no edges. Only the farthest a phone can draw stops it. */
+export function roam(v: View, screen: Size): View {
+  const axis = (at: number, full: number) => full / 2 - Math.min(FARTHEST, Math.max(-FARTHEST, (full / 2 - at) / v.s)) * v.s;
+  return { s: v.s, x: axis(v.x, screen.w), y: axis(v.y, screen.h) };
+}
+/** What part of the board is on screen, in board pixels. */
+export const lookingAt = (v: View, screen: Size): Box => ({ x: -v.x / v.s, y: -v.y / v.s, w: screen.w / v.s, h: screen.h / v.s });
+export const touches = (a: Box, b: Box) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+/** A flick slows to a stop before the last of the board leaves the screen. Dragging can still go past it. */
+export function tether(v: View, board: Area, screen: Size, keep = 90): View {
+  const axis = (at: number, from: number, len: number, full: number) => {
+    const k = Math.min(keep, len, full / 2);
+    return Math.min(full - k - from, Math.max(k - len - from, at));
+  };
+  return { s: v.s, x: axis(v.x, (board.x ?? 0) * v.s, board.w * v.s, screen.w), y: axis(v.y, (board.y ?? 0) * v.s, board.h * v.s, screen.h) };
 }
 
 /** Zoom while the point under your fingers or cursor stays put. */

@@ -1,8 +1,9 @@
 "use client";
 // Colour combinations, a shuffle, and your own colours on top.
+import { useState } from "react";
 import Icon from "../Icon";
-import { BOARD_THEMES, contrast, isDark, type BoardStyle, type BoardThemeId } from "@/lib/boardTheme";
-import { themeVars } from "./vars";
+import { BOARD_THEMES, contrast, isDark, type BoardStyle, type BoardThemeId, type ThemeMood } from "@/lib/boardTheme";
+import { MoodRow, Swatch, themesIn } from "./Swatches";
 
 type Picked = Pick<BoardStyle, "theme" | "bgColor" | "bgPhoto" | "inkColor" | "accentColor" | "paperColor">;
 export type ColourPatch = Partial<Pick<BoardStyle, "theme" | "bgColor" | "inkColor" | "accentColor" | "paperColor">>;
@@ -19,21 +20,19 @@ export default function Colours({ look, onChange, same }: {
   const auto = look.bgColor && isDark(look.bgColor) !== isDark(t.bg) ? (isDark(look.bgColor) ? "#fbf5e5" : "#1f1b17") : t.ink;
   const ink = look.inkColor ?? auto;
   const hard = !!look.inkColor && !look.bgPhoto && contrast(ink, bg) < 3;
-  const all = Object.keys(BOARD_THEMES) as BoardThemeId[];
-  const shuffle = () => { const rest = all.filter((k) => k !== look.theme); onChange({ ...PLAIN, theme: rest[Math.floor(Math.random() * rest.length)] }); };
+  const [mood, setMood] = useState<ThemeMood | null>(null);
+  const shown = themesIn(mood);
+  const shuffle = () => { const rest = shown.filter((k) => k !== look.theme); onChange({ ...PLAIN, theme: rest[Math.floor(Math.random() * rest.length)] }); };
   const OWN = [
     ["bgColor", "Background", bg], ["inkColor", "Text", ink], ["accentColor", "Accent", look.accentColor ?? t.accent], ["paperColor", "Paper", look.paperColor ?? "#fbfaf6"],
   ] as const;
   return (
     <>
       <div className="field">
-        <div className="row between" style={{ flexWrap: "nowrap" }}><label>Colours</label><button className="chip" onClick={shuffle}><Icon name="spark" size={12} /> Surprise me</button></div>
-        <div className="theme-swatches">
-          {same && <button className={`swatch ${same.on ? "on" : ""}`} style={themeVars(same.theme)} aria-pressed={same.on} onClick={same.back}><span className="swatch-chip"><i /><i /></span>Same as board</button>}
-          {all.map((k) => {
-            const on = look.theme === k && !mine && !same?.on;
-            return <button key={k} className={`swatch ${on ? "on" : ""}`} style={themeVars(k)} aria-pressed={on} onClick={() => onChange({ ...PLAIN, theme: k })}><span className="swatch-chip"><i /><i /></span>{BOARD_THEMES[k].label}</button>;
-          })}
+        <MoodRow mood={mood} onMood={setMood} after={<button type="button" className="chip" onClick={shuffle}><Icon name="spark" size={12} /> Surprise me</button>} />
+        <div className="theme-swatches" key={mood ?? "all"}>
+          {same && <Swatch theme={same.theme} label="Same as board" on={same.on} onPick={same.back} />}
+          {shown.map((k) => <Swatch key={k} theme={k} on={look.theme === k && !mine && !same?.on} onPick={() => onChange({ ...PLAIN, theme: k })} />)}
         </div>
       </div>
       <div className="field">
