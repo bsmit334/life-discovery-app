@@ -21,6 +21,7 @@ import { listBlocked } from "@/lib/blocks";
 import { isFindable } from "@/lib/people";
 import { GetAppPanel } from "@/components/InstallTip";
 import CommunitySettings from "@/components/CommunitySettings";
+import { helperLink } from "@/lib/helper";
 import { getCommunity } from "@/lib/growth";
 
 export const dynamic = "force-dynamic";
@@ -53,6 +54,7 @@ export default async function Page() {
           <Link href="/stories/settings" className="btn">Stories</Link>
           <Link href="/calendar" className="btn">Connect your calendar</Link>
           <Link href="/invite" className="btn">Invite friends</Link>
+          {(await helperLink(u)) && <Link href="/helper" className="btn">Helper</Link>}
         </div>
         <section id="school" className="set-sec"><CommunitySettings initial={await getCommunity(u.id)} /></section>
         <h2 id="interests" className="section-title center set-sec">Your interests</h2>

@@ -1488,4 +1488,34 @@ create index if not exists workout_logs_plan_idx on workout_logs(plan_id);
 alter table workout_logs enable row level security;
 alter table board_blocks drop constraint if exists board_blocks_kind_check;
 alter table board_blocks add constraint board_blocks_kind_check check (kind in ('flow','booking','link','list','budget','tracker','note','board','recipe','program','records','journal','workout','cookbook','collection'));
+-- the AI helper (supabase/056)
+create table if not exists helper_settings (
+  user_id text primary key references users(id) on delete cascade,
+  food boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create table if not exists helper_changes (
+  id text primary key,
+  user_id text not null references users(id) on delete cascade,
+  status text not null default 'waiting' check (status in ('waiting','saving','saved','undone','dropped')),
+  area text not null check (area in ('board','fitness','recipe','food')),
+  target text,
+  title text not null,
+  lines jsonb not null default '[]',
+  note text not null default '',
+  href text not null default '',
+  ops jsonb not null,
+  undo jsonb,
+  created_at timestamptz not null default now(),
+  saved_at timestamptz
+);
+create index if not exists helper_changes_user_idx on helper_changes(user_id, created_at desc);
+create table if not exists helper_spend (
+  day date primary key,
+  calls int not null default 0,
+  micros bigint not null default 0
+);
+alter table helper_settings enable row level security;
+alter table helper_changes enable row level security;
+alter table helper_spend enable row level security;
 `;

@@ -651,6 +651,7 @@ export async function exportMyData(userId: string) {
     recipesAndPlans: await (await import("./ownGuides")).exportOwnGuides(userId),
     calendar: await (await import("./calendar")).exportCalendar(userId),
     trips: await (await import("./tripStore")).exportTrips(userId),
+    helperChanges: await (await import("./helper/store")).exportChanges(userId),
     foodDiary: await (await import("./foodDiary")).exportDiary(userId),
     journeyPhotos: Object.values((await listJourneyPhotos(userId)).photos).flat(),
     boardPhotos: await (await import("./boardPhotos")).exportPhotos(userId),

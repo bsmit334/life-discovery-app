@@ -21,6 +21,7 @@ import { albumPeeks, listPhotos } from "@/lib/boardPhotos";
 import { REELS_KEY, sectionKey } from "@/lib/boardTheme";
 import { slidesOf } from "@/lib/postMedia";
 import { getBoardVisibility } from "@/lib/sharing";
+import { helperLink } from "@/lib/helper";
 import BoardSwitcher, { ShareBoardPromo } from "@/components/board/BoardSwitcher";
 
 export const dynamic = "force-dynamic";
@@ -89,6 +90,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
         askBook={typeof sp.book === "string" ? sp.book : null}
         piecesOn={plan.available}
         placesOn={await boardPlacesOn()}
+        helper={await helperLink(u)}
         album={album.photos}
         albumOn={album.available}
         askInvite={sp.invite === "1" && current?.role === "owner"}
