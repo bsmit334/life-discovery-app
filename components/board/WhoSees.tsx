@@ -188,7 +188,7 @@ export default function WhoSees({ board, main, saves, username, album, shown, as
         {pick === "people" && board && people.length > 0 && now !== "people" && <div className="who-note"><p>It comes off your profile. {names(people.map((p) => p.name))} can still see it and add to it.</p></div>}
         {losing && <div className="who-note warn"><p>{names(people.map((p) => p.name))} will lose this {album ? "album" : "board"}, and what they added comes off it. {album ? "Their photos go back to them." : "Their own saves stay with them."}</p></div>}
         {linkEnds && <div className="who-note warn"><p>Your public share link is on, so anyone who has it can see the board. Choosing this turns the link off.</p></div>}
-        {link && open && !saved && <div className="who-note"><p>Your public share link is on too, so anyone who has it can look without an account.</p></div>}
+        {link && open && !saved && <div className="who-note"><p>Your public share link is on too, so anyone who has it can look without an account. {pick === "public" && look ? "It shows your design too." : "It shows a simple grid."}</p></div>}
         {!board && !saved && <p className="muted small" style={{ margin: 0 }}>To share with only certain people, make a new board and invite them to it.</p>}
 
         {error && <p className="error small" style={{ margin: 0 }}>{error}</p>}

@@ -1,12 +1,13 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { freshDB } from "./helpers";
 import { db } from "@/lib/db";
+import { setBlock } from "@/lib/blocks";
 import { saveToBoard, signup } from "@/lib/services";
 import { setFollow } from "@/lib/social";
 import { getBoardStyle, saveBoardStyle } from "@/lib/boardStyle";
 import { addPiece } from "@/lib/boardBlocks";
 import { boardForViewer, followingFeed, setBoardVisibility } from "@/lib/sharing";
-import { boardsForViewer, createBoard, designedBoard, previewBoard, updateBoard } from "@/lib/boards";
+import { boardsForViewer, createBoard, designedBoard, linkedBoard, previewBoard, updateBoard } from "@/lib/boards";
 import { cleanStyle, sectionTileId } from "@/lib/boardTheme";
 import { closeGaps } from "@/lib/closeGaps";
 import { hiddenSections, isFolder, lookIn, placesIn } from "@/lib/boardView";
@@ -39,6 +40,23 @@ describe("your Life Board on your profile, the way you designed it", () => {
     expect(seen.style.cards.map((c) => c.text)).toEqual(["I am brave"]);
     expect(seen.tiles).toHaveLength(3);
     expect(await designedBoard(ann.id, "guest")).toBeNull();
+  });
+
+  it("the public link shows the design only while the board is open to everyone", async () => {
+    const { ann, bo } = await cast();
+    await saveBoardStyle(ann.id, { layout: "torn", cards: [card("c_word1", "I am brave")] });
+    await setBoardVisibility(ann.id, "public");
+    expect(await linkedBoard(ann.id, null)).toBeNull();
+    await setBoardVisibility(ann.id, "public", { look: true, plans: false });
+    const seen = (await linkedBoard(ann.id, null))!;
+    expect(seen).toEqual(await designedBoard(ann.id, bo.id));
+    expect(seen.style.layout).toBe("torn");
+    // Friends only: a link can reach anyone, so it goes back to the simple grid.
+    await setBoardVisibility(ann.id, "friends", { look: true, plans: false });
+    expect(await linkedBoard(ann.id, null)).toBeNull();
+    await setBoardVisibility(ann.id, "public", { look: true, plans: false });
+    await setBlock(ann.id, bo.username, true);
+    expect(await linkedBoard(ann.id, bo.id)).toBeNull();
   });
 
   it("saving how the board looks can't change what others see, and going private forgets the choice", async () => {

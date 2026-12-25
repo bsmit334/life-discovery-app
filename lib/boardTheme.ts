@@ -306,6 +306,9 @@ export interface BoardStyle {
   plans?: true;
 }
 
+/** The line under a board's name until you write your own. */
+export const USUAL_TAGLINE = "Everything I want to try, plan and remember.";
+
 /** Taken off the board, or off the section it sits in ("section.id"). Others never see these. */
 export const isOff = (off: string[], id: string) => off.some((x) => x === id || x.endsWith(`.${id}`));
 
