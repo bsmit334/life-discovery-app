@@ -5,15 +5,15 @@ import { inbox } from "./messages";
 import { listNotifications, unreadCount, type NotifyKind } from "./notifications";
 
 /** Every kind of notification gets a banner. These carry someone's own words, which wait until you open them. */
-const TITLE_ONLY = new Set<NotifyKind>(["comment", "reaction", "story"]);
+const TITLE_ONLY = new Set<NotifyKind>(["comment", "reaction", "story", "year_news"]);
 const ICONS: Partial<Record<NotifyKind, LiveItem["icon"]>> = {
   new_follower: "adduser", invite_joined: "adduser", plan_invite: "people", plan_rsvp: "people", plan_change: "people", friend_going: "people", match: "people",
-  board_invite: "board", board_item: "board", weekly_picks: "compass", claim: "store", schedule_change: "calendar",
+  board_invite: "board", board_item: "board", year_invite: "people", year_news: "spark", weekly_picks: "compass", claim: "store", schedule_change: "calendar",
 };
 /** Asks again for the last few seconds, so nothing saved while the last answer was being put together is missed. */
 const OVERLAP_MS = 5_000;
 
-export interface LiveItem { id: string; icon: "chat" | "adduser" | "people" | "board" | "compass" | "store" | "calendar" | "bell"; kind: "message" | "alert"; title: string; body: string; url: string; at: string }
+export interface LiveItem { id: string; icon: "chat" | "adduser" | "people" | "board" | "compass" | "store" | "calendar" | "spark" | "bell"; kind: "message" | "alert"; title: string; body: string; url: string; at: string }
 export interface Live { now: string; messages: number; alerts: number; fresh: LiveItem[] }
 
 export async function getLive(me: string, since?: string | null): Promise<Live> {
