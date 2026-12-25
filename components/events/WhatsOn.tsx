@@ -59,7 +59,7 @@ export default function WhatsOn({ events, photos = {}, today, cityName = "London
           <h1 className="page-title">What's on in {cityName}</h1>
           <p className="muted" style={{ margin: "4px 0 0" }}>Concerts, comedy, games, markets, classes and deals. Tap one to say you're going or bring a friend.</p>
         </div>
-        <Link href="/events/new" className="btn primary">Post an event</Link>
+        <Link prefetch={false} href="/events/new" className="btn primary">Post an event</Link>
       </div>
       <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search events, venues or artists" aria-label="Search events" />
       <div className="tabs">

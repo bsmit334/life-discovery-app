@@ -48,7 +48,7 @@ const again = (e: React.MouseEvent) => { if (!window.dispatchEvent(new Event(AGA
 /** Round button with the number of new things on it (messages, notifications). */
 function CountButton({ href, label, icon, n, active }: { href: string; label: string; icon: string; n: number; active: string }) {
   return (
-    <Link href={href} className={`icon-btn ${active}`} aria-label={n ? `${label}, ${n} new` : label} title={label}>
+    <Link prefetch={false} href={href} className={`icon-btn ${active}`} aria-label={n ? `${label}, ${n} new` : label} title={label}>
       <Icon name={icon} size={24} />
       {n > 0 && <span className="bell-count">{n > 9 ? "9+" : n}</span>}
     </Link>
@@ -93,7 +93,7 @@ function LogoMenu({ guest, admin, onOpen }: { guest?: boolean; admin?: boolean; 
       {open && (
         <div className="logo-pop">
           <Suspense fallback={<div className="search" />}><SearchBox onGo={() => setOpen(false)} /></Suspense>
-          {links.map((l) => <Link key={l.href} href={l.href} onClick={() => setOpen(false)}>{l.label}<Icon name={l.icon} size={20} /></Link>)}
+          {links.map((l) => <Link prefetch={false} key={l.href} href={l.href} onClick={() => setOpen(false)}>{l.label}<Icon name={l.icon} size={20} /></Link>)}
           <div className="logo-cities" role="group" aria-label="City">
             {CITY_IDS.map((id) => <button key={id} type="button" className={`pill ${id === city ? "on" : ""}`} aria-pressed={id === city} onClick={() => pick(id)}>{CITIES[id].name}</button>)}
           </div>
@@ -135,38 +135,38 @@ export default function NavBar({ admin, name = "", username = "", avatarUrl, imm
   // Straight there when we know the name: /profile only sends you on to it.
   const me = username ? `/u/${username}` : "/profile";
   const inChat = path.startsWith("/messages/");
-  const create = <Link href="/new" className={`icon-btn ${active("/new")}`} aria-label="Create a post or reel" title="Create"><Icon name="create" size={24} /></Link>;
+  const create = <Link prefetch={false} href="/new" className={`icon-btn ${active("/new")}`} aria-label="Create a post or reel" title="Create"><Icon name="create" size={24} /></Link>;
   // Full-screen pages (Reels) have no top bar on phones, so the number sits on Home, where the bell is.
   const hidden = immersive ? messages + alerts : 0;
   const chats = <CountButton href="/messages" label="Messages" icon="chat" n={messages} active={active("/messages")} />;
   const bell = <CountButton href="/notifications" label="Notifications" icon="bell" n={alerts} active={active("/notifications")} />;
-  const signIn = <div className="row" style={{ gap: 6, flexWrap: "nowrap" }}><Link href={`/login?next=${encodeURIComponent(path)}`} className="btn sm">Log in</Link><Link href={`/signup?next=${encodeURIComponent(path)}`} className="btn primary sm">Sign up</Link></div>;
+  const signIn = <div className="row" style={{ gap: 6, flexWrap: "nowrap" }}><Link prefetch={false} href={`/login?next=${encodeURIComponent(path)}`} className="btn sm">Log in</Link><Link prefetch={false} href={`/signup?next=${encodeURIComponent(path)}`} className="btn primary sm">Sign up</Link></div>;
   return (
     <>
       <a href="#content" className="skip-link">Skip to content</a>
       {/* Wide screens */}
       <header className="topbar">
-        <Link href="/home" className="logo" aria-label="Lively home">
+        <Link prefetch={false} href="/home" className="logo" aria-label="Lively home">
           <img src="/brand/lively-mark.png" alt="" className="mark" />
           <img src="/brand/lively-logo.png" alt="" className="full" />
         </Link>
         <CitySwitcher />
         <nav className="top-links" aria-label="Main">
-          {(guest ? GUEST_LINKS : LINKS).map((l) => <Link key={l.href} href={l.href} onClick={path === l.href ? again : undefined} className={active(l.href)} aria-current={active(l.href) ? "page" : undefined}>{l.label}</Link>)}
-          {admin && <Link href="/admin" className={active("/admin")}>Admin</Link>}
+          {(guest ? GUEST_LINKS : LINKS).map((l) => <Link prefetch={false} key={l.href} href={l.href} onClick={path === l.href ? again : undefined} className={active(l.href)} aria-current={active(l.href) ? "page" : undefined}>{l.label}</Link>)}
+          {admin && <Link prefetch={false} href="/admin" className={active("/admin")}>Admin</Link>}
         </nav>
         <Suspense fallback={<div className="search" />}><SearchBox /></Suspense>
-        <Link href="/discover" className="icon-btn search-go" aria-label="Search" title="Search"><Icon name="search" size={24} /></Link>
+        <Link prefetch={false} href="/discover" className="icon-btn search-go" aria-label="Search" title="Search"><Icon name="search" size={24} /></Link>
         {!guest && create}
-        {!guest && <Link href="/feed" className={`icon-btn ${active("/feed") || active("/friends") || active("/people")}`} aria-label="Friends: following, going out and find friends" title="Friends"><Icon name="people" size={24} /></Link>}
+        {!guest && <Link prefetch={false} href="/feed" className={`icon-btn ${active("/feed") || active("/friends") || active("/people")}`} aria-label="Friends: following, going out and find friends" title="Friends"><Icon name="people" size={24} /></Link>}
         {!guest && chats}
         {!guest && bell}
-        {guest ? signIn : <Link href={me} className="icon-btn" aria-label="Your profile"><Avatar p={{ name, username, avatarUrl }} /></Link>}
+        {guest ? signIn : <Link prefetch={false} href={me} className="icon-btn" aria-label="Your profile"><Avatar p={{ name, username, avatarUrl }} /></Link>}
       </header>
       {/* Phones: slides away while scrolling down, floats back over the page when scrolling up. */}
       {!immersive && (
         <header className={`phonebar ${menuOpen && look === "away" ? "float" : look} ${guest ? "guest" : ""}`}>
-          {!guest && <div className="phonebar-side"><Link href="/new" className={`icon-btn ${active("/new")}`} aria-label="Create a post or reel"><Icon name="plus" size={26} /></Link></div>}
+          {!guest && <div className="phonebar-side"><Link prefetch={false} href="/new" className={`icon-btn ${active("/new")}`} aria-label="Create a post or reel"><Icon name="plus" size={26} /></Link></div>}
           <LogoMenu guest={guest} admin={admin} onOpen={setMenuOpen} />
           <div className="phonebar-side end">{guest ? signIn : <>{chats}{bell}</>}</div>
         </header>
@@ -175,12 +175,12 @@ export default function NavBar({ admin, name = "", username = "", avatarUrl, imm
         <nav className={`bottomnav ${immersive ? "dark" : ""} ${guest ? "named" : ""}`} aria-label="Main, bottom bar">
           {guest
             ? <>
-                {GUEST_LINKS.map((l) => <Link key={l.href} href={l.href} className={active(l.href)} aria-current={active(l.href) ? "page" : undefined}><Icon name={l.icon} size={24} /><span>{l.label}</span></Link>)}
-                <Link href={`/signup?next=${encodeURIComponent(path)}`}><Icon name="user" size={24} /><span>Sign up</span></Link>
+                {GUEST_LINKS.map((l) => <Link prefetch={false} key={l.href} href={l.href} className={active(l.href)} aria-current={active(l.href) ? "page" : undefined}><Icon name={l.icon} size={24} /><span>{l.label}</span></Link>)}
+                <Link prefetch={false} href={`/signup?next=${encodeURIComponent(path)}`}><Icon name="user" size={24} /><span>Sign up</span></Link>
               </>
             : <>
-                {TABS.map((l) => <Link key={l.href} href={l.href} onPointerDown={() => getReady(router, l.href)} onClick={path === l.href ? again : undefined} className={tabActive(l.href)} aria-current={tabActive(l.href) ? "page" : undefined} aria-label={l.href === "/home" && hidden ? `Home, ${hidden} new` : l.label}><Icon name={l.icon} size={26} />{l.href === "/home" && hidden > 0 && <span className="bell-count">{hidden > 9 ? "9+" : hidden}</span>}</Link>)}
-                <Link href={me} className={onProfile} aria-current={onProfile ? "page" : undefined} aria-label="Your profile"><Avatar p={{ name, username, avatarUrl }} size={28} /></Link>
+                {TABS.map((l) => <Link prefetch={false} key={l.href} href={l.href} onPointerDown={() => getReady(router, l.href)} onClick={path === l.href ? again : undefined} className={tabActive(l.href)} aria-current={tabActive(l.href) ? "page" : undefined} aria-label={l.href === "/home" && hidden ? `Home, ${hidden} new` : l.label}><Icon name={l.icon} size={26} />{l.href === "/home" && hidden > 0 && <span className="bell-count">{hidden > 9 ? "9+" : hidden}</span>}</Link>)}
+                <Link prefetch={false} href={me} className={onProfile} aria-current={onProfile ? "page" : undefined} aria-label="Your profile"><Avatar p={{ name, username, avatarUrl }} size={28} /></Link>
               </>}
         </nav>
       )}

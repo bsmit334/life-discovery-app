@@ -25,7 +25,7 @@ export function SectionCircles({ current }: { current?: string }) {
   return (
     <>
       {SECTIONS.map((s) => (
-        <Link key={s.href} href={s.href} className={`story ${current === s.href ? "on" : ""}`} aria-current={current === s.href ? "page" : undefined}>
+        <Link prefetch={false} key={s.href} href={s.href} className={`story ${current === s.href ? "on" : ""}`} aria-current={current === s.href ? "page" : undefined}>
           <span className="story-ring"><img src={unsplash(s.photo, 160, 1)} alt="" loading="lazy" /></span>
           <span className="story-label">{s.label}</span>
         </Link>
