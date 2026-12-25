@@ -3,6 +3,7 @@
 import { db } from "./db";
 import { notify } from "./notifications";
 import { toActivity } from "./repo";
+import { MOMENT_KINDS } from "./yearKinds";
 import { CATEGORY_LABELS, type Activity, type Category } from "./types";
 
 const TZ = "America/Toronto";
@@ -31,6 +32,8 @@ export function shiftMonth(month: string, n: number): string {
 }
 export const cleanMonth = (v: unknown, fallback: string) => (typeof v === "string" && MONTH.test(v) ? v : fallback);
 
+/** SQL for isFirst() in lib/yearKinds.ts. */
+const COUNTS_AS_FIRST = `(board_item_id is not null or activity_id is not null or text !~ '^[^:]*: (${MOMENT_KINDS.filter((k) => k.note).map((k) => k.note.replace(".", "\\.")).join("|")})')`;
 const safe = async <T>(p: Promise<T>, fallback: T): Promise<T> => p.catch(() => fallback);
 
 export async function recapFor(userId: string, month: string): Promise<Recap> {
@@ -50,7 +53,7 @@ export async function recapFor(userId: string, month: string): Promise<Recap> {
   );
   const triedActs = tried.map(toActivity);
   const [firsts, saved, nightsOut, friendPlans, posts, savedCats] = await Promise.all([
-    count(`select count(*)::int as n from reflections where user_id = $1 and ${inMonth("created_at")}`),
+    count(`select count(*)::int as n from reflections where user_id = $1 and ${COUNTS_AS_FIRST} and ${inMonth("created_at")}`),
     count(`select count(*)::int as n from board_items where user_id = $1 and ${inMonth("created_at")}`),
     count(`select count(*)::int as n from city_event_rsvps where user_id = $1 and state = 'going' and ${inMonth("created_at")}`),
     count(`select count(*)::int as n from plan_members where user_id = $1 and status = 'in' and ${inMonth("created_at")}`),
@@ -71,6 +74,12 @@ export async function recapFor(userId: string, month: string): Promise<Recap> {
 export async function recapNotice(userId: string, today: string): Promise<boolean> {
   if (Number(today.slice(8, 10)) > 3) return false;
   const month = shiftMonth(today.slice(0, 7), -1);
+  // In January the whole year is the better thing to look back on.
+  if (month.endsWith("-12")) {
+    const year = month.slice(0, 4);
+    const [any] = await (await db()).query("select 1 from reflections where user_id = $1 and created_at >= $2::date and created_at < $3::date limit 1", [userId, `${year}-01-01`, `${Number(year) + 1}-01-01`]);
+    if (any) return notify(userId, { kind: "recap", title: `Your ${year} is ready`, body: "Your firsts, favourites and nights out, made for your story.", url: `/recap/${year}`, dedupe: `recap:${month}` });
+  }
   const r = await recapFor(userId, month);
   if (r.empty) return false;
   const bits = [r.firsts && `${r.firsts} first${r.firsts === 1 ? "" : "s"}`, r.newPlaces && `${r.newPlaces} new place${r.newPlaces === 1 ? "" : "s"}`, r.saved && `${r.saved} saved`].filter(Boolean);

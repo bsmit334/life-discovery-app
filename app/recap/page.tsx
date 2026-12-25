@@ -4,6 +4,7 @@ import Img from "@/components/Img";
 import RecapShare from "@/components/RecapShare";
 import { requirePageUser } from "@/lib/session";
 import { cityToday } from "@/lib/going";
+import { recapYear } from "@/lib/yearKinds";
 import { cleanMonth, monthLabel, recapFor, shiftMonth } from "@/lib/recap";
 
 export const dynamic = "force-dynamic";
@@ -23,6 +24,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
     { n: r.friendPlans, label: r.friendPlans === 1 ? "plan with friends" : "plans with friends" },
     { n: r.posts, label: r.posts === 1 ? "post" : "posts" },
   ];
+  const year = recapYear(cityToday());
   const inProgress = r.month === thisMonth;
   return (
     <main className="page">
@@ -39,6 +41,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
           </div>}
           {r.topArea && <p className="recap-top">Most into: <b>{r.topArea}</b></p>}
         </div>
+        {year && <Link href={`/recap/${year}`} className="btn primary">See your whole {year}</Link>}
         {r.empty ? (
           <div className="center stack" style={{ padding: "12px" }}>
             <Link href="/home" className="btn primary">Find something to try</Link>
