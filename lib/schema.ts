@@ -1514,12 +1514,28 @@ create table if not exists year_goals (
   user_id text not null references users(id) on delete cascade,
   together boolean not null default false,
   title text not null,
-  target int check (target between 2 and 100000),
-  count int not null default 0 check (count >= 0),
+  target double precision check (target >= 0 and target <= 100000000),
+  count double precision not null default 0 check (count >= 0),
   done_on date,
   activity_id text references activities(id) on delete set null,
+  created_at timestamptz not null default now(),
+  kind text not null default 'total' check (kind in ('total','week','reach')),
+  unit text not null default '',
+  start_at double precision,
+  by_day date,
+  only_me boolean not null default false
+);
+create table if not exists year_logs (
+  id text primary key,
+  goal_id text not null references year_goals(id) on delete cascade,
+  user_id text not null references users(id) on delete cascade,
+  on_day date not null,
+  amount double precision not null,
+  note text not null default '',
   created_at timestamptz not null default now()
 );
+create index if not exists year_logs_goal_idx on year_logs(goal_id, on_day);
+create index if not exists year_logs_user_idx on year_logs(user_id);
 create index if not exists year_goals_board_idx on year_goals(board_id, created_at);
 create index if not exists year_goals_user_idx on year_goals(user_id);
 create table if not exists year_cheers (
@@ -1533,5 +1549,6 @@ create index if not exists year_cheers_user_idx on year_cheers(user_id);
 alter table year_boards enable row level security;
 alter table year_people enable row level security;
 alter table year_goals enable row level security;
+alter table year_logs enable row level security;
 alter table year_cheers enable row level security;
 `;

@@ -1,23 +1,25 @@
 "use client";
 import { useEffect, useState } from "react";
 import { call } from "@/lib/client";
-import { MAX_TITLE, targetIn, type NewGoal, type YearPick } from "@/lib/yearBoardKinds";
+import { MAX_TITLE, goalIn, nice, withUnit, type NewGoal, type YearPick } from "@/lib/yearBoardKinds";
 import Icon from "../Icon";
+import GoalForm from "./GoalForm";
 
 /** One line to type in, with ideas under it while the list is short. */
-export default function AddGoal({ placeholder, ideas, have, busy, onAdd, children }: {
-  placeholder: string; ideas: NewGoal[]; /** Titles already there. */ have: string[]; busy: boolean; onAdd: (goals: NewGoal[]) => Promise<boolean>; children?: React.ReactNode;
+export default function AddGoal({ placeholder, ideas, have, busy, alone, together = false, onAdd, children }: {
+  placeholder: string; ideas: NewGoal[]; /** Titles already there. */ have: string[]; busy: boolean; alone: boolean; together?: boolean; onAdd: (goals: NewGoal[]) => Promise<boolean>; children?: React.ReactNode;
 }) {
   const [text, setText] = useState("");
   const [plain, setPlain] = useState(false); // "Read 12 books", but not counted
   const [picking, setPicking] = useState(false);
-  const target = targetIn(text);
+  const [setup, setSetup] = useState(false);
+  const found = goalIn(text);
   const taken = new Set(have.map((t) => t.toLowerCase()));
   const left = have.length < 3 ? ideas.filter((i) => !taken.has(i.title.toLowerCase())).slice(0, 5) : [];
   async function add(e: React.FormEvent) {
     e.preventDefault();
     if (!text.trim() || busy) return;
-    if (await onAdd([{ title: text, target: plain ? undefined : target }])) { setText(""); setPlain(false); }
+    if (await onAdd([{ title: text, ...(plain ? {} : found) }])) { setText(""); setPlain(false); }
   }
   return (
     <div className="yb-add">
@@ -25,12 +27,25 @@ export default function AddGoal({ placeholder, ideas, have, busy, onAdd, childre
         <input value={text} maxLength={MAX_TITLE} placeholder={placeholder} aria-label={placeholder} enterKeyHint="done" onChange={(e) => setText(e.target.value)} />
         <button className="yb-plus" aria-label="Add" disabled={busy || !text.trim()}><Icon name="plus" size={20} /></button>
       </form>
-      {target && <label className="yb-count-it"><input type="checkbox" checked={!plain} onChange={(e) => setPlain(!e.target.checked)} /> Count up to {target}</label>}
+      {text.trim() && (
+        <div className="yb-how">
+          {found && <label className="yb-count-it"><input type="checkbox" checked={!plain} onChange={(e) => setPlain(!e.target.checked)} /> {found.kind === "week" ? `Track ${nice(found.target!)} a week` : `Count up to ${withUnit(found.target!, found.unit ?? "")}`}</label>}
+          <button type="button" className="yb-chip" onClick={() => setSetup(true)}>Choose how to track it</button>
+        </div>
+      )}
       <div className="yb-ideas">
         {left.map((i) => <button key={i.title} type="button" disabled={busy} onClick={() => onAdd([i])}><Icon name="plus" size={12} /> {i.title}</button>)}
         <button type="button" onClick={() => setPicking(true)}><Icon name="compass" size={14} /> Pick from Lively</button>
         {children}
       </div>
+      {setup && (
+        <div className="modal-back" onClick={() => setSetup(false)}>
+          <div className="modal stack" role="dialog" aria-modal="true" aria-label="New goal" onClick={(e) => e.stopPropagation()}>
+            <h2 style={{ margin: 0 }}>New goal</h2>
+            <GoalForm isNew g={{ title: text, ...(plain ? {} : found) }} alone={alone} together={together} busy={busy} onCancel={() => setSetup(false)} onSave={async (g) => { if (await onAdd([g])) { setText(""); setPlain(false); setSetup(false); } }} />
+          </div>
+        </div>
+      )}
       {picking && <Picks have={taken} busy={busy} onAdd={onAdd} onClose={() => setPicking(false)} />}
     </div>
   );

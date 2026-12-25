@@ -993,3 +993,11 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - **It outlives its maker.** If they leave or delete their account, whoever has been on it longest looks after it. Your own list leaves with you.
 - **The picture for Instagram has only your own list,** never a friend's name or goal.
 - The suggestion on Home ends January 31. After that Home only shows it to people on a board.
+
+## 110. The New Year's goal tracker (Dec 25, 2026, Brenden's request)
+
+- **The same page as the 2027 board, not a second one.** "Just me" and "With friends" both start a board. With nobody else asked, it shows only your goals, and friends can be invited any time. Tables: `supabase/055_goal_tracker.sql`, which has to run before this version is published, because without it `/2027` hides itself.
+- **Four ways to track:** tick it off, count up, so many times a week, or get a number from where it is now to where you want it. The words usually say which ("Work out 3 times a week", "Save $2,000"), and it can be changed later.
+- **Progress is a list of entries** with a day and a note, so a missed day can be added and a mistake taken back. Goals that go up by one get a +1, on Home too. Notes on your own goals are never sent to friends.
+- **"On track" or what this month needs,** worked out to the end of the month. It never says someone is behind. No streaks, and a weekly goal simply starts over on Monday.
+- **Any goal can be private.** Friends don't see it, its count, or that it exists, and it stays out of the shared picture. A number like body weight is up to the person to add, so Lively doesn't suggest one.
