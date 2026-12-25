@@ -1084,7 +1084,7 @@ Brenden wants an AI in the app that can "adjust the boards, update things like m
 ## 119. Lively picks up a new version by itself (Dec 25, 2026)
 
 - **An app on the Home Screen can stay open for days,** still running the version it was opened with, so fixes seemed not to arrive.
-- **It loads the new one as you come back** after 30 seconds or more away, if nothing has been touched or typed, nothing is open or playing, and the page is only for looking (`mayReload` in `components/newVersion.ts`). Otherwise your next tap on a tab loads it. It asks nothing extra of the server: `/api/live` already ran, and now also says which version is live.
+- **It loads the new one as you come back** after 30 seconds or more away, if nothing has been touched or typed, nothing is open or playing, and the page is only for looking (`mayReload` in `components/newVersion.ts`). Otherwise your next tap on a tab loads it, unless you've typed something on the page or a sound is playing. It asks nothing extra of the server: `/api/live` already ran, and now also says which version is live.
 
 ## 120. More layout features (Dec 25, 2026, Brenden's request)
 
