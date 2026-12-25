@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { BOARD_FONTS, BOARD_THEMES, type BoardFontId, type BoardThemeId } from "@/lib/boardTheme";
+import { BOARD_FONTS, BOARD_THEMES, type BoardFontId, type ThemeMood } from "@/lib/boardTheme";
 import { call } from "@/lib/client";
 import {
   MAX_SECTIONS, MAX_SECTION_POSTS, MAX_SECTION_TITLE, PROFILE_LAYOUTS, PROFILE_LOOKS, PROFILE_SHAPES, SECTION_IDEAS, applyLook,
@@ -9,6 +9,7 @@ import {
 import type { PostView } from "@/lib/types";
 import Icon from "../Icon";
 import { SHAPE_CLIP } from "../board/Looks";
+import { MoodRow, themesIn } from "../board/Swatches";
 import { PostThumb } from "../PostThumb";
 import DesignedPosts from "./DesignedPosts";
 
@@ -22,6 +23,7 @@ export default function DesignBar({ draft, setDraft, posts, onClose, onSaved }: 
   draft: ProfileDesign; setDraft: (d: ProfileDesign) => void; posts: PostView[]; onClose: () => void; onSaved: (d: ProfileDesign | null) => void;
 }) {
   const [panel, setPanel] = useState<Panel>("looks");
+  const [mood, setMood] = useState<ThemeMood | null>(null);
   const [sheet, setSheet] = useState<ProfileSection | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -67,8 +69,9 @@ export default function DesignBar({ draft, setDraft, posts, onClose, onSaved }: 
         )}
         {panel === "colours" && (
           <>
-            <div className="pd-picks">
-              {(Object.keys(BOARD_THEMES) as BoardThemeId[]).map((id) => {
+            <MoodRow mood={mood} onMood={setMood} />
+            <div className="pd-picks" key={mood ?? "all"}>
+              {themesIn(mood).map((id) => {
                 const t = BOARD_THEMES[id], on = !draft.bg && (draft.theme ?? "paper") === id;
                 return <button key={id} className={`pd-swatch ${on ? "on" : ""}`} aria-pressed={on} onClick={() => setDraft({ ...draft, theme: id === "paper" ? undefined : id, bg: undefined })}><i style={{ background: t.bg, color: t.ink }}>Aa</i><span>{t.label}</span></button>;
               })}

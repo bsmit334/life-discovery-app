@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { BOARD_THEMES, DEFAULT_STYLE, cleanStyle, contrast } from "../lib/boardTheme";
+import { BOARD_THEMES, DEFAULT_STYLE, THEMES_BY_MOOD, cleanStyle, contrast } from "../lib/boardTheme";
 import { covers, nameSpot, BOARD_ID, TITLE_ID, boardWidth, freeDefault, freeWidth, pull, turnTo, typeSize } from "../lib/freeBoard";
 import { boardsForViewer, createBoard, foldBoard, updateBoard } from "../lib/boards";
 import { getBoardStyle } from "../lib/boardStyle";
@@ -15,7 +15,11 @@ describe("colour combinations", () => {
       expect(contrast(t.ink, t.bg), `${k} text`).toBeGreaterThan(4.5);
       expect(contrast(t.sub, t.bg), `${k} small text`).toBeGreaterThan(3);
     }
-    expect(Object.keys(BOARD_THEMES).length).toBeGreaterThanOrEqual(24);
+    expect(Object.keys(BOARD_THEMES).length).toBeGreaterThanOrEqual(60);
+  });
+  it("puts every combination in exactly one group, under its own name", () => {
+    expect([...THEMES_BY_MOOD].sort()).toEqual(Object.keys(BOARD_THEMES).sort());
+    expect(new Set(Object.values(BOARD_THEMES).map((t) => t.label)).size).toBe(THEMES_BY_MOOD.length);
   });
   it("saves your own colours and drops anything that isn't one", () => {
     const s = cleanStyle({ inkColor: "#ABCDEF", accentColor: "red;}", paperColor: "#112233" });

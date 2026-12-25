@@ -1198,9 +1198,12 @@ h3 { font-size: 15px; }
 .theme-swatches { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .swatch { display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 8px; border-radius: 14px; border: 1.5px solid var(--line); background: #fff; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; color: var(--ink); }
 .swatch.on { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
-.swatch-chip { width: 34px; height: 34px; border-radius: 10px; background: var(--b-bg); display: flex; align-items: flex-end; justify-content: flex-end; gap: 3px; padding: 5px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.08); }
-.swatch-chip i { width: 8px; height: 8px; border-radius: 50%; background: var(--b-accent); }
-.swatch-chip i + i { background: var(--b-ink); }
+.swatch-chip { width: 34px; height: 34px; border-radius: 10px; background: var(--b-bg); display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 3px; padding: 5px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.08); }
+.swatch-chip { flex: none; } .swatch-chip i { width: 8px; height: 8px; border-radius: 50%; background: var(--b-accent); }
+.swatch-chip i:nth-child(2) { background: var(--b-ink); } .swatch-chip i:nth-child(3) { background: var(--b-pop1); } .swatch-chip i:nth-child(4) { background: var(--b-pop2); }
+/* Kinds of colours: one line that slides. */
+.mood-row { display: flex; gap: 6px; overflow-x: auto; padding: 6px 0 8px; scrollbar-width: none; } .mood-row::-webkit-scrollbar { display: none; }
+.mood-row .chip { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 38px; } .modal .mood-row .chip, .pd-bar .mood-row .chip { background: #fff; color: #1f1b17; border-color: var(--soft-2); } .modal .mood-row .chip.on, .pd-bar .mood-row .chip.on { background: #164a3a; border-color: #164a3a; color: #fff; }
 .layout-opts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .layout-opt { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 10px; border-radius: 16px; border: 1.5px solid var(--line); background: #fff; font: inherit; cursor: pointer; color: var(--ink); }
 .layout-opt.on { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
@@ -2074,7 +2077,7 @@ button.bhero-lock { border: 0; font: inherit; font-size: 12px; font-weight: 600;
 .cl-ransom .rw-2 { background: #c5dc58; color: #14211b; font-family: ui-monospace, Menlo, Consolas, monospace; font-weight: 600; transform: rotate(-1deg); }
 .cl-ransom .rw-3 { background: #f1b5a0; color: #2b1d10; font-family: "Iowan Old Style", Palatino, Georgia, serif; font-style: italic; transform: rotate(3deg); }
 .cl-title { position: absolute; z-index: 9; transform: rotate(var(--r, 0deg)); background: var(--b-ink); color: var(--b-bg); padding: 12px 14px 14px; box-shadow: 0 10px 24px rgba(0,0,0,.22); display: flex; flex-direction: column; gap: 3px; pointer-events: none; }
-.cl-title small { font-size: 10px; letter-spacing: .14em; text-transform: uppercase; opacity: .8; font-weight: 600; line-height: 1.3; text-wrap: balance; }
+.cl-title small { font-size: 10px; letter-spacing: .14em; text-transform: uppercase; font-weight: 600; line-height: 1.3; text-wrap: balance; }
 .cl-title b { font-family: var(--b-font); font-size: clamp(20px, 6.4cqw, 34px); line-height: 1.02; font-weight: 800; letter-spacing: -.01em; overflow-wrap: anywhere; }
 .cl-spread { container-type: inline-size; }
 .font-serif .cl-title b { font-style: italic; font-weight: 700; }

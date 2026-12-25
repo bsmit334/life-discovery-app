@@ -993,3 +993,9 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - **It outlives its maker.** If they leave or delete their account, whoever has been on it longest looks after it. Your own list leaves with you.
 - **The picture for Instagram has only your own list,** never a friend's name or goal.
 - The suggestion on Home ends January 31. After that Home only shows it to people on a board.
+
+## 110. More colour combinations (Dec 25, 2026, Brenden's request)
+
+- **60 instead of 24,** in four groups (Soft, Bright, Earthy, Dark) so the longer list stays quick to look through. `THEME_MOODS` in `lib/boardTheme.ts` holds the groups, and "Surprise me" under Colours picks from the group that's open. Profiles use the same ones.
+- **A new combination is six colours, not three:** background, words, accent, and three more (`popsOf`) for the shapes behind photos, so the Shapes layout matches the board.
+- **The first 24 are unchanged,** including the shared set behind their shapes, so nobody's board looks different.
