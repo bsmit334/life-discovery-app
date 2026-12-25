@@ -303,13 +303,14 @@ export const photosInMemory = (): Map<string, string> => cache?.map ?? new Map()
 let reading: Promise<Map<string, string>> | null = null;
 
 async function readPhotoMap(): Promise<Map<string, string>> {
+  const seen = "(s.activity_id, s.image, s.credit, s.credit_url)"; // not when it was last checked: that moves all day
   const d = await db(), before = cache?.rows[0]?.row_mark ? cache : null;
   // Asked for together, so a page never waits for one after another.
   const [rows, own, show] = await Promise.all([
     // credit columns arrive with supabase/012; before that, only website photos exist.
     // Read again only when one of them changed.
-    (before ? d.query(`select ${TABLE_MARK("s")} from site_photos s where ${SHOWN} and not hidden`) : Promise.resolve([]))
-      .then(([now]) => (before && now.mark === markOf(before.rows) ? before.rows : d.query(`select activity_id, image, credit, credit_url, ${ROW_MARK("s")} from site_photos s where ${SHOWN} and not hidden`)))
+    (before ? d.query(`select ${TABLE_MARK(seen)} from site_photos s where ${SHOWN} and not hidden`) : Promise.resolve([]))
+      .then(([now]) => (before && now.mark === markOf(before.rows) ? before.rows : d.query(`select activity_id, image, credit, credit_url, ${ROW_MARK(seen)} from site_photos s where ${SHOWN} and not hidden`)))
       .catch(() => d.query("select activity_id, image from site_photos where status = 'ok' and not hidden"))
       .catch(() => []),
     // An owner who claimed the place and posted a photo of it knows best, so theirs goes first.

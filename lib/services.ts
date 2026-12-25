@@ -174,7 +174,7 @@ export async function resetLearning(userId: string) {
 const LISTINGS_FRESH_MS = 2 * 60_000;
 /** Older than this and a page waits for a new copy. Long, because the first visit after a quiet spell used to wait for all of them. */
 const LISTINGS_MAX_MS = 6 * 3600_000;
-const keptListings = new Map<CityId, { at: number; v: number; list: Activity[]; mark: string; photos: Map<string, string>; renewing?: boolean }>();
+const keptListings = new Map<CityId, { at: number; v: number; list: Activity[]; mark: string; rows: Record<string, unknown>[]; photos: Map<string, string>; renewing?: boolean }>();
 
 /**
  * Every published listing for one city (plus the ones that suit any city). There are thousands and nearly
@@ -215,8 +215,10 @@ const publishedIn = (city: CityId) => `from activities a where status = 'publish
 async function renewPublished(city: CityId, v: number): Promise<unknown> {
   const kept = keptListings.get(city);
   const [[now], photos] = await Promise.all([(await db()).query(`select ${TABLE_MARK("a")} ${publishedIn(city)}`), sitePhotoMap()]);
-  if (kept?.v === v && kept.mark === now.mark && kept.photos === photos) return void (kept.at = Date.now());
-  return loadPublished(city, v);
+  if (kept?.v !== v || kept.mark !== now.mark) return loadPublished(city, v);
+  // Only a photo changed: put it on the rows we have. New photos are found all day, and must not mean reading everything again.
+  if (kept.photos !== photos) keepPublished(city, v, kept.rows, kept.mark, photos);
+  else kept.at = Date.now();
 }
 
 /** Check the copies this server already has. Never reads a city nobody here has asked for (app/api/cron/warm). */
@@ -226,10 +228,14 @@ export async function renewKept(): Promise<void> {
 
 async function loadPublished(city: CityId, v: number): Promise<Activity[]> {
   const [rows, photos] = await Promise.all([(await db()).query(`select a.*, ${ROW_MARK("a")} ${publishedIn(city)}`), sitePhotoMap()]);
+  return keepPublished(city, v, rows, markOf(rows), photos);
+}
+
+function keepPublished(city: CityId, v: number, rows: Record<string, unknown>[], mark: string, photos: Map<string, string>): Activity[] {
   // Chains and fast-food brands stay out of discovery (feed, Guide, search, related places).
   // Shared guides read for the city being browsed, here as on their own pages, and a place two sources both list shows once.
   const list = oncePerPlace(rows.map((r) => localizeActivity(present(r, photos), city)).filter((a) => !NOT_LISTED.has(a.id) && !(a.placeKind === "eatery" && isMainstreamEatery(a))));
-  keptListings.set(city, { at: Date.now(), v, list, mark: markOf(rows), photos });
+  keptListings.set(city, { at: Date.now(), v, list, mark, rows, photos });
   return list;
 }
 
