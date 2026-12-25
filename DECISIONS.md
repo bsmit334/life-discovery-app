@@ -972,3 +972,15 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - **No importing from a web address.** It would mean reading other sites' pages, which needs approval first. Pasting a whole recipe or plan sorts it into parts, and a link can be kept as a link.
 - **Scaling leaves cooking times and amounts inside the steps alone,** and says so. Timers only ring while Lively is open, and the page says that too.
 - **Deleting a board moves these up** instead of deleting them, like journals. Visitors to a board never see them.
+
+## 108. A 2027 board with friends (Dec 25, 2026, Brenden's request)
+
+- **One page for a group of friends** (`/2027`): everyone's own list of goals and things to try, a shared list of things to do together, and cheers. `lib/yearBoards.ts` and `components/year/`, tables in `supabase/053_year_boards.sql`. Until that runs, it stays hidden.
+- **Its own page, not another collage.** A Life Board shows saves and photos. This one is about people, progress and cheering, so it has its own layout and a link beside your boards.
+- **Nobody is put on a board.** Friends are asked and say yes or no, and a no is quiet. The invite link opens to anyone and shows the board's name and who's on it, never goals. The person who made it can turn the link off, and turning it on again makes a new one.
+- **Inviting is the usual list** (friends, group chats, anyone by name, a phone number, a link). A new person who signs up from the link lands straight back on the board, before the set-up questions, like plan invites.
+- **Cheers are set phrases,** so there's nothing to moderate, and they show names, not a score. No streaks, no ranking of who's done most.
+- **Few alerts.** An invite can buzz a phone. Everything else waits in the app: finishing things and cheering at most once a day for each friend, and one check-in a month if something's still open.
+- **It outlives its maker.** If they leave or delete their account, whoever has been on it longest looks after it. Your own list leaves with you.
+- **The picture for Instagram has only your own list,** never a friend's name or goal.
+- The suggestion on Home ends January 31. After that Home only shows it to people on a board.

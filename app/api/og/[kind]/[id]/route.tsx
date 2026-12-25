@@ -7,6 +7,8 @@ import { allPublished, getActivity } from "@/lib/services";
 import { CITIES } from "@/lib/cities";
 import { getGuide } from "@/lib/creatorGuides";
 import { drawnLook, paletteOf, posterArt, stickerLines } from "@/lib/poster";
+import { yearPreview } from "@/lib/yearBoards";
+import { YEAR, firstName } from "@/lib/yearKinds";
 import { dateLabel } from "@/components/events/format";
 
 type Ctx = { params: Promise<{ kind: string; id: string }> };
@@ -100,6 +102,12 @@ async function cardFor(kind: string, id: string): Promise<Card | null> {
     const who = await inviterByCode(id);
     if (!who) return null;
     return { kicker: "YOU'RE INVITED", title: `${who.name} invited you to Lively`, sub: "Find new things to try, and people to try them with", photos: [], cta: "Join free" };
+  }
+  if (kind === "year") {
+    // No friends' names beyond whose board it is: this picture shows wherever the link is pasted.
+    const y = await yearPreview(id, null);
+    if (!y) return null;
+    return { kicker: String(YEAR), title: y.name, sub: `${firstName(y.from.name)} wants you on it. Add your goals and cheer each other on.`, photos: [], cta: "Join the board" };
   }
   if (kind === "c") {
     const c = communityBySlug(id);

@@ -12,13 +12,14 @@ import { readRecord } from "@/lib/records";
 import { cityToday } from "@/lib/dates";
 import type { BoardPerson } from "@/lib/boards";
 import { askRename } from "./RenameBoard";
+import { YEAR, YEAR_PATH, yearBoardPath, type MyYear } from "@/lib/yearKinds";
 import { askInvite, askWhoSees, visIcon, visName, type Vis } from "./WhoSees";
 
 const NEW_BOARD = "lively:new-board";
 const IDEAS = ["2027 vision board", "Summer plans", "Glow up"];
 const LIFTS = ["Bench press", "Squat", "Deadlift"].map((name) => ({ name, now: "" }));
 
-export default function BoardSwitcher({ boards, current, main, mainName, albumsOn = false }: { boards: { id: string; name: string; visibility: Vis; ownerName?: string | null; editors?: number; album?: boolean }[]; current: string | null; /** Who sees your main Life Board. */ main: Vis; /** What you call your main Life Board, if you named it. */ mainName?: string; albumsOn?: boolean }) {
+export default function BoardSwitcher({ boards, current, main, mainName, albumsOn = false, year = null }: { boards: { id: string; name: string; visibility: Vis; ownerName?: string | null; editors?: number; album?: boolean }[]; current: string | null; /** Who sees your main Life Board. */ main: Vis; /** What you call your main Life Board, if you named it. */ mainName?: string; albumsOn?: boolean; /** Your 2027 boards with friends, which have their own page. Null while they're switched off. */ year?: MyYear | null }) {
   const router = useRouter();
   const row = useRef<HTMLElement>(null);
   // With many boards, the one you're on may sit past the edge.
@@ -101,6 +102,9 @@ export default function BoardSwitcher({ boards, current, main, mainName, albumsO
           </Link>}
           {b.id === current && !b.ownerName && <button className="bswitch-chip" onClick={askInvite}><Icon name="adduser" size={14} /> Invite</button>}</Fragment>
         ))}
+        {year && (year.boards.length
+          ? year.boards.map((b) => <Link key={b.id} href={yearBoardPath(b.id)} className="bswitch-chip"><Icon name="spark" size={12} /> {b.name}<span className="bswitch-together">Together</span></Link>)
+          : <Link href={YEAR_PATH} className="bswitch-chip"><Icon name="spark" size={12} /> {year.invites.length ? `You're invited: ${year.invites[0].name}` : `${YEAR} with friends`}</Link>)}
         <button className="bswitch-chip add" onClick={begin}><Icon name="plus" size={12} /> New board</button>
       </nav>
       {open && (
