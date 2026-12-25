@@ -1,4 +1,5 @@
 "use client";
+import { smallPhoto } from "@/lib/photoSize";
 import { useGo } from "@/components/going";
 import Link from "next/link";
 import { Suspense, useEffect, useMemo, useState } from "react";
@@ -26,7 +27,7 @@ export function EventShelf({ title, events }: { title: string; events: FoundEven
       <div className="shelf">
         {events.map((e) => (
           <Link prefetch={false} key={e.id} href={`/events/${e.id}`} className="shelf-card">
-            <img src={e.photo} alt="" loading="lazy" referrerPolicy="no-referrer" />
+            <img src={smallPhoto(e.photo, 480)} alt="" loading="lazy" referrerPolicy="no-referrer" />
             <div className="pin-title">{e.title}</div>
             <div className="pin-why">{[e.when, e.venue].filter(Boolean).join(" · ")}</div>
           </Link>
@@ -109,7 +110,7 @@ export default function Discover({ recs, q, cat, events = [], found = [], kind =
           <div className="place-row">
             {(allRows ? rows : rows.slice(0, 8)).map(({ activity: a, reasons }) => (
               <Link prefetch={false} key={a.id} href={`/activity/${a.id}`} className="place-chip">
-                {a.media.url ? <img src={a.media.url} alt="" loading="lazy" /> : <span className="chip-fallback" />}
+                {a.media.url ? <img src={smallPhoto(a.media.url, 300)} alt="" loading="lazy" /> : <span className="chip-fallback" />}
                 <span>
                   <b className="ellipsis">{a.title}</b>
                   <span className="muted small ellipsis">{near ? reasons[0] : [a.costText, a.address].filter((t) => t && !/^check /i.test(t)).join(" · ")}</span>

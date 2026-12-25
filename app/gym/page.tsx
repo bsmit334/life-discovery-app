@@ -1,3 +1,4 @@
+import { heroPhoto } from "@/lib/hero";
 import { CITIES } from "@/lib/cities";
 import { currentCityId } from "@/lib/city";
 import { after } from "next/server";
@@ -12,7 +13,6 @@ import OwnCards from "@/components/own/OwnCards";
 import { myGuides, sharedGuides } from "@/lib/ownGuides";
 import { pageViewer } from "@/lib/session";
 import { allPublished } from "@/lib/services";
-import { unsplash } from "@/lib/photos";
 import StoryRow from "@/components/StoryRow";
 import ExerciseGuide from "@/components/gym/ExerciseGuide";
 import ProgramCards from "@/components/gym/ProgramCards";
@@ -74,7 +74,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     <main className="page">
       <Nav admin={u?.role === "admin"} name={u?.name} guest={!u} />
       <StoryRow current="/gym" />
-      <section className="guide-hero" style={{ backgroundImage: `linear-gradient(180deg,rgba(0,0,0,.15),rgba(0,0,0,.65)),url(${unsplash("1741478551868-a17b1644228d", 1400, 0.4)})` }}>
+      <section className="guide-hero" style={heroPhoto("1741478551868-a17b1644228d")}>
         <div>
           <span className="guide-kicker">Gym & sports · {city.full}</span>
           <h1>Get moving</h1>

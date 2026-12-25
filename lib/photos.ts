@@ -2,9 +2,10 @@
 // and load from images.unsplash.com, so an internet connection is needed to see them.
 import type { Category } from "./types";
 
+/** Quality 50 on phones with sharp screens looks the same as 70, and is a quarter to a third lighter. */
 export function unsplash(id: string, w: number, ratio?: number) {
   const h = ratio ? `&h=${Math.round(w * ratio)}` : "";
-  return `https://images.unsplash.com/photo-${id}?w=${w}${h}&q=70&auto=format&fit=crop`;
+  return `https://images.unsplash.com/photo-${id}?w=${w}${h}&q=50&auto=format&fit=crop`;
 }
 
 export const CATEGORY_PHOTOS: Record<Category, string> = {

@@ -1,3 +1,4 @@
+import { smallPhoto } from "@/lib/photoSize";
 import VideoStill from "@/components/VideoStill";
 import { slidesOf } from "@/lib/postMedia";
 import type { Metadata } from "next";
@@ -70,7 +71,7 @@ export default async function Page() {
             <div className="out-list">
               {popular.map((s, i) => (
                 <Link prefetch={false} key={s.id} href={s.href} className="out-card">
-                  <div className="out-photo">{s.activity ? <Img media={s.activity.media} alt={s.title} /> : s.image && <img src={s.image} alt="" loading="lazy" />}<b className="out-rank">{i + 1}</b></div>
+                  <div className="out-photo">{s.activity ? <Img media={s.activity.media} alt={s.title} /> : s.image && <img src={smallPhoto(s.image, 480)} alt="" loading="lazy" />}<b className="out-rank">{i + 1}</b></div>
                   <div className="out-body"><b className="ellipsis">{s.title}</b><span className="muted small ellipsis">{s.sub}</span><span className="out-count">{s.count} going · {s.nights.slice(0, 3).map((n) => nightLabel(n, today)).join(", ")}</span></div>
                 </Link>
               ))}

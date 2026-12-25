@@ -63,7 +63,7 @@ describe("kept listings", () => {
 describe("smallPhoto", () => {
   it("asks sites that can for a smaller copy, and leaves the rest alone", () => {
     expect(smallPhoto("https://thumb.wikimedia.org/wikipedia/commons/thumb/0/00/A.jpg/1280px-A.jpg?x=1")).toBe("https://thumb.wikimedia.org/wikipedia/commons/thumb/0/00/A.jpg/500px-A.jpg?x=1");
-    expect(smallPhoto("https://images.unsplash.com/photo-1?w=600&h=780&q=70", 300)).toBe("https://images.unsplash.com/photo-1?w=300&h=390&q=70");
+    expect(smallPhoto("https://images.unsplash.com/photo-1?w=600&h=780&q=70", 300)).toBe("https://images.unsplash.com/photo-1?w=300&h=390&q=50");
     expect(smallPhoto("https://static1.squarespace.com/a.jpg?format=1500w")).toBe("https://static1.squarespace.com/a.jpg?format=500w");
     for (const u of ["https://example.com/a.jpg?w=2000", "/uploads/a.jpg", "https://upload.wikimedia.org/wikipedia/commons/0/04/A.jpg"]) expect(smallPhoto(u)).toBe(u);
   });

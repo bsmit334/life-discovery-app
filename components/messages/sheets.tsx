@@ -1,5 +1,6 @@
 "use client";
 // The sheets that open from a chat's + button: a poll, a plan, a place or event, a sticker.
+import { smallPhoto } from "@/lib/photoSize";
 import { useEffect, useRef, useState } from "react";
 import { call } from "@/lib/client";
 import type { Found } from "@/lib/chatFind";
@@ -52,7 +53,7 @@ export function Finder({ onPick, typed }: { onPick: (f: Found) => void; /** Also
         {typed && q.trim() && <button type="button" className="dm-person" onClick={() => { typed(q.trim()); setQ(""); }}><span className="cf-pic"><Icon name="plus" size={18} /></span><span className="cf-text"><b className="ellipsis">{q.trim()}</b><span className="muted small">Use what I typed</span></span></button>}
         {list?.map((f) => (
           <button key={f.id} type="button" className="dm-person" onClick={() => { onPick(f); setQ(""); }}>
-            <span className="cf-pic">{f.image ? <img src={f.image} alt="" loading="lazy" /> : <Icon name={f.kind === "cityEvent" ? "calendar" : "pin"} size={18} />}</span>
+            <span className="cf-pic">{f.image ? <img src={smallPhoto(f.image, 300)} alt="" loading="lazy" /> : <Icon name={f.kind === "cityEvent" ? "calendar" : "pin"} size={18} />}</span>
             <span className="cf-text"><b className="ellipsis">{f.title}</b><span className="muted small ellipsis">{f.sub}</span></span>
           </button>
         ))}

@@ -1,3 +1,4 @@
+import { heroPhoto } from "@/lib/hero";
 import { after } from "next/server";
 import Link from "next/link";
 import Nav from "@/components/Nav";
@@ -8,7 +9,6 @@ import { pageViewer } from "@/lib/session";
 import { currentCity } from "@/lib/city";
 import { allPublished } from "@/lib/services";
 import { warmSitePhotos } from "@/lib/sitephoto";
-import { unsplash } from "@/lib/photos";
 import { BRANDS } from "@/lib/guides/style";
 import type { Activity } from "@/lib/types";
 import StoryRow from "@/components/StoryRow";
@@ -61,7 +61,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
     <main className="page">
       <Nav admin={u?.role === "admin"} name={u?.name} guest={!u} />
       <StoryRow current="/style" />
-      <section className="guide-hero" style={{ backgroundImage: `linear-gradient(180deg,rgba(0,0,0,.15),rgba(0,0,0,.65)),url(${unsplash("1445205170230-053b83016050", 1400, 0.4)})` }}>
+      <section className="guide-hero" style={heroPhoto("1445205170230-053b83016050")}>
         <div>
           <span className="guide-kicker">Style & fashion · {city.full}</span>
           <h1>Find your style</h1>

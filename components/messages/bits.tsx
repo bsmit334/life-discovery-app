@@ -1,5 +1,6 @@
 "use client";
 // Pieces shared by one-to-one chats and group chats.
+import { smallPhoto } from "@/lib/photoSize";
 import Link from "next/link";
 import { useState } from "react";
 import { call } from "@/lib/client";
@@ -15,7 +16,7 @@ const ICONS: Partial<Record<SharedCard["kind"], string>> = { plan: "calendar", s
 export function Card({ s }: { s: SharedCard }) {
   return (
     <Link href={s.url} className="dm-card">
-      {s.image ? <img src={s.image} alt="" loading="lazy" /> : <span className="dm-card-ph"><Icon name={ICONS[s.kind] ?? "spark"} size={26} /></span>}
+      {s.image ? <img src={smallPhoto(s.image, 480)} alt="" loading="lazy" /> : <span className="dm-card-ph"><Icon name={ICONS[s.kind] ?? "spark"} size={26} /></span>}
       <span className="dm-card-text"><b>{s.title}</b>{s.subtitle && <span className="muted small">{s.subtitle}</span>}</span>
     </Link>
   );

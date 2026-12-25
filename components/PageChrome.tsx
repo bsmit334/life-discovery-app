@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { dropOld, going, useGoing } from "./going";
 import PageLoading from "./PageLoading";
+import { preconnect } from "react-dom";
 
 /** A page slower than this gets the grey shapes. Quicker ones just appear: shapes that flash by feel slower than none. */
 const SLOW_MS = 350;
@@ -114,5 +115,7 @@ function DialogManners() {
 }
 
 export default function PageChrome() {
+  // Most photos come from here: shake hands while the page itself is still arriving.
+  preconnect("https://images.unsplash.com");
   return <><Suspense fallback={null}><BetweenPages /></Suspense><DialogManners /></>;
 }

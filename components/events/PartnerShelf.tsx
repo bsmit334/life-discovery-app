@@ -1,3 +1,4 @@
+import { smallPhoto } from "@/lib/photoSize";
 import Link from "next/link";
 import type { CityEventView } from "@/lib/cityEvents";
 import { dateLabel } from "./format";
@@ -15,7 +16,7 @@ export default function PartnerShelf({ items, heading = "From Lively partners" }
         {items.map(({ e, photo }) => (
           <Link prefetch={false} key={e.id} href={`/events/${e.id}`} className="shelf-card wk-card">
             <div className="wk-photo">
-              <img src={photo} alt="" loading="lazy" referrerPolicy="no-referrer" />
+              <img src={smallPhoto(photo, 480)} alt="" loading="lazy" referrerPolicy="no-referrer" />
               <span className="promo-tag on-photo">{e.partnerPaid ? "Sponsored" : "Lively partner"}</span>
             </div>
             <div className="pin-title">{e.title}</div>

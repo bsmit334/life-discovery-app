@@ -1,4 +1,5 @@
 "use client";
+import { heroPhoto } from "@/lib/hero";
 import { daysIn, meets, moneyIn, readRange, type Range } from "@/lib/ownRange";
 import RangePick from "./RangePick";
 import { cityToday, daysUntil } from "@/lib/dates";
@@ -7,7 +8,6 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { call } from "@/lib/client";
 import { announceSaved } from "@/components/SaveSheet";
-import { unsplash } from "@/lib/photos";
 import { photoLayers } from "@/lib/photoSize";
 import type { BoardItem } from "@/lib/types";
 
@@ -113,7 +113,7 @@ export default function TravelGuide({ trips, bigTrips, plans: initialPlans, mine
 
   return (
     <>
-      <section className="guide-hero" style={{ backgroundImage: `linear-gradient(180deg,rgba(0,0,0,.1),rgba(0,0,0,.6)),url(${unsplash("1517935706615-2717063c2225", 1400, 0.4)})` }}>
+      <section className="guide-hero" style={heroPhoto("1517935706615-2717063c2225", 0.1, 0.6)}>
         <div>
           <span className="guide-kicker">Travel · from {CITIES[city].full}</span>
           <h1>Where to next?</h1>

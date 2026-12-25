@@ -1,3 +1,4 @@
+import { heroPhoto } from "@/lib/hero";
 import type { Metadata } from "next";
 import Link from "next/link";
 import Nav from "@/components/Nav";
@@ -44,7 +45,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     <main className="page">
       <Nav admin={u?.role === "admin"} name={u?.name} guest={!u} />
       <StoryRow current="/gym" />
-      <section className="guide-hero" style={{ backgroundImage: `linear-gradient(180deg,rgba(0,0,0,.15),rgba(0,0,0,.65)),url(${unsplash("1631801751858-9f4f5a2fbdb4", 1400, 0.4)})` }}>
+      <section className="guide-hero" style={heroPhoto("1631801751858-9f4f5a2fbdb4")}>
         <div>
           <span className="guide-kicker">Rec leagues · {city.id === "toronto" ? "Toronto, Mississauga and nearby" : city.full}</span>
           <h1>Join a rec league</h1>

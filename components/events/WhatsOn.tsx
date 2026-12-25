@@ -1,4 +1,5 @@
 "use client";
+import { smallPhoto } from "@/lib/photoSize";
 import MoreInLively from "../search/MoreInLively";
 import Link from "next/link";
 import { useMemo, useState } from "react";
@@ -120,7 +121,7 @@ export default function WhatsOn({ events, photos = {}, today, cityName = "London
                     {e.myRsvp && <span className="chip mini on">{e.myRsvp === "going" ? "You're going" : "Interested"}</span>}
                   </span>
                 </div>
-                {photos[e.id] && <img className="ev-thumb" src={photos[e.id]} alt="" loading="lazy" />}
+                {photos[e.id] && <img className="ev-thumb" src={smallPhoto(photos[e.id], 300)} alt="" loading="lazy" />}
               </Link>
             </li>
           );

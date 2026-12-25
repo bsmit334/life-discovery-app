@@ -1,3 +1,4 @@
+import { heroPhoto } from "@/lib/hero";
 import { workingLink } from "@/lib/deadSites";
 import { everydayRank, isMainstreamEatery } from "@/lib/chains";
 import { currentCityId } from "@/lib/city";
@@ -11,7 +12,6 @@ import { meets, minutesIn, readRange } from "@/lib/ownRange";
 import OwnCards from "@/components/own/OwnCards";
 import { myGuides, sharedGuides } from "@/lib/ownGuides";
 import { allPublished } from "@/lib/services";
-import { unsplash } from "@/lib/photos";
 import Nav from "@/components/Nav";
 import { EATERIES } from "@/lib/eateries";
 import { cuisinePhoto } from "@/lib/eateryPhotos";
@@ -39,7 +39,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
       <main className="page">
         <Nav admin={u?.role === "admin"} name={u?.name} guest={!u} />
         <StoryRow current="/food" />
-        <section className="guide-hero" style={{ backgroundImage: `linear-gradient(180deg,rgba(0,0,0,.15),rgba(0,0,0,.65)),url(${unsplash("1543352632-5a4b24e4d2a6", 1400, 0.4)})` }}>
+        <section className="guide-hero" style={heroPhoto("1543352632-5a4b24e4d2a6")}>
           <div>
             <span className="guide-kicker">Recipes</span>
             <h1>Cook something new this week</h1>

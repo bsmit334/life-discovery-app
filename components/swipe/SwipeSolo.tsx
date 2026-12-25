@@ -1,5 +1,6 @@
 "use client";
 // Today's ten cards on your own. Right saves to the Life Board, left skips. It ends, and says what to do next.
+import { smallPhoto } from "@/lib/photoSize";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { call } from "@/lib/client";
@@ -154,7 +155,7 @@ function SavedRows({ cards, mix }: { cards: SwipeCard[]; mix: Mix }) {
     <div className="sw-list">
       {cards.map((c) => (
         <div key={c.key} className="sw-row">
-          <img src={c.photo} alt="" loading="lazy" referrerPolicy="no-referrer" />
+          <img src={smallPhoto(c.photo, 300)} alt="" loading="lazy" referrerPolicy="no-referrer" />
           <Link href={c.href}><b className="ellipsis">{c.title}</b><span className="muted small ellipsis" style={{ display: "block" }}>{c.line}</span></Link>
           <button className="btn sm" onClick={() => boards(c)}>Boards</button>
         </div>

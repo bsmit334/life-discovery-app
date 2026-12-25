@@ -1,3 +1,4 @@
+import { heroPhoto } from "@/lib/hero";
 import Link from "next/link";
 import Nav from "@/components/Nav";
 import StoryRow from "@/components/StoryRow";
@@ -66,7 +67,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ g
     <main className="page">
       <Nav admin={u?.role === "admin"} name={u?.name} guest={!u} />
       <StoryRow current="/hustles" />
-      <section className="guide-hero" style={{ backgroundImage: `linear-gradient(180deg,rgba(0,0,0,.15),rgba(0,0,0,.7)),url(${unsplash("1526367790999-0150786686a2", 1400, 0.4)})` }}>
+      <section className="guide-hero" style={heroPhoto("1526367790999-0150786686a2", 0.15, 0.7)}>
         <div>
           <span className="guide-kicker">Side hustles and new skills · {city.full}</span>
           <h1>Make money, learn something</h1>

@@ -1,4 +1,5 @@
 "use client";
+import { heroPhoto } from "@/lib/hero";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { CAREERS, CREDENTIAL_KINDS, FIELDS, ROUTES, STYLES, matchCareers } from "@/lib/careers/data";
@@ -6,7 +7,6 @@ import type { FieldId, Route, Style } from "@/lib/careers/types";
 import CareerCard from "./CareerCard";
 import { usePlans } from "./usePlans";
 import { progress } from "@/lib/careers/roadmap";
-import { unsplash } from "@/lib/photos";
 import { fieldPhoto } from "@/lib/careers/photos";
 import { outHref, outRel } from "@/lib/affiliate";
 
@@ -26,7 +26,7 @@ export default function CareerHub({ guides = [], nocCount = 515 }: { guides?: Gu
 
   return (
     <div className="careers">
-      <section className="guide-hero" style={{ backgroundImage: `linear-gradient(180deg,rgba(0,0,0,.2),rgba(0,0,0,.72)),url(${unsplash("1522071820081-009f0129c71c", 1400, 0.4)})` }}>
+      <section className="guide-hero" style={heroPhoto("1522071820081-009f0129c71c", 0.2, 0.72)}>
         <div>
         <span className="guide-kicker">Careers · Ontario</span>
         <h1>Find work that actually fits you</h1>

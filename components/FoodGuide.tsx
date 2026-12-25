@@ -1,4 +1,5 @@
 "use client";
+import { heroPhoto } from "@/lib/hero";
 import MoreInLively from "./search/MoreInLively";
 import Link from "next/link";
 import { prettyHours } from "@/lib/hours";
@@ -94,7 +95,7 @@ export default function FoodGuide({ places, saved: savedIds, tried: triedIds, cu
 
   return (
     <>
-      <section className="guide-hero" style={{ backgroundImage: `linear-gradient(180deg,rgba(0,0,0,.15),rgba(0,0,0,.65)),url(${unsplash("1517248135467-4c7edcad34c4", 1400, 0.4)})` }}>
+      <section className="guide-hero" style={heroPhoto("1517248135467-4c7edcad34c4")}>
         <div>
           <span className="guide-kicker">Food guide · {CITIES[city].full}</span>
           <h1>Eat your way around {CITIES[city].name}</h1>

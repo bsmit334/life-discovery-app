@@ -1,4 +1,5 @@
 "use client";
+import { smallPhoto } from "@/lib/photoSize";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { call } from "@/lib/client";
@@ -35,7 +36,7 @@ function Cover({ r, color = "#d9e6a2" }: { r?: Release; color?: string }) {
   const [bad, setBad] = useState(false);
   return (
     <span className="mu-cover" style={{ background: color }}>
-      {r?.art && !bad ? <img src={r.art} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBad(true)} /> : <Icon name="sound" size={34} />}
+      {r?.art && !bad ? <img src={smallPhoto(r.art, 300)} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBad(true)} /> : <Icon name="sound" size={34} />}
     </span>
   );
 }

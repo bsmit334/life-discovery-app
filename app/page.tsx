@@ -79,7 +79,7 @@ export default async function Landing() {
           {WALL.map((col, c) => (
             <div key={c} className="wall-col">
               {/* Twice, so the drift can loop without a jump. */}
-              {[...col, ...col].map((p, i) => <img key={i} src={unsplash(p.photo, 420, p.tall)} alt="" style={{ aspectRatio: `1 / ${p.tall}` }} />)}
+              {[...col, ...col].map((p, i) => <img key={i} src={unsplash(p.photo, 360, p.tall)} alt="" decoding="async" style={{ aspectRatio: `1 / ${p.tall}` }} />)}
             </div>
           ))}
         </div>
@@ -119,7 +119,8 @@ export default async function Landing() {
           <h2>Something new for every kind of week</h2>
           <div className="lp-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(46%, 180px), 1fr))" }}>
             {AREAS.map((a) => (
-              <div key={a.label} className="lp-photo" style={{ backgroundImage: `linear-gradient(180deg,rgba(0,0,0,0) 40%,rgba(0,0,0,.7)),url(${unsplash(a.photo, 500, 1.25)})` }}>
+              <div key={a.label} className="lp-photo">
+                <img src={unsplash(a.photo, 500, 1.25)} alt="" loading="lazy" decoding="async" />
                 <div>
                   {a.label}
                   <div style={{ fontWeight: 500, fontSize: 13, marginTop: 2 }}>{a.sub}</div>
