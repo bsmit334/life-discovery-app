@@ -1048,3 +1048,18 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - **Progress is a list of entries** with a day and a note, so a missed day can be added and a mistake taken back. Goals that go up by one get a +1, on Home too. Notes on your own goals are never sent to friends.
 - **"On track" or what this month needs,** worked out to the end of the month. It never says someone is behind. No streaks, and a weekly goal simply starts over on Monday.
 - **Any goal can be private.** Friends don't see it, its count, or that it exists, and it stays out of the shared picture. A number like body weight is up to the person to add, so Lively doesn't suggest one.
+
+## 116. The AI helper, built and switched off (Dec 25, 2026, Brenden's request)
+
+Brenden wants an AI in the app that can "adjust the boards, update things like my fitness programs, calories or recipes", and asked for the framework first. No AI account, key or paid call was made.
+
+- **The AI never writes anything.** It can read, and it can suggest. A suggestion is a card with before and after, kept in `helper_changes` until someone presses Save. Saving goes through the same functions as a change made by hand, so every check and limit still applies, and each step gives back the step that undoes it.
+- **What isn't on the card can't be saved.** The card is worked out from the data itself (`lib/helper/outline.ts`), not from what the AI says it did. `tests/helper.test.ts` changes every detail and checks a line shows.
+- **Nothing is written over.** If the thing changed after the suggestion, saving or undoing stops and says so.
+- **Off means off.** Members see no page, link or mention until `HELPER_MODEL`, `ANTHROPIC_API_KEY` and `HELPER_FOR=everyone` are all set. Admins get a practice version with a few fixed phrases that never contacts an AI.
+- **Each person turns it on, and the food diary is a second, separate yes.** Without that yes the AI isn't even given the diary's tools. It never opens journals, messages, bookings, photos, logged workouts, or what a friend made.
+- **It can't make up calories.** A number has to come from Lively's food list or the person's own words, checked in code. It never proposes a calorie target, and the 1,200 lowest still holds.
+- **It can't delete** boards, plans or recipes. It can take something off a board, which only hides it.
+- **Two spending limits:** dollars a month for the whole app, checked before every call, and messages a day for each person. Ready for three Claude sizes, so the choice is one setting.
+- **The conversation isn't kept.** It lives in the browser until the page closes. Suggested changes are kept 30 days so they can be undone.
+- **Someone who sounds in crisis gets the support card,** and their words aren't sent to an AI.
