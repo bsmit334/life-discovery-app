@@ -1073,3 +1073,11 @@ Brenden wants an AI in the app that can "adjust the boards, update things like m
 - Profiles and Life Boards ask the database for everything at once instead of one after another (profile 122 to 76 ms on our test server, board 99 to 76). Saved posts' pictures come in one query (`postCovers`).
 - `/api/cron/warm` runs every five minutes so the server stays awake. It never reads the listings itself, only checks copies already in memory, so it can't use up the database allowance. It costs next to nothing on Vercel Pro and needs no secret.
 - Listings are about 5 MB a city, and Supabase counts every byte sent (its free plan includes 5 GB a month; reading them again every two minutes had used roughly that in five days). A server now asks for one short mark first (`lib/sameRows.ts`) and reads the rows again only when something changed. Do the same for any other big table that's kept in memory.
+
+## 118. Lighter photos and first opens (Dec 25, 2026, Brenden's request)
+- **Unsplash photos are asked for at quality 50, not 70** (`lib/photos.ts`, and `smallPhoto` for older addresses). Side by side they look the same, and they're about 30% lighter. Small pictures use `smallPhoto(url, 300)`: What's on went from 2.3 MB of photos to 0.6, Music from 1.9 to 0.5.
+- **Wide photos at the top of a section use `heroPhoto()`** (`lib/hero.ts`), which gives phones their own size and asks for it first.
+- **New uploads are at most 1600 pixels a side** (was 2560), about a third of the size and sharp on any phone. Older posts are unchanged.
+- **Photos further down a page wait** until they're near (`wait` on `Img`). A plain `<img>` without `loading="lazy"` is fetched first, even on the "not found" page, whose three photos came along with every page of the app.
+- **Food sends its first 60 places with the page** and the rest right after (`/api/food/places`). Toronto went from 281 KB to 22.
+- **Bars and circles no longer fetch ahead by themselves.** Those 20-odd small requests per page made taps no quicker in testing. The tabs still get ready (section on taps above).

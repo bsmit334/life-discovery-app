@@ -1,3 +1,4 @@
+import { FIRST_PLACES, foodPlaces } from "../lib/foodPlaces";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
 import { packPins, toPin, unpackPins } from "@/lib/mapPins";
@@ -60,7 +61,19 @@ describe("kept listings", () => {
   });
 });
 
+describe("places on Food", () => {
+  it("keeps the same order for the page and for the rest that follows it", async () => {
+    const [page, rest] = [await foodPlaces("toronto"), await foodPlaces("toronto")];
+    expect(page.length).toBeGreaterThan(FIRST_PLACES * 10);
+    expect(rest.slice(0, FIRST_PLACES).map((p) => p.id)).toEqual(page.slice(0, FIRST_PLACES).map((p) => p.id));
+    expect(new Set(rest.map((p) => p.id)).size).toBe(rest.length);
+  });
+});
+
 describe("smallPhoto", () => {
+  it("asks Apple for album covers the size they're shown", () => {
+    expect(smallPhoto("https://is1-ssl.mzstatic.com/image/thumb/a/b.jpg/400x400bb.jpg", 300)).toBe("https://is1-ssl.mzstatic.com/image/thumb/a/b.jpg/300x300bb-80.jpg");
+  });
   it("asks sites that can for a smaller copy, and leaves the rest alone", () => {
     expect(smallPhoto("https://thumb.wikimedia.org/wikipedia/commons/thumb/0/00/A.jpg/1280px-A.jpg?x=1")).toBe("https://thumb.wikimedia.org/wikipedia/commons/thumb/0/00/A.jpg/500px-A.jpg?x=1");
     expect(smallPhoto("https://images.unsplash.com/photo-1?w=600&h=780&q=70", 300)).toBe("https://images.unsplash.com/photo-1?w=300&h=390&q=50");

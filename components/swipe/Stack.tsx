@@ -137,7 +137,7 @@ function Card({ card: c, role, going, yesLabel, short, progress, extra, onGo, on
       onAnimationEnd={(e) => { if (going && e.target === el.current) onGone(); }}>
       <div className="sw-scroll" tabIndex={-1}>
         <div className="sw-face" onClick={onTap}>
-          {broken ? <div className="sw-plain" /> : <img src={c.photo} alt="" draggable={false} referrerPolicy="no-referrer" decoding="async" onError={() => setBroken(true)} />}
+          {broken ? <div className="sw-plain" /> : <img src={c.photo} alt="" draggable={false} referrerPolicy="no-referrer" decoding="async" loading={short ? "lazy" : undefined} onError={() => setBroken(true)} />}
           {progress && <div className="sw-dots" aria-hidden>{Array.from({ length: progress.total }, (_, i) => <i key={i} className={i < progress.at ? "past" : i === progress.at ? "now" : ""} />)}</div>}
           <div className="sw-words">
             <span className="sw-kind">{KIND_LABELS[c.kind]}</span>
