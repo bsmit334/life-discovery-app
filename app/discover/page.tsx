@@ -28,6 +28,7 @@ import { ratingSummaries, topRated } from "@/lib/community";
 import { CATEGORIES, CATEGORY_LABELS, type Category } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
+export const unstable_dynamicStaleTime = 300; // kept a while after a visit: lib/keptPages.ts
 
 type Params = Record<string, string | string[] | undefined>;
 

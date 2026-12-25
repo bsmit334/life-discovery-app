@@ -13,6 +13,7 @@ import { memberSkills, ratingSummaries } from "@/lib/community";
 import { RatingBadge } from "@/components/Stars";
 
 export const dynamic = "force-dynamic";
+export const unstable_dynamicStaleTime = 300; // kept a while after a visit: lib/keptPages.ts
 
 type Card = { href: string; title: string; summary: string; photo: string; startup: string; earn: string; skill?: boolean };
 

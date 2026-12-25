@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import Nav from "@/components/Nav";
 import ProfileView from "@/components/ProfileView";
-import { GUEST_ID, loginUrl, pageViewer } from "@/lib/session";
-import { getProfile, profilePosts } from "@/lib/social";
+import { loginUrl, pageViewer } from "@/lib/session";
+import { getProfile, profilePosts, publicProfile } from "@/lib/social";
 import { getEarningIds, hasPublicPage, recordPageVisit } from "@/lib/creators";
 import { creatorDisclosure } from "@/lib/creatorEarn";
 import { guidesBy } from "@/lib/creatorGuides";
@@ -16,6 +16,7 @@ import { nextDates, pageSections } from "@/lib/pages";
 import { highlightsFor } from "@/lib/highlights";
 import { storageMode } from "@/lib/storage";
 import { storyRingOf } from "@/lib/stories";
+import { afterPage } from "@/lib/afterPage";
 
 export const dynamic = "force-dynamic";
 
@@ -25,9 +26,8 @@ type Props = { params: Promise<{ username: string }>; searchParams: Promise<{ ta
  * Personal profiles stay visible to signed-in members only. */
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const username = decodeURIComponent((await params).username);
-  const data = await getProfile(username, GUEST_ID);
-  if (!data || !hasPublicPage(data.profile)) return { title: "Lively", robots: { index: false } };
-  const p = data.profile;
+  const p = await publicProfile(username);
+  if (!p || !hasPublicPage(p)) return { title: "Lively", robots: { index: false } };
   const title = `${p.name} (@${p.username}) · Lively`;
   const description = p.bio || `${p.name}'s favourite places and things to try, on Lively.`;
   return {
@@ -46,37 +46,43 @@ export default async function Page({ params, searchParams }: Props) {
   const data = await getProfile(decodeURIComponent(username), viewerId);
   if (!data) notFound();
   if (!u && !hasPublicPage(data.profile)) redirect(loginUrl(path));
-  // Visitors who aren't signed in see posts and links only: boards and plans stay for members.
-  const [designed, board, plans, vis, others] = u
-    ? await Promise.all([
-      designedBoard(data.profile.id, u.id),
-      boardForViewer(data.profile.id, u.id),
-      visiblePlansOf(data.profile.id, u.id),
-      data.isMe ? getBoardVisibility(u.id) : Promise.resolve(null),
-      boardsForViewer(data.profile.id, u.id),
-    ])
-    : [null, null, [], null, []];
-  // Your own private boards aren't on your profile: it shows what others can see.
-  const shownBoards = others.filter((b) => b.visibility !== "private");
-  // While your board is private, your profile shows you what you'd be sharing.
-  const look = designed ?? (data.isMe && u && vis?.visibility === "private" ? await designedBoard(u.id, u.id, { plans: false }) : null);
-  const myBoards = data.isMe ? others.filter((b) => !b.style.album).map((b) => ({ id: b.id, name: b.name, visibility: b.visibility })) : [];
-  const tab = sp.tab === "videos" ? "videos" : sp.tab === "archive" && data.isMe ? "archive" : sp.tab === "board" && (board || shownBoards.length) ? "board" : sp.tab === "tagged" && u ? "tagged" : "posts";
-  const sections = data.profile.accountType === "business" ? await pageSections(data.profile.id, viewerId) : [];
-  const openSection = sections.some((s) => s.id === sp.section) ? sp.section : undefined;
-  if (tab === "posts") await recordPageVisit("profile", data.profile.id, data.profile.id, u?.id ?? null);
-  const today = cityToday();
+  const { id, username: name, accountType } = data.profile;
+  const business = accountType === "business", creator = accountType === "creator";
   const links = hasPublicPage(data.profile) ? data.profile.links ?? [] : [];
-  const disclosure = data.profile.accountType === "creator" ? creatorDisclosure(data.profile.username, links.map((l) => l.url), await getEarningIds(data.profile.id)) : [];
+  // Everything below is asked for at once: one after another, each trip to the database made the page wait again.
+  const others = u ? boardsForViewer(id, u.id) : Promise.resolve([]);
+  const board = u ? boardForViewer(id, u.id) : Promise.resolve(null);
+  const vis = u && data.isMe ? getBoardVisibility(u.id) : Promise.resolve(null);
+  const sectionsFor = business ? pageSections(id, viewerId) : Promise.resolve([]);
+  // Your own private boards aren't on your profile: it shows what others can see.
+  const shown = async () => (await others).filter((b) => b.visibility !== "private");
+  const tabFor = async () => sp.tab === "videos" ? "videos" : sp.tab === "archive" && data.isMe ? "archive" : sp.tab === "board" && ((await board) || (await shown()).length) ? "board" : sp.tab === "tagged" && u ? "tagged" : "posts";
+  const openFor = async () => (sp.section && (await sectionsFor).some((s) => s.id === sp.section) ? sp.section : undefined);
+  // Visitors who aren't signed in see posts and links only: boards and plans stay for members.
+  const [look, tiles, plans, visibility, allBoards, shownBoards, sections, tab, openSection, posts, officialFor, earning, guides, highlights, storyRing] = await Promise.all([
+    // While your board is private, your profile shows you what you'd be sharing.
+    u ? designedBoard(id, u.id).then(async (d) => d ?? (data.isMe && (await vis)?.visibility === "private" ? designedBoard(u.id, u.id, { plans: false }) : null)) : null,
+    board, u ? visiblePlansOf(id, u.id) : [], vis, others, shown(), sectionsFor, tabFor(), openFor(),
+    Promise.all([tabFor(), openFor()]).then(([t, open]) => (t === "board" || open ? [] : t === "tagged" ? taggedPosts(id, viewerId) : profilePosts(name, viewerId, t))),
+    officialPlacesOf(id),
+    creator ? getEarningIds(id) : null,
+    creator ? guidesBy(id, u?.id ?? null) : [],
+    highlightsFor(id, viewerId),
+    u ? storyRingOf(u.id, name) : null,
+  ]);
+  const myBoards = data.isMe ? allBoards.filter((b) => !b.style.album).map((b) => ({ id: b.id, name: b.name, visibility: b.visibility })) : [];
+  if (tab === "posts") afterPage(() => recordPageVisit("profile", id, id, u?.id ?? null));
+  const disclosure = earning ? creatorDisclosure(name, links.map((l) => l.url), earning) : [];
+  const today = cityToday();
   return (
     <main className="page">
       <Nav admin={u?.role === "admin"} name={u?.name} guest={!u} />
-      <ProfileView {...data} officialFor={await officialPlacesOf(data.profile.id)} tab={tab} sections={sections} openSection={openSection} nextUp={nextDates(sections, 1)[0]}
-        posts={tab === "board" || openSection ? [] : tab === "tagged" ? await taggedPosts(data.profile.id, viewerId) : await profilePosts(data.profile.username, viewerId, tab)}
-        board={board} designed={look} myBoards={myBoards} boardVisibility={vis?.visibility} otherBoards={shownBoards} openBoard={sp.board} plans={plans.map((p) => ({ ...p, when: nightLabel(p.night, today) }))}
+      <ProfileView {...data} officialFor={officialFor} tab={tab} sections={sections} openSection={openSection} nextUp={nextDates(sections, 1)[0]}
+        posts={posts}
+        board={tiles} designed={look} myBoards={myBoards} boardVisibility={visibility?.visibility} otherBoards={shownBoards} openBoard={sp.board} plans={plans.map((p) => ({ ...p, when: nightLabel(p.night, today) }))}
         links={links} disclosure={disclosure} guest={!u}
-        guides={data.profile.accountType === "creator" ? (await guidesBy(data.profile.id, u?.id ?? null)).map((g) => ({ id: g.id, title: g.title, photo: g.stops.find((s) => s.photo)?.photo, stops: g.stops.length, kind: g.kind, draft: g.status !== "published" })) : []}
-        highlights={await highlightsFor(data.profile.id, viewerId)} storyRing={u ? await storyRingOf(u.id, data.profile.username) : null} uploads={storageMode() !== "off"} admin={u?.role === "admin"} />
+        guides={guides.map((g) => ({ id: g.id, title: g.title, photo: g.stops.find((s) => s.photo)?.photo, stops: g.stops.length, kind: g.kind, draft: g.status !== "published" }))}
+        highlights={highlights} storyRing={storyRing} uploads={storageMode() !== "off"} admin={u?.role === "admin"} />
     </main>
   );
 }

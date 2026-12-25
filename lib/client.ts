@@ -1,12 +1,17 @@
 "use client";
+import { changedSomething } from "./ownChange";
 import { withoutPlace } from "./videoPrivacy";
+/** Asking for more of a feed changes nothing, whatever the method says. */
+const ONLY_READS = ["/api/home/more"];
 export async function call<T = any>(url: string, data?: unknown, method = "POST"): Promise<T> {
+  if (method !== "GET" && !ONLY_READS.includes(url)) changedSomething();
   const res = await fetch(url, {
     method,
     headers: data ? { "content-type": "application/json" } : undefined,
     body: data ? JSON.stringify(data) : undefined,
   });
   const json = await res.json().catch(() => ({}));
+  if (method !== "GET" && !ONLY_READS.includes(url)) changedSomething();
   // Signed-out visitors can browse; anything that saves or posts sends them to sign up, then back here.
   if (res.status === 401 && typeof window !== "undefined") {
     window.location.href = `/signup?next=${encodeURIComponent(window.location.pathname + window.location.search)}`;

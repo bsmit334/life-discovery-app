@@ -55,6 +55,7 @@ import { comingUp, LEAD_DAYS } from "@/lib/occasions";
 import PartnerShelf from "@/components/events/PartnerShelf";
 
 export const dynamic = "force-dynamic";
+export const unstable_dynamicStaleTime = 300; // kept a while after a visit: lib/keptPages.ts
 
 /** Ideas on the page to begin with. More load as you scroll (lib/homeMore.ts). */
 const IDEAS = 12;

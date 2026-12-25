@@ -9,7 +9,7 @@ import { checkPassword, hashPassword, hashSession, MAX_PASSWORD, NO_ACCOUNT_HASH
 import { buildFeed, defaultPreferences, type FriendPicks } from "./recommend";
 import { fade, forget, learn, learnedList, learnFromReflection, type Learned, type Signal } from "./taste";
 import { topicsOf, type About } from "./topics";
-import { sitePhotoMap } from "./sitephoto";
+import { photosInMemory, sitePhotoMap } from "./sitephoto";
 import { present } from "./listed";
 import { localizeActivity } from "./localize";
 import { NOT_LISTED } from "./notListed";
@@ -27,6 +27,7 @@ import { BOARD_STATES, CATEGORIES } from "./types";
 import { cleanBudget } from "./ownRange";
 
 import { afterPage } from "./afterPage";
+import { markOf, ROW_MARK, TABLE_MARK } from "./sameRows";
 import { AppError } from "./errors";
 import { cleanPlace, type OwnPlace } from "./place";
 import { screenProfileText } from "./moderationServer";
@@ -173,7 +174,7 @@ export async function resetLearning(userId: string) {
 const LISTINGS_FRESH_MS = 2 * 60_000;
 /** Older than this and a page waits for a new copy. Long, because the first visit after a quiet spell used to wait for all of them. */
 const LISTINGS_MAX_MS = 6 * 3600_000;
-const keptListings = new Map<CityId, { at: number; v: number; list: Activity[]; renewing?: boolean }>();
+const keptListings = new Map<CityId, { at: number; v: number; list: Activity[]; mark: string; photos: Map<string, string>; renewing?: boolean }>();
 
 /**
  * Every published listing for one city (plus the ones that suit any city). There are thousands and nearly
@@ -186,12 +187,13 @@ export async function allPublished(city: CityId = DEFAULT_CITY): Promise<Activit
   const v = listingsVersion();
   if (kept && kept.v === v) {
     const age = Date.now() - kept.at;
-    if (age < LISTINGS_FRESH_MS) return [...kept.list];
+    // New photos count as newer too: the listings carry them.
+    if (age < LISTINGS_FRESH_MS && kept.photos === photosInMemory()) return [...kept.list];
     // A little old: answer now, and fetch a newer copy for the next page.
     if (age < LISTINGS_MAX_MS) {
       if (!kept.renewing) {
         kept.renewing = true;
-        afterPage(() => loadPublished(city, v).finally(() => { kept.renewing = false; }));
+        afterPage(() => renewPublished(city, v).finally(() => { kept.renewing = false; }));
       }
       return [...kept.list];
     }
@@ -208,12 +210,26 @@ function loadOnce(city: CityId, v: number): Promise<Activity[]> {
   return p;
 }
 
+const publishedIn = (city: CityId) => `from activities a where status = 'published' and ${citySql(city)}`;
+/** A newer copy, unless nothing changed: then the one we have is as good as new. */
+async function renewPublished(city: CityId, v: number): Promise<unknown> {
+  const kept = keptListings.get(city);
+  const [[now], photos] = await Promise.all([(await db()).query(`select ${TABLE_MARK("a")} ${publishedIn(city)}`), sitePhotoMap()]);
+  if (kept?.v === v && kept.mark === now.mark && kept.photos === photos) return void (kept.at = Date.now());
+  return loadPublished(city, v);
+}
+
+/** Check the copies this server already has. Never reads a city nobody here has asked for (app/api/cron/warm). */
+export async function renewKept(): Promise<void> {
+  for (const [city, kept] of keptListings) if (kept.v === listingsVersion() && Date.now() - kept.at >= LISTINGS_FRESH_MS) await renewPublished(city, kept.v);
+}
+
 async function loadPublished(city: CityId, v: number): Promise<Activity[]> {
-  const [rows, photos] = await Promise.all([(await db()).query(`select * from activities where status = 'published' and ${citySql(city)}`), sitePhotoMap()]);
+  const [rows, photos] = await Promise.all([(await db()).query(`select a.*, ${ROW_MARK("a")} ${publishedIn(city)}`), sitePhotoMap()]);
   // Chains and fast-food brands stay out of discovery (feed, Guide, search, related places).
   // Shared guides read for the city being browsed, here as on their own pages, and a place two sources both list shows once.
   const list = oncePerPlace(rows.map((r) => localizeActivity(present(r, photos), city)).filter((a) => !NOT_LISTED.has(a.id) && !(a.placeKind === "eatery" && isMainstreamEatery(a))));
-  keptListings.set(city, { at: Date.now(), v, list });
+  keptListings.set(city, { at: Date.now(), v, list, mark: markOf(rows), photos });
   return list;
 }
 

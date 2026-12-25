@@ -21,6 +21,7 @@ import { PROGRAMS, SOURCES, SPORTS, programById } from "@/lib/programs";
 import { outHref, outRel } from "@/lib/affiliate";
 
 export const dynamic = "force-dynamic";
+export const unstable_dynamicStaleTime = 300; // kept a while after a visit: lib/keptPages.ts
 
 const TABS = [
   { id: "programs", label: "Programs" },

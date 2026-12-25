@@ -6,6 +6,7 @@ import { getPreferences } from "@/lib/services";
 import StoryRow from "@/components/StoryRow";
 
 export const dynamic = "force-dynamic";
+export const unstable_dynamicStaleTime = 300; // kept a while after a visit: lib/keptPages.ts
 
 export default async function Page() {
   const { user: u } = await pageViewer();

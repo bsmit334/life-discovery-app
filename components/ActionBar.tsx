@@ -1,6 +1,6 @@
 "use client";
+import { useGo } from "@/components/going";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { call } from "@/lib/client";
 import { useFeedback } from "./useFeedback";
 import Icon from "./Icon";
@@ -12,7 +12,7 @@ import SendTo from "./messages/SendTo";
 /** Quiet text buttons under the details: tune the feed, or tell us something is wrong. */
 export function MinorActions({ activityId }: { activityId: string }) {
   const { done, act, flash, Toast } = useFeedback();
-  const router = useRouter();
+  const visit = useGo();
   const [reporting, setReporting] = useState(false);
   const [reason, setReason] = useState("");
   const [sent, setSent] = useState(false);
@@ -23,7 +23,7 @@ export function MinorActions({ activityId }: { activityId: string }) {
         <button className={d === "interested" ? "on" : ""} disabled={d === "interested"} onClick={() => act(activityId, "interested")}>
           {d === "interested" ? "We'll show more like this" : "More like this"}
         </button>
-        <button onClick={async () => { await act(activityId, "not_for_me"); setTimeout(() => router.push("/discover"), 900); }}>Not for me</button>
+        <button onClick={async () => { await act(activityId, "not_for_me"); setTimeout(() => visit("/discover"), 900); }}>Not for me</button>
         <button disabled={sent} onClick={() => setReporting(true)}><Icon name="flag" size={13} /> {sent ? "Reported" : "Report a problem"}</button>
       </div>
       {reporting && (

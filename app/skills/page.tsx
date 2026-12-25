@@ -14,6 +14,7 @@ import { GYM_GROUPS, SKILLS, skillById, skillHref, skillOptions, type Skill, typ
 import { newestSkillVideos, skillCounts, skillTagsOn } from "@/lib/skillVideos";
 
 export const dynamic = "force-dynamic";
+export const unstable_dynamicStaleTime = 300; // kept a while after a visit: lib/keptPages.ts
 export const metadata: Metadata = { title: "Learn a skill · Lively", description: "Pick a skill, from bench press to guitar, and see where to start." };
 
 const AREA_IDS = Object.keys(AREAS) as SkillArea[];

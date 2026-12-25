@@ -2,7 +2,8 @@ import Board from "@/components/Board";
 import Nav from "@/components/Nav";
 import { requirePageUser } from "@/lib/session";
 import { boardPlacesOn, listBoard, getActivity, listReflections, getFeed } from "@/lib/services";
-import { getPost } from "@/lib/social";
+import { postCovers } from "@/lib/social";
+import type { PostView } from "@/lib/types";
 import LifeDesign from "@/components/LifeDesign";
 import { LIFE_AREAS, listGoals } from "@/lib/plans";
 import { getBoardStyle } from "@/lib/boardStyle";
@@ -26,36 +27,42 @@ import { helperLink } from "@/lib/helper";
 import BoardSwitcher, { ShareBoardPromo } from "@/components/board/BoardSwitcher";
 
 export const dynamic = "force-dynamic";
+export const unstable_dynamicStaleTime = 60; // kept a while after a visit: lib/keptPages.ts
+
+const coverOf = (p?: PostView) => (p ? { kind: p.mediaKind, url: p.mediaUrl, still: slidesOf(p)[0].poster, href: `/p/${p.id}` } : null);
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ s?: string; tab?: string; welcome?: string; b?: string; invite?: string; design?: string; who?: string; journal?: string; book?: string; share?: string }> }) {
   const sp = await searchParams;
   const u = await requirePageUser();
-  const items = await Promise.all(
-    (await listBoard(u.id)).map(async (b) => {
-      const activity = b.activityId ? await getActivity(b.activityId, u.id).catch(() => null) : null;
-      const post = b.postId ? await getPost(b.postId, u.id).catch(() => null) : null;
-      return { ...b, activity, cover: post ? { kind: post.mediaKind, url: post.mediaUrl, still: slidesOf(post)[0].poster, href: `/p/${post.id}` } : null };
-    }),
-  );
-  const [goals, style, reflections, journey, shareLink, other, vis, year] = await Promise.all([
-    listGoals(u.id), getBoardStyle(u.id), listReflections(u.id), listJourneyPhotos(u.id), myShareLink(u.id, "board"), listBoards(u.id), getBoardVisibility(u.id), myYear(u.id),
-  ]);
+  // Asked for all at once: one after another, each trip to the database made the page wait again.
+  const boardsFor = listBoards(u.id);
   // Another of your boards, if you picked one; otherwise your personal board.
-  const current = other.boards.find((b) => b.id === sp.b) ?? null;
-  const [plan, album, books, trained] = await Promise.all([listPieces(u.id, current?.id ?? null), listPhotos(u.id, current?.id ?? null), journalPeeks(u.id), trainedDays(u.id)]);
-  const peeks = await albumPeeks(u.id, other.boards.filter((b) => b.style.album).map((b) => b.id));
+  const picked = async () => (sp.b ? (await boardsFor).boards.find((b) => b.id === sp.b) ?? null : null);
+  const [items, goals, style, reflections, journey, shareLink, other, vis, year, current, plan, album, books, trained, peeks, placesOn, helper] = await Promise.all([
+    listBoard(u.id).then(async (saved) => {
+      const covers = postCovers(saved.flatMap((b) => b.postId ?? []), u.id).catch(() => new Map<string, PostView>());
+      return Promise.all(saved.map(async (b) => {
+        const activity = b.activityId ? await getActivity(b.activityId, u.id).catch(() => null) : null;
+        return { ...b, activity, cover: coverOf(b.postId ? (await covers).get(b.postId) : undefined) };
+      }));
+    }),
+    listGoals(u.id), getBoardStyle(u.id), listReflections(u.id), listJourneyPhotos(u.id), myShareLink(u.id, "board"), boardsFor, getBoardVisibility(u.id), myYear(u.id),
+    picked(), picked().then((b) => listPieces(u.id, b?.id ?? null)), picked().then((b) => listPhotos(u.id, b?.id ?? null)), journalPeeks(u.id), trainedDays(u.id),
+    boardsFor.then((o) => albumPeeks(u.id, o.boards.filter((b) => b.style.album).map((b) => b.id))), boardPlacesOn(), helperLink(u),
+  ]);
   const section = sp.s === REELS_KEY ? REELS_KEY : typeof sp.s === "string" ? sectionKey(sp.s) || null : null;
   // On a board you share with friends, their saves on it too: titles, photos and the idea only.
-  const others = current ? await Promise.all((await othersOnBoard(u.id, current)).map(async (r) => {
+  const theirs = current ? await othersOnBoard(u.id, current) : [];
+  const theirCovers = await postCovers(theirs.flatMap((r) => r.post_id ?? []), u.id).catch(() => new Map<string, PostView>());
+  const others = await Promise.all(theirs.map(async (r) => {
     const activity = r.activity_id ? await getActivity(r.activity_id, u.id).catch(() => null) : null;
-    const post = r.post_id ? await getPost(r.post_id, u.id).catch(() => null) : null;
     return {
       id: r.id as string, userId: r.user_id as string, title: r.title as string, theme: r.theme as string, state: r.state, activityId: r.activity_id ?? undefined, postId: r.post_id ?? undefined,
       notes: "", links: [] as string[], isPrivate: true as const,
       createdAt: new Date(r.created_at).toISOString(), updatedAt: new Date(r.updated_at).toISOString(), addedBy: r.added_by as string,
-      activity, cover: post ? { kind: post.mediaKind, url: post.mediaUrl, still: slidesOf(post)[0].poster, href: `/p/${post.id}` } : null,
+      activity, cover: coverOf(theirCovers.get(r.post_id)),
     };
-  })) : [];
+  }));
   // Journey: everything you've tried, with your notes and your own photos.
   const byId = new Map(items.map((b) => [b.id, b]));
   const journeyRows = await Promise.all(reflections.map(async (r) => {
@@ -90,8 +97,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
         trained={plan.available ? trained : null}
         askBook={typeof sp.book === "string" ? sp.book : null}
         piecesOn={plan.available}
-        placesOn={await boardPlacesOn()}
-        helper={await helperLink(u)}
+        placesOn={placesOn}
+        helper={helper}
         album={album.photos}
         albumOn={album.available}
         askInvite={sp.invite === "1" && current?.role === "owner"}

@@ -10,6 +10,7 @@ import { listBoard } from "@/lib/services";
 import { pageViewer } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
+export const unstable_dynamicStaleTime = 300; // kept a while after a visit: lib/keptPages.ts
 export const metadata: Metadata = { title: "Music: new releases and artists to try · Lively", description: "New releases in every genre, and artists you might not know yet. Save the ones you like to your Life Board." };
 
 const TABS: MusicTab[] = ["you", "new", "artists", "live"];
