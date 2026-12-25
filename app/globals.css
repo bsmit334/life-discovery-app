@@ -94,7 +94,7 @@ hr.sep { border: 0; border-top: 1px solid var(--line); margin: 20px 0; }
 @media (min-width: 1100px) { .logo .mark { display: none; } .logo .full { display: block; } }
 .landing-logo { width: min(320px, 80%); height: auto; margin-bottom: 24px; }
 .top-links { display: none; gap: 4px; }
-.top-links a { padding: 12px 16px; border-radius: 999px; font-weight: 600; font-size: 15px; }
+.top-links a { white-space: nowrap; padding: 12px 16px; border-radius: 999px; font-weight: 600; font-size: 15px; }
 .top-links a.active { background: var(--ink); color: #fff; }
 .search { flex: 1; position: relative; min-width: 0; }
 .search input { background: var(--soft); border: 0; border-radius: 999px; padding: 13px 16px 13px 44px; }
@@ -117,7 +117,7 @@ hr.sep { border: 0; border-top: 1px solid var(--line); margin: 20px 0; }
 .phonebar.float .icon-btn { background: color-mix(in srgb, var(--bar-bg, #fff) 94%, transparent); box-shadow: 0 1px 10px rgba(0,0,0,.14); }
 .phonebar-side { flex: 1 1 92px; min-width: 44px; display: flex; align-items: center; gap: 4px; }
 .phonebar-side.end { justify-content: flex-end; flex-shrink: 0; }
-@media (max-width: 359px) { .phonebar { gap: 2px; } .logo-btn { gap: 3px; padding: 8px 2px; } .logo-btn img { height: 27px; } }
+@media (max-width: 359px) { .phonebar { gap: 2px; } .phonebar .logo-btn { gap: 3px; padding: 8px 2px; } .phonebar .logo-btn img { height: 27px; } }
 .phonebar.guest .phonebar-side { flex: 0 0 auto; margin-left: auto; }
 .logo-menu { position: relative; min-width: 0; }
 .logo-btn { display: flex; align-items: center; gap: 6px; border: 0; background: none; padding: 8px 6px; min-height: 44px; color: var(--bar-ink, var(--accent)); cursor: pointer; }
@@ -148,6 +148,20 @@ hr.sep { border: 0; border-top: 1px solid var(--line); margin: 20px 0; }
   .bottomnav, .phonebar { display: none; }
   .top-links { display: flex; }
   .topbar { padding: var(--safe-top) calc(20px + var(--safe-right)) 0 calc(20px + var(--safe-left)); gap: 12px; }
+}
+/* Tablets and small windows: no room for the search box, so it becomes a button, and what's left sits closer together. */
+.topbar .search-go { display: none; }
+@media (min-width: 800px) and (max-width: 1279px) {
+  .topbar .search { display: none; }
+  /* If the words ever outgrow the bar they slide, so the profile photo is never pushed off the edge. */
+  .topbar .top-links { min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .topbar .search-go { display: inline-flex; margin-left: auto; }
+}
+@media (min-width: 800px) and (max-width: 1079px) {
+  .topbar { gap: 4px; padding-left: calc(12px + var(--safe-left)); padding-right: calc(12px + var(--safe-right)); }
+  .topbar .top-links { gap: 0; }
+  .topbar .top-links a { padding: 10px 8px; font-size: 14px; }
+  .topbar .city-btn { padding: 10px; }
 }
 
 /* masonry grid */
@@ -1198,9 +1212,12 @@ h3 { font-size: 15px; }
 .theme-swatches { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .swatch { display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 8px; border-radius: 14px; border: 1.5px solid var(--line); background: #fff; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; color: var(--ink); }
 .swatch.on { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
-.swatch-chip { width: 34px; height: 34px; border-radius: 10px; background: var(--b-bg); display: flex; align-items: flex-end; justify-content: flex-end; gap: 3px; padding: 5px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.08); }
-.swatch-chip i { width: 8px; height: 8px; border-radius: 50%; background: var(--b-accent); }
-.swatch-chip i + i { background: var(--b-ink); }
+.swatch-chip { width: 34px; height: 34px; border-radius: 10px; background: var(--b-bg); display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 3px; padding: 5px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.08); }
+.swatch-chip { flex: none; } .swatch-chip i { width: 8px; height: 8px; border-radius: 50%; background: var(--b-accent); }
+.swatch-chip i:nth-child(2) { background: var(--b-ink); } .swatch-chip i:nth-child(3) { background: var(--b-pop1); } .swatch-chip i:nth-child(4) { background: var(--b-pop2); }
+/* Kinds of colours: one line that slides. */
+.mood-row { display: flex; gap: 6px; overflow-x: auto; padding: 6px 0 8px; scrollbar-width: none; } .mood-row::-webkit-scrollbar { display: none; }
+.mood-row .chip { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 38px; } .modal .mood-row .chip, .pd-bar .mood-row .chip { background: #fff; color: #1f1b17; border-color: var(--soft-2); } .modal .mood-row .chip.on, .pd-bar .mood-row .chip.on { background: #164a3a; border-color: #164a3a; color: #fff; }
 .layout-opts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .layout-opt { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 10px; border-radius: 16px; border: 1.5px solid var(--line); background: #fff; font: inherit; cursor: pointer; color: var(--ink); }
 .layout-opt.on { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
@@ -2074,7 +2091,7 @@ button.bhero-lock { border: 0; font: inherit; font-size: 12px; font-weight: 600;
 .cl-ransom .rw-2 { background: #c5dc58; color: #14211b; font-family: ui-monospace, Menlo, Consolas, monospace; font-weight: 600; transform: rotate(-1deg); }
 .cl-ransom .rw-3 { background: #f1b5a0; color: #2b1d10; font-family: "Iowan Old Style", Palatino, Georgia, serif; font-style: italic; transform: rotate(3deg); }
 .cl-title { position: absolute; z-index: 9; transform: rotate(var(--r, 0deg)); background: var(--b-ink); color: var(--b-bg); padding: 12px 14px 14px; box-shadow: 0 10px 24px rgba(0,0,0,.22); display: flex; flex-direction: column; gap: 3px; pointer-events: none; }
-.cl-title small { font-size: 10px; letter-spacing: .14em; text-transform: uppercase; opacity: .8; font-weight: 600; line-height: 1.3; text-wrap: balance; }
+.cl-title small { font-size: 10px; letter-spacing: .14em; text-transform: uppercase; font-weight: 600; line-height: 1.3; text-wrap: balance; }
 .cl-title b { font-family: var(--b-font); font-size: clamp(20px, 6.4cqw, 34px); line-height: 1.02; font-weight: 800; letter-spacing: -.01em; overflow-wrap: anywhere; }
 .cl-spread { container-type: inline-size; }
 .font-serif .cl-title b { font-style: italic; font-weight: 700; }
@@ -2279,9 +2296,9 @@ input:focus, textarea:focus, select:focus { border-color: var(--accent); box-sha
 @keyframes page-loading { from { transform: scaleX(.05); } to { transform: scaleX(.95); } }
 html.has-dialog, html.has-dialog body { overflow: hidden; }
 
-/* search on Explore: phones have no room for it in the top bar */
+/* search on Explore: phones and tablets have no room for it in the top bar */
 .explore-search { display: none; }
-@media (max-width: 799px) { .explore-search { display: block; margin: 0 0 10px; } .explore-search input { padding-top: 14px; padding-bottom: 14px; } }
+@media (max-width: 1279px) { .explore-search { display: block; margin: 0 0 10px; } .explore-search input { padding-top: 14px; padding-bottom: 14px; } }
 .search-count { margin: 4px 0 12px; font-size: 14px; }
 .search input::-webkit-search-cancel-button { -webkit-appearance: none; }
 
@@ -3193,10 +3210,11 @@ html:has(.lboard.on-canvas) { overflow: hidden; overscroll-behavior: none; }
 .who-opts button { display: grid; grid-template-columns: 24px 1fr 20px; align-items: center; gap: 12px; min-height: 60px; padding: 10px 14px; text-align: left; border: 1.5px solid var(--line); border-radius: 14px; background: #fff; color: var(--ink); font: inherit; cursor: pointer; }
 .who-opts button.on { border-color: #164a3a; background: #f3f8f5; }
 .who-opts b { display: block; font-size: 15px; } .who-opts small { display: block; margin-top: 2px; font-size: 13px; color: var(--ink-2); overflow-wrap: anywhere; }
+.who-opts em { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: #164a3a; color: #fff; font-size: 11px; font-style: normal; font-weight: 600; vertical-align: 1px; }
 .who-opts i { width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid #b9b9b9; } .who-opts .on i { border: 6px solid #164a3a; }
 .who-note { background: #f5f5f3; border-radius: 14px; padding: 12px 14px; display: grid; gap: 6px; } .who-note p { margin: 0; font-size: 14px; line-height: 1.45; }
 .who-note.warn { background: #fdf3dc; }
-.who-done { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 600; color: #164a3a; }
+.who-done { display: flex; align-items: center; gap: 8px; margin: 12px 0 2px; font-weight: 600; color: #164a3a; }
 
 /* More detail on flow chart steps: kinds, answers, colours, photos, and everything written out. */
 .fc-sum { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 0 12px 10px; font-size: 13px; color: var(--b-sub); } .fc-sum b { color: var(--b-ink); } .fc-sum .chip.on { background: var(--b-ink); color: var(--b-bg); }

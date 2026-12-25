@@ -1019,3 +1019,14 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - **Learn a skill has a new area, "Beauty and style",** plus card games, puzzles, band instruments, preserving and more. The first skills shown are a wider mix.
 - **Three real London places added:** Kiwanis Seniors' Community Centre, Hamilton Road Seniors' Centre and London Bridge Centre.
 - No database change. The ideas and places add themselves after a deploy.
+
+## 112. "Who can see" says when it's already on (Dec 25, 2026, Brenden thought it was broken)
+
+- **The setting was saving; the sheet didn't look like it.** Opened on a board already set to Everyone, it ended in a greyed-out "It's set to everyone", which read as "it won't let me".
+- **No greyed-out button when there's nothing to change.** The choice that's on is marked "On now", and the sheet ends with "Everyone on Lively can see it now." and a Done button that closes it.
+
+## 113. More colour combinations (Dec 25, 2026, Brenden's request)
+
+- **60 instead of 24,** in four groups (Soft, Bright, Earthy, Dark) so the longer list stays quick to look through. `THEME_MOODS` in `lib/boardTheme.ts` holds the groups, and "Surprise me" under Colours picks from the group that's open. Profiles use the same ones.
+- **A new combination is six colours, not three:** background, words, accent, and three more (`popsOf`) for the shapes behind photos, so the Shapes layout matches the board.
+- **The first 24 are unchanged,** including the shared set behind their shapes, so nobody's board looks different.

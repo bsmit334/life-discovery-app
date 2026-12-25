@@ -42,12 +42,13 @@ import RenameBoard, { useAskRename } from "./board/RenameBoard";
 import ShareBoard from "./board/ShareBoard";
 import WhoSees, { type Shown, useAskInvite, useWhoSees, visIcon } from "./board/WhoSees";
 import { boardVars, themeVars } from "./board/vars";
+import Swatches, { Swatch } from "./board/Swatches";
 import { labelOf, TileMedia, photoOf, themeLabel, openHref, fmtDate, countdown, daysUntil, tilt, type Item, sheetSize, spokenTitle } from "./board/media";
 import { LABEL_MAX, shortName } from "@/lib/shortName";
 import type { JourneyPhoto } from "@/lib/journey";
 import { BOARD_STATES, BOARD_STATE_LABELS, CATEGORY_LABELS, type BoardItem, type BoardState, type Reflection } from "@/lib/types";
 import {
-  BOARD_FONTS, newCardId, BOARD_LAYOUTS, MAX_CARDS, MAX_SECTION_DEPTH, BOARD_SHAPES, isCollageLayout, type ShapeId, BOARD_THEMES, REELS_KEY, SECTION_PRESETS, TILE_SIZES, sectionKey, TILE_SIZE_LABELS, arrange, weave, autoSize, cleanStyle, sectionTileId,
+  BOARD_FONTS, newCardId, BOARD_LAYOUTS, MAX_CARDS, MAX_SECTION_DEPTH, BOARD_SHAPES, isCollageLayout, type ShapeId, BOARD_THEMES, REELS_KEY, SECTION_PRESETS, TILE_SIZES, sectionKey, TILE_SIZE_LABELS, arrange, weave, autoSize, cleanStyle, sectionTileId, popsOf,
   type BoardCard, type BoardFontId, type BoardLayoutId, type BoardSection, type BoardStyle, type BoardThemeId, type TileSize,
 } from "@/lib/boardTheme";
 import { SECTION_PHOTOS, sectionPhoto } from "@/lib/photos";
@@ -723,7 +724,7 @@ export default function Board({
     updateSection(p.theme ? { ...p } : { theme: sec?.theme ?? view.theme, ...p });
   }
   const sameColours = { on: !sec?.theme && !sec?.bgColor && !sec?.inkColor && !sec?.accentColor && !sec?.paperColor, theme: style.theme, back: () => { if (changing) remember(); updateSection({ theme: null, bgColor: null, inkColor: null, accentColor: null, paperColor: null }); } };
-  const palette = [...new Set([view.accentColor ?? BOARD_THEMES[view.theme].accent, view.inkColor ?? BOARD_THEMES[view.theme].ink, "#f1b5a0", "#9ec5e8", "#f4d35e", view.paperColor ?? BOARD_THEMES[view.theme].card])];
+  const palette = [...new Set([view.accentColor ?? BOARD_THEMES[view.theme].accent, view.inkColor ?? BOARD_THEMES[view.theme].ink, ...popsOf(view.theme), view.paperColor ?? BOARD_THEMES[view.theme].card])];
   function pickedPiece(): Picked | null {
     if (!picked || !arranging) return null;
     const pos = scopedFree[picked] ?? freeRef.current?.places()[picked];
@@ -2015,12 +2016,7 @@ export default function Board({
             </div>
             <div className="field">
               <label>Its look</label>
-              <div className="theme-swatches">
-                <button className={`swatch ${!newSec.theme ? "on" : ""}`} style={themeVars(style.theme)} onClick={() => setNewSec({ ...newSec, theme: null })}><span className="swatch-chip"><i /><i /></span>Same as board</button>
-                {(Object.keys(BOARD_THEMES) as BoardThemeId[]).map((t) => (
-                  <button key={t} className={`swatch ${newSec.theme === t ? "on" : ""}`} style={themeVars(t)} onClick={() => setNewSec({ ...newSec, theme: t })}><span className="swatch-chip"><i /><i /></span>{BOARD_THEMES[t].label}</button>
-                ))}
-              </div>
+              <Swatches value={newSec.theme} onPick={(theme) => setNewSec({ ...newSec, theme })} first={<Swatch theme={style.theme} label="Same as board" on={!newSec.theme} onPick={() => setNewSec({ ...newSec, theme: null })} />} />
             </div>
             <div className="field">
               <label>Layout</label>
