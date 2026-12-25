@@ -20,6 +20,7 @@ import { cityToday } from "@/lib/dates";
 import { albumPeeks, listPhotos } from "@/lib/boardPhotos";
 import { REELS_KEY, sectionKey } from "@/lib/boardTheme";
 import { slidesOf } from "@/lib/postMedia";
+import { myYear } from "@/lib/yearBoards";
 import { getBoardVisibility } from "@/lib/sharing";
 import { helperLink } from "@/lib/helper";
 import BoardSwitcher, { ShareBoardPromo } from "@/components/board/BoardSwitcher";
@@ -36,8 +37,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
       return { ...b, activity, cover: post ? { kind: post.mediaKind, url: post.mediaUrl, still: slidesOf(post)[0].poster, href: `/p/${post.id}` } : null };
     }),
   );
-  const [goals, style, reflections, journey, shareLink, other, vis] = await Promise.all([
-    listGoals(u.id), getBoardStyle(u.id), listReflections(u.id), listJourneyPhotos(u.id), myShareLink(u.id, "board"), listBoards(u.id), getBoardVisibility(u.id),
+  const [goals, style, reflections, journey, shareLink, other, vis, year] = await Promise.all([
+    listGoals(u.id), getBoardStyle(u.id), listReflections(u.id), listJourneyPhotos(u.id), myShareLink(u.id, "board"), listBoards(u.id), getBoardVisibility(u.id), myYear(u.id),
   ]);
   // Another of your boards, if you picked one; otherwise your personal board.
   const current = other.boards.find((b) => b.id === sp.b) ?? null;
@@ -77,7 +78,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
   return (
     <main className="page board-page">
       <Nav admin={u.role === "admin"} name={u.name} />
-      {other.available && <BoardSwitcher boards={other.boards.map((b) => ({ id: b.id, name: b.name, visibility: b.visibility, ownerName: b.role === "editor" ? b.owner.name : null, editors: b.editors.length, album: !!b.style.album }))} albumsOn={album.available} current={current?.id ?? null} main={vis.visibility} mainName={style.style.title} />}
+      {other.available && <BoardSwitcher boards={other.boards.map((b) => ({ id: b.id, name: b.name, visibility: b.visibility, ownerName: b.role === "editor" ? b.owner.name : null, editors: b.editors.length, album: !!b.style.album }))} albumsOn={album.available} year={year.available ? year : null} current={current?.id ?? null} main={vis.visibility} mainName={style.style.title} />}
       <Board
         key={current?.id ?? "personal"}
         boards={other.boards.map((b) => ({ id: b.id, name: b.name, visibility: b.visibility, itemIds: b.itemIds, role: b.role, owner: b.owner, editors: b.editors, album: !!b.style.album, peek: peeks[b.id] ?? null }))}

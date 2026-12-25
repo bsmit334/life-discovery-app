@@ -24,6 +24,11 @@ describe("18+ and terms at signup", () => {
     expect(ageOn("2008-12-21", today)).toBe(17);
     expect(ageOn("2008-02-30", today)).toBeNaN();
   });
+  it("takes birth dates from 1900 onward only", () => {
+    expect(() => checkSignupConsent({ birthDate: "1899-12-31", acceptTerms: true }, today)).toThrow(/1900 onward/);
+    expect(() => checkSignupConsent({ birthDate: "0001-01-01", acceptTerms: true }, today)).toThrow();
+    expect(() => checkSignupConsent({ birthDate: "1900-01-01", acceptTerms: true }, today)).not.toThrow();
+  });
   it("blocks under-18s, missing dates and unticked terms", () => {
     expect(() => checkSignupConsent({ birthDate: "2008-12-21", acceptTerms: true }, today)).toThrow(/18 and over/);
     expect(() => checkSignupConsent({ birthDate: "", acceptTerms: true }, today)).toThrow(/date of birth/);

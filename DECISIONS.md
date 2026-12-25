@@ -981,3 +981,30 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - **Drawn on the phone** (`components/year/paint.ts`), so what plays is exactly the picture that's shared, and the server does nothing. Every page is drawn before Share can be tapped, because phones only open their menu straight from a tap.
 - **What never goes in:** notes, journals, albums, dates with someone, friends' names (only a count), and photos of businesses or other people's posts (`mayPost`). Anything else can be left out by hand.
 - **Home shows it from Dec 24 to Jan 14** and it can be hidden. In January the "recap is ready" notice points to the whole year.
+
+## 109. A 2027 board with friends (Dec 25, 2026, Brenden's request)
+
+- **One page for a group of friends** (`/2027`): everyone's own list of goals and things to try, a shared list of things to do together, and cheers. `lib/yearBoards.ts` and `components/year/`, tables in `supabase/053_year_boards.sql`. Until that runs, it stays hidden.
+- **Its own page, not another collage.** A Life Board shows saves and photos. This one is about people, progress and cheering, so it has its own layout and a link beside your boards.
+- **Nobody is put on a board.** Friends are asked and say yes or no, and a no is quiet. The invite link opens to anyone and shows the board's name and who's on it, never goals. The person who made it can turn the link off, and turning it on again makes a new one.
+- **Inviting is the usual list** (friends, group chats, anyone by name, a phone number, a link). A new person who signs up from the link lands straight back on the board, before the set-up questions, like plan invites.
+- **Cheers are set phrases,** so there's nothing to moderate, and they show names, not a score. No streaks, no ranking of who's done most.
+- **Few alerts.** An invite can buzz a phone. Everything else waits in the app: finishing things and cheering at most once a day for each friend, and one check-in a month if something's still open.
+- **It outlives its maker.** If they leave or delete their account, whoever has been on it longest looks after it. Your own list leaves with you.
+- **The picture for Instagram has only your own list,** never a friend's name or goal.
+- The suggestion on Home ends January 31. After that Home only shows it to people on a board.
+
+## 111. The AI helper, built and switched off (Dec 25, 2026, Brenden's request)
+
+Brenden wants an AI in the app that can "adjust the boards, update things like my fitness programs, calories or recipes", and asked for the framework first. No AI account, key or paid call was made.
+
+- **The AI never writes anything.** It can read, and it can suggest. A suggestion is a card with before and after, kept in `helper_changes` until someone presses Save. Saving goes through the same functions as a change made by hand, so every check and limit still applies, and each step gives back the step that undoes it.
+- **What isn't on the card can't be saved.** The card is worked out from the data itself (`lib/helper/outline.ts`), not from what the AI says it did. `tests/helper.test.ts` changes every detail and checks a line shows.
+- **Nothing is written over.** If the thing changed after the suggestion, saving or undoing stops and says so.
+- **Off means off.** Members see no page, link or mention until `HELPER_MODEL`, `ANTHROPIC_API_KEY` and `HELPER_FOR=everyone` are all set. Admins get a practice version with a few fixed phrases that never contacts an AI.
+- **Each person turns it on, and the food diary is a second, separate yes.** Without that yes the AI isn't even given the diary's tools. It never opens journals, messages, bookings, photos, logged workouts, or what a friend made.
+- **It can't make up calories.** A number has to come from Lively's food list or the person's own words, checked in code. It never proposes a calorie target, and the 1,200 lowest still holds.
+- **It can't delete** boards, plans or recipes. It can take something off a board, which only hides it.
+- **Two spending limits:** dollars a month for the whole app, checked before every call, and messages a day for each person. Ready for three Claude sizes, so the choice is one setting.
+- **The conversation isn't kept.** It lives in the browser until the page closes. Suggested changes are kept 30 days so they can be undone.
+- **Someone who sounds in crisis gets the support card,** and their words aren't sent to an AI.

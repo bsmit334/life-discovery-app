@@ -49,6 +49,8 @@ import { readiness } from "@/lib/quickstart";
 import { weeklyPick } from "@/lib/weeklyPick";
 import { partnerEventsFor } from "@/lib/eventPromo";
 import HomeDays from "@/components/occasions/HomeDays";
+import HomeYear from "@/components/year/HomeYear";
+import { myYear } from "@/lib/yearBoards";
 import { comingUp, LEAD_DAYS } from "@/lib/occasions";
 import PartnerShelf from "@/components/events/PartnerShelf";
 
@@ -69,7 +71,7 @@ export default async function Home() {
   // Real dated events for this weekend, from What's on.
   const [wkFrom, wkTo] = weekendRange(todayInLondon());
   // Everything that doesn't depend on something else is asked for together, so nobody waits for one after another.
-  const [feed, board, reflections, weekendEvents, partners, trust, survey, stories, matches, me, prefs, friends, media, all, off, seenBefore, people] = await Promise.all([
+  const [feed, board, reflections, weekendEvents, partners, trust, survey, stories, matches, me, prefs, friends, media, all, off, seenBefore, people, year] = await Promise.all([
     getFeed(u.id, city, refreshed), listBoard(u.id), listReflections(u.id),
     listEvents(u.id, { city, from: wkFrom, to: wkTo, limit: 60 }).catch(() => [] as CityEventView[]),
     partnerEventsFor(u.id, city), // Lively partners' events (labelled), only for people whose interests match them.
@@ -78,6 +80,7 @@ export default async function Home() {
     homeMedia(u.id, city, refreshed, from).catch((e) => { console.warn("home videos:", (e as Error).message); return [] as HomeMedia[]; }),
     allPublished(city), setAside(u.id), shownBefore(u.id, refreshed),
     suggestPeople(u.id).then((s) => [...s.followsYou, ...s.mayKnow].slice(0, PEOPLE)).catch((e) => { console.warn("home friends:", (e as Error).message); return []; }),
+    myYear(u.id),
   ]);
   // Certificates and side businesses are better found in Careers than on Home.
   const paperwork = (r: Recommendation) => /^gd_(cert|biz|skill|hustle)-/.test(r.activity.id);
@@ -124,6 +127,8 @@ export default async function Home() {
     looking && <YearCard year={looking} />,
     // Big days about a month away, so there's time to plan them. Only here: never a notification.
     <HomeDays days={comingUp(todayInLondon(), LEAD_DAYS)} />,
+    // Suggested around New Year's. After that it's only for people who are on one.
+    year.available && (year.boards.length > 0 || year.invites.length > 0 || cityToday() < "2027-02-01") && <HomeYear year={year} offer={cityToday() < "2027-02-01"} />,
     thisWeekend.length > 0 && (
         <>
           <div className="row between"><h2 className="section-title">This weekend in {CITIES[city].name}</h2><Link href="/events?when=weekend" className="btn sm">See all</Link></div>

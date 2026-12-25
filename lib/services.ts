@@ -650,6 +650,7 @@ export async function exportMyData(userId: string) {
     workouts: await (await import("./workoutStore")).exportWorkouts(userId),
     recipesAndPlans: await (await import("./ownGuides")).exportOwnGuides(userId),
     calendar: await (await import("./calendar")).exportCalendar(userId),
+    yearBoards: await (await import("./yearBoards")).exportYear(userId),
     trips: await (await import("./tripStore")).exportTrips(userId),
     helperChanges: await (await import("./helper/store")).exportChanges(userId),
     foodDiary: await (await import("./foodDiary")).exportDiary(userId),
@@ -682,6 +683,7 @@ export async function deleteMyAccount(userId: string) {
   const extra = [...(await journeyPaths(userId)), ...ownUploadsIn((await getBoardStyle(userId)).style, userId), ...storyFiles,
     ...(await (await import("./boards")).boardUploads(userId)).flatMap((st) => ownUploadsIn(st, userId))];
   const album = await (await import("./boardPhotos")).photoFiles(userId);
+  const { passOnYearBoards } = await import("./yearBoards");
   await (await db()).transaction(async (tx) => {
     const [u] = await tx.query("select role from users where id = $1", [userId]);
     if (!u) throw new AppError(404, "Not found.");
@@ -694,6 +696,7 @@ export async function deleteMyAccount(userId: string) {
     await tx.query("delete from activities where submitted_by = $1 and business_id is null", [userId]);
     await tx.query("delete from city_events where submitted_by = $1 and source = 'member'", [userId]);
     await forgetAnswers(tx, userId);
+    await passOnYearBoards(tx, userId);
     // Everything the user owns (posts, follows, likes, board, reflections) cascades from the users row.
     await tx.query("delete from users where id = $1", [userId]);
   });

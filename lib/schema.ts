@@ -1488,6 +1488,52 @@ create index if not exists workout_logs_plan_idx on workout_logs(plan_id);
 alter table workout_logs enable row level security;
 alter table board_blocks drop constraint if exists board_blocks_kind_check;
 alter table board_blocks add constraint board_blocks_kind_check check (kind in ('flow','booking','link','list','budget','tracker','note','board','recipe','program','records','journal','workout','cookbook','collection'));
+-- 2027 boards with friends (supabase/053)
+create table if not exists year_boards (
+  id text primary key,
+  user_id text not null references users(id) on delete cascade,
+  year int not null default 2027,
+  name text not null,
+  token text not null unique,
+  link_on boolean not null default true,
+  created_at timestamptz not null default now()
+);
+create index if not exists year_boards_user_idx on year_boards(user_id);
+create table if not exists year_people (
+  board_id text not null references year_boards(id) on delete cascade,
+  user_id text not null references users(id) on delete cascade,
+  status text not null default 'invited' check (status in ('invited','in')),
+  invited_by text references users(id) on delete set null,
+  created_at timestamptz not null default now(),
+  primary key (board_id, user_id)
+);
+create index if not exists year_people_user_idx on year_people(user_id);
+create table if not exists year_goals (
+  id text primary key,
+  board_id text not null references year_boards(id) on delete cascade,
+  user_id text not null references users(id) on delete cascade,
+  together boolean not null default false,
+  title text not null,
+  target int check (target between 2 and 100000),
+  count int not null default 0 check (count >= 0),
+  done_on date,
+  activity_id text references activities(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+create index if not exists year_goals_board_idx on year_goals(board_id, created_at);
+create index if not exists year_goals_user_idx on year_goals(user_id);
+create table if not exists year_cheers (
+  goal_id text not null references year_goals(id) on delete cascade,
+  user_id text not null references users(id) on delete cascade,
+  word text not null,
+  created_at timestamptz not null default now(),
+  primary key (goal_id, user_id)
+);
+create index if not exists year_cheers_user_idx on year_cheers(user_id);
+alter table year_boards enable row level security;
+alter table year_people enable row level security;
+alter table year_goals enable row level security;
+alter table year_cheers enable row level security;
 -- the AI helper (supabase/056)
 create table if not exists helper_settings (
   user_id text primary key references users(id) on delete cascade,
