@@ -14,7 +14,7 @@ import FreeBoard, { type FreeHandle } from "./board/FreeBoard";
 import ArrangeBar, { type Picked } from "./board/ArrangeBar";
 import Colours, { type ColourPatch } from "./board/Colours";
 import { measureBoard } from "./board/measure";
-import { BOARD_ID, SQUARE_SHAPES, TITLE_ID, boardWidth, freeScope, freeWidth } from "@/lib/freeBoard";
+import { BOARD_ID, SQUARE_SHAPES, TITLE_ID, boardWidth, freeScope, freeWidth, type Area } from "@/lib/freeBoard";
 import ReelsBoard from "./board/ReelsBoard";
 import CardComposer from "./board/CardComposer";
 import { CardFace, CoverLayout, ScrapbookLayout, VisionLayout, type Piece } from "./board/Looks";
@@ -48,7 +48,7 @@ import { LABEL_MAX, shortName } from "@/lib/shortName";
 import type { JourneyPhoto } from "@/lib/journey";
 import { BOARD_STATES, BOARD_STATE_LABELS, CATEGORY_LABELS, type BoardItem, type BoardState, type Reflection } from "@/lib/types";
 import {
-  BOARD_FONTS, newCardId, BOARD_LAYOUTS, MAX_SECTION_DEPTH, BOARD_SHAPES, isCollageLayout, type ShapeId, BOARD_THEMES, REELS_KEY, SECTION_PRESETS, TILE_SIZES, sectionKey, TILE_SIZE_LABELS, arrange, weave, autoSize, cleanStyle, sectionTileId, popsOf,
+  BOARD_FONTS, newCardId, BOARD_LAYOUTS, MAX_CARDS, MAX_SECTION_DEPTH, BOARD_SHAPES, isCollageLayout, type ShapeId, BOARD_THEMES, REELS_KEY, SECTION_PRESETS, TILE_SIZES, sectionKey, TILE_SIZE_LABELS, arrange, weave, autoSize, cleanStyle, sectionTileId, popsOf,
   type BoardCard, type BoardFontId, type BoardLayoutId, type BoardSection, type BoardStyle, type BoardThemeId, type TileSize,
 } from "@/lib/boardTheme";
 import { SECTION_PHOTOS, sectionPhoto } from "@/lib/photos";
@@ -700,13 +700,17 @@ export default function Board({
     saveStyle({ off: style.off.filter((x) => x !== offKey(id) && x !== id) });
     setSheet(null);
   }
+  /** Nobody should ever meet this, but words and shapes must never vanish without a reason. */
+  const cardsFull = () => { if (style.cards.length < MAX_CARDS) return false; setToast({ text: `This board has ${MAX_CARDS.toLocaleString("en-CA")} words and shapes, which is as many as it can keep.` }); return true; };
   function addShape(shape: ShapeId) {
+    if (cardsFull()) return setSheet(null);
     remember();
     const n = style.cards.length;
     saveStyle({ cards: [{ id: newCardId(), kind: "shape", text: "", color: palette[n % palette.length], photo: null, section: collection, shape }, ...style.cards] });
     setSheet(null);
   }
   function copyCard(c: BoardCard) {
+    if (cardsFull()) return;
     remember();
     const all = places(), from = all[c.id], id = newCardId();
     saveStyle({ cards: [{ ...c, id }, ...style.cards] });
@@ -817,6 +821,7 @@ export default function Board({
   function saveCard(c: BoardCard) {
     if (changing) remember();
     const exists = style.cards.some((x) => x.id === c.id);
+    if (!exists && cardsFull()) return;
     saveStyle({ cards: exists ? style.cards.map((x) => (x.id === c.id ? c : x)) : [c, ...style.cards] });
     setComposing(null);
   }
@@ -1144,7 +1149,8 @@ export default function Board({
             <FreeBoard
               pieces={pieces} photos={photos} free={scopedFree} handle={freeRef} scale={() => canvas.current?.scale() ?? 1}
               title={isOff(TITLE_ID) ? undefined : collection ? secLabel(collection) : title} tagline={collection ? photoCount : board && !sharedAlbum ? style.tagline : tagline}
-              arranging={arranging} picked={picked} onPick={setPicked} onChange={arranging ? (next) => { remember(); saveFree(next); } : undefined}
+              arranging={arranging} picked={picked} onPick={setPicked} onChange={arranging ? (next) => { remember(); saveFree(next); } : undefined} onLand={saveFree}
+              pan={(x, y) => canvas.current?.pan(x, y)} follow={(el) => canvas.current?.reveal(el)}
               onOpen={tapPiece} onCard={tapCard} onTitle={() => (canRename ? askName() : customize())} badge={badge}
             />
           )}
@@ -1418,6 +1424,11 @@ export default function Board({
             <Canvas key={`${collection ?? ""}|${view.layout}|${arranging && looksLayout}`} handle={canvas} locked={arranging} whole={panel !== null} spot={`${board?.id ?? ""}|${collection ?? ""}`} arrival={arranging ? null : arrival} onArrived={() => setArrival(null)}
               onLeave={arranging || open || (!collection && !board) ? undefined : stepBack}
               onDeep={arranging || open ? undefined : (id, el) => { const i = folders.find((x) => (x.section!.key || x.id) === id); if (i) { tapped.current = el; openPiece(i); } }} name={collection ? secLabel(collection) : title}
+              {...(free ? {
+                spread: () => { const l = freeRef.current?.lay(), k = freeWidth(scopedFree) / 100, px = (a: Area) => ({ x: a.x * k, y: a.y * k, w: a.w * k, h: a.h * k }); return l ? { all: px(l.all), home: px(l.home), hits: (a) => freeRef.current!.hits({ x: a.x / k, y: a.y / k, w: a.w / k, h: a.h / k }) } : null; },
+                onSee: (a) => { const k = freeWidth(scopedFree) / 100; freeRef.current?.see({ x: a.x / k, y: a.y / k, w: a.w / k, h: a.h / k }); },
+                onEmpty: arranging ? () => setPicked(null) : undefined,
+              } satisfies Partial<React.ComponentProps<typeof Canvas>> : {})}
               wide={free ? freeWidth(scopedFree) : undefined} layout={arranging && looksLayout ? "grid" : view.layout} pieces={collageLayout ? intoSpreads(pieces).length * 7 : pieces.length} squares={squares} blocks={onlyFolders && view.layout === "collage" ? folders.length + (folders.length % 2) : undefined}>
               {titled ? <header className="bc-title" data-pid={TITLE_ID}><h1>{collection ? secLabel(collection) : title}</h1>{!collection && <p>{tagline}</p>}</header> : <h1 className="sr-only">{collection ? secLabel(collection) : title}</h1>}
               {body}

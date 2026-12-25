@@ -51,8 +51,9 @@ export function closeGaps(places: Places, shown: string[], movable: Set<string>,
   for (const hole of left.reverse()) {
     const all = Object.values(out), above = all.filter((q) => q.y < foot(hole) && foot(q) <= hole.y + tall(hole) / 2), below = all.filter((q) => !above.includes(q));
     if (!below.length) continue;
-    const up = Math.min(...below.map((q) => q.y)) - Math.max(0, ...above.map(foot)) - GAP;
-    if (up > GAP) for (const id of Object.keys(out)) if (below.includes(out[id])) out[id] = { ...out[id], y: out[id].y - up };
+    const up = Math.min(...below.map((q) => q.y)) - Math.max(...(above.length ? above.map(foot) : [0])) - GAP;
+    // Only what the hole itself took up: on a spread-out board, the space around it was left on purpose.
+    if (up > GAP) for (const id of Object.keys(out)) if (below.includes(out[id])) out[id] = { ...out[id], y: out[id].y - Math.min(up, tall(hole) + GAP * 2) };
   }
   return out;
 }
