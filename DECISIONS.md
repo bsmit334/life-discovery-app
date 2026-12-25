@@ -363,7 +363,7 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 - The server runs in Montréal (`regions` in `vercel.json`), next to the database. It used to run in Washington, so every question to the database crossed the border and back.
 - Published listings are kept in server memory (`allPublished`): changes show at once on the same server, within about two minutes on others. Never edit an item from it in place. Any write to `activities` through `lib/db.ts` clears it.
 - Built-in content is checked once per released version, not on every server start (mark: `app_flags` key `seeded:<version>`).
-- No `loading.tsx` files (since section 114): React holds a finished page back about 300 ms once a loading screen has been shown, and they were shown on every tap. The tapped tab lights up at once, the old page stays, and grey shapes only cover it after 350 ms (`components/PageChrome.tsx`, `PageLoading.tsx`).
+- No `loading.tsx` files (since section 115): React holds a finished page back about 300 ms once a loading screen has been shown, and they were shown on every tap. The tapped tab lights up at once, the old page stays, and grey shapes only cover it after 350 ms (`components/PageChrome.tsx`, `PageLoading.tsx`).
 - Links in long lists use `prefetch={false}`: each visible link was asking the server for its page.
 - Card grids load in separate blocks of 36, so cards already on screen never move. Photos have their space set before they load.
 - The map fetches small pins from `/api/map/pins` and draws only what's on screen. Never put a whole city's places in a page.
@@ -1031,7 +1031,17 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - **A new combination is six colours, not three:** background, words, accent, and three more (`popsOf`) for the shapes behind photos, so the Shapes layout matches the board.
 - **The first 24 are unchanged,** including the shared set behind their shapes, so nobody's board looks different.
 
-## 114. Taps between pages are nearly instant (Dec 25, 2026, Brenden's request)
+## 114. An age range you can choose to share (Dec 25, 2026, Brenden's request)
+
+- **Brenden asked for age to help pick what appeals, without discriminating.** This changes one line of section 81, where age wasn't used at all. Gender still isn't.
+- **Optional, three broad ranges** (18 to 34, 35 to 54, 55 and over), asked at set-up and in Settings. Off until someone picks one, and "Rather not say" clears it. We still never store a date of birth.
+- **It can only lift ideas, never lower or hide one.** The most it adds is 0.4. Picking an interest adds 2, and the lift shrinks with everything Lively learns. If someone passes on a topic, it stops for that topic.
+- **Never for jobs, courses, prices, paid spots, events, posts or people.** Nobody else sees it.
+- **"Why this?" says so** when the age range is the only reason.
+- **Where the leanings come from:** `lib/ageRange.ts` names the surveys. The differences they show are small, which is why the lift is. Crafts and card games are our own judgment.
+- **Database: `supabase/057_age_range.sql`.** Until it runs, the question stays hidden and nothing changes.
+
+## 115. Taps between pages are nearly instant (Dec 25, 2026, Brenden's request)
 - Measured first: every tap took 350 to 450 ms, longer than loading the page from scratch, because of the loading screens (see "Speed"). They're gone; `tests/keptPages.test.ts` keeps them out.
 - The other bottom tabs are fetched about a second after a page settles, code included (`components/going.ts`), at most once a minute, and not for people who asked their phone to save data. Tapping one then needs no trip at all.
 - The main browsing pages stay in the browser for 5 minutes after a visit (Life Board 1 minute), so going back is instant. The list is `lib/keptPages.ts`. Messages, notifications and plans with friends are never kept.
