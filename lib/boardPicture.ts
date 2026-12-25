@@ -4,7 +4,7 @@
 import { previewBoard, reach, type SharedBoard, type SharedBoardTile } from "./boards";
 import { db } from "./db";
 import { AppError } from "./errors";
-import { BOARD_ID, SQUARE_SHAPES, TITLE_ID } from "./freeBoard";
+import { BOARD_ID, SQUARE_SHAPES, TITLE_ID, WIDEST, layOf } from "./freeBoard";
 import { photoOf } from "./growth";
 import { SECTION_PHOTOS, sectionPhoto } from "./photos";
 import { familyOf, placesIn } from "./boardView";
@@ -132,9 +132,12 @@ export function placeAll(p: Pick<BoardPicture, "free"> & { look: Pick<PictureLoo
   return piled ? out.reverse() : out;
 }
 
-/** A board arranged by hand, shrunk to fit. A long one shows from its top down. */
+/** A board arranged by hand, shrunk to fit. A long one shows from its top down, a spread-out one shows the part around its name. */
 function byHand(free: Record<string, FreePos>, pieces: PicturePiece[], w: number, h: number): Spot[] {
-  const at = pieces.filter((p) => free[p.id] && p.id !== TITLE_ID && p.id !== BOARD_ID).map((piece) => { const q = free[piece.id]; return { piece, q, h: q.h ?? q.w * 1.25 }; });
+  const mine = pieces.filter((p) => free[p.id] && p.id !== TITLE_ID && p.id !== BOARD_ID);
+  const lay = layOf(Object.fromEntries([...(free[TITLE_ID] ? [TITLE_ID] : []), ...mine.map((p) => p.id)].map((id) => [id, free[id]])));
+  const near = lay ? mine.filter((p) => { const q = free[p.id], m = q.x + q.w / 2; return lay.ids.has(p.id) && m >= lay.home.x && m <= lay.home.x + lay.home.w && q.y >= lay.home.y - 1; }) : [];
+  const at = (lay && (lay.all.w > WIDEST || near.length < mine.length) && near.length >= Math.min(3, mine.length) ? near : mine).map((piece) => { const q = free[piece.id]; return { piece, q, h: q.h ?? q.w * 1.25 }; });
   if (!at.length) return [];
   const x0 = Math.min(...at.map((a) => a.q.x)), y0 = Math.min(...at.map((a) => a.q.y)), x1 = Math.max(...at.map((a) => a.q.x + a.q.w));
   const wide = Math.max(20, x1 - x0), most = (h / w) * wide * 1.35;

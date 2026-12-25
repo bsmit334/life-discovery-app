@@ -141,6 +141,7 @@ export default function NavBar({ admin, name = "", username = "", avatarUrl, imm
           {admin && <Link href="/admin" className={active("/admin")}>Admin</Link>}
         </nav>
         <Suspense fallback={<div className="search" />}><SearchBox /></Suspense>
+        <Link href="/discover" className="icon-btn search-go" aria-label="Search" title="Search"><Icon name="search" size={24} /></Link>
         {!guest && create}
         {!guest && <Link href="/feed" className={`icon-btn ${active("/feed") || active("/friends") || active("/people")}`} aria-label="Friends: following, going out and find friends" title="Friends"><Icon name="people" size={24} /></Link>}
         {!guest && chats}
