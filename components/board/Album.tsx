@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Icon from "../Icon";
 import { call } from "@/lib/client";
+import { changedSomething } from "@/lib/ownChange";
 import { apart, photoDay, photoSrc, takenDay, type AlbumPhoto } from "@/lib/albums";
 import { cityToday, fmtDate } from "@/lib/dates";
 import { REPORT_KINDS, type ReportKind } from "@/lib/reportKinds";
@@ -46,6 +47,7 @@ export async function sendPhoto<T>(f: File, url: string, fields: Record<string, 
   // A date in the future is a camera with the wrong clock.
   if (taken && taken <= cityToday()) d.set("takenOn", taken);
   const r = await fetch(url, { method: "POST", body: d });
+  changedSomething();
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || "That photo didn't upload. Try again.");
   return j as T;

@@ -13,6 +13,7 @@ import { toPin } from "@/lib/mapPins";
 import { mapPosts } from "@/lib/social";
 
 export const dynamic = "force-dynamic";
+export const unstable_dynamicStaleTime = 300; // kept a while after a visit: lib/keptPages.ts
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ place?: string; for?: string } & Record<string, string | string[] | undefined>> }) {
   const { user: u, id: viewer } = await pageViewer();

@@ -1,5 +1,6 @@
 "use client";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useGo } from "@/components/going";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { forgetSearches, recentSearches, rememberSearch, type RecentSearch } from "@/lib/recentSearches";
@@ -10,7 +11,7 @@ import { useSearch } from "./useSearch";
 
 /** Searches everything in Lively and shows the best matches while you type. Enter opens the full results. */
 export default function SearchBox({ className = "search", onGo }: { className?: string; /** Called when a result or the full results are opened. */ onGo?: () => void }) {
-  const router = useRouter();
+  const visit = useGo();
   const inUrl = useSearchParams().get("q") ?? "";
   const [q, setQ] = useState(inUrl);
   const [open, setOpen] = useState(false);
@@ -32,7 +33,7 @@ export default function SearchBox({ className = "search", onGo }: { className?: 
   const leave = () => { setOpen(false); (document.activeElement as HTMLElement | null)?.blur(); onGo?.(); };
   const showing = open && term.length >= 2 && (hits.length > 0 || ready);
   const lately = open && !term && recent.length > 0;
-  const go = (href: string) => { leave(); router.push(href); };
+  const go = (href: string) => { leave(); visit(href); };
   const everything = () => { rememberSearch({ label: term, href: searchHref(term), icon: "search" }); go(searchHref(term)); };
   const opened = (h: SearchHit) => { rememberSearch({ label: h.title, href: h.href, icon: h.icon }); leave(); };
   function onKeyDown(e: React.KeyboardEvent) {
@@ -44,7 +45,7 @@ export default function SearchBox({ className = "search", onGo }: { className?: 
     document.getElementById(`${list}-${next}`)?.scrollIntoView({ block: "nearest" });
   }
   return (
-    <form ref={box} className={className} role="search" onSubmit={(e) => { e.preventDefault(); const h = showing ? hits[at] : undefined; if (h) { opened(h); router.push(h.href); } else if (term) everything(); else go("/discover"); }}
+    <form ref={box} className={className} role="search" onSubmit={(e) => { e.preventDefault(); const h = showing ? hits[at] : undefined; if (h) { opened(h); visit(h.href); } else if (term) everything(); else go("/discover"); }}
       onBlur={(e) => { if (e.relatedTarget && !box.current?.contains(e.relatedTarget as Node)) setOpen(false); }}>
       <span className="search-field">
         <Icon name="search" size={18} />

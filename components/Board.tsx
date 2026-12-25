@@ -1,4 +1,5 @@
 "use client";
+import { useGo } from "@/components/going";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -161,6 +162,7 @@ export default function Board({
   design?: ReactNode;
 }) {
   const router = useRouter();
+  const visit = useGo();
   const [allItems, setItems] = useState(initial);
   const [boards, setBoards] = useState(initialBoards);
   const board = current ? boards.find((b) => b.id === current) ?? null : null;
@@ -596,7 +598,7 @@ export default function Board({
     if (i.pair) return setComparing(true);
     if (!i.section) return setEditing(i);
     const open = () => {
-      if (i.section!.href) { crossing = { way: "in", photo: secPhotos[i.id] ?? null }; router.push(i.section!.href); }
+      if (i.section!.href) { crossing = { way: "in", photo: secPhotos[i.id] ?? null }; visit(i.section!.href); }
       else { go(i.section!.key, "board", secPhotos[i.id]); setState("all"); }
     };
     if (tapped.current && canvas.current) canvas.current.flyTo(tapped.current, open);
@@ -605,7 +607,7 @@ export default function Board({
   /** Zooming out of a section goes back to the board it sits on; out of a separate board, to your Life Board. */
   function stepBack() {
     if (collection) { setCollection(collection !== REELS_KEY ? secConf(collection)?.parent ?? null : null); setState("all"); }
-    else if (board) { crossing = { way: "out", from: sectionTileId(`board ${board.id}`) }; router.push("/board"); }
+    else if (board) { crossing = { way: "out", from: sectionTileId(`board ${board.id}`) }; visit("/board"); }
   }
   const stepOut = () => { if (!canvas.current?.stepOut()) stepBack(); };
   /** Make a separate board part of your Life Board. */

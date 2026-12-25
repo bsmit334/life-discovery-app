@@ -7,6 +7,7 @@ import { getFeed } from "@/lib/services";
 import { addDays, localDate, niceDate, weekday, weekendEvents } from "@/lib/notifications";
 
 export const dynamic = "force-dynamic";
+export const unstable_dynamicStaleTime = 300; // kept a while after a visit: lib/keptPages.ts
 
 /** "Your weekend picks": a few ideas from your feed plus what's on in London this Saturday and Sunday. */
 export default async function Page() {

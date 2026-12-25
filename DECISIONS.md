@@ -363,7 +363,7 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 - The server runs in Montréal (`regions` in `vercel.json`), next to the database. It used to run in Washington, so every question to the database crossed the border and back.
 - Published listings are kept in server memory (`allPublished`): changes show at once on the same server, within about two minutes on others. Never edit an item from it in place. Any write to `activities` through `lib/db.ts` clears it.
 - Built-in content is checked once per released version, not on every server start (mark: `app_flags` key `seeded:<version>`).
-- Every main page has a `loading.tsx` (`components/PageLoading.tsx`) so a tap answers right away. Bars remember what they showed last. New main pages should add one.
+- No `loading.tsx` files (since section 114): React holds a finished page back about 300 ms once a loading screen has been shown, and they were shown on every tap. The tapped tab lights up at once, the old page stays, and grey shapes only cover it after 350 ms (`components/PageChrome.tsx`, `PageLoading.tsx`).
 - Links in long lists use `prefetch={false}`: each visible link was asking the server for its page.
 - Card grids load in separate blocks of 36, so cards already on screen never move. Photos have their space set before they load.
 - The map fetches small pins from `/api/map/pins` and draws only what's on screen. Never put a whole city's places in a page.
@@ -1014,3 +1014,12 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 
 - **The setting was saving; the sheet didn't look like it.** Opened on a board already set to Everyone, it ended in a greyed-out "It's set to everyone", which read as "it won't let me".
 - **No greyed-out button when there's nothing to change.** The choice that's on is marked "On now", and the sheet ends with "Everyone on Lively can see it now." and a Done button that closes it.
+
+## 114. Taps between pages are nearly instant (Dec 25, 2026, Brenden's request)
+- Measured first: every tap took 350 to 450 ms, longer than loading the page from scratch, because of the loading screens (see "Speed"). They're gone; `tests/keptPages.test.ts` keeps them out.
+- The other bottom tabs are fetched about a second after a page settles, code included (`components/going.ts`), at most once a minute, and not for people who asked their phone to save data. Tapping one then needs no trip at all.
+- The main browsing pages stay in the browser for 5 minutes after a visit (Life Board 1 minute), so going back is instant. The list is `lib/keptPages.ts`. Messages, notifications and plans with friends are never kept.
+- Kept pages must never hide something you just did. Everything that saves goes through `call()` in `lib/client.ts`, which marks kept pages as old (`lib/ownChange.ts`); the next tap on one drops them and loads fresh. Code that saves with plain `fetch` must call `changedSomething()`. Buttons that open a page use `useGo()` instead of `router.push`.
+- What friends change can be up to 5 minutes old on a kept page. Pulling down, or tapping the lit tab, is always fresh.
+- Profiles and Life Boards ask the database for everything at once instead of one after another (profile 122 to 76 ms on our test server, board 99 to 76). Saved posts' pictures come in one query (`postCovers`).
+- `/api/cron/warm` runs every five minutes so the server and its kept listings are awake. It costs next to nothing on Vercel Pro and needs no secret.
