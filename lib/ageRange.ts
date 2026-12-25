@@ -1,7 +1,7 @@
 // An age range people can choose to share, and the small nudge it gives. Shared by the forms, so keep it free of
 // server imports.
 //
-// The rules (DECISIONS.md 112): it's optional and off until someone picks one. It only ever lifts things, never
+// The rules (DECISIONS.md 114): it's optional and off until someone picks one. It only ever lifts things, never
 // lowers or hides any, and never touches jobs, courses or prices. What someone picks or does counts for more, and
 // the nudge shrinks as Lively learns what they really like. Someone with no answer sees the normal order.
 import type { Topic } from "./topics";

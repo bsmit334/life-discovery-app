@@ -11,7 +11,7 @@ describe("Life Board look", () => {
   it("cleans whatever the browser sends", () => {
     const s = cleanStyle({
       title: "  My   year of firsts  ".repeat(10),
-      theme: "neon",
+      theme: "made-up",
       layout: "pinned",
       coverId: "bad id!",
       order: ["a", "a", "b", "<script>"],
@@ -60,7 +60,7 @@ describe("freeform board and Journey photos", () => {
 
   it("keeps freeform positions in range and drops junk", () => {
     const s = cleanStyle({ free: { a: { x: 500, y: -3, w: 2, r: 900, z: 3 }, b: { x: "1" }, "bad id": { x: 1, y: 1, w: 20 } }, bgColor: "#ABCDEF", bgPhoto: "javascript:x", font: "serif" });
-    expect(s.free).toEqual({ a: { x: 100, y: -3, w: 4, r: 180, z: 3 } });
+    expect(s.free).toEqual({ a: { x: 500, y: -3, w: 4, r: 180, z: 3 } });
     expect(s.bgColor).toBe("#abcdef");
     expect(s.bgPhoto).toBeNull();
     expect(s.font).toBe("serif");
@@ -93,7 +93,7 @@ describe("board sections", () => {
       sections: [
         { key: "movement", name: "Gym and fitness", theme: "forest", layout: "pinned", cover: "https://images.unsplash.com/photo-1" },
         { key: "Movement", name: "Duplicate" },
-        { key: "Summer 2027!!", name: "Summer 2027", theme: "neon", layout: "reels" },
+        { key: "Summer 2027!!", name: "Summer 2027", theme: "made-up", layout: "reels" },
         { key: "", name: "No key" },
         "junk",
       ],

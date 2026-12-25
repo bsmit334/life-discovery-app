@@ -1002,6 +1002,16 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - **Calories left blank are worked out from the grams** (4 for protein and carbs, 9 for fat), only for food typed in by hand.
 - **The 7-day average leaves out today and days with no macros,** so an unfinished day doesn't pull it down. Things without macros are counted out loud under the day's totals.
 
+## Boards without edges (Dec 25, 2026, Brenden's request)
+
+- **You can keep going in every direction,** on every board. Dragging has no edges, a flick stops before the last of the board leaves the screen, and "Back to your board" shows when nothing is in view.
+- **On a board you arrange yourself, pieces can go anywhere,** also left of and above where it started. A piece held at the side of the screen keeps going, and something new lands in the middle of what you're looking at. Ready-made layouts still place their own pieces; "Move things around" turns one into your own.
+- **There is a last point, 2,000,000 pixels each way** (`FAR`), about 5,000 phone screens. Past that, phones draw blurry and shaky. The counts that remain (2,000 words and shapes, 5,000 saves on a separate board, 2,000 plan pieces) only stop a broken page from filling the database. The old limit of 60 words and shapes dropped the 61st without saying so.
+- **Photo storage limits stay** (300 photos a person), because those cost money.
+- **A spread-out board opens on the part around its name** (`layOf`), so it never opens as specks. "See the whole board" still shows all of it. Pictures for sharing use that same part.
+- **Only what's near the screen is drawn** once a board has more than 40 pieces. The rest keeps its place, name and button, so keyboards and screen readers still reach it.
+- **On profiles and shared links** a board shows that main part, with "See the whole board" opening the rest over the full screen.
+
 ## 111. Activities for all ages (Dec 25, 2026, Brenden's request)
 
 - **54 new ideas in both cities,** such as jigsaw puzzles, euchre, tai chi, lawn bowling, rug hooking, family histories, cookie decorating, skincare and repair cafés. Each has its own description, photo, and places or links.
@@ -1010,7 +1020,18 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - **Three real London places added:** Kiwanis Seniors' Community Centre, Hamilton Road Seniors' Centre and London Bridge Centre.
 - No database change. The ideas and places add themselves after a deploy.
 
-## 112. An age range you can choose to share (Dec 25, 2026, Brenden's request)
+## 112. "Who can see" says when it's already on (Dec 25, 2026, Brenden thought it was broken)
+
+- **The setting was saving; the sheet didn't look like it.** Opened on a board already set to Everyone, it ended in a greyed-out "It's set to everyone", which read as "it won't let me".
+- **No greyed-out button when there's nothing to change.** The choice that's on is marked "On now", and the sheet ends with "Everyone on Lively can see it now." and a Done button that closes it.
+
+## 113. More colour combinations (Dec 25, 2026, Brenden's request)
+
+- **60 instead of 24,** in four groups (Soft, Bright, Earthy, Dark) so the longer list stays quick to look through. `THEME_MOODS` in `lib/boardTheme.ts` holds the groups, and "Surprise me" under Colours picks from the group that's open. Profiles use the same ones.
+- **A new combination is six colours, not three:** background, words, accent, and three more (`popsOf`) for the shapes behind photos, so the Shapes layout matches the board.
+- **The first 24 are unchanged,** including the shared set behind their shapes, so nobody's board looks different.
+
+## 114. An age range you can choose to share (Dec 25, 2026, Brenden's request)
 
 - **Brenden asked for age to help pick what appeals, without discriminating.** This changes one line of section 81, where age wasn't used at all. Gender still isn't.
 - **Optional, three broad ranges** (18 to 34, 35 to 54, 55 and over), asked at set-up and in Settings. Off until someone picks one, and "Rather not say" clears it. We still never store a date of birth.

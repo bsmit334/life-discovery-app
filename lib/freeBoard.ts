@@ -1,5 +1,5 @@
 // The maths behind arranging a board freely. Units are percent of the board's width, both ways.
-import type { FreePos, ShapeId } from "./boardTheme";
+import { FAR, type FreePos, type ShapeId } from "./boardTheme";
 
 /** The board's name, placed like any other piece. */
 export const TITLE_ID = "__title";
@@ -17,6 +17,60 @@ export function freeDefault(kind: FreeKind, n: number, from: number, r: number):
   const [w, h] = SIZE[kind], col = n % 3, row = Math.floor(n / 3);
   return { x: 3 + col * 32 + (30 - Math.min(30, w)) / 2, y: from + row * 42 + (col % 2) * 4, w, h, r: kind === "shape" ? 0 : Math.round(r * 6) / 10, z: n };
 }
+
+export interface Area { x: number; y: number; w: number; h: number }
+const tallOf = (q: FreePos) => q.h ?? q.w * 1.25;
+/** The rectangle around some pieces. */
+function around(qs: FreePos[]): Area {
+  let x = Infinity, y = Infinity, r = -Infinity, b = -Infinity;
+  for (const q of qs) { x = Math.min(x, q.x); y = Math.min(y, q.y); r = Math.max(r, q.x + q.w); b = Math.max(b, q.y + tallOf(q)); }
+  return { x, y, w: r - x, h: b - y };
+}
+/** Pieces closer than this belong together. */
+const NEAR = 40;
+/** The widest part of a board that can still be read when it opens. */
+export const WIDEST = 160;
+/**
+ * A board has no edges, so this finds what to show first: the group of pieces around its name (or around
+ * where it started). all: everything on it. home: that group. ids: what's in it. Null when it's empty.
+ */
+export function layOf(places: Record<string, FreePos>): { all: Area; home: Area; ids: Set<string> } | null {
+  const list = Object.entries(places).filter(([k]) => k !== BOARD_ID);
+  if (!list.length) return null;
+  const off = (q: FreePos) => Math.hypot(q.x + q.w / 2 - 50, q.y + tallOf(q) / 2 - 30);
+  const seed = list.find(([k]) => k === TITLE_ID) ?? list.reduce((a, b) => (off(b[1]) < off(a[1]) ? b : a));
+  const ids = new Set([seed[0]]);
+  let box = around([seed[1]]), rest = list.filter((x) => x !== seed);
+  for (let grew = true; grew;) {
+    grew = false;
+    const out: typeof rest = [];
+    for (const x of rest) {
+      const q = x[1];
+      if (q.x > box.x + box.w + NEAR || q.x + q.w < box.x - NEAR || q.y > box.y + box.h + NEAR || q.y + tallOf(q) < box.y - NEAR) { out.push(x); continue; }
+      ids.add(x[0]);
+      const r = Math.max(box.x + box.w, q.x + q.w), b = Math.max(box.y + box.h, q.y + tallOf(q));
+      box = { x: Math.min(box.x, q.x), y: Math.min(box.y, q.y), w: 0, h: 0 };
+      box.w = r - box.x; box.h = b - box.y;
+      grew = true;
+    }
+    rest = out;
+  }
+  // The board's first page keeps its margins, so a board nobody stretched opens as it always has.
+  const page = (a: Area): Area => {
+    if (a.x > 100 || a.x + a.w < 0 || a.y > 100 || a.y + a.h < 0) return a;
+    const x = Math.min(0, a.x), y = Math.min(0, a.y);
+    return { x, y, w: Math.max(100, a.x + a.w) - x, h: Math.max(40, a.y + a.h + 4) - y };
+  };
+  const all = page(around(list.map(([, q]) => q)));
+  let home = page(box);
+  if (home.w > WIDEST) {
+    const x = Math.max(home.x, Math.min(home.x + home.w - WIDEST, seed[1].x - 30)), y = Math.max(home.y, seed[1].y - 60);
+    home = { x, y, w: WIDEST, h: home.y + home.h - y };
+  }
+  return { all, home, ids };
+}
+/** Keeps a place within what a phone can still draw. */
+export const within = (v: number) => Math.min(FAR, Math.max(-FAR, v));
 
 /** A section's places are kept under its own name: "travel.item". */
 export const freeScope = (section: string) => section.replace(/[^A-Za-z0-9_-]/g, "-").slice(0, 64);

@@ -27,8 +27,95 @@ export const BOARD_THEMES = {
   cherry: { label: "Cherry", bg: "#a3172a", ink: "#fff1e6", sub: "#fadbd2", accent: "#ffd9a0", card: "#b92a3c", dark: true },
   plum: { label: "Plum", bg: "#2c1b47", ink: "#f3ecff", sub: "#b9a8d8", accent: "#f6a7c1", card: "#3b2760", dark: true },
   sunset: { label: "Sunset", bg: "#4a1f3d", ink: "#ffe8d2", sub: "#d9a9a4", accent: "#ff8552", card: "#5f2b4e", dark: true },
+  rosewater: { label: "Rosewater", bg: "#f6e1dd", ink: "#34452f", sub: "#5a6852", accent: "#4f6b45", card: "#fffaf8", dark: false },
+  lavender: { label: "Lavender", bg: "#ddd3f3", ink: "#2f2352", sub: "#5b4d80", accent: "#b03a7a", card: "#fdfbff", dark: false },
+  powder: { label: "Powder", bg: "#dfe9f3", ink: "#3d2b23", sub: "#6b564b", accent: "#7a4a32", card: "#ffffff", dark: false },
+  pistachio: { label: "Pistachio", bg: "#e3edc8", ink: "#4a1f33", sub: "#74485a", accent: "#b8416f", card: "#fffef8", dark: false },
+  seashell: { label: "Seashell", bg: "#fdeae0", ink: "#17404a", sub: "#47686f", accent: "#e2725b", card: "#ffffff", dark: false },
+  cloud: { label: "Cloud", bg: "#e8ecf1", ink: "#1f2a37", sub: "#556070", accent: "#3657d6", card: "#ffffff", dark: false },
+  matcha: { label: "Matcha", bg: "#eef0dc", ink: "#2e3b1c", sub: "#5a6645", accent: "#5f7730", card: "#ffffff", dark: false },
+  apricot: { label: "Apricot", bg: "#fde0b8", ink: "#3b2353", sub: "#6a5170", accent: "#6a3fa0", card: "#fffaf2", dark: false },
+  lemonade: { label: "Lemonade", bg: "#fff3b0", ink: "#7d1843", sub: "#8a3f5d", accent: "#c4276a", card: "#fffdf2", dark: false },
+  seafoam: { label: "Seafoam", bg: "#d0efea", ink: "#1d2f5e", sub: "#48597f", accent: "#ff7f6b", card: "#ffffff", dark: false },
+  flamingo: { label: "Flamingo", bg: "#ff8fa0", ink: "#3d0a1c", sub: "#651c32", accent: "#1e6b5c", card: "#fff5f6", dark: false },
+  limeade: { label: "Limeade", bg: "#c9f04d", ink: "#1b1f4a", sub: "#3f4560", accent: "#4b2fe0", card: "#fbffe9", dark: false },
+  sunflower: { label: "Sunflower", bg: "#ffc928", ink: "#2a1a5e", sub: "#55406a", accent: "#2a2fbf", card: "#fffaea", dark: false },
+  mango: { label: "Mango", bg: "#ffab3d", ink: "#4a0a2e", sub: "#6b2440", accent: "#c2185b", card: "#fff8ec", dark: false },
+  tangerine: { label: "Tangerine", bg: "#ff7033", ink: "#1d0d3d", sub: "#3d1c33", accent: "#ffd9ec", card: "#fff6f0", dark: false },
+  popsicle: { label: "Popsicle", bg: "#8fd8ff", ink: "#5a0f3a", sub: "#6e2d50", accent: "#e01f58", card: "#f7fcff", dark: false },
+  grape: { label: "Grape", bg: "#6b2fd6", ink: "#ffffff", sub: "#e6d9ff", accent: "#c8f550", card: "#5a22bd", dark: true },
+  emerald: { label: "Emerald", bg: "#00704f", ink: "#fff3ee", sub: "#d6ebe0", accent: "#ff9fb8", card: "#005f43", dark: true },
+  hotpink: { label: "Hot pink", bg: "#cf1257", ink: "#ffffff", sub: "#ffe3ed", accent: "#ffd23f", card: "#b30d49", dark: true },
+  lagoon: { label: "Lagoon", bg: "#007380", ink: "#ffffff", sub: "#d9f2f2", accent: "#ffcf5c", card: "#006270", dark: true },
+  varsity: { label: "Varsity", bg: "#173b8f", ink: "#fff8e7", sub: "#c9d6f5", accent: "#ff6a4d", card: "#2349a3", dark: true },
+  terracotta: { label: "Terracotta", bg: "#a64831", ink: "#fff6ec", sub: "#fbe6d8", accent: "#f3d08b", card: "#933d28", dark: true },
+  olive: { label: "Olive", bg: "#5c6433", ink: "#fdf7e3", sub: "#e8e6cb", accent: "#f0b94a", card: "#4f572b", dark: true },
+  desert: { label: "Desert", bg: "#efd9bd", ink: "#4b2415", sub: "#734533", accent: "#b4472a", card: "#fffaf3", dark: false },
+  clay: { label: "Clay", bg: "#e3bfa8", ink: "#2c2a4a", sub: "#4b4059", accent: "#2f4a7a", card: "#fff9f5", dark: false },
+  moss: { label: "Moss", bg: "#a9b388", ink: "#232a12", sub: "#353d20", accent: "#7a2e1d", card: "#fdfcf3", dark: false },
+  wheat: { label: "Wheat", bg: "#ecdfa8", ink: "#2c3a2a", sub: "#505b3b", accent: "#2f5d50", card: "#fffdf3", dark: false },
+  stone: { label: "Stone", bg: "#d9d5cc", ink: "#2b2a28", sub: "#56524b", accent: "#a8492e", card: "#fdfcfa", dark: false },
+  coffee: { label: "Coffee", bg: "#4a3226", ink: "#f8ebdc", sub: "#d9c0aa", accent: "#e7a66b", card: "#5b4032", dark: true },
+  midnight: { label: "Midnight", bg: "#0e1630", ink: "#eaf0ff", sub: "#a5b3d9", accent: "#7fd6ff", card: "#18234a", dark: true },
+  neon: { label: "Neon", bg: "#0a0a14", ink: "#f5f5ff", sub: "#aaaac8", accent: "#39ff9c", card: "#181828", dark: true },
+  ember: { label: "Ember", bg: "#1c1210", ink: "#ffece0", sub: "#cfae9f", accent: "#ff7a3c", card: "#2b1c18", dark: true },
+  aurora: { label: "Aurora", bg: "#0b2a33", ink: "#e8fff8", sub: "#a3cbc6", accent: "#7dffb8", card: "#133b46", dark: true },
+  wine: { label: "Wine", bg: "#3a0d1a", ink: "#ffeee3", sub: "#d8aeae", accent: "#e9b872", card: "#4d1625", dark: true },
+  jungle: { label: "Jungle", bg: "#0f2e1e", ink: "#f3ffe9", sub: "#a9c7ae", accent: "#ff9b6a", card: "#1a3f2b", dark: true },
+  graphite: { label: "Graphite", bg: "#23272e", ink: "#f2f5f9", sub: "#aeb6c2", accent: "#ffd02f", card: "#2f343d", dark: true },
 } as const;
 export type BoardThemeId = keyof typeof BOARD_THEMES;
+
+/** Every combination, sorted by feel. Each one sits in exactly one group. */
+export const THEME_MOODS = {
+  soft: { label: "Soft", themes: ["lively", "paper", "linen", "sage", "blush", "lilac", "sky", "butter", "peach", "mint", "rosewater", "lavender", "powder", "pistachio", "seashell", "cloud", "matcha", "apricot", "lemonade", "seafoam"] },
+  bright: { label: "Bright", themes: ["bubblegum", "citrus", "cobalt", "cherry", "flamingo", "limeade", "sunflower", "mango", "tangerine", "popsicle", "grape", "emerald", "hotpink", "lagoon", "varsity"] },
+  earthy: { label: "Earthy", themes: ["cork", "studio", "forest", "terracotta", "olive", "desert", "clay", "moss", "wheat", "stone", "coffee"] },
+  dark: { label: "Dark", themes: ["night", "noir", "afterdark", "ocean", "berry", "plum", "sunset", "midnight", "neon", "ember", "aurora", "wine", "jungle", "graphite"] },
+} as const satisfies Record<string, { label: string; themes: readonly BoardThemeId[] }>;
+export type ThemeMood = keyof typeof THEME_MOODS;
+export const THEMES_BY_MOOD: BoardThemeId[] = Object.values(THEME_MOODS).flatMap((m) => [...m.themes]);
+
+/** Three more colours that belong with a combination, for the shapes behind photos. The first 24 share a set, so boards made with them stay as they were. */
+const POPS: Partial<Record<BoardThemeId, readonly [string, string, string]>> = {
+  rosewater: ["#e3a79c", "#b9c9a4", "#f3cf9b"],
+  lavender: ["#f7d98a", "#b49be6", "#8a6fd1"],
+  powder: ["#a9c3dc", "#d9b79c", "#f3e3d0"],
+  pistachio: ["#f3b3c8", "#a9c47f", "#fbe9a9"],
+  seashell: ["#9fd0cf", "#f7b79b", "#f4dfa8"],
+  cloud: ["#b9c8f5", "#c3ccd8", "#ffcf8a"],
+  matcha: ["#c5d29a", "#e8c7b0", "#8fae6a"],
+  apricot: ["#f79e6b", "#c3a5e6", "#ffd166"],
+  lemonade: ["#ffd23f", "#ff9db8", "#bfe3a8"],
+  seafoam: ["#8fd3ca", "#f9c5b4", "#9db4ea"],
+  flamingo: ["#ffe08a", "#8fd6c0", "#ffc9d0"],
+  limeade: ["#ff8ad0", "#fff3a6", "#8fa8ff"],
+  sunflower: ["#ff7a45", "#7ec8f2", "#fff0c2"],
+  mango: ["#ffe17a", "#ff7f8e", "#7ccfae"],
+  tangerine: ["#ffb3dd", "#5b2bd6", "#ffd95a"],
+  popsicle: ["#ff9ecb", "#ffe45c", "#4ab0f5"],
+  grape: ["#ff8fd0", "#ffb84d", "#a98af5"],
+  emerald: ["#ffd98a", "#5fc79f", "#f26b7d"],
+  hotpink: ["#ff9a5c", "#ffb8d6", "#7a1fd0"],
+  lagoon: ["#ff8a70", "#7fdcd4", "#ffe9c2"],
+  varsity: ["#ffd166", "#8fb3ff", "#fff8e7"],
+  terracotta: ["#e8a27f", "#8fa88a", "#f7e2c4"],
+  olive: ["#d98b5f", "#c9cf95", "#f4e6c0"],
+  desert: ["#e09a6a", "#8fb0a5", "#f5c77a"],
+  clay: ["#b9735a", "#f3e0cf", "#7f95b8"],
+  moss: ["#d9a066", "#e9e4c4", "#6d7d4a"],
+  wheat: ["#d99a3d", "#b6c48c", "#c96a45"],
+  stone: ["#b8b09f", "#8fa3a6", "#e3b58f"],
+  coffee: ["#c98d63", "#a9b89a", "#f3dcc0"],
+  midnight: ["#8a7bff", "#ff9ec7", "#ffd98a"],
+  neon: ["#ff3fa4", "#3fc8ff", "#fff04d"],
+  ember: ["#ffc15c", "#c93b3b", "#f3b79c"],
+  aurora: ["#b48cff", "#4fd0d8", "#ffb3d9"],
+  wine: ["#d65a6e", "#f2cdb8", "#8f9e7a"],
+  jungle: ["#f5d35e", "#6fc088", "#ff8fb1"],
+  graphite: ["#7fa8ff", "#ff8f6b", "#dfe5ee"],
+};
+export const popsOf = (id: BoardThemeId) => POPS[id] ?? (["#f1b5a0", "#9ec5e8", "#f4d35e"] as const);
 
 export const BOARD_LAYOUTS = {
   collage: { label: "Mood board", hint: "Big and small photos, edge to edge" },
@@ -106,7 +193,12 @@ export interface BoardCard {
   /** For a shape you add yourself: which shape. */
   shape?: ShapeId;
 }
-export const MAX_CARDS = 60;
+/** A board has no size limit to run into. These only stop a broken or hostile page from filling the database. */
+export const MAX_CARDS = 2000;
+const MAX_KEYS = 20_000;
+const MAX_SECTIONS = 300;
+/** How far a piece can be from where the board starts, in percent of its width: 2,000,000 pixels each way. */
+export const FAR = 200_000;
 
 /** s = small square, t = tall, w = wide, l = large. */
 export const TILE_SIZES = ["s", "t", "w", "l"] as const;
@@ -245,15 +337,15 @@ export function cleanStyle(input: unknown, base: BoardStyle = DEFAULT_STYLE): Bo
   const out: BoardStyle = { ...DEFAULT_STYLE, ...base, order: [...base.order], sizes: { ...base.sizes }, photos: { ...base.photos }, free: { ...(base.free ?? {}) }, sections: [...(base.sections ?? [])], cards: [...(base.cards ?? [])], shapes: { ...(base.shapes ?? {}) }, labels: { ...(base.labels ?? {}) }, overlap: base.overlap ?? 1, flat: [...(base.flat ?? [])], off: [...(base.off ?? [])] };
   if (has("shapes") && i.shapes && typeof i.shapes === "object") {
     out.shapes = {};
-    for (const [k, v] of Object.entries(i.shapes as Record<string, unknown>).slice(0, 2000)) if (ID.test(k) && typeof v === "string" && v in BOARD_SHAPES) out.shapes[k] = v as ShapeId;
+    for (const [k, v] of Object.entries(i.shapes as Record<string, unknown>).slice(0, MAX_KEYS)) if (ID.test(k) && typeof v === "string" && v in BOARD_SHAPES) out.shapes[k] = v as ShapeId;
   }
   if (has("labels") && i.labels && typeof i.labels === "object") {
     out.labels = {};
-    for (const [k, v] of Object.entries(i.labels as Record<string, unknown>).slice(0, 2000)) if (ID.test(k) && str(v, LABEL_MAX)) out.labels[k] = str(v, LABEL_MAX);
+    for (const [k, v] of Object.entries(i.labels as Record<string, unknown>).slice(0, MAX_KEYS)) if (ID.test(k) && str(v, LABEL_MAX)) out.labels[k] = str(v, LABEL_MAX);
   }
   if (has("overlap") && (i.overlap === 0 || i.overlap === 1 || i.overlap === 2)) out.overlap = i.overlap;
   if (has("flat") && Array.isArray(i.flat)) out.flat = [...new Set(i.flat.filter((x): x is string => typeof x === "string").map(sectionKey).filter(Boolean))].slice(0, 100);
-  if (has("off") && Array.isArray(i.off)) out.off = [...new Set(i.off.filter((x): x is string => typeof x === "string" && FREE_KEY.test(x)))].slice(0, 2000);
+  if (has("off") && Array.isArray(i.off)) out.off = [...new Set(i.off.filter((x): x is string => typeof x === "string" && FREE_KEY.test(x)))].slice(0, MAX_KEYS);
   if (i.album === true) out.album = true;
   if (i.look === true) out.look = true;
   if (i.plans === true) out.plans = true;
@@ -263,14 +355,14 @@ export function cleanStyle(input: unknown, base: BoardStyle = DEFAULT_STYLE): Bo
   if (has("theme") && typeof i.theme === "string" && i.theme in BOARD_THEMES) out.theme = i.theme as BoardThemeId;
   if (has("layout") && typeof i.layout === "string" && i.layout in BOARD_LAYOUTS) out.layout = i.layout as BoardLayoutId;
   if (has("coverId")) out.coverId = typeof i.coverId === "string" && ID.test(i.coverId) ? i.coverId : null;
-  if (has("order") && Array.isArray(i.order)) out.order = [...new Set(i.order.filter((x): x is string => typeof x === "string" && ID.test(x)))].slice(0, 2000);
+  if (has("order") && Array.isArray(i.order)) out.order = [...new Set(i.order.filter((x): x is string => typeof x === "string" && ID.test(x)))].slice(0, MAX_KEYS);
   if (has("sizes") && i.sizes && typeof i.sizes === "object") {
     out.sizes = {};
-    for (const [k, v] of Object.entries(i.sizes as Record<string, unknown>).slice(0, 2000)) if (ID.test(k) && TILE_SIZES.includes(v as TileSize)) out.sizes[k] = v as TileSize;
+    for (const [k, v] of Object.entries(i.sizes as Record<string, unknown>).slice(0, MAX_KEYS)) if (ID.test(k) && TILE_SIZES.includes(v as TileSize)) out.sizes[k] = v as TileSize;
   }
   if (has("photos") && i.photos && typeof i.photos === "object") {
     out.photos = {};
-    for (const [k, v] of Object.entries(i.photos as Record<string, unknown>).slice(0, 2000)) {
+    for (const [k, v] of Object.entries(i.photos as Record<string, unknown>).slice(0, MAX_KEYS)) {
       const url = cleanPhotoUrl(v);
       if (ID.test(k) && url) out.photos[k] = url;
     }
@@ -282,9 +374,9 @@ export function cleanStyle(input: unknown, base: BoardStyle = DEFAULT_STYLE): Bo
   if (has("free") && i.free && typeof i.free === "object") {
     out.free = {};
     const num = (v: unknown, lo: number, hi: number) => (typeof v === "number" && Number.isFinite(v) ? Math.round(Math.min(hi, Math.max(lo, v)) * 10) / 10 : null);
-    for (const [k, v] of Object.entries(i.free as Record<string, unknown>).slice(0, 2000)) {
+    for (const [k, v] of Object.entries(i.free as Record<string, unknown>).slice(0, MAX_KEYS)) {
       const p = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
-      const x = num(p.x, -80, 100), y = num(p.y, -80, 5000), w = num(p.w, 4, 100), r = num(p.r, -180, 180), h = num(p.h, 3, 300), z = num(p.z, 0, 100000);
+      const x = num(p.x, -FAR, FAR), y = num(p.y, -FAR, FAR), w = num(p.w, 4, 100), r = num(p.r, -180, 180), h = num(p.h, 3, 300), z = num(p.z, 0, 100000);
       if (FREE_KEY.test(k) && x !== null && y !== null && w !== null) {
         const shape = typeof p.s === "string" && Object.prototype.hasOwnProperty.call(BOARD_SHAPES, p.s) ? (p.s as ShapeId) : null, back = hex(p.b);
         out.free[k] = { x, y, w, r: r ?? 0, z: z ?? 0, ...(h !== null ? { h } : {}), ...(shape ? { s: shape } : {}), ...(p.t === 1 ? { t: 1 as const } : {}), ...(back ? { b: back } : {}) };
@@ -294,7 +386,7 @@ export function cleanStyle(input: unknown, base: BoardStyle = DEFAULT_STYLE): Bo
   if (has("sections") && Array.isArray(i.sections)) {
     const seen = new Set<string>();
     out.sections = [];
-    for (const raw of i.sections.slice(0, 40)) {
+    for (const raw of i.sections.slice(0, MAX_SECTIONS)) {
       const x = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
       const key = typeof x.key === "string" ? sectionKey(x.key) : "";
       if (!key || seen.has(key) || key === REELS_KEY) continue;

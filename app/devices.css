@@ -1,0 +1,31 @@
+/* Screens the usual phone and computer layouts don't fit: phones held sideways, very small phones, very big monitors.
+   Loaded last. Check every bar and page with the scripts in project files, device-checks/. */
+
+/* Reels on a phone held sideways: the video in the middle at full height, words at the left, buttons at the right. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .reel { padding: 0; }
+  .reel-frame { width: 100%; aspect-ratio: auto; border-radius: 0; }
+  .reel-media video, .reel-media img { object-fit: contain; }
+  .reels-bar { left: 0; right: 0; width: auto; transform: none; }
+  .reels .reel-rail { gap: 12px; right: calc(14px + var(--safe-right)); }
+  .reel-rail button > span { display: none; }
+  .reels .reel-info { left: calc(16px + var(--safe-left)); right: auto; width: min(300px, 34vw); }
+  .reel-end { padding: 16px 32px; }
+}
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 800px) { .reels-bar { top: var(--top-h); } .reels .reel-rail, .reels .reel-info { bottom: 14px; } }
+
+@media (max-width: 359px) { .phonebar:not(.guest) .phonebar-side:first-child { flex-basis: 44px; } }
+/* Very small phones: a long username takes its own line instead of breaking into pieces. */
+@media (max-width: 379px) {
+  .profile-userrow { flex-wrap: wrap; gap: 0 4px; }
+  .profile-userrow h1 { flex: 1 1 100%; font-size: 17px; }
+  .pbanner-add { align-items: flex-start; padding-top: 14px; }
+}
+.cchips .chip { white-space: normal; }
+
+/* Big monitors: the board's colour reaches both edges, its contents stay in the middle. */
+@media (min-width: 1601px) {
+  .board-page:has(> .lboard.off-canvas) { max-width: none; }
+  .board-page:has(> .lboard.off-canvas) > .bswitch { padding-left: calc(50% - 776px); padding-right: calc(50% - 776px); }
+  .board-page > .lboard.off-canvas { padding-left: calc(50% - 752px); padding-right: calc(50% - 752px); }
+}

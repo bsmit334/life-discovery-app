@@ -94,6 +94,8 @@
 .st-ask { background: #f0f0f0; color: #6b6b6b; border-radius: 2.6cqw; padding: 3cqw; font-size: 3.9cqw; overflow-wrap: anywhere; }
 
 /* the maker */
+/* Taller than the screen (a phone held sideways): starts at the top and scrolls, so Close stays in reach. */
+.st-maker:has(> .st-start) { overflow-y: auto; align-items: safe center; }
 .st-start { width: min(100%, 440px); padding: 24px 20px calc(24px + var(--safe-bottom)); display: grid; gap: 12px; position: relative; -webkit-user-select: auto; user-select: auto; }
 .st-start h2 { margin: 0; font-size: 24px; color: #fff; }
 .st-start p { margin: 0; color: rgba(255,255,255,.75); }
