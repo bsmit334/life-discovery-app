@@ -19,7 +19,7 @@ export const APP_PAGES: AppPage[] = [
   // Sections
   { title: "What's on", about: "Events in your city", href: "/events", icon: "calendar", also: ["events", "concerts", "shows", "calendar", "things to do", "tonight", "whats on"] },
   { title: "Plan something", about: "Birthdays, holidays, dates and nights out: ideas, then a plan", href: "/occasions", icon: "calendar", also: ["occasions", "big days", "plan an event", "holidays", "special occasion", "party ideas", "celebrate"] },
-  { title: "2027 board with friends", about: "Goals and things to try this year, with friends cheering you on", href: "/2027", icon: "spark", also: ["2027", "new years resolutions", "resolutions", "goals", "yearly goals", "bucket list", "vision board", "year board", "goals with friends"] },
+  { title: "2027 goals", about: "Set New Year's goals and track them all year, alone or with friends", href: "/2027", icon: "spark", also: ["2027", "2027 board with friends", "goal tracker", "new years goals", "new year's resolutions", "habit tracker", "track my goals", "new years resolutions", "resolutions", "goals", "yearly goals", "bucket list", "vision board", "year board", "goals with friends"] },
   { title: "Plan a birthday", about: "Places and ideas for the birthday person", href: "/occasions/birthday", icon: "star", also: ["birthday", "birthday party", "birthday dinner", "birthday ideas"] },
   { title: "Plan a date night", about: "Dinner and something to do together", href: "/occasions/date", icon: "heartline", also: ["date night", "date ideas", "anniversary", "romantic dinner"] },
   { title: "Find a restaurant", about: "Say what you like, how much and where", href: "/occasions/restaurant", icon: "store", also: ["restaurant finder", "where to eat", "dinner reservation"] },

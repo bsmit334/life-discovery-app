@@ -12,6 +12,7 @@ import { DEFAULT_CITY, type CityId } from "./cities";
 import { inSeason } from "./season";
 import type { Activity, BoardItem, Category, Preferences } from "./types";
 import { cleanBudget, topLevel } from "./ownRange";
+import { cleanAgeRange } from "./ageRange";
 
 export const STARTER_SIZE = 6;
 /** Extra picks sent along, so swapping one out is instant. */
@@ -128,10 +129,11 @@ export function pickStarter(feed: Activity[], interests: Category[], budget: Pre
 }
 
 /** Keeps the interests and budget, then suggests a board. Nothing is saved to the board yet. */
-export async function starterFor(userId: string, input: { interests?: unknown; budget?: unknown; first?: unknown }, city: CityId = DEFAULT_CITY): Promise<Starter> {
+export async function starterFor(userId: string, input: { interests?: unknown; budget?: unknown; first?: unknown; ageRange?: unknown }, city: CityId = DEFAULT_CITY): Promise<Starter> {
   const prefs = await savePreferences(userId, {
     interests: Array.isArray(input.interests) ? (input.interests as Category[]) : [],
     ...(cleanBudget(input.budget) ? { budget: cleanBudget(input.budget)! } : {}),
+    ...("ageRange" in input ? { ageRange: cleanAgeRange(input.ageRange) } : {}),
   });
   const feed = (await getFeed(userId, city)).map((r) => r.activity);
   return pickStarter(feed, prefs.interests, prefs.budget, new Date().getMonth(), typeof input.first === "string" ? input.first : undefined);

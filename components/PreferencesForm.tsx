@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { call } from "@/lib/client";
 import { CATEGORY_PHOTOS } from "@/lib/photos";
+import { AGE_RANGES, type AgeRange } from "@/lib/ageRange";
 import RangePick from "./RangePick";
 import { CATEGORIES, CATEGORY_LABELS, type Category, type Preferences } from "@/lib/types";
 
@@ -10,6 +11,7 @@ const BUDGET: Opt<Preferences["budget"]> = [{ v: "free", l: "Free only" }, { v: 
 const ENERGY: Opt<Preferences["energy"]> = [{ v: "low", l: "Chill" }, { v: "medium", l: "In between" }, { v: "high", l: "Get me moving" }, { v: "any", l: "Depends on the day" }];
 const SOCIAL: Opt<Preferences["social"]> = [{ v: "solo", l: "Mostly solo" }, { v: "social", l: "With people" }, { v: "either", l: "Either" }];
 const TIME: Opt<Preferences["time"]> = [{ v: "evening", l: "Weeknight evenings" }, { v: "weekend", l: "Weekends" }, { v: "flexible", l: "Flexible" }];
+const AGES: Opt<AgeRange | ""> = [{ v: "", l: "Rather not say" }, ...AGE_RANGES];
 
 function Choice<T extends string>({ label, opts, value, onChange }: { label: string; opts: Opt<T>; value: T; onChange: (v: T) => void }) {
   return (
@@ -69,6 +71,12 @@ export default function PreferencesForm({ initial }: { initial: Preferences }) {
       <div className="field"><RangePick label="Budget for trying something new" unit="$" own="My own budget" presets={BUDGET} value={p.budget} onChange={(v) => set("budget", v as Preferences["budget"])} /></div>
       <Choice label="Energy level" opts={ENERGY} value={p.energy} onChange={(v) => set("energy", v)} />
       <Choice label="Solo or social?" opts={SOCIAL} value={p.social} onChange={(v) => set("social", v)} />
+      {p.ageRange !== undefined && (
+        <>
+          <Choice label="Age range (optional)" opts={AGES} value={p.ageRange ?? ""} onChange={(v) => set("ageRange", v || null)} />
+          <p className="muted small" style={{ marginTop: 8 }}>Gives a few ideas a small nudge. Nothing is ever hidden, and what you pick and do counts for more. Only you can see it.</p>
+        </>
+      )}
       <Choice label="When are you usually free?" opts={TIME} value={p.time} onChange={(v) => set("time", v)} />
     </div>,
   ];
