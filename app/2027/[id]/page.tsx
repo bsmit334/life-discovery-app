@@ -11,10 +11,10 @@ import { getYearBoard, myYear } from "@/lib/yearBoards";
 import { YEAR, yearBoardPath } from "@/lib/yearBoardKinds";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: `${YEAR} with friends · Lively`, robots: { index: false } };
+export const metadata: Metadata = { title: `${YEAR} goals · Lively`, robots: { index: false } };
 
 /** One board, for the people on it. Someone invited sees who's there and says yes or no first. */
-export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ invite?: string }> }) {
+export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ invite?: string; goal?: string }> }) {
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   const u = await userOrLogin(yearBoardPath(id));
   const { boards, invites } = await myYear(u.id);
@@ -25,7 +25,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     <main className="page">
       <Nav admin={u.role === "admin"} name={u.name} />
       <div className="mid">
-        {board && <YearBoard key={id} initial={board} me={u.id} from={boards.filter((b) => b.id !== id && b.mine > 0).map((b) => ({ id: b.id, name: b.name }))} askInvite={sp.invite === "1"} />}
+        {board && <YearBoard key={id} initial={board} me={u.id} from={boards.filter((b) => b.id !== id && b.mine > 0).map((b) => ({ id: b.id, name: b.name }))} askInvite={sp.invite === "1"} openGoal={sp.goal} />}
         {invite && (
           <div className="yb"><header className="yb-hero">
             <Big />
