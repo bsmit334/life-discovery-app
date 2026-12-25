@@ -53,7 +53,7 @@ export default function AuthForm({ mode, notice, here = [] }: { mode: "login" | 
       // Come back to the page they were on (only same-site paths), unless they still need onboarding.
       // Invite links (a plan or shared board) work even before onboarding, so new sign-ups land there too.
       const back = new URLSearchParams(window.location.search).get("next") ?? "";
-      const invite = /^\/(plan|shared)\/[A-Za-z0-9_]+(\?code=[A-Za-z0-9_-]+)?$/.test(back);
+      const invite = /^\/(plan|shared|2027\/join)\/[A-Za-z0-9_]+(\?(code|ref)=[A-Za-z0-9_-]+)?$/.test(back);
       const safe = back.startsWith("/") && !back.startsWith("//") && (r.next === "/home" || invite);
       // New sign-ups still go through onboarding first, then on to the page they came from.
       const later = back.startsWith("/") && !back.startsWith("//") && r.next === "/onboarding" ? `/onboarding?next=${encodeURIComponent(back)}` : r.next;

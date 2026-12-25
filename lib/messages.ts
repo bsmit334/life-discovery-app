@@ -12,6 +12,7 @@ import { pictureSql } from "./postMedia";
 import { askRow } from "./dateAskStore";
 import { hiddenDemo, notDemoSql } from "./demo";
 import { listedAt } from "./cityEvents";
+import { yearJoinPath } from "./yearBoardKinds";
 import { db, newId, now, type Row, type Tx } from "./db";
 import { AppError, missingTable, notSwitchedOn } from "./errors";
 import { toProfile } from "./repo";
@@ -33,7 +34,7 @@ export const REQUEST_LIMIT = 3; // messages someone can send before you accept t
 const PER_MINUTE = 30; // messages one person can send in a minute
 export const NEW_REQUESTS_PER_DAY = 20; // new people someone can message who don't follow them
 
-export type ShareKind = "activity" | "post" | "plan" | "story" | "schedule" | "event" /* something on a page */ | "cityEvent" | "profile" | "guide" | "board" | "swipe";
+export type ShareKind = "activity" | "post" | "plan" | "story" | "schedule" | "event" /* something on a page */ | "cityEvent" | "profile" | "guide" | "board" | "swipe" | "year";
 export interface SharedCard { kind: ShareKind; id: string; title: string; image?: string; url: string; subtitle?: string; /** Stories: the picture goes once the 24 hours are up. */ expires?: string; /** An event on one day only, for planning around it. */ date?: string }
 export interface Message extends Extras { id: string; senderId: string; mine: boolean; body: string; share?: SharedCard; deleted: boolean; createdAt: string }
 /** A pinned message, in one line. */
@@ -171,6 +172,14 @@ export async function buildShare(tx: Tx, me: string, share: unknown, to?: string
     const [s] = await tx.query("select s.id, s.title, s.code, jsonb_array_length(s.cards) as n from swipe_stacks s join swipe_people p on p.stack_id = s.id and p.user_id = $2 where s.id = $1 and s.ends_at > now()", [id, me]);
     if (!s) throw new AppError(404, "That stack isn't open any more.");
     return { kind, id, title: s.title, url: `/swipe/${s.id}?code=${s.code}`, subtitle: `${s.n} things to do. Swipe, and see what you both picked.` };
+  }
+  if (kind === "year") {
+    // The card carries the board's invite link, so only someone on the board can send it, and only while the link is on.
+    const [b] = await tx.query(
+      `select b.name, b.token, (select count(*)::int from year_people x where x.board_id = b.id and x.status = 'in') as n, u.invite_code
+         from year_boards b join year_people p on p.board_id = b.id and p.user_id = $2 and p.status = 'in' join users u on u.id = $2 where b.id = $1 and b.link_on`, [id, me]);
+    if (!b) throw new AppError(404, "That board's invite link is off.");
+    return { kind, id, title: b.name, url: yearJoinPath(b.token, b.invite_code ?? undefined), subtitle: `${b.n === 1 ? "Just me so far" : `${b.n} people`}. Add your goals and we'll cheer each other on.` };
   }
   if (kind === "schedule") {
     const s = await pageSection(id, me, tx);
@@ -339,7 +348,7 @@ export async function shareToPeople(me: string, usernames: unknown, share: unkno
 // ---------- reading ----------
 
 const SENT: Record<ShareKind, string> = {
-  activity: "an idea", post: "a post", plan: "a plan", story: "a story", schedule: "a page section", event: "something from a page", cityEvent: "an event", profile: "a profile", guide: "a guide", board: "a Life Board", swipe: "a stack to swipe",
+  activity: "an idea", post: "a post", plan: "a plan", story: "a story", schedule: "a page section", event: "something from a page", cityEvent: "an event", profile: "a profile", guide: "a guide", board: "a Life Board", swipe: "a stack to swipe", year: "a 2027 board",
 };
 
 /** The one-line version of a message, for the list of chats. */
