@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { call } from "@/lib/client";
 import { cityToday } from "@/lib/dates";
-import { GOAL_IDEAS, MAX_NAME, TOGETHER_IDEAS, YEAR, YEAR_PATH, firstName, listNames, yearLine, type NewGoal, type YearBoard as Board, type YearGoal } from "@/lib/yearKinds";
+import { GOAL_IDEAS, MAX_NAME, TOGETHER_IDEAS, YEAR, YEAR_PATH, firstName, listNames, yearLine, type NewGoal, type YearBoard as Board, type YearGoal } from "@/lib/yearBoardKinds";
 import Avatar from "../Avatar";
 import Icon from "../Icon";
 import SupportCard from "../SupportCard";
@@ -82,29 +82,29 @@ export default function YearBoard({ initial, me, from, askInvite }: { initial: B
   const friends = b.people.filter((p) => p.id !== me);
 
   return (
-    <div className="yr">
-      <header className="yr-hero">
+    <div className="yb">
+      <header className="yb-hero">
         <Big />
         <h1>{b.name}</h1>
         <p>{yearLine(done, total)}</p>
-        {done > 0 && cityToday() >= `${YEAR}-01-01` && <div className="yr-bar" aria-hidden="true"><i style={{ width: `${(done / total) * 100}%` }} /></div>}
-        <div className="yr-who"><People people={b.people} />{b.waiting.length > 0 && <span>Waiting on {listNames(b.waiting.map((p) => firstName(p.name)))}</span>}</div>
-        <div className="yr-do">
-          <button className="btn yr-go" onClick={() => setSheet("invite")}><Icon name="adduser" size={18} /> Invite friends</button>
-          {mine.length > 0 && <button className="btn yr-ghost" onClick={() => setSheet("share")}><Icon name="share" size={16} /> Share my list</button>}
-          <button className="btn yr-ghost yr-more" aria-label="More" onClick={() => setSheet("more")}><Icon name="dots" size={18} /></button>
+        {done > 0 && cityToday() >= `${YEAR}-01-01` && <div className="yb-bar" aria-hidden="true"><i style={{ width: `${(done / total) * 100}%` }} /></div>}
+        <div className="yb-who"><People people={b.people} />{b.waiting.length > 0 && <span>Waiting on {listNames(b.waiting.map((p) => firstName(p.name)))}</span>}</div>
+        <div className="yb-do">
+          <button className="btn yb-go" onClick={() => setSheet("invite")}><Icon name="adduser" size={18} /> Invite friends</button>
+          {mine.length > 0 && <button className="btn yb-ghost" onClick={() => setSheet("share")}><Icon name="share" size={16} /> Share my list</button>}
+          <button className="btn yb-ghost yb-more" aria-label="More" onClick={() => setSheet("more")}><Icon name="dots" size={18} /></button>
         </div>
       </header>
       {support && <SupportCard />}
-      <div className="yr-sheets">
-        <section className="yr-sheet yr-mine">
+      <div className="yb-sheets">
+        <section className="yb-sheet yb-mine">
           <h2>My list</h2>
           {mine.length > 0 && <ul>{mine.map(row)}</ul>}
           <AddGoal placeholder="A goal or something to try" ideas={GOAL_IDEAS} have={mine.map((g) => g.title)} busy={busy} onAdd={add(false)}>
             {!mine.length && from.map((f) => <button key={f.id} type="button" disabled={busy} onClick={() => save(api, { action: "bring", from: f.id })}><Icon name="copy" size={14} /> Copy my list from {f.name}</button>)}
           </AddGoal>
         </section>
-        <section className="yr-sheet yr-together">
+        <section className="yb-sheet yb-together">
           <h2>Together</h2>
           {together.length > 0 ? <ul>{together.map(row)}</ul> : <p>Things to do as a group. Anyone can add one, say they&apos;re in, or tick it off.</p>}
           <AddGoal placeholder="Something to do together" ideas={TOGETHER_IDEAS} have={together.map((g) => g.title)} busy={busy} onAdd={add(true)} />
@@ -113,22 +113,22 @@ export default function YearBoard({ initial, me, from, askInvite }: { initial: B
           const list = b.goals.filter((g) => g.userId === p.id && !g.together), few = all.includes(p.id) ? list : list.slice(0, FEW);
           const d = list.filter((g) => g.doneOn).length;
           return (
-            <section key={p.id} className={`yr-sheet yr-c${n % 5}`}>
+            <section key={p.id} className={`yb-sheet yb-c${n % 5}`}>
               <h2><Link href={`/u/${p.username}`}><Avatar p={p} size={32} /> {firstName(p.name)}</Link>{list.length > 0 && <small>{d} of {list.length} done</small>}</h2>
               {list.length ? <ul>{few.map(row)}</ul> : <p>{firstName(p.name)} hasn&apos;t added anything yet.</p>}
-              {few.length < list.length && <button type="button" className="yr-chip" onClick={() => setAll([...all, p.id])}>See all {list.length}</button>}
+              {few.length < list.length && <button type="button" className="yb-chip" onClick={() => setAll([...all, p.id])}>See all {list.length}</button>}
             </section>
           );
         })}
         {friends.length === 0 && (
-          <section className="yr-sheet yr-c0 yr-empty">
+          <section className="yb-sheet yb-c0 yb-empty">
             <h2>Who&apos;s doing {YEAR} with you?</h2>
             <p>Your friends&apos; lists show up here once they join, so you can cheer each other on.</p>
             <button className="btn primary" onClick={() => setSheet("invite")}>Invite friends</button>
           </section>
         )}
       </div>
-      <p className="muted small yr-foot">Only the people on this board can see it.</p>
+      <p className="muted small yb-foot">Only the people on this board can see it.</p>
       {sheet === "invite" && <InviteYear board={b} onSent={look} onClose={() => setSheet("")} />}
       {sheet === "share" && <ShareYear boardId={b.id} goals={mine} onClose={() => setSheet("")} />}
       {sheet === "more" && <More b={b} me={me} api={api} onBoard={setB} say={say} onClose={() => setSheet("")} onGone={() => { router.push(YEAR_PATH); router.refresh(); }} />}
@@ -160,7 +160,7 @@ function More({ b, me, api, onBoard, say, onClose, onGone }: { b: Board; me: str
         <div className="row between" style={{ flexWrap: "nowrap" }}><h2 style={{ margin: 0 }}>{b.name}</h2><button className="icon-btn" aria-label="Close" onClick={onClose}><Icon name="x" size={18} /></button></div>
         {owner && (
           <>
-            <form className="yr-rename" onSubmit={(e) => { e.preventDefault(); change({ name }); }}>
+            <form className="yb-rename" onSubmit={(e) => { e.preventDefault(); change({ name }); }}>
               <input value={name} maxLength={MAX_NAME} aria-label="Name of the board" onChange={(e) => setName(e.target.value)} />
               <button className="btn" disabled={busy || !name.trim() || name === b.name}>Rename</button>
             </form>
@@ -170,7 +170,7 @@ function More({ b, me, api, onBoard, say, onClose, onGone }: { b: Board; me: str
         <div>
           <h3>On this board</h3>
           {b.people.map((p) => (
-            <div key={p.id} className="yr-person">
+            <div key={p.id} className="yb-person">
               <Link href={`/u/${p.username}`}><Avatar p={p} size={36} /> <span>{p.id === me ? "You" : p.name}{p.id === b.ownerId ? " (made it)" : ""}</span></Link>
               {owner && p.id !== me && <button type="button" className={`btn sm ${sure === p.id ? "danger" : ""}`} disabled={busy} onClick={() => (sure === p.id ? run(async () => { await call(api, { action: "leave", who: p.id }); onBoard(await call<Board>(api, undefined, "GET")); }) : setSure(p.id))}>{sure === p.id ? "Take off with their list" : "Take off"}</button>}
             </div>

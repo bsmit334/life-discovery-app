@@ -4,11 +4,11 @@ import Nav from "@/components/Nav";
 import JoinYear from "@/components/year/JoinYear";
 import YearBoard from "@/components/year/YearBoard";
 import { Big, People } from "@/components/year/bits";
-import "@/components/year/year.css";
+import "@/components/year/board.css";
 import { AppError } from "@/lib/errors";
 import { userOrLogin } from "@/lib/joinLink";
 import { getYearBoard, myYear } from "@/lib/yearBoards";
-import { YEAR, yearBoardPath } from "@/lib/yearKinds";
+import { YEAR, yearBoardPath } from "@/lib/yearBoardKinds";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: `${YEAR} with friends · Lively`, robots: { index: false } };
@@ -27,7 +27,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       <div className="mid">
         {board && <YearBoard key={id} initial={board} me={u.id} from={boards.filter((b) => b.id !== id && b.mine > 0).map((b) => ({ id: b.id, name: b.name }))} askInvite={sp.invite === "1"} />}
         {invite && (
-          <div className="yr"><header className="yr-hero">
+          <div className="yb"><header className="yb-hero">
             <Big />
             <h1>{invite.from} invited you to {invite.name}</h1>
             <p>Add your goals and things you want to try. Everyone on the board sees them, and you cheer each other on through the year.</p>

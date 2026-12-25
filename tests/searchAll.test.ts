@@ -1,3 +1,4 @@
+import { cleanYear } from "@/lib/yearKinds";
 import { occasionById } from "@/lib/occasions";
 import fs from "node:fs";
 import path from "node:path";
@@ -89,6 +90,8 @@ describe("Lively's own pages", () => {
       const [route, hash] = p.href.split("#");
       const occasion = route.match(/^\/occasions\/([\w-]+)$/)?.[1];
       if (occasion) { expect(occasionById(occasion), p.href).toBeDefined(); continue; }
+      const year = route.match(/^\/recap\/(.+)$/)?.[1];
+      if (year) { expect(cleanYear(year, "2027-01-01"), p.href).toBe(Number(year)); continue; }
       expect(fs.existsSync(path.join("app", route.split("?")[0], "page.tsx")), p.href).toBe(true);
       if (hash) expect(code.includes(`id="${hash}"`), p.href).toBe(true);
     }

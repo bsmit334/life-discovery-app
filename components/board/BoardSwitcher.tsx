@@ -12,7 +12,7 @@ import { readRecord } from "@/lib/records";
 import { cityToday } from "@/lib/dates";
 import type { BoardPerson } from "@/lib/boards";
 import { askRename } from "./RenameBoard";
-import { YEAR, YEAR_PATH, yearBoardPath, type MyYear } from "@/lib/yearKinds";
+import { YEAR, YEAR_PATH, yearBoardPath, type MyYear } from "@/lib/yearBoardKinds";
 import { askInvite, askWhoSees, visIcon, visName, type Vis } from "./WhoSees";
 
 const NEW_BOARD = "lively:new-board";

@@ -2,7 +2,7 @@
 // A picture of your own list, for Instagram stories and any other app.
 import { useEffect, useState } from "react";
 import { call } from "@/lib/client";
-import { YEAR, type YearGoal } from "@/lib/yearKinds";
+import { YEAR, type YearGoal } from "@/lib/yearBoardKinds";
 import Icon from "../Icon";
 
 export default function ShareYear({ boardId, goals, onClose }: { boardId: string; goals: YearGoal[]; onClose: () => void }) {
@@ -55,7 +55,7 @@ export default function ShareYear({ boardId, goals, onClose }: { boardId: string
     <div className="modal-back" onClick={onClose}>
       <div className="modal stack" role="dialog" aria-modal="true" aria-label="Share my list" onClick={(e) => e.stopPropagation()}>
         <div className="row between" style={{ flexWrap: "nowrap" }}><h2 style={{ margin: 0 }}>Share my list</h2><button className="icon-btn" aria-label="Close" onClick={onClose}><Icon name="x" size={18} /></button></div>
-        <div className="yr-pic" aria-busy={!pic}>{pic ? <img src={pic.url} alt={`Your ${YEAR} list with the Lively logo`} /> : !err && <span role="status">Making your picture...</span>}</div>
+        <div className="yb-pic" aria-busy={!pic}>{pic ? <img src={pic.url} alt={`Your ${YEAR} list with the Lively logo`} /> : !err && <span role="status">Making your picture...</span>}</div>
         {err && <p className="error small" role="alert">{err}</p>}
         <button className="btn primary block" disabled={!pic} onClick={canShare ? share : save}><Icon name="share" size={16} /> {canShare || !pic ? "Share picture" : "Save picture"}</button>
         {canShare && <button className="btn block" disabled={!pic} onClick={save}>Save picture</button>}

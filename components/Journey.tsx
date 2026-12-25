@@ -6,6 +6,7 @@ import Img from "./Img";
 import Icon from "./Icon";
 import FirstCardMaker from "./FirstCardMaker";
 import { defaultLabel } from "@/lib/firstLabel";
+import { kindOfNote } from "@/lib/yearKinds";
 import type { Media, Reflection } from "@/lib/types";
 import type { JourneyPhoto } from "@/lib/journey";
 import { cityToday } from "@/lib/dates";
@@ -29,6 +30,8 @@ export default function Journey({ reflections, photos: initialPhotos, photosOn, 
   const [viewing, setViewing] = useState<{ list: JourneyPhoto[]; n: number } | null>(null);
 
   const total = Object.values(photos).reduce((n, xs) => n + xs.length, 0);
+  // Memories, nights out and trips added for a year recap are entries, not firsts.
+  const firsts = reflections.filter((r) => r.boardItemId || r.activityId || kindOfNote(r.text) === "first").length;
   const loved = reflections.filter((r) => r.enjoyment >= 4).length;
 
   async function add(r: Row, files: FileList | null) {
@@ -69,7 +72,7 @@ export default function Journey({ reflections, photos: initialPhotos, photosOn, 
     <div className="journey">
       <header className={`journey-head ${embedded ? "embedded" : ""}`}>
         <h1>My Journey</h1>
-        <p>{reflections.length ? `${reflections.length} first${reflections.length === 1 ? "" : "s"} logged · ${loved} you loved · ${total} photos` : "Things you've tried, what you thought, and the photos to prove it."}</p>
+        <p>{reflections.length ? `${firsts} first${firsts === 1 ? "" : "s"} logged · ${loved} you loved · ${total} photos` : "Things you've tried, what you thought, and the photos to prove it."}</p>
         <button className="btn primary" onClick={() => { setTitle(""); setLogging(true); }}><Icon name="plus" size={18} /> Log something you did</button>
       </header>
 

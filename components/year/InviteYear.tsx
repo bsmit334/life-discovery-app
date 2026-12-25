@@ -5,7 +5,7 @@ import { call } from "@/lib/client";
 import { shareLink } from "@/lib/share";
 import { forServer, type Invitees } from "@/lib/textInvite";
 import type { YearInvited } from "@/lib/yearBoards";
-import { listNames, type YearBoard } from "@/lib/yearKinds";
+import { listNames, type YearBoard } from "@/lib/yearBoardKinds";
 import Icon from "../Icon";
 import { TextThem } from "../invite/InviteOutcome";
 import WhoPicker, { NOBODY, whoCount, whoLabel } from "../invite/WhoPicker";

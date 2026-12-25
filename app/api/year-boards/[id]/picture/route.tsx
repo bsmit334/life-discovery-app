@@ -5,7 +5,7 @@ import { imageDataUrl } from "@/lib/imageData";
 import { api } from "@/lib/session";
 import { siteUrl } from "@/lib/siteUrl";
 import { getYearBoard } from "@/lib/yearBoards";
-import { YEAR } from "@/lib/yearKinds";
+import { YEAR } from "@/lib/yearBoardKinds";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;

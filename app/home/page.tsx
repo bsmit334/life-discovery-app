@@ -1,3 +1,5 @@
+import YearCard from "@/components/year/YearCard";
+import { isFirst, onHome, recapYear } from "@/lib/yearKinds";
 import { currentCityId } from "@/lib/city";
 import { CITIES } from "@/lib/cities";
 import { after } from "next/server";
@@ -102,7 +104,8 @@ export default async function Home() {
   // Free "Lively Pick" cards, then paid "Sponsored" cards (about 1 in 10, interest-matched), each only when switched on.
   const rest = await withFeatured(await withPicks(feed.filter((r) => !used.has(r.activity.id) && r.activity.category !== "career" && goodPhoto(r)).slice(0, IDEAS), u.id, city), u.id, "home", city);
   const plans = await Promise.all(board.filter((b) => b.state === "planning" || b.state === "want_to_try").slice(0, 8).map(async (b) => ({ ...b, activity: b.activityId ? await getActivity(b.activityId, u.id) : null })));
-  const tried = reflections.length;
+  const tried = reflections.filter(isFirst).length;
+  const looking = onHome(cityToday()) ? recapYear(cityToday()) : null;
   // The eight that fit them best, not the first eight by date.
   const thisWeekend = rankEvents(weekendEvents.filter((e) => e.kind !== "promotion"), prefs, { today: todayInLondon(), friends: friends.events }).slice(0, 8);
   const places = thisWeekend.length || partners.length ? await allPublished() : [];
@@ -121,6 +124,7 @@ export default async function Home() {
 
   // What goes between the videos, most time-sensitive first. Empty ones drop out.
   const blocks: React.ReactNode[] = [
+    looking && <YearCard year={looking} />,
     // Big days about a month away, so there's time to plan them. Only here: never a notification.
     <HomeDays days={comingUp(todayInLondon(), LEAD_DAYS)} />,
     // Suggested around New Year's. After that it's only for people who are on one.

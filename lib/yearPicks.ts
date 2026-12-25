@@ -4,7 +4,7 @@ import { thumbOf } from "./listed";
 import { hasRealPhoto } from "./recommend";
 import { getActivity, getFeed, listBoard } from "./services";
 import type { Activity } from "./types";
-import type { YearPick } from "./yearKinds";
+import type { YearPick } from "./yearBoardKinds";
 
 const pick = (a: Activity, saved: boolean): YearPick => ({ title: a.title, activityId: a.id, image: thumbOf(a.media), saved });
 

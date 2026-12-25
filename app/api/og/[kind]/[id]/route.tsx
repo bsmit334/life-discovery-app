@@ -8,7 +8,7 @@ import { CITIES } from "@/lib/cities";
 import { getGuide } from "@/lib/creatorGuides";
 import { drawnLook, paletteOf, posterArt, stickerLines } from "@/lib/poster";
 import { yearPreview } from "@/lib/yearBoards";
-import { YEAR, firstName } from "@/lib/yearKinds";
+import { YEAR, firstName } from "@/lib/yearBoardKinds";
 import { dateLabel } from "@/components/events/format";
 
 type Ctx = { params: Promise<{ kind: string; id: string }> };

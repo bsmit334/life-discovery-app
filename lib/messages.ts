@@ -12,7 +12,7 @@ import { pictureSql } from "./postMedia";
 import { askRow } from "./dateAskStore";
 import { hiddenDemo, notDemoSql } from "./demo";
 import { listedAt } from "./cityEvents";
-import { yearJoinPath } from "./yearKinds";
+import { yearJoinPath } from "./yearBoardKinds";
 import { db, newId, now, type Row, type Tx } from "./db";
 import { AppError, missingTable, notSwitchedOn } from "./errors";
 import { toProfile } from "./repo";

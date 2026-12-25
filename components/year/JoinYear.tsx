@@ -2,7 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { call } from "@/lib/client";
-import { YEAR_PATH, yearBoardPath } from "@/lib/yearKinds";
+import { YEAR_PATH, yearBoardPath } from "@/lib/yearBoardKinds";
 
 /** Yes or no to a board: from its invite link (token), or from a friend's invite (id). */
 export default function JoinYear({ token, id }: { token?: string; id?: string }) {
@@ -22,9 +22,9 @@ export default function JoinYear({ token, id }: { token?: string; id?: string })
     }
   }
   return (
-    <div className="yr-join">
-      <button className="btn yr-go" disabled={busy} onClick={() => answer(true)}>{busy ? "One moment..." : "Join the board"}</button>
-      {id && <button className="btn yr-ghost" disabled={busy} onClick={() => answer(false)}>Not for me</button>}
+    <div className="yb-join">
+      <button className="btn yb-go" disabled={busy} onClick={() => answer(true)}>{busy ? "One moment..." : "Join the board"}</button>
+      {id && <button className="btn yb-ghost" disabled={busy} onClick={() => answer(false)}>Not for me</button>}
       {err && <p role="alert">{err}</p>}
     </div>
   );

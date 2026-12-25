@@ -1,94 +1,108 @@
-// The 2027 board: friends keep their goals and things to try on one page and cheer each other on.
-// What the page and the server both need. Reading and saving is in lib/yearBoards.ts.
-import { cityToday, daysUntil } from "./dates";
+// "Your 2026 in Lively": what goes in the recap and on which page. No database here, so the browser can use it.
+// lib/yearRecap.ts collects it, components/year/paint.ts draws the pages.
+import { shortName } from "./shortName";
 
-export const YEAR = 2027;
-export const YEAR_PATH = `/${YEAR}`;
-export const yearBoardPath = (id: string) => `${YEAR_PATH}/${id}`;
-/** ref says whose link it was, so a new member counts as their invite. */
-export const yearJoinPath = (token: string, ref?: string) => `${YEAR_PATH}/join/${token}${ref ? `?ref=${ref}` : ""}`;
+/** What someone can say a moment was when they add it. The note is saved in front of their Journey entry, so no new column was needed. */
+export const MOMENT_KINDS = [
+  { id: "memory", label: "A memory", note: "A memory." },
+  { id: "first", label: "A first", note: "" },
+  { id: "place", label: "New place", note: "A new place." },
+  { id: "night", label: "Night out", note: "A night out." },
+  { id: "trip", label: "Trip", note: "A trip." },
+] as const;
+export type MomentKind = (typeof MOMENT_KINDS)[number]["id"];
+/** Entries are "first" unless their note opens with one of the lines above. */
+export const kindOfNote = (note: string): MomentKind => MOMENT_KINDS.find((k) => k.note && note.startsWith(k.note))?.id ?? "first";
+/** Something you typed in yourself is kept as "name: note". */
+export function splitEntry(text: string): { title: string; note: string } {
+  const at = text.indexOf(": ");
+  return at < 0 ? { title: "", note: text } : { title: text.slice(0, at), note: text.slice(at + 2) };
+}
+/** What a memory added without a name is called in the Journey: "April 22". On the recap it's just a photo. */
+export const isDayName = (title: string) => /^(January|February|March|April|May|June|July|August|September|October|November|December) \d{1,2}$/.test(title);
+/** Does this Journey entry count as a first? Memories, nights out and trips added for a recap don't. */
+export const isFirst = (r: { text: string; boardItemId?: string; activityId?: string }) => !!r.boardItemId || !!r.activityId || kindOfNote(splitEntry(r.text).note) === "first";
 
-export const MAX_PEOPLE = 30;
-export const MAX_GOALS = 60; // each person's own, on one board
-export const MAX_TOGETHER = 60;
-export const MAX_YEAR_BOARDS = 10;
-export const MAX_TITLE = 100;
-export const MAX_NAME = 40;
-export const DEFAULT_NAME = `${YEAR} with friends`;
-
-/** What a cheer can say. Set phrases, so there's nothing to check or report. */
-export const CHEERS = { go: "You've got this", proud: "So proud of you", in: "I'm in", fire: "Let's go" } as const;
-export type Cheer = keyof typeof CHEERS;
-export const isCheer = (v: unknown): v is Cheer => typeof v === "string" && Object.hasOwn(CHEERS, v);
-/** What each kind of goal offers. The first is what one tap sends. */
-export const cheersFor = (g: { together: boolean; doneOn?: string }): Cheer[] => (g.together ? ["in"] : g.doneOn ? ["proud", "fire"] : ["go", "fire"]);
-
-export interface YearPerson { id: string; name: string; username: string; avatarUrl?: string }
-export interface YearGoal {
+export interface YearMoment {
   id: string;
-  /** Whose it is. For something to do together, who added it. */
-  userId: string;
-  together: boolean;
+  from: "journey" | "post" | "going";
   title: string;
-  /** "Read 12 books": the 12. Without one it's just done or not. */
-  target?: number;
-  count: number;
-  doneOn?: string;
-  /** The Lively listing it came from. */
-  activity?: { id: string; title: string };
-  cheers: { userId: string; word: Cheer }[];
+  /** YYYY-MM-DD, in the city's time. */
+  day: string;
+  first: boolean; place: boolean; night: boolean; trip: boolean;
+  rating?: number;
+  /** Your own photos. */
+  photos: string[];
+  /** A free stock photo of the idea, used only when there's none of yours. */
+  stock?: string;
 }
-export interface YearBoard {
-  id: string;
-  name: string;
-  ownerId: string;
-  people: YearPerson[];
-  /** Asked, not answered yet. Usernames too, so the invite list leaves them out. */
-  waiting: YearPerson[];
-  goals: YearGoal[];
-  /** Null when the link is off. */
-  link: string | null;
+export interface YearData { year: number; name: string; moments: YearMoment[]; /** Different friends who were in on your plans. Only ever a number. */ friends: number }
+
+/** The year being looked back on: this one from December, last year's until the end of January. Null the rest of the year. */
+export function recapYear(today: string): number | null {
+  const y = Number(today.slice(0, 4)), m = today.slice(5, 7);
+  return m === "12" ? y : m === "01" ? y - 1 : null;
 }
-export interface YearCard { id: string; name: string; people: YearPerson[]; done: number; total: number; mine: number }
-export interface YearInvite { id: string; name: string; from: string; people: YearPerson[] }
-export interface MyYear { available: boolean; boards: YearCard[]; invites: YearInvite[] }
-export interface NewGoal { title: string; target?: number; activityId?: string }
-export interface YearPick { title: string; activityId: string; image?: string; saved: boolean }
+/** When Home shows it: the last days of December and the first two weeks of January. */
+export const onHome = (today: string) => { const d = today.slice(5); return d >= "12-24" || d <= "01-14"; };
+export const cleanYear = (v: unknown, today: string): number | null => {
+  const y = /^20\d\d$/.test(String(v)) ? Number(v) : 0;
+  return y >= 2020 && y <= Number(today.slice(0, 4)) ? y : null;
+};
 
-export const firstName = (name: string) => name.trim().split(/\s+/)[0] || name;
-export const listNames = (n: string[]) => (n.length < 2 ? n.join("") : n.length > 3 ? `${n.slice(0, 2).join(", ")} and ${n.length - 2} more` : `${n.slice(0, -1).join(", ")} and ${n[n.length - 1]}`);
+export interface Stat { n: number; label: string }
+export interface Tile { title: string; photo?: string; rating?: number }
+export type YearPage =
+  | { id: "cover"; photos: string[] }
+  | { id: "numbers"; stats: Stat[] }
+  | { id: "firsts"; n: number; tiles: Tile[] }
+  | { id: "favourites"; tiles: Tile[] }
+  | { id: "nights"; n: number; friends: number; tiles: Tile[] }
+  | { id: "months"; months: { n: number; photo?: string }[]; busiest: string }
+  | { id: "photos"; photos: string[] }
+  | { id: "end"; stats: Stat[]; best: string[]; photo?: string };
 
-/** "Read 12 books" is a number to reach. Years, times, distances ("run 10 km") and small ordinals aren't. */
-export function targetIn(title: string): number | undefined {
-  const m = title.match(/(?:^|\s)(\d{1,3}(?:,\d{3})+|\d{1,5})\s+(?!(?:k|km|kms|kilometres?|kilometers?|miles?|mi|m|lbs?|pounds?|kg|kilos?|am|pm|a\.m|p\.m|minutes?|mins?|hours?|hrs?|days?|weeks?|months?|years?|percent|every|each|and|or|in|on|with|of)\b)(?:new |different |more )?[a-z-]{3,}/i);
-  if (!m) return undefined;
-  const n = Number(m[1].replace(/,/g, ""));
-  return n >= 2 && n <= 500 ? n : undefined;
+export const PAGE_NAMES: Record<YearPage["id"], string> = { cover: "Cover", numbers: "Your numbers", firsts: "Your firsts", favourites: "Your favourites", nights: "Nights out", months: "Month by month", photos: "Your photos", end: "The whole year" };
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const say = (n: number, one: string, many = `${one}s`): Stat => ({ n, label: n === 1 ? one : many });
+
+/** One photo from every moment before a second from any, so one big day doesn't fill the page. */
+export function spread(moments: YearMoment[]): string[] {
+  const most = Math.max(0, ...moments.map((m) => m.photos.length)), out: string[] = [];
+  for (let i = 0; i < most; i++) for (const m of moments) if (m.photos[i]) out.push(m.photos[i]);
+  return [...new Set(out)];
+}
+const tile = (m: YearMoment): Tile => ({ title: shortName(m.title, 70), photo: m.photos[0] ?? m.stock, rating: m.rating });
+const best = (xs: YearMoment[]) => [...xs].sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0) || Number(!!b.photos.length) - Number(!!a.photos.length) || a.day.localeCompare(b.day));
+
+export function yearStats(ms: YearMoment[]): Stat[] {
+  const count = (f: (m: YearMoment) => boolean) => ms.filter(f).length;
+  return [
+    say(count((m) => m.first), "first"), say(count((m) => m.place), "new place"), say(count((m) => m.night), "night out", "nights out"),
+    say(count((m) => m.trip), "trip"), say(new Set(ms.flatMap((m) => m.photos)).size, "photo"),
+  ].filter((s) => s.n > 0);
 }
 
-/** How the year is going, in words. */
-export function yearLine(done: number, total: number, today = cityToday()): string {
-  const left = daysUntil(`${YEAR}-01-01`, new Date(`${today}T17:00:00Z`));
-  if (left > 0) return `${left === 1 ? "Starts tomorrow" : `Starts in ${left} days`}${total ? `. ${total} ${total === 1 ? "thing" : "things"} on it so far` : ""}`;
-  return total ? `${done} of ${total} done` : "Nothing on it yet";
+/** The pages, in order. A page with too little to say is left out. `off` holds the moments someone chose to leave out. */
+export function yearPages(d: YearData, off: string[] = []): YearPage[] {
+  const ms = d.moments.filter((m) => !off.includes(m.id)).sort((a, b) => a.day.localeCompare(b.day));
+  if (!ms.length) return [];
+  const own = spread(best(ms)), stats = yearStats(ms), named = ms.filter((m) => m.title);
+  const firsts = best(named.filter((m) => m.first)), nights = best(ms.filter((m) => m.night)), loved = best(named.filter((m) => (m.rating ?? 0) >= 4));
+  const stock = best(ms).flatMap((m) => (!m.photos.length && m.stock ? [m.stock] : []));
+  const months = MONTHS.map((_, i) => {
+    const here = best(ms.filter((m) => Number(m.day.slice(5, 7)) === i + 1));
+    return { n: here.length, photo: spread(here)[0] ?? here.find((m) => m.stock)?.stock };
+  });
+  const top = Math.max(...months.map((m) => m.n)), leaders = months.filter((m) => m.n === top).length;
+  const cover = [...own, ...stock.filter((x, i) => stock.indexOf(x) === i)];
+  const pages: YearPage[] = [{ id: "cover", photos: cover.slice(0, 3) }];
+  if (stats.length) pages.push({ id: "numbers", stats: stats.slice(0, 5) });
+  if (firsts.length >= 2) pages.push({ id: "firsts", n: firsts.length, tiles: firsts.slice(0, 6).map(tile) });
+  if (loved.length >= 3) pages.push({ id: "favourites", tiles: loved.slice(0, 5).map(tile) });
+  if (nights.length) pages.push({ id: "nights", n: nights.length, friends: d.moments.some((m) => m.from === "going" && off.includes(m.id)) ? 0 : d.friends, tiles: nights.filter((m) => m.title).slice(0, 4).map(tile) });
+  if (months.filter((m) => m.n).length >= 3) pages.push({ id: "months", months, busiest: leaders === 1 ? MONTHS[months.findIndex((m) => m.n === top)] : "" });
+  if (own.length >= 5) pages.push({ id: "photos", photos: own.slice(0, 12) });
+  pages.push({ id: "end", stats: stats.slice(0, 4), best: (loved.length ? loved : best(named)).slice(0, 3).map((m) => shortName(m.title, 40)), photo: cover[0] });
+  return pages;
 }
-
-/** Ways to start, for someone looking at an empty list. */
-export const GOAL_IDEAS: NewGoal[] = [
-  { title: "Read 12 books", target: 12 },
-  { title: "Run a 5K" },
-  { title: "Try 10 new restaurants", target: 10 },
-  { title: "Cook 20 new recipes", target: 20 },
-  { title: "Take a trip somewhere new" },
-  { title: "Learn to skate" },
-  { title: "See 5 live shows", target: 5 },
-  { title: "Save for something big" },
-  { title: "Do something that scares me" },
-];
-export const TOGETHER_IDEAS: NewGoal[] = [
-  { title: "Rent a cottage for a weekend" },
-  { title: "Host a potluck" },
-  { title: "Go to a concert" },
-  { title: "Do a big hike" },
-  { title: "Take a class together" },
-];

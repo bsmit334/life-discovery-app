@@ -12,7 +12,7 @@ import { shareToPeople } from "./messages";
 import { screenText } from "./moderationServer";
 import { mutualSql, notBlockedSql } from "./nameRules";
 import { notify } from "./notifications";
-import { CHEERS, DEFAULT_NAME, MAX_GOALS, MAX_NAME, MAX_PEOPLE, MAX_TITLE, MAX_TOGETHER, MAX_YEAR_BOARDS, YEAR, firstName, isCheer, yearBoardPath, yearJoinPath, type MyYear, type YearBoard, type YearGoal, type YearPerson } from "./yearKinds";
+import { CHEERS, DEFAULT_NAME, MAX_GOALS, MAX_NAME, MAX_PEOPLE, MAX_TITLE, MAX_TOGETHER, MAX_YEAR_BOARDS, YEAR, firstName, isCheer, yearBoardPath, yearJoinPath, type MyYear, type YearBoard, type YearGoal, type YearPerson } from "./yearBoardKinds";
 
 const words = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max).trim() : "");
 const person = (r: Row): YearPerson => ({ id: r.u_id, name: r.u_name || r.u_username || "Member", username: r.u_username ?? "", avatarUrl: r.u_avatar ?? undefined });

@@ -7,12 +7,12 @@ import Nav from "@/components/Nav";
 import RefCapture from "@/components/RefCapture";
 import JoinYear from "@/components/year/JoinYear";
 import { Big, People } from "@/components/year/bits";
-import "@/components/year/year.css";
+import "@/components/year/board.css";
 import { INVITE_CODE_RE } from "@/lib/communities";
 import { recordInviteOpen } from "@/lib/growth";
 import { currentUser } from "@/lib/session";
 import { yearPreview } from "@/lib/yearBoards";
-import { YEAR, YEAR_PATH, firstName, yearBoardPath, yearJoinPath } from "@/lib/yearKinds";
+import { YEAR, YEAR_PATH, firstName, yearBoardPath, yearJoinPath } from "@/lib/yearBoardKinds";
 
 export const dynamic = "force-dynamic";
 
@@ -46,23 +46,23 @@ export default async function Page({ params, searchParams }: Props) {
       {u ? <Nav admin={u.role === "admin"} name={u.name} />
         : <header className="invite-top"><Link href="/" aria-label="Lively, home"><img src="/brand/lively-logo.png" alt="Lively" /></Link><Link href={`/login?next=${here}`} className="btn sm">Log in</Link></header>}
       {ref && <RefCapture code={ref} source="invite" />}
-      <div className="mid yr">
-        <header className="yr-hero">
+      <div className="mid yb">
+        <header className="yb-hero">
           <Big />
           {p ? (
             <>
               <h1>{firstName(p.from.name)} wants you on {p.name}</h1>
               <p>Add your goals and things you want to try. Everyone on the board sees them, and you cheer each other on through the year.</p>
-              <div className="yr-who"><People people={p.people} />{p.goals > 0 && <span>{p.goals} {p.goals === 1 ? "thing" : "things"} on it already</span>}</div>
+              <div className="yb-who"><People people={p.people} />{p.goals > 0 && <span>{p.goals} {p.goals === 1 ? "thing" : "things"} on it already</span>}</div>
               {p.full ? <p>This board is full. <Link href={YEAR_PATH} className="linkish">Start your own</Link></p>
                 : u ? <JoinYear token={token} />
-                : <div className="yr-join"><Link href={`/signup?next=${here}`} className="btn yr-go">Join, it&apos;s free</Link></div>}
+                : <div className="yb-join"><Link href={`/signup?next=${here}`} className="btn yb-go">Join, it&apos;s free</Link></div>}
             </>
           ) : (
             <>
               <h1>This invite link is off</h1>
               <p>Ask your friend for a new one, or start your own {YEAR} board.</p>
-              <div className="yr-join"><Link href={YEAR_PATH} className="btn yr-go">Start a board</Link></div>
+              <div className="yb-join"><Link href={YEAR_PATH} className="btn yb-go">Start a board</Link></div>
             </>
           )}
         </header>

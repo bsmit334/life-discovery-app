@@ -973,6 +973,15 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - **Scaling leaves cooking times and amounts inside the steps alone,** and says so. Timers only ring while Lively is open, and the page says that too.
 - **Deleting a board moves these up** instead of deleting them, like journals. Visitors to a board never see them.
 
+## 108. Your 2026 in Lively (Dec 25, 2026, Brenden said yes to the idea)
+
+- **A year as up to eight pages at Instagram's story size,** at `/recap/2026`: cover, numbers, firsts, favourites, nights out, month by month, photos, and one page for the whole year. A page with too little to say is left out (`yearPages` in `lib/yearKinds.ts`).
+- **Made for people who joined last week.** Pick up to 20 photos at once and each becomes a Journey entry on the day it was taken, read from the photo before those details are removed. Someone says whether it was a first, a new place, a night out, a trip or just a memory. Only firsts count as firsts, here, on Home, in the Journey and in the monthly recap.
+- **No database change.** What kind of moment it was is the opening line of the entry's note ("A night out."), which also reads well in the Journey.
+- **Drawn on the phone** (`components/year/paint.ts`), so what plays is exactly the picture that's shared, and the server does nothing. Every page is drawn before Share can be tapped, because phones only open their menu straight from a tap.
+- **What never goes in:** notes, journals, albums, dates with someone, friends' names (only a count), and photos of businesses or other people's posts (`mayPost`). Anything else can be left out by hand.
+- **Home shows it from Dec 24 to Jan 14** and it can be hidden. In January the "recap is ready" notice points to the whole year.
+
 ## 109. A 2027 board with friends (Dec 25, 2026, Brenden's request)
 
 - **One page for a group of friends** (`/2027`): everyone's own list of goals and things to try, a shared list of things to do together, and cheers. `lib/yearBoards.ts` and `components/year/`, tables in `supabase/053_year_boards.sql`. Until that runs, it stays hidden.

@@ -4,10 +4,10 @@ import { redirect } from "next/navigation";
 import Nav from "@/components/Nav";
 import StartYear from "@/components/year/StartYear";
 import { Big, People } from "@/components/year/bits";
-import "@/components/year/year.css";
+import "@/components/year/board.css";
 import { GUEST_ID, currentUser } from "@/lib/session";
 import { myYear } from "@/lib/yearBoards";
-import { GOAL_IDEAS, TOGETHER_IDEAS, YEAR, yearBoardPath, yearLine } from "@/lib/yearKinds";
+import { GOAL_IDEAS, TOGETHER_IDEAS, YEAR, yearBoardPath, yearLine } from "@/lib/yearBoardKinds";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -24,19 +24,19 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ n
   return (
     <main className="page">
       <Nav admin={u?.role === "admin"} name={u?.name} guest={!u} />
-      <div className="mid yr">
+      <div className="mid yb">
         {[...invites.map((i) => ({ ...i, line: `${i.from} invited you` })), ...boards.map((b) => ({ ...b, line: yearLine(b.done, b.total) }))].map((b) => (
-          <Link key={b.id} href={yearBoardPath(b.id)} className="yr-home small"><Big /><b className="ellipsis">{b.name}</b><span>{b.line}</span><People people={b.people} size={26} max={4} /></Link>
+          <Link key={b.id} href={yearBoardPath(b.id)} className="yb-home small"><Big /><b className="ellipsis">{b.name}</b><span>{b.line}</span><People people={b.people} size={26} max={4} /></Link>
         ))}
-        <header className="yr-hero">
+        <header className="yb-hero">
           <Big />
           <h1>Do {YEAR} with your friends</h1>
           <p>One board for all of you. Everyone adds goals and things to try, and you cheer each other on through the year.</p>
           <StartYear guest={!u} />
         </header>
-        <div className="yr-sheets">
-          <section className="yr-sheet yr-mine"><h2>Your list could have</h2><ul className="yr-eg">{GOAL_IDEAS.slice(0, 5).map((g) => <li key={g.title}>{g.title}</li>)}</ul></section>
-          <section className="yr-sheet yr-together"><h2>Things to do together</h2><ul className="yr-eg">{TOGETHER_IDEAS.map((g) => <li key={g.title}>{g.title}</li>)}</ul></section>
+        <div className="yb-sheets">
+          <section className="yb-sheet yb-mine"><h2>Your list could have</h2><ul className="yb-eg">{GOAL_IDEAS.slice(0, 5).map((g) => <li key={g.title}>{g.title}</li>)}</ul></section>
+          <section className="yb-sheet yb-together"><h2>Things to do together</h2><ul className="yb-eg">{TOGETHER_IDEAS.map((g) => <li key={g.title}>{g.title}</li>)}</ul></section>
         </div>
       </div>
     </main>

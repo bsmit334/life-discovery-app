@@ -7,7 +7,7 @@ import { listNotifications } from "@/lib/notifications";
 import { deleteMyAccount, exportMyData, signup } from "@/lib/services";
 import { setFollow } from "@/lib/social";
 import { addYearGoals, answerYearInvite, bringMyList, changeYearBoard, changeYearGoal, cheerYearGoal, createYearBoard, deleteYearBoard, getYearBoard, inviteToYear, joinYearBoard, leaveYearBoard, myYear, removeYearGoal, yearNotice, yearPreview } from "@/lib/yearBoards";
-import { targetIn, yearLine } from "@/lib/yearKinds";
+import { targetIn, yearLine } from "@/lib/yearBoardKinds";
 
 const names: Record<string, string> = {};
 const join = async (name: string) => {
