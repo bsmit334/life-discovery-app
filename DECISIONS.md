@@ -960,3 +960,15 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - **Built from what visitors would see** (`forVisitors`), so notes, dates, places, plans, journals and albums can't be in it, and what friends added to a shared board stays out. You can leave anything else out before posting. Works on private boards too, because you're the one posting it.
 - **Photos: your own uploads and free stock photos only** (`mayPost`). A business's photo or someone else's post would need a credit or their yes, so those show as words. It also means the server never fetches an address someone pasted.
 - **Copying the link** turns on the public page for your Life Board, as before, and the sheet says so and can turn it off. Other boards have no public page, so their link invites people to Lively.
+
+## 107. Workout plans, cookbooks and your own lists on the board (Dec 24, 2026, Brenden's request)
+
+- **Three "books" that live on a board:** a workout plan, a cookbook, and a list of your own (books, movies, wish list, gifts, plants, or from scratch with your own details). Each is one piece (`lib/bookKinds.ts`), opens over the board, and has its own page colour, writing and cover. Screens inside one are steps in the phone's history, so Back goes up a screen (`useScreens` in `components/board/books/shared.tsx`).
+- **What the research said.** People leave workout apps over limits on how many routines they can make, programs that can't be bent, and clutter; recipe apps over paywalled scaling, meal plans and shopping lists. So nothing here is capped in a way someone would meet, everything ready-made can be changed, and extras stay folded away until wanted. Much of what's written on this is by app makers, so it was used for what people ask for, not for numbers.
+- **Workouts are forgiving.** A plan is by set days or simply in order. A missed day still counts any other day that week. Training in a flexible order gave similar strength gains to a fixed one in a small 2017 trial (Colquhoun). There are no streaks.
+- **A weight goes up only after every set reached the top of its reps,** by an amount you set or turn off. The workout you're in the middle of is kept on the phone, and saving it twice never adds it twice.
+- **What you did is yours alone.** `workout_logs` (`supabase/052_board_books.sql`) is only read by the person who did it, even when friends share the plan, and it outlives the plan. Until that file runs, all three stay hidden.
+- **Cookbooks point at recipes instead of copying them:** your own (shared with /food), Lively's, or a member's shared one. An unshared recipe opens only for friends on a cookbook its writer put it in (`by`, set by the server).
+- **No importing from a web address.** It would mean reading other sites' pages, which needs approval first. Pasting a whole recipe or plan sorts it into parts, and a link can be kept as a link.
+- **Scaling leaves cooking times and amounts inside the steps alone,** and says so. Timers only ring while Lively is open, and the page says that too.
+- **Deleting a board moves these up** instead of deleting them, like journals. Visitors to a board never see them.

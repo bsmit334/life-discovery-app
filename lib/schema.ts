@@ -1474,6 +1474,18 @@ create table if not exists journal_entries (
 );
 create index if not exists journal_entries_user_idx on journal_entries(user_id, day);
 alter table journal_entries enable row level security;
+-- workout plans, cookbooks and collections on the Life Board (supabase/052)
+create table if not exists workout_logs (
+  id text primary key,
+  user_id text not null references users(id) on delete cascade,
+  plan_id text references board_blocks(id) on delete set null,
+  day date not null,
+  data jsonb not null default '{}',
+  created_at timestamptz not null default now()
+);
+create index if not exists workout_logs_user_idx on workout_logs(user_id, day desc);
+create index if not exists workout_logs_plan_idx on workout_logs(plan_id);
+alter table workout_logs enable row level security;
 alter table board_blocks drop constraint if exists board_blocks_kind_check;
-alter table board_blocks add constraint board_blocks_kind_check check (kind in ('flow','booking','link','list','budget','tracker','note','board','recipe','program','records','journal'));
+alter table board_blocks add constraint board_blocks_kind_check check (kind in ('flow','booking','link','list','budget','tracker','note','board','recipe','program','records','journal','workout','cookbook','collection'));
 `;
