@@ -12,8 +12,9 @@ import { IDEA_TEXT_1, type IdeaText } from "./content1";
 import { IDEA_TEXT_2 } from "./content2";
 import { IDEA_TEXT_3 } from "./content3";
 import { IDEA_TEXT_4 } from "./content4";
+import { IDEA_TEXT_5 } from "./content5";
 
-export const IDEA_TEXT: Record<string, IdeaText> = { ...IDEA_TEXT_1, ...IDEA_TEXT_2, ...IDEA_TEXT_3, ...IDEA_TEXT_4 };
+export const IDEA_TEXT: Record<string, IdeaText> = { ...IDEA_TEXT_1, ...IDEA_TEXT_2, ...IDEA_TEXT_3, ...IDEA_TEXT_4, ...IDEA_TEXT_5 };
 const BY_KEY = new Map<string, Idea>(IDEAS.map((i) => [i.key, i]));
 
 // Ideas with a hand-picked photo (lib/listingPhotos.ts) don't need one from Wikipedia: those lead photos were old paintings, diagrams or the wrong thing.
@@ -77,19 +78,37 @@ const IDEA_LINKS: Record<string, [string, string][]> = {
   "nanowrimo-style-writing-sprints": [],
   "st-jacobs-farmers-market": [["St. Jacobs Farmers' Market", "https://www.stjacobsmarket.com"]],
   "niagara-falls": [["Niagara Parks", "https://www.niagaraparks.com"]],
+  "jam-pickles-and-preserving": [["Health Canada: home canning safety", "https://www.canada.ca/en/health-canada/services/general-food-safety-tips/home-canning-safety.html"]],
+  "clubs-for-55-and-older": [["Find a Seniors Active Living Centre in Ontario", "https://www.ontario.ca/page/find-seniors-active-living-centre-program-near-you"]],
   "watch-a-knights-game": [["London Knights tickets", "https://londonknights.com"]],
 };
 
+/** Pages for one city: the club, the City's program or the group named in "where to start". Each opened Dec 25, 2026. */
+const LOCAL_LINKS: Record<string, Partial<Record<"London" | "Toronto", [string, string][]>>> = {
+  "bridge-card-game": { London: [["London Bridge Centre", "https://site.pianola.net/london-bridge-centre"]], Toronto: [["University of Toronto Bridge Club lessons", "https://sites.utoronto.ca/bridge/learn.html"]] },
+  "tai-chi": { London: [["Taoist Tai Chi in London", "https://www.taoist.org/locations/london/"]], Toronto: [["Taoist Tai Chi in Toronto", "https://www.taoist.org/locations/toronto"]] },
+  "lawn-bowling": { Toronto: [["West Toronto Lawn Bowling Club", "https://www.torontolawnbowling.ca/"]] },
+  aquafit: { London: [["London pools: drop-in schedule", "https://london.ca/living-london/recreation/aquatics/aquatics-program-registration-drop-schedule"]] },
+  "folk-and-country-dancing": { London: [["Scottish country dancing in London", "https://sites.google.com/view/rscdslondonontariocanada"]] },
+  "community-band": { London: [["New Horizons Band at Western", "https://www.music.uwo.ca/outreach/new-horizons-band.html"]] },
+  "garden-clubs-and-flower-shows": { London: [["London Horticultural Society", "https://gardenontario.org/society-listing/entry/2225/"]] },
+  "repair-cafe": { London: [["London Repair Café", "https://dandelion.events/o/ics/a/london-repair-cafe"]] },
+  "clubs-for-55-and-older": {
+    London: [["City of London seniors' centres", "https://london.ca/living-london/recreation/seniors-recreation-opportunities"]],
+    Toronto: [["City of Toronto programs for older adults", "https://www.toronto.ca/community-people/children-parenting/seniors-services/seniors-recreation-and-things-to-do/"]],
+  },
+};
+
 /** Ideas you do on your own (a habit, an app, an online course): no "near you" map search. */
-const AT_HOME = /^(journaling|gratitude|sleep|digital detox|healthy eating|meal prep|typing|reading|memory training|content creator|blogging|streaming|speedrunning|online course|origami|hosting|dinner party|solo travel|road trip|backpacking|working holiday visa|volunteering abroad|toronto|niagara falls|detroit|bayfield ontario|st\. jacobs farmers market|lights on stratford|freelancing|negotiation|time management|ai workshop|productivity|coding bootcamp|citizen science|geocaching|data analytics|graphic design|ux design|video editing course|blender course|web design|game jam|lego mocs?)/i;
+const AT_HOME = /^(journaling|gratitude|sleep|digital detox|healthy eating|meal prep|typing|reading|memory training|content creator|blogging|streaming|speedrunning|online course|origami|hosting|dinner party|solo travel|road trip|backpacking|working holiday visa|volunteering abroad|toronto|niagara falls|detroit|bayfield ontario|st\. jacobs farmers market|lights on stratford|freelancing|negotiation|time management|ai workshop|productivity|coding bootcamp|citizen science|geocaching|data analytics|graphic design|ux design|video editing course|blender course|web design|game jam|lego mocs?|crossword puzzles|photo album|bullet journal|family recipe book|recording family stories|letter writing|skincare routine|spa night at home|vision board|themed movie night|romance and fantasy books|paint by numbers|diamond painting|adult colouring)/i;
 
 /** Library and recreation pages per city, for ideas they're the obvious place to start. */
 const CITY_LINKS: Record<"London" | "Toronto", { library: [string, string]; rec: [string, string] }> = {
   London: { library: ["London Public Library programs", "https://www.lpl.ca"], rec: ["City of London recreation programs", "https://london.ca/living-london/recreation"] },
   Toronto: { library: ["Toronto Public Library programs", "https://www.torontopubliclibrary.ca"], rec: ["City of Toronto recreation programs", "https://www.toronto.ca/explore-enjoy/recreation/"] },
 };
-const LIBRARY = new Set(["book-clubs", "creative-writing", "learn-a-new-language", "genealogy", "3d-printing", "reading-challenge", "lectures-and-talks", "resume-and-interview-skills", "zines"]);
-const REC = new Set(["swimming-lessons-adult", "outdoor-skating", "rec-ice-hockey-and-shinny", "badminton", "table-tennis", "tennis", "skateboarding", "tobogganing"]);
+const LIBRARY = new Set(["book-clubs", "creative-writing", "learn-a-new-language", "genealogy", "3d-printing", "reading-challenge", "lectures-and-talks", "resume-and-interview-skills", "zines", "jigsaw-puzzles", "write-your-life-story", "cookbook-club", "romance-and-fantasy-reading"]);
+const REC = new Set(["swimming-lessons-adult", "outdoor-skating", "rec-ice-hockey-and-shinny", "badminton", "table-tennis", "tennis", "skateboarding", "tobogganing", "pickleball", "gentle-yoga-and-stretching", "dance-fitness"]);
 
 export const webSearch = (q: string) => `https://www.google.com/search?q=${encodeURIComponent(q)}`;
 
@@ -113,6 +132,7 @@ export function ideaExtras(id: string): (IdeaExtra & { where: string; text: Idea
   const search = text[2] ?? idea.title;
   const cityName = k.city === "Toronto" ? "Toronto, ON" : "London, ON";
   const links = (IDEA_LINKS[k.key] ?? []).map(([label, url]) => ({ label, url }));
+  for (const [label, url] of LOCAL_LINKS[k.key]?.[k.city] ?? []) links.push({ label, url });
   if (LIBRARY.has(k.key)) links.push({ label: CITY_LINKS[k.city].library[0], url: CITY_LINKS[k.city].library[1] });
   if (REC.has(k.key)) links.push({ label: CITY_LINKS[k.city].rec[0], url: CITY_LINKS[k.city].rec[1] });
   if (/What's on/i.test(where)) links.unshift({ label: "What's on", url: "/events" });
@@ -172,7 +192,7 @@ const GRADIENTS: Record<Category, string> = {
  * withSitePhoto (lib/listingPhotos.ts).
  */
 // Energy by kind of idea: the import gave every "Outdoors" idea "high", so bonsai was high energy.
-const LOW = new Set(["Garden", "Mind", "Body", "Classic", "Media", "Toys", "Trading cards", "Writing", "Visual", "Clay", "Fibre", "Glass & paper", "Home", "Tabletop", "Puzzles", "Languages", "Science", "Listen", "Create", "Business", "Digital", "Life", "Photo & video", "Cook", "Drink"]);
+const LOW = new Set(["Garden", "Mind", "Body", "Classic", "Media", "Toys", "Trading cards", "Writing", "Visual", "Clay", "Fibre", "Glass & paper", "Home", "Tabletop", "Puzzles", "Languages", "Science", "Listen", "Create", "Card games", "Beauty", "Business", "Digital", "Life", "Photo & video", "Cook", "Drink"]);
 const HIGH = new Set(["Fitness", "Combat", "Dance", "Team sports", "Racket", "Climbing & boards", "Winter", "Trails", "Water", "Clubs"]);
 const energyOf = (sub: string): Activity["energy"] => (LOW.has(sub) ? "low" : HIGH.has(sub) ? "high" : "medium");
 

@@ -994,7 +994,23 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - **The picture for Instagram has only your own list,** never a friend's name or goal.
 - The suggestion on Home ends January 31. After that Home only shows it to people on a board.
 
-## 110. The New Year's goal tracker (Dec 25, 2026, Brenden's request)
+## 110. Macros in the food diary (Dec 25, 2026, Brenden's request)
+
+- **Protein, carbs and fat are part of the food diary,** not a separate tracker: each food, each meal, the day, and the last 7 days. The diary now starts on "Calories and macros", with "Just calories" and "Just the food" one tap away.
+- **Your own daily targets in grams** (`supabase/054_macro_targets.sql`). Until that file runs, everything else works and the target boxes stay hidden.
+- **The rules from section 39 still hold.** We never suggest a target, being over looks the same as being under, and three targets that add up to under 1,200 calories aren't accepted.
+- **Calories left blank are worked out from the grams** (4 for protein and carbs, 9 for fat), only for food typed in by hand.
+- **The 7-day average leaves out today and days with no macros,** so an unfinished day doesn't pull it down. Things without macros are counted out loud under the day's totals.
+
+## 111. Activities for all ages (Dec 25, 2026, Brenden's request)
+
+- **54 new ideas in both cities,** such as jigsaw puzzles, euchre, tai chi, lawn bowling, rug hooking, family histories, cookie decorating, skincare and repair cafés. Each has its own description, photo, and places or links.
+- **No "for seniors" or "for girls" labels.** Everything is suggested by interest and open to everyone. The one exception is a club that sets an age itself, such as the City's 55+ centres, where we say so.
+- **Learn a skill has a new area, "Beauty and style",** plus card games, puzzles, band instruments, preserving and more. The first skills shown are a wider mix.
+- **Three real London places added:** Kiwanis Seniors' Community Centre, Hamilton Road Seniors' Centre and London Bridge Centre.
+- No database change. The ideas and places add themselves after a deploy.
+
+## 112. The New Year's goal tracker (Dec 25, 2026, Brenden's request)
 
 - **The same page as the 2027 board, not a second one.** "Just me" and "With friends" both start a board. With nobody else asked, it shows only your goals, and friends can be invited any time. Tables: `supabase/055_goal_tracker.sql`, which has to run before this version is published, because without it `/2027` hides itself.
 - **Four ways to track:** tick it off, count up, so many times a week, or get a number from where it is now to where you want it. The words usually say which ("Work out 3 times a week", "Save $2,000"), and it can be changed later.
