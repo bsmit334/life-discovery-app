@@ -1,6 +1,6 @@
 "use client";
+import { useGo } from "@/components/going";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import SearchBox from "./search/SearchBox";
 import { ResultGroup, SearchTabs, TopResult } from "./search/SearchResults";
@@ -37,7 +37,7 @@ export function EventShelf({ title, events }: { title: string; events: FoundEven
 }
 
 export default function Discover({ recs, q, cat, events = [], found = [], kind = null, city = "london" }: { recs: CardRec[]; q: string; cat: Category | "all"; events?: FoundEvent[]; /** What a search found across the whole app, best group first. */ found?: SearchGroup[]; /** Showing one kind of result. */ kind?: SearchGroupId | null; city?: CityId }) {
-  const router = useRouter();
+  const visit = useGo();
   const [near, setNear] = useState<{ lat: number; lng: number; label: string } | null>(null);
   const [radius, setRadius] = useState(10);
   const [asking, setAsking] = useState(false);
@@ -73,7 +73,7 @@ export default function Discover({ recs, q, cat, events = [], found = [], kind =
   const cards = useMemo(() => located.filter((r) => !isRow(r)), [located, q]); // eslint-disable-line react-hooks/exhaustive-deps
   const [allRows, setAllRows] = useState(false);
   useEffect(() => setAllRows(false), [q, cat]);
-  const go = (c: Category | "all") => router.push(`/discover?${new URLSearchParams({ ...(q ? { q } : {}), ...(q ? { in: "places" } : {}), ...(c !== "all" ? { cat: c } : q ? {} : { all: "1" }) })}`);
+  const go = (c: Category | "all") => visit(`/discover?${new URLSearchParams({ ...(q ? { q } : {}), ...(q ? { in: "places" } : {}), ...(c !== "all" ? { cat: c } : q ? {} : { all: "1" }) })}`);
   // Searching: a short list of every kind that matched, best first. Places and events have their own look once picked.
   const places = !q || kind === "places";
   const top1 = !kind && found[0]?.hits[0]?.score >= 60 ? found[0].hits[0] : undefined;

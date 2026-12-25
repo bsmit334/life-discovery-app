@@ -363,7 +363,7 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 - The server runs in Montréal (`regions` in `vercel.json`), next to the database. It used to run in Washington, so every question to the database crossed the border and back.
 - Published listings are kept in server memory (`allPublished`): changes show at once on the same server, within about two minutes on others. Never edit an item from it in place. Any write to `activities` through `lib/db.ts` clears it.
 - Built-in content is checked once per released version, not on every server start (mark: `app_flags` key `seeded:<version>`).
-- Every main page has a `loading.tsx` (`components/PageLoading.tsx`) so a tap answers right away. Bars remember what they showed last. New main pages should add one.
+- No `loading.tsx` files (since section 117): React holds a finished page back about 300 ms once a loading screen has been shown, and they were shown on every tap. The tapped tab lights up at once, the old page stays, and grey shapes only cover it after 350 ms (`components/PageChrome.tsx`, `PageLoading.tsx`).
 - Links in long lists use `prefetch={false}`: each visible link was asking the server for its page.
 - Card grids load in separate blocks of 36, so cards already on screen never move. Photos have their space set before they load.
 - The map fetches small pins from `/api/map/pins` and draws only what's on screen. Never put a whole city's places in a page.
@@ -1049,14 +1049,39 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - **"On track" or what this month needs,** worked out to the end of the month. It never says someone is behind. No streaks, and a weekly goal simply starts over on Monday.
 - **Any goal can be private.** Friends don't see it, its count, or that it exists, and it stays out of the shared picture. A number like body weight is up to the person to add, so Lively doesn't suggest one.
 
-## 116. Others see the board its owner made (Dec 25, 2026, Brenden: "It won't let me display it the way I designed it")
+## 116. The AI helper, built and switched off (Dec 25, 2026, Brenden's request)
+
+Brenden wants an AI in the app that can "adjust the boards, update things like my fitness programs, calories or recipes", and asked for the framework first. No AI account, key or paid call was made.
+
+- **The AI never writes anything.** It can read, and it can suggest. A suggestion is a card with before and after, kept in `helper_changes` until someone presses Save. Saving goes through the same functions as a change made by hand, so every check and limit still applies, and each step gives back the step that undoes it.
+- **What isn't on the card can't be saved.** The card is worked out from the data itself (`lib/helper/outline.ts`), not from what the AI says it did. `tests/helper.test.ts` changes every detail and checks a line shows.
+- **Nothing is written over.** If the thing changed after the suggestion, saving or undoing stops and says so.
+- **Off means off.** Members see no page, link or mention until `HELPER_MODEL`, `ANTHROPIC_API_KEY` and `HELPER_FOR=everyone` are all set. Admins get a practice version with a few fixed phrases that never contacts an AI.
+- **Each person turns it on, and the food diary is a second, separate yes.** Without that yes the AI isn't even given the diary's tools. It never opens journals, messages, bookings, photos, logged workouts, or what a friend made.
+- **It can't make up calories.** A number has to come from Lively's food list or the person's own words, checked in code. It never proposes a calorie target, and the 1,200 lowest still holds.
+- **It can't delete** boards, plans or recipes. It can take something off a board, which only hides it.
+- **Two spending limits:** dollars a month for the whole app, checked before every call, and messages a day for each person. Ready for three Claude sizes, so the choice is one setting.
+- **The conversation isn't kept.** It lives in the browser until the page closes. Suggested changes are kept 30 days so they can be undone.
+- **Someone who sounds in crisis gets the support card,** and their words aren't sent to an AI.
+
+## 117. Taps between pages are nearly instant (Dec 25, 2026, Brenden's request)
+- Measured first: every tap took 350 to 450 ms, longer than loading the page from scratch, because of the loading screens (see "Speed"). They're gone; `tests/keptPages.test.ts` keeps them out.
+- The other bottom tabs are fetched about a second after a page settles, code included (`components/going.ts`), at most once a minute, and not for people who asked their phone to save data. Tapping one then needs no trip at all.
+- The main browsing pages stay in the browser for 5 minutes after a visit (Life Board 1 minute), so going back is instant. The list is `lib/keptPages.ts`. Messages, notifications and plans with friends are never kept.
+- Kept pages must never hide something you just did. Everything that saves goes through `call()` in `lib/client.ts`, which marks kept pages as old (`lib/ownChange.ts`); the next tap on one drops them and loads fresh. Code that saves with plain `fetch` must call `changedSomething()`. Buttons that open a page use `useGo()` instead of `router.push`.
+- What friends change can be up to 5 minutes old on a kept page. Pulling down, or tapping the lit tab, is always fresh.
+- Profiles and Life Boards ask the database for everything at once instead of one after another (profile 122 to 76 ms on our test server, board 99 to 76). Saved posts' pictures come in one query (`postCovers`).
+- `/api/cron/warm` runs every five minutes so the server stays awake. It never reads the listings itself, only checks copies already in memory, so it can't use up the database allowance. It costs next to nothing on Vercel Pro and needs no secret.
+- Listings are about 5 MB a city, and Supabase counts every byte sent (its free plan includes 5 GB a month; reading them again every two minutes had used roughly that in five days). A server now asks for one short mark first (`lib/sameRows.ts`) and reads the rows again only when something changed. Do the same for any other big table that's kept in memory.
+
+## 118. Others see the board its owner made (Dec 25, 2026, Brenden: "It won't let me display it the way I designed it")
 
 - **The setting was on, but the picture was wrong.** Visitors got the same pieces laid out for a web page, so in six of the eleven layouts they landed in different places, and the line under the name was missing. The public link ignored the design completely.
 - **One layout for everyone.** `components/board/Fitted.tsx` lays the board out exactly as the owner's canvas does (`layBoard`) and shrinks it to the width of the page. "Look closer" opens it over the full screen, to drag and zoom. Don't write separate visitor styles for a layout.
 - **The public link shows the design** when the board is open to everyone "The way I designed it" (`linkedBoard`). A friends-only board stays a simple grid on its link, because a link can reach anyone.
 - **What stays private hasn't changed:** notes, dates, addresses and "Curious" or "Planning" tags are still the owner's only.
 
-## 117. Lively picks up a new version by itself (Dec 25, 2026)
+## 119. Lively picks up a new version by itself (Dec 25, 2026)
 
 - **An app on the Home Screen can stay open for days,** still running the version it was opened with, so fixes seemed not to arrive.
-- **It loads the new one as you come back** after 30 seconds or more away, if nothing has been touched or typed, nothing is open or playing, and the page is only for looking (`mayReload` in `components/newVersion.ts`). Otherwise your next tap on a tab loads it. It asks nothing extra of the server: `/api/live` already ran, and now also says which version is live.
+- **It loads the new one as you come back** after 30 seconds or more away, if nothing has been touched or typed, nothing is open or playing, and the page is only for looking (`mayReload` in `components/newVersion.ts`). Otherwise your next tap on a tab loads it, unless you've typed something on the page or a sound is playing. It asks nothing extra of the server: `/api/live` already ran, and now also says which version is live.

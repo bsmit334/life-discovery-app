@@ -14,6 +14,7 @@ import type { Activity } from "@/lib/types";
 import StoryRow from "@/components/StoryRow";
 
 export const dynamic = "force-dynamic";
+export const unstable_dynamicStaleTime = 300; // kept a while after a visit: lib/keptPages.ts
 
 const TABS = [
   { id: "ideas", label: "Ideas" },

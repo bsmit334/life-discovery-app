@@ -2,6 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { CITIES, CITY_COOKIE, CITY_IDS, cityOrDefault, type CityId } from "@/lib/cities";
+import { changedSomething } from "@/lib/ownChange";
 
 /** Reads the city cookie in the browser (it isn't httpOnly: it's only a browsing preference). */
 export function useCity(): CityId {
@@ -14,6 +15,7 @@ export function useCity(): CityId {
 }
 
 export async function switchCity(city: CityId) {
+  changedSomething();
   await fetch("/api/city", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ city }) });
 }
 

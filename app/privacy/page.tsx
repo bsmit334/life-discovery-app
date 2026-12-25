@@ -1,6 +1,9 @@
 import Link from "next/link";
+import { helperIsPublic } from "@/lib/helper";
 import LegalPage, { Contact, operatorName } from "@/components/LegalPage";
 
+/** Read on each visit, so what it says always matches what is switched on. */
+export const dynamic = "force-dynamic";
 export const metadata = { title: "Privacy Policy · Lively" };
 
 export default function Page() {
@@ -31,6 +34,7 @@ export default function Page() {
           <tr><td>Notes, recipes, products and links you add under &quot;See more&quot; on a post</td><td>To show them to whoever can see the post. You see how many times it was opened and each link was tapped, never by whom. To count each person once a day, we keep a scrambled code for up to a day.</td></tr>
           <tr><td>Recipes and fitness plans you write</td><td>To keep them for you. Private unless you choose to share one with other members.</td></tr>
           <tr><td>Your food diary, if you use it: what you ate, calories, protein, carbs and fat, and daily numbers if you set them</td><td>To show it back to you. Nobody else can see it, it is never used for recommendations, and you can delete all of it from the diary&apos;s settings.</td></tr>
+          {helperIsPublic() && <tr><td>If you turn on the helper: what you ask it, and the changes it suggests</td><td>To make the changes you ask for. It reads your boards, plans, recipes and lists when a request needs them, and your food diary only if you allow it. It never opens your journals, messages, bookings, photos or logged workouts. We don&apos;t keep the conversation. Changes it suggested are kept for 30 days so you can undo them, and turning the helper off deletes that list.</td></tr>}
           <tr><td>Photos you add to an album on a Life Board, and the day each was taken</td><td>To keep your memories in one place. They sit in private storage, and only you can open them unless you let the friends editing that board see them. In an album you share, everyone you invite sees every photo in it. They never show to people who only view a board. If someone reports a photo, a curator can open that one until the report is closed.</td></tr>
           <tr><td>Journals you keep on a Life Board: what you write, how you felt, goals you track, and photos you add to a page</td><td>So you can keep a journal and look back on it. Only you can open them, even on a board you edit with friends, and they never affect what we recommend. They aren&apos;t end-to-end encrypted, so the people who run Lively&apos;s database could technically access them, and would only do so if the law required it or to deal with a serious safety or security problem.</td></tr>
           <tr><td>Workout plans, cookbooks and lists you make on a Life Board, and the workouts you write down: sets, weights, times, how hard it was and notes</td><td>To keep them for you and show your progress. Only you can open them, unless you share one with friends who edit that board. A recipe you put in a cookbook you share opens for those friends too. Your workouts stay with you even then: friends see the plan, never what you did. None of it affects what we recommend, and you can delete any workout.</td></tr>
@@ -70,6 +74,7 @@ export default function Page() {
         <li><b>Vercel</b> hosts the website (servers may be in the United States). Like any website host, it may briefly log technical details such as IP addresses to keep the service running and secure.</li>
         <li><b>Supabase</b> stores the database and uploaded photos and videos, in Canada (Central region).</li>
         <li><b>An email provider</b> (Brevo or Resend) sends account emails such as email confirmation and password reset.</li>
+        {helperIsPublic() && <li>If you turn on the helper, <b>Anthropic</b>, the company that makes the AI (in the United States), gets what you ask and the parts of your boards, plans, recipes or diary it needs to answer. We never send your name, email or username with it.</li>}
         <li>If you turn on phone alerts, they are delivered by your browser's own service (<b>Apple</b>, <b>Google</b>, <b>Mozilla</b> or <b>Microsoft</b>). What the alert says is encrypted so only your device can read it.</li>
         <li>Your browser loads photos from <b>Unsplash</b>, map tiles from <b>OpenStreetMap</b>, and photos from <b>Wikimedia</b>, and sometimes preview images from the websites of businesses and event organizers. Those services see a normal web request from your device.</li>
         <li>If you connect a calendar, or tap Add to calendar, <b>Apple</b>, <b>Google</b>, <b>Microsoft</b> or whichever calendar app you pick gets those entries and keeps them under its own privacy policy.</li>

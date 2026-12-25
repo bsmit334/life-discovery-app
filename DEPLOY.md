@@ -154,3 +154,17 @@ switched on yet.
 
 ## Videos for each skill
 Run `supabase/040_post_skills.sql` once. Until it runs, videos post as before, the skill picker stays hidden, and skill pages only link to lessons elsewhere.
+
+## The AI helper
+
+Members ask for a change in their own words ("make Friday's workout shorter"), see it before and after, then save or undo it. It covers Life Boards, workout and fitness plans, recipes, cookbooks, lists, and the food diary for people who allow it. The page is `/helper`. How it works: `lib/helper/`, and DECISIONS 116.
+
+**It is off.** Until the steps below are done, members see nothing, and admins get a free practice version that knows a few phrases and never contacts an AI.
+
+1. In the Supabase SQL editor, run `supabase/056_helper.sql`. It is safe to run twice.
+2. Try it at `/helper` as an admin, or add `HELPER_FOR` in Vercel with usernames (`sam,alex`) and redeploy.
+3. To use a real AI (this costs money): make an account at https://platform.claude.com, buy credits, leave automatic reload off, and make a key.
+4. In Vercel, Settings, Environment Variables, add `ANTHROPIC_API_KEY` (the key) and `HELPER_MODEL` (`haiku`, `sonnet` or `opus`), then redeploy. Only admins and `HELPER_FOR` get it so far.
+5. When you're happy with it, set `HELPER_FOR` to `everyone` and redeploy. The privacy policy then names Anthropic by itself. Raise `TERMS_VERSION` to that day in the same update, so everyone is shown the change and asked to agree.
+
+Limits: `HELPER_MONTHLY_LIMIT` is in US dollars for the whole app (10 if you leave it out). Once it's reached the helper stops until the 1st. A few answers already under way can go slightly over. `HELPER_DAILY_MESSAGES` is for each person (20 if you leave it out). To switch it off, delete `ANTHROPIC_API_KEY` and redeploy.

@@ -5,6 +5,7 @@
 import { lookup, resolve4 } from "node:dns/promises";
 import { db, type Tx } from "./db";
 import { afterPage } from "./afterPage";
+import { markOf, ROW_MARK, TABLE_MARK } from "./sameRows";
 import { AppError } from "./errors";
 import { flagOn } from "./flags";
 import type { Activity } from "./types";
@@ -280,7 +281,7 @@ export async function websitePhotosOn(): Promise<boolean> {
 export const forgetPhotoCache = () => { cache = null; };
 
 // ---------- reading ----------
-let cache: { at: number; map: Map<string, string>; credits: Map<string, { label: string; url: string }> } | null = null;
+let cache: { at: number; mark: string; rows: Record<string, unknown>[]; map: Map<string, string>; credits: Map<string, { label: string; url: string }> } | null = null;
 
 const PHOTOS_FRESH_MS = 60_000;
 const PHOTOS_MAX_MS = 6 * 3600_000;
@@ -302,11 +303,13 @@ export const photosInMemory = (): Map<string, string> => cache?.map ?? new Map()
 let reading: Promise<Map<string, string>> | null = null;
 
 async function readPhotoMap(): Promise<Map<string, string>> {
-  const d = await db();
+  const d = await db(), before = cache?.rows[0]?.row_mark ? cache : null;
   // Asked for together, so a page never waits for one after another.
   const [rows, own, show] = await Promise.all([
     // credit columns arrive with supabase/012; before that, only website photos exist.
-    d.query(`select activity_id, image, credit, credit_url from site_photos where ${SHOWN} and not hidden`)
+    // Read again only when one of them changed.
+    (before ? d.query(`select ${TABLE_MARK("s")} from site_photos s where ${SHOWN} and not hidden`) : Promise.resolve([]))
+      .then(([now]) => (before && now.mark === markOf(before.rows) ? before.rows : d.query(`select activity_id, image, credit, credit_url, ${ROW_MARK("s")} from site_photos s where ${SHOWN} and not hidden`)))
       .catch(() => d.query("select activity_id, image from site_photos where status = 'ok' and not hidden"))
       .catch(() => []),
     // An owner who claimed the place and posted a photo of it knows best, so theirs goes first.
@@ -321,12 +324,15 @@ async function readPhotoMap(): Promise<Map<string, string>> {
     websitePhotosOn(),
     readLostSites(),
   ]);
+  // Nothing new at all: the same map, so listings made with it needn't be made again (lib/services.ts).
+  const mark = JSON.stringify([own, show, [...LOST_WEBSITES].sort()]);
+  if (cache && cache === before && rows === before.rows && mark === before.mark) { cache.at = Date.now(); return cache.map; }
   const credits = new Map<string, { label: string; url: string }>();
   for (const r of rows) if (r.credit) credits.set(r.activity_id as string, { label: r.credit as string, url: (r.credit_url as string) || "https://commons.wikimedia.org" });
   // One picture on several places is the company's advert (a chain's, a mall's, the city's), not a photo of any of them.
   const uses = new Map<string, number>();
   for (const r of rows) if (!r.credit) uses.set(r.image as string, (uses.get(r.image as string) ?? 0) + 1);
-  cache = { at: Date.now(), map: new Map(rows.filter((r) => (r.credit || (show && uses.get(r.image as string) === 1)) && !NO_WEBSITE_PHOTO.has(r.activity_id) && !LOST_WEBSITES.has(r.activity_id) && !notAPhoto(r.image)).map((r) => [r.activity_id as string, r.image as string])), credits };
+  cache = { at: Date.now(), mark, rows, map: new Map(rows.filter((r) => (r.credit || (show && uses.get(r.image as string) === 1)) && !NO_WEBSITE_PHOTO.has(r.activity_id) && !LOST_WEBSITES.has(r.activity_id) && !notAPhoto(r.image)).map((r) => [r.activity_id as string, r.image as string])), credits };
   for (const p of own) {
     cache.map.set(p.activity_id as string, p.media_url as string);
     credits.set(p.activity_id as string, { label: `@${p.username}`, url: `/p/${p.id}` });

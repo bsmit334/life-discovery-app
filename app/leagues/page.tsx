@@ -10,6 +10,7 @@ import { getPublishedActivities } from "@/lib/services";
 import { pageViewer } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
+export const unstable_dynamicStaleTime = 300; // kept a while after a visit: lib/keptPages.ts
 export const metadata: Metadata = { title: "Rec leagues you can join · Lively", description: "Adult rec leagues in Toronto, Mississauga and London: hockey, basketball, volleyball, soccer, softball and more. See who takes people on their own and sign up on the league's site." };
 
 const link = (p: LeaguePick) => {

@@ -17,14 +17,17 @@ export const mayReload = (m: Moment) => m.away >= AWAY_MS && m.back <= SOON_MS &
 
 let left = 0, returned = 0, away = 0, touched = true, typedOn: string | null = null, newer = false;
 
+const playing = () => [...document.querySelectorAll<HTMLMediaElement>("video, audio")].some((v) => !v.paused && !v.muted);
+/** Whether the page they're opening should be loaded from scratch, so the new version comes in with it. */
+export const loadInFull = () => newer && typedOn !== location.pathname && !playing();
+
 /** The version the server says is live. */
 export function sawVersion(live?: string) {
   const mine = document.documentElement.dataset.version;
   if (!live || !mine || live === mine) return;
   newer = true;
   if (!mayReload({
-    away, back: Date.now() - returned, touched, typed: typedOn === location.pathname, path: location.pathname, open: !!document.querySelector(OPEN),
-    playing: [...document.querySelectorAll<HTMLMediaElement>("video, audio")].some((v) => !v.paused && !v.muted),
+    away, back: Date.now() - returned, touched, typed: typedOn === location.pathname, path: location.pathname, open: !!document.querySelector(OPEN), playing: playing(),
   })) return;
   try {
     // Once for each version, so a page that somehow keeps the old one can't go round in circles.
@@ -45,7 +48,7 @@ export function watchVersion() {
   const type = () => { typedOn = location.pathname; };
   // A tap on a tab leaves the page anyway, so that's when the new version comes in unnoticed.
   const tap = (e: MouseEvent) => {
-    if (!newer || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (!loadInFull() || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     const a = (e.target as Element).closest?.<HTMLAnchorElement>("nav a[href]");
     if (!a || a.target || a.origin !== location.origin || a.pathname === location.pathname) return;
     e.preventDefault();

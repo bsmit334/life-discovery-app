@@ -1,0 +1,24 @@
+/* The AI helper (hlp-): a chat where every answer that changes something is a card with before and after. */
+.hlp, .hlp-start { max-width: 640px; margin: 0 auto; display: grid; gap: 14px; }
+.hlp p, .hlp-start p { margin: 0; font-size: 15px; } .hlp h1, .hlp h2, .hlp-start h1, .hlp-start h2 { margin: 0; } .hlp h2, .hlp-start h2 { font-size: 17px; }
+.hlp-start { padding-top: 8px; } .hlp-start .btn { justify-self: start; }
+.hlp header { display: flex; align-items: center; gap: 10px; }
+.hlp-tag { padding: 4px 10px; border-radius: 99px; background: var(--lime); color: #111; font-size: 13px; font-weight: 600; }
+.hlp-ideas { display: grid; gap: 8px; justify-items: start; }
+.hlp-ideas button { min-height: 44px; padding: 10px 16px; border: 1px solid var(--soft-2); border-radius: 22px; background: var(--bg); color: var(--ink); font: inherit; font-size: 15px; text-align: left; cursor: pointer; } .hlp-ideas button:hover { background: var(--soft); }
+.hlp-talk { display: grid; gap: 14px; } .hlp-talk > div { display: grid; gap: 10px; min-width: 0; scroll-margin-top: calc(var(--top-h) + 12px); } .hlp-talk > div:last-child { min-height: 50vh; align-content: start; }
+.hlp-talk p { white-space: pre-line; overflow-wrap: anywhere; } .hlp-talk .me p { justify-self: end; max-width: 85%; padding: 10px 16px; border-radius: 20px; background: var(--accent); color: var(--accent-ink); }
+.hlp-wait { color: var(--ink-2); }
+.hlp-card { display: grid; gap: 10px; min-width: 0; padding: 16px; border: 1px solid var(--soft-2); border-radius: 20px; } .hlp-card > small { color: var(--ink-2); font-size: 13px; } .hlp-card h3 { margin: -6px 0 0; font-size: 17px; overflow-wrap: anywhere; }
+.hlp-card dl { display: grid; margin: 0; } .hlp-card dl > div { display: grid; gap: 2px; padding: 8px 0; border-top: 1px solid var(--line); min-width: 0; }
+.hlp-card dt { color: var(--ink-2); font-size: 13px; overflow-wrap: anywhere; } .hlp-card dd { display: grid; gap: 2px; margin: 0; font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; white-space: pre-line; } .hlp-card del { color: var(--ink-2); } .hlp-card ins { font-weight: 600; text-decoration: none; }
+.hlp-card .linkish { justify-self: start; min-height: 44px; } .hlp .hlp-note { font-size: 14px; color: var(--ink-2); }
+.hlp-do { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 44px; font-size: 15px; } .hlp-ok { display: inline-flex; align-items: center; gap: 6px; margin-right: 4px; color: var(--accent); font-weight: 600; }
+.hlp-ask { position: sticky; bottom: calc(var(--nav-h) + 8px); z-index: 2; display: flex; align-items: flex-end; gap: 8px; padding: 6px; border: 1px solid var(--soft-2); border-radius: 28px; background: var(--bg); box-shadow: 0 4px 18px rgb(0 0 0 / .1); }
+@media (min-width: 800px) { .hlp-ask { bottom: 16px; } }
+.hlp-ask:focus-within { border-color: var(--accent); }
+.hlp-ask textarea { flex: 1; min-width: 0; min-height: 44px; max-height: 160px; padding: 11px 12px; border: 0; background: none; font: inherit; font-size: 16px; line-height: 22px; resize: none; field-sizing: content; } .hlp-ask textarea:focus { outline: none; box-shadow: none; }
+.hlp-ask .btn { flex: none; min-height: 44px; padding: 0 20px; border-radius: 22px; }
+.hlp-past { display: grid; gap: 12px; margin-top: 10px; }
+.hlp-set { border-top: 1px solid var(--line); padding-top: 4px; } .hlp-set summary { min-height: 44px; display: flex; align-items: center; font-weight: 600; cursor: pointer; } .hlp-set[open] { display: grid; } .hlp-set > * + * { margin-top: 12px !important; }
+.hlp-food { display: flex; align-items: flex-start; gap: 12px; margin: 0; padding: 14px 16px; border-radius: 16px; font-weight: 400; background: var(--soft); cursor: pointer; } .hlp-food input { width: 22px; height: 22px; margin: 0; flex: none; accent-color: var(--accent); } .hlp-food span { display: grid; gap: 2px; font-size: 15px; } .hlp-food small { font-size: 14px; color: var(--ink-2); }

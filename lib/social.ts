@@ -1,4 +1,6 @@
+import { cache } from "react";
 import { hiddenDemo, notDemoSql } from "./demo";
+import { notBlockedSql } from "./nameRules";
 import { specificTags } from "./tags";
 // Social layer: public profiles (Instagram-style), photo/video posts, Reels feed,
 // follows, likes, account search and post reports. Life Boards stay private: saving
@@ -69,25 +71,32 @@ async function profileRow(tx: Tx, username: string) {
   const [row] = await tx.query("select * from users where username = $1", [username.toLowerCase()]);
   return row ?? null;
 }
+/** The same, looked up once per page load. Only for showing a page: a save must read it afresh. */
+const rowOnce = cache(async (username: string) => profileRow(await db(), username));
+
+/** Just who they are, for a page's title and link previews. */
+export async function publicProfile(username: string): Promise<Profile | null> {
+  const row = await rowOnce(username);
+  return !row || row.suspended_at || hiddenDemo(row.id) ? null : toProfile(row);
+}
 
 export async function getProfile(username: string, viewerId: string) {
   const d = await db();
-  const row = await profileRow(d, username);
+  const row = await rowOnce(username);
   if (!row || row.suspended_at || hiddenDemo(row.id)) return null;
   const profile = toProfile(row);
   const isMe = profile.id === viewerId;
-  const block = isMe ? { byMe: false, byThem: false } : await blockState(viewerId, profile.id);
-  // Someone who blocked you is simply not there for you.
-  if (block.byThem) return null;
-  const [c] = await d.query(
+  const [block, design, [c]] = await Promise.all([isMe ? { byMe: false, byThem: false } : blockState(viewerId, profile.id), designFor(d, row, isMe), d.query(
     `select (select count(*)::int from posts where user_id = $1 and not archived and status = 'published') as posts,
             (select count(*)::int from follows where followee_id = $1 and ${notDemoSql("follower_id")}) as followers,
             (select count(*)::int from follows where follower_id = $1 and ${notDemoSql("followee_id")}) as following,
             exists(select 1 from follows where follower_id = $2 and followee_id = $1) as is_following,
             exists(select 1 from follows where follower_id = $1 and followee_id = $2) as follows_me`,
     [profile.id, viewerId],
-  );
-  return { profile, isMe, design: await designFor(d, row, isMe), blockedByMe: block.byMe, isFollowing: !!c.is_following, followsMe: !isMe && !!c.follows_me, stats: { posts: c.posts, followers: c.followers, following: c.following } };
+  )]);
+  // Someone who blocked you is simply not there for you.
+  if (block.byThem) return null;
+  return { profile, isMe, design, blockedByMe: block.byMe, isFollowing: !!c.is_following, followsMe: !isMe && !!c.follows_me, stats: { posts: c.posts, followers: c.followers, following: c.following } };
 }
 
 /** Their own layout, without posts this viewer can't see. Null: the standard grid. */
@@ -344,7 +353,7 @@ export function toView(r: Record<string, any>): PostView {
 /** Grid for a profile. The archive tab is only ever shown to the owner. */
 export async function profilePosts(username: string, viewerId: string, tab: "posts" | "videos" | "archive" = "posts"): Promise<PostView[]> {
   const d = await db();
-  const row = await profileRow(d, username);
+  const row = await rowOnce(username);
   if (!row || hiddenDemo(row.id)) return [];
   const isMe = row.id === viewerId;
   if (tab === "archive" && !isMe) throw new AppError(403, "Only you can see your archive.");
@@ -397,6 +406,18 @@ export async function reelsFeed(viewerId: string, opts: { startId?: string; limi
 async function isAdmin(tx: Tx, userId: string) {
   const [r] = await tx.query("select role from users where id = $1", [userId]);
   return r?.role === "admin";
+}
+
+/** The pictures of saved posts on a board, in one trip: the same rules as getPost, without what only a post's own page needs. */
+export async function postCovers(ids: string[], viewerId: string): Promise<Map<string, PostView>> {
+  const want = [...new Set(ids)];
+  if (!want.length) return new Map();
+  const rows = await (await db()).query(
+    `${POST_VIEW_SQL} where p.id = any($2::text[]) and (p.user_id = $1 or (not p.archived and ${notBlockedSql("$1", "p.user_id")}
+       and (p.status = 'published' or exists (select 1 from users v where v.id = $1 and v.role = 'admin'))))`,
+    [viewerId, want],
+  );
+  return new Map(rows.filter((r) => !hiddenDemo(r.user_id)).map((r) => [r.id as string, toView(r)]));
 }
 
 export async function getPost(postId: string, viewerId: string): Promise<PostView | null> {

@@ -1,8 +1,10 @@
 "use client";
+import { useGo } from "@/components/going";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { call, uploadFile } from "@/lib/client";
+import { helperHref } from "@/lib/helper/kinds";
 import Icon from "./Icon";
 import BarTint from "./BarTint";
 import ReflectionForm from "./ReflectionForm";
@@ -98,10 +100,12 @@ function Stamp({ date, small }: { date: string; small?: boolean }) {
 const NO_DRAFT = { title: "", theme: "", notes: "", photo: "", place: NO_PLACE, planDate: "", link: "" };
 
 export default function Board({
-  placesOn = false,
+  placesOn = false, helper = false,
   initial, name, style: savedStyle, styleSaved, reflections: initialReflections, journeyPhotos = {}, uploads, design, journey, starter, share, shareToken, askShare, initialTab = "board",
   boards: initialBoards = [], current = null, boardsOn = false, personalVisibility = "private", username = "", others: initialOthers = [], me = "", pieces: initialPieces = [], piecesOn = false, album: initialAlbum = [], albumOn = false, initialSection = null, askInvite = false, askDesign = false, askWho = false, askLook = false, journals = null, did = [], askJournal = null, trained: initialTrained = null, askBook = null,
 }: {
+  /** The AI helper is there for this person (lib/helper). */
+  helper?: boolean;
   /** What each of your journals shows on the board. null until they're switched on. */
   journals?: Record<string, JournalPeek> | null;
   /** What you tried or planned, by day, to write about. */
@@ -162,6 +166,7 @@ export default function Board({
   design?: ReactNode;
 }) {
   const router = useRouter();
+  const visit = useGo();
   const [allItems, setItems] = useState(initial);
   const [boards, setBoards] = useState(initialBoards);
   const board = current ? boards.find((b) => b.id === current) ?? null : null;
@@ -597,7 +602,7 @@ export default function Board({
     if (i.pair) return setComparing(true);
     if (!i.section) return setEditing(i);
     const open = () => {
-      if (i.section!.href) { crossing = { way: "in", photo: secPhotos[i.id] ?? null }; router.push(i.section!.href); }
+      if (i.section!.href) { crossing = { way: "in", photo: secPhotos[i.id] ?? null }; visit(i.section!.href); }
       else { go(i.section!.key, "board", secPhotos[i.id]); setState("all"); }
     };
     if (tapped.current && canvas.current) canvas.current.flyTo(tapped.current, open);
@@ -606,7 +611,7 @@ export default function Board({
   /** Zooming out of a section goes back to the board it sits on; out of a separate board, to your Life Board. */
   function stepBack() {
     if (collection) { setCollection(collection !== REELS_KEY ? secConf(collection)?.parent ?? null : null); setState("all"); }
-    else if (board) { crossing = { way: "out", from: sectionTileId(`board ${board.id}`) }; router.push("/board"); }
+    else if (board) { crossing = { way: "out", from: sectionTileId(`board ${board.id}`) }; visit("/board"); }
   }
   const stepOut = () => { if (!canvas.current?.stepOut()) stepBack(); };
   /** Make a separate board part of your Life Board. */
@@ -1597,6 +1602,7 @@ export default function Board({
               <div className="ps-kinds">
                 <button onClick={() => { setSheet(null); setTab("plan"); }}><span><Icon name="flow" size={18} /></span><b>Plan{planCount > 0 ? ` (${planCount})` : ""}</b><small>Dates, flow charts and lists</small></button>
                 {!plain && <button onClick={() => { setSheet(null); moveFreely(); }}><span><Icon name="move" size={18} /></span><b>Move things around</b><small>Drag, resize, turn and layer</small></button>}
+                {helper && isOwner && !sharedAlbum && <button onClick={() => router.push(helperHref(board ? `board:${board.id}` : "board"))}><span><Icon name="spark" size={18} /></span><b>Change it by asking</b><small>You see it before it saves</small></button>}
                 {sharedAlbum && <button onClick={() => setSheet("add")}><span><Icon name="plus" size={18} /></span><b>Add something else</b><small>Words, shapes, plans</small></button>}
               </div>
             )}
