@@ -4,6 +4,7 @@
 import crypto from "node:crypto";
 import { db } from "./db";
 import { AppError } from "./errors";
+import { FIRST_BIRTH_YEAR } from "./birthDate";
 import { checkPassword, hashPassword } from "./password";
 import { appUrl, emailConfigured, sendEmail } from "./email";
 
@@ -32,8 +33,10 @@ export function ageOn(birthDate: string, today = new Date()): number {
 
 /** Signup check. The birth date is only used here and never stored. */
 export function checkSignupConsent(input: { birthDate?: unknown; acceptTerms?: unknown }, today = new Date()) {
-  const age = ageOn(String(input.birthDate ?? ""), today);
-  if (!Number.isFinite(age) || age > 120 || age < 0) throw new AppError(400, "Please enter your date of birth.");
+  const birthDate = String(input.birthDate ?? "");
+  const age = ageOn(birthDate, today);
+  if (!Number.isFinite(age) || age < 0) throw new AppError(400, "Please enter your date of birth.");
+  if (Number(birthDate.slice(0, 4)) < FIRST_BIRTH_YEAR) throw new AppError(400, `Please enter a birth year from ${FIRST_BIRTH_YEAR} onward.`);
   if (age < MIN_AGE) throw new AppError(403, `Lively is for adults ${MIN_AGE} and over.`);
   if (input.acceptTerms !== true) throw new AppError(400, "Please agree to the Terms and Privacy Policy to continue.");
 }

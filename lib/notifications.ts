@@ -70,6 +70,7 @@ export async function saveReminderSettings(userId: string, patch: Partial<Remind
 
 export type NotifyKind =
   | "plan_invite" | "plan_rsvp" | "plan_change" | "board_invite" | "board_item" // friends
+  | "year_invite" | "year_news" // a 2027 board with friends
   | "friend_going" // a friend picked a night out
   | "plan_reminder" | "weekly_picks" // reminders
   | "claim" // business
@@ -83,6 +84,7 @@ export type NotifyKind =
 
 const SETTING_FOR: Partial<Record<NotifyKind, keyof ReminderSettings>> = {
   plan_invite: "friendActivity", plan_rsvp: "friendActivity", plan_change: "friendActivity", board_invite: "friendActivity", board_item: "friendActivity", invite_joined: "friendActivity", new_follower: "friendActivity",
+  year_invite: "friendActivity", year_news: "friendActivity",
   friend_going: "friendActivity", plan_reminder: "planReminders", schedule_change: "planReminders", weekly_picks: "weeklyPicks",
   reaction: "friendActivity", comment: "friendActivity", tag: "friendActivity", match: "friendActivity", story: "friendActivity", recap: "weeklyPicks",
 };
@@ -91,7 +93,7 @@ const PROMOTIONAL = new Set<NotifyKind>(["weekly_picks", "recap"]);
 
 /** The few kinds that also go to phones with alerts turned on (lib/push.ts). The rest wait in the app. */
 const PUSH_FOR: Partial<Record<NotifyKind, PushTopic>> = {
-  plan_invite: "plans", plan_rsvp: "plans", plan_change: "plans", plan_reminder: "plans", schedule_change: "plans", friend_going: "plans",
+  plan_invite: "plans", plan_rsvp: "plans", plan_change: "plans", plan_reminder: "plans", schedule_change: "plans", friend_going: "plans", year_invite: "plans",
   new_follower: "messages",
   weekly_picks: "weekend",
 };
@@ -292,6 +294,8 @@ export async function remindersFor(userId: string, today = localDate(), push = f
     const { recapNotice } = await import("./recap");
     if (await recapNotice(userId, today)) sent++;
   }
+  const { yearNotice } = await import("./yearBoards");
+  if (await yearNotice(userId, today)) sent++;
   return sent;
 }
 

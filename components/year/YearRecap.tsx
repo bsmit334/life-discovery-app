@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { call, uploadFile } from "@/lib/client";
+import { YEAR, YEAR_PATH } from "@/lib/yearBoardKinds";
 import { PAGE_NAMES, yearPages, type YearData } from "@/lib/yearKinds";
 import Icon from "../Icon";
 import AddMoments from "./AddMoments";
@@ -19,7 +20,8 @@ const readKept = (): Kept => {
 };
 export interface Drawn { id: string; name: string; url: string; file: File }
 
-export default function YearRecap({ data, today, photosOn }: { data: YearData; today: string; photosOn: boolean }) {
+/** `next` is whether to point to the 2027 board: left out until its tables exist. */
+export default function YearRecap({ data, today, photosOn, next }: { data: YearData; today: string; photosOn: boolean; next?: "open" | "start" }) {
   const router = useRouter();
   const [kept, setKept] = useState<Kept | null>(null);
   const [drawn, setDrawn] = useState<Drawn[]>([]);
@@ -138,6 +140,7 @@ export default function YearRecap({ data, today, photosOn }: { data: YearData; t
           {note && <p className="small center" role="status">{note}</p>}
         </>
       )}
+      {next && <Link href={YEAR_PATH} className="btn block">{next === "open" ? `Open your ${YEAR} board` : `What's next? Start your ${YEAR} board`}</Link>}
       <p className="muted small center">Only you see this page. Nothing is posted until you share it. Your notes, your journals and your friends&apos; names are never on it. {has && <>Everything here comes from your <Link href="/board?tab=journey" className="linkish small">Journey</Link>, your posts and nights you were in for.</>}</p>
 
       {playing !== null && drawn.length > 0 && <YearPlayer pages={drawn} start={Math.min(playing, drawn.length - 1)} canShare={canShare} posting={posting} note={note} onShare={(d) => share([d])} onStory={photosOn ? toStory : undefined} onClose={() => { setPlaying(null); setNote(""); }} />}

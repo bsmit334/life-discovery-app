@@ -19,6 +19,7 @@ export const APP_PAGES: AppPage[] = [
   // Sections
   { title: "What's on", about: "Events in your city", href: "/events", icon: "calendar", also: ["events", "concerts", "shows", "calendar", "things to do", "tonight", "whats on"] },
   { title: "Plan something", about: "Birthdays, holidays, dates and nights out: ideas, then a plan", href: "/occasions", icon: "calendar", also: ["occasions", "big days", "plan an event", "holidays", "special occasion", "party ideas", "celebrate"] },
+  { title: "2027 board with friends", about: "Goals and things to try this year, with friends cheering you on", href: "/2027", icon: "spark", also: ["2027", "new years resolutions", "resolutions", "goals", "yearly goals", "bucket list", "vision board", "year board", "goals with friends"] },
   { title: "Plan a birthday", about: "Places and ideas for the birthday person", href: "/occasions/birthday", icon: "star", also: ["birthday", "birthday party", "birthday dinner", "birthday ideas"] },
   { title: "Plan a date night", about: "Dinner and something to do together", href: "/occasions/date", icon: "heartline", also: ["date night", "date ideas", "anniversary", "romantic dinner"] },
   { title: "Find a restaurant", about: "Say what you like, how much and where", href: "/occasions/restaurant", icon: "store", also: ["restaurant finder", "where to eat", "dinner reservation"] },
@@ -81,7 +82,7 @@ export const APP_PAGES: AppPage[] = [
   { title: "Your recap", about: "What you did this month, ready to share", href: "/recap", icon: "spark", member: true, also: ["recap", "wrapped", "monthly summary", "stats"] },
   { title: "Your 2026 in Lively", about: "Your year as pages for your Instagram story", href: "/recap/2026", icon: "spark", member: true, also: ["2026", "my 2026", "year in review", "year recap", "yearly recap", "wrapped", "my year", "best of 2026", "new year"] },
   { title: "Your profile", about: "Your posts, photo and page design", href: "/profile", icon: "user", member: true, also: ["profile", "my profile", "my posts", "my account", "design profile", "highlights"] },
-  { title: "Food diary", about: "Private notes on what you eat", href: "/food/diary", icon: "note", member: true, also: ["calories", "calorie tracker", "track food", "macros", "meals", "protein"] },
+  { title: "Food diary", about: "Track calories and macros, only you see it", href: "/food/diary", icon: "note", member: true, also: ["calories", "calorie tracker", "track food", "macros", "macro tracker", "track macros", "log food", "meals", "protein", "carbs", "fat"] },
   { title: "Write a recipe", about: "Add your own recipe", href: "/food/recipes/new", icon: "note", member: true, also: ["add recipe", "new recipe", "create recipe"] },
   { title: "My fitness plans", about: "Plans you've made or saved", href: "/gym?tab=mine", icon: "trend", member: true, also: ["my workouts", "my plan", "my programs"] },
   { title: "Make a fitness plan", about: "Build your own workouts", href: "/gym/plans/new", icon: "trend", member: true, also: ["new workout", "create workout", "custom program"] },

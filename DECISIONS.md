@@ -981,3 +981,23 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - **Drawn on the phone** (`components/year/paint.ts`), so what plays is exactly the picture that's shared, and the server does nothing. Every page is drawn before Share can be tapped, because phones only open their menu straight from a tap.
 - **What never goes in:** notes, journals, albums, dates with someone, friends' names (only a count), and photos of businesses or other people's posts (`mayPost`). Anything else can be left out by hand.
 - **Home shows it from Dec 24 to Jan 14** and it can be hidden. In January the "recap is ready" notice points to the whole year.
+
+## 109. A 2027 board with friends (Dec 25, 2026, Brenden's request)
+
+- **One page for a group of friends** (`/2027`): everyone's own list of goals and things to try, a shared list of things to do together, and cheers. `lib/yearBoards.ts` and `components/year/`, tables in `supabase/053_year_boards.sql`. Until that runs, it stays hidden.
+- **Its own page, not another collage.** A Life Board shows saves and photos. This one is about people, progress and cheering, so it has its own layout and a link beside your boards.
+- **Nobody is put on a board.** Friends are asked and say yes or no, and a no is quiet. The invite link opens to anyone and shows the board's name and who's on it, never goals. The person who made it can turn the link off, and turning it on again makes a new one.
+- **Inviting is the usual list** (friends, group chats, anyone by name, a phone number, a link). A new person who signs up from the link lands straight back on the board, before the set-up questions, like plan invites.
+- **Cheers are set phrases,** so there's nothing to moderate, and they show names, not a score. No streaks, no ranking of who's done most.
+- **Few alerts.** An invite can buzz a phone. Everything else waits in the app: finishing things and cheering at most once a day for each friend, and one check-in a month if something's still open.
+- **It outlives its maker.** If they leave or delete their account, whoever has been on it longest looks after it. Your own list leaves with you.
+- **The picture for Instagram has only your own list,** never a friend's name or goal.
+- The suggestion on Home ends January 31. After that Home only shows it to people on a board.
+
+## 110. Macros in the food diary (Dec 25, 2026, Brenden's request)
+
+- **Protein, carbs and fat are part of the food diary,** not a separate tracker: each food, each meal, the day, and the last 7 days. The diary now starts on "Calories and macros", with "Just calories" and "Just the food" one tap away.
+- **Your own daily targets in grams** (`supabase/054_macro_targets.sql`). Until that file runs, everything else works and the target boxes stay hidden.
+- **The rules from section 39 still hold.** We never suggest a target, being over looks the same as being under, and three targets that add up to under 1,200 calories aren't accepted.
+- **Calories left blank are worked out from the grams** (4 for protein and carbs, 9 for fat), only for food typed in by hand.
+- **The 7-day average leaves out today and days with no macros,** so an unfinished day doesn't pull it down. Things without macros are counted out loud under the day's totals.
