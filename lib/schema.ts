@@ -1251,6 +1251,10 @@ create table if not exists food_settings (
   goal int,
   updated_at timestamptz not null default now()
 );
+-- daily protein, carbs and fat targets (supabase/054)
+alter table food_settings add column if not exists protein_goal int;
+alter table food_settings add column if not exists carbs_goal int;
+alter table food_settings add column if not exists fat_goal int;
 alter table own_guides enable row level security;
 alter table food_entries enable row level security;
 alter table food_settings enable row level security;

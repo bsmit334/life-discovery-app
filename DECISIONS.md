@@ -981,3 +981,11 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - **Drawn on the phone** (`components/year/paint.ts`), so what plays is exactly the picture that's shared, and the server does nothing. Every page is drawn before Share can be tapped, because phones only open their menu straight from a tap.
 - **What never goes in:** notes, journals, albums, dates with someone, friends' names (only a count), and photos of businesses or other people's posts (`mayPost`). Anything else can be left out by hand.
 - **Home shows it from Dec 24 to Jan 14** and it can be hidden. In January the "recap is ready" notice points to the whole year.
+
+## 110. Macros in the food diary (Dec 25, 2026, Brenden's request)
+
+- **Protein, carbs and fat are part of the food diary,** not a separate tracker: each food, each meal, the day, and the last 7 days. The diary now starts on "Calories and macros", with "Just calories" and "Just the food" one tap away.
+- **Your own daily targets in grams** (`supabase/054_macro_targets.sql`). Until that file runs, everything else works and the target boxes stay hidden.
+- **The rules from section 39 still hold.** We never suggest a target, being over looks the same as being under, and three targets that add up to under 1,200 calories aren't accepted.
+- **Calories left blank are worked out from the grams** (4 for protein and carbs, 9 for fat), only for food typed in by hand.
+- **The 7-day average leaves out today and days with no macros,** so an unfinished day doesn't pull it down. Things without macros are counted out loud under the day's totals.

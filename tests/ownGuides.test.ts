@@ -5,7 +5,7 @@ import { setBlock } from "@/lib/blocks";
 import { db } from "@/lib/db";
 import { addDays, cityToday } from "@/lib/dates";
 import { addEntry, clearDiary, deleteEntry, diaryDay, readDiary, saveFoodSettings, updateEntry } from "@/lib/foodDiary";
-import { cleanSettings, portionOf } from "@/lib/foodKinds";
+import { averageDay, cleanSettings, NO_TARGETS, portionOf, withKcal } from "@/lib/foodKinds";
 import { searchFoods } from "@/lib/foods";
 import { RECIPES } from "@/lib/guides/recipes";
 import { checkText } from "@/lib/moderation";
@@ -144,11 +144,46 @@ describe("food diary", () => {
   it("never picks a number for you and won't track toward a very low one", async () => {
     const a = await user("ann");
     expect((await readDiary(a.id, cityToday())).settings).toBeNull();
-    expect(cleanSettings({})).toEqual({ numbers: true, macros: false, goal: null });
+    expect(cleanSettings({})).toEqual({ numbers: true, macros: false, goal: null, targets: NO_TARGETS });
     expect(cleanSettings({ goal: "800" })).toHaveProperty("error");
     await expect(saveFoodSettings(a.id, { goal: 1199 })).rejects.toThrow("doctor or dietitian");
-    expect(await saveFoodSettings(a.id, { goal: 2100, macros: true })).toEqual({ numbers: true, macros: true, goal: 2100 });
+    expect(await saveFoodSettings(a.id, { goal: 2100, macros: true })).toEqual({ numbers: true, macros: true, goal: 2100, targets: NO_TARGETS });
     expect((await saveFoodSettings(a.id, { numbers: false })).numbers).toBe(false);
+  });
+  it("keeps daily macro targets, and holds the three together to the same lowest number", async () => {
+    const a = await user("ann"), day = cityToday();
+    await saveFoodSettings(a.id, { macros: true, targets: { protein: "150", carbs: 220, fat: "" } });
+    const d = await readDiary(a.id, day);
+    expect(d.canTarget).toBe(true);
+    expect(d.settings).toMatchObject({ macros: true, targets: { protein: 150, carbs: 220, fat: null } });
+    expect(cleanSettings({ targets: { protein: 80, carbs: 60, fat: 20 } })).toHaveProperty("error", expect.stringContaining("740"));
+    expect(cleanSettings({ targets: { protein: 0 } })).toHaveProperty("error");
+    expect(cleanSettings({ targets: { fat: "lots" } })).toHaveProperty("error");
+  });
+  it("adds up macros for each day and averages finished days that have them", async () => {
+    const a = await user("ann"), today = cityToday(), back = (n: number) => addDays(today, -n);
+    await addEntry(a.id, { day: back(2), meal: "lunch", name: "Chicken", kcal: 300, protein: 50.4, carbs: 0, fat: 10 });
+    await addEntry(a.id, { day: back(2), meal: "lunch", name: "Rice", kcal: 200, protein: 4, carbs: 45 });
+    await addEntry(a.id, { day: back(1), meal: "lunch", name: "Toast", kcal: 100, protein: 6, carbs: 15, fat: 2 });
+    await addEntry(a.id, { day: back(3), meal: "lunch", name: "Something" });
+    await addEntry(a.id, { day: today, meal: "lunch", name: "Egg", kcal: 70, protein: 6, carbs: 0, fat: 5 });
+    const { week } = await readDiary(a.id, today);
+    expect(week[4]).toEqual({ day: back(2), n: 2, kcal: 500, protein: 54, carbs: 45, fat: 10, counted: 2 });
+    expect(averageDay(week, today)).toEqual({ days: 2, kcal: 300, protein: 30, carbs: 30, fat: 6 });
+    expect(averageDay([], today)).toBeNull();
+  });
+  it("works out calories from the grams only when they're left blank", () => {
+    expect(withKcal({ kcal: "", protein: "30", carbs: "40", fat: "10" }).kcal).toBe(370);
+    expect(withKcal({ kcal: "0", protein: "30" }).kcal).toBe("0");
+    expect(withKcal({ kcal: "", protein: "", carbs: "", fat: "" }).kcal).toBeNull();
+  });
+  it("still logs and saves macros before the targets update has run", async () => {
+    const a = await user("ann");
+    await (await db()).query("alter table food_settings drop column protein_goal, drop column carbs_goal, drop column fat_goal");
+    expect(await saveFoodSettings(a.id, { macros: true, goal: 2000 })).toMatchObject({ macros: true, goal: 2000 });
+    const d = await readDiary(a.id, cityToday());
+    expect(d).toMatchObject({ available: true, canTarget: false, settings: { macros: true, goal: 2000, targets: NO_TARGETS } });
+    await expect(saveFoodSettings(a.id, { macros: true, targets: { protein: 100 } })).rejects.toThrow("switched on");
   });
   it("finds everyday foods first", () => {
     const first = (q: string) => searchFoods(q)[0]?.name;

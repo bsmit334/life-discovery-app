@@ -81,7 +81,7 @@ export const APP_PAGES: AppPage[] = [
   { title: "Your recap", about: "What you did this month, ready to share", href: "/recap", icon: "spark", member: true, also: ["recap", "wrapped", "monthly summary", "stats"] },
   { title: "Your 2026 in Lively", about: "Your year as pages for your Instagram story", href: "/recap/2026", icon: "spark", member: true, also: ["2026", "my 2026", "year in review", "year recap", "yearly recap", "wrapped", "my year", "best of 2026", "new year"] },
   { title: "Your profile", about: "Your posts, photo and page design", href: "/profile", icon: "user", member: true, also: ["profile", "my profile", "my posts", "my account", "design profile", "highlights"] },
-  { title: "Food diary", about: "Private notes on what you eat", href: "/food/diary", icon: "note", member: true, also: ["calories", "calorie tracker", "track food", "macros", "meals", "protein"] },
+  { title: "Food diary", about: "Track calories and macros, only you see it", href: "/food/diary", icon: "note", member: true, also: ["calories", "calorie tracker", "track food", "macros", "macro tracker", "track macros", "log food", "meals", "protein", "carbs", "fat"] },
   { title: "Write a recipe", about: "Add your own recipe", href: "/food/recipes/new", icon: "note", member: true, also: ["add recipe", "new recipe", "create recipe"] },
   { title: "My fitness plans", about: "Plans you've made or saved", href: "/gym?tab=mine", icon: "trend", member: true, also: ["my workouts", "my plan", "my programs"] },
   { title: "Make a fitness plan", about: "Build your own workouts", href: "/gym/plans/new", icon: "trend", member: true, also: ["new workout", "create workout", "custom program"] },
