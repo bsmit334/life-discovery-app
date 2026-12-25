@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { freshDB } from "./helpers";
 import { getFeed, getPreferences, listBoard, signup, updateBoardItem } from "@/lib/services";
 import { getBoardStyle } from "@/lib/boardStyle";
-import { inSeason, pickStarter, readiness, startBoard, starterFor } from "@/lib/quickstart";
+import { forTonight, inSeason, pickStarter, readiness, startBoard, starterFor } from "@/lib/quickstart";
 import { CATEGORIES } from "@/lib/types";
 
 const newUser = (n = "new") => signup({ email: `${n}@test.dev`, name: "Nia", password: "test-pass-1" });
@@ -67,6 +67,28 @@ describe("quick start", () => {
     expect(r("gd_cert-csc", "3–6 months")).toBe(0);
     expect(r("gd_trip-lisbon", "6–7 days")).toBe(0);
     expect(r("gd_recipe-pad-thai", "30 min")).toBe(2);
+  });
+
+  it("never plans something for a day it can't happen", async () => {
+    const trip = (id: string, month: number) => readiness({ id, timeText: "Full day", tags: ["day-trip"], placeKind: "trip" }, month);
+    expect(trip("ldn_blue-jays", 11)).toBe(0);
+    expect(trip("ldn_blue-jays", 6)).toBe(1);
+    expect(trip("ldn_port-stanley", 0)).toBe(0);
+    expect(trip("ldn_rom", 11)).toBe(1);
+    expect(readiness({ id: "fest_london-comic-con", timeText: "Unknown", tags: ["festival"], placeKind: "venue" }, 11)).toBe(0);
+    const t = (title: string, timeText: string, tags: string[] = []) => forTonight({ title, timeText, tags });
+    expect(t("Royal Ontario Museum", "Full day", ["day-trip"])).toBe(false);
+    expect(t("Meal-prep Sunday", "90 min")).toBe(false);
+    expect(t("Focaccia", "Overnight rise")).toBe(false);
+    expect(t("Try a boxing class", "1 hour")).toBe(true);
+    // Festivals and home games run on their own dates, so they're never the first plan, in any month.
+    const u = await newUser();
+    const feed = (await getFeed(u.id)).map((r) => r.activity);
+    const tags = new Map(feed.map((a) => [a.id, a.tags]));
+    for (let month = 0; month < 12; month++) {
+      const s = pickStarter(feed, ["travel", "community", "creative"], "any", month);
+      for (const p of [...s.board, ...s.spares]) if (p.doable) expect(p.activity.id.startsWith("fest_") || tags.get(p.activity.id)!.includes("game-day"), p.activity.id).toBe(false);
+    }
   });
 
   it("keeps the board in the look and order they saw, once, and a plan sticks", async () => {
