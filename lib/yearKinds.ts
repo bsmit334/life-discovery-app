@@ -72,7 +72,7 @@ export function spread(moments: YearMoment[]): string[] {
   for (let i = 0; i < most; i++) for (const m of moments) if (m.photos[i]) out.push(m.photos[i]);
   return [...new Set(out)];
 }
-const tile = (m: YearMoment): Tile => ({ title: shortName(m.title, 40), photo: m.photos[0] ?? m.stock, rating: m.rating });
+const tile = (m: YearMoment): Tile => ({ title: shortName(m.title, 70), photo: m.photos[0] ?? m.stock, rating: m.rating });
 const best = (xs: YearMoment[]) => [...xs].sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0) || Number(!!b.photos.length) - Number(!!a.photos.length) || a.day.localeCompare(b.day));
 
 export function yearStats(ms: YearMoment[]): Stat[] {

@@ -129,7 +129,7 @@ async function card(g: G, k: Ink, t: Tile, x: number, y: number, w: number, h: n
     g.fillStyle = dark; round(g, x, y, w, h, 28); g.fill();
     g.fillStyle = "#ffffff";
   } else { g.fillStyle = k.pop; round(g, x, y, w, h, 28); g.fill(); g.fillStyle = k.bg; }
-  const size = pic ? 36 : 44, lead = size * 1.15;
+  const size = pic ? 36 : Math.min(68, w * 0.11), lead = size * 1.15;
   set(g, size);
   const ls = lines(g, t.title, w - pad * 2, Math.max(1, Math.min(pic ? 2 : 4, Math.floor((h - pad * 2) / lead))));
   ls.forEach((l, i) => g.fillText(l, x + pad, y + h - pad - (ls.length - 1 - i) * lead - 6));
