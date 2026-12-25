@@ -1001,3 +1001,8 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - **The rules from section 39 still hold.** We never suggest a target, being over looks the same as being under, and three targets that add up to under 1,200 calories aren't accepted.
 - **Calories left blank are worked out from the grams** (4 for protein and carbs, 9 for fat), only for food typed in by hand.
 - **The 7-day average leaves out today and days with no macros,** so an unfinished day doesn't pull it down. Things without macros are counted out loud under the day's totals.
+
+## 111. "Who can see" says when it's already on (Dec 25, 2026, Brenden thought it was broken)
+
+- **The setting was saving; the sheet didn't look like it.** Opened on a board already set to Everyone, it ended in a greyed-out "It's set to everyone", which read as "it won't let me".
+- **No greyed-out button when there's nothing to change.** The choice that's on is marked "On now", and the sheet ends with "Everyone on Lively can see it now." and a Done button that closes it.
