@@ -12,7 +12,8 @@
 .mu-artist { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 14px; align-items: center; border-radius: 18px; padding: 8px; }
 .mu-artist:hover { background: var(--soft); }
 .mu-words { display: grid; gap: 2px; line-height: 1.35; }
-.mu-words > b { font-size: 16px; }
+.mu-words { min-width: 0; }
+.mu-words > b { font-size: 16px; overflow-wrap: anywhere; }
 .mu-words > b i { font-style: normal; font-size: 12px; font-weight: 600; margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: #c5dc58; color: #164a3a; white-space: nowrap; }
 .mu-reason { font-size: 12px; font-weight: 600; color: var(--accent); }
 .mu-ask { background: var(--soft); border-radius: 20px; padding: 18px; display: grid; gap: 14px; justify-items: start; }
