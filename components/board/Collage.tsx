@@ -143,7 +143,7 @@ const RECUT: Record<"layered" | "shapes" | "torn", Partial<Record<ShapeId, Shape
   torn: { rect: "torn", round: "torn", circle: "torn", arch: "torn", pill: "torn", blob: "torn", burst: "stamp" },
 };
 const SQUARE: ShapeId[] = ["circle", "burst", "blob", "star", "heart"];
-const BACKS = ["var(--b-accent)", "#f1b5a0", "#9ec5e8", "var(--b-ink)", "#f4d35e"];
+const BACKS = ["var(--b-accent)", "var(--b-pop1, #f1b5a0)", "var(--b-pop2, #9ec5e8)", "var(--b-ink)", "var(--b-pop3, #f4d35e)"];
 
 const HAND = '"Segoe Print", "Bradley Hand", "Chalkboard SE", "Marker Felt", "Comic Sans MS", cursive';
 
