@@ -3205,10 +3205,11 @@ html:has(.lboard.on-canvas) { overflow: hidden; overscroll-behavior: none; }
 .who-opts button { display: grid; grid-template-columns: 24px 1fr 20px; align-items: center; gap: 12px; min-height: 60px; padding: 10px 14px; text-align: left; border: 1.5px solid var(--line); border-radius: 14px; background: #fff; color: var(--ink); font: inherit; cursor: pointer; }
 .who-opts button.on { border-color: #164a3a; background: #f3f8f5; }
 .who-opts b { display: block; font-size: 15px; } .who-opts small { display: block; margin-top: 2px; font-size: 13px; color: var(--ink-2); overflow-wrap: anywhere; }
+.who-opts em { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: #164a3a; color: #fff; font-size: 11px; font-style: normal; font-weight: 600; vertical-align: 1px; }
 .who-opts i { width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid #b9b9b9; } .who-opts .on i { border: 6px solid #164a3a; }
 .who-note { background: #f5f5f3; border-radius: 14px; padding: 12px 14px; display: grid; gap: 6px; } .who-note p { margin: 0; font-size: 14px; line-height: 1.45; }
 .who-note.warn { background: #fdf3dc; }
-.who-done { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 600; color: #164a3a; }
+.who-done { display: flex; align-items: center; gap: 8px; margin: 12px 0 2px; font-weight: 600; color: #164a3a; }
 
 /* More detail on flow chart steps: kinds, answers, colours, photos, and everything written out. */
 .fc-sum { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 0 12px 10px; font-size: 13px; color: var(--b-sub); } .fc-sum b { color: var(--b-ink); } .fc-sum .chip.on { background: var(--b-ink); color: var(--b-bg); }
