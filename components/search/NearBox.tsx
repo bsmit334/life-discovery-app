@@ -1,5 +1,5 @@
 "use client";
-import { useRouter } from "next/navigation";
+import { useGo } from "@/components/going";
 import { useEffect, useId, useRef, useState } from "react";
 import { findHref, ME, type Spot } from "@/lib/spotKinds";
 import type { Picks } from "@/lib/mapFilters";
@@ -9,7 +9,7 @@ type Hit = Pick<Spot, "id" | "title" | "sub">;
 
 /** Pick somewhere to measure from: a neighbourhood, a landmark, any place on Lively, or where you are. */
 export default function NearBox({ picks = {}, from = "", placeholder = "Neighbourhood or place" }: { /** Kept when the spot changes. */ picks?: Partial<Picks>; /** The spot in use now. */ from?: string; placeholder?: string }) {
-  const router = useRouter();
+  const visit = useGo();
   const id = useId();
   const box = useRef<HTMLFormElement>(null);
   const [q, setQ] = useState("");
@@ -33,7 +33,7 @@ export default function NearBox({ picks = {}, from = "", placeholder = "Neighbou
   const ready = term.length >= 2 && found.q === term;
   const hits = term.length >= 2 ? found.hits : [];
   const showing = open && (hits.length > 0 || ready);
-  const go = (spot: string) => { setOpen(false); setQ(""); (document.activeElement as HTMLElement | null)?.blur(); router.push(findHref({ ...picks, within: 0 }, spot)); };
+  const go = (spot: string) => { setOpen(false); setQ(""); (document.activeElement as HTMLElement | null)?.blur(); visit(findHref({ ...picks, within: 0 }, spot)); };
   function onKeyDown(e: React.KeyboardEvent) {
     if (e.key === "Escape" && showing) { e.stopPropagation(); setOpen(false); }
     if (!showing || !hits.length || (e.key !== "ArrowDown" && e.key !== "ArrowUp")) return;

@@ -8,6 +8,7 @@ import { reelsPage } from "@/lib/reels";
 import { requirePageUser } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
+export const unstable_dynamicStaleTime = 300; // kept a while after a visit: lib/keptPages.ts
 
 /** Reels and Friends: full-screen, one thing at a time, and each one can go on your Life Board. */
 export default async function Page({ searchParams }: { searchParams: Promise<{ start?: string; tab?: string; skill?: string }> }) {

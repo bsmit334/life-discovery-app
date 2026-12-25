@@ -16,6 +16,7 @@ import PartnerShelf from "@/components/events/PartnerShelf";
 import { partnerEvents } from "@/lib/eventPromo";
 
 export const dynamic = "force-dynamic";
+export const unstable_dynamicStaleTime = 300; // kept a while after a visit: lib/keptPages.ts
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ when?: string }> }) {
   const w = (await searchParams).when;

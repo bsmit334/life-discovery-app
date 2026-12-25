@@ -11,6 +11,7 @@ import { useScrollBar } from "./useScrollBar";
 import TermsNotice from "./TermsNotice";
 import { forgetLive, useLiveCounts } from "./live";
 import { AGAIN } from "./PullRefresh";
+import { getReady, getTabsReady, useGoing } from "./going";
 
 const LINKS = [
   { href: "/home", label: "Home", icon: "home" },
@@ -113,12 +114,26 @@ export default function NavBar({ admin, name = "", username = "", avatarUrl, imm
     if (guest) forgetLive();
     last = { admin, name, username, avatarUrl, guest };
   }, [admin, name, username, avatarUrl, guest, waiting]);
-  const at = (h: string) => path === h || path.startsWith(`${h}/`);
-  const inSection = SECTION_PATHS.some((p) => path.startsWith(p));
+  // The tab they tapped lights up right away, while its page is on the way.
+  const lit = useGoing() ?? path;
+  const router = useRouter();
+  // The other tabs are fetched while they look at this one, and again when they come back to the app.
+  useEffect(() => {
+    if (waiting) return;
+    const tabs = (guest ? GUEST_LINKS : TABS).map((t) => t.href);
+    let stop = getTabsReady(router, tabs);
+    const seen = () => { stop(); if (document.visibilityState === "visible") stop = getTabsReady(router, tabs); };
+    document.addEventListener("visibilitychange", seen);
+    return () => { stop(); document.removeEventListener("visibilitychange", seen); };
+  }, [router, guest, waiting]);
+  const at = (h: string) => lit === h || lit.startsWith(`${h}/`);
+  const inSection = SECTION_PATHS.some((p) => lit.startsWith(p));
   const active = (h: string) => (at(h) || (h === "/discover" && inSection && !guest) ? "active" : "");
   // The map has no tab on phones, so Explore stays lit there.
   const tabActive = (h: string) => active(h) || (h === "/discover" && at("/map") ? "active" : "");
-  const onProfile = /^\/(u\/|profile|settings)/.test(path) ? "active" : "";
+  const onProfile = /^\/(u\/|profile|settings)/.test(lit) ? "active" : "";
+  // Straight there when we know the name: /profile only sends you on to it.
+  const me = username ? `/u/${username}` : "/profile";
   const inChat = path.startsWith("/messages/");
   const create = <Link href="/new" className={`icon-btn ${active("/new")}`} aria-label="Create a post or reel" title="Create"><Icon name="create" size={24} /></Link>;
   // Full-screen pages (Reels) have no top bar on phones, so the number sits on Home, where the bell is.
@@ -146,7 +161,7 @@ export default function NavBar({ admin, name = "", username = "", avatarUrl, imm
         {!guest && <Link href="/feed" className={`icon-btn ${active("/feed") || active("/friends") || active("/people")}`} aria-label="Friends: following, going out and find friends" title="Friends"><Icon name="people" size={24} /></Link>}
         {!guest && chats}
         {!guest && bell}
-        {guest ? signIn : <Link href="/profile" className="icon-btn" aria-label="Your profile"><Avatar p={{ name, username, avatarUrl }} /></Link>}
+        {guest ? signIn : <Link href={me} className="icon-btn" aria-label="Your profile"><Avatar p={{ name, username, avatarUrl }} /></Link>}
       </header>
       {/* Phones: slides away while scrolling down, floats back over the page when scrolling up. */}
       {!immersive && (
@@ -164,8 +179,8 @@ export default function NavBar({ admin, name = "", username = "", avatarUrl, imm
                 <Link href={`/signup?next=${encodeURIComponent(path)}`}><Icon name="user" size={24} /><span>Sign up</span></Link>
               </>
             : <>
-                {TABS.map((l) => <Link key={l.href} href={l.href} onClick={path === l.href ? again : undefined} className={tabActive(l.href)} aria-current={tabActive(l.href) ? "page" : undefined} aria-label={l.href === "/home" && hidden ? `Home, ${hidden} new` : l.label}><Icon name={l.icon} size={26} />{l.href === "/home" && hidden > 0 && <span className="bell-count">{hidden > 9 ? "9+" : hidden}</span>}</Link>)}
-                <Link href="/profile" className={onProfile} aria-current={onProfile ? "page" : undefined} aria-label="Your profile"><Avatar p={{ name, username, avatarUrl }} size={28} /></Link>
+                {TABS.map((l) => <Link key={l.href} href={l.href} onPointerDown={() => getReady(router, l.href)} onClick={path === l.href ? again : undefined} className={tabActive(l.href)} aria-current={tabActive(l.href) ? "page" : undefined} aria-label={l.href === "/home" && hidden ? `Home, ${hidden} new` : l.label}><Icon name={l.icon} size={26} />{l.href === "/home" && hidden > 0 && <span className="bell-count">{hidden > 9 ? "9+" : hidden}</span>}</Link>)}
+                <Link href={me} className={onProfile} aria-current={onProfile ? "page" : undefined} aria-label="Your profile"><Avatar p={{ name, username, avatarUrl }} size={28} /></Link>
               </>}
         </nav>
       )}
