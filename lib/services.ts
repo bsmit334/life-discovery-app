@@ -33,6 +33,7 @@ import { screenProfileText } from "./moderationServer";
 import { removeObject, removePrivate, removeUserFiles } from "./storage";
 import { exportPlansAndGoals } from "./plans";
 import { exportTrust } from "./trust";
+import { cleanAgeRange } from "./ageRange";
 export { AppError };
 
 const SESSION_DAYS = 30;
@@ -146,6 +147,11 @@ export async function savePreferences(userId: string, input: Partial<Preferences
     if (typeof input.onboarded === "boolean") p.onboarded = input.onboarded;
     p.updatedAt = now();
     await savePrefsRow(tx, p);
+    const age = cleanAgeRange(input.ageRange);
+    if (age !== undefined && p.ageRange !== undefined) {
+      await tx.query("update preferences set age_range = $2 where user_id = $1", [userId, age]);
+      p.ageRange = age;
+    }
     return p;
   });
 }

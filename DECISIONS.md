@@ -1009,3 +1009,13 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - **Learn a skill has a new area, "Beauty and style",** plus card games, puzzles, band instruments, preserving and more. The first skills shown are a wider mix.
 - **Three real London places added:** Kiwanis Seniors' Community Centre, Hamilton Road Seniors' Centre and London Bridge Centre.
 - No database change. The ideas and places add themselves after a deploy.
+
+## 112. An age range you can choose to share (Dec 25, 2026, Brenden's request)
+
+- **Brenden asked for age to help pick what appeals, without discriminating.** This changes one line of section 81, where age wasn't used at all. Gender still isn't.
+- **Optional, three broad ranges** (18 to 34, 35 to 54, 55 and over), asked at set-up and in Settings. Off until someone picks one, and "Rather not say" clears it. We still never store a date of birth.
+- **It can only lift ideas, never lower or hide one.** The most it adds is 0.4. Picking an interest adds 2, and the lift shrinks with everything Lively learns. If someone passes on a topic, it stops for that topic.
+- **Never for jobs, courses, prices, paid spots, events, posts or people.** Nobody else sees it.
+- **"Why this?" says so** when the age range is the only reason.
+- **Where the leanings come from:** `lib/ageRange.ts` names the surveys. The differences they show are small, which is why the lift is. Crafts and card games are our own judgment.
+- **Database: `supabase/057_age_range.sql`.** Until it runs, the question stays hidden and nothing changes.

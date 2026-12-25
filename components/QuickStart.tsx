@@ -11,6 +11,7 @@ import { CATEGORIES, CATEGORY_LABELS, type BoardItem, type Category, type Prefer
 import type { Starter, StarterPick } from "@/lib/quickstart";
 import { switchCity } from "./CitySwitcher";
 import Icon from "./Icon";
+import { AGE_RANGES } from "@/lib/ageRange";
 import RangePick from "./RangePick";
 import Img from "./Img";
 import { CollageLayout } from "./board/Collage";
@@ -35,7 +36,7 @@ const asItem = (p: StarterPick): Item => ({
 
 export default function QuickStart({ name, initial, city: initialCity, next }: {
   name: string;
-  initial: { interests: Category[]; budget: Preferences["budget"] };
+  initial: Pick<Preferences, "interests" | "budget" | "ageRange">;
   city: CityId;
   /** Where they were headed when they signed up, if anywhere. */
   next: string | null;
@@ -46,6 +47,7 @@ export default function QuickStart({ name, initial, city: initialCity, next }: {
   const [mine, setMine] = useState<string[]>([]);
   const [typed, setTyped] = useState("");
   const [budget, setBudget] = useState(initial.budget);
+  const [age, setAge] = useState(initial.ageRange);
   const [city, setCity] = useState(initialCity);
   const [picks, setPicks] = useState<StarterPick[]>([]);
   const [spares, setSpares] = useState<StarterPick[]>([]);
@@ -93,7 +95,7 @@ export default function QuickStart({ name, initial, city: initialCity, next }: {
     add();
     await switchCity(city);
     const first = next?.match(/^\/activity\/([A-Za-z0-9_-]+)/)?.[1];
-    const s = await call<Starter>("/api/quickstart", { interests, budget, first });
+    const s = await call<Starter>("/api/quickstart", { interests, budget, first, ageRange: age });
     // Nothing to suggest (very unlikely): the normal board page has its own first steps.
     if (!s.board.length) return skip();
     setPicks(s.board);
@@ -103,7 +105,7 @@ export default function QuickStart({ name, initial, city: initialCity, next }: {
   });
   async function skip() {
     await keepMine();
-    await call("/api/preferences", { interests, budget, onboarded: true });
+    await call("/api/preferences", { interests, budget, ageRange: age, onboarded: true });
     window.location.href = next ?? "/board?welcome=1";
   }
   /** Tap a piece to trade it for another, from the same area when there is one. */
@@ -182,6 +184,15 @@ export default function QuickStart({ name, initial, city: initialCity, next }: {
             {CITY_IDS.map((c) => <button type="button" key={c} className={`pill ${city === c ? "on" : ""}`} aria-pressed={city === c} onClick={() => setCity(c)}>{CITIES[c].name}</button>)}
           </div>
           <div className="qs-budget"><RangePick label="Budget" unit="$" own="My own" presets={BUDGET} value={budget} onChange={(v) => setBudget(v as Preferences["budget"])} /></div>
+          {age !== undefined && (
+            <>
+              <div className="qs-row" role="group" aria-label="Age range, optional">
+                <b>Age</b>
+                {AGE_RANGES.map((r) => <button type="button" key={r.v} className={`pill ${age === r.v ? "on" : ""}`} aria-pressed={age === r.v} onClick={() => setAge(age === r.v ? null : r.v)}>{r.l}</button>)}
+              </div>
+              <p className="muted small" style={{ marginTop: 8 }}>Age is optional and only nudges a few ideas up. You always see everything.</p>
+            </>
+          )}
         </>
       )}
 

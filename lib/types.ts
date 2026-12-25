@@ -1,6 +1,8 @@
 // Core data model. Mirrors the entities suggested in the founding brief so it can
 // move to Postgres/Supabase later with one table per type.
 
+import type { AgeRange } from "./ageRange";
+
 export const CATEGORIES = [
   "food",
   "movement",
@@ -119,6 +121,8 @@ export interface Preferences {
   energy: Energy | "any";
   social: Social;
   time: TimeWindow;
+  /** Only if they chose to share it. undefined = not switched on yet (supabase/057). */
+  ageRange?: AgeRange | null;
   // Learned weights from feedback, keyed by "cat:<category>" or "tag:<tag>".
   learned: Record<string, number>;
   updatedAt: string;

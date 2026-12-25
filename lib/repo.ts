@@ -2,6 +2,7 @@
 import type { Tx, Row } from "./db";
 import { publicStyle } from "./profileStyle";
 import type { Activity, BoardItem, Business, Feedback, Post, Preferences, Profile, Reflection, Report, User } from "./types";
+import { cleanAgeRange } from "./ageRange";
 
 const iso = (v: unknown) => (v instanceof Date ? v.toISOString() : v ? new Date(String(v)).toISOString() : "");
 const opt = <T>(v: T | null | undefined) => (v === null ? undefined : v);
@@ -24,6 +25,8 @@ export const toPost = (r: Row): Post => ({
 export const toPrefs = (r: Row): Preferences => ({
   userId: r.user_id, onboarded: r.onboarded, interests: r.interests ?? [], curiousAbout: r.curious_about, typicalDay: r.typical_day,
   budget: r.budget, energy: r.energy, social: r.social, time: r.time_window, learned: r.learned ?? {}, updatedAt: iso(r.updated_at),
+  // The column arrives with supabase/057. Without it, the question stays hidden.
+  ...("age_range" in r ? { ageRange: cleanAgeRange(r.age_range) ?? null } : {}),
 });
 
 export const toActivity = (r: Row): Activity => ({
