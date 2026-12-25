@@ -1073,3 +1073,15 @@ Brenden wants an AI in the app that can "adjust the boards, update things like m
 - Profiles and Life Boards ask the database for everything at once instead of one after another (profile 122 to 76 ms on our test server, board 99 to 76). Saved posts' pictures come in one query (`postCovers`).
 - `/api/cron/warm` runs every five minutes so the server stays awake. It never reads the listings itself, only checks copies already in memory, so it can't use up the database allowance. It costs next to nothing on Vercel Pro and needs no secret.
 - Listings are about 5 MB a city, and Supabase counts every byte sent (its free plan includes 5 GB a month; reading them again every two minutes had used roughly that in five days). A server now asks for one short mark first (`lib/sameRows.ts`) and reads the rows again only when something changed. Do the same for any other big table that's kept in memory.
+
+## 118. Others see the board its owner made (Dec 25, 2026, Brenden: "It won't let me display it the way I designed it")
+
+- **The setting was on, but the picture was wrong.** Visitors got the same pieces laid out for a web page, so in six of the eleven layouts they landed in different places, and the line under the name was missing. The public link ignored the design completely.
+- **One layout for everyone.** `components/board/Fitted.tsx` lays the board out exactly as the owner's canvas does (`layBoard`) and shrinks it to the width of the page. "Look closer" opens it over the full screen, to drag and zoom. Don't write separate visitor styles for a layout.
+- **The public link shows the design** when the board is open to everyone "The way I designed it" (`linkedBoard`). A friends-only board stays a simple grid on its link, because a link can reach anyone.
+- **What stays private hasn't changed:** notes, dates, addresses and "Curious" or "Planning" tags are still the owner's only.
+
+## 119. Lively picks up a new version by itself (Dec 25, 2026)
+
+- **An app on the Home Screen can stay open for days,** still running the version it was opened with, so fixes seemed not to arrive.
+- **It loads the new one as you come back** after 30 seconds or more away, if nothing has been touched or typed, nothing is open or playing, and the page is only for looking (`mayReload` in `components/newVersion.ts`). Otherwise your next tap on a tab loads it, unless you've typed something on the page or a sound is playing. It asks nothing extra of the server: `/api/live` already ran, and now also says which version is live.

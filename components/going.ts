@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useSyncExternalStore } from "react";
 import { isKept } from "@/lib/keptPages";
 import { caughtUp, hasChanged } from "@/lib/ownChange";
+import { loadInFull } from "./newVersion";
 
 type Router = Pick<ReturnType<typeof useRouter>, "prefetch" | "refresh" | "push">;
 
@@ -33,6 +34,8 @@ export function useGo() {
   return useCallback((href: string) => {
     const next = new URL(href, location.href);
     if (next.origin === location.origin && next.pathname + next.search !== location.pathname + location.search) {
+      // A newer version is out: this is when it comes in (tabs do the same in newVersion.ts).
+      if (loadInFull()) { going(next.pathname); location.assign(next.href); return; }
       dropOld(router, next.pathname);
       going(next.pathname);
     }

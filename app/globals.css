@@ -2043,9 +2043,6 @@ h3 { font-size: 15px; }
 
 /* someone else's board on their profile */
 .shared-lboard { margin: 8px 0 0; padding: 14px 12px 28px; border-radius: 18px; min-height: 0; }
-.shared-lboard-head { padding: 4px 4px 12px; }
-.shared-lboard-head h2 { margin: 0; font-family: var(--b-font, inherit); font-size: 24px; }
-.shared-lboard-head p { margin: 4px 0 0; color: var(--b-sub); font-size: 14px; }
 .bshare-promo { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 16px; margin: 4px 0 10px; border-radius: 18px; background: #eef4dc; border: 1px solid #d9e6c0; }
 .bshare-promo > div:first-child { display: flex; flex-direction: column; gap: 3px; flex: 1 1 260px; min-width: 0; }
 .bshare-promo b { font-size: 15px; color: #164a3a; }
@@ -2904,7 +2901,7 @@ html:has(.lboard.on-canvas) { overflow: hidden; overscroll-behavior: none; }
 /* Saved reels and nearly empty boards are ordinary scrolling pages in the same frame. */
 .bc-plain { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; padding: 66px 16px calc(var(--bc-b) + 84px); }
 .bc-plain > * { max-width: 1200px; margin-left: auto; margin-right: auto; }
-.bc-plain > .bc-name { margin-bottom: 16px; }
+.bc-plain > .bc-name, .shared-reels-name { margin-bottom: 16px; }
 
 /* Plan, Journey and Design your life */
 .bpage-head { max-width: 1100px; margin: 0 auto; }
@@ -3579,6 +3576,7 @@ img[data-wait] { background-color: var(--soft); object-position: 0 -99999px; }
 .learned button:hover { background: var(--soft); }
 
 /* Boards as others see them, and choosing how much they see */
+.shared-fit { position: relative; } .shared-fit > .bc-world { left: 50%; transform-origin: 50% 0; }
 .shared-lboard { overflow: clip; } .shared-up { margin-bottom: 10px; } .shared-lboard .bc-title { margin: 0; }
 .shared-nudge { display: grid; justify-items: center; gap: 10px; margin: 0 0 12px; padding: 14px 16px; border-radius: 14px; background: #f3f8f5; text-align: center; }
 .shared-nudge p { margin: 0; font-size: 14px; line-height: 1.45; }

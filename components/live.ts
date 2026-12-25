@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useSyncExternalStore } from "react";
 import type { Live, LiveItem } from "@/lib/live";
+import { sawVersion } from "./newVersion";
 
 // One place in the browser that knows what's new: the numbers in the top bar and the banners read from it.
 // It lives outside the pages, so moving between them doesn't lose or repeat anything.
@@ -38,7 +39,8 @@ export function refreshLive(): Promise<void> {
     try {
       const r = await fetch(`/api/live${since ? `?since=${encodeURIComponent(since)}` : ""}`);
       if (!r.ok) return;
-      const live = (await r.json()) as Live;
+      const live = (await r.json()) as Live & { version?: string };
+      sawVersion(live.version);
       askedAt = Date.now();
       since = live.now;
       if (live.messages !== counts.messages || live.alerts !== counts.alerts) counts = { messages: live.messages, alerts: live.alerts };
