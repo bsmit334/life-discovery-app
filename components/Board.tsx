@@ -43,14 +43,14 @@ import type { WorkoutLog } from "@/lib/workoutKinds";
 import RenameBoard, { useAskRename } from "./board/RenameBoard";
 import ShareBoard from "./board/ShareBoard";
 import WhoSees, { type Shown, useAskInvite, useWhoSees, visIcon } from "./board/WhoSees";
-import { boardVars, themeVars } from "./board/vars";
+import { boardVars, canvasLook, flipped, rowsOf, themeVars } from "./board/vars";
 import Swatches, { Swatch } from "./board/Swatches";
 import { labelOf, TileMedia, photoOf, themeLabel, openHref, fmtDate, countdown, daysUntil, tilt, type Item, sheetSize, spokenTitle } from "./board/media";
 import { LABEL_MAX, shortName } from "@/lib/shortName";
 import type { JourneyPhoto } from "@/lib/journey";
 import { BOARD_STATES, BOARD_STATE_LABELS, CATEGORY_LABELS, type BoardItem, type BoardState, type Reflection } from "@/lib/types";
 import {
-  BOARD_FONTS, newCardId, BOARD_LAYOUTS, MAX_CARDS, USUAL_TAGLINE, MAX_SECTION_DEPTH, BOARD_SHAPES, isCollageLayout, type ShapeId, BOARD_THEMES, REELS_KEY, SECTION_PRESETS, TILE_SIZES, sectionKey, TILE_SIZE_LABELS, arrange, weave, autoSize, cleanStyle, sectionTileId, popsOf,
+  BOARD_FONTS, newCardId, BOARD_LAYOUTS, MAX_CARDS, USUAL_TAGLINE, MAX_SECTION_DEPTH, BOARD_SHAPES, isCollageLayout, type ShapeId, BOARD_THEMES, REELS_KEY, SECTION_PRESETS, TILE_SIZES, sectionKey, TILE_SIZE_LABELS, arrange, weave, autoSize, cleanStyle, sectionTileId, popsOf, isRowCard, nameOnPhoto, sizesCount, tileSquares,
   type BoardCard, type BoardFontId, type BoardLayoutId, type BoardSection, type BoardStyle, type BoardThemeId, type TileSize,
 } from "@/lib/boardTheme";
 import { SECTION_PHOTOS, sectionPhoto } from "@/lib/photos";
@@ -640,7 +640,7 @@ export default function Board({
     setPast(past.slice(0, -1));
     lastChange.current = 0;
     setPicked(null);
-    saveStyle(last);
+    saveStyle({ ...last, fine: last.fine ?? null });
   }
   function beginArranging() {
     setPast([]);
@@ -1053,9 +1053,9 @@ export default function Board({
   }
 
   // ---------- pieces ----------
-  function tile(i: Item, n: number) {
+  function tile(i: Item, n: number, flip = false) {
     const size = sizeOf(i, n);
-    const layout = view.layout;
+    const layout = view.layout, over = nameOnPhoto(layout);
     const label = BOARD_STATE_LABELS[i.state];
     const isNote = !sheetSize(i) && !photoOf(i, photos) && i.cover?.kind !== "video";
     const save = !i.section && !sheetSize(i) && !i.own, named = save || (!!i.own && !!i.title);
@@ -1063,19 +1063,19 @@ export default function Board({
       <>
         <div className="bt-media">
           <TileMedia i={i} photos={photos} large={size === "l"} />
-          {layout === "collage" && !isNote && named && <span className="bt-shade" />}
+          {over && !isNote && named && <span className="bt-shade" />}
           {i.cover?.kind === "video" && !style.photos[i.id] && <span className="bt-video"><Icon name="reels" size={16} /></span>}
           {save && !done(i.state) && <span className="bt-state">{label}</span>}
           {done(i.state) && <Stamp date={triedAt(i)} small={size === "s" || layout === "grid"} />}
           {i.planDate && !done(i.state) && daysUntil(i.planDate) >= 0 && <span className="bt-date"><Icon name="calendar" size={12} /> {countdown(i.planDate)}</span>}
-          {layout === "collage" && !isNote && named && <span className="bt-title">{labelOf(i)}</span>}
+          {over && !isNote && named && <span className="bt-title">{labelOf(i)}</span>}
         </div>
-        {layout !== "collage" && named && !(isNote && layout === "pinned") && <span className="bt-caption">{labelOf(i)}</span>}
+        {(layout === "checker" || (!over && named && !(isNote && layout !== "grid"))) && <span className="bt-caption">{labelOf(i) || spokenTitle(i)}</span>}
 
       </>
     );
     const wide = !!i.section && onlyFolders && folders.length % 2 === 1 && pieces[0].id === i.id && !style.sizes[i.id];
-    const cls = `btile sz-${size} ${i.section ? "is-section" : ""} ${sheetSize(i) ? "is-piece" : ""} ${i.own ? "is-own" : ""} ${wide ? "sz-xl" : ""} ${isNote ? "is-note" : ""} ${done(i.state) ? "is-done" : ""} ${dragId === i.id ? "dragging" : ""}`;
+    const cls = `btile sz-${size} ${i.section ? "is-section" : ""} ${sheetSize(i) ? "is-piece" : ""} ${i.own ? "is-own" : ""} ${wide ? "sz-xl" : ""} ${isNote ? "is-note" : ""} ${done(i.state) ? "is-done" : ""} ${dragId === i.id ? "dragging" : ""} ${flip ? "flip" : ""}`;
     const rot = layout === "pinned" ? ({ "--tilt": `${tilt(i.id)}deg` } as CSSProperties) : undefined;
     if (!arranging) {
       return (
@@ -1100,7 +1100,7 @@ export default function Board({
         {body}
         <div className="bt-tools">
           <button onClick={() => nudge(i.id, -1)} aria-label="Move earlier"><Icon name="left" size={16} /></button>
-          {layout !== "grid" && <button onClick={() => cycleSize(i, n)} aria-label={`Size: ${TILE_SIZE_LABELS[size]}. Change size`}><Icon name="resize" size={15} /><span>{TILE_SIZE_LABELS[size]}</span></button>}
+          {sizesCount(layout) && <button onClick={() => cycleSize(i, n)} aria-label={`Size: ${TILE_SIZE_LABELS[size]}. Change size`}><Icon name="resize" size={15} /><span>{TILE_SIZE_LABELS[size]}</span></button>}
           {save && <button onClick={() => setPicking({ kind: "item", item: i })} aria-label="Change photo"><Icon name="image" size={15} /></button>}
           <button onClick={() => nudge(i.id, 1)} aria-label="Move later"><Icon name="right" size={16} /></button>
           {i.section?.key && i.section.key !== REELS_KEY && <button onClick={() => askDelete(i.section!.key)} aria-label={`Delete ${i.title}`}><Icon name="trash" size={13} /></button>}
@@ -1114,14 +1114,14 @@ export default function Board({
     const rot = view.layout === "pinned" ? ({ "--tilt": `${tilt(c.id)}deg` } as CSSProperties) : undefined;
     if (!arranging) {
       return (
-        <button key={c.id} data-pid={c.id} className={`btile bcard sz-${size}`} style={rot} onClick={() => tapCard(c)} aria-label={c.text || "Your photo"}>
+        <button key={c.id} data-pid={c.id} className={`btile bcard sz-${size} ${isRowCard(c.kind) ? "is-row" : ""}`} style={rot} onClick={() => tapCard(c)} aria-label={c.text || "Your photo"}>
           {view.layout === "pinned" && <span className="bt-pin" />}
           <CardFace card={c} />
         </button>
       );
     }
     return (
-      <div key={c.id} className={`btile bcard sz-${size} arranging`} style={rot}>
+      <div key={c.id} className={`btile bcard sz-${size} arranging ${isRowCard(c.kind) ? "is-row" : ""}`} style={rot}>
         <CardFace card={c} />
         <div className="bt-tools">
           <button onClick={() => nudge(c.id, -1)} aria-label="Move earlier"><Icon name="left" size={16} /></button>
@@ -1145,9 +1145,8 @@ export default function Board({
   const plain = view.layout === "reels" || (pieces.length === 0 && !(free && state === "all" && (arranging || !!board || !!collection))) || (!arranging && !!starter && !board && !collection && items.length < 3 && plan.pieces.length + album.length === 0);
   const planCount = plan.pieces.filter((p) => p.kind !== "board" && (collection ? familyOf(collection).has(p.section) : true)).length;
   const titled = view.layout !== "free" && !collageLayout && view.layout !== "vision" && view.layout !== "cover";
-  const SQUARES: Record<TileSize, number> = { s: 1, t: 2, w: 2, l: 4 };
   let photoN = 0;
-  const squares = pieces.reduce((n, p) => n + (p.kind === "card" ? 1.5 : SQUARES[sizeOf(p.item, p.item.section || sheetSize(p.item) ? 0 : photoN++)]), 0);
+  const squares = pieces.reduce((n, p) => n + (p.kind === "card" ? 1.5 : tileSquares(view.layout, sizeOf(p.item, p.item.section || sheetSize(p.item) ? 0 : photoN++))), 0);
   const body = (
     <>
           {free && !plain && (
@@ -1178,9 +1177,11 @@ export default function Board({
             />
           )}
           {pieces.length > 0 && view.layout !== "free" && view.layout !== "reels" && (!looksLayout || arranging) && (
-            <div className={`bcanvas layout-${looksLayout ? "grid" : view.layout}`}>
-              {(() => { let n = 0; return pieces.map((p) => (p.kind === "item" ? tile(p.item, n++) : cardTile(p.card))); })()}
-            </div>
+            (() => { let n = 0; return rowsOf(pieces).map((group, g) => (
+              <div key={g} {...canvasLook(view, looksLayout ? "grid" : view.layout)}>
+                {group.map((p, at) => (p.kind === "item" ? tile(p.item, n++, flipped(at)) : cardTile(p.card)))}
+              </div>
+            )); })()
           )}
     </>
   );
@@ -1720,7 +1721,7 @@ export default function Board({
         const it = focused.kind === "item" ? focused.item : null, card = focused.kind === "card" ? focused.card : null;
         const inner = it?.section?.key && it.section.key !== REELS_KEY ? it.section.key : null, save = !!it && !it.section && !sheetSize(it) && !it.own && !it.pair;
         const name = it ? labelOf(it) || spokenTitle(it) : card!.text || (card!.kind === "photo" ? "Your photo" : "Your card");
-        const at = pieces.indexOf(focused), sized = view.layout === "collage" || view.layout === "pinned";
+        const at = pieces.indexOf(focused), sized = sizesCount(view.layout) && !(focused.kind === "card" && isRowCard(focused.card.kind));
         const cardSize = (c: BoardCard): TileSize => style.sizes[c.id] ?? (c.kind === "photo" ? "t" : c.text.length > 60 ? "w" : "s");
         const nth = pieces.slice(0, at).filter((p) => p.kind === "item").length;
         return (
@@ -1747,14 +1748,15 @@ export default function Board({
           onShuffle={() => {
             const any = <T,>(xs: T[], not: T) => { const rest = xs.filter((x) => x !== not); return rest[Math.floor(Math.random() * rest.length)]; };
             const p = {
-              theme: any(Object.keys(BOARD_THEMES) as BoardThemeId[], view.theme), layout: any((Object.keys(BOARD_LAYOUTS) as BoardLayoutId[]).filter((l) => l !== "free" && l !== "reels"), view.layout), font: any(Object.keys(BOARD_FONTS) as BoardFontId[], view.font),
+              theme: any(Object.keys(BOARD_THEMES) as BoardThemeId[], view.theme), layout: any((Object.keys(BOARD_LAYOUTS) as BoardLayoutId[]).filter((l) => l !== "free" && l !== "reels"), view.layout), font: any(Object.keys(BOARD_FONTS) as BoardFontId[], view.font), fine: null,
               bgColor: null, inkColor: null, accentColor: null, paperColor: null,
             };
             restyle({ ...p, bgPhoto: null }, p);
           }}
-          onFollow={() => restyle({}, { theme: null, layout: null, font: null, bgColor: null, inkColor: null, accentColor: null, paperColor: null, overlap: null })}
+          onFollow={() => restyle({}, { theme: null, layout: null, font: null, bgColor: null, inkColor: null, accentColor: null, paperColor: null, overlap: null, fine: null })}
           onColours={recolour} sameColours={collection ? sameColours : undefined}
           onLayout={(l) => restyle(l ? { layout: l } : {}, { layout: l })} onOverlap={(v) => restyle(v === null ? {} : { overlap: v }, { overlap: v })} onFont={(f) => restyle(f ? { font: f } : {}, { font: f })}
+          onFine={(p) => { const own = { ...(collection ? sec?.fine : style.fine), ...p }; restyle({ fine: own }); }}
           onMove={plain ? undefined : moveFreely} onBlank={startBlank}
           onRename={canRename ? askName : undefined} onTagline={collection || sharedAlbum ? undefined : () => setWording("tagline")}
           photos={collection

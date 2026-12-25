@@ -1086,7 +1086,16 @@ Brenden wants an AI in the app that can "adjust the boards, update things like m
 - **An app on the Home Screen can stay open for days,** still running the version it was opened with, so fixes seemed not to arrive.
 - **It loads the new one as you come back** after 30 seconds or more away, if nothing has been touched or typed, nothing is open or playing, and the page is only for looking (`mayReload` in `components/newVersion.ts`). Otherwise your next tap on a tab loads it, unless you've typed something on the page or a sound is playing. It asks nothing extra of the server: `/api/live` already ran, and now also says which version is live.
 
-## 120. Lighter photos and first opens (Dec 25, 2026, Brenden's request)
+## 120. More layout features (Dec 25, 2026, Brenden's request)
+
+- **Six more ready-made layouts:** Columns, Checkerboard, Bubbles, Arches, Banners and Film strip. They're the same tiles in new CSS (`app/board-layouts.css`), so photos, dates and names work as on the others, on shared boards too.
+- **Fine-tuning** (space, corners, frame, hide names) sits under Layout in Customize, only where it applies (`finePartsFor`). Tapping a choice again goes back to how the layout comes. A section adds its own on top of the board's.
+- **Headings and dividers** are two more kinds of card. On tile layouts each takes a row of its own, and tiles never slip past it (`rowsOf`). They use the board's text colour unless one is picked.
+- **Four more text styles:** Poster, Elegant, Tall and Handwritten, as open-licence font files we host, so they look the same on every phone. A font only downloads when a board uses it.
+- **On the 36 newer colour combinations, saves without a photo take the board's accent colour** instead of Lively green.
+- No database change: it all lives in the board's saved style.
+
+## 121. Lighter photos and first opens (Dec 25, 2026, Brenden's request)
 - **Unsplash photos are asked for at quality 50, not 70** (`lib/photos.ts`, and `smallPhoto` for older addresses). Side by side they look the same, and they're about 30% lighter. Small pictures use `smallPhoto(url, 300)`: What's on went from 2.3 MB of photos to 0.6, Music from 1.9 to 0.5.
 - **Wide photos at the top of a section use `heroPhoto()`** (`lib/hero.ts`), which gives phones their own size and asks for it first.
 - **New uploads are at most 1600 pixels a side** (was 2560), about a third of the size and sharp on any phone. Older posts are unchanged.

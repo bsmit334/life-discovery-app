@@ -20,7 +20,7 @@ export function measureBoard(scale: number): Record<string, FreePos> | null {
     const y = cy - h / 2;
     if (title && w > 50) w = 50;
     const cut = /\bsh-(\w+)/.exec(el.querySelector(".cl-shape")?.className ?? "")?.[1];
-    const s = (cut && cut in BOARD_SHAPES ? cut : el.matches(".sb-pol:not(.sb-plan)") ? "polaroid" : el.matches(".vb-cell") ? "rect" : "round") as ShapeId;
+    const s = (cut && cut in BOARD_SHAPES ? cut : el.matches(".sb-pol:not(.sb-plan)") ? "polaroid" : el.matches(".vb-cell, .layout-film *, .layout-checker *") ? "rect" : el.matches(".layout-arches .btile") ? "arch" : el.matches(".layout-bubbles .btile") ? "circle" : "round") as ShapeId;
     if (SQUARE_SHAPES.includes(s) && el.querySelector(".cl-shape")) h = w = Math.max(w, h);
     x = Math.max(-60, x);
     const back = el.querySelector(".cl-back");

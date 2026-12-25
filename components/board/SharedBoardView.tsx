@@ -3,7 +3,7 @@
 // sections that open into their own boards, their own words. Read-only, and never more than the server sent.
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
-import { boardVars } from "./vars";
+import { boardVars, canvasLook, flipped, rowsOf } from "./vars";
 import { CardFace, CoverLayout, ScrapbookLayout, VisionLayout, type Piece } from "./Looks";
 import { CollageLayout, intoSpreads } from "./Collage";
 import { TileMedia, labelOf, photoOf, sheetSize, themeLabel, tilt, type Item } from "./media";
@@ -16,12 +16,11 @@ import Icon from "../Icon";
 import { SECTION_PHOTOS, sectionPhoto } from "@/lib/photos";
 import { TITLE_ID, WIDEST, freeScope, freeWidth, layOf, type Area } from "@/lib/freeBoard";
 import { familyOf, lookIn, placesIn } from "@/lib/boardView";
-import { REELS_KEY, SECTION_PRESETS, USUAL_TAGLINE, arrange, autoSize, isCollageLayout, sectionTileId, weave, type TileSize } from "@/lib/boardTheme";
+import { REELS_KEY, SECTION_PRESETS, USUAL_TAGLINE, arrange, autoSize, isCollageLayout, isRowCard, isTileLayout, nameOnPhoto, sectionTileId, tileSquares, weave, type TileSize } from "@/lib/boardTheme";
 import { BOARD_STATE_LABELS } from "@/lib/types";
 import type { SharedBoard } from "@/lib/boards";
 
 const BLANK = { notes: "", links: [], updatedAt: "", createdAt: "", activity: null, cover: null, state: "curious" };
-const SQUARES: Record<TileSize, number> = { s: 1, t: 2, w: 2, l: 4 };
 const tried = (i: Item) => !i.section && !i.piece && (i.state === "tried" || i.state === "ongoing");
 
 /** `still`: a preview, where nothing leads away from the page. */
@@ -115,28 +114,28 @@ export default function SharedBoardView({ board, still }: { board: SharedBoard; 
   const collage = isCollageLayout(layout) ? layout : null;
   const onlyFolders = folders.length > 0 && laidOut.length === folders.length;
   let photoN = 0;
-  const squares = laidOut.reduce((n, p) => n + (p.kind === "card" ? 1.5 : SQUARES[size(p.item, p.item.section || sheetSize(p.item) ? 0 : photoN++)]), 0);
+  const squares = laidOut.reduce((n, p) => n + (p.kind === "card" ? 1.5 : tileSquares(layout, size(p.item, p.item.section || sheetSize(p.item) ? 0 : photoN++))), 0);
   const counts = { layout, squares, pieces: collage ? intoSpreads(laidOut).length * 7 : laidOut.length, blocks: onlyFolders && layout === "collage" ? folders.length + (folders.length % 2) : undefined };
   const looks = { ...common, pieces: laidOut };
   const tiles = () => {
     let nth = 0;
-    return laidOut.map((p) => {
+    return rowsOf(laidOut).map((group, g) => <div key={g} {...canvasLook(view, layout)}>{group.map((p, at) => {
       const lean = layout === "pinned" ? ({ "--tilt": `${tilt(p.id)}deg` } as CSSProperties) : undefined, pin = layout === "pinned" && <span className="bt-pin" />;
-      if (p.kind === "card") return <div key={p.id} data-pid={p.id} className={`btile bcard sz-${s.sizes[p.id] ?? (p.card.kind === "photo" ? "t" : p.card.text.length > 60 ? "w" : "s")}`} style={lean}>{pin}<CardFace card={p.card} /></div>;
+      if (p.kind === "card") return <div key={p.id} data-pid={p.id} className={`btile bcard sz-${s.sizes[p.id] ?? (p.card.kind === "photo" ? "t" : p.card.text.length > 60 ? "w" : "s")} ${isRowCard(p.card.kind) ? "is-row" : ""}`} style={lean}>{pin}<CardFace card={p.card} /></div>;
       const i = p.item, sheet = sheetSize(i), named = !i.section && !sheet, note = named && !photoOf(i, photos) && i.cover?.kind !== "video", z = size(i, nth++);
       const across = !!i.section && onlyFolders && folders.length % 2 === 1 && laidOut[0].id === i.id && !s.sizes[i.id];
       return (
-        <button key={p.id} data-pid={p.id} style={lean} className={`btile sz-${z} ${across ? "sz-xl" : ""} ${i.section ? "is-section" : ""} ${sheet ? "is-piece" : ""} ${note ? "is-note" : ""}`} onClick={() => open(i)} aria-label={named ? i.title : `Open ${i.title}`}>
+        <button key={p.id} data-pid={p.id} style={lean} className={`btile sz-${z} ${across ? "sz-xl" : ""} ${i.section ? "is-section" : ""} ${sheet ? "is-piece" : ""} ${note ? "is-note" : ""} ${flipped(at) ? "flip" : ""}`} onClick={() => open(i)} aria-label={named ? i.title : `Open ${i.title}`}>
           {pin}
           <div className="bt-media">
             <TileMedia i={i} photos={photos} large={z === "l"} />
-            {layout === "collage" && named && !note && <><span className="bt-shade" /><span className="bt-title">{labelOf(i)}</span></>}
+            {nameOnPhoto(layout) && named && !note && <><span className="bt-shade" /><span className="bt-title">{labelOf(i)}</span></>}
             {badge(i)}
           </div>
-          {layout !== "collage" && named && !(note && layout === "pinned") && <span className="bt-caption">{labelOf(i)}</span>}
+          {(layout === "checker" || (!nameOnPhoto(layout) && named && !(note && layout !== "grid"))) && <span className="bt-caption">{labelOf(i) || i.title}</span>}
         </button>
       );
-    });
+    })}</div>);
   };
   const body = (
     <>
@@ -151,7 +150,7 @@ export default function SharedBoardView({ board, still }: { board: SharedBoard; 
         <CoverLayout {...looks} title={title} tagline={tagline} year={year} coverUrl={inside ? conf(inside)?.cover ?? null : s.photos.__cover ?? (cover ? photoOf(cover, s.photos, true) : null)}
           planned={inKey(inside).filter((i) => i.state === "planning").length} sections={[]} onSection={none} sectionLabel={label} />
       ) : (
-        <div className={`bcanvas layout-${layout}`}>{tiles()}</div>
+        tiles()
       )}
     </>
   );

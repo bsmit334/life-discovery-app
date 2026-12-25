@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { rowsOf } from "@/components/board/vars";
+import { lookIn } from "@/lib/boardView";
 import { freshDB } from "./helpers";
 import { deleteMyAccount, exportMyData, signup } from "@/lib/services";
 import { getBoardStyle, photoLibrary, saveBoardStyle } from "@/lib/boardStyle";
@@ -117,5 +119,27 @@ describe("the photo picker's address", () => {
     const photos = await photoLibrary();
     expect(Array.isArray(photos) && photos.length > 0).toBe(true);
     expect(photos[0]).toMatchObject({ url: expect.stringContaining("https://images.unsplash.com/"), large: expect.any(String), category: expect.any(String) });
+  });
+});
+
+describe("layout features", () => {
+  it("keeps only fine-tuning it knows, and clears it with null", () => {
+    const s = cleanStyle({ layout: "checker", fine: { gap: "airy", corner: "toString", frame: "white", junk: "x" } });
+    expect(s.fine).toEqual({ gap: "airy", frame: "white" });
+    expect(cleanStyle({ title: "x" }, s).fine).toEqual(s.fine);
+    expect(cleanStyle({ fine: null }, s)).not.toHaveProperty("fine");
+  });
+  it("a section adds its own fine-tuning to the board's", () => {
+    const s = cleanStyle({ fine: { gap: "none", names: "off" }, sections: [{ key: "food", name: "Food", fine: { gap: "roomy" } }, { key: "bakes", name: "Bakes", parent: "food", fine: { corner: "round" } }] });
+    expect(lookIn(s, "food").fine).toEqual({ gap: "roomy", names: "off" });
+    expect(lookIn(s, "bakes").fine).toEqual({ gap: "roomy", names: "off", corner: "round" });
+  });
+  it("a divider needs no words, a heading does", () => {
+    const { cards } = cleanStyle({ cards: [{ id: "c_line01", kind: "divider", text: "", color: "#efe9e1", line: "wave" }, { id: "c_line02", kind: "divider", text: "Summer", color: "#efe9e1", line: "nope" }, { id: "c_head01", kind: "heading", text: " " }] });
+    expect(cards.map((c) => [c.id, c.line])).toEqual([["c_line01", "wave"], ["c_line02", "line"]]);
+  });
+  it("a heading always sits between what comes before and after it", () => {
+    const item = (id: string) => ({ kind: "item", id, item: {} }) as never, row = { kind: "card", id: "c", card: { kind: "heading" } } as never;
+    expect(rowsOf([item("a"), item("b"), row, row, item("d"), item("e")]).map((g) => g.map((p) => p.id).join(""))).toEqual(["ab", "c", "c", "de"]);
   });
 });

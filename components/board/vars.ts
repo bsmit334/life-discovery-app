@@ -1,10 +1,12 @@
 // The colours and font of a board look, as CSS variables. Kept apart from Board so small pages can use it.
 import type { CSSProperties } from "react";
-import { BOARD_FONTS, BOARD_THEMES, contrast, isDark, popsOf, type BoardStyle, type BoardThemeId } from "@/lib/boardTheme";
+import type { Piece } from "./Looks";
+import { BOARD_FONTS, BOARD_THEMES, contrast, isDark, popsOf, finePartsFor, isNewTheme, isRowCard, type BoardStyle, type BoardThemeId } from "@/lib/boardTheme";
 
 export function themeVars(id: BoardThemeId): CSSProperties {
   const t = BOARD_THEMES[id], [p1, p2, p3] = popsOf(id);
-  return { "--b-bg": t.bg, "--b-ink": t.ink, "--b-sub": t.sub, "--b-accent": t.accent, "--b-card": t.card, "--b-pop1": p1, "--b-pop2": p2, "--b-pop3": p3, "--b-on": isDark(t.accent) ? "#ffffff" : "#14211b" } as CSSProperties;
+  const on = isDark(t.accent) ? "#ffffff" : "#14211b", note = isNewTheme(id) ? { "--note": t.accent, "--note-on": on, "--note-top": on } : { "--note": "#164a3a", "--note-on": "#ffffff", "--note-top": "#c5dc58" };
+  return { ...note, "--b-bg": t.bg, "--b-ink": t.ink, "--b-sub": t.sub, "--b-accent": t.accent, "--b-card": t.card, "--b-pop1": p1, "--b-pop2": p2, "--b-pop3": p3, "--b-on": on } as CSSProperties;
 }
 
 /** The theme, then your own colour, photo and font on top. */
@@ -34,3 +36,23 @@ export function boardVars(s: BoardStyle): { vars: CSSProperties; dark: boolean }
   }
   return { vars: vars as CSSProperties, dark };
 }
+
+/** The class and fine-tuning of a tile layout, for the element that holds the tiles. */
+export function canvasLook(s: BoardStyle, layout: string): { className: string } & Record<`data-${string}`, string | undefined> {
+  const may = finePartsFor(layout), own = (p: "gap" | "corner" | "frame" | "names") => (may.includes(p) ? s.fine?.[p] : undefined);
+  return { className: `bcanvas layout-${layout}`, "data-gap": own("gap"), "data-corner": own("corner"), "data-frame": own("frame"), "data-names": own("names") };
+}
+/** The tiles in groups, a heading or divider always on its own, so nothing slips past it to fill a gap. */
+export function rowsOf(pieces: Piece[]): Piece[][] {
+  const out: Piece[][] = [];
+  let open = false;
+  for (const p of pieces) {
+    const row = p.kind === "card" && isRowCard(p.card.kind);
+    if (row || !open) out.push([p]);
+    else out[out.length - 1].push(p);
+    open = !row;
+  }
+  return out;
+}
+/** On a checkerboard every other tile has its colour on top. */
+export const flipped = (n: number) => n % 2 === 1;
