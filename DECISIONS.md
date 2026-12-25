@@ -1002,7 +1002,15 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - **Calories left blank are worked out from the grams** (4 for protein and carbs, 9 for fat), only for food typed in by hand.
 - **The 7-day average leaves out today and days with no macros,** so an unfinished day doesn't pull it down. Things without macros are counted out loud under the day's totals.
 
-## 111. "Who can see" says when it's already on (Dec 25, 2026, Brenden thought it was broken)
+## 111. Activities for all ages (Dec 25, 2026, Brenden's request)
+
+- **54 new ideas in both cities,** such as jigsaw puzzles, euchre, tai chi, lawn bowling, rug hooking, family histories, cookie decorating, skincare and repair cafés. Each has its own description, photo, and places or links.
+- **No "for seniors" or "for girls" labels.** Everything is suggested by interest and open to everyone. The one exception is a club that sets an age itself, such as the City's 55+ centres, where we say so.
+- **Learn a skill has a new area, "Beauty and style",** plus card games, puzzles, band instruments, preserving and more. The first skills shown are a wider mix.
+- **Three real London places added:** Kiwanis Seniors' Community Centre, Hamilton Road Seniors' Centre and London Bridge Centre.
+- No database change. The ideas and places add themselves after a deploy.
+
+## 112. "Who can see" says when it's already on (Dec 25, 2026, Brenden thought it was broken)
 
 - **The setting was saving; the sheet didn't look like it.** Opened on a board already set to Everyone, it ended in a greyed-out "It's set to everyone", which read as "it won't let me".
 - **No greyed-out button when there's nothing to change.** The choice that's on is marked "On now", and the sheet ends with "Everyone on Lively can see it now." and a Done button that closes it.
