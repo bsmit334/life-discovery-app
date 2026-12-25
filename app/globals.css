@@ -94,7 +94,7 @@ hr.sep { border: 0; border-top: 1px solid var(--line); margin: 20px 0; }
 @media (min-width: 1100px) { .logo .mark { display: none; } .logo .full { display: block; } }
 .landing-logo { width: min(320px, 80%); height: auto; margin-bottom: 24px; }
 .top-links { display: none; gap: 4px; }
-.top-links a { padding: 12px 16px; border-radius: 999px; font-weight: 600; font-size: 15px; }
+.top-links a { white-space: nowrap; padding: 12px 16px; border-radius: 999px; font-weight: 600; font-size: 15px; }
 .top-links a.active { background: var(--ink); color: #fff; }
 .search { flex: 1; position: relative; min-width: 0; }
 .search input { background: var(--soft); border: 0; border-radius: 999px; padding: 13px 16px 13px 44px; }
@@ -117,7 +117,7 @@ hr.sep { border: 0; border-top: 1px solid var(--line); margin: 20px 0; }
 .phonebar.float .icon-btn { background: color-mix(in srgb, var(--bar-bg, #fff) 94%, transparent); box-shadow: 0 1px 10px rgba(0,0,0,.14); }
 .phonebar-side { flex: 1 1 92px; min-width: 44px; display: flex; align-items: center; gap: 4px; }
 .phonebar-side.end { justify-content: flex-end; flex-shrink: 0; }
-@media (max-width: 359px) { .phonebar { gap: 2px; } .logo-btn { gap: 3px; padding: 8px 2px; } .logo-btn img { height: 27px; } }
+@media (max-width: 359px) { .phonebar { gap: 2px; } .phonebar .logo-btn { gap: 3px; padding: 8px 2px; } .phonebar .logo-btn img { height: 27px; } }
 .phonebar.guest .phonebar-side { flex: 0 0 auto; margin-left: auto; }
 .logo-menu { position: relative; min-width: 0; }
 .logo-btn { display: flex; align-items: center; gap: 6px; border: 0; background: none; padding: 8px 6px; min-height: 44px; color: var(--bar-ink, var(--accent)); cursor: pointer; }
@@ -148,6 +148,20 @@ hr.sep { border: 0; border-top: 1px solid var(--line); margin: 20px 0; }
   .bottomnav, .phonebar { display: none; }
   .top-links { display: flex; }
   .topbar { padding: var(--safe-top) calc(20px + var(--safe-right)) 0 calc(20px + var(--safe-left)); gap: 12px; }
+}
+/* Tablets and small windows: no room for the search box, so it becomes a button, and what's left sits closer together. */
+.topbar .search-go { display: none; }
+@media (min-width: 800px) and (max-width: 1279px) {
+  .topbar .search { display: none; }
+  /* If the words ever outgrow the bar they slide, so the profile photo is never pushed off the edge. */
+  .topbar .top-links { min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .topbar .search-go { display: inline-flex; margin-left: auto; }
+}
+@media (min-width: 800px) and (max-width: 1079px) {
+  .topbar { gap: 4px; padding-left: calc(12px + var(--safe-left)); padding-right: calc(12px + var(--safe-right)); }
+  .topbar .top-links { gap: 0; }
+  .topbar .top-links a { padding: 10px 8px; font-size: 14px; }
+  .topbar .city-btn { padding: 10px; }
 }
 
 /* masonry grid */
@@ -2282,9 +2296,9 @@ input:focus, textarea:focus, select:focus { border-color: var(--accent); box-sha
 @keyframes page-loading { from { transform: scaleX(.05); } to { transform: scaleX(.95); } }
 html.has-dialog, html.has-dialog body { overflow: hidden; }
 
-/* search on Explore: phones have no room for it in the top bar */
+/* search on Explore: phones and tablets have no room for it in the top bar */
 .explore-search { display: none; }
-@media (max-width: 799px) { .explore-search { display: block; margin: 0 0 10px; } .explore-search input { padding-top: 14px; padding-bottom: 14px; } }
+@media (max-width: 1279px) { .explore-search { display: block; margin: 0 0 10px; } .explore-search input { padding-top: 14px; padding-bottom: 14px; } }
 .search-count { margin: 4px 0 12px; font-size: 14px; }
 .search input::-webkit-search-cancel-button { -webkit-appearance: none; }
 
