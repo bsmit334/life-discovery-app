@@ -5,16 +5,18 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import { useRouter } from "next/navigation";
 import { boardVars, canvasLook, flipped, rowsOf } from "./vars";
 import { CardFace, CoverLayout, ScrapbookLayout, VisionLayout, type Piece } from "./Looks";
-import { CollageLayout } from "./Collage";
+import { CollageLayout, intoSpreads } from "./Collage";
 import { TileMedia, labelOf, photoOf, sheetSize, themeLabel, tilt, type Item } from "./media";
 import { pieceTitle } from "./PlanFace";
+import Fitted from "./Fitted";
+import ReelsBoard from "./ReelsBoard";
 import FreeBoard, { type FreeHandle } from "./FreeBoard";
 import Canvas, { type CanvasHandle } from "./Canvas";
 import Icon from "../Icon";
 import { SECTION_PHOTOS, sectionPhoto } from "@/lib/photos";
 import { TITLE_ID, WIDEST, freeScope, freeWidth, layOf, type Area } from "@/lib/freeBoard";
 import { familyOf, lookIn, placesIn } from "@/lib/boardView";
-import { REELS_KEY, SECTION_PRESETS, arrange, autoSize, isCollageLayout, isRowCard, isTileLayout, nameOnPhoto, sectionTileId, weave, type TileSize } from "@/lib/boardTheme";
+import { REELS_KEY, SECTION_PRESETS, USUAL_TAGLINE, arrange, autoSize, isCollageLayout, isRowCard, isTileLayout, nameOnPhoto, sectionTileId, tileSquares, weave, type TileSize } from "@/lib/boardTheme";
 import { BOARD_STATE_LABELS } from "@/lib/types";
 import type { SharedBoard } from "@/lib/boards";
 
@@ -90,9 +92,9 @@ export default function SharedBoardView({ board, still }: { board: SharedBoard; 
   const none = () => {};
   const badge = (i: Item) => (tried(i) ? <span className="stamp sm"><b>Tried</b></span> : null);
   const { vars, dark } = boardVars(view);
-  const name = s.title || board.name, title = inside ? label(inside) : name, tagline = inside ? "" : s.tagline;
+  const name = s.title || board.name, title = inside ? label(inside) : name;
   const year = String(new Date().getMonth() >= 10 ? new Date().getFullYear() + 1 : new Date().getFullYear());
-  const free = view.layout === "free", places = placesIn(s, inside);
+  const free = view.layout === "free", tagline = inside ? "" : s.tagline || (free && board.id !== "main" ? "" : USUAL_TAGLINE), places = placesIn(s, inside);
   const titled = !offHere(TITLE_ID), wide = freeWidth(places), unit = wide / 100;
   // On a page a board has to end somewhere: it shows the part around its name, and the rest is one tap away.
   const lay = free ? layOf(Object.fromEntries([...(titled ? [TITLE_ID] : []), ...pieces.map((p) => p.id)].filter((id) => places[id]).map((id) => [id, places[id]]))) : null;
@@ -104,16 +106,57 @@ export default function SharedBoardView({ board, still }: { board: SharedBoard; 
   const cover = items.find((i) => i.id === s.coverId);
   const common = { pieces, photos, onOpen: open, onCard: none, badge };
   const size = (i: Item, n: number): TileSize => s.sizes[i.id] ?? (i.section || i.piece?.of.kind === "flow" ? "l" : i.piece ? (i.piece.of.kind === "list" ? "t" : "s") : autoSize(n));
-  let nth = 0;
+  // Saved reels play as reels and are all there is, as on the owner's own board. Before the first one is saved, the rest shows.
+  const films = here.filter((i) => i.cover), reelBoard = view.layout === "reels" && films.length > 0;
+  const layout = view.layout === "reels" ? "collage" : view.layout;
+  const laidOut = reelBoard ? [] : pieces;
+  // Counted the way the owner's own board counts, so everything lands in the same place (see layBoard).
+  const collage = isCollageLayout(layout) ? layout : null;
+  const onlyFolders = folders.length > 0 && laidOut.length === folders.length;
+  let photoN = 0;
+  const squares = laidOut.reduce((n, p) => n + (p.kind === "card" ? 1.5 : tileSquares(layout, size(p.item, p.item.section || sheetSize(p.item) ? 0 : photoN++))), 0);
+  const counts = { layout, squares, pieces: collage ? intoSpreads(laidOut).length * 7 : laidOut.length, blocks: onlyFolders && layout === "collage" ? folders.length + (folders.length % 2) : undefined };
+  const looks = { ...common, pieces: laidOut };
+  const tiles = () => {
+    let nth = 0;
+    return rowsOf(laidOut).map((group, g) => <div key={g} {...canvasLook(view, layout)}>{group.map((p, at) => {
+      const lean = layout === "pinned" ? ({ "--tilt": `${tilt(p.id)}deg` } as CSSProperties) : undefined, pin = layout === "pinned" && <span className="bt-pin" />;
+      if (p.kind === "card") return <div key={p.id} data-pid={p.id} className={`btile bcard sz-${s.sizes[p.id] ?? (p.card.kind === "photo" ? "t" : p.card.text.length > 60 ? "w" : "s")} ${isRowCard(p.card.kind) ? "is-row" : ""}`} style={lean}>{pin}<CardFace card={p.card} /></div>;
+      const i = p.item, sheet = sheetSize(i), named = !i.section && !sheet, note = named && !photoOf(i, photos) && i.cover?.kind !== "video", z = size(i, nth++);
+      const across = !!i.section && onlyFolders && folders.length % 2 === 1 && laidOut[0].id === i.id && !s.sizes[i.id];
+      return (
+        <button key={p.id} data-pid={p.id} style={lean} className={`btile sz-${z} ${across ? "sz-xl" : ""} ${i.section ? "is-section" : ""} ${sheet ? "is-piece" : ""} ${note ? "is-note" : ""} ${flipped(at) ? "flip" : ""}`} onClick={() => open(i)} aria-label={named ? i.title : `Open ${i.title}`}>
+          {pin}
+          <div className="bt-media">
+            <TileMedia i={i} photos={photos} large={z === "l"} />
+            {nameOnPhoto(layout) && named && !note && <><span className="bt-shade" /><span className="bt-title">{labelOf(i)}</span></>}
+            {badge(i)}
+          </div>
+          {(layout === "checker" || (!nameOnPhoto(layout) && named && !(note && layout !== "grid"))) && <span className="bt-caption">{labelOf(i) || i.title}</span>}
+        </button>
+      );
+    })}</div>);
+  };
+  const body = (
+    <>
+      {!collage && layout !== "vision" && layout !== "cover" && !reelBoard && <header className="bc-title"><h1>{title}</h1>{tagline && <p>{tagline}</p>}</header>}
+      {collage ? (
+        <CollageLayout {...looks} layout={collage} shapes={s.shapes} overlap={view.overlap} title={title} tagline={tagline} year={year} />
+      ) : layout === "vision" ? (
+        <VisionLayout {...looks} title={title} year={year} />
+      ) : layout === "scrapbook" ? (
+        <ScrapbookLayout {...looks} />
+      ) : layout === "cover" ? (
+        <CoverLayout {...looks} title={title} tagline={tagline} year={year} coverUrl={inside ? conf(inside)?.cover ?? null : s.photos.__cover ?? (cover ? photoOf(cover, s.photos, true) : null)}
+          planned={inKey(inside).filter((i) => i.state === "planning").length} sections={[]} onSection={none} sectionLabel={label} />
+      ) : (
+        tiles()
+      )}
+    </>
+  );
   return (
     <div ref={top} className={`lboard shared-lboard theme-${view.theme} font-${view.font} ${dark ? "dark" : ""} ${view.bgColor || view.bgPhoto ? "custom-bg" : ""}`} style={vars as CSSProperties}>
       {inside && <button className="chip shared-up" onClick={() => go(parentOf(inside))}><Icon name="back" size={12} /> {parentOf(inside) ? label(parentOf(inside)!) : name}</button>}
-      {!free && !isCollageLayout(view.layout) && view.layout !== "vision" && view.layout !== "cover" && (
-        <div className="shared-lboard-head">
-          <h2>{title}</h2>
-          {tagline && <p>{tagline}</p>}
-        </div>
-      )}
       {pieces.length === 0 ? (
         <p className="bnone">Nothing on this board yet.</p>
       ) : free ? (
@@ -123,34 +166,22 @@ export default function SharedBoardView({ board, still }: { board: SharedBoard; 
           </div></div>
           {more && <button className="btn shared-more" onClick={() => setRoaming(true)}><Icon name="fit" size={16} /> See the whole board</button>}
         </>
-      ) : isCollageLayout(view.layout) ? (
-        <CollageLayout {...common} layout={view.layout} shapes={s.shapes} overlap={view.overlap} title={title} tagline={tagline} year={year} />
-      ) : view.layout === "vision" ? (
-        <VisionLayout {...common} title={title} year={year} />
-      ) : view.layout === "scrapbook" ? (
-        <ScrapbookLayout {...common} />
-      ) : view.layout === "cover" ? (
-        <CoverLayout {...common} title={title} tagline={tagline} year={year} coverUrl={inside ? conf(inside)?.cover ?? null : s.photos.__cover ?? (cover ? photoOf(cover, s.photos, true) : null)}
-          planned={inKey(inside).filter((i) => i.state === "planning").length} sections={[]} onSection={none} sectionLabel={label} />
       ) : (
-        rowsOf(pieces).map((group, g) => <div key={g} {...canvasLook(view, isTileLayout(view.layout) ? view.layout : "collage")}>
-          {group.map((p, at) => {
-            const lean = view.layout === "pinned" ? ({ "--tilt": `${tilt(p.id)}deg` } as CSSProperties) : undefined, pin = view.layout === "pinned" && <span className="bt-pin" />;
-            if (p.kind === "card") return <div key={p.id} data-pid={p.id} className={`btile bcard sz-${s.sizes[p.id] ?? (p.card.kind === "photo" ? "t" : p.card.text.length > 60 ? "w" : "s")} ${isRowCard(p.card.kind) ? "is-row" : ""}`} style={lean}>{pin}<CardFace card={p.card} /></div>;
-            const i = p.item, sheet = sheetSize(i), named = !i.section && !sheet, note = named && !photoOf(i, photos) && i.cover?.kind !== "video", z = size(i, nth++);
-            return (
-              <button key={p.id} data-pid={p.id} style={lean} className={`btile sz-${z} ${i.section ? "is-section" : ""} ${sheet ? "is-piece" : ""} ${note ? "is-note" : ""} ${flipped(at) ? "flip" : ""}`} onClick={() => open(i)} aria-label={named ? i.title : `Open ${i.title}`}>
-                {pin}
-                <div className="bt-media">
-                  <TileMedia i={i} photos={photos} large={z === "l"} />
-                  {(nameOnPhoto(view.layout) || !isTileLayout(view.layout)) && named && !note && <><span className="bt-shade" /><span className="bt-title">{labelOf(i)}</span></>}
-                  {badge(i)}
-                </div>
-                {(view.layout === "checker" || (isTileLayout(view.layout) && !nameOnPhoto(view.layout) && named && !(note && view.layout !== "grid"))) && <span className="bt-caption">{labelOf(i) || i.title}</span>}
-              </button>
-            );
-          })}
-        </div>)
+        <>
+          {reelBoard && <><h2 className="bc-name shared-reels-name">{title}</h2><ReelsBoard items={films} photos={photos} /></>}
+          {laidOut.length > 0 && (
+            <>
+              <Fitted {...counts}>{body}</Fitted>
+              <button className="btn shared-more" onClick={() => setRoaming(true)}><Icon name="fit" size={16} /> Look closer</button>
+            </>
+          )}
+        </>
+      )}
+      {roaming && !free && (
+        <div className="shared-roam" role="dialog" aria-modal="true" aria-label={title}>
+          <Canvas key={inside ?? ""} locked={false} spot={`shared|${board.id}|${inside ?? ""}`} arrival={null} name={title} {...counts}>{body}</Canvas>
+          <button className="bc-back" onClick={() => setRoaming(false)}><Icon name="x" size={16} /> <span>Close</span></button>
+        </div>
       )}
       {roaming && free && (
         <div className="shared-roam" role="dialog" aria-modal="true" aria-label={title}>

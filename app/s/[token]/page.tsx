@@ -11,7 +11,16 @@ import { GUEST_COOKIE } from "@/lib/planGuests";
 import RefCapture from "@/components/RefCapture";
 import { currentUser } from "@/lib/session";
 import { getSharedPage, recordShareView } from "@/lib/growth";
+import { linkedBoard, type SharedBoard } from "@/lib/boards";
+import SharedBoardView from "@/components/board/SharedBoardView";
 import { dateLabel } from "@/components/events/format";
+
+/** Whose photos are on it: a public page has to say so. */
+function creditsOf(b: SharedBoard) {
+  const media = b.tiles.filter((t) => !t.cover && !b.style.photos[t.id]).flatMap((t) => (t.activity ? [t.activity.media] : []));
+  const sites = new Map(media.flatMap((m) => (m.site ? [[m.site.url, m.site] as const] : [])));
+  return { sites: [...sites.values()], map: media.some((m) => !m.site && m.mapTile) };
+}
 
 export const dynamic = "force-dynamic";
 
@@ -45,6 +54,9 @@ export default async function Page({ params }: Props) {
   if (p.kind === "plan" && p.isDate && !ask) notFound();
   const ua = (await headers()).get("user-agent");
   after(() => recordShareView(token, p.owner.id, u?.id ?? null, ua));
+  // Open to everyone and shown the way it was designed: the link shows that too, not a plain grid.
+  const designed = p.kind === "board" ? await linkedBoard(p.owner.id, u?.id ?? null).catch(() => null) : null;
+  const credits = designed ? creditsOf(designed) : null;
   const guestInvite = p.kind === "plan" && !u;
   const join = `/signup?next=${encodeURIComponent(`/s/${token}`)}`;
   return (
@@ -57,6 +69,18 @@ export default async function Page({ params }: Props) {
       <div className="mid stack">
         {p.kind === "board" ? (
           <>
+            {designed ? (
+              <>
+                <h1 className="sr-only">{p.owner.name}&apos;s Life Board</h1>
+                <SharedBoardView board={designed} />
+                {(credits!.sites.length > 0 || credits!.map) && (
+                  <p className="muted small center" style={{ margin: 0, overflowWrap: "anywhere" }}>
+                    {credits!.sites.length > 0 && <>Photos: {credits!.sites.map((c, i) => <span key={c.url}>{i > 0 && ", "}<a href={c.url} target="_blank" rel="noreferrer nofollow">{c.label}</a></span>)}. </>}
+                    {credits!.map && <>Maps © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors.</>}
+                  </p>
+                )}
+              </>
+            ) : <>
             <div className="center stack" style={{ gap: 4 }}>
               <span className="muted small">Life Board</span>
               <h1 style={{ margin: 0 }}>{p.owner.name}&apos;s Life Board</h1>
@@ -75,6 +99,7 @@ export default async function Page({ params }: Props) {
                 })}
               </div>
             )}
+            </>}
             <div className="panel center stack">
               <h2 style={{ margin: 0 }}>Make your own Life Board</h2>
               <p className="muted" style={{ margin: 0 }}>Save the things you want to try, plan them with friends and keep track of the ones you loved. Free.</p>

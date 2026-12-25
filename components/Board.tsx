@@ -50,7 +50,7 @@ import { LABEL_MAX, shortName } from "@/lib/shortName";
 import type { JourneyPhoto } from "@/lib/journey";
 import { BOARD_STATES, BOARD_STATE_LABELS, CATEGORY_LABELS, type BoardItem, type BoardState, type Reflection } from "@/lib/types";
 import {
-  BOARD_FONTS, newCardId, BOARD_LAYOUTS, MAX_CARDS, MAX_SECTION_DEPTH, BOARD_SHAPES, isCollageLayout, type ShapeId, BOARD_THEMES, REELS_KEY, SECTION_PRESETS, TILE_SIZES, sectionKey, TILE_SIZE_LABELS, arrange, weave, autoSize, cleanStyle, sectionTileId, popsOf, isRowCard, nameOnPhoto, sizesCount,
+  BOARD_FONTS, newCardId, BOARD_LAYOUTS, MAX_CARDS, USUAL_TAGLINE, MAX_SECTION_DEPTH, BOARD_SHAPES, isCollageLayout, type ShapeId, BOARD_THEMES, REELS_KEY, SECTION_PRESETS, TILE_SIZES, sectionKey, TILE_SIZE_LABELS, arrange, weave, autoSize, cleanStyle, sectionTileId, popsOf, isRowCard, nameOnPhoto, sizesCount, tileSquares,
   type BoardCard, type BoardFontId, type BoardLayoutId, type BoardSection, type BoardStyle, type BoardThemeId, type TileSize,
 } from "@/lib/boardTheme";
 import { SECTION_PHOTOS, sectionPhoto } from "@/lib/photos";
@@ -339,7 +339,7 @@ export default function Board({
   /** Everyone else in it, by first name. */
   const others = board ? [board.owner, ...(board.editors ?? [])].filter((p): p is BoardPerson => !!p && p.id !== me).map((p) => p.name.split(" ")[0]) : [];
   const inIt = others.length < 4 ? others.join(", ").replace(/, ([^,]*)$/, " and $1") : `${others.slice(0, 2).join(", ")} and ${others.length - 2} more`;
-  const tagline = sharedAlbum ? [album.length ? `${album.length} ${album.length === 1 ? "photo" : "photos"}` : "", inIt ? `You, ${inIt}`.replace(/^You, ([^,]*)$/, others.length === 1 ? "You and $1" : "You, $1") : "Just you so far"].filter(Boolean).join(" · ") : style.tagline || "Everything I want to try, plan and remember.";
+  const tagline = sharedAlbum ? [album.length ? `${album.length} ${album.length === 1 ? "photo" : "photos"}` : "", inIt ? `You, ${inIt}`.replace(/^You, ([^,]*)$/, others.length === 1 ? "You and $1" : "You, $1") : "Just you so far"].filter(Boolean).join(" · ") : style.tagline || USUAL_TAGLINE;
   const triedAt = (i: Item) => reflections.find((r) => r.boardItemId === i.id)?.createdAt ?? i.updatedAt;
 
   // ---------- sections ----------
@@ -1145,9 +1145,8 @@ export default function Board({
   const plain = view.layout === "reels" || (pieces.length === 0 && !(free && state === "all" && (arranging || !!board || !!collection))) || (!arranging && !!starter && !board && !collection && items.length < 3 && plan.pieces.length + album.length === 0);
   const planCount = plan.pieces.filter((p) => p.kind !== "board" && (collection ? familyOf(collection).has(p.section) : true)).length;
   const titled = view.layout !== "free" && !collageLayout && view.layout !== "vision" && view.layout !== "cover";
-  const SQUARES: Record<TileSize, number> = { s: 1, t: 2, w: 2, l: 4 };
   let photoN = 0;
-  const squares = pieces.reduce((n, p) => n + (p.kind === "card" ? 1.5 : view.layout === "checker" ? 2 : view.layout === "arches" || view.layout === "film" ? 1.2 : SQUARES[sizeOf(p.item, p.item.section || sheetSize(p.item) ? 0 : photoN++)]), 0);
+  const squares = pieces.reduce((n, p) => n + (p.kind === "card" ? 1.5 : tileSquares(view.layout, sizeOf(p.item, p.item.section || sheetSize(p.item) ? 0 : photoN++))), 0);
   const body = (
     <>
           {free && !plain && (
@@ -1768,7 +1767,7 @@ export default function Board({
             ]} />
       )}
       {wording && (() => {
-        if (wording === "tagline") return <RenameBoard heading="The line under the name" name={style.tagline} usual={tagline === style.tagline ? "Everything I want to try, plan and remember." : tagline} what="board" max={140} onSave={async (v) => { remember(); await saveStyleNow({ tagline: v }); }} onClose={() => setWording(null)} />;
+        if (wording === "tagline") return <RenameBoard heading="The line under the name" name={style.tagline} usual={tagline === style.tagline ? USUAL_TAGLINE : tagline} what="board" max={140} onSave={async (v) => { remember(); await saveStyleNow({ tagline: v }); }} onClose={() => setWording(null)} />;
         const p = pieces.find((x) => x.id === wording.id), it = p?.kind === "item" ? p.item : null;
         if (!it) return null;
         return <RenameBoard heading="Name on the board" name={it.section ? it.title : style.labels[it.id] ?? ""} usual={it.section ? undefined : shortName(it.title)} what="board" max={it.section ? 40 : LABEL_MAX} onSave={(v) => savePieceName(it.id, v)} onClose={() => setWording(null)} />;

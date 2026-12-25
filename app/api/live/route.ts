@@ -1,6 +1,7 @@
 import { after } from "next/server";
 import { api } from "@/lib/session";
 import { getLive } from "@/lib/live";
+import { APP_VERSION } from "@/lib/version";
 import { remindersFor, runDailyOnce } from "@/lib/notifications";
 import { runUpkeepIfDue } from "@/lib/upkeep";
 
@@ -17,5 +18,5 @@ export const GET = api(async (u, req) => {
     // And the twice-daily one: new events, and deleting what's past its date.
     after(() => runUpkeepIfDue().catch((e) => console.error("upkeep failed", e)));
   }
-  return getLive(u.id, since);
+  return { ...(await getLive(u.id, since)), version: APP_VERSION };
 });

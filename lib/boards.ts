@@ -16,7 +16,7 @@ import { cityToday } from "./dates";
 import { getBoardStyle, saveBoardStyle, withShown } from "./boardStyle";
 import { familyOf, hiddenSections, inHidden, isFolder, pathOf, placesIn } from "./boardView";
 import type { Piece } from "./boardPieces";
-import { BOARD_VISIBILITIES, mayView, type BoardVisibility } from "./sharing";
+import { BOARD_VISIBILITIES, getBoardVisibility, mayView, type BoardVisibility } from "./sharing";
 import { mutualSql, notBlockedSql } from "./going";
 import { listed } from "./listed";
 import { notify } from "./notifications";
@@ -462,10 +462,24 @@ export async function designedBoard(ownerId: string, viewerId: string, trying?: 
   const { available, style } = await getBoardStyle(ownerId);
   if (!trying && !style.look) return null;
   if (!available) return null;
+  return drawn(ownerId, viewerId, style, trying ? trying.plans : !!style.plans);
+}
+
+/**
+ * The same, for someone with the public link who may not have an account. Only while the board is open to
+ * everyone: on a board shared with friends, or one never set to show its design, the link stays a simple grid.
+ */
+export async function linkedBoard(ownerId: string, viewerId: string | null): Promise<SharedBoard | null> {
+  if (viewerId && !(await mayView(viewerId, ownerId))) return null;
+  const [{ visibility }, { available, style }] = await Promise.all([getBoardVisibility(ownerId), getBoardStyle(ownerId)]);
+  return available && style.look && visibility === "public" ? drawn(ownerId, viewerId ?? "guest", style, !!style.plans) : null;
+}
+
+async function drawn(ownerId: string, viewerId: string, style: BoardStyle, showPlans: boolean): Promise<SharedBoard | null> {
   const [u] = await (await db()).query("select name, board_visibility from users where id = $1", [ownerId]);
   if (!u) return null;
   const rows = await visitorRows(viewerId, "b.user_id = $1 order by b.updated_at desc limit 300", [ownerId]);
-  const plans = (trying ? trying.plans : style.plans) ? await visitorPieces(ownerId, null, rows) : [];
+  const plans = showPlans ? await visitorPieces(ownerId, null, rows) : [];
   const first = String(u.name ?? "").trim().split(/\s+/)[0];
   return forVisitors({ id: "main", name: first ? `${first}'s Life Board` : "Life Board", visibility: cleanVis(u.board_visibility) ?? "private", style }, rows, plans, await listed());
 }

@@ -146,6 +146,8 @@ export const isTileLayout = (l: string): l is TileLayoutId => (TILE_LAYOUTS as r
 /** What a tile looks like in each: its name on the photo (or under it), and whether you can make it bigger. */
 export const nameOnPhoto = (l: string) => l === "collage" || l === "bubbles" || l === "banners" || l === "film";
 export const sizesCount = (l: string) => l === "collage" || l === "pinned" || l === "columns" || l === "bubbles";
+/** How many squares of room a tile takes, for working out how wide a board is. Its owner's board and its visitors' must count the same. */
+export const tileSquares = (layout: string, size: TileSize) => (layout === "checker" ? 2 : layout === "arches" || layout === "film" ? 1.2 : { s: 1, t: 2, w: 2, l: 4 }[size]);
 
 /** Fine-tuning a tile layout. Whatever isn't set stays the way the layout comes. */
 export const FINE = {
@@ -354,6 +356,9 @@ export interface BoardStyle {
   /** Others also see the goals, flow charts and checklists on it. Both are only set from "Who can see it". */
   plans?: true;
 }
+
+/** The line under a board's name until you write your own. */
+export const USUAL_TAGLINE = "Everything I want to try, plan and remember.";
 
 /** Taken off the board, or off the section it sits in ("section.id"). Others never see these. */
 export const isOff = (off: string[], id: string) => off.some((x) => x === id || x.endsWith(`.${id}`));

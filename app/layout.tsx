@@ -19,6 +19,7 @@ import PageChrome from "@/components/PageChrome";
 import SaveSheet from "@/components/SaveSheet";
 import LiveBanner from "@/components/LiveBanner";
 import InstallTip from "@/components/InstallTip";
+import { APP_VERSION } from "@/lib/version";
 import { siteUrl } from "@/lib/siteUrl";
 
 // iPhone launch screens, one per screen size (portrait). iOS only shows a splash when one matches the
@@ -51,7 +52,7 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, view
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" data-version={APP_VERSION}>
       <body>
         <PageChrome />
         {children}
