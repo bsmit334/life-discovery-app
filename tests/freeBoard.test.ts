@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { BOARD_THEMES, DEFAULT_STYLE, THEMES_BY_MOOD, cleanStyle, contrast } from "../lib/boardTheme";
-import { covers, nameSpot, BOARD_ID, TITLE_ID, boardWidth, freeDefault, freeWidth, pull, turnTo, typeSize } from "../lib/freeBoard";
+import { BOARD_THEMES, DEFAULT_STYLE, FAR, MAX_CARDS, THEMES_BY_MOOD, cleanStyle, contrast } from "../lib/boardTheme";
+import { covers, nameSpot, BOARD_ID, TITLE_ID, boardWidth, freeDefault, freeWidth, layOf, pull, turnTo, typeSize } from "../lib/freeBoard";
 import { boardsForViewer, createBoard, foldBoard, updateBoard } from "../lib/boards";
 import { getBoardStyle } from "../lib/boardStyle";
 import { signup } from "../lib/services";
+import { placeAll, type PicturePiece } from "../lib/boardPicture";
+import { closeGaps } from "../lib/closeGaps";
 
 import { freshDB } from "./helpers";
 
@@ -60,6 +62,48 @@ describe("arranging freely", () => {
   it("starts pieces inside the board, and sizes words to their box", () => {
     for (let n = 0; n < 9; n++) { const p = freeDefault("big", n, 20, 0); expect(p.x).toBeGreaterThanOrEqual(0); expect(p.x + p.w).toBeLessThanOrEqual(104); expect(p.y).toBeGreaterThanOrEqual(20); }
     expect(typeSize("Go", 20, 20, 0.6)).toBeGreaterThan(typeSize("Say yes to more firsts this year", 20, 20, 0.6));
+  });
+});
+
+describe("a board without edges", () => {
+  const at = (x: number, y: number, w = 24, h = 30) => ({ x, y, w, h, r: 0, z: 0 });
+  it("keeps a piece wherever it was put, in every direction", () => {
+    const free = { left: at(-9000, 5), up: at(5, -7500), right: at(48000, 5), down: at(5, 120000) };
+    expect(cleanStyle({ free }).free).toEqual(free);
+    expect(cleanStyle({ free: { a: at(1e12, -1e12) } }).free.a).toMatchObject({ x: FAR, y: -FAR });
+  });
+  it("holds far more words, shapes and places than before, and drops none of them", () => {
+    const cards = Array.from({ length: 1500 }, (_, n) => ({ id: `c_many${n}`, kind: "shape", text: "", color: "#ffffff", photo: null }));
+    const s = cleanStyle({ cards, free: Object.fromEntries(cards.map((c, n) => [c.id, at(n * 30, 0)])), sections: Array.from({ length: 120 }, (_, n) => ({ key: `part ${n}`, name: `Part ${n}` })) });
+    expect([s.cards.length, Object.keys(s.free).length, s.sections.length]).toEqual([1500, 1500, 120]);
+    expect(MAX_CARDS).toBeGreaterThanOrEqual(1500);
+  });
+  it("opens an ordinary board on all of it, and a spread-out one on the part around its name", () => {
+    const usual = { [TITLE_ID]: at(4, 3, 38, 15), a: at(3, 22), b: at(66, 70) };
+    expect(layOf(usual)!.home).toEqual(layOf(usual)!.all);
+    expect(layOf(usual)!.home).toMatchObject({ x: 0, y: 0, w: 100 });
+    const l = layOf({ ...usual, far: at(5000, 40), high: at(10, -900) })!;
+    expect(l.home).toEqual(layOf(usual)!.all);
+    expect([...l.ids].sort()).toEqual([TITLE_ID, "a", "b"].sort());
+    expect(l.all.x + l.all.w).toBe(5024);
+    expect(l.all.y).toBe(-900);
+    expect(layOf({ [BOARD_ID]: boardWidth(1000) })).toBeNull();
+  });
+  it("never opens too wide to read, even when the pieces run on in one long row", () => {
+    const row = Object.fromEntries(Array.from({ length: 60 }, (_, n) => [`p${n}`, at(n * 30, 10)]));
+    expect(layOf(row)!.home.w).toBeLessThanOrEqual(160);
+    expect(layOf(row)!.ids.size).toBe(60);
+  });
+  it("shares a picture of the part around the name, not of mostly empty space", () => {
+    const free = { a: at(3, 5), b: at(36, 5), c: at(66, 5), far: at(9000, 5) };
+    const pieces = Object.keys(free).map((id) => ({ id }) as unknown as PicturePiece);
+    const spots = placeAll({ free, look: { layout: "free" } } as Parameters<typeof placeAll>[0], pieces, 1000, 1000);
+    expect(spots.map((s) => s.piece.id).sort()).toEqual(["a", "b", "c"]);
+    expect(Math.min(...spots.map((s) => s.w))).toBeGreaterThan(200);
+  });
+  it("closing up after a hidden piece leaves the space you made elsewhere alone", () => {
+    const out = closeGaps({ a: at(5, 0), secret: at(5, 40), far: at(5, 5000) }, ["a", "far"], new Set(), ["secret"]);
+    expect(out.far.y).toBeGreaterThan(4900);
   });
 });
 

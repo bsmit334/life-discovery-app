@@ -1,12 +1,15 @@
 "use client";
 // The Life Board as a big surface you move around: drag in any direction, pinch or use the buttons
 // to zoom, scroll with a trackpad or mouse wheel. Arrow keys, plus, minus and 0 do the same.
+// It has no edges: you can keep going any way you like, and a button brings you back if you lose your board.
 // The board is moved directly on the page (not through React), so it stays smooth with many photos.
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref } from "react";
 import Icon from "../Icon";
-import { MAX_ZOOM, fitAll, keepInside, layBoard, minZoom, onPiece, openView, steppedBack, zoomAt, type Laid, type Room, type Size, type View } from "@/lib/canvas";
+import { MAX_ZOOM, fitAll, keepInside, layBoard, lookingAt, minZoom, onPiece, openView, roam, steppedBack, tether, touches, zoomAt, type Box, type Laid, type Room, type Size, type View } from "@/lib/canvas";
 
-export interface CanvasHandle { scale: () => number; stepOut: () => boolean; flyTo: (el: Element, then: () => void) => void; show: (el: Element) => void; reveal: (el: Element | null) => void }
+export interface CanvasHandle { scale: () => number; stepOut: () => boolean; flyTo: (el: Element, then: () => void) => void; show: (el: Element) => void; reveal: (el: Element | null) => void; pan: (dx: number, dy: number) => void }
+/** Where the pieces are on a board you arranged yourself, in board pixels. */
+export interface Spread { all: Box; home: Box; hits: (seen: Box) => boolean }
 
 /** How you got here: into a section through its photo, or back out of one. */
 export type Arrival = { way: "in"; photo: string | null } | { way: "out"; from: string };
@@ -15,7 +18,7 @@ const lastSeen = new Map<string, { view: View; width: number }>();
 
 const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-export default function Canvas({ children, layout, squares, blocks, pieces, wide, name, handle, locked, whole = false, spot, arrival, onArrived, onLeave, onDeep }: {
+export default function Canvas({ children, layout, squares, blocks, pieces, wide, name, handle, locked, whole = false, spot, arrival, onArrived, onLeave, onDeep, spread, onSee, onEmpty }: {
   children: ReactNode;
   /** What it's laid out from (see layBoard). */
   layout: string; squares: number; blocks?: number; pieces: number;
@@ -36,9 +39,18 @@ export default function Canvas({ children, layout, squares, blocks, pieces, wide
   onLeave?: () => void;
   /** Zooming right into a section's photo goes through it. */
   onDeep?: (section: string, el: Element) => void;
+  /** Where the pieces are, when they can be anywhere. Otherwise the board is as big as what's in it. */
+  spread?: () => Spread | null;
+  /** Told which part is on screen after it moves, so only that part needs drawing. */
+  onSee?: (seen: Box) => void;
+  /** A tap on empty space. */
+  onEmpty?: () => void;
 }) {
   const port = useRef<HTMLDivElement>(null);
   const world = useRef<HTMLDivElement>(null);
+  const dots = useRef<HTMLDivElement>(null);
+  /** Moved so far that nothing of the board is on screen. */
+  const [lost, setLost] = useState(false);
   const view = useRef<View>({ x: 0, y: 0, s: 1 });
   const touched = useRef(false);
   const anim = useRef(0);
@@ -48,18 +60,38 @@ export default function Canvas({ children, layout, squares, blocks, pieces, wide
   /** Your place on this board from before it flew into a photo or shrank away. */
   const kept = useRef<View | null>(null);
   const [through, setThrough] = useState(arrival?.way === "in" ? arrival.photo : null);
-  const leave = useRef(onLeave), deep = useRef(onDeep);
-  useEffect(() => { leave.current = onLeave; deep.current = onDeep; });
+  const leave = useRef(onLeave), deep = useRef(onDeep), where = useRef(spread), see = useRef(onSee);
+  useLayoutEffect(() => { leave.current = onLeave; deep.current = onDeep; where.current = spread; see.current = onSee; });
 
   const screen = (): Size => ({ w: port.current!.clientWidth, h: port.current!.clientHeight });
-  const board = (): Size => ({ w: world.current!.offsetWidth, h: world.current!.offsetHeight });
+  const sheet = (): Box => ({ x: 0, y: 0, w: world.current!.offsetWidth, h: world.current!.offsetHeight });
+  const board = (): Box => where.current?.()?.all ?? sheet();
+  /** The part it opens on. */
+  const home = (): Box => where.current?.()?.home ?? sheet();
   const room = (): Room => {
     const c = getComputedStyle(port.current!);
     const px = (n: string) => parseFloat(c.getPropertyValue(n)) || 0;
     return { top: px("padding-top"), right: px("padding-right"), bottom: px("padding-bottom"), left: px("padding-left") };
   };
+  const told = useRef(0);
+  const tell = () => {
+    told.current = 0;
+    if (!port.current || !world.current) return;
+    const seen = lookingAt(view.current, screen()), on = where.current?.();
+    see.current?.(seen);
+    setLost(on ? !on.hits(seen) : !touches(sheet(), seen));
+  };
+  useEffect(() => () => window.clearTimeout(told.current), []);
   const draw = (v: View) => {
     view.current = v;
+    if (!told.current) told.current = window.setTimeout(tell, 90);
+    if (dots.current) {
+      // The dots go on for ever by only ever moving one step. Zoomed out, every second row is left out so they never crowd.
+      let gap = 24 * v.s;
+      while (gap < 18) gap *= 2;
+      dots.current.style.backgroundSize = `${gap}px ${gap}px`;
+      dots.current.style.transform = `translate3d(${(v.x % gap) - gap}px, ${(v.y % gap) - gap}px, 0)`;
+    }
     if (world.current) world.current.style.transform = `translate3d(${v.x}px, ${v.y}px, 0) scale(${v.s})`;
     // Handles on a piece stay the same size however far you've zoomed.
     world.current?.style.setProperty("--inv", (1 / v.s).toFixed(3));
@@ -88,17 +120,19 @@ export default function Canvas({ children, layout, squares, blocks, pieces, wide
     glide({ s: v.s * k, x: p.w / 2 - (p.w / 2 - v.x) * k, y: p.h / 2 - (p.h / 2 - v.y) * k }, 220, go);
     return true;
   }, [glide]);
-  const inside = (v: View) => keepInside(v, board(), screen(), room());
+  const inside = (v: View) => roam(v, screen());
+  const settled = (v: View) => keepInside(v, home(), screen(), room());
   const own = useRef(wide);
   useEffect(() => { own.current = wide; });
   /** How the board opens: filling the screen. One you arranged yourself never opens with its sides cut off. */
   const all = useRef(whole);
   const opening = (): View => {
-    if (all.current) return inside({ x: 0, y: 0, s: Math.min(1.5, fitAll(board(), screen(), room())) });
-    const v = openView(board(), screen(), room()), g = room(), fits = (screen().w - g.left - g.right) / board().w;
-    return own.current && v.s > fits ? inside({ s: fits, x: g.left, y: g.top }) : v;
+    if (all.current) return settled({ x: 0, y: 0, s: Math.min(1.5, fitAll(home(), screen(), room())) });
+    const at = home(), v = openView(at, screen(), room()), g = room(), fits = (screen().w - g.left - g.right) / at.w;
+    return own.current && v.s > fits ? settled({ s: fits, x: g.left - at.x * fits, y: g.top - at.y * fits }) : v;
   };
-  const least = () => minZoom(board(), screen(), room());
+  // Zooming out past a section leaves it. Anywhere else there's room to see the space around the board.
+  const least = () => minZoom(board(), screen(), room(), leave.current ? 0.9 : 0.4);
 
   const zoom = useCallback((factor: number) => {
     const s = screen();
@@ -110,11 +144,13 @@ export default function Canvas({ children, layout, squares, blocks, pieces, wide
   const fit = useCallback(() => {
     touched.current = true;
     const s = fitAll(board(), screen(), room());
-    glide(inside({ x: 0, y: 0, s: Math.min(1.5, s) }), 320);
+    glide(keepInside({ x: 0, y: 0, s: Math.min(1.5, s) }, board(), screen(), room()), 320);
   }, [glide]);
+  const comeBack = useCallback(() => { touched.current = true; glide(opening(), 420); }, [glide]);
 
   useImperativeHandle(handle, () => ({
     scale: () => view.current.s,
+    pan: (dx, dy) => { stop(); touched.current = true; draw(inside({ ...view.current, x: view.current.x + dx, y: view.current.y + dy })); },
     stepOut,
     // Bring something into the middle, big enough to read.
     show: (el) => {
@@ -125,12 +161,13 @@ export default function Canvas({ children, layout, squares, blocks, pieces, wide
       const cx = r.left - p.left + r.width / 2, cy = r.top - p.top + r.height / 2;
       glide(inside({ s, x: g.left + w / 2 - (cx - v.x) * k, y: g.top + h / 2 - (cy - v.y) * k }), 420);
     },
-    // Move just enough that a piece isn't hidden behind the controls. Without one, only settle inside the screen.
+    // Move just enough that a piece isn't hidden behind the controls. Without one, line the board up with the screen again.
     reveal: (el) => {
-      const v = view.current, p = port.current!.getBoundingClientRect(), g = room(), r = el?.getBoundingClientRect();
-      const dy = r ? (r.top < p.top + g.top ? p.top + g.top - r.top : r.bottom > p.bottom - g.bottom ? Math.max(p.bottom - g.bottom - r.bottom, p.top + g.top - r.top) : 0) : 0;
-      const dx = r ? (r.left < p.left + g.left ? p.left + g.left - r.left : r.right > p.right - g.right ? Math.max(p.right - g.right - r.right, p.left + g.left - r.left) : 0) : 0;
-      if (el) touched.current = true;
+      if (!el) return glide(where.current ? view.current : settled(view.current), 220);
+      const v = view.current, p = port.current!.getBoundingClientRect(), g = room(), r = el.getBoundingClientRect();
+      const dy = r.top < p.top + g.top ? p.top + g.top - r.top : r.bottom > p.bottom - g.bottom ? Math.max(p.bottom - g.bottom - r.bottom, p.top + g.top - r.top) : 0;
+      const dx = r.left < p.left + g.left ? p.left + g.left - r.left : r.right > p.right - g.right ? Math.max(p.right - g.right - r.right, p.left + g.left - r.left) : 0;
+      touched.current = true;
       glide(inside({ ...v, x: v.x + dx, y: v.y + dy }), 220);
     },
     flyTo: (el, then) => {
@@ -162,7 +199,7 @@ export default function Canvas({ children, layout, squares, blocks, pieces, wide
     const lay = () => { const l = layBoard(layout, { squares, blocks, pieces }, { w: el.clientWidth, h: el.clientHeight }); setLaid(wide ? { ...l, width: wide } : l); };
     lay();
     let w = el.clientWidth;
-    const ro = new ResizeObserver(() => { if (Math.abs(el.clientWidth - w) > 1) { w = el.clientWidth; touched.current = false; lay(); } draw(inside(view.current)); });
+    const ro = new ResizeObserver(() => { if (Math.abs(el.clientWidth - w) > 1) { w = el.clientWidth; touched.current = false; lay(); } draw(touched.current ? inside(view.current) : settled(view.current)); });
     ro.observe(el);
     return () => ro.disconnect();
   }, [layout, squares, blocks, pieces, wide]);
@@ -173,7 +210,7 @@ export default function Canvas({ children, layout, squares, blocks, pieces, wide
     const came = way.current, seen = lastSeen.get(spot);
     way.current = null;
     let ro: ResizeObserver | null = null;
-    const home = seen && Math.abs(seen.width - laid.width) < 1 && came?.way === "out" ? inside(seen.view) : opening();
+    const landing = seen && Math.abs(seen.width - laid.width) < 1 && came?.way === "out" ? inside(seen.view) : opening();
     const el = came?.way === "out" ? [...world.current!.querySelectorAll("[data-sec]")].find((x) => x.getAttribute("data-sec") === came.from)?.closest("button") : null;
     if (el) {
       // Start on the section you were in and pull back to where you were.
@@ -181,18 +218,20 @@ export default function Canvas({ children, layout, squares, blocks, pieces, wide
       const w = world.current!.getBoundingClientRect(), b = el.getBoundingClientRect();
       draw(onPiece({ x: b.left - w.left, y: b.top - w.top, w: b.width, h: b.height }, screen()));
       touched.current = true;
-      glide(home, 420);
+      glide(landing, 420);
     } else if (came) {
       const p = screen(), k = came.way === "in" ? 0.72 : 1.25;
-      draw({ s: home.s * k, x: p.w / 2 - (p.w / 2 - home.x) * k, y: p.h / 2 - (p.h / 2 - home.y) * k });
+      draw({ s: landing.s * k, x: p.w / 2 - (p.w / 2 - landing.x) * k, y: p.h / 2 - (p.h / 2 - landing.y) * k });
       touched.current = true;
-      glide(home, 420, () => { if (came.way === "in") touched.current = false; });
+      glide(landing, 420, () => { if (came.way === "in") touched.current = false; });
     } else settle();
     let first = true;
     ro = new ResizeObserver(() => { if (first) { first = false; if (came) return; } settle(); });
     ro.observe(world.current!);
     return () => { ro?.disconnect(); lastSeen.set(spot, { view: kept.current ?? view.current, width: laid.width }); };
   }, [laid?.width]);
+  // The dots only show while arranging, so they need placing when that starts.
+  useLayoutEffect(() => { if (laid) draw(view.current); }, [locked]);
   useEffect(() => { onArrived?.(); }, []);
   // The photo you came in through fades away over the board behind it.
   useEffect(() => {
@@ -271,10 +310,12 @@ export default function Canvas({ children, layout, squares, blocks, pieces, wide
       // A flick keeps going a little, then slows down.
       if (moved && e.timeStamp - last.t < 60 && Math.hypot(speed.x, speed.y) > 0.25 && !calm()) {
         let t0 = performance.now(), { x, y } = speed;
+        const all = board(), near = touches(all, lookingAt(view.current, screen()));
         const coast = (t: number) => {
           const dt = Math.min(40, t - t0);
           t0 = t;
-          draw(inside({ ...view.current, x: view.current.x + x * dt, y: view.current.y + y * dt }));
+          const to = inside({ ...view.current, x: view.current.x + x * dt, y: view.current.y + y * dt });
+          draw(near ? tether(to, all, screen()) : to);
           const slow = Math.pow(0.995, dt);
           x *= slow; y *= slow;
           if (Math.hypot(x, y) > 0.02) anim.current = requestAnimationFrame(coast);
@@ -347,10 +388,12 @@ export default function Canvas({ children, layout, squares, blocks, pieces, wide
 
   return (
     <>
-      <div ref={port} className={`bc-port ${locked ? "locked" : ""}`} tabIndex={0} role="group" aria-label={`${name}. Drag to move around, pinch or use the zoom buttons.`}>
+      <div ref={port} className={`bc-port ${locked ? "locked" : ""}`} tabIndex={0} role="group" aria-label={`${name}. Drag to move around, pinch or use the zoom buttons.`} onClick={(e) => { if (!(e.target as Element).closest("[data-pid]")) onEmpty?.(); }}>
+        {locked && spread && <div ref={dots} className="bc-dots" />}
         <div ref={world} className={`bc-world ${laid ? "ready" : ""} ${cameIn ? "arrive" : ""}`} style={{ width: laid?.width ?? 720, "--cols": laid?.cols ?? 4, "--vcols": laid?.vision ?? 8, "--pcols": laid?.pinned ?? 3, "--scols": laid?.spreads ?? 1 } as CSSProperties}>{children}</div>
         {through && <img className="bc-through" src={through} alt="" referrerPolicy="no-referrer" />}
       </div>
+      {lost && <button className="bc-lost" onClick={comeBack}><Icon name="fit" size={16} /> Back to your board</button>}
       <div className="bc-zoom" role="group" aria-label="Zoom">
         <button onClick={() => zoom(1.35)} aria-label="Zoom in"><Icon name="plus" size={18} /></button>
         <button onClick={() => zoom(1 / 1.35)} aria-label="Zoom out"><Icon name="minus" size={18} /></button>

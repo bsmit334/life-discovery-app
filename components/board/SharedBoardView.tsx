@@ -1,17 +1,18 @@
 "use client";
 // Someone's board as visitors see it, put together the way its owner designed it: the same look, the same
 // sections that open into their own boards, their own words. Read-only, and never more than the server sent.
-import { useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
 import { boardVars } from "./vars";
 import { CardFace, CoverLayout, ScrapbookLayout, VisionLayout, type Piece } from "./Looks";
 import { CollageLayout } from "./Collage";
 import { TileMedia, labelOf, photoOf, sheetSize, themeLabel, tilt, type Item } from "./media";
 import { pieceTitle } from "./PlanFace";
-import FreeBoard from "./FreeBoard";
+import FreeBoard, { type FreeHandle } from "./FreeBoard";
+import Canvas, { type CanvasHandle } from "./Canvas";
 import Icon from "../Icon";
 import { SECTION_PHOTOS, sectionPhoto } from "@/lib/photos";
-import { TITLE_ID, freeScope, freeWidth } from "@/lib/freeBoard";
+import { TITLE_ID, WIDEST, freeScope, freeWidth, layOf, type Area } from "@/lib/freeBoard";
 import { familyOf, lookIn, placesIn } from "@/lib/boardView";
 import { REELS_KEY, SECTION_PRESETS, arrange, autoSize, isCollageLayout, sectionTileId, weave, type TileSize } from "@/lib/boardTheme";
 import { BOARD_STATE_LABELS } from "@/lib/types";
@@ -26,6 +27,17 @@ export default function SharedBoardView({ board, still }: { board: SharedBoard; 
   const top = useRef<HTMLDivElement>(null);
   const [inside, setInside] = useState<string | null>(null);
   const [looking, setLooking] = useState<Item | null>(null);
+  /** A board that goes on past what fits on the page, opened over the whole screen to move around in. */
+  const [roaming, setRoaming] = useState(false);
+  const surface = useRef<CanvasHandle>(null), freeRef = useRef<FreeHandle>(null);
+  useEffect(() => {
+    if (!roaming) return;
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") setRoaming(false); };
+    const was = document.documentElement.style.overflow;
+    document.documentElement.style.overflow = "hidden";
+    window.addEventListener("keydown", key);
+    return () => { document.documentElement.style.overflow = was; window.removeEventListener("keydown", key); };
+  }, [roaming]);
   const s = board.style;
   const items = useMemo(() => arrange(board.tiles.map((t) => ({
     ...BLANK, id: t.id, title: t.title, label: s.labels[t.id], theme: t.theme, state: t.state, activity: t.activity ?? null, activityId: t.activity?.id ?? null,
@@ -66,6 +78,7 @@ export default function SharedBoardView({ board, still }: { board: SharedBoard; 
 
   const go = (k: string | null) => {
     setInside(k);
+    setRoaming(false);
     const box = top.current?.getBoundingClientRect();
     if (box && box.top < 0) top.current!.scrollIntoView({ block: "start" });
   };
@@ -80,6 +93,14 @@ export default function SharedBoardView({ board, still }: { board: SharedBoard; 
   const name = s.title || board.name, title = inside ? label(inside) : name, tagline = inside ? "" : s.tagline;
   const year = String(new Date().getMonth() >= 10 ? new Date().getFullYear() + 1 : new Date().getFullYear());
   const free = view.layout === "free", places = placesIn(s, inside);
+  const titled = !offHere(TITLE_ID), wide = freeWidth(places), unit = wide / 100;
+  // On a page a board has to end somewhere: it shows the part around its name, and the rest is one tap away.
+  const lay = free ? layOf(Object.fromEntries([...(titled ? [TITLE_ID] : []), ...pieces.map((p) => p.id)].filter((id) => places[id]).map((id) => [id, places[id]]))) : null;
+  const more = !!lay && (lay.all.w > WIDEST || pieces.some((p) => places[p.id] && !lay.ids.has(p.id)));
+  const near = more ? pieces.filter((p) => { const q = places[p.id]; return !q || (lay!.ids.has(p.id) && q.x + q.w > lay!.home.x && q.x < lay!.home.x + lay!.home.w && q.y + (q.h ?? q.w * 1.25) > lay!.home.y); }) : pieces;
+  // Anything that was never given a place lines up under the rest, three across.
+  const loose = near.filter((p) => !places[p.id]).length, page: Area = lay ? { ...lay.home, h: lay.home.h + Math.ceil(loose / 3) * 46 } : { x: 0, y: 0, w: 100, h: 30 + Math.ceil(loose / 3) * 46 };
+  const px = (a: Area) => ({ x: a.x * unit, y: a.y * unit, w: a.w * unit, h: a.h * unit }), units = (a: Area) => ({ x: a.x / unit, y: a.y / unit, w: a.w / unit, h: a.h / unit });
   const cover = items.find((i) => i.id === s.coverId);
   const common = { pieces, photos, onOpen: open, onCard: none, badge };
   const size = (i: Item, n: number): TileSize => s.sizes[i.id] ?? (i.section || i.piece?.of.kind === "flow" ? "l" : i.piece ? (i.piece.of.kind === "list" ? "t" : "s") : autoSize(n));
@@ -96,9 +117,12 @@ export default function SharedBoardView({ board, still }: { board: SharedBoard; 
       {pieces.length === 0 ? (
         <p className="bnone">Nothing on this board yet.</p>
       ) : free ? (
-        <div className="shared-free"><div style={{ width: freeWidth(places) }}>
-          <FreeBoard pieces={pieces} photos={photos} free={places} title={offHere(TITLE_ID) ? undefined : title} tagline={tagline} arranging={false} onOpen={open} onCard={none} badge={badge} />
-        </div></div>
+        <>
+          <div className="shared-free"><div style={{ width: page.w * unit }}>
+            <FreeBoard key={inside ?? ""} pieces={near} photos={photos} free={places} title={titled ? title : undefined} tagline={tagline} arranging={false} onOpen={open} onCard={none} badge={badge} area={page} drawAll />
+          </div></div>
+          {more && <button className="btn shared-more" onClick={() => setRoaming(true)}><Icon name="fit" size={16} /> See the whole board</button>}
+        </>
       ) : isCollageLayout(view.layout) ? (
         <CollageLayout {...common} layout={view.layout} shapes={s.shapes} overlap={view.overlap} title={title} tagline={tagline} year={year} />
       ) : view.layout === "vision" ? (
@@ -126,6 +150,15 @@ export default function SharedBoardView({ board, still }: { board: SharedBoard; 
               </button>
             );
           })}
+        </div>
+      )}
+      {roaming && free && (
+        <div className="shared-roam" role="dialog" aria-modal="true" aria-label={title}>
+          <Canvas key={inside ?? ""} handle={surface} locked={false} spot={`shared|${board.id}|${inside ?? ""}`} arrival={null} name={title} layout="free" pieces={pieces.length} squares={pieces.length} wide={wide}
+            spread={() => { const l = freeRef.current?.lay(); return l ? { all: px(l.all), home: px(l.home), hits: (a) => freeRef.current!.hits(units(a)) } : null; }} onSee={(a) => freeRef.current?.see(units(a))}>
+            <FreeBoard pieces={pieces} photos={photos} free={places} handle={freeRef} title={titled ? title : undefined} tagline={tagline} arranging={false} onOpen={open} onCard={none} badge={badge} />
+          </Canvas>
+          <button className="bc-back" onClick={() => setRoaming(false)}><Icon name="x" size={16} /> <span>Close</span></button>
         </div>
       )}
       {looking && (

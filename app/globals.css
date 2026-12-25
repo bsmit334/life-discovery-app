@@ -1302,10 +1302,10 @@ h3 { font-size: 15px; }
 
 /* board: your own arrangement */
 .fb-board { position: relative; width: 100%; isolation: isolate; }
-.fb-board.arranging { background-image: radial-gradient(color-mix(in srgb, var(--b-ink) 20%, transparent) 1.2px, transparent 1.7px); background-size: 24px 24px; border-radius: 18px; outline: 1.5px dashed color-mix(in srgb, var(--b-ink) 26%, transparent); }
+.fb-board.crowd .fb { filter: none; }
 .fb { position: absolute; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; container-type: size; filter: drop-shadow(0 6px 12px rgba(0,0,0,.2)) drop-shadow(0 1px 2px rgba(0,0,0,.12)); }
 .fb-board.arranging .fb { cursor: grab; touch-action: none; } .fb-board.arranging .fb.on { cursor: move; } .fb:focus { outline: none; } .fb:focus-visible { outline: 3px solid var(--b-accent); outline-offset: 4px; }
-.fb-board:not(.arranging) .fb:hover { filter: drop-shadow(0 12px 22px rgba(0,0,0,.3)); }
+.fb-board:not(.arranging):not(.crowd) .fb:hover { filter: drop-shadow(0 12px 22px rgba(0,0,0,.3)); }
 .fb .cl-shape .tm { width: 100%; height: 100%; } .fb .sec-name { display: none; } .fb.is-sheet .cl-shape { background: var(--paper, #fbfaf6); }
 .fb .cl-polcap { font-family: "Segoe Print", "Bradley Hand", "Chalkboard SE", "Marker Felt", cursive; font-size: clamp(9px, 6.4cqmin, 20px); }
 .fb-name { position: absolute; left: 50%; transform: translate(-50%, -50%) rotate(-1.5deg); max-width: 84%; padding: 1.4cqmin 3.4cqmin; background: var(--paper, #fbfaf6); color: var(--paper-ink, #1f1b17); font-size: clamp(9px, 5.6cqmin, 22px); font-weight: 700; letter-spacing: .02em; line-height: 1.25; width: max-content; text-align: center; text-wrap: balance; z-index: 2; }
@@ -2162,7 +2162,7 @@ button.bhero-lock { border: 0; font: inherit; font-size: 12px; font-weight: 600;
 .invite-name { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .invite-name small { color: var(--muted, #777); }
 /* Shapes you add yourself */
-.cf.cf-shape { background: transparent !important; padding: 0; container-type: size; display: grid; place-items: center; }
+.cf.cf-shape { background: transparent !important; padding: 0; container-type: size; display: grid; grid-template: 100% / 100%; place-items: center; }
 .cf-shape-fill { width: 100%; height: 100%; display: grid; place-items: center; text-align: center; overflow: hidden; }
 .cf-shape-fill.sh-circle, .cf-shape-fill.sh-burst, .cf-shape-fill.sh-blob, .cf-shape-fill.sh-star, .cf-shape-fill.sh-heart { width: min(100cqw, 100cqh); height: min(100cqw, 100cqh); }
 .cf-shape-fill.sh-polaroid, .cf-shape-fill.sh-stamp { padding: 0; box-shadow: inset 0 0 0 6px #fbfaf6; }
@@ -2836,6 +2836,9 @@ html:has(.lboard.on-canvas) { overflow: hidden; overscroll-behavior: none; }
 .bc-port.locked { padding-top: 146px; }
 .bc-world { position: absolute; top: 0; left: 0; transform-origin: 0 0; visibility: hidden; }
 .bc-world.ready { visibility: visible; }
+/* Dots under the board while arranging. They reach past every side of the screen, wherever you are. */
+.bc-dots { position: absolute; inset: 0 -80px -80px 0; pointer-events: none; background-image: radial-gradient(color-mix(in srgb, var(--b-ink) 20%, transparent) 1.2px, transparent 1.7px); }
+.bc-lost { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); z-index: 4; display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 20px; border: 0; border-radius: 999px; background: #164a3a; color: #fff; font: inherit; font-size: 15px; font-weight: 600; white-space: nowrap; cursor: pointer; box-shadow: 0 6px 22px rgba(0,0,0,.24); }
 .bc-world.leaving { opacity: 0; transition: opacity .2s ease-in; }
 .bc-world.arrive { animation: bc-arrive .4s ease-out; }
 @keyframes bc-arrive { from { opacity: 0; } }
@@ -3116,6 +3119,8 @@ html:has(.lboard.on-canvas) { overflow: hidden; overscroll-behavior: none; }
 .modal-back.clear { background: rgba(0,0,0,.08); } .modal-back.clear .modal { max-height: 58vh; overflow-y: auto; }
 .theme-swatches.all { max-height: none; } @media (max-width: 480px) { .theme-swatches.all .swatch { font-size: 11.5px; gap: 6px; padding-left: 8px; } } .nb-friends { display: flex; flex-wrap: wrap; gap: 8px; } .nb-friends .pill { display: inline-flex; align-items: center; gap: 8px; padding-left: 6px; } .nb-friends .invite-av { width: 28px; height: 28px; font-size: 13px; } .nb-friends .pill.on .invite-av { background: #c5dc58; color: #164a3a; }
 .shared-free { display: flex; justify-content: center; } .shared-free > div { max-width: 100%; }
+.shared-more { display: flex; margin: 16px auto 0; }
+.shared-roam .bc-back { top: calc(10px + var(--safe-top)); } .shared-roam { position: fixed; inset: 0; z-index: 80; overflow: hidden; background: var(--b-bg, #fff); color: var(--b-ink); --bc-b: 20px; }
 .fb-shapes .sp-ico.sh-round { border-radius: 9px; } .fb-shapes .sp-ico.sh-pill { height: 18px; margin: 6px 0; } .fb-pop > div { min-width: 0; }
 @media (max-width: 480px) { .bc-bar.picked { gap: 0; } .bc-bar.picked button { min-width: 45px; font-size: 10.5px; } .bc-bar.picked button.shut { min-width: 38px; } .theme-swatches .swatch { font-size: 12px; gap: 7px; padding-right: 4px; overflow: hidden; } }
 /* ---------- find friends ---------- */

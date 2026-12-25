@@ -193,7 +193,12 @@ export interface BoardCard {
   /** For a shape you add yourself: which shape. */
   shape?: ShapeId;
 }
-export const MAX_CARDS = 60;
+/** A board has no size limit to run into. These only stop a broken or hostile page from filling the database. */
+export const MAX_CARDS = 2000;
+const MAX_KEYS = 20_000;
+const MAX_SECTIONS = 300;
+/** How far a piece can be from where the board starts, in percent of its width: 2,000,000 pixels each way. */
+export const FAR = 200_000;
 
 /** s = small square, t = tall, w = wide, l = large. */
 export const TILE_SIZES = ["s", "t", "w", "l"] as const;
@@ -332,15 +337,15 @@ export function cleanStyle(input: unknown, base: BoardStyle = DEFAULT_STYLE): Bo
   const out: BoardStyle = { ...DEFAULT_STYLE, ...base, order: [...base.order], sizes: { ...base.sizes }, photos: { ...base.photos }, free: { ...(base.free ?? {}) }, sections: [...(base.sections ?? [])], cards: [...(base.cards ?? [])], shapes: { ...(base.shapes ?? {}) }, labels: { ...(base.labels ?? {}) }, overlap: base.overlap ?? 1, flat: [...(base.flat ?? [])], off: [...(base.off ?? [])] };
   if (has("shapes") && i.shapes && typeof i.shapes === "object") {
     out.shapes = {};
-    for (const [k, v] of Object.entries(i.shapes as Record<string, unknown>).slice(0, 2000)) if (ID.test(k) && typeof v === "string" && v in BOARD_SHAPES) out.shapes[k] = v as ShapeId;
+    for (const [k, v] of Object.entries(i.shapes as Record<string, unknown>).slice(0, MAX_KEYS)) if (ID.test(k) && typeof v === "string" && v in BOARD_SHAPES) out.shapes[k] = v as ShapeId;
   }
   if (has("labels") && i.labels && typeof i.labels === "object") {
     out.labels = {};
-    for (const [k, v] of Object.entries(i.labels as Record<string, unknown>).slice(0, 2000)) if (ID.test(k) && str(v, LABEL_MAX)) out.labels[k] = str(v, LABEL_MAX);
+    for (const [k, v] of Object.entries(i.labels as Record<string, unknown>).slice(0, MAX_KEYS)) if (ID.test(k) && str(v, LABEL_MAX)) out.labels[k] = str(v, LABEL_MAX);
   }
   if (has("overlap") && (i.overlap === 0 || i.overlap === 1 || i.overlap === 2)) out.overlap = i.overlap;
   if (has("flat") && Array.isArray(i.flat)) out.flat = [...new Set(i.flat.filter((x): x is string => typeof x === "string").map(sectionKey).filter(Boolean))].slice(0, 100);
-  if (has("off") && Array.isArray(i.off)) out.off = [...new Set(i.off.filter((x): x is string => typeof x === "string" && FREE_KEY.test(x)))].slice(0, 2000);
+  if (has("off") && Array.isArray(i.off)) out.off = [...new Set(i.off.filter((x): x is string => typeof x === "string" && FREE_KEY.test(x)))].slice(0, MAX_KEYS);
   if (i.album === true) out.album = true;
   if (i.look === true) out.look = true;
   if (i.plans === true) out.plans = true;
@@ -350,14 +355,14 @@ export function cleanStyle(input: unknown, base: BoardStyle = DEFAULT_STYLE): Bo
   if (has("theme") && typeof i.theme === "string" && i.theme in BOARD_THEMES) out.theme = i.theme as BoardThemeId;
   if (has("layout") && typeof i.layout === "string" && i.layout in BOARD_LAYOUTS) out.layout = i.layout as BoardLayoutId;
   if (has("coverId")) out.coverId = typeof i.coverId === "string" && ID.test(i.coverId) ? i.coverId : null;
-  if (has("order") && Array.isArray(i.order)) out.order = [...new Set(i.order.filter((x): x is string => typeof x === "string" && ID.test(x)))].slice(0, 2000);
+  if (has("order") && Array.isArray(i.order)) out.order = [...new Set(i.order.filter((x): x is string => typeof x === "string" && ID.test(x)))].slice(0, MAX_KEYS);
   if (has("sizes") && i.sizes && typeof i.sizes === "object") {
     out.sizes = {};
-    for (const [k, v] of Object.entries(i.sizes as Record<string, unknown>).slice(0, 2000)) if (ID.test(k) && TILE_SIZES.includes(v as TileSize)) out.sizes[k] = v as TileSize;
+    for (const [k, v] of Object.entries(i.sizes as Record<string, unknown>).slice(0, MAX_KEYS)) if (ID.test(k) && TILE_SIZES.includes(v as TileSize)) out.sizes[k] = v as TileSize;
   }
   if (has("photos") && i.photos && typeof i.photos === "object") {
     out.photos = {};
-    for (const [k, v] of Object.entries(i.photos as Record<string, unknown>).slice(0, 2000)) {
+    for (const [k, v] of Object.entries(i.photos as Record<string, unknown>).slice(0, MAX_KEYS)) {
       const url = cleanPhotoUrl(v);
       if (ID.test(k) && url) out.photos[k] = url;
     }
@@ -369,9 +374,9 @@ export function cleanStyle(input: unknown, base: BoardStyle = DEFAULT_STYLE): Bo
   if (has("free") && i.free && typeof i.free === "object") {
     out.free = {};
     const num = (v: unknown, lo: number, hi: number) => (typeof v === "number" && Number.isFinite(v) ? Math.round(Math.min(hi, Math.max(lo, v)) * 10) / 10 : null);
-    for (const [k, v] of Object.entries(i.free as Record<string, unknown>).slice(0, 2000)) {
+    for (const [k, v] of Object.entries(i.free as Record<string, unknown>).slice(0, MAX_KEYS)) {
       const p = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
-      const x = num(p.x, -80, 100), y = num(p.y, -80, 5000), w = num(p.w, 4, 100), r = num(p.r, -180, 180), h = num(p.h, 3, 300), z = num(p.z, 0, 100000);
+      const x = num(p.x, -FAR, FAR), y = num(p.y, -FAR, FAR), w = num(p.w, 4, 100), r = num(p.r, -180, 180), h = num(p.h, 3, 300), z = num(p.z, 0, 100000);
       if (FREE_KEY.test(k) && x !== null && y !== null && w !== null) {
         const shape = typeof p.s === "string" && Object.prototype.hasOwnProperty.call(BOARD_SHAPES, p.s) ? (p.s as ShapeId) : null, back = hex(p.b);
         out.free[k] = { x, y, w, r: r ?? 0, z: z ?? 0, ...(h !== null ? { h } : {}), ...(shape ? { s: shape } : {}), ...(p.t === 1 ? { t: 1 as const } : {}), ...(back ? { b: back } : {}) };
@@ -381,7 +386,7 @@ export function cleanStyle(input: unknown, base: BoardStyle = DEFAULT_STYLE): Bo
   if (has("sections") && Array.isArray(i.sections)) {
     const seen = new Set<string>();
     out.sections = [];
-    for (const raw of i.sections.slice(0, 40)) {
+    for (const raw of i.sections.slice(0, MAX_SECTIONS)) {
       const x = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
       const key = typeof x.key === "string" ? sectionKey(x.key) : "";
       if (!key || seen.has(key) || key === REELS_KEY) continue;
