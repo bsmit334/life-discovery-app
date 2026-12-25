@@ -1,9 +1,7 @@
-import { workingLink } from "@/lib/deadSites";
-import { everydayRank, isMainstreamEatery } from "@/lib/chains";
+import { heroPhoto } from "@/lib/hero";
 import { currentCityId } from "@/lib/city";
-import { TORONTO_EATERIES } from "@/lib/toronto";
 import Link from "next/link";
-import FoodGuide, { type EatCard } from "@/components/FoodGuide";
+import FoodGuide from "@/components/FoodGuide";
 import FoodTabs from "@/components/food/FoodTabs";
 import GuideCards from "@/components/GuideCards";
 import RangeParam from "@/components/RangeParam";
@@ -11,12 +9,11 @@ import { meets, minutesIn, readRange } from "@/lib/ownRange";
 import OwnCards from "@/components/own/OwnCards";
 import { myGuides, sharedGuides } from "@/lib/ownGuides";
 import { allPublished } from "@/lib/services";
-import { unsplash } from "@/lib/photos";
 import Nav from "@/components/Nav";
-import { EATERIES } from "@/lib/eateries";
 import { cuisinePhoto } from "@/lib/eateryPhotos";
 import { after } from "next/server";
-import { sitePhotoMap, siteLabel, warmSitePhotos } from "@/lib/sitephoto";
+import { warmSitePhotos } from "@/lib/sitephoto";
+import { FIRST_PLACES, foodPlaces } from "@/lib/foodPlaces";
 import { pageViewer } from "@/lib/session";
 import { listBoard } from "@/lib/services";
 import StoryRow from "@/components/StoryRow";
@@ -39,7 +36,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
       <main className="page">
         <Nav admin={u?.role === "admin"} name={u?.name} guest={!u} />
         <StoryRow current="/food" />
-        <section className="guide-hero" style={{ backgroundImage: `linear-gradient(180deg,rgba(0,0,0,.15),rgba(0,0,0,.65)),url(${unsplash("1543352632-5a4b24e4d2a6", 1400, 0.4)})` }}>
+        <section className="guide-hero" style={heroPhoto("1543352632-5a4b24e4d2a6")}>
           <div>
             <span className="guide-kicker">Recipes</span>
             <h1>Cook something new this week</h1>
@@ -58,24 +55,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
     );
   }
   const city = await currentCityId();
-  const list = city === "toronto" ? TORONTO_EATERIES : EATERIES;
-  const board = u ? await listBoard(u.id) : [];
+  const [board, places] = await Promise.all([u ? listBoard(u.id) : [], foodPlaces(city)]);
   const isEat = (id?: string) => !!id && (id.startsWith("eat_") || id.startsWith("tor_eat_"));
   const saved = board.filter((b) => isEat(b.activityId)).map((b) => b.activityId!);
   const tried = board.filter((b) => isEat(b.activityId) && b.state === "tried").map((b) => b.activityId!);
-  const photos = await sitePhotoMap();
   after(() => warmSitePhotos());
-  const places: EatCard[] = list.filter((e) => !isMainstreamEatery(e)).map((e) => ({ ...e, website: workingLink(e.website) ?? "" })).map((e) => ({
-    id: e.id, name: e.name, kind: e.kind, cuisine: e.cuisine, area: e.area, address: e.address, lat: e.lat, lng: e.lng,
-    website: e.website, hours: e.hours, chain: e.chain, diet: e.diet, patio: e.patio,
-    ...(e.website && photos.has(e.id) ? { sitePhoto: photos.get(e.id), siteLabel: siteLabel(e.website) } : {}),
-  }));
-  // Chains are left out (Brenden: show new places, not ones people already know). Unusual
-  // cuisines come first, in a different order each day so the top of the list isn't always "A".
-  const day = new Date().toISOString().slice(0, 10);
-  const h = (s: string) => { let x = 2166136261; for (let i = 0; i < s.length; i++) x = Math.imul(x ^ s.charCodeAt(i), 16777619); return x >>> 0; };
-  // Places with a real photo lead, because a wall of name tiles is hard to browse.
-  places.sort((a, b) => Number(!a.sitePhoto) - Number(!b.sitePhoto) || everydayRank(a.cuisine) - everydayRank(b.cuisine) || h(day + a.id) - h(day + b.id));
   const counts = new Map<string, number>();
   for (const p of places) counts.set(p.cuisine, (counts.get(p.cuisine) ?? 0) + 1);
   const generic = new Set(["Restaurant", "Quick bite", "Drinks"]);
@@ -85,7 +69,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
       <Nav admin={u?.role === "admin"} name={u?.name} guest={!u} />
       <StoryRow current="/food" />
       {tabs}
-      <FoodGuide city={city} places={places} saved={saved} tried={tried} cuisines={cuisines} />
+      <FoodGuide city={city} first={places.slice(0, FIRST_PLACES)} total={places.length} local={places.filter((p) => !p.chain).length} areas={[...new Set(places.map((p) => p.area))].sort()}
+        saved={saved} triedCuisines={[...new Set(places.filter((p) => tried.includes(p.id)).map((p) => p.cuisine))]} cuisines={cuisines} />
     </main>
   );
 }

@@ -55,6 +55,16 @@ describe("after a quiet spell", () => {
     const list = await settle();
     expect((await settle())[0]).toBe(list[0]);
     expect(big).toBe(0);
+    // A photo was looked at again, and another place got one: still no reason to read every listing.
+    await real("update /* quiet */ public.site_photos set fetched_at = now()");
+    const place = list.filter((a) => a.website)[1].id;
+    await real("insert into /* quiet */ public.site_photos (activity_id, image, status, credit) values ($1, 'https://example.com/found.jpg', 'ok', 'Someone') on conflict (activity_id) do update set image = excluded.image, status = 'ok', credit = 'Someone'", [place]);
+    let listings = 0;
+    const before = d.query;
+    d.query = (async (s: string, p?: unknown[]) => { if (/a\.\*, hashtext/.test(s)) listings++; return before(s, p); }) as typeof d.query;
+    await settle(); await settle();
+    expect((await allPublished("london")).find((a) => a.id === place)!.media.site?.image).toBe("https://example.com/found.jpg");
+    expect(listings).toBe(0);
     // Changed by hand in the database, so no server is told.
     await real("update /* by hand */ public.activities set title = 'Changed by hand' where id = $1", [list[0].id]);
     await settle();

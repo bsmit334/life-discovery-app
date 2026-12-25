@@ -1,4 +1,5 @@
 "use client";
+import { heroPhoto } from "@/lib/hero";
 import MoreInLively from "./search/MoreInLively";
 import Link from "next/link";
 import { prettyHours } from "@/lib/hours";
@@ -41,7 +42,7 @@ const KINDS = [
 const PAGE = 48;
 const mapsSearch = (e: EatCard) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${e.name} ${e.address}`)}`;
 
-export default function FoodGuide({ places, saved: savedIds, tried: triedIds, cuisines, city = "london" }: { places: EatCard[]; saved: string[]; tried: string[]; cuisines: { name: string; count: number; photo: string }[]; city?: CityId }) {
+export default function FoodGuide({ first, total, local, areas, saved: savedIds, triedCuisines: triedList, cuisines, city = "london" }: { /** The top of the list. The rest is fetched once the page is up. */ first: EatCard[]; total: number; /** How many aren't chains. */ local: number; areas: string[]; saved: string[]; triedCuisines: string[]; cuisines: { name: string; count: number; photo: string }[]; city?: CityId }) {
   const [q, setQ] = useState("");
   const [kind, setKind] = useState("all");
   const [cuisine, setCuisine] = useState("");
@@ -53,8 +54,18 @@ export default function FoodGuide({ places, saved: savedIds, tried: triedIds, cu
   const [toast, setToast] = useState("");
   useEffect(() => setLimit(PAGE), [q, kind, cuisine, area, localOnly, near]);
 
-  const areas = useMemo(() => [...new Set(places.map((p) => p.area))].sort(), [places]);
-  const triedCuisines = useMemo(() => new Set(places.filter((p) => triedIds.includes(p.id)).map((p) => p.cuisine)), [places, triedIds]);
+  const triedCuisines = useMemo(() => new Set(triedList), [triedList]);
+  const [places, setPlaces] = useState(first);
+  const [failed, setFailed] = useState(false);
+  const whole = places.length >= total;
+  useEffect(() => {
+    if (first.length >= total) return;
+    let on = true;
+    const get = (tries: number): Promise<void> => fetch(`/api/food/places?city=${city}`).then((r) => (r.ok ? r.json() : Promise.reject())).then((j) => { if (on) setPlaces(j.places); })
+      .catch(() => (tries ? new Promise<void>((r) => setTimeout(r, 2000)).then(() => get(tries - 1)) : void (on && setFailed(true))));
+    void get(2);
+    return () => { on = false; };
+  }, [city, total]); // eslint-disable-line react-hooks/exhaustive-deps
   const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
   const shown = useMemo(() => {
     const list = places.filter((p) => {
@@ -94,14 +105,14 @@ export default function FoodGuide({ places, saved: savedIds, tried: triedIds, cu
 
   return (
     <>
-      <section className="guide-hero" style={{ backgroundImage: `linear-gradient(180deg,rgba(0,0,0,.15),rgba(0,0,0,.65)),url(${unsplash("1517248135467-4c7edcad34c4", 1400, 0.4)})` }}>
+      <section className="guide-hero" style={heroPhoto("1517248135467-4c7edcad34c4")}>
         <div>
           <span className="guide-kicker">Food guide · {CITIES[city].full}</span>
           <h1>Eat your way around {CITIES[city].name}</h1>
-          <p>{places.length} restaurants, cafés, bars and bakeries. Find somewhere new tonight.</p>
+          <p>{total} restaurants, cafés, bars and bakeries. Find somewhere new tonight.</p>
           <div className="row">
             <button className="btn primary" onClick={surprise}>Pick somewhere for me</button>
-            <Link className="btn" href="/map?filter=food">See them on the map</Link>
+            <Link prefetch={false} className="btn" href="/map?filter=food">See them on the map</Link>
           </div>
         </div>
       </section>
@@ -140,7 +151,7 @@ export default function FoodGuide({ places, saved: savedIds, tried: triedIds, cu
       </div>
 
       <p className="muted small" style={{ margin: "4px 4px 12px" }}>
-        {shown.length} place{shown.length === 1 ? "" : "s"}
+        {whole || failed ? <>{shown.length} place{shown.length === 1 ? "" : "s"}</> : !q && kind === "all" && !cuisine && !area && !near ? <>{localOnly ? local : total} places</> : "Finding places…"}
         {cuisine && <> · {cuisine} <button className="linkish" onClick={() => setCuisine("")}>clear</button></>}
         {localOnly && " · chains hidden"}
       </p>
@@ -165,17 +176,17 @@ export default function FoodGuide({ places, saved: savedIds, tried: triedIds, cu
               <div className="row" style={{ marginTop: 6 }}>
                 <button className={`btn sm ${saved.has(p.id) ? "dark" : "primary"}`} onClick={() => (saved.has(p.id) ? chooseBoards({ activityId: p.id }) : save(p))}>{saved.has(p.id) ? "Saved" : "Want to try"}</button>
                 {p.website ? <a className="btn sm" href={outHref(p.website, { src: "food" })} target="_blank" rel={outRel(p.website)}>Website ↗︎</a> : <a className="btn sm" href={outHref(mapsSearch(p), { src: "food" })} target="_blank" rel={outRel(mapsSearch(p))}>Menu & reviews ↗︎</a>}
-                <Link className="btn sm" href={`/map?place=${p.id}`} aria-label="Show on map">Map</Link>
+                <Link prefetch={false} className="btn sm" href={`/map?place=${p.id}`} aria-label="Show on map">Map</Link>
               </div>
             </div>
           </article>
         ))}
       </div>
-      {shown.length > limit && <div className="center" style={{ margin: 20 }}><button className="btn" onClick={() => setLimit((l) => l + PAGE)}>Show more ({shown.length - limit} left)</button></div>}
-      {!shown.length && <div className="center" style={{ padding: 40 }}><p className="muted">Nothing matches. Try turning off “Local spots only” or clearing the search.</p></div>}
-      {!shown.length && <MoreInLively q={q} />}
+      {shown.length > limit && <div className="center" style={{ margin: 20 }}><button className="btn" onClick={() => setLimit((l) => l + PAGE)}>Show more{whole && ` (${shown.length - limit} left)`}</button></div>}
+      {!shown.length && (whole || failed) && <div className="center" style={{ padding: 40 }}><p className="muted">Nothing matches. Try turning off “Local spots only” or clearing the search.</p></div>}
+      {!shown.length && whole && <MoreInLively q={q} />}
       <p className="muted small center" style={{ margin: "24px 8px" }}>
-        {city === "toronto" ? "Places come from Overture Maps open data." : "Places come from OpenStreetMap (© OpenStreetMap contributors)."} A photo with a credit is the restaurant&apos;s own. The rest show the type of food, not the restaurant. Missing a spot? It may not be on the map yet; businesses can add themselves on the <Link href="/business" className="linkish">For businesses</Link> page.
+        {city === "toronto" ? "Places come from Overture Maps open data." : "Places come from OpenStreetMap (© OpenStreetMap contributors)."} A photo with a credit is the restaurant&apos;s own. The rest show the type of food, not the restaurant. Missing a spot? It may not be on the map yet; businesses can add themselves on the <Link prefetch={false} href="/business" className="linkish">For businesses</Link> page.
       </p>
       {toast && <div className="toast" role="status">{toast}</div>}
     </>

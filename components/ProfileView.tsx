@@ -175,8 +175,8 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, follows
         <div className="profile-main">
           <div className="profile-userrow">
             {isMe ? <AccountName username={profile.username} /> : <h1>{profile.username}</h1>}
-            {isMe && <Link href="/new" className="icon-btn" aria-label="New post, reel or story"><Icon name="plus" size={24} /></Link>}
-            {isMe && <Link href="/settings" className="icon-btn" aria-label="Settings"><Icon name="gear" size={22} /></Link>}
+            {isMe && <Link prefetch={false} href="/new" className="icon-btn" aria-label="New post, reel or story"><Icon name="plus" size={24} /></Link>}
+            {isMe && <Link prefetch={false} href="/settings" className="icon-btn" aria-label="Settings"><Icon name="gear" size={22} /></Link>}
             {!isMe && !guest && <button className="icon-btn" aria-label="More" onClick={() => setMenu("menu")}><Icon name="dots" size={22} /></button>}
           </div>
           <div className="profile-stats">
@@ -190,7 +190,7 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, follows
         <b>{profile.name}</b>{profile.pronouns && <span className="muted small"> {profile.pronouns}</span>}
         {profile.accountType !== "person" && <div className="muted small">{profile.category ? `${profile.category} · ` : ""}{profile.accountType === "business" ? "Business" : "Creator"}</div>}
         {officialFor.length > 0 && (
-          <div className="official-for small"><Icon name="check" size={14} /> Official account for {officialFor.slice(0, 3).map((o, i) => <span key={o.id}>{i > 0 && ", "}<Link href={`/activity/${o.id}`}>{o.title}</Link></span>)}{officialFor.length > 3 && ` and ${officialFor.length - 3} more`}</div>
+          <div className="official-for small"><Icon name="check" size={14} /> Official account for {officialFor.slice(0, 3).map((o, i) => <span key={o.id}>{i > 0 && ", "}<Link prefetch={false} href={`/activity/${o.id}`}>{o.title}</Link></span>)}{officialFor.length > 3 && ` and ${officialFor.length - 3} more`}</div>
         )}
         {profile.isDemo && <div className="muted small">Demo account (fictional)</div>}
         {profile.bio && <p>{profile.bio}</p>}
@@ -208,28 +208,28 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, follows
         <div className="bio-spots">
           <span className="muted small">Spots</span>
           <div className="row" style={{ flexWrap: "nowrap", overflowX: "auto", gap: 6 }}>
-            {spots.map((s) => <Link key={s.id} href={`/activity/${s.id}`} className="chip">{s.title}</Link>)}
+            {spots.map((s) => <Link prefetch={false} key={s.id} href={`/activity/${s.id}`} className="chip">{s.title}</Link>)}
           </div>
         </div>
       )}
       {plans.length > 0 && (
         <div className="profile-plans">
           <span className="muted small">Going out</span>
-          {plans.map((p) => <Link key={p.href + p.when} href={p.href} className="quick-chip">{p.title} · {p.when}</Link>)}
+          {plans.map((p) => <Link prefetch={false} key={p.href + p.when} href={p.href} className="quick-chip">{p.title} · {p.when}</Link>)}
         </div>
       )}
       <div className="profile-buttons">
         {isMe ? (
           <>
-            <Link href="/settings#profile" className="btn sm">Edit profile</Link>
+            <Link prefetch={false} href="/settings#profile" className="btn sm">Edit profile</Link>
             <button className="btn sm" onClick={share}>Share profile</button>
-            <Link href="/board" className="btn sm">Life Board</Link>
-            <Link href="/people" className="btn sm find-btn" aria-label="Find friends" title="Find friends"><Icon name="adduser" size={18} /></Link>
+            <Link prefetch={false} href="/board" className="btn sm">Life Board</Link>
+            <Link prefetch={false} href="/people" className="btn sm find-btn" aria-label="Find friends" title="Find friends"><Icon name="adduser" size={18} /></Link>
           </>
         ) : (
           guest ? (
             <>
-              <Link href={`/signup?next=${encodeURIComponent(`/u/${profile.username}`)}`} className="btn sm primary">Follow</Link>
+              <Link prefetch={false} href={`/signup?next=${encodeURIComponent(`/u/${profile.username}`)}`} className="btn sm primary">Follow</Link>
               <button className="btn sm" onClick={share}>Share profile</button>
             </>
           ) : blocked ? (
@@ -237,7 +237,7 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, follows
           ) : (
             <>
               <button className={`btn sm ${following ? "" : "primary"}`} onClick={toggleFollow}>{following ? (followsMe ? "Friends" : "Following") : followsMe ? "Follow back" : "Follow"}</button>
-              <Link href={`/messages/${profile.username}`} className="btn sm">Message</Link>
+              <Link prefetch={false} href={`/messages/${profile.username}`} className="btn sm">Message</Link>
               <button className="btn sm" onClick={share}>Share profile</button>
             </>
           )
@@ -251,13 +251,13 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, follows
 
       {sections.length > 0 ? (
         <nav className="profile-tabs words" aria-label="On this page">
-          <Link href={`/u/${profile.username}`} className={!section && tab === "posts" ? "on" : ""} replace scroll={false}>Posts</Link>
-          {sections.map((s) => <Link key={s.id} href={`/u/${profile.username}?section=${s.id}`} className={section?.id === s.id ? "on" : ""} replace scroll={false}>{s.title}</Link>)}
-          {tabs.slice(1).map((t) => <Link key={t.id} href={`/u/${profile.username}?tab=${t.id}`} className={!section && tab === t.id ? "on" : ""} replace scroll={false}>{t.label}</Link>)}
+          <Link prefetch={false} href={`/u/${profile.username}`} className={!section && tab === "posts" ? "on" : ""} replace scroll={false}>Posts</Link>
+          {sections.map((s) => <Link prefetch={false} key={s.id} href={`/u/${profile.username}?section=${s.id}`} className={section?.id === s.id ? "on" : ""} replace scroll={false}>{s.title}</Link>)}
+          {tabs.slice(1).map((t) => <Link prefetch={false} key={t.id} href={`/u/${profile.username}?tab=${t.id}`} className={!section && tab === t.id ? "on" : ""} replace scroll={false}>{t.label}</Link>)}
         </nav>
       ) : <nav className="profile-tabs">
         {tabs.map((t) => (
-          <Link key={t.id} href={t.id === "posts" ? `/u/${profile.username}` : `/u/${profile.username}?tab=${t.id}`} className={tab === t.id ? "on" : ""} aria-label={t.label} replace>
+          <Link prefetch={false} key={t.id} href={t.id === "posts" ? `/u/${profile.username}` : `/u/${profile.username}?tab=${t.id}`} className={tab === t.id ? "on" : ""} aria-label={t.label} replace>
             <Icon name={t.icon} size={22} /><span>{t.label}</span>
           </Link>
         ))}
@@ -274,7 +274,7 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, follows
           <button className="linkish" onClick={() => setDraft(design ?? plainDesign())}>Design your profile</button>
         </div>
       )}
-      {tab === "archive" && <p className="muted small center" style={{ margin: "10px 0" }}>Only you can see archived posts. <Link href="/stories/archive" className="linkish">See your past stories</Link></p>}
+      {tab === "archive" && <p className="muted small center" style={{ margin: "10px 0" }}>Only you can see archived posts. <Link prefetch={false} href="/stories/archive" className="linkish">See your past stories</Link></p>}
 
       {section ? (
         <div className={panel}><SectionView key={section.id} section={section} owner={profile} isMe={isMe} guest={!!guest} uploads={uploads} first={sections[0].id === section.id} last={sections[sections.length - 1].id === section.id} onMessage={flash} /></div>
@@ -282,7 +282,7 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, follows
         <>
           {(board || otherBoards.length > 1) && <BoardTabs base={`/u/${profile.username}`} board={!!board} others={otherBoards} open={openBoard ?? otherBoards[0].id} />}
           {isMe && <MyBoards boards={myBoards} main={boardVisibility ?? "private"} />}
-          {isMe && <p className="muted small center" style={{ margin: "10px 0" }}>{(otherBoards.find((b) => b.id === openBoard) ?? otherBoards[0]).visibility === "public" ? "Everyone on Lively can see this board." : "Your friends can see this board."} <Link href={`/board?b=${(otherBoards.find((b) => b.id === openBoard) ?? otherBoards[0]).id}&who=1`} className="linkish">Change who sees it</Link></p>}
+          {isMe && <p className="muted small center" style={{ margin: "10px 0" }}>{(otherBoards.find((b) => b.id === openBoard) ?? otherBoards[0]).visibility === "public" ? "Everyone on Lively can see this board." : "Your friends can see this board."} <Link prefetch={false} href={`/board?b=${(otherBoards.find((b) => b.id === openBoard) ?? otherBoards[0]).id}&who=1`} className="linkish">Change who sees it</Link></p>}
           <SharedBoardView board={otherBoards.find((b) => b.id === openBoard) ?? otherBoards[0]} />
         </>
       ) : tab === "board" && board ? (
@@ -292,13 +292,13 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, follows
           {isMe && (
             <p className="muted small center" style={{ margin: "10px 0" }}>
               {boardVisibility === "public" ? "Everyone on Lively can see this." : boardVisibility === "friends" ? "Your friends can see this." : "Only you can see this for now."}{" "}
-              <Link href="/board?who=1" className="linkish">{boardVisibility === "private" ? "Share it" : "Change who sees it"}</Link>
+              <Link prefetch={false} href="/board?who=1" className="linkish">{boardVisibility === "private" ? "Share it" : "Change who sees it"}</Link>
             </p>
           )}
           {isMe && !designed && board.length > 0 && (
             <div className="shared-nudge">
               <p><b>People see a simple grid, not your Life Board.</b> You can show it the way you designed it instead.</p>
-              <Link href="/board?who=look" className="btn primary sm">Show my real board</Link>
+              <Link prefetch={false} href="/board?who=look" className="btn primary sm">Show my real board</Link>
             </div>
           )}
           {designed ? <SharedBoardView board={designed} /> : board.length === 0 ? (
@@ -306,7 +306,7 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, follows
           ) : (
             <div className="shared-collage">
               {board.map((b) => (
-                <Link key={b.id} href={b.activity ? `/activity/${b.activity.id}` : "#"} className={`shared-tile ${b.activity || b.cover ? "" : "words"}`}>
+                <Link prefetch={false} key={b.id} href={b.activity ? `/activity/${b.activity.id}` : "#"} className={`shared-tile ${b.activity || b.cover ? "" : "words"}`}>
                   {b.cover ? (b.cover.kind === "video" ? <VideoStill s={{ kind: "video", url: b.cover.url, poster: b.cover.still }} /> : <img src={b.cover.url} alt="" loading="lazy" />) : b.activity ? <Img media={b.activity.media} alt={b.title} /> : <div className="fallback tile-text"><span>{b.title}</span></div>}
                   <span className="shared-cap">{(b.activity || b.cover) && <b>{shortName(b.title)}</b>}<span>{STATE[b.state]}</span></span>
                 </Link>
@@ -318,7 +318,7 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, follows
         <div className="center" style={{ padding: "48px 16px" }}>
           <div className="empty-ring"><Icon name={tab === "archive" ? "archive" : "camera"} size={34} /></div>
           <h2>{tab === "archive" ? "Nothing archived" : tab === "tagged" ? "No tagged posts yet" : isMe ? "Share your first post" : "No posts yet"}</h2>
-          {isMe && tab !== "archive" && tab !== "tagged" && <Link href="/new" className="btn primary">New post</Link>}
+          {isMe && tab !== "archive" && tab !== "tagged" && <Link prefetch={false} href="/new" className="btn primary">New post</Link>}
         </div>
       ) : arranging && tab === "posts" ? (
         <ArrangeGrid posts={posts} onClose={() => setArranging(false)} onSaved={(m) => { setArranging(false); flash(m); router.refresh(); }} />
@@ -329,7 +329,7 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, follows
       ) : (
         <div className="grid3">
           {posts.map((p) => (
-            <Link key={p.id} href={`/p/${p.id}`} className="tile" aria-label={p.caption.slice(0, 60) || "Post"}>
+            <Link prefetch={false} key={p.id} href={`/p/${p.id}`} className="tile" aria-label={p.caption.slice(0, 60) || "Post"}>
               <PostThumb p={p} />
               {p.pinned && <span className="tile-pin" title="Pinned"><Icon name="tack" size={18} /></span>}
               {p.mediaKind === "video" && <span className="tile-badge"><Icon name="reels" size={18} /></span>}
@@ -401,7 +401,7 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, follows
 
 export function AccountRow({ p, extra }: { p: Profile; extra?: React.ReactNode }) {
   return (
-    <Link href={`/u/${p.username}`} className="list-row account-row">
+    <Link prefetch={false} href={`/u/${p.username}`} className="list-row account-row">
       <Avatar p={p} size={44} />
       <div style={{ minWidth: 0 }}>
         <b>{p.username}</b>
@@ -427,14 +427,14 @@ function MyBoards({ boards, main }: { boards: MyBoard[]; main: MyBoard["visibili
             <p className="muted small" style={{ margin: 0 }}>A board shows here once friends or everyone can see it. Tap one to change that.</p>
             <div className="shared-pick">
               {all.map((b) => (
-                <Link key={b.id} href={`/board?${b.id ? `b=${b.id}&` : ""}who=1`}>
+                <Link prefetch={false} key={b.id} href={`/board?${b.id ? `b=${b.id}&` : ""}who=1`}>
                   <Icon name={visIcon(b.visibility)} size={20} />
                   <span><b className="ellipsis">{b.name}</b><small>{b.visibility === "private" ? "Not on your profile" : b.visibility === "friends" ? "Friends see it" : "Everyone sees it"}</small></span>
                   <Icon name="right" size={16} />
                 </Link>
               ))}
             </div>
-            <Link className="btn block" href="/board">Go to my boards</Link>
+            <Link prefetch={false} className="btn block" href="/board">Go to my boards</Link>
           </div>
         </div>
       )}
@@ -444,8 +444,8 @@ function MyBoards({ boards, main }: { boards: MyBoard[]; main: MyBoard["visibili
 function BoardTabs({ base, board, others, open }: { base: string; board: boolean; others: SharedBoard[]; open: string | null }) {
   return (
     <nav className="bswitch center-row" aria-label="Boards">
-      {board && <Link href={`${base}?tab=board`} className={`bswitch-chip ${!open ? "on" : ""}`}>Life Board</Link>}
-      {others.map((b) => <Link key={b.id} href={`${base}?tab=board&board=${b.id}`} className={`bswitch-chip ${open === b.id ? "on" : ""}`}>{b.name}</Link>)}
+      {board && <Link prefetch={false} href={`${base}?tab=board`} className={`bswitch-chip ${!open ? "on" : ""}`}>Life Board</Link>}
+      {others.map((b) => <Link prefetch={false} key={b.id} href={`${base}?tab=board&board=${b.id}`} className={`bswitch-chip ${open === b.id ? "on" : ""}`}>{b.name}</Link>)}
     </nav>
   );
 }

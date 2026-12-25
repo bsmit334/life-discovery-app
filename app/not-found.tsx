@@ -17,7 +17,7 @@ export default function NotFound() {
       <p className="muted">It may have been removed, or the link has a typo. Here are some better places to be.</p>
       <div className="lost-ways">
         {WAYS.map((w) => (
-          <Link key={w.href} href={w.href} className="lost-way"><img src={unsplash(w.photo, 400, 1.25)} alt="" /><b>{w.label}</b></Link>
+          <Link key={w.href} href={w.href} className="lost-way"><img src={unsplash(w.photo, 400, 1.25)} alt="" loading="lazy" /><b>{w.label}</b></Link>
         ))}
       </div>
       <Link href="/home" className="btn primary">Go to Home</Link>

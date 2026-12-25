@@ -21,7 +21,8 @@ export async function call<T = any>(url: string, data?: unknown, method = "POST"
   return json as T;
 }
 
-const MAX_SIDE = 2560;
+/** Sharp on any phone. Photos straight from the camera used to go up at 2560, one to two megabytes each. */
+const MAX_SIDE = 1600;
 
 /**
  * Phones hide the exact spot a photo was taken inside the file. Redrawing the photo leaves that out
@@ -39,7 +40,7 @@ async function withoutHiddenDetails(file: File): Promise<File> {
   bmp.close();
   // See-through images stay PNG; Safari can't write WebP, so those become PNG too.
   const type = file.type === "image/jpeg" ? "image/jpeg" : "image/png";
-  const blob = await new Promise<Blob | null>((r) => c.toBlob(r, type, 0.9));
+  const blob = await new Promise<Blob | null>((r) => c.toBlob(r, type, 0.85));
   if (!blob) throw failed();
   return new File([blob], "photo", { type });
 }

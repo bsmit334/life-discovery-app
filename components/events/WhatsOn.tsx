@@ -1,4 +1,5 @@
 "use client";
+import { smallPhoto } from "@/lib/photoSize";
 import MoreInLively from "../search/MoreInLively";
 import Link from "next/link";
 import { useMemo, useState } from "react";
@@ -58,7 +59,7 @@ export default function WhatsOn({ events, photos = {}, today, cityName = "London
           <h1 className="page-title">What's on in {cityName}</h1>
           <p className="muted" style={{ margin: "4px 0 0" }}>Concerts, comedy, games, markets, classes and deals. Tap one to say you're going or bring a friend.</p>
         </div>
-        <Link href="/events/new" className="btn primary">Post an event</Link>
+        <Link prefetch={false} href="/events/new" className="btn primary">Post an event</Link>
       </div>
       <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search events, venues or artists" aria-label="Search events" />
       <div className="tabs">
@@ -120,7 +121,7 @@ export default function WhatsOn({ events, photos = {}, today, cityName = "London
                     {e.myRsvp && <span className="chip mini on">{e.myRsvp === "going" ? "You're going" : "Interested"}</span>}
                   </span>
                 </div>
-                {photos[e.id] && <img className="ev-thumb" src={photos[e.id]} alt="" loading="lazy" />}
+                {photos[e.id] && <img className="ev-thumb" src={smallPhoto(photos[e.id], 300)} alt="" loading="lazy" />}
               </Link>
             </li>
           );

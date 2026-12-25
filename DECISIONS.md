@@ -1094,3 +1094,11 @@ Brenden wants an AI in the app that can "adjust the boards, update things like m
 - **Four more text styles:** Poster, Elegant, Tall and Handwritten, as open-licence font files we host, so they look the same on every phone. A font only downloads when a board uses it.
 - **On the 36 newer colour combinations, saves without a photo take the board's accent colour** instead of Lively green.
 - No database change: it all lives in the board's saved style.
+
+## 121. Lighter photos and first opens (Dec 25, 2026, Brenden's request)
+- **Unsplash photos are asked for at quality 50, not 70** (`lib/photos.ts`, and `smallPhoto` for older addresses). Side by side they look the same, and they're about 30% lighter. Small pictures use `smallPhoto(url, 300)`: What's on went from 2.3 MB of photos to 0.6, Music from 1.9 to 0.5.
+- **Wide photos at the top of a section use `heroPhoto()`** (`lib/hero.ts`), which gives phones their own size and asks for it first.
+- **New uploads are at most 1600 pixels a side** (was 2560), about a third of the size and sharp on any phone. Older posts are unchanged.
+- **Photos further down a page wait** until they're near (`wait` on `Img`). A plain `<img>` without `loading="lazy"` is fetched first, even on the "not found" page, whose three photos came along with every page of the app.
+- **Food sends its first 60 places with the page** and the rest right after (`/api/food/places`). Toronto went from 281 KB to 22.
+- **Bars and circles no longer fetch ahead by themselves.** Those 20-odd small requests per page made taps no quicker in testing. The tabs still get ready (section on taps above).

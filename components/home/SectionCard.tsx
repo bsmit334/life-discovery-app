@@ -13,7 +13,7 @@ export default function SectionCard({ pick }: { pick: SectionPick }) {
   return (
     <section className="sec-card" ref={seen} data-activity={a.id} data-slot={pick.example.slot} data-section={pick.id}>
       <Link prefetch={false} href={pick.href} className="sec-open">
-        <Img media={{ ...a.media, large: a.media.large ?? a.media.url }} large alt="" />
+        <Img media={{ ...a.media, large: a.media.large ?? a.media.url }} large wait alt="" />
         <span className="sec-words"><h2>{pick.title}</h2><span className="sec-go">{pick.go}</span></span>
       </Link>
       <Link prefetch={false} href={`/activity/${a.id}`} className="sec-example">

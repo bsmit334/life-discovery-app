@@ -1,3 +1,4 @@
+import { smallPhoto } from "@/lib/photoSize";
 import Link from "next/link";
 import type { CityEventView } from "@/lib/cityEvents";
 import { dateLabel } from "./format";
@@ -10,7 +11,7 @@ export default function ForYouEvents({ items }: { items: { e: CityEventView; why
       <div className="shelf">
         {items.map(({ e, why, photo }) => (
           <Link prefetch={false} key={e.id} href={`/events/${e.id}`} className="shelf-card wk-card">
-            <div className="wk-photo"><img src={photo} alt="" loading="lazy" referrerPolicy="no-referrer" /></div>
+            <div className="wk-photo"><img src={smallPhoto(photo, 480)} alt="" loading="lazy" referrerPolicy="no-referrer" /></div>
             <div className="pin-title">{e.title}</div>
             <div className="pin-why">{[dateLabel(e.startsOn, e.endsOn), e.venue].filter(Boolean).join(" · ")}</div>
             {why && <div className="pin-why">{why}</div>}

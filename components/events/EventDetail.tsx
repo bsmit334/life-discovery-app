@@ -1,4 +1,5 @@
 "use client";
+import { smallPhoto } from "@/lib/photoSize";
 import PhotoCredit from "../PhotoCredit";
 import SafetyNote from "../SafetyNote";
 import { eventMapUrl, linkLabel } from "@/lib/eventLinks";
@@ -155,7 +156,7 @@ export default function EventDetail({ initial, photo, related, sameVenue, notes:
         <div className="ev-related">
           {related.map(({ e: r, photo: p }) => (
             <Link prefetch={false} key={r.id} href={`/events/${r.id}`} className="ev-rel">
-              <img src={p.src} alt="" loading="lazy" />
+              <img src={smallPhoto(p.src, 480)} alt="" loading="lazy" />
               <b>{r.title}</b>
               <span className="muted small">{dateLabel(r.startsOn, r.endsOn)}{r.venue && ` · ${r.venue}`}</span>
             </Link>

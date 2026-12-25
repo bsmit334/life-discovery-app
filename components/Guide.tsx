@@ -1,4 +1,5 @@
 "use client";
+import { smallPhoto } from "@/lib/photoSize";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { call } from "@/lib/client";
@@ -152,7 +153,7 @@ export default function Guide({ signedIn, initialInterests, cityName = "London" 
             {res.picks.map((p) => (
               <div key={p.id} className="gd-card">
                 <Link prefetch={false} href={`/activity/${p.id}`} className="gd-card-link">
-                  {p.photo && <img src={p.photo} alt="" loading="lazy" />}
+                  {p.photo && <img src={smallPhoto(p.photo, 480)} alt="" loading="lazy" />}
                   <div>
                     {p.fresh && <span className="chip mini">Something new</span>}
                     <b>{p.title}</b>
@@ -219,7 +220,7 @@ export default function Guide({ signedIn, initialInterests, cityName = "London" 
       {odd && (
         <div className="gd-odd" ref={oddCard} aria-live="polite">
           <Link prefetch={false} href={`/activity/${odd.id}`} className="gd-odd-link">
-            {odd.photo && <img key={odd.id} src={odd.photo} alt="" />}
+            {odd.photo && <img key={odd.id} src={smallPhoto(odd.photo, 800)} alt="" />}
             <span className="muted small">{odd.why.join(" · ")}</span>
             <b>{odd.title}</b>
             <span className="muted small">{[odd.costText, odd.timeText].filter(Boolean).join(" · ")}</span>

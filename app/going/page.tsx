@@ -1,3 +1,4 @@
+import { smallPhoto } from "@/lib/photoSize";
 import Link from "next/link";
 import Nav from "@/components/Nav";
 import DayPills from "@/components/DayPills";
@@ -170,7 +171,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ w
             <div className="out-list">
               {happening.map((e) => (
                 <Link prefetch={false} key={e.id} href={`/events/${e.id}`} className="out-card">
-                  <div className="out-photo"><img src={photoOf(e.id)} alt="" loading="lazy" /></div>
+                  <div className="out-photo"><img src={smallPhoto(photoOf(e.id) ?? "", 480)} alt="" loading="lazy" /></div>
                   <div className="out-body">
                     <b className="ellipsis">{e.title}</b>
                     <span className="muted small ellipsis">{[weekend ? nightLabel(e.startsOn < today ? today : e.startsOn, today) : "", e.venue, e.timeText].filter(Boolean).join(" · ")}</span>

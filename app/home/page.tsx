@@ -196,7 +196,7 @@ export default async function Home() {
         today={todayInLondon()}
         swipe={<SwipeHome userId={u.id} city={city} feed={feed} />}
         lead={weekly && (
-          <Link prefetch={false} href={`/activity/${weekly.activity.id}`} className="hf-lead"><Img media={weekly.activity.media} large alt="" /><b>{weekly.activity.title}</b></Link>
+          <Link prefetch={false} href={`/activity/${weekly.activity.id}`} className="hf-lead"><Img media={weekly.activity.media} large wait alt="" /><b>{weekly.activity.title}</b></Link>
         )}
         top={
           <>

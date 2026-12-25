@@ -1,6 +1,7 @@
 "use client";
 import { useRef, useState, type CSSProperties, type VideoHTMLAttributes } from "react";
 import { filterCss, objectPosition, slidesOf, type Slide } from "@/lib/postMedia";
+import { smallPhoto } from "@/lib/photoSize";
 import Icon from "./Icon";
 
 /** A video that plays only between its trim points, with its filter and framing. */
@@ -23,7 +24,7 @@ export function TrimmedVideo({ s, style, ...rest }: { s: Slide; style?: CSSPrope
 
 export function SlideMedia({ s, video, imgProps, style }: { s: Slide; video?: VideoHTMLAttributes<HTMLVideoElement>; imgProps?: React.ImgHTMLAttributes<HTMLImageElement>; style?: CSSProperties }) {
   if (s.kind === "video") return <TrimmedVideo s={s} style={style} {...video} />;
-  return <img src={s.url} alt="" {...imgProps} style={{ filter: filterCss(s.filter), objectPosition: objectPosition(s), ...style }} />;
+  return <img src={smallPhoto(s.url, 1000)} alt="" {...imgProps} style={{ filter: filterCss(s.filter), objectPosition: objectPosition(s), ...style }} />;
 }
 
 /** All of a post's photos/videos: one, or a swipeable carousel with dots like Instagram. */

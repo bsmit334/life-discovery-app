@@ -1,4 +1,5 @@
 "use client";
+import { smallPhoto } from "@/lib/photoSize";
 import { useGo } from "@/components/going";
 import Link from "next/link";
 import { Suspense, useEffect, useMemo, useState } from "react";
@@ -26,7 +27,7 @@ export function EventShelf({ title, events }: { title: string; events: FoundEven
       <div className="shelf">
         {events.map((e) => (
           <Link prefetch={false} key={e.id} href={`/events/${e.id}`} className="shelf-card">
-            <img src={e.photo} alt="" loading="lazy" referrerPolicy="no-referrer" />
+            <img src={smallPhoto(e.photo, 480)} alt="" loading="lazy" referrerPolicy="no-referrer" />
             <div className="pin-title">{e.title}</div>
             <div className="pin-why">{[e.when, e.venue].filter(Boolean).join(" · ")}</div>
           </Link>
@@ -93,7 +94,7 @@ export default function Discover({ recs, q, cat, events = [], found = [], kind =
         <button className={`pill ${cat === "all" ? "on" : ""}`} onClick={() => go("all")}>{q ? "All topics" : "For you"}</button>
         {CATEGORIES.map((c) => <button key={c} className={`pill ${cat === c ? "on" : ""}`} onClick={() => go(c)}>{CATEGORY_LABELS[c]}</button>)}
       </div>}
-      {q && total > 0 && <p className="muted search-count" role="status">{kind ? `Results` : `${total}${found.some(isCapped) ? "+" : ""} result${total === 1 ? "" : "s"}`} for “{q}” · <Link href="/discover" className="linkish">Clear</Link></p>}
+      {q && total > 0 && <p className="muted search-count" role="status">{kind ? `Results` : `${total}${found.some(isCapped) ? "+" : ""} result${total === 1 ? "" : "s"}`} for “{q}” · <Link prefetch={false} href="/discover" className="linkish">Clear</Link></p>}
       {top1 && <TopResult hit={top1} />}
       <EventShelf title="Events" events={events} />
       {lists.map((g) => <ResultGroup key={g.id} q={q} group={kind === "events" ? { ...g, label: "From business pages" } : g} all={!!kind} />)}
@@ -109,7 +110,7 @@ export default function Discover({ recs, q, cat, events = [], found = [], kind =
           <div className="place-row">
             {(allRows ? rows : rows.slice(0, 8)).map(({ activity: a, reasons }) => (
               <Link prefetch={false} key={a.id} href={`/activity/${a.id}`} className="place-chip">
-                {a.media.url ? <img src={a.media.url} alt="" loading="lazy" /> : <span className="chip-fallback" />}
+                {a.media.url ? <img src={smallPhoto(a.media.url, 300)} alt="" loading="lazy" /> : <span className="chip-fallback" />}
                 <span>
                   <b className="ellipsis">{a.title}</b>
                   <span className="muted small ellipsis">{near ? reasons[0] : [a.costText, a.address].filter((t) => t && !/^check /i.test(t)).join(" · ")}</span>
@@ -128,13 +129,13 @@ export default function Discover({ recs, q, cat, events = [], found = [], kind =
             <h2>{near && places && browsing ? `Nothing within ${radius} km` : q ? total ? `No places or ideas for “${q}”` : `Nothing in Lively for “${q}” yet` : "Nothing here yet"}</h2>
             <p className="muted">{near && places && browsing ? "Try a wider distance." : q ? "Check the spelling, or try one simpler word like pizza, climbing or music." : "Try another topic."}</p>
             <div className="row" style={{ justifyContent: "center" }}>
-              {q && <Link href="/discover" className="btn primary">Start over</Link>}
-              <Link href="/add" className="btn">Add a place</Link>
+              {q && <Link prefetch={false} href="/discover" className="btn primary">Start over</Link>}
+              <Link prefetch={false} href="/add" className="btn">Add a place</Link>
             </div>
           </div>
         }
       />}
-      {kind && !places && total > 0 && !lists.length && !events.length && <p className="muted center" style={{ padding: "40px 20px" }}>None of these for “{q}”. <Link href={searchHref(q)} className="linkish">See everything</Link></p>}
+      {kind && !places && total > 0 && !lists.length && !events.length && <p className="muted center" style={{ padding: "40px 20px" }}>None of these for “{q}”. <Link prefetch={false} href={searchHref(q)} className="linkish">See everything</Link></p>}
     </>
   );
 }
