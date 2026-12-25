@@ -217,10 +217,10 @@ export const GROUPS: Record<Section, Group[]> = {
       Video games: video-game-shop retro-games-tcg
       Plants: plant-shop hydroponics-shop
       Coins, watches & sneakers: coin-and-stamp-shop coins-stamps-cards watch-shop sneaker-shop
-      Board games & escape rooms: escape-room board-game-cafe board-games chess-club
+      Board games & escape rooms: escape-room board-game-cafe board-games chess-club card-club
       Watch sports: stadium watch-sports spectator
       Volunteering: volunteer food-bank animal-shelter habitat-restore blood-donation-centre
-      Community centres: community-centre ymca
+      Community centres: community-centre older-adult-centre ymca
       Cultural & newcomer: cultural-centre newcomer-centre lgbtq-group
       Attractions & event halls: attraction convention-centre convention-venue expo-hall events
       Gifts & curiosities: fragrance-shop crystal-and-mineral-shop pop-culture-gifts cat-cafe

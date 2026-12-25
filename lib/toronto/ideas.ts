@@ -6,6 +6,13 @@
 
 /** key -> where to start in Toronto ("" = no specific place). */
 export const TORONTO_STARTS: Record<string, string> = {
+  "bridge-card-game": "The University of Toronto Bridge Club's beginner day, usually in September and open to the public",
+  "tai-chi": "Taoist Tai Chi, 134 D'Arcy St",
+  "aquafit": "City of Toronto pools (look for aquafit in the drop-in schedule)",
+  "lawn-bowling": "West Toronto Lawn Bowling Club in Baird Park",
+  "community-band": "New Horizons Band of Toronto, 662 Victoria Park Ave",
+  "repair-cafe": "Repair Café Toronto events",
+  "clubs-for-55-and-older": "City of Toronto community centres (look for older adult programs)",
   "pok-mon-tcg-collecting": "Comic and card shops on the Map (try The Sword & Board or Dolly's Cards)",
   "pok-mon-tcg-league-play": "Weekly league nights at local game stores (Three Kingdoms Games, The Sword & Board)",
   "magic-the-gathering-commander-draft-friday-night": "Friday Night Magic at local game stores (Three Kingdoms Games, The Sword & Board)",
