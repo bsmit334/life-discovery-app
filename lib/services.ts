@@ -219,6 +219,11 @@ async function renewPublished(city: CityId, v: number): Promise<unknown> {
   return loadPublished(city, v);
 }
 
+/** Check the copies this server already has. Never reads a city nobody here has asked for (app/api/cron/warm). */
+export async function renewKept(): Promise<void> {
+  for (const [city, kept] of keptListings) if (kept.v === listingsVersion() && Date.now() - kept.at >= LISTINGS_FRESH_MS) await renewPublished(city, kept.v);
+}
+
 async function loadPublished(city: CityId, v: number): Promise<Activity[]> {
   const [rows, photos] = await Promise.all([(await db()).query(`select a.*, ${ROW_MARK("a")} ${publishedIn(city)}`), sitePhotoMap()]);
   // Chains and fast-food brands stay out of discovery (feed, Guide, search, related places).

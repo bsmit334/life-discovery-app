@@ -2,12 +2,22 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { freshDB } from "./helpers";
 import { track } from "@/lib/analytics";
 import { db, resetConnection } from "@/lib/db";
-import { allPublished, signup } from "@/lib/services";
+import { allPublished, renewKept, signup } from "@/lib/services";
 import { sitePhotoMap } from "@/lib/sitephoto";
 
 // The first page after a quiet spell answers from memory, and the newer copy is there for the next one.
 describe("after a quiet spell", () => {
   beforeAll(freshDB);
+
+  it("keeping the server awake never reads listings by itself", async () => {
+    const d = await db(), real = d.query;
+    let big = 0;
+    d.query = (async (s: string, p?: unknown[]) => { const r = await real(s, p); if (r.length > 100) big++; return r; }) as typeof d.query;
+    await renewKept();
+    d.query = real;
+    expect(big).toBe(0);
+  });
+
   afterAll(async () => { vi.useRealTimers(); await resetConnection(); });
 
   it("listings and photos don't make the page wait, then catch up", async () => {
