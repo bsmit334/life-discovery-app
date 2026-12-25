@@ -973,7 +973,7 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - **Scaling leaves cooking times and amounts inside the steps alone,** and says so. Timers only ring while Lively is open, and the page says that too.
 - **Deleting a board moves these up** instead of deleting them, like journals. Visitors to a board never see them.
 
-## 108. A 2027 board with friends (Dec 25, 2026, Brenden's request)
+## 109. A 2027 board with friends (Dec 25, 2026, Brenden's request)
 
 - **One page for a group of friends** (`/2027`): everyone's own list of goals and things to try, a shared list of things to do together, and cheers. `lib/yearBoards.ts` and `components/year/`, tables in `supabase/053_year_boards.sql`. Until that runs, it stays hidden.
 - **Its own page, not another collage.** A Life Board shows saves and photos. This one is about people, progress and cheering, so it has its own layout and a link beside your boards.
