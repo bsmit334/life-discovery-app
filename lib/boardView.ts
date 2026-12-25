@@ -39,6 +39,7 @@ export function lookIn(style: BoardStyle, key: string | null): BoardStyle {
     layout: own.layout ?? chain.slice(1).find((x) => x.layout && x.layout !== "free")?.layout ?? calm,
     font: pick("font") ?? style.font,
     overlap: pick("overlap") ?? style.overlap,
+    fine: { ...style.fine, ...Object.assign({}, ...chain.map((x) => x.fine ?? {}).reverse()) },
     ...(theme || bg ? { bgColor: bg ?? null, bgPhoto: null, inkColor: null, accentColor: null, paperColor: null } : {}),
     ...Object.fromEntries((["inkColor", "accentColor", "paperColor"] as const).map((k) => [k, pick(k)] as const).filter(([, v]) => v)),
   };

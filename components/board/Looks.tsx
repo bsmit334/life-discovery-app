@@ -3,7 +3,7 @@
 // Board items and your own cards (words and photos) are laid out together.
 import { shortName } from "@/lib/shortName";
 import type { CSSProperties, ReactNode } from "react";
-import { isDark, type BoardCard } from "@/lib/boardTheme";
+import { CARD_COLORS, isDark, type BoardCard } from "@/lib/boardTheme";
 export { SHAPE_CLIP } from "@/lib/boardShapes";
 import { SHAPE_CLIP } from "@/lib/boardShapes";
 import { TileMedia, labelOf, photoOf, sheetSize, spokenTitle, tilt, type Item } from "./media";
@@ -34,6 +34,15 @@ export function CardFace({ card, compact }: { card: BoardCard; compact?: boolean
       </span>
     );
   }
+  if (card.kind === "heading" || card.kind === "divider") {
+    const own = card.color === CARD_COLORS[0] ? undefined : card.color;
+    const line = card.kind === "divider" && <span className={`cf-line ln-${card.line ?? "line"}`} aria-hidden />;
+    return (
+      <span className={`cf cf-${card.kind} ${compact ? "compact" : ""}`} style={own ? { color: own } : undefined}>
+        {line}{card.text && <span className="cf-text">{card.text}</span>}{card.text && line}
+      </span>
+    );
+  }
   const text = card.kind === "statement" || card.kind === "big" || card.kind === "label" ? card.text.toUpperCase() : card.text;
   const font: CSSProperties =
     card.kind === "quote" ? { fontFamily: SERIF, fontStyle: "italic" }
@@ -49,7 +58,7 @@ export function CardFace({ card, compact }: { card: BoardCard; compact?: boolean
 
 const VISION_SPANS: [number, number][] = [[2, 4], [2, 3], [2, 2], [2, 3], [2, 4], [2, 2], [3, 3], [2, 3], [1, 3], [2, 2], [2, 4], [3, 2], [2, 3], [1, 2]];
 const cardSpan = (c: BoardCard): [number, number] =>
-  c.kind === "photo" ? [2, 3] : c.kind === "label" ? [2, 1] : c.text.length > 60 ? [3, 3] : c.text.length > 24 ? [2, 3] : [2, 2];
+  c.kind === "photo" ? [2, 3] : c.kind === "label" || c.kind === "divider" ? [2, 1] : c.text.length > 60 ? [3, 3] : c.text.length > 24 ? [2, 3] : [2, 2];
 
 interface Common {
   pieces: Piece[];

@@ -118,7 +118,7 @@ export function placeAll(p: Pick<BoardPicture, "free"> & { look: Pick<PictureLoo
     let x = 0;
     for (const part of parts) {
       const cw = (w - gap * (count - 1)) * part, piece = pieces[n];
-      const shape: ShapeId = piece.shape ?? (printed ? "polaroid" : l === "torn" ? "torn" : l === "shapes" ? SHAPES[n % 9] : piled ? LAYERED[n % 9] : l === "vision" || l === "grid" ? "rect" : "round");
+      const shape: ShapeId = piece.shape ?? (printed ? "polaroid" : l === "torn" ? "torn" : l === "shapes" ? SHAPES[n % 9] : l === "bubbles" ? "circle" : l === "arches" ? "arch" : piled ? LAYERED[n % 9] : l === "vision" || l === "grid" ? "rect" : "round");
       // A collage overlaps a little. Even shapes stay even, in the middle of their place.
       const over = (n: number) => (piled ? Math.min(n * 1.1, n + 60) : n), even = SQUARE_SHAPES.includes(shape) && !piece.card;
       const side = over(Math.min(cw, rh)), sw = even ? side : over(cw), sh = even ? side : over(rh);

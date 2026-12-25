@@ -260,7 +260,7 @@ export async function foldBoard(userId: string, id: string): Promise<{ section: 
   const inner = b.style.sections.filter((x) => x.key !== key && !have.has(x.key)).map((x) => ({ ...x, parent: x.parent && x.parent !== key ? x.parent : key }));
   const keep = new Set(inner.map((x) => x.key));
   // A board that never got its own look takes on your Life Board's.
-  const look: BoardSection = { key, name: b.name.slice(0, 40), theme: b.style.theme === DEFAULT_STYLE.theme ? null : b.style.theme, layout: b.style.layout === DEFAULT_STYLE.layout ? null : b.style.layout, cover: b.style.photos.__cover ?? null, font: b.style.font === DEFAULT_STYLE.font ? null : b.style.font, bgColor: b.style.bgColor, inkColor: b.style.inkColor, accentColor: b.style.accentColor, paperColor: b.style.paperColor, overlap: b.style.overlap, parent: null };
+  const look: BoardSection = { key, name: b.name.slice(0, 40), theme: b.style.theme === DEFAULT_STYLE.theme ? null : b.style.theme, layout: b.style.layout === DEFAULT_STYLE.layout ? null : b.style.layout, cover: b.style.photos.__cover ?? null, font: b.style.font === DEFAULT_STYLE.font ? null : b.style.font, bgColor: b.style.bgColor, inkColor: b.style.inkColor, accentColor: b.style.accentColor, paperColor: b.style.paperColor, overlap: b.style.overlap, ...(b.style.fine ? { fine: b.style.fine } : {}), parent: null };
   await saveBoardStyle(userId, {
     sections: [...style.sections, ...(have.has(key) ? [] : [look]), ...inner],
     cards: [...style.cards, ...b.style.cards.filter((c) => !style.cards.some((x) => x.id === c.id)).map((c) => ({ ...c, section: c.section && keep.has(c.section) ? c.section : key }))],

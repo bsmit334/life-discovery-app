@@ -31,7 +31,7 @@ export function layBoard(layout: string, count: { squares: number; blocks?: numb
   }
   const spreads = Math.max(1, Math.ceil(count.pieces / 7));
   const beside = Math.min(spreads, Math.max(1, Math.round(Math.sqrt(spreads * shape * 1.7))));
-  const width = layout === "cover" ? (shape < 1 ? 600 : 900) : layout === "free" ? 1000 : isCollageLayout(layout) ? beside * 540 : cols * CELL;
+  const width = layout === "cover" ? (shape < 1 ? 600 : 900) : layout === "free" ? 1000 : layout === "banners" ? 640 : isCollageLayout(layout) ? beside * 540 : cols * CELL;
   return { width, cols, vision: Math.max(6, Math.round(width / 75)), pinned: Math.max(2, Math.round(width / 215)), spreads: beside };
 }
 

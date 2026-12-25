@@ -4,7 +4,7 @@ import { useState } from "react";
 import Icon from "../Icon";
 import PhotoPicker from "./PhotoPicker";
 import { CardFace } from "./Looks";
-import { BOARD_SHAPES, CARD_COLORS, CARD_KINDS, newCardId, type BoardCard, type CardKind, type ShapeId } from "@/lib/boardTheme";
+import { BOARD_SHAPES, CARD_COLORS, CARD_KINDS, DIVIDER_LINES, isRowCard, newCardId, type BoardCard, type CardKind, type DividerLine, type ShapeId } from "@/lib/boardTheme";
 
 const WORD_KINDS = (Object.keys(CARD_KINDS) as CardKind[]).filter((k) => k !== "photo" && k !== "shape");
 const SHAPE_WORDS = ["2027", "Yes", "Go", "Soon", "Dream", "Now", "Love", "Grow"];
@@ -26,8 +26,8 @@ export default function CardComposer({
   const [mode, setMode] = useState<"words" | "photo" | "shape">(initial?.kind === "photo" ? "photo" : initial?.kind === "shape" ? "shape" : "words");
   const [picking, setPicking] = useState(false);
   const set = (p: Partial<BoardCard>) => setCard((c) => ({ ...c, ...p }));
-  const ready = card.kind === "photo" ? !!card.photo : card.kind === "shape" ? true : card.text.trim().length > 0;
-  const preview: BoardCard = card.kind === "photo" || card.kind === "shape" || card.text.trim() ? card : { ...card, text: "Your words here" };
+  const ready = card.kind === "photo" ? !!card.photo : card.kind === "shape" || card.kind === "divider" ? true : card.text.trim().length > 0;
+  const preview: BoardCard = card.kind === "photo" || card.kind === "shape" || card.kind === "divider" || card.text.trim() ? card : { ...card, text: "Your words here" };
 
   return (
     <>
@@ -42,7 +42,7 @@ export default function CardComposer({
           <button role="tab" aria-selected={mode === "photo"} className={mode === "photo" ? "on" : ""} onClick={() => { setMode("photo"); set({ kind: "photo" }); }}>Your photo</button>
           <button role="tab" aria-selected={mode === "shape"} className={mode === "shape" ? "on" : ""} onClick={() => { setMode("shape"); set({ kind: "shape", shape: card.shape ?? "circle", color: card.color === CARD_COLORS[0] ? "#c5dc58" : card.color, text: card.text.slice(0, 24) }); }}>Shape</button>
         </div>
-        <div className={`ccomp-preview ${card.kind === "photo" ? "is-photo" : ""}`}>
+        <div className={`ccomp-preview ${card.kind === "photo" ? "is-photo" : ""} ${isRowCard(card.kind) ? "is-row" : ""}`}>
           {card.kind === "photo" && !card.photo ? (
             <button className="add-photo" onClick={() => setPicking(true)}><Icon name="image" size={22} /><span>{uploads ? "Upload or pick a photo" : "Pick a photo"}</span></button>
           ) : (
@@ -63,8 +63,8 @@ export default function CardComposer({
           </div>
         )}
         <div className="field">
-          <label htmlFor="cc-text">{mode === "photo" ? "Caption (optional)" : mode === "shape" ? "A word inside (optional)" : "Your words"}</label>
-          <textarea id="cc-text" value={card.text} maxLength={mode === "shape" ? 24 : 160} rows={2} placeholder={mode === "photo" ? "e.g. Me at the top, finally" : mode === "shape" ? "e.g. 2027" : "e.g. The best views come after the hardest climbs"} onChange={(e) => set({ text: e.target.value })} />
+          <label htmlFor="cc-text">{mode === "photo" ? "Caption (optional)" : mode === "shape" ? "A word inside (optional)" : card.kind === "divider" ? "Words in the middle (optional)" : "Your words"}</label>
+          <textarea id="cc-text" value={card.text} maxLength={mode === "shape" ? 24 : 160} rows={2} placeholder={mode === "photo" ? "e.g. Me at the top, finally" : mode === "shape" ? "e.g. 2027" : isRowCard(card.kind) ? "e.g. Before summer" : "e.g. The best views come after the hardest climbs"} onChange={(e) => set({ text: e.target.value })} />
           {mode !== "photo" && !card.text && (
             <div className="pills" style={{ marginTop: 6 }}>
               {(mode === "shape" ? SHAPE_WORDS : IDEAS).map((t) => <button key={t} className="pill" onClick={() => set({ text: t })}>{t}</button>)}
@@ -89,15 +89,24 @@ export default function CardComposer({
               <div className="ccomp-kinds">
                 {WORD_KINDS.map((k) => (
                   <button key={k} className={card.kind === k ? "on" : ""} onClick={() => set({ kind: k })} aria-pressed={card.kind === k}>
-                    <CardFace card={{ ...card, kind: k, text: CARD_KINDS[k].label }} compact />
+                    <CardFace card={{ ...card, kind: k, text: CARD_KINDS[k].label, ...(isRowCard(k) ? { color: CARD_COLORS[0] } : {}) }} compact />
                   </button>
                 ))}
               </div>
             </div>
+            {card.kind === "divider" && (
+              <div className="field">
+                <label>Line</label>
+                <div className="ccomp-lines" role="group" aria-label="Line">
+                  {(Object.keys(DIVIDER_LINES) as DividerLine[]).map((k) => { const sel = (card.line ?? "line") === k; return <button key={k} className={sel ? "on" : ""} aria-pressed={sel} onClick={() => set({ line: k })}><span className={`cf-line ln-${k}`} aria-hidden />{DIVIDER_LINES[k]}</button>; })}
+                </div>
+              </div>
+            )}
             <div className="field">
               <label>Colour</label>
               <div className="row" style={{ gap: 10, flexWrap: "wrap" }}>
-                {CARD_COLORS.map((c) => (
+                {isRowCard(card.kind) && <button className={`chip ${card.color === CARD_COLORS[0] ? "on" : ""}`} aria-pressed={card.color === CARD_COLORS[0]} onClick={() => set({ color: CARD_COLORS[0] })}>Same as the board</button>}
+                {CARD_COLORS.slice(isRowCard(card.kind) ? 1 : 0).map((c) => (
                   <button key={c} className={`ccomp-color ${card.color === c ? "on" : ""}`} style={{ background: c }} onClick={() => set({ color: c })} aria-label={`Colour ${c}`} aria-pressed={card.color === c} />
                 ))}
                 <AnyColour value={card.color} onPick={(c) => set({ color: c })} />

@@ -3,7 +3,7 @@
 // sections that open into their own boards, their own words. Read-only, and never more than the server sent.
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
-import { boardVars } from "./vars";
+import { boardVars, canvasLook, flipped, rowsOf } from "./vars";
 import { CardFace, CoverLayout, ScrapbookLayout, VisionLayout, type Piece } from "./Looks";
 import { CollageLayout } from "./Collage";
 import { TileMedia, labelOf, photoOf, sheetSize, themeLabel, tilt, type Item } from "./media";
@@ -14,7 +14,7 @@ import Icon from "../Icon";
 import { SECTION_PHOTOS, sectionPhoto } from "@/lib/photos";
 import { TITLE_ID, WIDEST, freeScope, freeWidth, layOf, type Area } from "@/lib/freeBoard";
 import { familyOf, lookIn, placesIn } from "@/lib/boardView";
-import { REELS_KEY, SECTION_PRESETS, arrange, autoSize, isCollageLayout, sectionTileId, weave, type TileSize } from "@/lib/boardTheme";
+import { REELS_KEY, SECTION_PRESETS, arrange, autoSize, isCollageLayout, isRowCard, isTileLayout, nameOnPhoto, sectionTileId, weave, type TileSize } from "@/lib/boardTheme";
 import { BOARD_STATE_LABELS } from "@/lib/types";
 import type { SharedBoard } from "@/lib/boards";
 
@@ -133,24 +133,24 @@ export default function SharedBoardView({ board, still }: { board: SharedBoard; 
         <CoverLayout {...common} title={title} tagline={tagline} year={year} coverUrl={inside ? conf(inside)?.cover ?? null : s.photos.__cover ?? (cover ? photoOf(cover, s.photos, true) : null)}
           planned={inKey(inside).filter((i) => i.state === "planning").length} sections={[]} onSection={none} sectionLabel={label} />
       ) : (
-        <div className={`bcanvas layout-${view.layout === "pinned" ? "pinned" : view.layout === "grid" ? "grid" : "collage"}`}>
-          {pieces.map((p) => {
+        rowsOf(pieces).map((group, g) => <div key={g} {...canvasLook(view, isTileLayout(view.layout) ? view.layout : "collage")}>
+          {group.map((p, at) => {
             const lean = view.layout === "pinned" ? ({ "--tilt": `${tilt(p.id)}deg` } as CSSProperties) : undefined, pin = view.layout === "pinned" && <span className="bt-pin" />;
-            if (p.kind === "card") return <div key={p.id} data-pid={p.id} className={`btile bcard sz-${s.sizes[p.id] ?? (p.card.kind === "photo" ? "t" : p.card.text.length > 60 ? "w" : "s")}`} style={lean}>{pin}<CardFace card={p.card} /></div>;
+            if (p.kind === "card") return <div key={p.id} data-pid={p.id} className={`btile bcard sz-${s.sizes[p.id] ?? (p.card.kind === "photo" ? "t" : p.card.text.length > 60 ? "w" : "s")} ${isRowCard(p.card.kind) ? "is-row" : ""}`} style={lean}>{pin}<CardFace card={p.card} /></div>;
             const i = p.item, sheet = sheetSize(i), named = !i.section && !sheet, note = named && !photoOf(i, photos) && i.cover?.kind !== "video", z = size(i, nth++);
             return (
-              <button key={p.id} data-pid={p.id} style={lean} className={`btile sz-${z} ${i.section ? "is-section" : ""} ${sheet ? "is-piece" : ""} ${note ? "is-note" : ""}`} onClick={() => open(i)} aria-label={named ? i.title : `Open ${i.title}`}>
+              <button key={p.id} data-pid={p.id} style={lean} className={`btile sz-${z} ${i.section ? "is-section" : ""} ${sheet ? "is-piece" : ""} ${note ? "is-note" : ""} ${flipped(at) ? "flip" : ""}`} onClick={() => open(i)} aria-label={named ? i.title : `Open ${i.title}`}>
                 {pin}
                 <div className="bt-media">
                   <TileMedia i={i} photos={photos} large={z === "l"} />
-                  {view.layout !== "grid" && view.layout !== "pinned" && named && !note && <><span className="bt-shade" /><span className="bt-title">{labelOf(i)}</span></>}
+                  {(nameOnPhoto(view.layout) || !isTileLayout(view.layout)) && named && !note && <><span className="bt-shade" /><span className="bt-title">{labelOf(i)}</span></>}
                   {badge(i)}
                 </div>
-                {(view.layout === "grid" || view.layout === "pinned") && named && !(note && view.layout === "pinned") && <span className="bt-caption">{labelOf(i)}</span>}
+                {(view.layout === "checker" || (isTileLayout(view.layout) && !nameOnPhoto(view.layout) && named && !(note && view.layout !== "grid"))) && <span className="bt-caption">{labelOf(i) || i.title}</span>}
               </button>
             );
           })}
-        </div>
+        </div>)
       )}
       {roaming && free && (
         <div className="shared-roam" role="dialog" aria-modal="true" aria-label={title}>

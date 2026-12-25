@@ -115,12 +115,20 @@ const POPS: Partial<Record<BoardThemeId, readonly [string, string, string]>> = {
   jungle: ["#f5d35e", "#6fc088", "#ff8fb1"],
   graphite: ["#7fa8ff", "#ff8f6b", "#dfe5ee"],
 };
+/** The newer combinations also colour the saves that have no photo. On the first 24 those stay green, as they were. */
+export const isNewTheme = (id: BoardThemeId) => !!POPS[id];
 export const popsOf = (id: BoardThemeId) => POPS[id] ?? (["#f1b5a0", "#9ec5e8", "#f4d35e"] as const);
 
 export const BOARD_LAYOUTS = {
   collage: { label: "Mood board", hint: "Big and small photos, edge to edge" },
   pinned: { label: "Pinned", hint: "Printed photos pinned to a wall" },
   grid: { label: "Grid", hint: "Even squares, tidy and calm" },
+  columns: { label: "Columns", hint: "Photos at their own heights, side by side" },
+  checker: { label: "Checkerboard", hint: "Photos and blocks of colour, taking turns" },
+  bubbles: { label: "Bubbles", hint: "Round photos, big and small" },
+  arches: { label: "Arches", hint: "A wall of arched windows" },
+  banners: { label: "Banners", hint: "Wide photos stacked up, with big names" },
+  film: { label: "Film strip", hint: "Frames on rolls of film" },
   free: { label: "Your own", hint: "Move, size, turn and layer anything, anywhere" },
   reels: { label: "Reels", hint: "Just your saved reels and posts, tall and full screen" },
   vision: { label: "Vision board", hint: "Packed photos with your words cut in, like a real vision board" },
@@ -130,6 +138,32 @@ export const BOARD_LAYOUTS = {
   shapes: { label: "Shapes", hint: "Circles, arches, bursts and pills with bold colour behind" },
   torn: { label: "Torn paper", hint: "Ripped edges, tape and cut-out letters" },
 } as const;
+
+/** Layouts made of tiles in rows and columns: these can be fine-tuned. */
+export const TILE_LAYOUTS = ["collage", "pinned", "grid", "columns", "checker", "bubbles", "arches", "banners", "film"] as const;
+export type TileLayoutId = (typeof TILE_LAYOUTS)[number];
+export const isTileLayout = (l: string): l is TileLayoutId => (TILE_LAYOUTS as readonly string[]).includes(l);
+/** What a tile looks like in each: its name on the photo (or under it), and whether you can make it bigger. */
+export const nameOnPhoto = (l: string) => l === "collage" || l === "bubbles" || l === "banners" || l === "film";
+export const sizesCount = (l: string) => l === "collage" || l === "pinned" || l === "columns" || l === "bubbles";
+
+/** Fine-tuning a tile layout. Whatever isn't set stays the way the layout comes. */
+export const FINE = {
+  gap: { label: "Space between", options: { none: "Touching", close: "Close", roomy: "Roomy", airy: "Airy" } },
+  corner: { label: "Corners", options: { square: "Square", soft: "Soft", round: "Round" } },
+  frame: { label: "Frame", options: { line: "Thin line", white: "White border", colour: "Colour border", double: "Double line", shadow: "Shadow" } },
+  names: { label: "Names", options: { off: "Hide names" } },
+} as const;
+export type FinePart = keyof typeof FINE;
+export type Fine = { [K in FinePart]?: keyof (typeof FINE)[K]["options"] };
+const FINE_PARTS = Object.keys(FINE) as FinePart[];
+/** Bubbles, arches and film have their own shape, so corners don't apply. Pinned prints have their own frame. */
+export const finePartsFor = (l: string): FinePart[] => (!isTileLayout(l) ? [] : FINE_PARTS.filter((p) => !(p === "corner" && ["bubbles", "arches", "film", "pinned"].includes(l)) && !(p === "frame" && ["film", "pinned"].includes(l))));
+export function cleanFine(v: unknown): Fine | null {
+  const x = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
+  const out = Object.fromEntries(FINE_PARTS.filter((p) => typeof x[p] === "string" && Object.prototype.hasOwnProperty.call(FINE[p].options, x[p] as string)).map((p) => [p, x[p]]));
+  return Object.keys(out).length ? (out as Fine) : null;
+}
 
 /** The collage layouts that place photos in shapes and let them overlap. */
 export const COLLAGE_LAYOUTS = ["layered", "shapes", "torn"] as const;
@@ -179,8 +213,14 @@ export const CARD_KINDS = {
   sticky: { label: "Sticky note" },
   photo: { label: "Your photo" },
   shape: { label: "Shape" },
+  heading: { label: "Heading" },
+  divider: { label: "Divider" },
 } as const;
 export type CardKind = keyof typeof CARD_KINDS;
+/** A heading or a divider takes a whole row on a tile layout. The first colour in the list means the board's own text colour. */
+export const isRowCard = (k: CardKind) => k === "heading" || k === "divider";
+export const DIVIDER_LINES = { line: "Line", dots: "Dots", dash: "Dashes", double: "Double", wave: "Wave", stars: "Stars" } as const;
+export type DividerLine = keyof typeof DIVIDER_LINES;
 export const CARD_COLORS = ["#efe9e1", "#2b2724", "#164a3a", "#c5dc58", "#ffffff", "#d9c7b8", "#fff7c2", "#f1b5a0", "#9ec5e8", "#f4d35e", "#e86a4a", "#b9a6e0"] as const;
 export interface BoardCard {
   id: string;
@@ -192,6 +232,8 @@ export interface BoardCard {
   section: string | null;
   /** For a shape you add yourself: which shape. */
   shape?: ShapeId;
+  /** For a divider: how the line is drawn. */
+  line?: DividerLine;
 }
 /** A board has no size limit to run into. These only stop a broken or hostile page from filling the database. */
 export const MAX_CARDS = 2000;
@@ -210,6 +252,10 @@ export const BOARD_FONTS = {
   serif: { label: "Editorial", family: '"Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif' },
   rounded: { label: "Rounded", family: 'ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", "Varela Round", system-ui, sans-serif' },
   mono: { label: "Typewriter", family: 'ui-monospace, "SF Mono", Menlo, Consolas, "Courier New", monospace' },
+  poster: { label: "Poster", family: '"Anybody Poster", Impact, sans-serif' },
+  elegant: { label: "Elegant", family: '"Playfair Display", Didot, "Bodoni MT", Georgia, serif' },
+  tall: { label: "Tall", family: '"Bebas Neue", "Avenir Next Condensed", Impact, sans-serif' },
+  hand: { label: "Handwritten", family: '"Caveat", "Bradley Hand", "Segoe Print", cursive' },
 } as const;
 export type BoardFontId = keyof typeof BOARD_FONTS;
 
@@ -239,6 +285,7 @@ export interface BoardSection {
   accentColor?: string | null;
   paperColor?: string | null;
   overlap?: OverlapLevel | null;
+  fine?: Fine | null;
 }
 /** Sections can sit inside sections, up to this many levels deep. */
 export const MAX_SECTION_DEPTH = 3;
@@ -292,6 +339,8 @@ export interface BoardStyle {
   labels: Record<string, string>;
   /** How much the collage layouts pile up. */
   overlap: OverlapLevel;
+  /** Space, corners, frames and names on a tile layout. */
+  fine?: Fine | null;
   /** true: the main board also shows every save that's inside a section, not just the section's photo. */
   showAll: boolean;
   /** Kinds of saves whose section was deleted on this board: they sit loose on it instead of making a section again. */
@@ -344,6 +393,7 @@ export function cleanStyle(input: unknown, base: BoardStyle = DEFAULT_STYLE): Bo
     for (const [k, v] of Object.entries(i.labels as Record<string, unknown>).slice(0, MAX_KEYS)) if (ID.test(k) && str(v, LABEL_MAX)) out.labels[k] = str(v, LABEL_MAX);
   }
   if (has("overlap") && (i.overlap === 0 || i.overlap === 1 || i.overlap === 2)) out.overlap = i.overlap;
+  if (has("fine")) { const f = cleanFine(i.fine); if (f) out.fine = f; else delete out.fine; }
   if (has("flat") && Array.isArray(i.flat)) out.flat = [...new Set(i.flat.filter((x): x is string => typeof x === "string").map(sectionKey).filter(Boolean))].slice(0, 100);
   if (has("off") && Array.isArray(i.off)) out.off = [...new Set(i.off.filter((x): x is string => typeof x === "string" && FREE_KEY.test(x)))].slice(0, MAX_KEYS);
   if (i.album === true) out.album = true;
@@ -402,6 +452,7 @@ export function cleanStyle(input: unknown, base: BoardStyle = DEFAULT_STYLE): Bo
         bgColor: typeof x.bgColor === "string" && /^#[0-9a-f]{6}$/i.test(x.bgColor) ? x.bgColor.toLowerCase() : null,
         ...Object.fromEntries((["inkColor", "accentColor", "paperColor"] as const).filter((k) => hex(x[k])).map((k) => [k, hex(x[k])])),
         overlap: x.overlap === 0 || x.overlap === 1 || x.overlap === 2 ? x.overlap : null,
+        ...(cleanFine(x.fine) ? { fine: cleanFine(x.fine) } : {}),
       });
     }
     // A parent must be another section; no loops, and not too deep.
@@ -430,12 +481,12 @@ export function cleanStyle(input: unknown, base: BoardStyle = DEFAULT_STYLE): Bo
       if (!id || !kind || seen.has(id)) continue;
       const text = typeof x.text === "string" ? x.text.replace(/[\r\t]+/g, " ").replace(/ {2,}/g, " ").trim().slice(0, 160) : "";
       const photo = kind === "photo" ? cleanPhotoUrl(x.photo) : null;
-      if (kind === "photo" ? !photo : kind === "shape" ? false : !text) continue;
+      if (kind === "photo" ? !photo : kind === "shape" || kind === "divider" ? false : !text) continue;
       const shape = kind === "shape" ? (typeof x.shape === "string" && x.shape in BOARD_SHAPES ? (x.shape as ShapeId) : "circle") : undefined;
       seen.add(id);
       const color = typeof x.color === "string" && hex(x.color) ? hex(x.color)! : CARD_COLORS[0];
       const section = typeof x.section === "string" && x.section ? sectionKey(x.section) || null : null;
-      out.cards.push({ id, kind, text: kind === "shape" ? text.slice(0, 24) : text, color, photo, section, ...(shape ? { shape } : {}) });
+      out.cards.push({ id, kind, text: kind === "shape" ? text.slice(0, 24) : text, color, photo, section, ...(shape ? { shape } : {}), ...(kind === "divider" ? { line: typeof x.line === "string" && Object.prototype.hasOwnProperty.call(DIVIDER_LINES, x.line) ? (x.line as DividerLine) : ("line" as const) } : {}) });
       if (out.cards.length >= MAX_CARDS) break;
     }
   }

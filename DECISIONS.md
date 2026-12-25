@@ -1040,3 +1040,11 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - **"Why this?" says so** when the age range is the only reason.
 - **Where the leanings come from:** `lib/ageRange.ts` names the surveys. The differences they show are small, which is why the lift is. Crafts and card games are our own judgment.
 - **Database: `supabase/057_age_range.sql`.** Until it runs, the question stays hidden and nothing changes.
+## 115. More layout features (Dec 25, 2026, Brenden's request)
+
+- **Six more ready-made layouts:** Columns, Checkerboard, Bubbles, Arches, Banners and Film strip. They're the same tiles in new CSS (`app/board-layouts.css`), so photos, dates and names work as on the others, on shared boards too.
+- **Fine-tuning** (space, corners, frame, hide names) sits under Layout in Customize, only where it applies (`finePartsFor`). Tapping a choice again goes back to how the layout comes. A section adds its own on top of the board's.
+- **Headings and dividers** are two more kinds of card. On tile layouts each takes a row of its own, and tiles never slip past it (`rowsOf`). They use the board's text colour unless one is picked.
+- **Four more text styles:** Poster, Elegant, Tall and Handwritten, as open-licence font files we host, so they look the same on every phone. A font only downloads when a board uses it.
+- **On the 36 newer colour combinations, saves without a photo take the board's accent colour** instead of Lively green.
+- No database change: it all lives in the board's saved style.
