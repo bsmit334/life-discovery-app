@@ -34,6 +34,24 @@ describe("after a quiet spell", () => {
     expect((await allPublished("london"))[0]).not.toBe(old);
   }, 60_000);
 
+  it("doesn't read thousands of listings again when nothing changed, and does when one did", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const d = await db(), real = d.query;
+    let big = 0;
+    d.query = (async (s: string, p?: unknown[]) => { const r = await real(s, p); if (r.length > 100) big++; return r; }) as typeof d.query;
+    const settle = async () => { vi.setSystemTime(Date.now() + 5 * 60_000); const l = await allPublished("london"); await new Promise((r) => setTimeout(r, 1500)); return l; };
+    await settle(); await settle();
+    big = 0;
+    const list = await settle();
+    expect((await settle())[0]).toBe(list[0]);
+    expect(big).toBe(0);
+    // Changed by hand in the database, so no server is told.
+    await real("update /* by hand */ public.activities set title = 'Changed by hand' where id = $1", [list[0].id]);
+    await settle();
+    expect((await allPublished("london")).find((a) => a.id === list[0].id)!.title).toBe("Changed by hand");
+    d.query = real;
+  }, 60_000);
+
   it("saves a screenful of seen cards in one trip", async () => {
     const u = await signup({ email: "quiet@test.dev", name: "Quinn", password: "test-pass-1" });
     const ids = (await allPublished("london")).slice(0, 20).map((a) => a.id);

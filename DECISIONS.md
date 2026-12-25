@@ -1039,3 +1039,4 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - What friends change can be up to 5 minutes old on a kept page. Pulling down, or tapping the lit tab, is always fresh.
 - Profiles and Life Boards ask the database for everything at once instead of one after another (profile 122 to 76 ms on our test server, board 99 to 76). Saved posts' pictures come in one query (`postCovers`).
 - `/api/cron/warm` runs every five minutes so the server and its kept listings are awake. It costs next to nothing on Vercel Pro and needs no secret.
+- Listings are about 5 MB a city, and Supabase counts every byte sent (its free plan includes 5 GB a month; reading them again every two minutes had used roughly that in five days). A server now asks for one short mark first (`lib/sameRows.ts`) and reads the rows again only when something changed. Do the same for any other big table that's kept in memory.
