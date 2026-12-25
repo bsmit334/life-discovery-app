@@ -993,3 +993,11 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - **It outlives its maker.** If they leave or delete their account, whoever has been on it longest looks after it. Your own list leaves with you.
 - **The picture for Instagram has only your own list,** never a friend's name or goal.
 - The suggestion on Home ends January 31. After that Home only shows it to people on a board.
+
+## 110. Macros in the food diary (Dec 25, 2026, Brenden's request)
+
+- **Protein, carbs and fat are part of the food diary,** not a separate tracker: each food, each meal, the day, and the last 7 days. The diary now starts on "Calories and macros", with "Just calories" and "Just the food" one tap away.
+- **Your own daily targets in grams** (`supabase/054_macro_targets.sql`). Until that file runs, everything else works and the target boxes stay hidden.
+- **The rules from section 39 still hold.** We never suggest a target, being over looks the same as being under, and three targets that add up to under 1,200 calories aren't accepted.
+- **Calories left blank are worked out from the grams** (4 for protein and carbs, 9 for fat), only for food typed in by hand.
+- **The 7-day average leaves out today and days with no macros,** so an unfinished day doesn't pull it down. Things without macros are counted out loud under the day's totals.

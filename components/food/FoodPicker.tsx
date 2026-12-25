@@ -5,7 +5,7 @@ import { portionOf, type Food } from "@/lib/foodKinds";
 export interface Picked { name: string; amount: string; kcal: number; protein: number; carbs: number; fat: number }
 
 /** Search the food list, choose how much, and hand back the numbers. */
-export default function FoodPicker({ onPick, action, numbers = true }: { onPick: (p: Picked) => void; action: string; numbers?: boolean }) {
+export default function FoodPicker({ onPick, action, numbers = true, macros = false }: { onPick: (p: Picked) => void; action: string; numbers?: boolean; macros?: boolean }) {
   const [q, setQ] = useState("");
   const [foods, setFoods] = useState<Food[] | null>(null);
   const [food, setFood] = useState<Food | null>(null);
@@ -26,6 +26,10 @@ export default function FoodPicker({ onPick, action, numbers = true }: { onPick:
   const count = Number(n.replace(",", "."));
   const ok = Number.isFinite(count) && count > 0 && count <= 5000;
   const got = food && ok ? portionOf(food, count * units[unit].grams) : null;
+  function about(f: Food) {
+    const p = f.portions[0] ?? { label: "100 g", grams: 100 }, x = portionOf(f, p.grams);
+    return `${x.kcal} cal${macros ? ` · ${x.protein} g protein · ${x.carbs} g carbs · ${x.fat} g fat` : ""} in ${p.label}`;
+  }
   function choose(f: Food) {
     setFood(f);
     setUnit(0);
@@ -44,7 +48,7 @@ export default function FoodPicker({ onPick, action, numbers = true }: { onPick:
           <input type="search" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} placeholder="Search a food, like banana" aria-label="Search foods" autoComplete="off" />
           {foods && (
             <ul className="food-hits">
-              {foods.map((f) => <li key={f.name}><button type="button" onClick={() => choose(f)}><b>{f.name}</b>{numbers && <span className="muted small">{f.portions[0] ? `${portionOf(f, f.portions[0].grams).kcal} cal in ${f.portions[0].label}` : `${f.kcal} cal in 100 g`}</span>}</button></li>)}
+              {foods.map((f) => <li key={f.name}><button type="button" onClick={() => choose(f)}><b>{f.name}</b>{numbers && <span className="muted small">{about(f)}</span>}</button></li>)}
               {!foods.length && <li className="muted small" style={{ padding: 10 }}>Nothing by that name. Try a plainer word, or type it in yourself.</li>}
             </ul>
           )}

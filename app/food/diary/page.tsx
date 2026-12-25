@@ -20,7 +20,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
       <Nav admin={u.role === "admin"} name={u.name} />
       <FoodTabs on="diary" />
       {!d.available ? <div className="panel mid"><h1>Food diary</h1><p>This isn&apos;t switched on yet. It needs a quick database update.</p></div>
-        : <Diary key={day} day={day} today={cityToday()} entries={d.entries} week={d.week} recent={d.recent} settings={d.settings} recipes={mine.guides.map((g) => ({ id: g.id, title: g.title, ...g.data.nutrition }))} />}
+        : <Diary key={day} day={day} today={cityToday()} entries={d.entries} week={d.week} recent={d.recent} settings={d.settings} canTarget={d.canTarget} recipes={mine.guides.map((g) => ({ id: g.id, title: g.title, ...g.data.nutrition }))} />}
     </main>
   );
 }
