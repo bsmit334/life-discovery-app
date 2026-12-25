@@ -17,6 +17,7 @@ import { topicLabel, topicsOf, type Topic } from "./topics";
 import { CATEGORY_LABELS } from "./types";
 import { bottomLevel, topLevel } from "./ownRange";
 import { isFree } from "./price";
+import { ageNudge } from "./ageRange";
 
 export type Slot = "familiar" | "adjacent" | "surprise";
 
@@ -147,6 +148,11 @@ export function scoreActivity(a: Activity, prefs: Preferences, nowMs = Date.now(
   if (prefs.social === "social" && a.social === "social") reasons.push("A good way to meet people");
   if (prefs.time === "evening" && /full day|weekend/i.test(a.timeText)) fit -= 0.6;
   if (!inSeason(a, new Date(nowMs).getMonth())) fit -= OUT_OF_SEASON;
+
+  // A small lift from an age range they chose to share. Never a penalty (lib/ageRange.ts).
+  const nudge = ageNudge(topicsOf(a), a.category, prefs);
+  fit += nudge;
+  if (nudge && !reasons.length) reasons.push("A small nudge from the age range you shared");
 
   const ageDays = (nowMs - Date.parse(a.createdAt)) / 864e5;
   const freshness = Math.max(0, 0.3 - ageDays / 100);

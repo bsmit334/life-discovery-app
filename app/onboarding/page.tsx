@@ -16,7 +16,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ n
   if (prefs.onboarded) redirect(back ?? "/board");
   return (
     <>
-      <QuickStart name={u.name} initial={{ interests: prefs.interests, budget: prefs.budget }} city={await currentCityId()} next={back} />
+      <QuickStart name={u.name} initial={{ interests: prefs.interests, budget: prefs.budget, ageRange: prefs.ageRange }} city={await currentCityId()} next={back} />
       <AccountLink username={u.username} />
     </>
   );

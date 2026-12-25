@@ -1031,7 +1031,17 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - **A new combination is six colours, not three:** background, words, accent, and three more (`popsOf`) for the shapes behind photos, so the Shapes layout matches the board.
 - **The first 24 are unchanged,** including the shared set behind their shapes, so nobody's board looks different.
 
-## 114. The New Year's goal tracker (Dec 25, 2026, Brenden's request)
+## 114. An age range you can choose to share (Dec 25, 2026, Brenden's request)
+
+- **Brenden asked for age to help pick what appeals, without discriminating.** This changes one line of section 81, where age wasn't used at all. Gender still isn't.
+- **Optional, three broad ranges** (18 to 34, 35 to 54, 55 and over), asked at set-up and in Settings. Off until someone picks one, and "Rather not say" clears it. We still never store a date of birth.
+- **It can only lift ideas, never lower or hide one.** The most it adds is 0.4. Picking an interest adds 2, and the lift shrinks with everything Lively learns. If someone passes on a topic, it stops for that topic.
+- **Never for jobs, courses, prices, paid spots, events, posts or people.** Nobody else sees it.
+- **"Why this?" says so** when the age range is the only reason.
+- **Where the leanings come from:** `lib/ageRange.ts` names the surveys. The differences they show are small, which is why the lift is. Crafts and card games are our own judgment.
+- **Database: `supabase/057_age_range.sql`.** Until it runs, the question stays hidden and nothing changes.
+
+## 115. The New Year's goal tracker (Dec 25, 2026, Brenden's request)
 
 - **The same page as the 2027 board, not a second one.** "Just me" and "With friends" both start a board. With nobody else asked, it shows only your goals, and friends can be invited any time. Tables: `supabase/055_goal_tracker.sql`, which has to run before this version is published, because without it `/2027` hides itself.
 - **Four ways to track:** tick it off, count up, so many times a week, or get a number from where it is now to where you want it. The words usually say which ("Work out 3 times a week", "Save $2,000"), and it can be changed later.

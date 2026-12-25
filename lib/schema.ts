@@ -1251,6 +1251,8 @@ create table if not exists food_settings (
   goal int,
   updated_at timestamptz not null default now()
 );
+-- an age range someone chose to share (supabase/057)
+alter table preferences add column if not exists age_range text;
 -- daily protein, carbs and fat targets (supabase/054)
 alter table food_settings add column if not exists protein_goal int;
 alter table food_settings add column if not exists carbs_goal int;
