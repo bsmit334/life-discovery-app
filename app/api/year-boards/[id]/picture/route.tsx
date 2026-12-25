@@ -19,7 +19,7 @@ const EMOJI = /[\p{Extended_Pictographic}\p{Emoji_Modifier}\u200d\ufe0f\u{1f1e6}
 export const GET = api<Ctx>(async (u, req, { params }) => {
   const b = await getYearBoard(u.id, (await params).id);
   const off = new Set((new URL(req.url).searchParams.get("off") ?? "").split(",").filter(Boolean));
-  const mine = b.goals.filter((g) => g.userId === u.id && !g.together && !off.has(g.id));
+  const mine = b.goals.filter((g) => g.userId === u.id && !g.together && !g.onlyMe && !off.has(g.id));
   const shown = mine.slice(0, MOST), more = mine.length - shown.length;
   const load = (p: string) => fetch(new URL(p, req.url)).then((r) => { if (!r.ok) throw new Error("font"); return r.arrayBuffer(); });
   const [fonts, logo] = await Promise.all([

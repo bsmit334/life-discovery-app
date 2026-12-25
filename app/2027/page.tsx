@@ -11,8 +11,8 @@ import { GOAL_IDEAS, TOGETHER_IDEAS, YEAR, yearBoardPath, yearLine } from "@/lib
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
-  title: `Make a ${YEAR} board with friends · Lively`,
-  description: "Everyone adds goals and things to try, and you cheer each other on through the year. Free.",
+  title: `Track your ${YEAR} goals · Lively`,
+  description: "Set your New Year's goals and track them all year, on your own or with friends cheering you on. Free.",
 };
 
 /** Your 2027 boards, or a way to start one. With just one board, it opens. ?new=1 stays here to start another. */
@@ -25,13 +25,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ n
     <main className="page">
       <Nav admin={u?.role === "admin"} name={u?.name} guest={!u} />
       <div className="mid yb">
-        {[...invites.map((i) => ({ ...i, line: `${i.from} invited you` })), ...boards.map((b) => ({ ...b, line: yearLine(b.done, b.total) }))].map((b) => (
+        {[...invites.map((i) => ({ ...i, line: `${i.from} invited you` })), ...boards.map((b) => ({ ...b, line: yearLine(b.done, b.total, undefined, b.weekly) }))].map((b) => (
           <Link key={b.id} href={yearBoardPath(b.id)} className="yb-home small"><Big /><b className="ellipsis">{b.name}</b><span>{b.line}</span><People people={b.people} size={26} max={4} /></Link>
         ))}
         <header className="yb-hero">
           <Big />
-          <h1>Do {YEAR} with your friends</h1>
-          <p>One board for all of you. Everyone adds goals and things to try, and you cheer each other on through the year.</p>
+          <h1>What are you going for in {YEAR}?</h1>
+          <p>Set your New Year&apos;s goals, add progress as you go, and see how each one is doing. Do it on your own, or with friends who cheer you on.</p>
           <StartYear guest={!u} />
         </header>
         <div className="yb-sheets">

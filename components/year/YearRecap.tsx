@@ -140,7 +140,7 @@ export default function YearRecap({ data, today, photosOn, next }: { data: YearD
           {note && <p className="small center" role="status">{note}</p>}
         </>
       )}
-      {next && <Link href={YEAR_PATH} className="btn block">{next === "open" ? `Open your ${YEAR} board` : `What's next? Start your ${YEAR} board`}</Link>}
+      {next && <Link href={YEAR_PATH} className="btn block">{next === "open" ? `Open your ${YEAR} goals` : `What's next? Set your ${YEAR} goals`}</Link>}
       <p className="muted small center">Only you see this page. Nothing is posted until you share it. Your notes, your journals and your friends&apos; names are never on it. {has && <>Everything here comes from your <Link href="/board?tab=journey" className="linkish small">Journey</Link>, your posts and nights you were in for.</>}</p>
 
       {playing !== null && drawn.length > 0 && <YearPlayer pages={drawn} start={Math.min(playing, drawn.length - 1)} canShare={canShare} posting={posting} note={note} onShare={(d) => share([d])} onStory={photosOn ? toStory : undefined} onClose={() => { setPlaying(null); setNote(""); }} />}
