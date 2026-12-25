@@ -1,0 +1,25 @@
+import { notFound } from "next/navigation";
+import Nav from "@/components/Nav";
+import YearRecap from "@/components/year/YearRecap";
+import { cityToday } from "@/lib/dates";
+import { listJourneyPhotos } from "@/lib/journey";
+import { requirePageUser } from "@/lib/session";
+import { storageMode } from "@/lib/storage";
+import { cleanYear } from "@/lib/yearKinds";
+import { yearFor } from "@/lib/yearRecap";
+
+export const dynamic = "force-dynamic";
+
+/** Your year on Lively, as pages made to be posted. Only you can open it. */
+export default async function Page({ params }: { params: Promise<{ year: string }> }) {
+  const today = cityToday(), year = cleanYear((await params).year, today);
+  if (!year) notFound();
+  const u = await requirePageUser();
+  const [data, photos] = await Promise.all([yearFor(u.id, u.name, year), listJourneyPhotos(u.id)]);
+  return (
+    <main className="page">
+      <Nav admin={u.role === "admin"} name={u.name} />
+      <YearRecap data={data} today={today} photosOn={photos.available && storageMode() !== "off"} />
+    </main>
+  );
+}

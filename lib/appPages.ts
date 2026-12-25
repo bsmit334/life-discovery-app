@@ -79,6 +79,7 @@ export const APP_PAGES: AppPage[] = [
   { title: "Journey", about: "What you've tried, with your notes and photos", href: "/board?tab=journey", icon: "journey", member: true, also: ["tried", "diary", "memories", "history", "reflections"] },
   { title: "Your weekend picks", about: "Ideas picked for this weekend", href: "/weekend", icon: "calendar", member: true, also: ["weekend", "this weekend", "weekend ideas"] },
   { title: "Your recap", about: "What you did this month, ready to share", href: "/recap", icon: "spark", member: true, also: ["recap", "wrapped", "monthly summary", "stats"] },
+  { title: "Your 2026 in Lively", about: "Your year as pages for your Instagram story", href: "/recap/2026", icon: "spark", member: true, also: ["2026", "my 2026", "year in review", "year recap", "yearly recap", "wrapped", "my year", "best of 2026", "new year"] },
   { title: "Your profile", about: "Your posts, photo and page design", href: "/profile", icon: "user", member: true, also: ["profile", "my profile", "my posts", "my account", "design profile", "highlights"] },
   { title: "Food diary", about: "Private notes on what you eat", href: "/food/diary", icon: "note", member: true, also: ["calories", "calorie tracker", "track food", "macros", "meals", "protein"] },
   { title: "Write a recipe", about: "Add your own recipe", href: "/food/recipes/new", icon: "note", member: true, also: ["add recipe", "new recipe", "create recipe"] },
