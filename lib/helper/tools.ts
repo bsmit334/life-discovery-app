@@ -5,7 +5,7 @@
 import { cleanPiece, PIECE_KINDS, type PieceKind } from "../boardPieces";
 import { listPieces } from "../boardBlocks";
 import { listBoards } from "../boards";
-import { BOARD_FONTS, BOARD_LAYOUTS, BOARD_LOOKS, BOARD_THEMES, CARD_COLORS, CARD_KINDS, cleanStyle, MAX_CARDS, newCardId, SECTION_PRESETS, sectionKey, type BoardLookId, type BoardStyle } from "../boardTheme";
+import { BOARD_FONTS, BOARD_LAYOUTS, BOARD_LOOKS, BOARD_THEMES, CARD_COLORS, CARD_KINDS, cleanStyle, MAX_CARDS, newCardId, SECTION_PRESETS, sectionKey, THEME_MOODS, type BoardLookId, type BoardStyle } from "../boardTheme";
 import { newEntry, type Cookbook } from "../cookbookKinds";
 import { addDays, cityToday } from "../dates";
 import { AppError } from "../errors";
@@ -166,15 +166,19 @@ async function lookAtBoards(t: Turn) {
   const main = await lookOf(t.userId, null);
   return { boards: [{ board: "", name: main.title || "Life Board", main: true }, ...boards.filter((b) => b.role === "owner" && !b.style.album).map((b) => ({ board: b.id, name: b.name, who_sees_it: b.visibility }))] };
 }
+/** A board has no size limit, but reading all of a huge one would be slow and cost more. */
+const MOST = 200;
 async function lookAtBoard(t: Turn, i: In) {
   const board = str(i.board) || null, s = await lookOf(t.userId, board);
   const [{ pieces }, items] = await Promise.all([listPieces(t.userId, board), saves(t.userId, board)]);
+  const mine = pieces.filter((p) => p.mine);
   return {
     name: s.title, line_under_it: s.tagline, colours: s.theme, layout: s.layout, writing: s.font,
     sections: s.sections.map((x) => ({ key: x.key, name: x.name, ...(x.parent ? { inside: x.parent } : {}) })),
     words: s.cards.filter((c) => c.text).map((c) => c.text),
-    pieces: pieces.filter((p) => p.mine).map((p) => ({ id: p.id, kind: p.kind, name: label(p), section: p.section, ...(s.off.includes(p.id) ? { off: true } : {}), can_open: isThing(p.kind) || p.kind === "recipe" || p.kind === "program" })),
-    saves: items.slice(0, 200).map((x) => ({ id: x.id, name: x.title, section: sectionKey(x.theme), ...(s.off.includes(x.id) ? { off: true } : {}) })),
+    pieces: mine.slice(0, MOST).map((p) => ({ id: p.id, kind: p.kind, name: label(p), section: p.section, ...(s.off.includes(p.id) ? { off: true } : {}), can_open: isThing(p.kind) || p.kind === "recipe" || p.kind === "program" })),
+    saves: items.slice(0, MOST).map((x) => ({ id: x.id, name: x.title, section: sectionKey(x.theme), ...(s.off.includes(x.id) ? { off: true } : {}) })),
+    ...(mine.length > MOST || items.length > MOST ? { not_listed: `Only the first ${MOST} of each are here. There are ${mine.length} pieces and ${items.length} saves.` } : {}),
   };
 }
 async function changeBoard(t: Turn, i: In) {
@@ -325,7 +329,7 @@ program (fitness plan by the week): {about, weeks, sessions:[{id, name, time, mo
 board and section only apply to things that live on a board (not recipe or program).`, { kind: one(NAMES), title: S, data: { type: "object" }, board: S, section: S }, ["kind", "title", "data"]),
   tool("add_recipe_to_cookbook", "Suggests putting a recipe in a cookbook: one of theirs by id, or a new one, which is also saved with their recipes.", { cookbook: S, recipe: { ...S, description: "An own_ id. Leave out for a new one." }, new_recipe: RECIPE, chapter: S }, ["cookbook"]),
   tool("change_board", "Suggests changes to how a board looks and what goes where. Put every change to one board in one call. Nothing is deleted: take_off only hides something from the board. A section can be named by its name or key, including one added in the same call.", {
-    board: { ...S, description: "The board's id, or empty for the main Life Board." }, name: S, line_under_it: S, look: { ...one(BOARD_LOOKS), description: "Sets colours, layout and writing together." }, colours: one(BOARD_THEMES), layout: one(BOARD_LAYOUTS), writing: one(BOARD_FONTS),
+    board: { ...S, description: "The board's id, or empty for the main Life Board." }, name: S, line_under_it: S, look: { ...one(BOARD_LOOKS), description: "Sets colours, layout and writing together." }, colours: { ...one(BOARD_THEMES), description: Object.values(THEME_MOODS).map((m) => `${m.label}: ${m.themes.join(", ")}`).join(". ") }, layout: one(BOARD_LAYOUTS), writing: one(BOARD_FONTS),
     add_sections: L(S), rename_sections: L({ type: "object", properties: { section: S, name: S }, required: ["section", "name"] }), move: L({ type: "object", properties: { id: S, section: S }, required: ["id", "section"] }),
     take_off: L(S), put_back: L(S), add_words: L({ type: "object", properties: { text: S, style: { type: "string", enum: ["quote", "label", "big", "hand", "statement", "sticky"] }, section: S }, required: ["text"] }),
   }),

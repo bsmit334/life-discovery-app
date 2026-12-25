@@ -1,10 +1,10 @@
 // The colours and font of a board look, as CSS variables. Kept apart from Board so small pages can use it.
 import type { CSSProperties } from "react";
-import { BOARD_FONTS, BOARD_THEMES, contrast, isDark, type BoardStyle, type BoardThemeId } from "@/lib/boardTheme";
+import { BOARD_FONTS, BOARD_THEMES, contrast, isDark, popsOf, type BoardStyle, type BoardThemeId } from "@/lib/boardTheme";
 
 export function themeVars(id: BoardThemeId): CSSProperties {
-  const t = BOARD_THEMES[id];
-  return { "--b-bg": t.bg, "--b-ink": t.ink, "--b-sub": t.sub, "--b-accent": t.accent, "--b-card": t.card, "--b-on": isDark(t.accent) ? "#ffffff" : "#14211b" } as CSSProperties;
+  const t = BOARD_THEMES[id], [p1, p2, p3] = popsOf(id);
+  return { "--b-bg": t.bg, "--b-ink": t.ink, "--b-sub": t.sub, "--b-accent": t.accent, "--b-card": t.card, "--b-pop1": p1, "--b-pop2": p2, "--b-pop3": p3, "--b-on": isDark(t.accent) ? "#ffffff" : "#14211b" } as CSSProperties;
 }
 
 /** The theme, then your own colour, photo and font on top. */

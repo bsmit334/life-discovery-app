@@ -13,7 +13,7 @@ import { ownPiece } from "./ownGuides";
 import { isBook } from "./bookKinds";
 import { settleBook } from "./bookServer";
 
-export const MAX_PIECES = 400;
+export const MAX_PIECES = 2000;
 const MAX_BYTES = 120_000;
 /** A cookbook or a long list holds many small things. */
 const MAX_BOOK_BYTES = 300_000;

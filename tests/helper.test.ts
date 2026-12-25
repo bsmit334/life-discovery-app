@@ -5,7 +5,8 @@ import { freshDB } from "./helpers";
 import { db } from "@/lib/db";
 import { cityToday } from "@/lib/dates";
 import { addPiece, listPieces, updatePiece } from "@/lib/boardBlocks";
-import { getBoardStyle } from "@/lib/boardStyle";
+import { getBoardStyle, saveBoardStyle } from "@/lib/boardStyle";
+import { BOARD_THEMES } from "@/lib/boardTheme";
 import { addEditor, createBoard, listBoards } from "@/lib/boards";
 import { cleanCookbook } from "@/lib/cookbookKinds";
 import { cleanCollection } from "@/lib/collectionKinds";
@@ -226,6 +227,19 @@ describe("boards", () => {
     await addEditor(me.id, mine.id, bo.id);
     await addPiece(bo.id, { kind: "note", data: { title: "Bo wrote this", text: "x" }, boardId: mine.id, section: "", shared: true });
     expect(await use(t, "look_at_board", { board: mine.id })).not.toContain("Bo wrote this");
+  });
+  it("knows every colour combination, and can put one on and take it off again", async () => {
+    await saveBoardStyle(me.id, { bgColor: "#123456" });
+    const t = turn(me), before = (await getBoardStyle(me.id)).style;
+    const colours = (toolsFor(false).find((x) => x.name === "change_board")!.input_schema.properties as any).colours;
+    expect(colours.enum).toEqual(Object.keys(BOARD_THEMES));
+    for (const c of colours.enum) expect(colours.description).toContain(c);
+    await use(t, "change_board", { colours: "matcha" });
+    expect(t.changes[0].lines).toContainEqual({ label: "Colours", before: "Lively", after: "Matcha" });
+    await decide(me.id, t.changes[0].id, "save");
+    expect((await getBoardStyle(me.id)).style).toMatchObject({ theme: "matcha", bgColor: null });
+    await decide(me.id, t.changes[0].id, "undo");
+    expect((await getBoardStyle(me.id)).style).toEqual(before);
   });
   it("never opens journals or bookings", async () => {
     const j = await addPiece(me.id, { kind: "journal", data: { title: "Diary" }, boardId: null, section: "" }), k = await addPiece(me.id, { kind: "booking", data: { title: "Flight", code: "ABC123" }, boardId: null, section: "" }), t = turn(me);

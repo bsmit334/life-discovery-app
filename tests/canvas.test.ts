@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_ZOOM, fitAll, keepInside, layBoard, minZoom, onPiece, openView, steppedBack, zoomAt } from "../lib/canvas";
+import { MAX_ZOOM, fitAll, keepInside, layBoard, minZoom, FARTHEST, lookingAt, onPiece, openView, roam, steppedBack, tether, touches, zoomAt } from "../lib/canvas";
 import { cleanStyle, DEFAULT_STYLE, sectionTileId } from "../lib/boardTheme";
 
 const phone = { w: 390, h: 664 }, desk = { w: 1280, h: 728 }, room = { top: 62, right: 14, bottom: 150, left: 14 };
@@ -18,7 +18,7 @@ describe("full-screen Life Board", () => {
     expect(v.s).toBeGreaterThanOrEqual(0.62);
     expect(minZoom(board, phone, room)).toBeLessThanOrEqual(fitAll(board, phone, room));
   });
-  it("moves in both directions but never off the screen", () => {
+  it("opens lined up with the screen", () => {
     const board = { w: 1440, h: 1600 };
     const far = keepInside({ x: -9999, y: -9999, s: 1 }, board, phone, room);
     expect(far.x).toBe(phone.w - room.right - board.w);
@@ -26,6 +26,24 @@ describe("full-screen Life Board", () => {
     expect(keepInside({ x: 500, y: 500, s: 1 }, board, phone, room)).toEqual({ x: room.left, y: room.top, s: 1 });
     const small = keepInside({ x: 0, y: 0, s: 1 }, { w: 100, h: 100 }, phone, room);
     expect(small.x).toBe((phone.w - 100) / 2);
+  });
+  it("has no edges to run into when you move around", () => {
+    for (const [x, y] of [[-90000, -90000], [90000, 4000], [12, -350000]]) expect(roam({ x, y, s: 1 }, phone)).toEqual({ x, y, s: 1 });
+    const end = roam({ x: 1e9, y: -1e9, s: 2 }, phone), seen = lookingAt(end, phone);
+    expect(seen.x + seen.w / 2).toBeCloseTo(-FARTHEST);
+    expect(seen.y + seen.h / 2).toBeCloseTo(FARTHEST);
+  });
+  it("lines up a board whose pieces sit left of and above where it started", () => {
+    const wide = { x: -3000, y: -2000, w: 5000, h: 4000 }, s = fitAll(wide, phone, room), v = keepInside({ x: 0, y: 0, s }, wide, phone, room);
+    const seen = lookingAt(v, phone);
+    expect(seen.x).toBeLessThanOrEqual(wide.x);
+    expect(seen.x + seen.w).toBeGreaterThanOrEqual(wide.x + wide.w);
+    expect(seen.y).toBeLessThanOrEqual(wide.y);
+  });
+  it("stops a flick before the board is gone", () => {
+    const board = { x: -200, y: 0, w: 1000, h: 1000 };
+    for (const [x, y] of [[-9000, 0], [9000, 9000], [0, -9000]]) expect(touches(board, lookingAt(tether({ x, y, s: 1 }, board, phone), phone))).toBe(true);
+    expect(tether({ x: -100, y: -40, s: 1 }, board, phone)).toEqual({ x: -100, y: -40, s: 1 });
   });
   it("zooms around your fingers and stops at the limits", () => {
     const v = { x: -100, y: -50, s: 1 }, at = { x: 200, y: 300 };

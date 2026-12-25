@@ -7,7 +7,7 @@ import Icon from "../Icon";
 import { call } from "@/lib/client";
 import { BOARD_TYPES, type BoardType, type BoardTypeId } from "@/lib/boardTypes";
 import { BOARD_THEMES, type BoardThemeId } from "@/lib/boardTheme";
-import { themeVars } from "./vars";
+import Swatches, { Swatch } from "./Swatches";
 import { readRecord } from "@/lib/records";
 import { cityToday } from "@/lib/dates";
 import type { BoardPerson } from "@/lib/boards";
@@ -151,9 +151,11 @@ export default function BoardSwitcher({ boards, current, main, mainName, albumsO
             {!t && (
               <div className="field">
                 <label>Colours</label>
-                <div className="theme-swatches all">
-                  {(allColours ? themes : [...new Set([...themes.slice(0, 6), theme])]).map((k) => <button key={k} className={`swatch ${theme === k ? "on" : ""}`} style={themeVars(k)} aria-pressed={theme === k} onClick={() => setTheme(k)}><span className="swatch-chip"><i /><i /></span>{BOARD_THEMES[k].label}</button>)}
-                </div>
+                {allColours ? <Swatches all value={theme} onPick={setTheme} /> : (
+                  <div className="theme-swatches all">
+                    {[...new Set([...themes.slice(0, 6), theme])].map((k) => <Swatch key={k} theme={k} on={theme === k} onPick={() => setTheme(k)} />)}
+                  </div>
+                )}
                 {!allColours && <button type="button" className="linkish" style={{ marginTop: 10 }} onClick={() => setAllColours(true)}>Show all {themes.length} colours</button>}
               </div>
             )}
