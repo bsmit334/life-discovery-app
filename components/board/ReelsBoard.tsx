@@ -51,7 +51,7 @@ function ReelViewer({ list, start, onClose }: { list: Item[]; start: number; onC
             <div className="sr-info">
               <b>{i.title}</b>
               <div className="row">
-                {i.cover && <Link href={i.cover.href} className="btn white">Open the post</Link>}
+                {i.cover && i.cover.href !== "#" && <Link href={i.cover.href} className="btn white">Open the post</Link>}
                 {i.activityId && <Link href={`/activity/${i.activityId}`} className="btn glass">Open the idea</Link>}
               </div>
             </div>
