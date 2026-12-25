@@ -363,7 +363,7 @@ Instagram's layout (Reels and Friends tabs, choose what your feed shows), but th
 - The server runs in Montréal (`regions` in `vercel.json`), next to the database. It used to run in Washington, so every question to the database crossed the border and back.
 - Published listings are kept in server memory (`allPublished`): changes show at once on the same server, within about two minutes on others. Never edit an item from it in place. Any write to `activities` through `lib/db.ts` clears it.
 - Built-in content is checked once per released version, not on every server start (mark: `app_flags` key `seeded:<version>`).
-- No `loading.tsx` files (since section 115): React holds a finished page back about 300 ms once a loading screen has been shown, and they were shown on every tap. The tapped tab lights up at once, the old page stays, and grey shapes only cover it after 350 ms (`components/PageChrome.tsx`, `PageLoading.tsx`).
+- No `loading.tsx` files (since section 117): React holds a finished page back about 300 ms once a loading screen has been shown, and they were shown on every tap. The tapped tab lights up at once, the old page stays, and grey shapes only cover it after 350 ms (`components/PageChrome.tsx`, `PageLoading.tsx`).
 - Links in long lists use `prefetch={false}`: each visible link was asking the server for its page.
 - Card grids load in separate blocks of 36, so cards already on screen never move. Photos have their space set before they load.
 - The map fetches small pins from `/api/map/pins` and draws only what's on screen. Never put a whole city's places in a page.
@@ -1041,7 +1041,30 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - **Where the leanings come from:** `lib/ageRange.ts` names the surveys. The differences they show are small, which is why the lift is. Crafts and card games are our own judgment.
 - **Database: `supabase/057_age_range.sql`.** Until it runs, the question stays hidden and nothing changes.
 
-## 115. Taps between pages are nearly instant (Dec 25, 2026, Brenden's request)
+## 115. The New Year's goal tracker (Dec 25, 2026, Brenden's request)
+
+- **The same page as the 2027 board, not a second one.** "Just me" and "With friends" both start a board. With nobody else asked, it shows only your goals, and friends can be invited any time. Tables: `supabase/055_goal_tracker.sql`, which has to run before this version is published, because without it `/2027` hides itself.
+- **Four ways to track:** tick it off, count up, so many times a week, or get a number from where it is now to where you want it. The words usually say which ("Work out 3 times a week", "Save $2,000"), and it can be changed later.
+- **Progress is a list of entries** with a day and a note, so a missed day can be added and a mistake taken back. Goals that go up by one get a +1, on Home too. Notes on your own goals are never sent to friends.
+- **"On track" or what this month needs,** worked out to the end of the month. It never says someone is behind. No streaks, and a weekly goal simply starts over on Monday.
+- **Any goal can be private.** Friends don't see it, its count, or that it exists, and it stays out of the shared picture. A number like body weight is up to the person to add, so Lively doesn't suggest one.
+
+## 116. The AI helper, built and switched off (Dec 25, 2026, Brenden's request)
+
+Brenden wants an AI in the app that can "adjust the boards, update things like my fitness programs, calories or recipes", and asked for the framework first. No AI account, key or paid call was made.
+
+- **The AI never writes anything.** It can read, and it can suggest. A suggestion is a card with before and after, kept in `helper_changes` until someone presses Save. Saving goes through the same functions as a change made by hand, so every check and limit still applies, and each step gives back the step that undoes it.
+- **What isn't on the card can't be saved.** The card is worked out from the data itself (`lib/helper/outline.ts`), not from what the AI says it did. `tests/helper.test.ts` changes every detail and checks a line shows.
+- **Nothing is written over.** If the thing changed after the suggestion, saving or undoing stops and says so.
+- **Off means off.** Members see no page, link or mention until `HELPER_MODEL`, `ANTHROPIC_API_KEY` and `HELPER_FOR=everyone` are all set. Admins get a practice version with a few fixed phrases that never contacts an AI.
+- **Each person turns it on, and the food diary is a second, separate yes.** Without that yes the AI isn't even given the diary's tools. It never opens journals, messages, bookings, photos, logged workouts, or what a friend made.
+- **It can't make up calories.** A number has to come from Lively's food list or the person's own words, checked in code. It never proposes a calorie target, and the 1,200 lowest still holds.
+- **It can't delete** boards, plans or recipes. It can take something off a board, which only hides it.
+- **Two spending limits:** dollars a month for the whole app, checked before every call, and messages a day for each person. Ready for three Claude sizes, so the choice is one setting.
+- **The conversation isn't kept.** It lives in the browser until the page closes. Suggested changes are kept 30 days so they can be undone.
+- **Someone who sounds in crisis gets the support card,** and their words aren't sent to an AI.
+
+## 117. Taps between pages are nearly instant (Dec 25, 2026, Brenden's request)
 - Measured first: every tap took 350 to 450 ms, longer than loading the page from scratch, because of the loading screens (see "Speed"). They're gone; `tests/keptPages.test.ts` keeps them out.
 - The other bottom tabs are fetched about a second after a page settles, code included (`components/going.ts`), at most once a minute, and not for people who asked their phone to save data. Tapping one then needs no trip at all.
 - The main browsing pages stay in the browser for 5 minutes after a visit (Life Board 1 minute), so going back is instant. The list is `lib/keptPages.ts`. Messages, notifications and plans with friends are never kept.

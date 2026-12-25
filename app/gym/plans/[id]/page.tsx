@@ -4,6 +4,7 @@ import ProgramPlan from "@/components/gym/ProgramPlan";
 import Icon from "@/components/Icon";
 import Nav from "@/components/Nav";
 import OwnActions from "@/components/own/OwnActions";
+import { helperLink } from "@/lib/helper";
 import { listPieces } from "@/lib/boardBlocks";
 import { readOwnGuide } from "@/lib/ownGuides";
 import { daysAWeek, ownPlanId, ownSessions, ownWeeks } from "@/lib/ownKinds";
@@ -33,7 +34,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         <span className="muted small">{g.mine ? (g.hidden ? "Hidden by a curator. Only you can see it." : g.shared ? "Shared with other members" : "Only you can see this") : <>Fitness plan by <Link className="linkish" href={`/u/${g.by.username}`}>@{g.by.username}</Link></>}</span>
         <h1>{g.title}</h1>
         {p.about && <p className="own-about">{p.about}</p>}
-        <OwnActions id={g.id} kind="program" mine={g.mine} shared={g.shared} hidden={g.hidden} admin={u?.role === "admin"} guest={!u} back="/gym?tab=mine" />
+        <OwnActions id={g.id} kind="program" mine={g.mine} shared={g.shared} hidden={g.hidden} admin={u?.role === "admin"} guest={!u} back="/gym?tab=mine" helper={g.mine && (await helperLink(u))} />
         <div className="hs-facts">
           <div><span className="muted small">How often</span><b>{daysAWeek(p)}</b></div>
           <div><span className="muted small">Length</span><b>{p.weeks} {p.weeks === 1 ? "week" : "weeks"}</b></div>

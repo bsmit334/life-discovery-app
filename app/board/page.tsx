@@ -23,6 +23,7 @@ import { REELS_KEY, sectionKey } from "@/lib/boardTheme";
 import { slidesOf } from "@/lib/postMedia";
 import { myYear } from "@/lib/yearBoards";
 import { getBoardVisibility } from "@/lib/sharing";
+import { helperLink } from "@/lib/helper";
 import BoardSwitcher, { ShareBoardPromo } from "@/components/board/BoardSwitcher";
 
 export const dynamic = "force-dynamic";
@@ -37,7 +38,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
   const boardsFor = listBoards(u.id);
   // Another of your boards, if you picked one; otherwise your personal board.
   const picked = async () => (sp.b ? (await boardsFor).boards.find((b) => b.id === sp.b) ?? null : null);
-  const [items, goals, style, reflections, journey, shareLink, other, vis, year, current, plan, album, books, trained, peeks, placesOn] = await Promise.all([
+  const [items, goals, style, reflections, journey, shareLink, other, vis, year, current, plan, album, books, trained, peeks, placesOn, helper] = await Promise.all([
     listBoard(u.id).then(async (saved) => {
       const covers = postCovers(saved.flatMap((b) => b.postId ?? []), u.id).catch(() => new Map<string, PostView>());
       return Promise.all(saved.map(async (b) => {
@@ -47,7 +48,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
     }),
     listGoals(u.id), getBoardStyle(u.id), listReflections(u.id), listJourneyPhotos(u.id), myShareLink(u.id, "board"), boardsFor, getBoardVisibility(u.id), myYear(u.id),
     picked(), picked().then((b) => listPieces(u.id, b?.id ?? null)), picked().then((b) => listPhotos(u.id, b?.id ?? null)), journalPeeks(u.id), trainedDays(u.id),
-    boardsFor.then((o) => albumPeeks(u.id, o.boards.filter((b) => b.style.album).map((b) => b.id))), boardPlacesOn(),
+    boardsFor.then((o) => albumPeeks(u.id, o.boards.filter((b) => b.style.album).map((b) => b.id))), boardPlacesOn(), helperLink(u),
   ]);
   const section = sp.s === REELS_KEY ? REELS_KEY : typeof sp.s === "string" ? sectionKey(sp.s) || null : null;
   // On a board you share with friends, their saves on it too: titles, photos and the idea only.
@@ -97,6 +98,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
         askBook={typeof sp.book === "string" ? sp.book : null}
         piecesOn={plan.available}
         placesOn={placesOn}
+        helper={helper}
         album={album.photos}
         albumOn={album.available}
         askInvite={sp.invite === "1" && current?.role === "owner"}
