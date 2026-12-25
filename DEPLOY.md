@@ -165,6 +165,6 @@ Members ask for a change in their own words ("make Friday's workout shorter"), s
 2. Try it at `/helper` as an admin, or add `HELPER_FOR` in Vercel with usernames (`sam,alex`) and redeploy.
 3. To use a real AI (this costs money): make an account at https://platform.claude.com, buy credits, leave automatic reload off, and make a key.
 4. In Vercel, Settings, Environment Variables, add `ANTHROPIC_API_KEY` (the key) and `HELPER_MODEL` (`haiku`, `sonnet` or `opus`), then redeploy. Only admins and `HELPER_FOR` get it so far.
-5. When you're happy with it, set `HELPER_FOR` to `everyone` and redeploy. The privacy policy then names Anthropic by itself.
+5. When you're happy with it, set `HELPER_FOR` to `everyone` and redeploy. The privacy policy then names Anthropic by itself. Raise `TERMS_VERSION` to that day in the same update, so everyone is shown the change and asked to agree.
 
 Limits: `HELPER_MONTHLY_LIMIT` is in US dollars for the whole app (10 if you leave it out). Once it's reached the helper stops until the 1st. A few answers already under way can go slightly over. `HELPER_DAILY_MESSAGES` is for each person (20 if you leave it out). To switch it off, delete `ANTHROPIC_API_KEY` and redeploy.
