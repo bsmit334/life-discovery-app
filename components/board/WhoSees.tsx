@@ -39,6 +39,14 @@ const names = (xs: string[]) => {
   return first.length < 3 ? first.join(" and ") : `${first.slice(0, 2).join(", ")} and ${first.length - 2} more`;
 };
 
+/** Said when it's saved, and again whenever the sheet opens on a setting that's already on. */
+const SEES: Record<Choice, string> = {
+  only: "Only you can see it now.",
+  people: "Only the people you picked can see it now.",
+  friends: "Your friends can see it now.",
+  public: "Everyone on Lively can see it now.",
+};
+
 export default function WhoSees({ board, main, saves, username, album, shown, askLook, plansOn, onSave, onInvite, onClose }: {
   /** One of your other boards, or null for your main Life Board. */
   board: { id: string; name: string; visibility: Vis; editors: { id: string; name: string }[] } | null;
@@ -91,6 +99,8 @@ export default function WhoSees({ board, main, saves, username, album, shown, as
   const show: Shown = { look, plans: (!!board || look) && plans && plansOn > 0 };
   const reshown = open && ((!board && look !== shown.look) || show.plans !== (shown.plans && plansOn > 0));
   const same = pick === now && !linkEnds && !reshown;
+  // Nothing to change: say it's on and offer a way out. A greyed-out button here read as "it won't let me".
+  const settled = same && pick !== "people" && !busy;
 
   async function peek() {
     setPeeking(true);
@@ -140,7 +150,7 @@ export default function WhoSees({ board, main, saves, username, album, shown, as
           {options.map((o) => (
             <button key={o.id} role="radio" aria-checked={pick === o.id} className={pick === o.id ? "on" : ""} disabled={busy} onClick={() => { setPick(o.id); setSaved(false); setError(""); }}>
               <Icon name={o.icon} size={20} />
-              <span><b>{o.label}</b><small>{o.hint}</small></span>
+              <span><b>{o.label}{o.id === now && <em>On now</em>}</b><small>{o.hint}</small></span>
               <i aria-hidden />
             </button>
           ))}
@@ -184,13 +194,18 @@ export default function WhoSees({ board, main, saves, username, album, shown, as
         {error && <p className="error small" style={{ margin: 0 }}>{error}</p>}
         {saved ? (
           <>
-            <p className="who-done" role="status"><Icon name="check" size={18} /> {pick === "only" ? "Only you can see it now." : pick === "people" ? "Only the people you picked can see it now." : pick === "friends" ? "Your friends can see it now." : "Everyone on Lively can see it now."}</p>
+            <p className="who-done" role="status"><Icon name="check" size={18} /> {SEES[pick]}</p>
             {open && username && <Link className="btn block" href={`/u/${username}?tab=board${board ? `&board=${board.id}` : ""}`}>See what they see</Link>}
             <button className="btn primary block" onClick={onClose}>Done</button>
           </>
+        ) : settled ? (
+          <>
+            <p className="who-done" role="status"><Icon name="check" size={18} /> {SEES[pick]}</p>
+            <button className="btn primary block" onClick={onClose}>Done</button>
+          </>
         ) : (
-          <button className="btn primary block" disabled={busy || (same && pick !== "people")} onClick={save}>
-            {busy ? "Saving..." : pick === "people" ? (now === "people" || !people.length ? "Invite people" : "Only the people I picked") : same ? `It's set to ${visName(vis).toLowerCase()}` : pick === "only" ? "Make it only mine" : pick === now ? "Save" : pick === "friends" ? "Share with friends" : "Open to everyone"}
+          <button className="btn primary block" disabled={busy} onClick={save}>
+            {busy ? "Saving..." : pick === "people" ? (now === "people" || !people.length ? "Invite people" : "Only the people I picked") : pick === "only" ? "Make it only mine" : pick === now ? "Save" : pick === "friends" ? "Share with friends" : "Open to everyone"}
           </button>
         )}
       </div>
