@@ -1001,3 +1001,11 @@ The board tab on profiles showed a plain grid of saves. Brenden expected the Lif
 - **The rules from section 39 still hold.** We never suggest a target, being over looks the same as being under, and three targets that add up to under 1,200 calories aren't accepted.
 - **Calories left blank are worked out from the grams** (4 for protein and carbs, 9 for fat), only for food typed in by hand.
 - **The 7-day average leaves out today and days with no macros,** so an unfinished day doesn't pull it down. Things without macros are counted out loud under the day's totals.
+
+## 111. Activities for all ages (Dec 25, 2026, Brenden's request)
+
+- **54 new ideas in both cities,** such as jigsaw puzzles, euchre, tai chi, lawn bowling, rug hooking, family histories, cookie decorating, skincare and repair cafés. Each has its own description, photo, and places or links.
+- **No "for seniors" or "for girls" labels.** Everything is suggested by interest and open to everyone. The one exception is a club that sets an age itself, such as the City's 55+ centres, where we say so.
+- **Learn a skill has a new area, "Beauty and style",** plus card games, puzzles, band instruments, preserving and more. The first skills shown are a wider mix.
+- **Three real London places added:** Kiwanis Seniors' Community Centre, Hamilton Road Seniors' Centre and London Bridge Centre.
+- No database change. The ideas and places add themselves after a deploy.
