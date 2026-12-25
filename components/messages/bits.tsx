@@ -10,7 +10,7 @@ import Icon from "../Icon";
 /** Session storage key: who couldn't be added to a group that was just made. */
 export const GROUP_NOTE = "lively-group-note";
 
-const ICONS: Partial<Record<SharedCard["kind"], string>> = { plan: "calendar", schedule: "calendar", event: "calendar", cityEvent: "calendar", post: "image", story: "image", profile: "user", guide: "pin", board: "board", swipe: "stack" };
+const ICONS: Partial<Record<SharedCard["kind"], string>> = { plan: "calendar", schedule: "calendar", event: "calendar", cityEvent: "calendar", post: "image", story: "image", profile: "user", guide: "pin", board: "board", swipe: "stack", year: "spark" };
 
 export function Card({ s }: { s: SharedCard }) {
   return (

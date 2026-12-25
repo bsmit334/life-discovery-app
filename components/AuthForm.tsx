@@ -7,6 +7,7 @@ import { clearRef, readRef } from "@/lib/refClient";
 import type { Changed, DeviceAccount } from "@/lib/deviceAccounts";
 import { changedAccount, switchTo } from "./accounts";
 import Avatar from "./Avatar";
+import BirthDate from "./BirthDate";
 
 export function AuthShell({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -25,13 +26,6 @@ export function AuthShell({ title, children }: { title: string; children: React.
 }
 
 const linkStyle = { fontWeight: 600, color: "var(--ink)" } as const;
-
-/** Latest birth date that is 18 today, for the date picker's max. */
-function adultMax() {
-  const d = new Date();
-  d.setFullYear(d.getFullYear() - 18);
-  return d.toISOString().slice(0, 10);
-}
 
 export default function AuthForm({ mode, notice, here = [] }: { mode: "login" | "signup"; notice?: string; /** Accounts already signed in on this device. */ here?: DeviceAccount[] }) {
   const me = here.find((a) => a.current);
@@ -59,7 +53,7 @@ export default function AuthForm({ mode, notice, here = [] }: { mode: "login" | 
       // Come back to the page they were on (only same-site paths), unless they still need onboarding.
       // Invite links (a plan or shared board) work even before onboarding, so new sign-ups land there too.
       const back = new URLSearchParams(window.location.search).get("next") ?? "";
-      const invite = /^\/(plan|shared)\/[A-Za-z0-9_]+(\?code=[A-Za-z0-9_-]+)?$/.test(back);
+      const invite = /^\/(plan|shared|2027\/join)\/[A-Za-z0-9_]+(\?(code|ref)=[A-Za-z0-9_-]+)?$/.test(back);
       const safe = back.startsWith("/") && !back.startsWith("//") && (r.next === "/home" || invite);
       // New sign-ups still go through onboarding first, then on to the page they came from.
       const later = back.startsWith("/") && !back.startsWith("//") && r.next === "/onboarding" ? `/onboarding?next=${encodeURIComponent(back)}` : r.next;
@@ -118,11 +112,7 @@ export default function AuthForm({ mode, notice, here = [] }: { mode: "login" | 
         </div>
         {mode === "signup" && (
           <>
-            <div className="field">
-              <label htmlFor="birthDate">Date of birth</label>
-              <input id="birthDate" type="date" max={adultMax()} min="1900-01-01" value={form.birthDate} onChange={(e) => setForm({ ...form, birthDate: e.target.value })} autoComplete="bday" />
-              <p className="muted small" style={{ marginTop: 6 }}>Lively is for adults 18 and over. We only use this to check your age and don't store it.</p>
-            </div>
+            <BirthDate lastYear={new Date().getFullYear() - 18} onChange={(birthDate) => setForm((f) => ({ ...f, birthDate }))} />
             {!showCommunity ? (
               <button type="button" className="linkish small" style={{ marginTop: 14 }} onClick={() => setShowCommunity(true)}>Add your school or community (optional)</button>
             ) : (
