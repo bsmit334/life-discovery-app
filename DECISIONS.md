@@ -1118,3 +1118,11 @@ Brenden wants an AI in the app that can "adjust the boards, update things like m
 - **What shows:** the owner's own photos that are still on the board, with captions. Never the day they were taken, one taken off the board or in a hidden section, a journal's, a shared album's, or a friend's on a board made together. On the Life Board they need "The way I designed it".
 - **Every photo is checked each time it's opened** (`openPhoto` in `lib/boardPhotos.ts`), by the same rules. Without an account, only while the board is open to everyone and its public link is on. A visitor's browser keeps a photo for five minutes, so turning it off works.
 - **Your profile says so** when a shared board has photos others can't see, with a button to show them. Members can report a photo they're shown.
+
+## 124. Home shows Lively's own videos only (Dec 26, 2026, Brenden: "Don't have YouTube videos on the home, have a focus on the videos from Lively")
+
+- **No YouTube on Home,** not even while there are few posts. This replaces the official videos in 79 and the "two at most" in 100.
+- **Videos lead.** Home opens with somebody else's video, a new one if there is one, then goes two videos to a photo (`videosLead`, `mixMedia` in `lib/homeMix.ts`). A video they've already watched steps behind anything new.
+- **With few posts there are few videos.** The gaps are filled by things to do, never by outside or sample videos. With no posts at all, Home opens with a photo of the week's pick.
+- **Official videos remain only on some event cards in Swipe,** opened full screen, and only after pressing play. The trailers and the hockey clip were for Home, so they're gone.
+- **The round buttons at the top slide along by themselves** (Brenden: "Have the items at the top moving"), slowly, to the end and back, so people see there's more (`components/home/Drift.tsx`). A touch stops them for good, a mouse resting there pauses them, and they stay still with Reduce Motion on. Only on Home.
