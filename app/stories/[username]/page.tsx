@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import Nav from "@/components/Nav";
 import { OneStory } from "@/components/stories/StoryPages";
 import { requirePageUser } from "@/lib/session";
+import { movedTo } from "@/lib/social";
 import { storyRingOf } from "@/lib/stories";
 
 export const dynamic = "force-dynamic";
@@ -16,6 +18,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const ring = await storyRingOf(u.id, username);
   const at = ring ? (s ? ring.stories.findIndex((x) => x.id === s) : Math.max(0, ring.stories.findIndex((x) => !x.seen))) : -1;
   if (ring && at >= 0) return <main style={{ minHeight: "100dvh", background: "#000" }}><OneStory ring={ring} start={at} /></main>;
+  const now = await movedTo(username, u.id);
+  if (now) redirect(`/stories/${now}${s ? `?s=${encodeURIComponent(s)}` : ""}`);
   return (
     <main className="page">
       <Nav admin={u.role === "admin"} name={u.name} />

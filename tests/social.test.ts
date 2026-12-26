@@ -4,8 +4,9 @@ import { db } from "@/lib/db";
 import { signup, listBoard, deleteMyAccount } from "@/lib/services";
 import {
   createPost, deletePost, getPost, getProfile, profilePosts, reelsFeed, reportPost, savePost, searchAccounts, setFollow, setLike,
-  updatePost, updateProfile, adminResolvePostReport,
+  updatePost, updateProfile, adminResolvePostReport, checkUsername, movedTo,
 } from "@/lib/social";
+import { setBlock } from "@/lib/blocks";
 import { createUpload, writeLocal } from "@/lib/storage";
 
 async function upload(userId: string, type = "image/jpeg") {
@@ -29,6 +30,35 @@ describe("profiles, posts, follows", () => {
     await expect(updateProfile(a2.id, { username: "alice" })).rejects.toThrow(/taken/);
     await expect(updateProfile(a2.id, { username: "no spaces!" })).rejects.toThrow(/3–24/);
     expect((await updateProfile(a2.id, { username: "Alice.Two", bio: "hi", accountType: "business" })).username).toBe("alice.two");
+  });
+
+  it("a username can be changed to any free one, and old links still find the person", async () => {
+    const [a, b] = await two();
+    expect(await checkUsername(a.id, "bob")).toMatchObject({ ok: false, message: expect.stringMatching(/taken/) });
+    expect(await checkUsername(a.id, "@New.Alice")).toMatchObject({ ok: true });
+    expect(await checkUsername(a.id, "admin")).toMatchObject({ ok: false });
+    const d = await db();
+    for (const [i, url] of ["/u/alice", "/stories/alice?s=1", "/messages/alice", "/u/alice2", "/activity/alice"].entries())
+      await d.query("insert into notifications (id, user_id, kind, title, url) values ($1, $2, 'x', 't', $3)", [`n${i}`, b.id, url]);
+    expect((await updateProfile(a.id, { username: "@New.Alice" })).username).toBe("new.alice");
+    expect((await d.query("select url from notifications where id like 'n_' and kind = 'x' order by id")).map((r) => r.url))
+      .toEqual(["/u/new.alice", "/stories/new.alice?s=1", "/messages/new.alice", "/u/alice2", "/activity/alice"]);
+    expect(await movedTo("Alice", b.id)).toBe("new.alice");
+    expect(await movedTo("alice", "guest")).toBeNull(); // personal profiles are for members
+    expect(await movedTo("nobody", b.id)).toBeNull();
+    // Someone they blocked doesn't learn the new name.
+    await setBlock(a.id, "bob", true);
+    expect(await movedTo("alice", b.id)).toBeNull();
+    await setBlock(a.id, "bob", false);
+    // The old name is free again: whoever takes it gets it, and whoever had it last is found by it.
+    await updateProfile(b.id, { username: "alice" });
+    expect(await movedTo("alice", a.id)).toBeNull();
+    await new Promise((r) => setTimeout(r, 5));
+    await updateProfile(b.id, { username: "bobby" });
+    expect(await movedTo("alice", a.id)).toBe("bobby");
+    // Both ask for the same free name at once: one gets it.
+    const both = await Promise.allSettled([updateProfile(a.id, { username: "same.name" }), updateProfile(b.id, { username: "same.name" })]);
+    expect(both.filter((r) => r.status === "fulfilled")).toHaveLength(1);
   });
 
   it("posting needs a file the user actually uploaded", async () => {

@@ -41,6 +41,7 @@ function AccountSheet({ onClose }: { onClose: () => void }) {
         )}
         {accounts && accounts.length >= MAX && <p className="muted small">That&apos;s the most accounts one device can hold. Log out of one to add another.</p>}
         {err && <p className="error" role="alert">{err}</p>}
+        {me && <Link href="/settings#ep-user" className="acc-row" onClick={onClose}><span className="acc-plus"><Icon name="edit" size={20} /></span><b>Change username</b></Link>}
         <div className="acc-out">
           <button className="btn block" disabled={!!busy} onClick={() => run("out", () => logOut())}>{busy === "out" ? "Logging out" : several && me ? `Log out of ${me.username}` : "Log out"}</button>
           {several && <button className="btn block" disabled={!!busy} onClick={() => run("all", () => logOut(true))}>{busy === "all" ? "Logging out" : "Log out of all accounts"}</button>}

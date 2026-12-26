@@ -1167,3 +1167,9 @@ Brenden wants an AI in the app that can "adjust the boards, update things like m
 - **More messages in the same chat update the alert that's there** ("Bo sent you 3 messages") without a sound, where they used to send nothing for 10 minutes. The phone still buzzes once per chat until you look. A stranger's request still alerts once.
 - **It goes down as you read,** and alerts for chats you've read leave the lock screen. Logging out or switching accounts clears it.
 - **iPhones (iOS 16.4 and later, from the Home Screen) and computers show the number.** Android decides for itself: most phones show a dot while an alert is waiting.
+
+## 130. Changing your username (Dec 26, 2026, Brenden's request)
+
+- **Any free username, any time,** in Edit profile or from the sheet behind your username. The form says whether a name is free as you type; the database's unique index has the last word.
+- **Old links keep working.** Earlier names are kept in `profile_style.formerNames` (no database change). `/u/`, `/messages/` and `/stories/` send an old name to the new one (`movedTo`), unless someone else has taken it since. Someone you blocked isn't told the new name. Links in alerts people already have are rewritten.
+- An old name is free for others right away.
