@@ -1102,3 +1102,11 @@ Brenden wants an AI in the app that can "adjust the boards, update things like m
 - **Photos further down a page wait** until they're near (`wait` on `Img`). A plain `<img>` without `loading="lazy"` is fetched first, even on the "not found" page, whose three photos came along with every page of the app.
 - **Food sends its first 60 places with the page** and the rest right after (`/api/food/places`). Toronto went from 281 KB to 22.
 - **Bars and circles no longer fetch ahead by themselves.** Those 20-odd small requests per page made taps no quicker in testing. The tabs still get ready (section on taps above).
+
+## 122. A simpler start (Dec 25, 2026, Brenden: "It needs to be really easy to use and get started. Especially with the boards")
+
+- **"Get started" is on the first screen of every phone.** On a phone the front page is exactly one screen tall, and the drifting photos take whatever height the words and buttons leave.
+- **The board's plus shows four choices:** photos, an idea of your own (or something you saved, on other boards), a note and a checklist. Everything else is behind "More to add", in the same order as before. Shapes stay in view on "Your own" boards.
+- **"New board" stays at the right edge of the row of boards,** however many there are.
+- **First plans can really happen on the day.** Day trips follow the seasons in `lib/trips.ts` (`readiness`), festivals and home games are never suggested as a first plan because they run on their own dates, and tonight leaves out day trips and things named for another day (`forTonight`). The day starts on Saturday, or tomorrow, rather than tonight.
+- Not done yet, waiting on Brenden: making a board before signing up, asking new boards a question and filling them in, counting who finishes a first board.

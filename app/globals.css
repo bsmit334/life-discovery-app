@@ -1876,7 +1876,13 @@ h3 { font-size: 15px; }
 .bswitch.center-row { justify-content: center; flex-wrap: wrap; padding: 12px 0 4px; }
 .bswitch-chip { display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: 38px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: #fff; color: var(--ink); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
 .bswitch-chip.on { background: #164a3a; border-color: #164a3a; color: #fff; }
-.bswitch-chip.add { border-style: dashed; color: var(--ink-2); }
+/* Stays at the right edge however many boards there are, so it's never off the screen. */
+.bswitch-chip.add { position: sticky; right: 0; z-index: 1; background: #c5dc58; border-color: #c5dc58; color: #164a3a; }
+@media (max-width: 480px) {
+  .bswitch-chip.add { padding: 0 11px; gap: 4px; }
+  /* On your other boards it's just the plus, so "Invite" shows next to the name. */
+  .bswitch-chip.add.small { width: 38px; padding: 0; justify-content: center; } .bswitch-chip.add.small span { display: none; }
+}
 
 /* your own words and photos (cards) */
 .cf { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; box-sizing: border-box; padding: 12px 14px; text-align: center; line-height: 1.2; overflow: hidden; white-space: pre-line; word-break: break-word; }
@@ -2389,7 +2395,17 @@ button.linkish, .linkish.small { display: inline-block; min-height: 24px; paddin
   .wall-col img { margin-bottom: 14px; }
   .landing-copy h1 { font-size: clamp(44px, 4.6vw, 64px); }
 }
-@media (max-width: 899px) { .landing { min-height: 0; } .landing-copy { padding-top: 12px; } }
+@media (max-width: 899px) {
+  /* The first screen on a phone always ends below "Get started": the photos take whatever height is left. */
+  .landing { height: 100svh; min-height: 560px; max-height: 900px; grid-template-rows: minmax(0, 1fr) auto; align-content: stretch; }
+  .wall { height: auto; min-height: 0; }
+  .landing-copy { padding: 4px 24px 20px; width: 100%; }
+  .landing-copy .landing-logo { width: min(190px, 56%); margin-bottom: 12px; }
+  .landing-copy h1 { font-size: clamp(29px, 8.4vw, 38px); }
+  .landing-copy > .muted { font-size: 16px !important; }
+  .landing-copy > .muted.small { font-size: 12.5px !important; margin-top: 12px !important; }
+  .landing-copy .row .btn { flex: 1 1 auto; min-height: 48px; padding-left: 12px; padding-right: 12px; }
+}
 
 /* page not found, and the page shown when something breaks */
 .lost { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 32px 20px; gap: 6px; max-width: 640px; margin: 0 auto; }

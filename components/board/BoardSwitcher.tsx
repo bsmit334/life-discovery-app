@@ -25,7 +25,8 @@ export default function BoardSwitcher({ boards, current, main, mainName, albumsO
   // With many boards, the one you're on may sit past the edge.
   useEffect(() => {
     const el = row.current, on = el?.querySelector<HTMLElement>(".on");
-    if (!el || !on || on.offsetLeft + on.offsetWidth <= el.clientWidth) return;
+    // "New board" stays over the right edge, so the board you're on has to clear it too.
+    if (!el || !on || on.offsetLeft + on.offsetWidth <= el.clientWidth - (el.querySelector<HTMLElement>(".add")?.offsetWidth ?? 0) - 22) return;
     // It lands just after the "who can see it" button, which stays put.
     el.scrollLeft = on.offsetLeft - (el.querySelector<HTMLElement>(".who-chip")?.offsetWidth ?? 0) - 22;
   }, [current, boards.length]);
@@ -105,7 +106,7 @@ export default function BoardSwitcher({ boards, current, main, mainName, albumsO
         {year && (year.boards.length
           ? year.boards.map((b) => <Link key={b.id} href={yearBoardPath(b.id)} className="bswitch-chip"><Icon name="spark" size={12} /> {b.name}<span className="bswitch-together">Together</span></Link>)
           : <Link href={YEAR_PATH} className="bswitch-chip"><Icon name="spark" size={12} /> {year.invites.length ? `You're invited: ${year.invites[0].name}` : `${YEAR} with friends`}</Link>)}
-        <button className="bswitch-chip add" onClick={begin}><Icon name="plus" size={12} /> New board</button>
+        <button className={`bswitch-chip add ${current ? "small" : ""}`} aria-label="New board" onClick={begin}><Icon name="plus" size={12} /> <span>New board</span></button>
       </nav>
       {open && (
         <div className="modal-back" onClick={() => setOpen(false)}>

@@ -209,6 +209,9 @@ export default function Board({
   const hold = useRef<{ t: ReturnType<typeof setTimeout>; x: number; y: number } | null>(null);
   const held = useRef(false);
   const [sheet, setSheet] = useState<"add" | "more" | null>(null);
+  /** The add sheet shows four choices until you ask for the rest. */
+  const [addAll, setAddAll] = useState(false);
+  useEffect(() => { if (sheet !== "add") setAddAll(false); }, [sheet]);
   /** The board being deleted: a section by its key, or this whole board (null). */
   const [deleting, setDeleting] = useState<{ key: string | null } | null>(null);
   const [busyDelete, setBusyDelete] = useState(false);
@@ -1477,6 +1480,17 @@ export default function Board({
               <h2 style={{ margin: 0 }}>Add to {collection ? secLabel(collection) : board ? board.name : "your board"}</h2>
               <button className="icon-btn" aria-label="Close" onClick={() => setSheet(null)}><Icon name="x" size={18} /></button>
             </div>
+            {/* Four to start with. Everything else is one tap away. */}
+            <div className="ps-kinds">
+              {albumOn ? <button onClick={() => { setSheet(null); setAddPhotos(collection ?? ""); }}><span><Icon name="image" size={18} /></span><b>{sharedAlbum ? "Photos" : "My photos"}</b><small>{sharedAlbum ? "Add a batch at once, for everyone in it" : together ? "Add a batch at once" : "Add a batch at once, private to you"}</small></button>
+                : <button onClick={() => { setSheet(null); setComposing("new"); }}><span><Icon name="image" size={18} /></span><b>Photo or words</b><small>From your phone, or a quote</small></button>}
+              {!board ? <button onClick={() => { setSheet(null); setDraft((d) => ({ ...d, theme: collection ? secLabel(collection) : d.theme })); setAdding(true); }}><span><Icon name="spark" size={18} /></span><b>My own idea</b><small>A goal, a dream trip, anything</small></button>
+                : <button onClick={() => { setSheet(null); setFilling(true); }}><span><Icon name="bookmark" size={18} /></span><b>Something I saved</b><small>Bring in saves from your {collection ? "board" : "personal board"}</small></button>}
+              {piecesOn && (["note", "list"] as const).map((k) => (
+                <button key={k} onClick={() => { setSheet(null); setNewPiece(k); }}><span><Icon name={PIECE_KINDS[k].icon} size={18} /></span><b>{PIECE_KINDS[k].label}</b><small>{PIECE_KINDS[k].hint}</small></button>
+              ))}
+              {!piecesOn && <Link href={(collection && SECTION_PRESETS.find((x) => x.key === collection)?.hub) || "/discover"}><span><Icon name="search" size={18} /></span><b>Find something new</b><small>Ideas and places near you</small></Link>}
+            </div>
             {free && (
               <>
                 <h3 className="ps-head">A shape</h3>
@@ -1491,29 +1505,31 @@ export default function Board({
                 <div className="pills ps-wrap">{takenOff.slice(0, 60).map((x) => <button key={x.id} className="pill" onClick={() => putBack(x.id)}><Icon name="plus" size={12} /> {x.name}</button>)}</div>
               </>
             )}
-            {piecesOn && (
+            {!addAll ? <button className="btn block" onClick={() => setAddAll(true)}><Icon name="plus" size={16} /> More to add</button> : (
               <>
-                <h3 className="ps-head">To plan with</h3>
-                <div className="ps-kinds short">
-                  {(Object.keys(PIECE_KINDS) as PieceKind[]).filter((k) => k !== "board" && (k !== "journal" || !!journals) && (!isBook(k) || !!trained)).map((k) => (
-                    <button key={k} onClick={() => { setSheet(null); setNewPiece(k); }}><span><Icon name={PIECE_KINDS[k].icon} size={18} /></span><b>{PIECE_KINDS[k].label}</b><small>{PIECE_KINDS[k].hint}</small></button>
-                  ))}
-                  <button onClick={() => { setSheet(null); setNewPiece("video"); }}><span><Icon name="play" size={18} /></span><b>Video</b><small>From YouTube, TikTok or Instagram</small></button>
+                {piecesOn && (
+                  <>
+                    <h3 className="ps-head">To plan with</h3>
+                    <div className="ps-kinds short">
+                      {(Object.keys(PIECE_KINDS) as PieceKind[]).filter((k) => k !== "board" && k !== "note" && k !== "list" && (k !== "journal" || !!journals) && (!isBook(k) || !!trained)).map((k) => (
+                        <button key={k} onClick={() => { setSheet(null); setNewPiece(k); }}><span><Icon name={PIECE_KINDS[k].icon} size={18} /></span><b>{PIECE_KINDS[k].label}</b><small>{PIECE_KINDS[k].hint}</small></button>
+                      ))}
+                      <button onClick={() => { setSheet(null); setNewPiece("video"); }}><span><Icon name="play" size={18} /></span><b>Video</b><small>From YouTube, TikTok or Instagram</small></button>
+                    </div>
+                    <h3 className="ps-head">To fill it with</h3>
+                  </>
+                )}
+                <div className="ps-kinds">
+                  {albumOn && !board && boardsOn && <button onClick={() => { setSheet(null); setSharing(canShare ? { key: collection!, name: secLabel(collection!), photos: here.length } : "new"); }}><span><Icon name="people" size={18} /></span><b>{canShare ? "Share this album" : "A shared album"}</b><small>Friends add their photos too</small></button>}
+                  {here.some((p) => p.mine) && <Link href={`/stories/new?album=${encodeURIComponent(collection ?? "")}`}><span><Icon name="stack" size={18} /></span><b>Make a story</b><small>A collage or template with these photos</small></Link>}
+                  {albumOn && (!collection || pathOf(collection).length < MAX_SECTION_DEPTH) && <button onClick={() => { setSheet(null); openNewSection(undefined, !!collection); }}><span><Icon name="stack" size={18} /></span><b>A photo album</b><small>Memories, a trip, progress photos</small></button>}
+                  {(!collection || pathOf(collection).length < MAX_SECTION_DEPTH) && <button onClick={() => { setSheet(null); openNewSection(undefined, !!collection); }}><span><Icon name="board" size={18} /></span><b>A board inside this one</b><small>{collection ? "Its own photo, opens its own board" : "Career, Travel, Gym or your own, behind one photo"}</small></button>}
+                  {!board && collection && <button onClick={() => { setSheet(null); setFilling(true); }}><span><Icon name="bookmark" size={18} /></span><b>Something I saved</b><small>Bring in saves from your {collection ? "board" : "personal board"}</small></button>}
+                  {albumOn && <button onClick={() => { setSheet(null); setComposing("new"); }}><span><Icon name="image" size={18} /></span><b>Words, photo or shape</b><small>A quote, a cut-out, a sticker</small></button>}
+                  {piecesOn && <Link href={(collection && SECTION_PRESETS.find((x) => x.key === collection)?.hub) || "/discover"}><span><Icon name="search" size={18} /></span><b>Find something new</b><small>Ideas and places near you</small></Link>}
                 </div>
-                <h3 className="ps-head">To fill it with</h3>
               </>
             )}
-            <div className="ps-kinds">
-              {albumOn && <button onClick={() => { setSheet(null); setAddPhotos(collection ?? ""); }}><span><Icon name="image" size={18} /></span><b>{sharedAlbum ? "Photos" : "My photos"}</b><small>{sharedAlbum ? "Add a batch at once, for everyone in it" : together ? "Add a batch at once" : "Add a batch at once, private to you"}</small></button>}
-              {albumOn && !board && boardsOn && <button onClick={() => { setSheet(null); setSharing(canShare ? { key: collection!, name: secLabel(collection!), photos: here.length } : "new"); }}><span><Icon name="people" size={18} /></span><b>{canShare ? "Share this album" : "A shared album"}</b><small>Friends add their photos too</small></button>}
-              {here.some((p) => p.mine) && <Link href={`/stories/new?album=${encodeURIComponent(collection ?? "")}`}><span><Icon name="stack" size={18} /></span><b>Make a story</b><small>A collage or template with these photos</small></Link>}
-              {albumOn && (!collection || pathOf(collection).length < MAX_SECTION_DEPTH) && <button onClick={() => { setSheet(null); openNewSection(undefined, !!collection); }}><span><Icon name="stack" size={18} /></span><b>A photo album</b><small>Memories, a trip, progress photos</small></button>}
-              {(!collection || pathOf(collection).length < MAX_SECTION_DEPTH) && <button onClick={() => { setSheet(null); openNewSection(undefined, !!collection); }}><span><Icon name="board" size={18} /></span><b>A board inside this one</b><small>{collection ? "Its own photo, opens its own board" : "Career, Travel, Gym or your own, behind one photo"}</small></button>}
-              {(board || collection) && <button onClick={() => { setSheet(null); setFilling(true); }}><span><Icon name="bookmark" size={18} /></span><b>Something I saved</b><small>Bring in saves from your {collection ? "board" : "personal board"}</small></button>}
-              {!board && <button onClick={() => { setSheet(null); setDraft((d) => ({ ...d, theme: collection ? secLabel(collection) : d.theme })); setAdding(true); }}><span><Icon name="spark" size={18} /></span><b>My own idea</b><small>A goal, a dream trip, anything</small></button>}
-              <button onClick={() => { setSheet(null); setComposing("new"); }}><span><Icon name="image" size={18} /></span><b>Words, photo or shape</b><small>A quote, a cut-out, a sticker</small></button>
-              <Link href={(collection && SECTION_PRESETS.find((x) => x.key === collection)?.hub) || "/discover"}><span><Icon name="search" size={18} /></span><b>Find something new</b><small>Ideas and places near you</small></Link>
-            </div>
           </div>
         </div>
       )}

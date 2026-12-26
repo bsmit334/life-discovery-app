@@ -10,6 +10,7 @@ import { getActivity, getFeed, listBoard, savePreferences } from "./services";
 import { toCard, type CardActivity } from "./recommend";
 import { DEFAULT_CITY, type CityId } from "./cities";
 import { inSeason } from "./season";
+import { tripMeta, type Season } from "./trips";
 import type { Activity, BoardItem, Category, Preferences } from "./types";
 import { cleanBudget, topLevel } from "./ownRange";
 import { cleanAgeRange } from "./ageRange";
@@ -26,10 +27,19 @@ export interface StarterPick {
   activity: CardActivity;
   /** You could do it this week, so it can be the first plan. */
   doable: boolean;
+  /** Short enough to start this evening: not a day trip, or something named for another day. */
+  tonight: boolean;
 }
 export interface Starter { board: StarterPick[]; spares: StarterPick[] }
 
 export { inSeason };
+
+const seasonOf = (month: number): Season => (month >= 2 && month <= 4 ? "spring" : month >= 5 && month <= 7 ? "summer" : month >= 8 && month <= 10 ? "fall" : "winter");
+/** Runs on its own dates (a festival, a team's home games), so any day we suggested could be wrong. */
+const ownDates = (a: Pick<Activity, "id" | "tags">) => a.id.startsWith("fest_") || a.tags.includes("game-day");
+/** Could be started this evening. */
+export const forTonight = (a: Pick<Activity, "title" | "timeText" | "tags">) =>
+  !a.tags.includes("day-trip") && !/full day|half day|weekend|morning|afternoon|overnight|\bh (?:rest|slow)|(?:sun|mon|tues|wednes|thurs|fri|satur)day\b/i.test(`${a.timeText} ${a.title}`);
 
 const PLACES = new Set(["venue", "court", "park", "club", "eatery", "gym", "shop", "studio"]);
 /**
@@ -40,6 +50,11 @@ const PLACES = new Set(["venue", "court", "park", "club", "eatery", "gym", "shop
 export function readiness(a: Pick<Activity, "id" | "placeKind" | "timeText" | "tags"> & Partial<Pick<Activity, "title">>, month: number): 0 | 1 | 2 {
   if (/^gd_(cert|skill|biz|hustle|workout|trip)-/.test(a.id) || a.tags.includes("big-trip")) return 0;
   if (!inSeason(a, month)) return 0;
+  // Day trips keep their seasons in lib/trips.ts: no baseball or beach towns in December.
+  const trip = tripMeta(a.id);
+  if (trip && !trip.seasons.includes(seasonOf(month))) return 0;
+  // Nobody has checked when it's on.
+  if (a.id.startsWith("fest_") && /unknown|recurring|tba|historically/i.test(a.timeText)) return 0;
   if (/\b(weeks?|months?|30 days|10 days|several evenings|ongoing)\b/i.test(a.timeText) && !PLACES.has(a.placeKind ?? "")) return 0;
   if (/^gd_(recipe|class|team|hobby)-/.test(a.id)) return 2;
   if (a.placeKind && PLACES.has(a.placeKind)) return 2;
@@ -101,12 +116,12 @@ export function pickStarter(feed: Activity[], interests: Category[], budget: Pre
   for (let a = best(() => true); a && chosen.length < STARTER_SIZE; a = best(() => true)) add(a);
 
   // Career and learning picks are mostly long goals. Make sure there are still a few easy first plans.
-  const doable = (a: Activity) => ready.get(a.id)! > 0;
+  const doable = (a: Activity) => ready.get(a.id)! > 0 && !ownDates(a);
   for (let k = chosen.length - 1; k > 0 && chosen.filter(doable).length < MIN_DOABLE; k--) {
     if (doable(chosen[k]) || chosen[k].id === first?.id) continue;
     // Keep at least one from each area they asked for.
     if (chosen.filter((a) => a.category === chosen[k].category).length < 2) continue;
-    const next = best((a) => ready.get(a.id) === 2);
+    const next = best((a) => ready.get(a.id) === 2 && doable(a));
     if (!next) break;
     ids.delete(chosen[k].id);
     ids.add(next.id);
@@ -124,7 +139,7 @@ export function pickStarter(feed: Activity[], interests: Category[], budget: Pre
   }
   for (const a of pool) { if (spares.length >= SPARES) break; if (usable(a) && ready.get(a.id) === 2) spare(a); }
 
-  const out = (a: Activity): StarterPick => ({ activity: toCard({ activity: a, score: 0, slot: "familiar", reasons: [] }).activity, doable: doable(a) });
+  const out = (a: Activity): StarterPick => ({ activity: toCard({ activity: a, score: 0, slot: "familiar", reasons: [] }).activity, doable: doable(a), tonight: forTonight(a) });
   return { board: chosen.map(out), spares: spares.map(out) };
 }
 

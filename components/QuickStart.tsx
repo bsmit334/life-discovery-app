@@ -121,13 +121,20 @@ export default function QuickStart({ name, initial, city: initialCity, next }: {
   const keep = () => run(async () => {
     await keepMine();
     setSaved(await call<BoardItem[]>("/api/quickstart", { ids: picks.map((p) => p.activity.id), look }, "PUT"));
-    const ready = plannable(picks);
+    const nights = quickNights();
+    const day = (nights.find((n) => n.label === "Saturday") ?? nights[1]).date;
+    const ready = plannable(picks, day);
     // Something to go out for, when there is one, rather than a recipe.
     setChosen((ready.find((p) => !p.activity.id.startsWith("gd_recipe-")) ?? ready[0]).activity.id);
-    const nights = quickNights();
-    setDate((nights.find((n) => n.label === "Saturday") ?? nights[0]).date);
+    setDate(day);
     setStep("plan");
   });
+  /** A day trip isn't offered for tonight, so changing the day can change what's chosen. */
+  function pickDay(d: string) {
+    setDate(d);
+    const ready = plannable(picks, d);
+    if (ready.length && !ready.some((p) => p.activity.id === chosen)) setChosen(ready[0].activity.id);
+  }
   const plan = () => run(async () => {
     const item = saved.find((b) => b.activityId === chosen);
     if (!item) throw new Error("Pick something to do first.");
@@ -216,11 +223,11 @@ export default function QuickStart({ name, initial, city: initialCity, next }: {
           <p className="muted">Your board is saved. Choose a day and one thing to try.</p>
           <div className="qs-row" role="group" aria-label="Day">
             <b>When</b>
-            {quickNights().map((n) => <button type="button" key={n.label} className={`pill ${date === n.date ? "on" : ""}`} aria-pressed={date === n.date} onClick={() => setDate(n.date)}>{n.label}</button>)}
-            <input type="date" aria-label="Or pick a date" value={date} min={iso(new Date())} onChange={(e) => setDate(e.target.value)} />
+            {quickNights().map((n) => <button type="button" key={n.label} className={`pill ${date === n.date ? "on" : ""}`} aria-pressed={date === n.date} onClick={() => pickDay(n.date)}>{n.label}</button>)}
+            <input type="date" aria-label="Or pick a date" value={date} min={iso(new Date())} onChange={(e) => pickDay(e.target.value)} />
           </div>
           <div className="qs-list" role="group" aria-label="What to do first">
-            {plannable(picks).map((p) => {
+            {plannable(picks, date).map((p) => {
               const on = chosen === p.activity.id;
               return (
                 <button type="button" key={p.activity.id} className={`qs-opt ${on ? "on" : ""}`} aria-pressed={on} onClick={() => setChosen(p.activity.id)}>
@@ -286,7 +293,8 @@ export default function QuickStart({ name, initial, city: initialCity, next }: {
 }
 
 /** What can be a first plan: things you could do this week, or everything if none qualify. */
-function plannable(picks: StarterPick[]): StarterPick[] {
+function plannable(picks: StarterPick[], date: string): StarterPick[] {
   const ready = picks.filter((p) => p.doable);
-  return ready.length ? ready : picks;
+  const today = date === iso(new Date()) ? ready.filter((p) => p.tonight) : ready;
+  return today.length ? today : ready.length ? ready : picks;
 }
