@@ -11,7 +11,7 @@ import { GUEST_COOKIE } from "@/lib/planGuests";
 import RefCapture from "@/components/RefCapture";
 import { currentUser } from "@/lib/session";
 import { getSharedPage, recordShareView } from "@/lib/growth";
-import { linkedBoard, type SharedBoard } from "@/lib/boards";
+import { linkedBoard, linkedOther, type SharedBoard } from "@/lib/boards";
 import SharedBoardView from "@/components/board/SharedBoardView";
 import { dateLabel } from "@/components/events/format";
 
@@ -30,11 +30,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { token } = await params;
   const p = await getSharedPage(token).catch(() => null);
   if (!p) return { title: "Lively" };
-  const title = p.kind === "board" ? `${p.owner.name}'s Life Board` : p.isDate ? p.title : `${p.title}: are you in?`;
+  const title = p.kind === "board" ? (p.boardId ? `${p.name}, by ${p.owner.name}` : `${p.owner.name}'s Life Board`) : p.isDate ? p.title : `${p.title}: are you in?`;
   const description = p.kind === "plan" && p.isDate
     ? `${p.owner.name} picked a few ideas for you. Choose one and a day, no account needed.`
     : p.kind === "board"
-    ? `${p.counts.saved} things ${p.owner.name} wants to try around the city. Make your own on Lively.`
+    ? p.counts.saved < 2 ? `A board ${p.owner.name} made. Make your own on Lively.` : `${p.counts.saved} things ${p.owner.name} wants to try around the city. Make your own on Lively.`
     : [[p.planDate ? dateLabel(p.planDate) : "", p.timeText].filter(Boolean).join(", "), `${p.owner.name} wants to know if you're in`, "Answer with just your first name"].filter(Boolean).join(". ") + ".";
   // The address changes with the poster, so a new look isn't hidden behind a chat app's saved copy.
   const image = `/api/og/s/${token}${p.kind === "plan" ? `?v=${encodeURIComponent([p.look, p.planDate, p.timeText].join("-"))}` : ""}`;
@@ -55,7 +55,10 @@ export default async function Page({ params }: Props) {
   const ua = (await headers()).get("user-agent");
   after(() => recordShareView(token, p.owner.id, u?.id ?? null, ua));
   // Open to everyone and shown the way it was designed: the link shows that too, not a plain grid.
-  const designed = p.kind === "board" ? await linkedBoard(p.owner.id, u?.id ?? null).catch(() => null) : null;
+  const designed = p.kind === "board" ? await (p.boardId ? linkedOther(p.owner.id, p.boardId, u?.id ?? null) : linkedBoard(p.owner.id, u?.id ?? null)).catch(() => null) : null;
+  // Another board only opens as it was designed: with nothing to show (they've blocked each other), there's no page.
+  if (p.kind === "board" && p.boardId && !designed) notFound();
+  const boardName = p.kind === "board" && p.boardId ? `${p.name}, by ${p.owner.name}` : `${p.owner.name}'s Life Board`;
   const credits = designed ? creditsOf(designed) : null;
   const guestInvite = p.kind === "plan" && !u;
   const join = `/signup?next=${encodeURIComponent(`/s/${token}`)}`;
@@ -71,7 +74,8 @@ export default async function Page({ params }: Props) {
           <>
             {designed ? (
               <>
-                <h1 className="sr-only">{p.owner.name}&apos;s Life Board</h1>
+                <h1 className="sr-only">{boardName}</h1>
+                {p.boardId && <p className="muted small center" style={{ margin: 0 }}>A board by {p.owner.name}</p>}
                 <SharedBoardView board={designed} />
                 {(credits!.sites.length > 0 || credits!.map) && (
                   <p className="muted small center" style={{ margin: 0, overflowWrap: "anywhere" }}>

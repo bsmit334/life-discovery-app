@@ -1,7 +1,10 @@
 // A picture of your board to post in other apps (Instagram, TikTok, Snapchat...), with Lively's name on it.
 // This file picks what goes in it and where. app/api/board/picture draws it.
-// It starts from what visitors would see (forVisitors), so notes, dates, places, plans and albums can't get in.
+// It starts from what visitors would see (forVisitors), so notes, dates, places and plans can't get in,
+// and your own photos only do on a board where you chose to show them (style.pics).
 import { previewBoard, reach, type SharedBoard, type SharedBoardTile } from "./boards";
+import { photoSrc } from "./albums";
+import { getBoardStyle } from "./boardStyle";
 import { db } from "./db";
 import { AppError } from "./errors";
 import { BOARD_ID, SQUARE_SHAPES, TITLE_ID, WIDEST, layOf } from "./freeBoard";
@@ -55,16 +58,18 @@ export function pictureFrom(board: SharedBoard, userId: string): BoardPicture {
   const name = (k: string) => conf(k)?.name ?? SECTION_PRESETS.find((x) => x.key === k)?.name ?? CATEGORY_LABELS[k as Category] ?? k.replace(/^./, (c) => c.toUpperCase());
   const top = board.folders.filter((k) => k !== REELS_KEY && !conf(k)?.parent);
   const tucked = new Set(s.showAll ? [] : top.flatMap((k) => [...familyOf(s.sections, k)]));
+  const mineIn = (family: Set<string>) => { const p = board.mine.find((x) => family.has(x.section)); return p && photoSrc(p.id, "full"); };
   const folders = top.map((k): PicturePiece => {
     const id = sectionTileId(k), family = familyOf(s.sections, k);
-    return { id, label: name(k), shape: s.shapes[id], photo: ok(s.photos[id], conf(k)?.cover, SECTION_PHOTOS[k], ...board.tiles.filter((t) => family.has(t.theme)).map(tilePhoto), sectionPhoto(k, name(k))) };
+    return { id, label: name(k), shape: s.shapes[id], photo: ok(s.photos[id], conf(k)?.cover) ?? mineIn(family) ?? ok(SECTION_PHOTOS[k], ...board.tiles.filter((t) => family.has(t.theme)).map(tilePhoto), sectionPhoto(k, name(k))) };
   });
   const tiles = arrange(board.tiles, s.order).filter((t) => !tucked.has(t.theme)).map((t): PicturePiece => ({ id: t.id, label: s.labels[t.id] || shortName(t.title), photo: tilePhoto(t), shape: s.shapes[t.id] }));
+  const own = board.mine.filter((p) => !p.section).map((p): PicturePiece => ({ id: p.id, label: s.labels[p.id] || p.caption, photo: photoSrc(p.id, "full"), shape: s.shapes[p.id] }));
   const cards = s.cards.filter((c) => !(c.section && tucked.has(c.section)) && (c.kind === "photo" ? mayPost(c.photo, userId) : c.kind === "shape" || c.text))
     .map((c): PicturePiece => (c.kind === "photo" ? { id: c.id, label: c.text, photo: c.photo!, shape: s.shapes[c.id] } : { id: c.id, label: c.text, card: c, shape: c.shape }));
   return {
     title: s.title || board.name, tagline: s.tagline, look: pictureLook(s, userId),
-    pieces: weave(arrange([...folders, ...tiles], s.order), cards, s.order),
+    pieces: weave(arrange([...folders, ...own, ...tiles], s.order), cards, s.order),
     free: placesIn(s, null),
   };
 }
@@ -76,7 +81,8 @@ export async function boardPicture(userId: string, boardId: string | null): Prom
     if (b.role !== "owner") throw new AppError(403, "Only the person who made this board can share it.");
     if (b.style.album) throw new AppError(400, "A shared album is only for the people in it.");
   }
-  const board = await previewBoard(userId, boardId, false);
+  const { style } = boardId ? await reach(userId, boardId) : await getBoardStyle(userId);
+  const board = await previewBoard(userId, boardId, false, !!style.pics);
   if (boardId && board.tiles.length) {
     const own = new Set((await (await db()).query("select id from board_items where user_id = $1", [userId])).map((r) => r.id as string));
     board.tiles = board.tiles.filter((t) => own.has(t.id));

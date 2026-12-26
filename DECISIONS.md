@@ -1118,3 +1118,11 @@ Brenden wants an AI in the app that can "adjust the boards, update things like m
 - **What shows:** the owner's own photos that are still on the board, with captions. Never the day they were taken, one taken off the board or in a hidden section, a journal's, a shared album's, or a friend's on a board made together. On the Life Board they need "The way I designed it".
 - **Every photo is checked each time it's opened** (`openPhoto` in `lib/boardPhotos.ts`), by the same rules. Without an account, only while the board is open to everyone and its public link is on. A visitor's browser keeps a photo for five minutes, so turning it off works.
 - **Your profile says so** when a shared board has photos others can't see, with a button to show them. Members can report a photo they're shown.
+
+## 124. Who sees a board is on its own name (Dec 26, 2026, Brenden's design)
+
+- **The separate "Everyone" button is gone.** Every board's name shows a lock, people or globe. Tap the board you're on for who can see it, Rename and Invite. Any other board's name opens it, and the arrow beside the name opens the same choices without leaving (`components/board/BoardAccess.tsx`).
+- **"New board" sits beside the names, never over them.** It's just the plus on phones once you have another board.
+- **Any number of boards can be open to everyone.** That already worked, but nothing said so. The list on your profile and in Settings now changes each board on the spot.
+- **Every board can have its own public link**, only while it's open to everyone. Closing or deleting the board ends its link, and opening it again doesn't bring the link back until you copy it. The Life Board's link works as before.
+- **Pictures for other apps include your own photos** on a board where you chose to show them.

@@ -75,7 +75,7 @@ async function cardFor(kind: string, id: string): Promise<Card | null> {
     const p = await getSharedPage(id);
     if (!p) return null;
     if (p.kind === "board") {
-      return { kicker: "LIFE BOARD", title: `${p.owner.name}'s Life Board`, sub: `${p.counts.saved} things to try${p.counts.tried ? `, ${p.counts.tried} tried` : ""}`, photos: p.tiles.map((t) => t.image).filter(Boolean).slice(0, 4) as string[], cta: "Make your own" };
+      return { kicker: p.boardId ? `A BOARD BY ${p.owner.name.toUpperCase()}` : "LIFE BOARD", title: p.boardId ? p.name : `${p.owner.name}'s Life Board`, sub: p.counts.saved < 2 ? undefined : `${p.counts.saved} things to try${p.counts.tried ? `, ${p.counts.tried} tried` : ""}`, photos: p.tiles.map((t) => t.image).filter(Boolean).slice(0, 4) as string[], cta: "Make your own" };
     }
     return null; // plans have their own poster, above
   }

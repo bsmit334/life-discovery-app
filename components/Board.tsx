@@ -42,6 +42,7 @@ import { isBook } from "@/lib/bookKinds";
 import type { WorkoutLog } from "@/lib/workoutKinds";
 import RenameBoard, { useAskRename } from "./board/RenameBoard";
 import ShareBoard from "./board/ShareBoard";
+import { useBoardChanged } from "./board/BoardAccess";
 import WhoSees, { type Shown, useAskInvite, useWhoSees, visIcon } from "./board/WhoSees";
 import { boardVars, canvasLook, flipped, rowsOf, themeVars } from "./board/vars";
 import Swatches, { Swatch } from "./board/Swatches";
@@ -176,10 +177,13 @@ export default function Board({
   const isOwner = !board || board.role !== "editor";
   const [mainVis, setMainVis] = useState(personalVisibility);
   const [who, setWho] = useState(askWho);
-  // Post a picture of the whole board in other apps. Not for albums or a friend's board.
-  const mayShare = isOwner && !board?.album && items.length > 0;
   const [posting, setPosting] = useState(!!askShare);
   useWhoSees(() => setWho(true));
+  // Another board was changed from its name in the row above.
+  useBoardChanged((c) => {
+    if (!c.id) { if (c.visibility) setMainVis(c.visibility); return; }
+    setBoards((xs) => xs.map((x) => (x.id === c.id ? { ...x, ...(c.name ? { name: c.name } : {}), ...(c.visibility ? { visibility: c.visibility } : {}), ...(c.editors ? { editors: c.editors } : {}) } : x)));
+  });
   const vis = board ? board.visibility : mainVis;
   const invited = board?.editors?.length ?? 0;
   const together = !!board && (board.role === "editor" || (board.editors?.length ?? 0) > 0);
@@ -544,6 +548,8 @@ export default function Board({
   const allIds = weave<{ id: string }>([...everyTile, ...ordered], style.cards, style.order).map((x) => x.id);
   // Your own photos that others see, or could.
   const myShown = sharedAlbum ? 0 : album.filter((p) => p.mine && photoShown(style, p)).length;
+  // Post a picture of the whole board in other apps. Not for albums or a friend's board.
+  const mayShare = isOwner && !board?.album && (items.length > 0 || style.cards.length > 0 || (!!style.pics && myShown > 0));
   const seenBy = !sharedAlbum && style.pics && vis !== "private" ? (vis === "public" ? "everyone" : "your friends") : "";
   const seen = openPhoto ? album.find((p) => p.id === openPhoto) : undefined;
   const myJournals = plan.pieces.flatMap((p) => (p.kind === "journal" && p.mine ? [p] : []));
@@ -1799,12 +1805,13 @@ export default function Board({
       )}
 
       {/* ---------- share it in other apps ---------- */}
-      {posting && mayShare && <ShareBoard board={board?.id ?? null} name={title} token={shareToken} onClose={() => setPosting(false)} />}
+      {posting && mayShare && <ShareBoard board={board?.id ?? null} closed={!!board && vis !== "public"} onWho={() => { setPosting(false); setWho(true); }} name={title} token={shareToken} onClose={() => setPosting(false)} />}
 
       {/* ---------- who can see it ---------- */}
       {who && isOwner && (
         <WhoSees board={board ? { ...board, editors: board.editors ?? [] } : null} main={mainVis} saves={Math.min(items.filter((i) => !takenOffBoard(style.off, i.id)).length, board ? Infinity : 120)} username={username}
-          album={sharedAlbum} shown={{ look: !!style.look, plans: !!style.plans, pics: !!style.pics }} askLook={askLook} askPics={askPics} photosOn={myShown} plansOn={plan.pieces.filter((p) => p.mine && (SHOWN_PIECES as readonly string[]).includes(p.kind) && !takenOffBoard(style.off, p.id)).length} onSave={saveVisibility} onInvite={() => void openInvite()} onClose={() => setWho(false)} />
+          album={sharedAlbum} shown={{ look: !!style.look, plans: !!style.plans, pics: !!style.pics }} askLook={askLook} askPics={askPics} photosOn={myShown} plansOn={plan.pieces.filter((p) => p.mine && (SHOWN_PIECES as readonly string[]).includes(p.kind) && !takenOffBoard(style.off, p.id)).length} onSave={saveVisibility} onInvite={() => void openInvite()} onClose={() => setWho(false)}
+          actions={<>{!collection && <button className="btn sm" onClick={() => { setWho(false); askName(); }}><Icon name="edit" size={14} /> Rename</button>}{board && <button className="btn sm" onClick={() => { setWho(false); void openInvite(); }}><Icon name="adduser" size={14} /> Invite friends</button>}</>} />
       )}
 
       {/* ---------- invite friends to edit ---------- */}

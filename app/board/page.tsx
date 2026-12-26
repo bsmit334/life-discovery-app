@@ -46,7 +46,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
         return { ...b, activity, cover: coverOf(b.postId ? (await covers).get(b.postId) : undefined) };
       }));
     }),
-    listGoals(u.id), getBoardStyle(u.id), listReflections(u.id), listJourneyPhotos(u.id), myShareLink(u.id, "board"), boardsFor, getBoardVisibility(u.id), myYear(u.id),
+    listGoals(u.id), getBoardStyle(u.id), listReflections(u.id), listJourneyPhotos(u.id), myShareLink(u.id, "board", sp.b || undefined), boardsFor, getBoardVisibility(u.id), myYear(u.id),
     picked(), picked().then((b) => listPieces(u.id, b?.id ?? null)), picked().then((b) => listPhotos(u.id, b?.id ?? null)), journalPeeks(u.id), trainedDays(u.id),
     boardsFor.then((o) => albumPeeks(u.id, o.boards.filter((b) => b.style.album).map((b) => b.id))), boardPlacesOn(), helperLink(u),
   ]);
@@ -85,7 +85,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
   return (
     <main className="page board-page">
       <Nav admin={u.role === "admin"} name={u.name} />
-      {other.available && <BoardSwitcher boards={other.boards.map((b) => ({ id: b.id, name: b.name, visibility: b.visibility, ownerName: b.role === "editor" ? b.owner.name : null, editors: b.editors.length, album: !!b.style.album }))} albumsOn={album.available} year={year.available ? year : null} current={current?.id ?? null} main={vis.visibility} mainName={style.style.title} />}
+      {other.available && <BoardSwitcher boards={other.boards.map((b) => ({ id: b.id, name: b.name, visibility: b.visibility, ownerName: b.role === "editor" ? b.owner.name : null, editors: b.editors.length, album: !!b.style.album }))} albumsOn={album.available} year={year.available ? year : null} current={current?.id ?? null} main={vis.visibility} mainName={style.style.title} username={u.username} />}
       <Board
         key={current?.id ?? "personal"}
         boards={other.boards.map((b) => ({ id: b.id, name: b.name, visibility: b.visibility, itemIds: b.itemIds, role: b.role, owner: b.owner, editors: b.editors, album: !!b.style.album, peek: peeks[b.id] ?? null }))}
