@@ -13,7 +13,8 @@ export async function call<T = any>(url: string, data?: unknown, method = "POST"
   const json = await res.json().catch(() => ({}));
   if (method !== "GET" && !ONLY_READS.includes(url)) changedSomething();
   // Signed-out visitors can browse; anything that saves or posts sends them to sign up, then back here.
-  if (res.status === 401 && typeof window !== "undefined") {
+  // Logging in is the exception: there a 401 means a wrong password, and the form has to say so.
+  if (res.status === 401 && !url.startsWith("/api/auth/") && typeof window !== "undefined") {
     window.location.href = `/signup?next=${encodeURIComponent(window.location.pathname + window.location.search)}`;
     throw new Error("Sign up or log in to do that.");
   }
