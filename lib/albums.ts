@@ -32,6 +32,8 @@ export function albums(year: number): Album[] {
 export const comparesPhotos = (key: string | null) => key === "progress" || key === "before and after";
 
 export const photoDay = (p: AlbumPhoto) => p.takenOn ?? p.createdAt.slice(0, 10);
+/** Newest first, the order they sit in on a board. */
+export const sortPhotos = (xs: AlbumPhoto[]) => [...xs].sort((a, b) => photoDay(b).localeCompare(photoDay(a)) || b.createdAt.localeCompare(a.createdAt));
 /** Your earliest and latest photo in a set, or null when there's only one day to show. */
 export function thenAndNow(photos: AlbumPhoto[]): [AlbumPhoto, AlbumPhoto] | null {
   const mine = photos.filter((p) => p.mine).sort((a, b) => photoDay(a).localeCompare(photoDay(b)) || a.createdAt.localeCompare(b.createdAt));

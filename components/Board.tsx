@@ -25,6 +25,7 @@ import Pieces, { PlansOverview } from "./board/Pieces";
 import { usePieces } from "./board/usePieces";
 import PieceSheet from "./board/PieceSheet";
 import { AddPhotos, CompareView, PhotoView, photoDate } from "./board/Album";
+import { sortPhotos } from "@/lib/albums";
 import { cityToday } from "@/lib/dates";
 import { albums, comparesPhotos, photoDay, photoSrc, thenAndNow, type AlbumPhoto } from "@/lib/albums";
 import { pieceTitle } from "./board/PlanFace";
@@ -64,7 +65,6 @@ const keeps = (k?: string) => k === "journal" || (!!k && isBook(k));
 
 /** The then-and-now tile's place on the board. */
 const PAIR_ID = "then-and-now";
-const sortPhotos = (xs: AlbumPhoto[]) => [...xs].sort((a, b) => photoDay(b).localeCompare(photoDay(a)) || b.createdAt.localeCompare(a.createdAt));
 /** The board's name as each layout draws it: tapping it renames the board. */
 const TITLES = `[data-pid="${TITLE_ID}"], .mc-title, .bc-name`;
 const LOCAL_KEY = "lively.boardStyle";
@@ -1374,7 +1374,14 @@ export default function Board({
             </section>
           )}
 
-          {starter && !board && !collection && items.length < 3 && starter}
+          {starter && albumOn && !board && !collection && items.length === 0 && album.length === 0 && (
+            <div className="bempty">
+              <h2>Start with your own photos</h2>
+              <p>Your friends, your trips, your pet. Pick a few and they become your board. Only you can see them.</p>
+              <button className="btn primary" onClick={() => setAddPhotos("")}><Icon name="image" size={16} /> Choose photos</button>
+            </div>
+          )}
+          {starter && !board && !collection && items.length < 3 && album.length === 0 && starter}
 
           {sharedAlbum && !collection && pieces.length === 0 && (
             <div className="bempty">
