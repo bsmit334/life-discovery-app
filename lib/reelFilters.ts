@@ -1,6 +1,6 @@
 // What someone has chosen to see in Reels. Pure, so the sheet (browser) and the page (server) agree.
 // The choice is kept in a cookie on the device: it isn't profile data and nobody else sees it.
-import { isPostTopic, POST_TOPICS, type PostTopic } from "./postTopics";
+import { FILTER_TOPICS, POST_TOPICS, type PostTopic } from "./postTopics";
 
 export const REELS_COOKIE = "lively_reels";
 export const REEL_KINDS = { post: "Their posts", going: "Nights out", board: "Life Board picks" } as const;
@@ -20,7 +20,7 @@ export const NO_FILTERS: ReelFilters = { topics: [], kinds: [], doable: false, n
 export function parseFilters(raw: string | undefined | null): ReelFilters {
   const q = new URLSearchParams(raw ?? "");
   const list = (k: string) => [...new Set((q.get(k) ?? "").split(",").filter(Boolean))];
-  const f: ReelFilters = { ...NO_FILTERS, topics: list("topics").filter(isPostTopic), kinds: list("kinds").filter((k): k is ReelKind => Object.hasOwn(REEL_KINDS, k)) };
+  const f: ReelFilters = { ...NO_FILTERS, topics: list("topics").filter((t): t is PostTopic => (FILTER_TOPICS as string[]).includes(t)), kinds: list("kinds").filter((k): k is ReelKind => Object.hasOwn(REEL_KINDS, k)) };
   for (const k of REEL_FLAGS) f[k] = q.get(k) === "1";
   if (f.kinds.length === Object.keys(REEL_KINDS).length) f.kinds = [];
   return f;

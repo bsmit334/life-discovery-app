@@ -1126,3 +1126,8 @@ Brenden wants an AI in the app that can "adjust the boards, update things like m
 - **What can be saved:** photos added by the people on the board, and free stock photos. A business's photo, or a post by someone who isn't on the board, can't (`savablePhotos` in `lib/savePhotos.ts`).
 - **Only people on the board can save.** Visitors to a board that's open to friends or everyone get no save button. The words next to "share this photo" now say friends can save it too.
 - Saved photos are the size Lively keeps, at most 1600 pixels a side. No database change.
+
+## 125. What a post is about is optional (Dec 26, 2026, Brenden's request)
+
+- **You can share without a category, place or skill.** "What's it about?" is marked optional, and "Other" is there for anything that doesn't fit. Only the "I made this" tick is still needed.
+- **"Other" isn't a Reels filter,** because it says nothing about a post. Posts with "Other" or nothing show in the feeds as usual, just not when someone filters by topic.
