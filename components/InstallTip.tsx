@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 // Android Chrome gives us an install prompt, so there it is one button.
 
 const KEY = "lively-install-tip";
-// Not on Home: it opens with a video there, and nothing may cover YouTube's player.
+// Not on Home: it opens with a video there, and this would cover it.
 const SHOW_ON = ["/", "/discover", "/events", "/guide"];
 
 type Platform = "ios" | "ios-inapp" | "android" | null;

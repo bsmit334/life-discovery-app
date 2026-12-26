@@ -57,9 +57,10 @@ describe("your first of the week", () => {
   });
 });
 
-it("the privacy policy names YouTube on Home and swiping", () => {
+it("the privacy policy names YouTube on swipe cards, not on Home", () => {
   const s = readFileSync("app/privacy/page.tsx", "utf8");
-  expect(s).toMatch(/On Home the player starts by itself, without sound/);
+  expect(s).toMatch(/Official videos on some swipe cards/);
+  expect(s).not.toMatch(/videos on Home|On Home the player/);
   expect(s).toMatch(/Cards you swipe, alone or with friends/);
 });
 

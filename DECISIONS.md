@@ -1150,3 +1150,12 @@ Brenden wants an AI in the app that can "adjust the boards, update things like m
 - **A save already had private notes,** so on your own boards that is its note, now at the top of its sheet. On a board made with friends its photo gets a note everyone there can read, and "Your private notes" stays separate.
 - **No database change.** Notes sit under "notes" in the board's style row, but `cleanStyle` never reads them, so nothing that shows a board can pass them on. Only `lib/photoNotes.ts` reads and writes them. Any new query that saves a style must use `keepNotes`, or it wipes them.
 - A photo that goes back to its owner takes its note along. Photos moved into a shared album leave theirs behind, because friends would see them.
+
+
+## 127. Home shows Lively's own videos only (Dec 26, 2026, Brenden: "Don't have YouTube videos on the home, have a focus on the videos from Lively")
+
+- **No YouTube on Home,** not even while there are few posts. This replaces the official videos in 79 and the "two at most" in 100.
+- **Videos lead.** Home opens with somebody else's video, a new one if there is one, then goes two videos to a photo (`videosLead`, `mixMedia` in `lib/homeMix.ts`). A video they've already watched steps behind anything new.
+- **With few posts there are few videos.** The gaps are filled by things to do, never by outside or sample videos. With no posts at all, Home opens with a photo of the week's pick.
+- **Official videos remain only on some event cards in Swipe,** opened full screen, and only after pressing play. The trailers and the hockey clip were for Home, so they're gone.
+- **The round buttons at the top slide along by themselves** (Brenden: "Have the items at the top moving"), slowly, to the end and back, so people see there's more (`components/home/Drift.tsx`). A touch stops them for good, a mouse resting there pauses them, and they stay still with Reduce Motion on. Only on Home.
