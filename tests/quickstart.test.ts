@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { freshDB } from "./helpers";
 import { getFeed, getPreferences, listBoard, signup, updateBoardItem } from "@/lib/services";
+import { addPhoto, listPhotos } from "@/lib/boardPhotos";
 import { getBoardStyle } from "@/lib/boardStyle";
 import { forTonight, inSeason, pickStarter, readiness, startBoard, starterFor } from "@/lib/quickstart";
 import { CATEGORIES } from "@/lib/types";
@@ -107,6 +108,19 @@ describe("quick start", () => {
     await updateBoardItem(u.id, items[0].id, { state: "planning", planDate: "2027-01-09" });
     const again = await startBoard(u.id, { ids, look: "bold" });
     expect(again.find((i) => i.id === items[0].id)).toMatchObject({ state: "planning", planDate: "2027-01-09" });
+  });
+
+  it("makes a board out of nothing but your own photos, and finishes set-up", async () => {
+    const u = await newUser();
+    const jpeg = new Uint8Array(200).fill(1); jpeg.set([0xff, 0xd8, 0xff]);
+    const p = await addPhoto(u.id, { full: jpeg, small: jpeg, w: 10, h: 10 });
+    expect(await startBoard(u.id, { ids: [], look: "ripped" })).toEqual([]);
+    expect((await getPreferences(u.id)).onboarded).toBe(true);
+    expect((await getBoardStyle(u.id)).style.layout).toBe("torn");
+    expect((await listPhotos(u.id, null)).photos.map((x) => x.id)).toEqual([p.id]);
+    // Someone else's photos don't count.
+    const other = await newUser("other");
+    await expect(startBoard(other.id, { ids: [] })).rejects.toThrow(/at least one/);
   });
 
   it("refuses an empty or made-up board and ignores unknown looks", async () => {

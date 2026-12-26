@@ -78,8 +78,7 @@ export function PostedCard({ item, active, near, auto, first, muted, mine, more,
         ) : <PostMedia post={{ ...p, aspect: p.aspect ?? "4:5" }} fit="cover" imgProps={{ loading: first ? "eager" : "lazy" }} />}
       </div>
       <div className="hf-acts">
-        <button className={`icon-btn ${like.on ? "liked" : ""}`} onClick={toggleLike} aria-pressed={like.on} aria-label="Like"><Icon name={like.on ? "heart" : "heartline"} size={25} /></button>
-        {like.n > 0 && <span className="hf-n">{like.n}</span>}
+        <button className={`icon-btn hf-like ${like.on ? "liked" : ""}`} onClick={toggleLike} aria-pressed={like.on} aria-label={like.n > 0 ? `Like, ${like.n} so far` : "Like"}><Icon name={like.on ? "heart" : "heartline"} size={25} />{like.n > 0 && <span className="hf-n">{like.n}</span>}</button>
         <Link prefetch={false} className="icon-btn" href={`/p/${p.id}#comments`} aria-label="Comments"><Icon name="chat" size={24} /></Link>
         <button className="icon-btn" onClick={() => onSend(p)} aria-label="Send to a friend"><Icon name="share" size={23} /></button>
         <button className="icon-btn hf-save" onClick={save} aria-pressed={saved} aria-label={saved ? "Saved. Choose boards" : "Save to your Life Board"}><Icon name={saved ? "bookmarked" : "bookmark"} size={23} /></button>

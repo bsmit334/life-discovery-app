@@ -31,7 +31,7 @@ export const unstable_dynamicStaleTime = 60; // kept a while after a visit: lib/
 
 const coverOf = (p?: PostView) => (p ? { kind: p.mediaKind, url: p.mediaUrl, still: slidesOf(p)[0].poster, href: `/p/${p.id}` } : null);
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ s?: string; tab?: string; welcome?: string; b?: string; invite?: string; design?: string; who?: string; journal?: string; book?: string; share?: string }> }) {
+export default async function Page({ searchParams }: { searchParams: Promise<{ s?: string; tab?: string; welcome?: string; b?: string; invite?: string; design?: string; who?: string; journal?: string; book?: string; share?: string; save?: string }> }) {
   const sp = await searchParams;
   const u = await requirePageUser();
   // Asked for all at once: one after another, each trip to the database made the page wait again.
@@ -121,10 +121,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
         uploads={storageMode() !== "off"}
         initialTab={(current || section) && tab !== "plan" ? "board" : tab}
         journey={<Journey embedded reflections={journeyRows} photos={journey.photos} photosOn={journey.available && storageMode() !== "off"} />}
-        starter={starter.length ? <BoardStarter recs={starter} have={items.length} welcome={sp.welcome === "1"} /> : undefined}
+        starter={starter.length ? <BoardStarter recs={starter} have={items.length} welcome={sp.welcome === "1"} photosOn={album.available} /> : undefined}
         share={other.available && other.boards.length === 0 ? <div className="board-share"><ShareBoardPromo /></div> : undefined}
         shareToken={shareLink?.token}
         askShare={sp.share === "1"}
+        askSave={sp.save === "1"}
         design={<LifeDesign initial={goals.goals} available={goals.available} areas={LIFE_AREAS.map((a) => ({ ...a }))} />}
       />
     </main>

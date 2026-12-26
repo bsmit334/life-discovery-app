@@ -39,7 +39,11 @@
 .hf-mute::after { content: ""; position: absolute; inset: -6px; }
 .hf-acts { display: flex; align-items: center; padding: 4px 8px 0; }
 .hf-acts .liked { color: #ff3040; }
-.hf-n { font-weight: 600; font-size: 14px; margin: 0 6px 0 -4px; }
+/* The count is part of the button: beside it, the button's own white circle covered the number. */
+.hf-acts .hf-like { width: auto; min-width: 40px; padding: 0 7px; gap: 6px; border-radius: 20px; }
+/* A phone keeps the hover colour after a tap. */
+@media (hover: none) { .hf-acts .icon-btn:hover { background: none; } }
+.hf-n { color: var(--ink); font-weight: 600; font-size: 14px; line-height: 1; font-variant-numeric: tabular-nums; }
 .hf-save { margin-left: auto; }
 .hf-caption { margin: 2px 16px 0; font-size: 14px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .hf-ago { display: block; margin: 4px 16px 0; font-size: 12px; color: var(--muted); }

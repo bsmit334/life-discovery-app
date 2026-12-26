@@ -10,6 +10,7 @@ import { getActivity, getFeed, listBoard, savePreferences } from "./services";
 import { toCard, type CardActivity } from "./recommend";
 import { DEFAULT_CITY, type CityId } from "./cities";
 import { inSeason } from "./season";
+import { listPhotos } from "./boardPhotos";
 import { tripMeta, type Season } from "./trips";
 import type { Activity, BoardItem, Category, Preferences } from "./types";
 import { cleanBudget, topLevel } from "./ownRange";
@@ -36,7 +37,7 @@ export { inSeason };
 
 const seasonOf = (month: number): Season => (month >= 2 && month <= 4 ? "spring" : month >= 5 && month <= 7 ? "summer" : month >= 8 && month <= 10 ? "fall" : "winter");
 /** Runs on its own dates (a festival, a team's home games), so any day we suggested could be wrong. */
-const ownDates = (a: Pick<Activity, "id" | "tags">) => a.id.startsWith("fest_") || a.tags.includes("game-day");
+const ownDates = (a: Pick<Activity, "id" | "tags">) => /^(fest_|gd_team-)/.test(a.id) || a.tags.includes("game-day");
 /** Could be started this evening. */
 export const forTonight = (a: Pick<Activity, "title" | "timeText" | "tags">) =>
   !a.tags.includes("day-trip") && !/full day|half day|weekend|morning|afternoon|overnight|\bh (?:rest|slow)|(?:sun|mon|tues|wednes|thurs|fri|satur)day\b/i.test(`${a.timeText} ${a.title}`);
@@ -160,7 +161,8 @@ export async function starterFor(userId: string, input: { interests?: unknown; b
  */
 export async function startBoard(userId: string, input: { ids?: unknown; look?: unknown }): Promise<BoardItem[]> {
   const ids = [...new Set((Array.isArray(input.ids) ? input.ids : []).filter((x): x is string => typeof x === "string"))].slice(0, 12);
-  if (!ids.length) throw new AppError(400, "Keep at least one idea for your board.");
+  // A board can also be made of nothing but your own photos or your own ideas.
+  if (!ids.length && !(await listPhotos(userId, null)).photos.length && !(await listBoard(userId)).length) throw new AppError(400, "Add a photo or keep at least one idea for your board.");
   // The same titles they saw in the preview (listings are tidied when read, not in the database).
   const rows = (await Promise.all(ids.map((id) => getActivity(id)))).filter((a) => a?.status === "published") as Activity[];
   await (await db()).transaction(async (tx) => {
@@ -180,7 +182,7 @@ export async function startBoard(userId: string, input: { ids?: unknown; look?: 
     }
   });
   const items = await listBoard(userId);
-  if (!items.length) throw new AppError(404, "Those ideas aren't available any more. Try again.");
+  if (ids.length && !items.length) throw new AppError(404, "Those ideas aren't available any more. Try again.");
   if (typeof input.look === "string" && Object.prototype.hasOwnProperty.call(BOARD_LOOKS, input.look)) {
     const { theme, layout, font } = BOARD_LOOKS[input.look as BoardLookId];
     const cur = (await getBoardStyle(userId)).style;
