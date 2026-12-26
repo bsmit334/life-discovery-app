@@ -1111,9 +1111,17 @@ Brenden wants an AI in the app that can "adjust the boards, update things like m
 - **First plans can really happen on the day.** Day trips follow the seasons in `lib/trips.ts` (`readiness`), festivals and home games are never suggested as a first plan because they run on their own dates, and tonight leaves out day trips and things named for another day (`forTonight`). The day starts on Saturday, or tomorrow, rather than tonight.
 - Not done yet, waiting on Brenden: making a board before signing up, asking new boards a question and filling them in, counting who finishes a first board.
 
-## 123. First boards start with your own photos (Dec 26, 2026, Brenden: "encouraged to make their first board with their own photos not random events", "allow them to skip any of the steps")
+## 123. Your own photos on a shared board (Dec 26, 2026)
 
-- **Set-up is photos, interests, ideas, plan, and each step can be skipped.** Photos come first and become the board straight away, in one of four looks. They're filed like any other "My photos" (`board_photos`), so only their owner sees them.
+- **Why:** Brenden's Life Board is made of their own photos, open to everyone, and looked empty on their profile. Photos added with "My photos" were never shown to visitors.
+- **"Show my own photos too"** sits in "Who can see it", for each board. It's off until the owner turns it on, only changes there, and is forgotten on "Only me" (`style.pics`, beside `look` and `plans`).
+- **What shows:** the owner's own photos that are still on the board, with captions. Never the day they were taken, one taken off the board or in a hidden section, a journal's, a shared album's, or a friend's on a board made together. On the Life Board they need "The way I designed it".
+- **Every photo is checked each time it's opened** (`openPhoto` in `lib/boardPhotos.ts`), by the same rules. Without an account, only while the board is open to everyone and its public link is on. A visitor's browser keeps a photo for five minutes, so turning it off works.
+- **Your profile says so** when a shared board has photos others can't see, with a button to show them. Members can report a photo they're shown.
+
+## 124. First boards start with your own photos (Dec 26, 2026, Brenden: "encouraged to make their first board with their own photos not random events", "allow them to skip any of the steps")
+
+- **Set-up is photos, interests, ideas, plan, and each step can be skipped.** Photos come first and become the board straight away, in one of four looks. They're filed like any other "My photos" (`board_photos`), so only their owner sees them unless they turn on showing them (123).
 - **Ideas are never put on a board for someone.** Five at a time are offered after the interests, and only the ones they tap are added. Skipping the interests skips the ideas too, because without them the ideas would be random.
 - **The plan step only appears if they picked something that can be planned.**
 - **Leaving halfway loses nothing:** photos are saved as they're added and show again next time.

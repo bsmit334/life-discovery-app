@@ -6,14 +6,16 @@ import { useRouter } from "next/navigation";
 import { boardVars, canvasLook, flipped, rowsOf } from "./vars";
 import { CardFace, CoverLayout, ScrapbookLayout, VisionLayout, type Piece } from "./Looks";
 import { CollageLayout, intoSpreads } from "./Collage";
-import { TileMedia, labelOf, photoOf, sheetSize, themeLabel, tilt, type Item } from "./media";
+import { TileMedia, labelOf, ownSize, photoOf, sheetSize, themeLabel, tilt, type Item } from "./media";
 import { pieceTitle } from "./PlanFace";
 import Fitted from "./Fitted";
 import ReelsBoard from "./ReelsBoard";
 import FreeBoard, { type FreeHandle } from "./FreeBoard";
 import Canvas, { type CanvasHandle } from "./Canvas";
+import { ReportPhoto } from "./Album";
 import Icon from "../Icon";
 import { SECTION_PHOTOS, sectionPhoto } from "@/lib/photos";
+import { photoSrc } from "@/lib/albums";
 import { TITLE_ID, WIDEST, freeScope, freeWidth, layOf, type Area } from "@/lib/freeBoard";
 import { familyOf, lookIn, placesIn } from "@/lib/boardView";
 import { REELS_KEY, SECTION_PRESETS, USUAL_TAGLINE, arrange, autoSize, isCollageLayout, isRowCard, isTileLayout, nameOnPhoto, sectionTileId, tileSquares, weave, type TileSize } from "@/lib/boardTheme";
@@ -23,8 +25,8 @@ import type { SharedBoard } from "@/lib/boards";
 const BLANK = { notes: "", links: [], updatedAt: "", createdAt: "", activity: null, cover: null, state: "curious" };
 const tried = (i: Item) => !i.section && !i.piece && (i.state === "tried" || i.state === "ongoing");
 
-/** `still`: a preview, where nothing leads away from the page. */
-export default function SharedBoardView({ board, still }: { board: SharedBoard; still?: boolean }) {
+/** `still`: a preview, where nothing leads away from the page. `mayReport`: a member looking at someone else's board. */
+export default function SharedBoardView({ board, still, mayReport }: { board: SharedBoard; still?: boolean; mayReport?: boolean }) {
   const router = useRouter();
   const top = useRef<HTMLDivElement>(null);
   const [inside, setInside] = useState<string | null>(null);
@@ -63,19 +65,21 @@ export default function SharedBoardView({ board, still }: { board: SharedBoard; 
   const folders = [...folderKeys, ...(!inside && reels.length > 1 ? [REELS_KEY] : [])].map((k): Item => {
     const id = sectionTileId(k), xs = inKey(k), has = familyOf(s.sections, k);
     const real = xs.filter((i) => s.photos[i.id] || !(i.activity?.media as { mapTile?: boolean } | undefined)?.mapTile);
-    const photo = conf(k)?.cover ?? SECTION_PHOTOS[k] ?? real.map((i) => photoOf(i, s.photos, true)).find(Boolean) ?? sectionPhoto(k, label(k));
+    const pics = board.mine.filter((p) => has.has(p.section));
+    const photo = conf(k)?.cover ?? (pics[0] ? photoSrc(pics[0].id, "full") : null) ?? SECTION_PHOTOS[k] ?? real.map((i) => photoOf(i, s.photos, true)).find(Boolean) ?? sectionPhoto(k, label(k));
     if (photo) secPhotos[id] = photo;
-    return { ...BLANK, id, title: label(k), theme: k, section: { key: k, count: xs.length, plan: board.pieces.some((p) => has.has(p.section)) } } as unknown as Item;
+    return { ...BLANK, id, title: label(k), theme: k, section: { key: k, count: xs.length, plan: board.pieces.some((p) => has.has(p.section)), photos: pics.length } } as unknown as Item;
   });
   const tucked = new Set(s.showAll ? [] : folderKeys.flatMap((k) => [...familyOf(s.sections, k)]));
   const plans = inside === REELS_KEY ? [] : board.pieces.filter((p) => p.section === (inside ?? "")).map((of): Item => {
     const pic = of.kind === "flow" ? of.data.saves.map((id) => items.find((i) => i.id === id)).map((i) => i && photoOf(i, s.photos, true)).find(Boolean) ?? null : null;
     return { ...BLANK, id: of.id, title: pieceTitle(of), theme: of.section, piece: { of, photo: pic } } as unknown as Item;
   });
+  const own = inside === REELS_KEY || view.layout === "reels" ? [] : board.mine.filter((p) => p.section === (inside ?? "")).map((p): Item => ({ ...BLANK, id: p.id, title: p.caption, label: s.labels[p.id], theme: p.section, own: p }) as unknown as Item);
   const here = inKey(inside).filter((i) => !tucked.has(i.theme));
   const family = inside && inside !== REELS_KEY ? familyOf(s.sections, inside) : null;
   const cards = inside === REELS_KEY ? [] : s.cards.filter((c) => (!inside || (!!c.section && family!.has(c.section))) && !(c.section && tucked.has(c.section)));
-  const pieces = weave<Piece>(arrange([...folders, ...plans, ...here], s.order).map((i): Piece => ({ kind: "item", id: i.id, item: i })), cards.map((c): Piece => ({ kind: "card", id: c.id, card: c })), s.order);
+  const pieces = weave<Piece>(arrange([...folders, ...plans, ...own, ...here], s.order).map((i): Piece => ({ kind: "item", id: i.id, item: i })), cards.map((c): Piece => ({ kind: "card", id: c.id, card: c })), s.order);
   const photos = { ...s.photos, ...secPhotos };
 
   const go = (k: string | null) => {
@@ -105,7 +109,7 @@ export default function SharedBoardView({ board, still }: { board: SharedBoard; 
   const px = (a: Area) => ({ x: a.x * unit, y: a.y * unit, w: a.w * unit, h: a.h * unit }), units = (a: Area) => ({ x: a.x / unit, y: a.y / unit, w: a.w / unit, h: a.h / unit });
   const cover = items.find((i) => i.id === s.coverId);
   const common = { pieces, photos, onOpen: open, onCard: none, badge };
-  const size = (i: Item, n: number): TileSize => s.sizes[i.id] ?? (i.section || i.piece?.of.kind === "flow" ? "l" : i.piece ? (i.piece.of.kind === "list" ? "t" : "s") : autoSize(n));
+  const size = (i: Item, n: number): TileSize => s.sizes[i.id] ?? (i.own ? ownSize(i.own, n, view.layout) : i.section || i.piece?.of.kind === "flow" ? "l" : i.piece ? (i.piece.of.kind === "list" ? "t" : "s") : autoSize(n));
   // Saved reels play as reels and are all there is, as on the owner's own board. Before the first one is saved, the rest shows.
   const films = here.filter((i) => i.cover), reelBoard = view.layout === "reels" && films.length > 0;
   const layout = view.layout === "reels" ? "collage" : view.layout;
@@ -125,14 +129,14 @@ export default function SharedBoardView({ board, still }: { board: SharedBoard; 
       const i = p.item, sheet = sheetSize(i), named = !i.section && !sheet, note = named && !photoOf(i, photos) && i.cover?.kind !== "video", z = size(i, nth++);
       const across = !!i.section && onlyFolders && folders.length % 2 === 1 && laidOut[0].id === i.id && !s.sizes[i.id];
       return (
-        <button key={p.id} data-pid={p.id} style={lean} className={`btile sz-${z} ${across ? "sz-xl" : ""} ${i.section ? "is-section" : ""} ${sheet ? "is-piece" : ""} ${note ? "is-note" : ""} ${flipped(at) ? "flip" : ""}`} onClick={() => open(i)} aria-label={named ? i.title : `Open ${i.title}`}>
+        <button key={p.id} data-pid={p.id} style={lean} className={`btile sz-${z} ${across ? "sz-xl" : ""} ${i.section ? "is-section" : ""} ${sheet ? "is-piece" : ""} ${note ? "is-note" : ""} ${flipped(at) ? "flip" : ""}`} onClick={() => open(i)} aria-label={named ? i.title || "Photo" : `Open ${i.title}`}>
           {pin}
           <div className="bt-media">
             <TileMedia i={i} photos={photos} large={z === "l"} />
-            {nameOnPhoto(layout) && named && !note && <><span className="bt-shade" /><span className="bt-title">{labelOf(i)}</span></>}
+            {nameOnPhoto(layout) && named && !note && labelOf(i) && <><span className="bt-shade" /><span className="bt-title">{labelOf(i)}</span></>}
             {badge(i)}
           </div>
-          {(layout === "checker" || (!nameOnPhoto(layout) && named && !(note && layout !== "grid"))) && <span className="bt-caption">{labelOf(i) || i.title}</span>}
+          {(layout === "checker" || (!nameOnPhoto(layout) && named && !(note && layout !== "grid"))) && <span className="bt-caption">{labelOf(i) || i.title || "\u00a0"}</span>}
         </button>
       );
     })}</div>);
@@ -194,15 +198,16 @@ export default function SharedBoardView({ board, still }: { board: SharedBoard; 
       )}
       {looking && (
         <div className="modal-back" onClick={() => setLooking(null)}>
-          <div className="modal stack" role="dialog" aria-modal="true" aria-label={looking.title} onClick={(e) => e.stopPropagation()}>
+          <div className="modal stack" role="dialog" aria-modal="true" aria-label={looking.title || "Photo"} onClick={(e) => e.stopPropagation()}>
             <div className="row between" style={{ flexWrap: "nowrap" }}>
-              <h2 style={{ margin: 0 }}>{looking.title}</h2>
+              <h2 style={{ margin: 0 }}>{looking.title || "Photo"}</h2>
               <button className="icon-btn" aria-label="Close" onClick={() => setLooking(null)}><Icon name="x" size={18} /></button>
             </div>
             {looking.piece?.of.kind === "list" ? (
               <ul className="shared-list">{looking.piece.of.data.items.map((x) => <li key={x.id} className={x.done ? "done" : ""}><i aria-hidden>{x.done && <Icon name="check" size={12} />}</i> {x.text}</li>)}</ul>
             ) : <div className={`shared-look ${looking.piece ? looking.piece.of.kind : ""}`} style={vars as CSSProperties}><TileMedia i={looking} photos={photos} large controls /></div>}
-            {!looking.piece && <p className="muted small" style={{ margin: 0 }}>{BOARD_STATE_LABELS[looking.state]}</p>}
+            {looking.own && mayReport && <ReportPhoto key={looking.id} id={looking.id} />}
+            {!looking.piece && !looking.own && <p className="muted small" style={{ margin: 0 }}>{BOARD_STATE_LABELS[looking.state]}</p>}
           </div>
         </div>
       )}

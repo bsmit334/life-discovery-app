@@ -214,7 +214,7 @@ export default function QuickStart({ name, initial, city: initialCity, next, pho
                 <b>{adding ? "Making your board..." : "Choose your photos"}</b>
                 <span>{adding ? "Keep this open until it's done." : "Your friends, a trip, your pet, your goals. Three or more looks best."}</span>
               </label>
-              <p className="muted small qs-lock"><Icon name="lock" size={12} /> Only you can see your photos.</p>
+              <p className="muted small qs-lock"><Icon name="lock" size={12} /> Only you can see these unless you share them.</p>
             </>
           ) : (
             <>
@@ -225,7 +225,7 @@ export default function QuickStart({ name, initial, city: initialCity, next, pho
                 {style.layout === "scrapbook" ? <ScrapbookLayout pieces={pieces} photos={{}} onOpen={takeOff} onCard={none} badge={noBadge} />
                   : <CollageLayout layout={isCollageLayout(style.layout) ? style.layout : "layered"} pieces={pieces} photos={{}} shapes={{}} overlap={1} onOpen={takeOff} onCard={none} badge={noBadge} title={title} tagline="Everything I love" year={year} />}
               </div>
-              <p className="muted small qs-lock"><Icon name="lock" size={12} /> Only you can see your photos.</p>
+              <p className="muted small qs-lock"><Icon name="lock" size={12} /> Only you can see these unless you share them.</p>
             </>
           )}
           {failed && (
