@@ -1160,7 +1160,15 @@ Brenden wants an AI in the app that can "adjust the boards, update things like m
 - **Official videos remain only on some event cards in Swipe,** opened full screen, and only after pressing play. The trailers and the hockey clip were for Home, so they're gone.
 - **The round buttons at the top slide along by themselves** (Brenden: "Have the items at the top moving"), slowly, to the end and back, so people see there's more (`components/home/Drift.tsx`). A touch stops them for good, a mouse resting there pauses them, and they stay still with Reduce Motion on. Only on Home.
 
-## 128. Changing your username (Dec 26, 2026, Brenden's request)
+## 128. How many messages are unread, on Lively's icon (Dec 26, 2026, Brenden's request)
+
+- **The number is unread messages,** not chats and not other notifications, so one message shows 1 and two show 2. Muted groups and blocked people don't count (`lib/unread.ts`). The numbers inside the app still count chats.
+- **Phone alerts carry it.** While Lively is closed, only an alert can change the icon, so it needs "Turn on phone alerts". Nothing is asked for anew.
+- **More messages in the same chat update the alert that's there** ("Bo sent you 3 messages") without a sound, where they used to send nothing for 10 minutes. The phone still buzzes once per chat until you look. A stranger's request still alerts once.
+- **It goes down as you read,** and alerts for chats you've read leave the lock screen. Logging out or switching accounts clears it.
+- **iPhones (iOS 16.4 and later, from the Home Screen) and computers show the number.** Android decides for itself: most phones show a dot while an alert is waiting.
+
+## 130. Changing your username (Dec 26, 2026, Brenden's request)
 
 - **Any free username, any time,** in Edit profile or from the sheet behind your username. The form says whether a name is free as you type; the database's unique index has the last word.
 - **Old links keep working.** Earlier names are kept in `profile_style.formerNames` (no database change). `/u/`, `/messages/` and `/stories/` send an old name to the new one (`movedTo`), unless someone else has taken it since. Someone you blocked isn't told the new name. Links in alerts people already have are rewritten.

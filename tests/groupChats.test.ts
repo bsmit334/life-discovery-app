@@ -182,8 +182,9 @@ describe("group chats", () => {
     await sendToGroup(a.id, chatId, { text: "the secret plan" });
     await tick();
     await sendToGroup(a.id, chatId, { text: "and another" });
-    expect(push.mock.calls).toHaveLength(1);
-    expect(push.mock.calls[0]).toMatchObject([b.id, "messages", { title: "Ann sent a message in Crew", url: `/messages/g/${chatId}` }]);
+    expect(push.mock.calls).toHaveLength(2);
+    expect(push.mock.calls[0]).toMatchObject([b.id, "messages", { title: "Ann sent a message in Crew", silent: false, url: `/messages/g/${chatId}` }]);
+    expect(push.mock.calls[1]).toMatchObject([b.id, "messages", { title: "2 new messages in Crew", silent: true, url: `/messages/g/${chatId}` }]); // the same alert, brought up to date
     expect(JSON.stringify(push.mock.calls)).not.toContain("secret");
     expect(await unreadEverywhere(c.id)).toBe(0);
   });

@@ -2,6 +2,7 @@
 // The browser's side of having several accounts on one device: what's kept in the browser stays with the
 // account it belongs to, and no tab is left showing one account while acting as another.
 import { call } from "@/lib/client";
+import { showOnIcon } from "./appIcon";
 import type { Changed } from "@/lib/deviceAccounts";
 
 /** Changes whenever the account in use does. Other tabs, and pages kept in memory, notice and reload. */
@@ -40,8 +41,9 @@ export async function changedAccount(c: Changed, next = c.next, note = "", delet
     if (note) sessionStorage.setItem(NOTE_KEY, note);
     localStorage.setItem(STAMP_KEY, String(Date.now()));
   } catch { /* fine */ }
-  // Alerts on the lock screen were for the account that just left.
+  // Alerts on the lock screen and the number on the icon were for the account that just left.
   if (c.from && c.from !== c.to) {
+    showOnIcon(0, []);
     try {
       const reg = await navigator.serviceWorker?.getRegistration();
       (await reg?.getNotifications())?.forEach((n) => n.close());
