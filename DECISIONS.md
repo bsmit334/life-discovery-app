@@ -1111,6 +1111,17 @@ Brenden wants an AI in the app that can "adjust the boards, update things like m
 - **First plans can really happen on the day.** Day trips follow the seasons in `lib/trips.ts` (`readiness`), festivals and home games are never suggested as a first plan because they run on their own dates, and tonight leaves out day trips and things named for another day (`forTonight`). The day starts on Saturday, or tomorrow, rather than tonight.
 - Not done yet, waiting on Brenden: making a board before signing up, asking new boards a question and filling them in, counting who finishes a first board.
 
+## 126. First boards start with your own photos (Dec 26, 2026, Brenden: "encouraged to make their first board with their own photos not random events", "allow them to skip any of the steps")
+
+- **Set-up is photos, interests, ideas, plan, and each step can be skipped.** Photos come first and become the board straight away, in one of four looks. They're filed like any other "My photos" (`board_photos`), so only their owner sees them unless they turn on showing them (123).
+- **Ideas are never put on a board for someone.** Five at a time are offered after the interests, and only the ones they tap are added. Skipping the interests skips the ideas too, because without them the ideas would be random.
+- **The plan step only appears if they picked something that can be planned.**
+- **Leaving halfway loses nothing:** photos are saved as they're added and show again next time.
+- **An empty board asks for photos first** and offers ideas underneath.
+- **Sign-up asks for the password twice,** says when they match, and can show them. The reset page already asked twice.
+- **A board with fewer than five things on it opens showing all of them,** instead of zooming in to fill the screen and past the photos.
+- **A team's games run on their own dates,** so they join festivals as things we never suggest as a first plan.
+
 ## 123. Your own photos on a shared board (Dec 26, 2026)
 
 - **Why:** Brenden's Life Board is made of their own photos, open to everyone, and looked empty on their profile. Photos added with "My photos" were never shown to visitors.
@@ -1127,13 +1138,7 @@ Brenden wants an AI in the app that can "adjust the boards, update things like m
 - **Only people on the board can save.** Visitors to a board that's open to friends or everyone get no save button. The words next to "share this photo" now say friends can save it too.
 - Saved photos are the size Lively keeps, at most 1600 pixels a side. No database change.
 
-## 125. First boards start with your own photos (Dec 26, 2026, Brenden: "encouraged to make their first board with their own photos not random events", "allow them to skip any of the steps")
+## 125. What a post is about is optional (Dec 26, 2026, Brenden's request)
 
-- **Set-up is photos, interests, ideas, plan, and each step can be skipped.** Photos come first and become the board straight away, in one of four looks. They're filed like any other "My photos" (`board_photos`), so only their owner sees them unless they turn on showing them (123).
-- **Ideas are never put on a board for someone.** Five at a time are offered after the interests, and only the ones they tap are added. Skipping the interests skips the ideas too, because without them the ideas would be random.
-- **The plan step only appears if they picked something that can be planned.**
-- **Leaving halfway loses nothing:** photos are saved as they're added and show again next time.
-- **An empty board asks for photos first** and offers ideas underneath.
-- **Sign-up asks for the password twice,** says when they match, and can show them. The reset page already asked twice.
-- **A board with fewer than five things on it opens showing all of them,** instead of zooming in to fill the screen and past the photos.
-- **A team's games run on their own dates,** so they join festivals as things we never suggest as a first plan.
+- **You can share without a category, place or skill.** "What's it about?" is marked optional, and "Other" is there for anything that doesn't fit. Only the "I made this" tick is still needed.
+- **"Other" isn't a Reels filter,** because it says nothing about a post. Posts with "Other" or nothing show in the feeds as usual, just not when someone filters by topic.
