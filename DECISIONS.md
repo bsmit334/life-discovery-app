@@ -1111,7 +1111,28 @@ Brenden wants an AI in the app that can "adjust the boards, update things like m
 - **First plans can really happen on the day.** Day trips follow the seasons in `lib/trips.ts` (`readiness`), festivals and home games are never suggested as a first plan because they run on their own dates, and tonight leaves out day trips and things named for another day (`forTonight`). The day starts on Saturday, or tomorrow, rather than tonight.
 - Not done yet, waiting on Brenden: making a board before signing up, asking new boards a question and filling them in, counting who finishes a first board.
 
-## 123. Changing your username (Dec 26, 2026, Brenden's request)
+## 123. Your own photos on a shared board (Dec 26, 2026)
+
+- **Why:** Brenden's Life Board is made of their own photos, open to everyone, and looked empty on their profile. Photos added with "My photos" were never shown to visitors.
+- **"Show my own photos too"** sits in "Who can see it", for each board. It's off until the owner turns it on, only changes there, and is forgotten on "Only me" (`style.pics`, beside `look` and `plans`).
+- **What shows:** the owner's own photos that are still on the board, with captions. Never the day they were taken, one taken off the board or in a hidden section, a journal's, a shared album's, or a friend's on a board made together. On the Life Board they need "The way I designed it".
+- **Every photo is checked each time it's opened** (`openPhoto` in `lib/boardPhotos.ts`), by the same rules. Without an account, only while the board is open to everyone and its public link is on. A visitor's browser keeps a photo for five minutes, so turning it off works.
+- **Your profile says so** when a shared board has photos others can't see, with a button to show them. Members can report a photo they're shown.
+
+## 124. Saving photos from a board (Dec 26, 2026, Brenden: "Make it so you can save a photo or multiple photos from the life board especially for shared boards")
+
+- **Pick one or many and save them to the phone or computer** (`components/board/SavePhotos.tsx`). It has its own button on boards and albums made with friends, and is under More on every board. Holding a photo, or opening one, saves just that one.
+- **An iPhone only puts pictures in Photos from its own share menu,** so there the photos go through that, 25 at a time. Android downloads them one by one. A computer gets one zip file when there's more than one.
+- **What can be saved:** photos added by the people on the board, and free stock photos. A business's photo, or a post by someone who isn't on the board, can't (`savablePhotos` in `lib/savePhotos.ts`).
+- **Only people on the board can save.** Visitors to a board that's open to friends or everyone get no save button. The words next to "share this photo" now say friends can save it too.
+- Saved photos are the size Lively keeps, at most 1600 pixels a side. No database change.
+
+## 125. What a post is about is optional (Dec 26, 2026, Brenden's request)
+
+- **You can share without a category, place or skill.** "What's it about?" is marked optional, and "Other" is there for anything that doesn't fit. Only the "I made this" tick is still needed.
+- **"Other" isn't a Reels filter,** because it says nothing about a post. Posts with "Other" or nothing show in the feeds as usual, just not when someone filters by topic.
+
+## 128. Changing your username (Dec 26, 2026, Brenden's request)
 
 - **Any free username, any time,** in Edit profile or from the sheet behind your username. The form says whether a name is free as you type; the database's unique index has the last word.
 - **Old links keep working.** Earlier names are kept in `profile_style.formerNames` (no database change). `/u/`, `/messages/` and `/stories/` send an old name to the new one (`movedTo`), unless someone else has taken it since. Someone you blocked isn't told the new name. Links in alerts people already have are rewritten.

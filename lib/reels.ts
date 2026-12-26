@@ -41,6 +41,7 @@ const TOPIC_MATCH: Record<PostTopic, { cats?: Category[]; tags?: string[] }> = {
   work: { cats: ["career"] },
   community: { cats: ["community"] },
   first: {},
+  other: {},
 };
 
 const and = (parts: string[]) => (parts.length ? parts.map((p) => `(${p})`).join(" and ") : "true");

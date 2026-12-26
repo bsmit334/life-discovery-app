@@ -37,9 +37,9 @@ const STATE = { curious: "Curious", want_to_try: "Want to try", planning: "Plann
 type Stats = { posts: number; followers: number; following: number };
 
 /** Instagram-style profile: header with counts, bio and buttons, then a 3-column grid. */
-export default function ProfileView({ profile, stats, isMe, isFollowing, followsMe = false, posts, tab, board = null, designed = null, myBoards = [], boardVisibility, otherBoards = [], openBoard, plans = [], blockedByMe = false, links = [], disclosure = [], guest, officialFor = [], highlights = [], uploads = false, admin = false, sections = [], openSection, nextUp, storyRing = null, guides = [], design: savedDesign = null }: {
+export default function ProfileView({ profile, stats, isMe, isFollowing, followsMe = false, posts, tab, board = null, designed = null, myBoards = [], keptPhotos = {}, boardVisibility, otherBoards = [], openBoard, plans = [], blockedByMe = false, links = [], disclosure = [], guest, officialFor = [], highlights = [], uploads = false, admin = false, sections = [], openSection, nextUp, storyRing = null, guides = [], design: savedDesign = null }: {
   profile: Profile; stats: Stats; isMe: boolean; isFollowing: boolean; /** They follow you: following back makes you friends. */ followsMe?: boolean; posts: PostView[]; tab: Tab;
-  /** Their Life Board the way they designed it, when they chose to show it like that. */ designed?: SharedBoard | null; /** On your own profile: every board you could show here. */ myBoards?: MyBoard[];
+  /** Their Life Board the way they designed it, when they chose to show it like that. */ designed?: SharedBoard | null; /** On your own profile: every board you could show here. */ myBoards?: MyBoard[]; /** On your own profile: how many of your photos on each shared board others can't see ("": your Life Board). */ keptPhotos?: Record<string, number>;
   board?: SharedTile[] | null; boardVisibility?: "private" | "friends" | "public"; otherBoards?: SharedBoard[]; openBoard?: string; plans?: { title: string; href: string; when: string }[]; blockedByMe?: boolean;
   /** Link in bio (creator and business pages). */ links?: ProfileLink[]; disclosure?: string[];
   /** Locations this is the verified account for. */ officialFor?: { id: string; title: string }[];
@@ -155,6 +155,16 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, follows
     ...(isMe ? [{ id: "archive" as Tab, icon: "archive", label: "Archive" }] : []),
   ];
 
+  /** Your own photos stay yours until you say so, which can leave a board looking bare to others. Say why, and how to change it. */
+  const hiddenPhotos = (id: string | null) => {
+    const n = isMe ? keptPhotos[id ?? ""] ?? 0 : 0;
+    return n > 0 && (
+      <div className="shared-nudge">
+        <p><b>{n === 1 ? "Your own photo on this board is" : `Your own ${n} photos on this board are`} hidden from others.</b> This is how it looks to them without {n === 1 ? "it" : "them"}.</p>
+        <Link prefetch={false} href={`/board?${id ? `b=${id}&` : ""}who=pics`} className="btn primary sm">Show my photos too</Link>
+      </div>
+    );
+  };
   return (
     <div className={`profile ${colours ? "pd-themed" : ""} ${font ? "pd-font" : ""}`}
       style={{ ...(colours && { "--pd-bg": colours.bg, "--pd-ink": colours.ink, "--pd-sub": colours.sub, "--pd-accent": colours.accent, "--pd-on-accent": colours.onAccent, "--pd-soft": colours.soft }), ...(font && { "--pd-font": font }) } as React.CSSProperties}>
@@ -283,7 +293,8 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, follows
           {(board || otherBoards.length > 1) && <BoardTabs base={`/u/${profile.username}`} board={!!board} others={otherBoards} open={openBoard ?? otherBoards[0].id} />}
           {isMe && <MyBoards boards={myBoards} main={boardVisibility ?? "private"} />}
           {isMe && <p className="muted small center" style={{ margin: "10px 0" }}>{(otherBoards.find((b) => b.id === openBoard) ?? otherBoards[0]).visibility === "public" ? "Everyone on Lively can see this board." : "Your friends can see this board."} <Link prefetch={false} href={`/board?b=${(otherBoards.find((b) => b.id === openBoard) ?? otherBoards[0]).id}&who=1`} className="linkish">Change who sees it</Link></p>}
-          <SharedBoardView board={otherBoards.find((b) => b.id === openBoard) ?? otherBoards[0]} />
+          {hiddenPhotos((otherBoards.find((b) => b.id === openBoard) ?? otherBoards[0]).id)}
+          <SharedBoardView board={otherBoards.find((b) => b.id === openBoard) ?? otherBoards[0]} mayReport={!isMe && !guest} />
         </>
       ) : tab === "board" && board ? (
         <>
@@ -301,7 +312,8 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, follows
               <Link prefetch={false} href="/board?who=look" className="btn primary sm">Show my real board</Link>
             </div>
           )}
-          {designed ? <SharedBoardView board={designed} /> : board.length === 0 ? (
+          {designed && boardVisibility !== "private" && hiddenPhotos(null)}
+          {designed ? <SharedBoardView board={designed} mayReport={!isMe && !guest} /> : board.length === 0 ? (
             <p className="muted center" style={{ padding: "40px 16px" }}>Nothing on this board yet.</p>
           ) : (
             <div className="shared-collage">

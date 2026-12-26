@@ -11,6 +11,8 @@ export interface AlbumPhoto {
   shared: boolean;
   mine: boolean; by?: string; createdAt: string;
 }
+/** Your own photo as visitors get it, when you chose to show your photos: no date, and nobody else's. */
+export interface SharedPhoto { id: string; section: string; caption: string; w: number; h: number }
 export const photoSrc = (id: string, size: "small" | "full") => `/api/board/photos/${id}/${size}`;
 
 export interface Album { key: string; name: string; hint: string; layout: BoardLayoutId; compare?: boolean; checklist?: string }

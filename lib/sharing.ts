@@ -36,10 +36,13 @@ export async function getBoardVisibility(userId: string): Promise<{ available: b
   }
 }
 
-/** Whether your Life Board has a public link that works right now (anyone with it sees the board, whatever the setting). */
-export async function boardLinkOn(userId: string): Promise<boolean> {
+/**
+ * Whether a board has a public link that works right now. Your Life Board's works whatever the setting is;
+ * another board's only while that board is open to everyone (see updateBoard).
+ */
+export async function boardLinkOn(userId: string, boardId = "board"): Promise<boolean> {
   try {
-    return (await (await db()).query("select 1 from share_links where user_id = $1 and kind = 'board' and active", [userId])).length > 0;
+    return (await (await db()).query("select 1 from share_links where user_id = $1 and kind = 'board' and target_id = $2 and active", [userId, boardId])).length > 0;
   } catch (e) {
     if (columnMissing(e)) return false;
     throw e;
@@ -51,12 +54,12 @@ export async function setBoardVisibility(userId: string, visibility: unknown, sh
   if (!BOARD_VISIBILITIES.includes(visibility as BoardVisibility)) throw new AppError(400, "Pick who can see your board.");
   try {
     // Going private forgets it, so opening the board again always starts with a fresh choice.
-    const show = visibility === "private" ? { look: false, plans: false } : shown;
+    const show = visibility === "private" ? { look: false, plans: false, pics: false } : shown;
     // What shows is settled before the board opens, so nobody gets a glimpse of more than was picked.
     if (show) await setShown(userId, show);
     await (await db()).query("update users set board_visibility = $2 where id = $1", [userId, visibility]);
     // "Only me" means only you: the public link stops working too. You can turn it back on.
-    if (visibility === "private" && (await boardLinkOn(userId))) await (await db()).query("update share_links set active = false where user_id = $1 and kind = 'board'", [userId]);
+    if (visibility === "private" && (await boardLinkOn(userId))) await (await db()).query("update share_links set active = false where user_id = $1 and kind = 'board' and target_id = 'board'", [userId]);
   } catch (e) {
     if (columnMissing(e)) throw notSwitchedOn();
     throw e;
