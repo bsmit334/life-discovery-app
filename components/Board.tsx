@@ -1069,7 +1069,7 @@ export default function Board({
       <>
         <div className="bt-media">
           <TileMedia i={i} photos={photos} large={size === "l"} />
-          {over && !isNote && named && <span className="bt-shade" />}
+          {over && !isNote && named && labelOf(i) && <span className="bt-shade" />}
           {i.cover?.kind === "video" && !style.photos[i.id] && <span className="bt-video"><Icon name="reels" size={16} /></span>}
           {save && !done(i.state) && <span className="bt-state">{label}</span>}
           {done(i.state) && <Stamp date={triedAt(i)} small={size === "s" || layout === "grid"} />}
