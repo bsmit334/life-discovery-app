@@ -1143,6 +1143,15 @@ Brenden wants an AI in the app that can "adjust the boards, update things like m
 - **You can share without a category, place or skill.** "What's it about?" is marked optional, and "Other" is there for anything that doesn't fit. Only the "I made this" tick is still needed.
 - **"Other" isn't a Reels filter,** because it says nothing about a post. Posts with "Other" or nothing show in the feeds as usual, just not when someone filters by topic.
 
+
+## 129. Who sees a board is on its own name (Dec 26, 2026, Brenden's design)
+
+- **The separate "Everyone" button is gone.** Every board's name shows a lock, people or globe. Tap the board you're on for who can see it, Rename and Invite. Any other board's name opens it, and the arrow beside the name opens the same choices without leaving (`components/board/BoardAccess.tsx`).
+- **"New board" sits beside the names, never over them.** It's just the plus on phones once you have another board.
+- **Any number of boards can be open to everyone.** That already worked, but nothing said so. The list on your profile and in Settings now changes each board on the spot.
+- **Every board can have its own public link**, only while it's open to everyone. Closing or deleting the board ends its link, and opening it again doesn't bring the link back until you copy it. The Life Board's link works as before.
+- **Pictures for other apps include your own photos** on a board where you chose to show them.
+
 ## 126. Notes on single photos (Dec 26, 2026, Brenden: "Make it so you can add notes to individual photos on the board")
 
 - **Every photo on a board can carry a note:** your own photos, photos you placed as a card, and saves. Tap the photo and write; it saves by itself. Holding a photo has a Note button too. A small yellow mark on the tile shows which ones have one.

@@ -1,0 +1,18 @@
+/* The row of board names, and who can see each one. */
+.bswitch-bar { display: flex; align-items: flex-start; gap: 8px; }
+.bswitch-bar .bswitch { flex: 0 1 auto; min-width: 0; }
+/* Names slide out from under a soft edge, so it's clear there are more. */
+@media (hover: none) { .board-page .bswitch-bar .bswitch { padding-right: 16px; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent); margin-right: -8px; } }
+/* Beside the names, never over them. */
+.bswitch-bar .add { margin-top: 4px; background: #c5dc58; border-color: #c5dc58; color: #164a3a; }
+.bswitch-name { max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+.bswitch-more { display: inline-flex; } .bswitch-more svg { transform: rotate(90deg); opacity: .7; }
+/* A board you're not on: its name opens it, the arrow opens who can see it. */
+.bswitch-chip.split { padding: 0; gap: 0; }
+.bswitch-chip.split a { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 4px 0 14px; color: inherit; text-decoration: none; border-radius: 999px 0 0 999px; }
+.bswitch-chip.split button { display: grid; place-items: center; width: 40px; min-height: 36px; padding: 0; border: 0; border-radius: 0 999px 999px 0; background: none; color: inherit; cursor: pointer; }
+@media (max-width: 480px) { .bswitch-bar .add { padding: 0 11px; gap: 4px; } .bswitch-bar .add.small { width: 38px; padding: 0; justify-content: center; } .bswitch-bar .add.small span { display: none; } }
+.who > .who-how + .who-plans { margin-top: 4px; }
+.who-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.shared-pick button { display: grid; grid-template-columns: 24px minmax(0, 1fr) 16px; gap: 12px; align-items: center; min-height: 58px; padding: 0; border: 0; border-bottom: 1px solid var(--line); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.shared-pick button:last-child { border-bottom: 0; }

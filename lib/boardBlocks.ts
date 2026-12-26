@@ -60,6 +60,20 @@ export async function piecesForVisitors(ownerId: string, boardId: string | null,
   }
 }
 
+/** Your own goals, flow charts and checklists on each of your boards (null: your Life Board). */
+export async function shownPieces(userId: string): Promise<Map<string | null, string[]>> {
+  const out = new Map<string | null, string[]>();
+  try {
+    for (const r of await (await db()).query("select id, board_id from board_blocks where user_id = $1 and kind = any($2)", [userId, [...SHOWN_PIECES]])) {
+      const k = (r.board_id as string | null) ?? null;
+      out.set(k, [...(out.get(k) ?? []), r.id]);
+    }
+  } catch (e) {
+    if (!missingTable(e)) throw e;
+  }
+  return out;
+}
+
 export async function onMyBoard(userId: string, path: string): Promise<boolean> {
   try {
     const rows = await (await db()).query("select 1 from board_blocks where user_id = $1 and kind = 'booking' and right(data->>'link', length($2)) = $2 limit 1", [userId, path]);

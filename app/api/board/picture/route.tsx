@@ -4,6 +4,7 @@ import { api } from "@/lib/session";
 import { shapePoints } from "@/lib/boardShapes";
 import { PICTURE_SIZE, boardPicture, choose, fitText, placeAll, type PictureFormat, type Spot } from "@/lib/boardPicture";
 import { isDark } from "@/lib/boardTheme";
+import { readPhoto } from "@/lib/boardPhotos";
 import { recordGrowth } from "@/lib/growth";
 import { imageBytes, imageDataUrl } from "@/lib/imageData";
 import { siteUrl } from "@/lib/siteUrl";
@@ -29,11 +30,13 @@ function fonts(base: string) {
 const cutOut = (points: string, w: number, h: number, fill: string) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><polygon points="${points}" fill="${fill}"/></svg>`;
 
 /** A photo cut to the size (and the torn edge, star...) it's drawn at: phones upload big ones, some on their side. */
-async function photoAt(src: string, wide: number, high: number, base: string, shape = "rect"): Promise<string | null> {
+async function photoAt(src: string, wide: number, high: number, base: string, userId: string, shape = "rect"): Promise<string | null> {
   const w = Math.max(8, Math.round(wide)), h = Math.max(8, Math.round(high));
   const big = src.startsWith("https://images.unsplash.com/") ? `${src.split("?")[0]}?w=${w}&h=${h}&q=80&fm=jpg&fit=crop` : src;
-  const bytes = await imageBytes(big, base, 20_000_000);
-  if (!bytes) return null;
+  // Your own photos are in private storage: read as you, never fetched from an address.
+  const own = /^\/api\/board\/photos\/([\w-]+)\/full$/.exec(src)?.[1];
+  const bytes = own ? { data: await readPhoto(userId, own, "full").catch(() => null) } : await imageBytes(big, base, 20_000_000);
+  if (!bytes?.data) return null;
   try {
     const { default: sharp } = await import("sharp");
     const cut = sharp(bytes.data).rotate().resize(w, h, { fit: "cover" }).flatten({ background: "#ffffff" }).toColourspace("srgb"), points = shapePoints(shape, w, h);
@@ -115,8 +118,8 @@ export const GET = api(async (u, req) => {
   const [font, logo, bg, ...srcs] = await Promise.all([
     fonts(req.url).catch(() => undefined),
     imageDataUrl("/brand/lively-logo.png", req.url),
-    p.look.photo ? photoAt(p.look.photo, size.w, size.h, req.url) : null,
-    ...spots.map((s) => (s.piece.photo ? photoAt(s.piece.photo, s.w, s.h, req.url, s.shape) : null)),
+    p.look.photo ? photoAt(p.look.photo, size.w, size.h, req.url, u.id) : null,
+    ...spots.map((s) => (s.piece.photo ? photoAt(s.piece.photo, s.w, s.h, req.url, u.id, s.shape) : null)),
   ]);
   const { look } = p;
   const tints = [look.accent, look.ink, FOREST === look.bg ? CREAM : FOREST].map((c) => ({ bg: c, ink: isDark(c) ? "#ffffff" : INK }));

@@ -3,14 +3,14 @@ import { AppError } from "@/lib/errors";
 import { createShareLink, recordShare, setShareActive, setShareLook } from "@/lib/growth";
 
 /**
- * Make a share link. Life Boards and plans get a public page (/s/<token>); events and ideas get their own page with ?ref=<your invite code>, so anyone who joins from it is
+ * Make a share link. Boards and plans get a public page (/s/<token>); events and ideas get their own page with ?ref=<your invite code>, so anyone who joins from it is
  * counted as your invite.
  */
 export const POST = api(async (u, req) => {
   const b = await body<{ kind: string; id?: string }>(req);
   const id = String(b.id ?? "");
   if (b.kind === "board" || b.kind === "plan") {
-    const link = await createShareLink(u.id, b.kind, b.kind === "plan" ? id : undefined);
+    const link = await createShareLink(u.id, b.kind, id || undefined);
     return { url: `/s/${link.token}`, token: link.token };
   }
   if (b.kind === "event") {

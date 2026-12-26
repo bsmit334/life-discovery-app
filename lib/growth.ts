@@ -156,7 +156,7 @@ export async function recordInviteOpen(inviterId: string, viewerId: string | nul
 export interface ShareLink { token: string; kind: ShareKind; targetId: string; userId: string; active: boolean; createdAt: string; look: PosterLook }
 const toShare = (r: Row): ShareLink => ({ token: r.token, kind: r.kind, targetId: r.target_id, userId: r.user_id, active: r.active, createdAt: new Date(r.created_at).toISOString(), look: isLook(r.look) ? r.look : "photo" });
 
-/** Make (or reuse) your public link to your Life Board or a plan you're part of. */
+/** Make (or reuse) your public link to your Life Board, another of your boards that's open to everyone, or a plan you're part of. */
 export async function createShareLink(userId: string, kind: ShareKind, targetId?: string): Promise<ShareLink & { inviteCode: string }> {
   const d = await db();
   let target = "board";
@@ -164,6 +164,9 @@ export async function createShareLink(userId: string, kind: ShareKind, targetId?
     const [m] = await d.query("select 1 from plan_members where plan_id = $1 and user_id = $2", [targetId ?? "", userId]);
     if (!m) throw new AppError(404, "Plan not found.");
     target = targetId!;
+  } else if (kind === "board" && targetId && targetId !== "board") {
+    await (await import("./boards")).mayLink(userId, targetId);
+    target = targetId;
   } else if (kind !== "board") throw new AppError(400, "You can share your Life Board or a plan.");
   const inviteCode = await ensureInviteCode(userId);
   try {
@@ -219,7 +222,7 @@ export async function recordShare(userId: string, kind: "event" | "activity" | "
 }
 
 export interface PublicTile { title: string; state?: string; image?: string; gradient: string; href?: string }
-export interface PublicBoard { kind: "board"; owner: Inviter & { inviteCode: string }; tiles: PublicTile[]; counts: { saved: number; tried: number } }
+export interface PublicBoard { kind: "board"; /** One of their other boards. Missing: their Life Board. */ boardId?: string; name: string; owner: Inviter & { inviteCode: string }; tiles: PublicTile[]; counts: { saved: number; tried: number } }
 export interface PublicPlan {
   kind: "plan"; owner: Inviter & { inviteCode: string }; planId: string; inviteCode: string; title: string; planDate?: string; timeText: string; note: string;
   /** Somebody asking somebody out. Everything else here is left empty. */
@@ -252,6 +255,15 @@ export async function getSharedPage(token: string): Promise<PublicBoard | Public
   const [u] = await d.query("select id, name, username, avatar_url, invite_code from users where id = $1", [link.userId]);
   if (!u) return null;
   const owner = { id: u.id, name: u.name, username: u.username ?? "", avatarUrl: u.avatar_url ?? undefined, inviteCode: u.invite_code ?? (await ensureInviteCode(u.id)) };
+  if (link.kind === "board" && link.targetId !== "board") {
+    const b = await (await import("./boards")).linkedOther(link.userId, link.targetId, null);
+    if (!b) return null;
+    const tiles = b.tiles.slice(0, 24).map((t): PublicTile => ({
+      title: t.activity?.title ?? t.title, state: BOARD_STATE_LABELS[t.state], gradient: t.activity?.media.gradient ?? "linear-gradient(135deg,#164a3a,#2d5a4b)",
+      image: t.activity ? photoOf(t.activity) : t.cover?.kind === "image" ? t.cover.url : t.cover?.still, href: t.activity ? `/activity/${t.activity.id}` : undefined,
+    }));
+    return { kind: "board", boardId: b.id, name: b.name, owner, tiles, counts: { saved: b.tiles.length, tried: b.tiles.filter((t) => t.state === "tried" || t.state === "ongoing").length } };
+  }
   if (link.kind === "board") {
     const { style } = await getBoardStyle(link.userId), hidden = hiddenSections(style);
     const items = (await listBoard(link.userId)).filter((b) => !isOff(style.off, b.id) && !inHidden(style, b.theme, hidden));
@@ -270,7 +282,7 @@ export async function getSharedPage(token: string): Promise<PublicBoard | Public
       });
     }
     const tried = items.filter((b) => b.state === "tried" || b.state === "ongoing").length;
-    return { kind: "board", owner, tiles, counts: { saved: items.length, tried } };
+    return { kind: "board", name: style.title || `${u.name}'s Life Board`, owner, tiles, counts: { saved: items.length, tried } };
   }
   const [p] = await d.query(
     `select p.*, (select count(*)::int from plan_members m where m.plan_id = p.id and m.status = 'in') as going,

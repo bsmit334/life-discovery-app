@@ -26,6 +26,6 @@
 /* Big monitors: the board's colour reaches both edges, its contents stay in the middle. */
 @media (min-width: 1601px) {
   .board-page:has(> .lboard.off-canvas) { max-width: none; }
-  .board-page:has(> .lboard.off-canvas) > .bswitch { padding-left: calc(50% - 776px); padding-right: calc(50% - 776px); }
+  .board-page:has(> .lboard.off-canvas) > .bswitch-bar { padding-left: calc(50% - 776px); padding-right: calc(50% - 776px); }
   .board-page > .lboard.off-canvas { padding-left: calc(50% - 752px); padding-right: calc(50% - 752px); }
 }

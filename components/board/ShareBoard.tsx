@@ -10,12 +10,15 @@ import { copyText } from "@/lib/share";
 type Format = "story" | "post";
 interface Part { id: string; label: string; photo?: string; words: boolean; shape: boolean }
 
-export default function ShareBoard({ board, name, token: had, onClose }: {
+export default function ShareBoard({ board, name, token: had, closed = false, onWho, onClose }: {
   /** One of your other boards, or null for your main Life Board. */
   board: string | null;
   name: string;
-  /** Your Life Board's public link, if it's on. */
+  /** Its public link, if it's on. */
   token?: string;
+  /** One of your other boards that isn't open to everyone, so it can't have a link yet. */
+  closed?: boolean;
+  onWho?: () => void;
   onClose: () => void;
 }) {
   const router = useRouter();
@@ -84,11 +87,9 @@ export default function ShareBoard({ board, name, token: had, onClose }: {
     count();
     setNote("Picture saved. Open Instagram or any other app and add it from your photos or downloads.");
   }
-  /** Your Life Board has its own public page. Another board only brings people to Lively. */
   async function link(): Promise<string> {
-    if (board) return new URL((await call<{ url: string }>("/api/share", { kind: "invite" })).url, location.origin).href;
     if (token) return `${location.origin}/s/${token}`;
-    const r = await call<{ token: string; url: string }>("/api/share", { kind: "board" });
+    const r = await call<{ token: string; url: string }>("/api/share", { kind: "board", ...(board ? { id: board } : {}) });
     setToken(r.token);
     router.refresh();
     return new URL(r.url, location.origin).href;
@@ -99,7 +100,8 @@ export default function ShareBoard({ board, name, token: had, onClose }: {
     setNote("");
     try { await use(await link()); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
-  const copy = () => withLink(async (url) => setNote((await copyText(url)) ? "Link copied. In an Instagram story, tap stickers, then Link, and paste it." : `Copy this link: ${url}`));
+  const [locked, setLocked] = useState(false);
+  const copy = () => closed ? setLocked(true) : withLink(async (url) => setNote((await copyText(url)) ? "Link copied. In an Instagram story, tap stickers, then Link, and paste it." : `Copy this link: ${url}`));
   async function turnOff() {
     try {
       await call("/api/share", { token, active: false }, "PATCH");
@@ -137,9 +139,10 @@ export default function ShareBoard({ board, name, token: had, onClose }: {
         <div className="sb-more">
           {canShare && <button className="btn" disabled={!pic || loading} onClick={save}>Save picture</button>}
           <button className="btn" disabled={busy} onClick={copy}><Icon name="link" size={16} /> Copy link</button>
-          {!board && <button className="btn" disabled={busy} onClick={() => withLink(setSending)}><Icon name="chat" size={16} /> Send to friends</button>}
+          {!closed && <button className="btn" disabled={busy} onClick={() => withLink(setSending)}><Icon name="chat" size={16} /> Send to friends</button>}
           <button className="btn" aria-expanded={choosing} onClick={choose}><Icon name="edit" size={16} /> Choose photos</button>
         </div>
+        {locked && <div className="who-note"><p>A link lets anyone open this board, so open it to everyone first.</p><button className="btn sm" style={{ justifySelf: "start" }} onClick={onWho}>Change who sees it</button></div>}
         {choosing && (
           <div className="sb-parts">
             <label className="tick"><input type="checkbox" checked={names} onChange={(e) => setNames(e.target.checked)} /> <span>Show the names on photos</span></label>
@@ -160,9 +163,9 @@ export default function ShareBoard({ board, name, token: had, onClose }: {
           </div>
         )}
         <p className="muted small" style={{ margin: 0 }}>
-          {board ? "The picture never shows your notes, dates, places or plans. The link invites people to Lively and doesn't open this board."
-            : token ? <>Your link is on: anyone with it can see your board&apos;s photos and names. <button className="linkish small" onClick={turnOff}>Turn off link</button></>
-            : "The picture never shows your notes, dates, places or plans. Copying the link lets anyone who has it see your board's photos and names, until you turn it off."}
+          {closed ? "The picture never shows your notes, dates, places or plans."
+            : token ? <>Your link is on: anyone with it can see this board. <button className="linkish small" onClick={turnOff}>Turn off link</button></>
+            : "The picture never shows your notes, dates, places or plans. Copying the link lets anyone who has it see this board, until you turn it off."}
         </p>
       </div>
     </div>

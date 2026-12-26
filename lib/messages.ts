@@ -216,10 +216,10 @@ export async function buildShare(tx: Tx, me: string, share: unknown, to?: string
     return { kind, id, title: g.title, url: `/g/${g.id}`, subtitle: `Guide by @${g.username}` };
   }
   if (kind === "board") {
-    // Your own Life Board, by the public link you turned on. Turning the link off closes this too.
-    const [b] = await tx.query("select s.token, u.name, u.username from share_links s join users u on u.id = s.user_id where s.token = $1 and s.user_id = $2 and s.kind = 'board' and s.active", [id, me]);
+    // One of your own boards, by the public link you turned on. Turning the link off closes this too.
+    const [b] = await tx.query("select s.token, u.name, u.username, lb.name as board from share_links s join users u on u.id = s.user_id left join life_boards lb on lb.id = s.target_id where s.token = $1 and s.user_id = $2 and s.kind = 'board' and s.active", [id, me]);
     if (!b) throw new AppError(404, "Turn on your board's link first.");
-    return { kind, id, title: `${b.name || b.username}'s Life Board`, url: `/s/${b.token}`, subtitle: "Life Board" };
+    return { kind, id, title: b.board || `${b.name || b.username}'s Life Board`, url: `/s/${b.token}`, subtitle: b.board ? `${b.name || b.username}'s board` : "Life Board" };
   }
   throw new AppError(400, "That can't be shared in a message.");
 }

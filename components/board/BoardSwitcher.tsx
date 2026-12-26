@@ -11,7 +11,7 @@ import Swatches, { Swatch } from "./Swatches";
 import { readRecord } from "@/lib/records";
 import { cityToday } from "@/lib/dates";
 import type { BoardPerson } from "@/lib/boards";
-import { askRename } from "./RenameBoard";
+import { BoardAccessSheet } from "./BoardAccess";
 import { YEAR, YEAR_PATH, yearBoardPath, type MyYear } from "@/lib/yearBoardKinds";
 import { askInvite, askWhoSees, visIcon, visName, type Vis } from "./WhoSees";
 
@@ -19,19 +19,50 @@ const NEW_BOARD = "lively:new-board";
 const IDEAS = ["2027 vision board", "Summer plans", "Glow up"];
 const LIFTS = ["Bench press", "Squat", "Deadlift"].map((name) => ({ name, now: "" }));
 
-export default function BoardSwitcher({ boards, current, main, mainName, albumsOn = false, year = null }: { boards: { id: string; name: string; visibility: Vis; ownerName?: string | null; editors?: number; album?: boolean }[]; current: string | null; /** Who sees your main Life Board. */ main: Vis; /** What you call your main Life Board, if you named it. */ mainName?: string; albumsOn?: boolean; /** Your 2027 boards with friends, which have their own page. Null while they're switched off. */ year?: MyYear | null }) {
+interface Props {
+  boards: { id: string; name: string; visibility: Vis; ownerName?: string | null; editors?: number; album?: boolean }[];
+  current: string | null;
+  /** Who sees your main Life Board. */
+  main: Vis;
+  /** What you call your main Life Board, if you named it. */
+  mainName?: string;
+  albumsOn?: boolean;
+  /** Your 2027 boards with friends, which have their own page. Null while they're switched off. */
+  year?: MyYear | null;
+  username: string;
+}
+export default function BoardSwitcher({ boards, current, main, mainName, albumsOn = false, year = null, username }: Props) {
   const router = useRouter();
   const row = useRef<HTMLElement>(null);
   // With many boards, the one you're on may sit past the edge.
   useEffect(() => {
     const el = row.current, on = el?.querySelector<HTMLElement>(".on");
-    // "New board" stays over the right edge, so the board you're on has to clear it too.
-    if (!el || !on || on.offsetLeft + on.offsetWidth <= el.clientWidth - (el.querySelector<HTMLElement>(".add")?.offsetWidth ?? 0) - 22) return;
-    // It lands just after the "who can see it" button, which stays put.
-    el.scrollLeft = on.offsetLeft - (el.querySelector<HTMLElement>(".who-chip")?.offsetWidth ?? 0) - 22;
+    if (el && on && on.offsetLeft + on.offsetWidth > el.clientWidth) el.scrollLeft = on.offsetLeft - 14;
   }, [current, boards.length]);
-  const here = boards.find((b) => b.id === current);
-  const seen = here ? here.visibility : main;
+  /** The board whose settings are open from its name. null: your Life Board. */
+  const [menu, setMenu] = useState<string | null | undefined>(undefined);
+  type Row = Omit<Props["boards"][number], "id"> & { id: string | null };
+  /**
+   * A board's name. The one you're on: tap it for who can see it and its name. Any other: the name opens the
+   * board, and the arrow beside it opens the same choices without leaving.
+   */
+  function chip(b: Row) {
+    const on = b.id === current, who = visName(b.visibility, b.editors), href = b.id ? `/board?b=${b.id}` : "/board";
+    if (b.ownerName) return (
+      <Link href={href} className={`bswitch-chip ${on ? "on" : ""}`} aria-current={on ? "page" : undefined}><Icon name="people" size={12} /> {`${b.ownerName.split(" ")[0]}'s ${b.name}`}<span className="bswitch-together">Together</span></Link>
+    );
+    const face = <><Icon name={visIcon(b.visibility, b.editors)} size={14} /> <span className="bswitch-name">{b.name}</span></>;
+    if (on) return (<>
+      <button className="bswitch-chip on" aria-current="page" aria-label={`${b.name}. ${who} can see it. Change who sees it or rename it`} onClick={askWhoSees}>{face} <i className="bswitch-more"><Icon name="right" size={12} /></i></button>
+      {b.id && <button className="bswitch-chip" onClick={askInvite}><Icon name="adduser" size={14} /> Invite</button>}
+    </>);
+    return (
+      <span className="bswitch-chip split">
+        <Link href={href}>{face}{(b.editors ?? 0) > 0 && <span className="bswitch-together">Together</span>}</Link>
+        <button aria-label={`Who can see ${b.name}: ${who}. Change`} onClick={() => setMenu(b.id)}><i className="bswitch-more"><Icon name="right" size={12} /></i></button>
+      </span>
+    );
+  }
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [vis, setVis] = useState<Vis>("private");
@@ -87,27 +118,18 @@ export default function BoardSwitcher({ boards, current, main, mainName, albumsO
   }
   return (
     <>
-      <nav ref={row} className="bswitch" aria-label="Your boards">
-        {!here?.ownerName && (
-          <button className="bswitch-chip who-chip" onClick={askWhoSees} aria-label={`Who can see this board: ${visName(seen, here?.editors)}. Change`}>
-            <Icon name={visIcon(seen, here?.editors)} size={14} /> {visName(seen, here?.editors)} <Icon name="right" size={12} />
-          </button>
-        )}
-        {/* The board you're on: tap its name to change it. */}
-        {current ? <Link href="/board" className="bswitch-chip"><Icon name={visIcon(main)} size={12} /> {mainName || "Life Board"}</Link>
-          : <button className="bswitch-chip on" aria-current="page" aria-label={`${mainName || "Life Board"}. Rename`} onClick={askRename}>{mainName || "Life Board"} <Icon name="edit" size={13} /></button>}
-        {boards.map((b) => (
-          <Fragment key={b.id}>{b.id === current && !b.ownerName ? <button className="bswitch-chip on" aria-current="page" aria-label={`${b.name}. Rename`} onClick={askRename}>{b.name} <Icon name="edit" size={13} /></button> : <Link href={`/board?b=${b.id}`} className={`bswitch-chip ${current === b.id ? "on" : ""}`} aria-current={current === b.id ? "page" : undefined}>
-            <Icon name={b.ownerName ? "people" : visIcon(b.visibility, b.editors)} size={12} /> {b.ownerName ? `${b.ownerName.split(" ")[0]}'s ${b.name}` : b.name}
-            {(b.ownerName || ((b.editors ?? 0) > 0 && b.id !== current)) && <span className="bswitch-together">Together</span>}
-          </Link>}
-          {b.id === current && !b.ownerName && <button className="bswitch-chip" onClick={askInvite}><Icon name="adduser" size={14} /> Invite</button>}</Fragment>
-        ))}
-        {year && (year.boards.length
-          ? year.boards.map((b) => <Link key={b.id} href={yearBoardPath(b.id)} className="bswitch-chip"><Icon name="spark" size={12} /> {b.name}<span className="bswitch-together">Together</span></Link>)
-          : <Link href={YEAR_PATH} className="bswitch-chip"><Icon name="spark" size={12} /> {year.invites.length ? `You're invited: ${year.invites[0].name}` : `${YEAR} with friends`}</Link>)}
-        <button className={`bswitch-chip add ${current ? "small" : ""}`} aria-label="New board" onClick={begin}><Icon name="plus" size={12} /> <span>New board</span></button>
-      </nav>
+      <div className="bswitch-bar">
+        <nav ref={row} className="bswitch" aria-label="Your boards">
+          {[{ id: null, name: mainName || "Life Board", visibility: main }, ...boards].map((b) => (
+            <Fragment key={b.id ?? "main"}>{chip(b)}</Fragment>
+          ))}
+          {year && (year.boards.length
+            ? year.boards.map((b) => <Link key={b.id} href={yearBoardPath(b.id)} className="bswitch-chip"><Icon name="spark" size={12} /> {b.name}<span className="bswitch-together">Together</span></Link>)
+            : <Link href={YEAR_PATH} className="bswitch-chip"><Icon name="spark" size={12} /> {year.invites.length ? `You're invited: ${year.invites[0].name}` : `${YEAR} with friends`}</Link>)}
+        </nav>
+        <button className={`bswitch-chip add ${current || boards.length ? "small" : ""}`} aria-label="New board" onClick={begin}><Icon name="plus" size={14} /> <span>New board</span></button>
+      </div>
+      {menu !== undefined && <BoardAccessSheet id={menu} username={username} openLink onClose={() => setMenu(undefined)} />}
       {open && (
         <div className="modal-back" onClick={() => setOpen(false)}>
           <div className="modal stack" role="dialog" aria-modal="true" aria-label="New board" onClick={(e) => e.stopPropagation()}>
