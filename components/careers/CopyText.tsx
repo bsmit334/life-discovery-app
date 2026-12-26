@@ -1,4 +1,5 @@
 "use client";
+import { copyText } from "@/lib/share";
 import { useState } from "react";
 
 /** A message you can copy in one tap (for coffee-chat requests). */
@@ -11,13 +12,10 @@ export default function CopyText({ text }: { text: string }) {
         type="button"
         className="btn sm"
         onClick={async () => {
-          try {
-            await navigator.clipboard.writeText(text);
-            setCopied(true);
-            setTimeout(() => setCopied(false), 2000);
-          } catch {
-            /* clipboard blocked: the text is on screen to copy by hand */
-          }
+          // If copying is blocked, the text is on screen to copy by hand.
+          if (!(await copyText(text))) return;
+          setCopied(true);
+          setTimeout(() => setCopied(false), 2000);
         }}
       >
         {copied ? "Copied" : "Copy message"}

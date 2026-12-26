@@ -22,9 +22,9 @@ type Tab = "days" | "ideas" | "lists" | "budget";
 type Open = { is: "stop"; id: string | null; where: string } | { is: "day"; id: string } | { is: "trip" } | { is: "people" } | null;
 
 export default function TripPlanner({ initial, ideas, me, photo }: { initial: Trip; ideas: TripIdea[]; me: string; photo?: string }) {
-  const [toast, setToast] = useState<{ text: string; undo?: TripOp } | null>(null);
+  const [toast, setToast] = useState<{ text: string; undo?: TripOp | TripOp[] } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const tell = useCallback((text: string, undo?: TripOp) => {
+  const tell = useCallback((text: string, undo?: TripOp | TripOp[]) => {
     setToast({ text, undo });
     clearTimeout(timer.current);
     timer.current = setTimeout(() => setToast(null), undo ? 6000 : 3200);
@@ -159,7 +159,7 @@ export default function TripPlanner({ initial, ideas, me, photo }: { initial: Tr
       {toast && (
         <div className="toast tp-toast" role="status">
           {toast.text}
-          {toast.undo && <button onClick={() => { change(toast.undo!); setToast(null); }}>Undo</button>}
+          {toast.undo && <button onClick={() => { for (const o of [toast.undo!].flat()) change(o); setToast(null); }}>Undo</button>}
         </div>
       )}
     </div>
@@ -190,7 +190,7 @@ function PutOn({ days, name, ideas, onPick }: { days: Where[]; name: string; ide
   );
 }
 
-function Lines({ title, list, trip, change, tell, hint }: { title: string; list: TripList; trip: Trip; change: (o: TripOp) => boolean; tell: (m: string, undo?: TripOp) => void; hint: string }) {
+function Lines({ title, list, trip, change, tell, hint }: { title: string; list: TripList; trip: Trip; change: (o: TripOp) => boolean; tell: (m: string, undo?: TripOp | TripOp[]) => void; hint: string }) {
   const [text, setText] = useState("");
   const rows = trip.data[list];
   return (
@@ -200,7 +200,7 @@ function Lines({ title, list, trip, change, tell, hint }: { title: string; list:
         {rows.map((l) => (
           <li key={l.id}>
             <label><input type="checkbox" checked={l.done} onChange={(e) => change({ op: "editLine", list, id: l.id, done: e.target.checked })} /><span className={l.done ? "muted" : ""}>{l.text}</span></label>
-            <button className="icon-btn" aria-label={`Remove ${l.text}`} onClick={() => { if (change({ op: "removeLine", list, id: l.id })) tell("Removed", { op: "addLine", list, id: l.id, text: l.text }); }}><Icon name="x" size={14} /></button>
+            <button className="icon-btn" aria-label={`Remove ${l.text}`} onClick={() => { if (change({ op: "removeLine", list, id: l.id })) tell("Removed", [{ op: "addLine", list, id: l.id, text: l.text }, ...(l.done ? [{ op: "editLine", list, id: l.id, done: true } as const] : [])]); }}><Icon name="x" size={14} /></button>
           </li>
         ))}
       </ul>

@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Pilot feedback · Lively" };
 
 export default async function Page() {
-  const u = await requirePageUser();
+  const u = await requirePageUser({ next: "/feedback" });
   const s = await surveyStatus(u.id);
   return (
     <main className="page">
@@ -17,7 +17,7 @@ export default async function Page() {
           <h1 style={{ fontSize: 24, margin: 0 }}>Pilot feedback</h1>
           <p className="muted" style={{ margin: "6px 0 0" }}>
             Lively is in a small pilot in London and Toronto, Ontario. Your honest answers tell us whether it's worth building, and what to fix first.
-            {s.lastAnsweredAt && ` You last answered on ${new Date(s.lastAnsweredAt).toLocaleDateString("en-CA", { month: "long", day: "numeric" })}. Answer again any time things change.`}
+            {s.lastAnsweredAt && ` You last answered on ${new Date(s.lastAnsweredAt).toLocaleDateString("en-CA", { month: "long", day: "numeric", timeZone: "America/Toronto" })}. Answer again any time things change.`}
           </p>
         </div>
         <div className="panel">

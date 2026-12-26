@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 /** Your invite link, and who joined from it. */
 export default async function Page() {
-  const u = await requirePageUser();
+  const u = await requirePageUser({ next: "/invite" });
   const [mine, c] = await Promise.all([myInvites(u.id).catch(() => null), getCommunity(u.id)]);
   const community = communityBySlug(c.community);
   return (
@@ -25,7 +25,7 @@ export default async function Page() {
             <p className="muted small" style={{ margin: 0 }}>{mine.opens} {mine.opens === 1 ? "person" : "people"} opened your links · {mine.joined.length} joined</p>
             {mine.joined.length === 0 ? <p className="muted small" style={{ margin: 0 }}>Nobody yet. Anyone who joins from your invite, board, plan or a link you shared shows up here.</p> : (
               <ul className="plain-list">
-                {mine.joined.map((j) => <li key={j.username || j.at}>{j.username ? <Link href={`/u/${j.username}`} className="linkish">{j.name}</Link> : j.name} <span className="muted small">· {new Date(j.at).toLocaleDateString("en-CA", { month: "short", day: "numeric" })}</span></li>)}
+                {mine.joined.map((j) => <li key={j.username || j.at}>{j.username ? <Link href={`/u/${j.username}`} className="linkish">{j.name}</Link> : j.name} <span className="muted small">· {new Date(j.at).toLocaleDateString("en-CA", { month: "short", day: "numeric", timeZone: "America/Toronto" })}</span></li>)}
               </ul>
             )}
           </div>

@@ -9,7 +9,7 @@ import { listNotifications, remindersFor } from "@/lib/notifications";
 export const dynamic = "force-dynamic";
 
 export default async function Page() {
-  const u = await requirePageUser();
+  const u = await requirePageUser({ next: "/notifications" });
   await remindersFor(u.id).catch(() => 0);
   const { available, items } = await listNotifications(u.id);
   return (

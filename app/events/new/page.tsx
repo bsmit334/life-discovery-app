@@ -8,7 +8,7 @@ import { requirePageUser } from "@/lib/session";
 export const dynamic = "force-dynamic";
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ edit?: string }> }) {
-  const u = await requirePageUser();
+  const u = await requirePageUser({ next: "/events/new" });
   const { edit } = await searchParams;
   const editing = edit ? await getEvent(edit, u.id) : undefined;
   if (edit && editing?.submittedBy !== u.id) notFound();

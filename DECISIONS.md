@@ -1187,3 +1187,12 @@ Brenden wants an AI in the app that can "adjust the boards, update things like m
 
 - **Why it happened:** a tap opened /swipe, which put its own ten cards together. Home orders its feed by what was shown before the last refresh and /swipe did not, so that stack could begin with something else.
 - **A tap on the card now opens that place's, event's or idea's own page.** The expand button opens the full-screen stack, starting with the same card (`/swipe?card=`).
+
+## 132. Bug pass across the app (Dec 26, 2026, Brenden: "Please fix all bugs")
+
+- **How:** about 100 pages opened as a member on a phone set to Canadian English and Toronto time, in the evening; about 1,000 links followed; 484 different buttons tapped.
+- **A wrong password says so.** `call()` sent every 401 to Sign up, so people who mistyped their password landed there with no message. `/api/auth/` is left out of that now.
+- **Evenings count as today.** The servers and the database run on UTC, so from 7 PM deals and Lively Picks on their last day vanished, and "My Journey" showed tomorrow's date. Use `cityToday()` in code and `TODAY_SQL` in queries, never `current_date` or `toISOString().slice(0, 10)` for "today".
+- **The server and the phone must write the same words.** Always name the language (`"en-CA"`) when formatting a date, and show a time of day with `components/When.tsx`. Otherwise the page is thrown away and drawn again as it opens.
+- **Log in brings you back** to the board, chat or page you opened. A new page passes `next` to `requirePageUser`.
+- **Smaller:** pressing Publish on a guide without stops no longer makes another draft each time, copy buttons say so when a browser blocks copying, a failed follow puts the count back, Undo on a trip list keeps the tick, and "See a page" is gone from the creators page because that account is hidden.

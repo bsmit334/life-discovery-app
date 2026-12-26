@@ -12,8 +12,8 @@ export const dynamic = "force-dynamic";
 
 /** Members add places, activities and skills (events have their own form at /events/new). */
 export default async function Page({ searchParams }: { searchParams: Promise<{ kind?: string; edit?: string }> }) {
-  const u = await requirePageUser();
   const { kind, edit } = await searchParams;
+  const u = await requirePageUser({ next: kind ? `/add?kind=${encodeURIComponent(kind)}` : "/add" });
   const start: AddKind = kind === "activity" || kind === "skill" ? kind : "place";
   const [city, mine] = await Promise.all([currentCity(), myAdditions(u.id)]);
   const editing = edit ? await additionToEdit(u.id, edit).catch(() => null) : undefined;

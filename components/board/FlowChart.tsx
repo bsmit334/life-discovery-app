@@ -154,8 +154,8 @@ export default function FlowChart({ flow, items, photos, onChange, onEditGoal, o
             <div className="fc-list">
               {months.map((m) => (
                 <div key={m} className="fc-month">
-                  <h4>{new Date(`${m}-15T12:00:00`).toLocaleDateString(undefined, { month: "long", year: "numeric" })}</h4>
-                  {dated.filter((n) => when(n)!.startsWith(m)).map((n) => <div key={n.id} className="fc-dated"><span>{new Date(`${when(n)!}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</span>{card(n)}</div>)}
+                  <h4>{new Date(`${m}-15T12:00:00`).toLocaleDateString("en-CA", { month: "long", year: "numeric" })}</h4>
+                  {dated.filter((n) => when(n)!.startsWith(m)).map((n) => <div key={n.id} className="fc-dated"><span>{new Date(`${when(n)!}T12:00:00`).toLocaleDateString("en-CA", { month: "short", day: "numeric" })}</span>{card(n)}</div>)}
                 </div>
               ))}
               {undated.length > 0 && <div className="fc-month"><h4>No date yet</h4>{undated.map((n) => <div key={n.id}>{card(n)}</div>)}</div>}

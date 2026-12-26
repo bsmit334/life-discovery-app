@@ -37,7 +37,7 @@ function groupTypes(list: Specialty[]) {
 
 const when = (d: string) => {
   const n = daysUntil(d);
-  const label = new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { month: "short", year: "numeric" });
+  const label = new Date(`${d}T12:00:00`).toLocaleDateString("en-CA", { month: "short", year: "numeric" });
   return n < 0 ? `Target was ${label}` : n < 60 ? `${n} days to go (${label})` : `${Math.round(n / 30.4)} months to go (${label})`;
 };
 

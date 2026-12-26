@@ -12,11 +12,11 @@ export const dynamic = "force-dynamic";
 
 const STATUS = { in: "You're in", maybe: "Maybe", out: "Can't make it", invited: "You're invited" } as const;
 const ASKED = { waiting: "Waiting for an answer", yes: "It's a date", later: "Another day", no: "Not this time", off: "Called off" } as const;
-const fmt = (d?: string) => (d ? new Date(d + "T12:00:00").toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }) : "Day to be decided");
+const fmt = (d?: string) => (d ? new Date(d + "T12:00:00").toLocaleDateString("en-CA", { weekday: "short", month: "short", day: "numeric" }) : "Day to be decided");
 
 /** Friends hub: plans with friends (who's in), shared boards, and your friends. */
 export default async function Page() {
-  const u = await requirePageUser();
+  const u = await requirePageUser({ next: "/friends" });
   const [plans, boards, friends] = await Promise.all([listMyPlans(u.id), listSharedBoards(u.id), listFriends(u.id)]);
   const today = cityToday();
   const upcoming = plans.plans.filter((p) => !p.planDate || p.planDate >= today);
@@ -79,7 +79,7 @@ export default async function Page() {
                   })}
                 </div>
                 <b style={{ display: "block", marginTop: 8 }}>{b.title}</b>
-                <span className="muted small">{b.members} people · {b.items} ideas</span>
+                <span className="muted small">{b.members} {b.members === 1 ? "person" : "people"} · {b.items} {b.items === 1 ? "idea" : "ideas"}</span>
               </Link>
             ))}
           </div>

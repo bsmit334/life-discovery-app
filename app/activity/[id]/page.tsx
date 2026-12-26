@@ -236,7 +236,7 @@ export default async function Page({ params, searchParams }: Props) {
                 <b>{d.title}</b>
                 {d.detail && <span className="small" style={{ display: "block", marginTop: 2 }}>{d.detail}</span>}
                 <span className="muted small">
-                  Deal from the business{d.endsOn ? ` · until ${new Date(d.endsOn + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" })}` : ""}
+                  Deal from the business{d.endsOn ? ` · until ${new Date(d.endsOn + "T12:00:00").toLocaleDateString("en-CA", { month: "short", day: "numeric" })}` : ""}
                   {d.url && <> · <OutLink activityId={a.id} href={d.url} className="linkish">Details ↗︎</OutLink></>}
                 </span>
                 {offersOn && d.firstTimer && <ClaimOffer dealId={d.id} initialCode={claims[d.id]?.code} />}

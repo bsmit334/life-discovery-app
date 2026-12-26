@@ -257,7 +257,7 @@ export async function getFeed(userId: string, city: CityId = DEFAULT_CITY, refre
     import("./sharing").then((m) => m.friendPicks(userId)).then((f) => f.activities).catch((): FriendPicks => new Map()),
     shownBefore(userId, refreshedAt),
   ]);
-  const day = new Date().toISOString().slice(0, 10);
+  const day = cityToday();
   // Score freshness against the start of the day, so the order holds steady between loads
   // (and pages) instead of reshuffling near-ties every millisecond.
   const nowMs = Date.parse(day);

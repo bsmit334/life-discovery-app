@@ -37,7 +37,6 @@ export default async function Page() {
           <p>Your followers ask where that was, what it costs and how to book. Give them one link with every spot you post about, and earn when they book.</p>
           <div className="row">
             <Link href={start} className="btn white">{u ? "Open your Creator studio" : "Join as a creator"}</Link>
-            <Link href="/u/lively.community" className="btn" style={{ background: "rgba(255,255,255,.15)", color: "#fff" }}>See a page</Link>
           </div>
         </section>
 

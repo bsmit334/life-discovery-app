@@ -1,4 +1,5 @@
 "use client";
+import { copyText } from "@/lib/share";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -25,7 +26,8 @@ export default function OwnActions({ id, kind, mine, shared, hidden, admin, gues
     await run(async () => { await call("/api/board/blocks", { section: kind === "recipe" ? "food" : "movement", kind, data: { guideId: id } }); setOnBoard(true); });
   }
   async function copyLink() {
-    await run(() => navigator.clipboard.writeText(`${window.location.origin}${window.location.pathname}`), "Link copied");
+    const url = `${window.location.origin}${window.location.pathname}`;
+    setMsg((await copyText(url)) ? "Link copied" : `Copy this link: ${url}`);
   }
   return (
     <div className="own-actions">

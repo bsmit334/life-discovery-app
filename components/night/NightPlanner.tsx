@@ -18,7 +18,7 @@ type Row = { key: number; kind: StopKind; label: string; timeText: string; spot?
 const MAX_NIGHTS = 4;
 const ELSEWHERE = "*";
 const EACH = [{ v: "", l: "No limit" }, { v: "0-30", l: "Up to $30" }, { v: "30-60", l: "$30 to $60" }, { v: "60-100", l: "$60 to $100" }];
-const short = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+const short = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("en-CA", { weekday: "short", month: "short", day: "numeric" });
 
 /** Starting a night out: when, what kind, where, who. Lively fills in the spots to vote on. */
 export default function NightPlanner({ today, nights, areas, city, invited, around, custom }: {

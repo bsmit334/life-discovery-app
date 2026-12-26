@@ -6,6 +6,7 @@ import { getBoardStyle, saveBoardStyle } from "../boardStyle";
 import type { BoardStyle } from "../boardTheme";
 import { reach, updateBoard } from "../boards";
 import { db, newId, now } from "../db";
+import { cityToday } from "../dates";
 import { AppError, missingTable, notSwitchedOn } from "../errors";
 import { addEntry, deleteEntry, readDiary, saveFoodSettings, updateEntry } from "../foodDiary";
 import type { Entry } from "../foodKinds";
@@ -132,7 +133,7 @@ async function run(userId: string, o: Op): Promise<{ undo: Op; made?: string }> 
       return { undo: { op: "food-new", entry: o.from } };
     }
     case "goal": {
-      const { settings } = await readDiary(userId, now().slice(0, 10));
+      const { settings } = await readDiary(userId, cityToday());
       if (!settings || settings.goal !== o.from) throw moved();
       await saveFoodSettings(userId, { ...settings, goal: o.to });
       return { undo: { ...o, from: o.to, to: o.from } };

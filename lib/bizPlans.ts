@@ -2,6 +2,7 @@
 // event boosts. Built but switched OFF (business_pro) and there is no billing: no payment
 // provider is connected, nobody can be charged. Until billing exists, an admin can give a
 // business Pro by hand (status "comp") to test it.
+import { TODAY_SQL } from "./dates";
 import { db, now } from "./db";
 import { AppError, missingTable } from "./errors";
 import { flagOn } from "./flags";
@@ -91,7 +92,7 @@ export async function promotedDeals(limit = 8): Promise<{ id: string; activityId
     const rows = await (await db()).query(
       `select bd.* from business_deals bd join business_subscriptions s on s.user_id = bd.user_id
         where s.plan = 'pro' and s.status <> 'cancelled' and (s.ends_at is null or s.ends_at > now())
-          and bd.status = 'published' and (bd.ends_on is null or bd.ends_on >= current_date)
+          and bd.status = 'published' and (bd.ends_on is null or bd.ends_on >= ${TODAY_SQL})
         order by bd.created_at desc limit $1`,
       [limit],
     );

@@ -22,7 +22,7 @@ export function pieceTitle(p: Piece): string {
   if (p.kind === "board") return PIECE_KINDS.board.label;
   return p.data.title || PIECE_KINDS[p.kind].label;
 }
-const dayOf = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+const dayOf = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("en-CA", { weekday: "short", month: "short", day: "numeric" });
 const away = (d: string) => {
   const n = daysUntil(d);
   return n === 0 ? "Today" : n === 1 ? "Tomorrow" : n > 1 ? `In ${n} days` : "";

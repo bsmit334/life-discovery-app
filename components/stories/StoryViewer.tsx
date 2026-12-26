@@ -20,7 +20,7 @@ function ago(iso: string) {
   const m = Math.max(1, Math.round((Date.now() - Date.parse(iso)) / 60000));
   if (m < 60) return `${m}m`;
   if (m < 24 * 60) return `${Math.floor(m / 60)}h`;
-  return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+  return new Date(iso).toLocaleDateString("en-CA", { month: "short", day: "numeric", year: "numeric" });
 }
 export const firstUnseen = (r: StoryRing) => Math.max(0, r.stories.findIndex((s) => !s.seen));
 

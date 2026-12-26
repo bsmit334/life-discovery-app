@@ -7,6 +7,7 @@ import { call } from "@/lib/client";
 import type { Message, SharedCard } from "@/lib/messages";
 import Avatar from "../Avatar";
 import Icon from "../Icon";
+import When from "../When";
 
 /** Session storage key: who couldn't be added to a group that was just made. */
 export const GROUP_NOTE = "lively-group-note";
@@ -22,12 +23,14 @@ export function Card({ s }: { s: SharedCard }) {
   );
 }
 
-export const dayLabel = (iso: string) => {
+const dayAndTime = (iso: string, timeZone?: string) => {
   const d = new Date(iso);
-  const today = new Date();
-  if (d.toDateString() === today.toDateString()) return d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-  return d.toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  const dayOf = (x: Date) => x.toLocaleDateString("en-CA", { timeZone });
+  if (dayOf(d) === dayOf(new Date())) return d.toLocaleTimeString("en-CA", { hour: "numeric", minute: "2-digit", timeZone });
+  return d.toLocaleString("en-CA", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone });
 };
+/** When a message was sent, over the messages. */
+export const dayLabel = (iso: string) => <When iso={iso} show={dayAndTime} />;
 
 /** Tell the curators about one message. */
 export function ReportMessage({ m, name, blocked, onClose, onDone, onBlock }: { m: Message; name: string; blocked: boolean; onClose: () => void; onDone: (msg: string) => void; onBlock: () => void }) {

@@ -1,6 +1,7 @@
 "use client";
 // What one-to-one and group chats share around their messages: keeping the list up to date, the menu on a
 // message, the pinned line at the top, and the sheets a message can open.
+import { copyText } from "@/lib/share";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { call } from "@/lib/client";
 import { EDIT_MINUTES, isReaction, REACTIONS, type ChatFile } from "@/lib/chatKinds";
@@ -131,7 +132,7 @@ export function MessageMenu({ m, name, extras, canWrite, kit, flash, onUnsend, o
         )}
         {extras && canWrite && <button onClick={go(() => { kit.setEditing(null); kit.setReplying({ id: m.id, name: m.mine ? "yourself" : name, preview: what.split("\n")[0].slice(0, 90) }); })}>Reply</button>}
         {editable && <button onClick={go(() => { kit.setReplying(null); kit.setEditing(m); })}>Edit</button>}
-        {m.body && <button onClick={go(() => { navigator.clipboard?.writeText(m.body).catch(() => {}); flash("Copied"); })}>Copy</button>}
+        {m.body && <button onClick={go(async () => flash((await copyText(m.body)) ? "Copied" : "Your browser didn't allow copying"))}>Copy</button>}
         {m.share && m.share.kind !== "board" && <button onClick={go(() => kit.setPassOn(m))}>Send to someone else</button>}
         {extras && canWrite && <button onClick={go(() => { kit.act({ action: "pin", on: !m.pinned }, api); })}>{m.pinned ? "Unpin" : "Pin to the top"}</button>}
         {children}

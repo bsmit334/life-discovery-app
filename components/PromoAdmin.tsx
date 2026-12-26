@@ -1,11 +1,12 @@
 "use client";
+import { cityToday } from "@/lib/dates";
 import Link from "next/link";
 import { useState } from "react";
 import { call } from "@/lib/client";
 import type { AdminPromo } from "@/lib/eventPromo";
 import { CATEGORIES, CATEGORY_LABELS } from "@/lib/types";
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => cityToday();
 const plus = (days: number) => new Date(Date.now() + days * 864e5).toISOString().slice(0, 10);
 
 /** Admin: mark partner events (labelled "Lively partner") and add the odd event hosted by Lively. */

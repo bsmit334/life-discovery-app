@@ -1,4 +1,5 @@
 "use client";
+import { cityToday } from "@/lib/dates";
 import { useState } from "react";
 import Link from "next/link";
 import { call } from "@/lib/client";
@@ -37,7 +38,7 @@ export default function RevenuePanel({ initial }: { initial: Data }) {
   const [data, setData] = useState(initial);
   const [err, setErr] = useState("");
   const [msg, setMsg] = useState("");
-  const today = new Date().toISOString().slice(0, 10);
+  const today = cityToday();
   const inMonth = new Date(Date.now() + 30 * 86400_000).toISOString().slice(0, 10);
   const [pl, setPl] = useState({ activityId: "", postId: "", advertiser: "", surfaces: ["home", "explore"] as string[], interests: "", city: "", startsOn: today, endsOn: inMonth, fee: "", notes: "" });
   const [pay, setPay] = useState({ program: "ticketmaster", month: today.slice(0, 7), amount: "", note: "" });

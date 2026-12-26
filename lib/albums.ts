@@ -1,5 +1,6 @@
 // Photo albums on the Life Board: ready-made sections you fill with your own photos.
 // Pure code, shared by the server and the browser.
+import { cityToday } from "./dates";
 import type { BoardLayoutId } from "./boardTheme";
 
 export interface AlbumPhoto {
@@ -33,7 +34,7 @@ export function albums(year: number): Album[] {
 /** Sections that put your first and latest photo side by side. */
 export const comparesPhotos = (key: string | null) => key === "progress" || key === "before and after";
 
-export const photoDay = (p: AlbumPhoto) => p.takenOn ?? p.createdAt.slice(0, 10);
+export const photoDay = (p: AlbumPhoto) => p.takenOn ?? cityToday(new Date(p.createdAt));
 /** Newest first, the order they sit in on a board. */
 export const sortPhotos = (xs: AlbumPhoto[]) => [...xs].sort((a, b) => photoDay(b).localeCompare(photoDay(a)) || b.createdAt.localeCompare(a.createdAt));
 /** Your earliest and latest photo in a set, or null when there's only one day to show. */

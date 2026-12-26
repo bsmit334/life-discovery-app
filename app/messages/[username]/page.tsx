@@ -10,8 +10,8 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Messages · Lively" };
 
 export default async function Page({ params }: { params: Promise<{ username: string }> }) {
-  const u = await requirePageUser();
   const { username } = await params;
+  const u = await requirePageUser({ next: `/messages/${username}` });
   const thread = await getThread(u.id, decodeURIComponent(username)).catch(async (e) => {
     if (e instanceof AppError && e.status === 404) {
       const now = await movedTo(decodeURIComponent(username), u.id);

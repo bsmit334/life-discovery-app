@@ -24,7 +24,7 @@ function timeAgo(iso: string): string {
   if (s < 3600) return `${Math.floor(s / 60)}m`;
   if (s < 86400) return `${Math.floor(s / 3600)}h`;
   if (s < 7 * 86400) return `${Math.floor(s / 86400)}d`;
-  return new Date(iso).toLocaleDateString("en-CA", { month: "short", day: "numeric" });
+  return new Date(iso).toLocaleDateString("en-CA", { month: "short", day: "numeric", timeZone: "America/Toronto" });
 }
 
 const STATE_TEXT = { curious: "saved", want_to_try: "wants to try", planning: "is planning", tried: "tried", ongoing: "is into" } as const;
@@ -73,7 +73,7 @@ function Row({ it, mine }: { it: FeedItem; mine: Mine }) {
 
 /** Following: what the people you follow are up to, newest first. */
 export default async function Page() {
-  const u = await requirePageUser();
+  const u = await requirePageUser({ next: "/feed" });
   const [feed, stories, me] = await Promise.all([followingFeed(u.id), storyRings(u.id), getOwnProfile(u.id)]);
   const ids = (k: FeedItem["kind"]) => feed.items.filter((i) => i.kind === k).map((i) => (i.kind === "post" ? i.post.id : i.kind === "going" ? i.planId ?? "" : i.kind === "board" ? i.itemId : "")).filter(Boolean);
   const [rp, rg, rb] = await Promise.all([myReactions(u.id, "post", ids("post")), myReactions(u.id, "going", ids("going")), myReactions(u.id, "board", ids("board"))]);

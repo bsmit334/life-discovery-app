@@ -21,7 +21,7 @@ import type { PlanHome } from "@/lib/planHome";
 import { startTime, type Motif, type PosterLook } from "@/lib/poster";
 
 const LABEL: Record<RsvpStatus, string> = { in: "In", maybe: "Maybe", out: "Can't make it", invited: "Invited" };
-const fmt = (d: string) => new Date(d + "T12:00:00").toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
+const fmt = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("en-CA", { weekday: "long", month: "long", day: "numeric" });
 
 export default function PlanView({ initial, me, code, activity, invite, home = null, onBoard = false }: { home?: PlanHome | null; onBoard?: boolean; initial: GroupPlan; invite: { token?: string; look?: PosterLook; guests: PlanGuest[]; photo?: string; motif: Motif }; me: string; code?: string; activity: { id: string; title: string; media: Media; costText: string; address?: string } | null }) {
   const router = useRouter();

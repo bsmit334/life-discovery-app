@@ -40,7 +40,7 @@ const PROMPTS: Record<string, string> = {
 function due(d: string | null) {
   if (!d) return null;
   const n = daysUntil(d);
-  const label = new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+  const label = new Date(`${d}T12:00:00`).toLocaleDateString("en-CA", { month: "short", day: "numeric", year: "numeric" });
   return n < 0 ? `${label} (passed)` : n === 0 ? "Today" : n <= 60 ? `${label} · ${n} days` : label;
 }
 

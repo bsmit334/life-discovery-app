@@ -15,7 +15,7 @@ import RouteMap from "./RouteMap";
 import SpotSheet from "./SpotSheet";
 import StopSheet from "./StopSheet";
 
-const day = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+const day = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("en-CA", { weekday: "short", month: "short", day: "numeric" });
 const Voters = ({ people, votes }: { people: Profile[]; votes: number }) => votes > 0 ? (
   <span className="night-voters" title={people.map((p) => p.name).join(", ")}>
     <span className="avatar-stack">{people.slice(0, 4).map((p) => <Avatar key={p.id} p={p} size={20} />)}</span>

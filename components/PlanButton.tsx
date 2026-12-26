@@ -38,7 +38,7 @@ export default function PlanButton({ activityId, planDate: initial, label = "Pla
     return (
       <div className="plan-countdown">
         <b>{n > 0 ? `${n} day${n === 1 ? "" : "s"} to go` : n === 0 ? "It's today!" : "Did you do it?"}</b>
-        <span className="muted small">Planned for {new Date(planDate + "T12:00:00").toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}</span>
+        <span className="muted small">Planned for {new Date(planDate + "T12:00:00").toLocaleDateString("en-CA", { weekday: "short", month: "short", day: "numeric" })}</span>
         <span className="row" style={{ gap: 14 }}>
           <button className="linkish small" onClick={() => { setDate(planDate); setOpen(true); }}>Change</button>
           <button className="linkish small" onClick={clear}>Take the date off</button>

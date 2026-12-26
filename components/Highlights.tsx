@@ -72,7 +72,7 @@ function Viewer({ h, onClose, onEdit, onTakeDown }: { h: Highlight; onClose: () 
         </div>
         <div className="story-top">
           <b>{h.title}</b>
-          <span className="story-time">{new Date(it.at).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}</span>
+          <span className="story-time">{new Date(it.at).toLocaleDateString("en-CA", { month: "short", day: "numeric", year: "numeric" })}</span>
           {(it.friendsOnly || it.closeOnly) && <span className="story-time">{it.closeOnly ? "Close friends" : "Friends"}</span>}
           <button className="story-close" onClick={onClose} aria-label="Close" autoFocus><Icon name="x" size={22} /></button>
         </div>
