@@ -355,6 +355,8 @@ export interface BoardStyle {
   look?: true;
   /** Others also see the goals, flow charts and checklists on it. Both are only set from "Who can see it". */
   plans?: true;
+  /** Others also see the owner's own photos on it (lib/boardPhotos.ts), which are private otherwise. Set the same way. */
+  pics?: true;
 }
 
 /** The line under a board's name until you write your own. */
@@ -404,6 +406,7 @@ export function cleanStyle(input: unknown, base: BoardStyle = DEFAULT_STYLE): Bo
   if (i.album === true) out.album = true;
   if (i.look === true) out.look = true;
   if (i.plans === true) out.plans = true;
+  if (i.pics === true) out.pics = true;
   if (has("showAll")) out.showAll = i.showAll === true;
   if (has("title")) out.title = str(i.title, 60);
   if (has("tagline")) out.tagline = str(i.tagline, 140);

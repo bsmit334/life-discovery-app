@@ -103,7 +103,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
         albumOn={album.available}
         askInvite={sp.invite === "1" && current?.role === "owner"}
         askDesign={sp.design === "1" && !!current}
-        askWho={sp.who === "1" || sp.who === "look"}
+        askWho={sp.who === "1" || sp.who === "look" || sp.who === "pics"}
+        askPics={sp.who === "pics"}
         askLook={sp.who === "look"}
         initialSection={section}
         me={u.id}

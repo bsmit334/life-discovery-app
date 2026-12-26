@@ -6,7 +6,8 @@ import { daysUntil } from "@/lib/dates";
 import type { Piece as PlanPiece } from "@/lib/boardPieces";
 import type { JournalPeek } from "@/lib/journalKinds";
 import type { WorkoutLog } from "@/lib/workoutKinds";
-import { photoSrc, type AlbumPhoto } from "@/lib/albums";
+import type { TileSize } from "@/lib/boardTheme";
+import { photoSrc, type AlbumPhoto, type SharedPhoto } from "@/lib/albums";
 import PlanFace from "./PlanFace";
 import { PairFace } from "./Album";
 import { fmtDate } from "@/lib/dates";
@@ -21,14 +22,16 @@ export type Item = BoardItem & { activity: Activity | null; cover?: { kind: "ima
   section?: { key: string; href?: string; count: number; plan: boolean; photos?: number };
   /** Not a save either: a plan piece (flow chart, booking, list...) sitting on the board. */
   piece?: { of: PlanPiece; photo: string | null; /** A journal: which pages are written. */ peek?: JournalPeek; /** A workout plan: which workouts you did lately. */ trained?: WorkoutLog[] | null; /** The board's paper colour. */ follow?: string };
-  /** One of your own photos, in an album section. */
-  own?: AlbumPhoto;
+  /** One of your own photos, in an album section. Visitors get theirs without the day it was taken. */
+  own?: AlbumPhoto | SharedPhoto;
   /** Your first and latest photo, side by side. */
   pair?: [AlbumPhoto, AlbumPhoto] };
 
 /** Things on the board that are there to be read, so they're never cropped, covered or captioned. */
 export const sheetSize = (i: Item): "big" | "small" | null => (i.pair || i.piece?.of.kind === "flow" ? "big" : i.piece ? "small" : null);
-export const spokenTitle = (i: Item) => i.title || (i.own ? "Your photo" : "");
+/** How big one of your own photos is on a tile layout: roughly its own shape. */
+export const ownSize = (p: { w: number; h: number }, n: number, layout: string): TileSize => (layout === "grid" ? "s" : n % 5 === 0 ? "l" : p.h > p.w * 1.15 ? "t" : p.w > p.h * 1.15 ? "w" : "s");
+export const spokenTitle = (i: Item) => i.title || (i.own ? ("mine" in i.own ? "Your photo" : "Photo") : "");
 
 /** The words on its tile: the name you chose, or its title made short enough to show whole. */
 export const labelOf = (i: Item, max?: number) => i.label || (i.section ? i.title : shortName(i.title, max));
