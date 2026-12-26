@@ -121,7 +121,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
         uploads={storageMode() !== "off"}
         initialTab={(current || section) && tab !== "plan" ? "board" : tab}
         journey={<Journey embedded reflections={journeyRows} photos={journey.photos} photosOn={journey.available && storageMode() !== "off"} />}
-        starter={starter.length ? <BoardStarter recs={starter} have={items.length} welcome={sp.welcome === "1"} /> : undefined}
+        starter={starter.length ? <BoardStarter recs={starter} have={items.length} welcome={sp.welcome === "1"} photosOn={album.available} /> : undefined}
         share={other.available && other.boards.length === 0 ? <div className="board-share"><ShareBoardPromo /></div> : undefined}
         shareToken={shareLink?.token}
         askShare={sp.share === "1"}
