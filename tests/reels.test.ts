@@ -19,7 +19,7 @@ const pick = async (where: string) => (await (await db()).query(`select id, titl
 
 describe("filter choices", () => {
   it("survive a round trip and drop anything unknown", () => {
-    const f = parseFilters("topics=food,style,food,toString,nope&kinds=going,x&free=1&near=yes&evil=1");
+    const f = parseFilters("topics=food,style,other,food,toString,nope&kinds=going,x&free=1&near=yes&evil=1");
     expect(f).toEqual({ ...NO_FILTERS, topics: ["food", "style"], kinds: ["going"], free: true });
     expect(parseFilters(filtersToString(f))).toEqual(f);
     expect(parseFilters(undefined)).toEqual(NO_FILTERS);
