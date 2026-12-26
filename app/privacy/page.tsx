@@ -79,7 +79,7 @@ export default function Page() {
         <li>Your browser loads photos from <b>Unsplash</b>, map tiles from <b>OpenStreetMap</b>, and photos from <b>Wikimedia</b>, and sometimes preview images from the websites of businesses and event organizers. Those services see a normal web request from your device.</li>
         <li>If you connect a calendar, or tap Add to calendar, <b>Apple</b>, <b>Google</b>, <b>Microsoft</b> or whichever calendar app you pick gets those entries and keeps them under its own privacy policy.</li>
         <li>Map and directions buttons open <b>Google Maps</b> with that place or address, only when you tap them. We leave out the unit number.</li>
-        <li>The Music page loads covers and song previews from <b>Apple Music</b>. Official videos on Home and on some swipe cards, and boards that hold a YouTube link, load their picture from <b>YouTube</b>. On Home the player starts by itself, without sound, when a video is on screen, unless your device asks for less motion or less data. Everywhere else it loads when you press play. Both services see a normal web request from your device.</li>
+        <li>The Music page loads covers and song previews from <b>Apple Music</b>. Official videos on some swipe cards, and boards that hold a YouTube link, load their picture from <b>YouTube</b>. The player loads when you press play. Both services see a normal web request from your device.</li>
       </ul>
       <p>Some of these providers are outside Canada, so your information may be processed under the laws of other countries. We may also disclose information if the law requires it.</p>
 

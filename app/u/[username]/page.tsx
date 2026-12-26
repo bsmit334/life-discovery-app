@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import Nav from "@/components/Nav";
 import ProfileView from "@/components/ProfileView";
 import { loginUrl, pageViewer } from "@/lib/session";
-import { getProfile, profilePosts, publicProfile } from "@/lib/social";
+import { getProfile, movedTo, profilePosts, publicProfile } from "@/lib/social";
 import { getEarningIds, hasPublicPage, recordPageVisit } from "@/lib/creators";
 import { creatorDisclosure } from "@/lib/creatorEarn";
 import { guidesBy } from "@/lib/creatorGuides";
@@ -44,7 +44,12 @@ export default async function Page({ params, searchParams }: Props) {
   const { user: u, id: viewerId } = await pageViewer();
   const sp = await searchParams;
   const data = await getProfile(decodeURIComponent(username), viewerId);
-  if (!data) notFound();
+  if (!data) {
+    const now = await movedTo(decodeURIComponent(username), viewerId);
+    if (!now) notFound();
+    const q = new URLSearchParams(Object.entries(sp).filter((e): e is [string, string] => typeof e[1] === "string")).toString();
+    redirect(`/u/${now}${q ? `?${q}` : ""}`);
+  }
   if (!u && !hasPublicPage(data.profile)) redirect(loginUrl(path));
   const { id, username: name, accountType } = data.profile;
   const business = accountType === "business", creator = accountType === "creator";

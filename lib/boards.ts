@@ -14,6 +14,7 @@ import { cleanStyle, DEFAULT_STYLE, isOff, REELS_KEY, SECTION_PRESETS, sectionKe
 import { boardSetup, isBoardType } from "./boardTypes";
 import { cityToday } from "./dates";
 import { getBoardStyle, saveBoardStyle, withShown } from "./boardStyle";
+import { keepNotes } from "./photoNoteKinds";
 import { familyOf, hiddenSections, inHidden, isFolder, pathOf, photoShown, placesIn } from "./boardView";
 import type { Piece } from "./boardPieces";
 import { BOARD_VISIBILITIES, getBoardVisibility, mayView, type BoardVisibility } from "./sharing";
@@ -219,7 +220,7 @@ export async function updateBoard(userId: string, id: string, input: Record<stri
   // Taking something off a shared board never deletes anyone's save.
   if (typeof input.remove === "string") itemIds = itemIds.filter((x) => x !== input.remove);
   await (await db()).query(
-    "update life_boards set name = $2, visibility = $3, style = $4::jsonb, item_ids = $5::jsonb, updated_at = $6 where id = $1",
+    `update life_boards set name = $2, visibility = $3, style = ${keepNotes("$4::jsonb", "style")}, item_ids = $5::jsonb, updated_at = $6 where id = $1`,
     [id, name, visibility, JSON.stringify(style), JSON.stringify(itemIds), now()],
   );
   if (visibility !== "public" && cur.visibility === "public") await endLink(id);
@@ -322,6 +323,7 @@ export async function foldBoard(userId: string, id: string): Promise<{ section: 
   } catch (e) {
     if (!missingTable(e)) throw e;
   }
+  await (await import("./photoNotes")).foldNotes(userId, id);
   await (await import("./boardPhotos")).foldPhotos(userId, id, key, [...keep]);
   await deleteBoard(userId, id);
   return { section: key };

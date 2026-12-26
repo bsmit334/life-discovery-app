@@ -25,13 +25,18 @@ export type Item = BoardItem & { activity: Activity | null; cover?: { kind: "ima
   /** One of your own photos, in an album section. Visitors get theirs without the day it was taken. */
   own?: AlbumPhoto | SharedPhoto;
   /** Your first and latest photo, side by side. */
-  pair?: [AlbumPhoto, AlbumPhoto] };
+  pair?: [AlbumPhoto, AlbumPhoto];
+  /** There's a note on it (components/board/PhotoNote.tsx). */
+  noted?: boolean };
 
 /** Things on the board that are there to be read, so they're never cropped, covered or captioned. */
 export const sheetSize = (i: Item): "big" | "small" | null => (i.pair || i.piece?.of.kind === "flow" ? "big" : i.piece ? "small" : null);
 /** How big one of your own photos is on a tile layout: roughly its own shape. */
 export const ownSize = (p: { w: number; h: number }, n: number, layout: string): TileSize => (layout === "grid" ? "s" : n % 5 === 0 ? "l" : p.h > p.w * 1.15 ? "t" : p.w > p.h * 1.15 ? "w" : "s");
 export const spokenTitle = (i: Item) => i.title || (i.own ? ("mine" in i.own ? "Your photo" : "Photo") : "");
+
+/** The same for a screen reader, which can't see the mark for a note. */
+export const heardTitle = (i: Item) => `${spokenTitle(i)}${i.noted ? ", has a note" : ""}`;
 
 /** The words on its tile: the name you chose, or its title made short enough to show whole. */
 export const labelOf = (i: Item, max?: number) => i.label || (i.section ? i.title : shortName(i.title, max));

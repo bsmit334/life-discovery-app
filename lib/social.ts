@@ -10,7 +10,7 @@ import { db, newId, now, type Tx } from "./db";
 import { AppError, missingTable, notSwitchedOn } from "./errors";
 import { notify } from "./notifications";
 import { strangerMayBuzz } from "./push";
-import { cleanCategory, cleanPronouns, isPreset, MAX_ORDER, MAX_PINS, styleOf, type ProfileStyle } from "./profileStyle";
+import { cleanCategory, cleanPronouns, isPreset, MAX_FORMER_NAMES, MAX_ORDER, MAX_PINS, styleOf, type ProfileStyle } from "./profileStyle";
 import { cleanDesign, isPlain, onlyVisible, pickedIds, type ProfileDesign } from "./profileDesign";
 import { cleanAspect, cleanFormat, cleanFraming, MAX_SLIDES, slidesOf, type Slide } from "./postMedia";
 import { REPORT_KINDS, type ReportKind } from "./reportKinds";
@@ -37,11 +37,57 @@ export const VISIBLE_AUTHOR = `${HIDE_BLOCKED} and ${REAL_ACCOUNT} and ($1 <> 'g
 // ---------- usernames ----------
 
 const USERNAME_RE = /^[a-z0-9._]{3,24}$/;
-const RESERVED = new Set(["admin", "support", "help", "settings", "reels", "explore", "discover", "about", "api", "new", "firsts", "lively"]);
+const RESERVED = new Set(["admin", "support", "help", "settings", "reels", "explore", "discover", "about", "api", "new", "archive", "firsts", "lively"]);
 
 function slug(name: string): string {
   const s = name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9._]+/g, "").replace(/^[._]+|[._]+$/g, "").slice(0, 18);
   return s.length >= 3 ? s : `${s || "user"}${"000".slice(s.length)}`;
+}
+
+const cleanUsername = (v: string) => v.trim().toLowerCase().replace(/^@/, "");
+
+/** Throws, in words for the person typing, unless this account may have this username. */
+async function requireFreeUsername(tx: Tx, userId: string, u: string) {
+  if (!USERNAME_RE.test(u)) throw new AppError(400, "Usernames are 3–24 characters: letters, numbers, dots and underscores.");
+  if (RESERVED.has(u)) throw new AppError(400, "That username is reserved.");
+  if ((await tx.query("select 1 from users where username = $1 and id <> $2", [u, userId])).length) throw new AppError(409, "That username is taken.");
+}
+
+/** While someone types a new username: can they have it, and if not, why. */
+export async function checkUsername(userId: string, raw: string): Promise<{ ok: boolean; message: string }> {
+  const u = cleanUsername(raw);
+  try {
+    await requireFreeUsername(await db(), userId, u);
+    await screenProfileText(null, "username", u);
+    return { ok: true, message: `@${u} is available.` };
+  } catch (e) {
+    if (e instanceof AppError) return { ok: false, message: e.message };
+    throw e;
+  }
+}
+
+/**
+ * Nobody has this username now: who had it last, under their new name. Null when this viewer couldn't open
+ * that profile anyway, so a new name isn't given away to someone they blocked.
+ */
+export async function movedTo(username: string, viewerId: string): Promise<string | null> {
+  const old = cleanUsername(username);
+  if (!USERNAME_RE.test(old)) return null;
+  const d = await db();
+  if (await profileRow(d, old)) return null;
+  const rows = await d.query("select * from users where profile_style @> $1::jsonb", [JSON.stringify({ formerNames: [{ name: old }] })]);
+  const left = (r: Record<string, any>) => styleOf(r.profile_style).formerNames?.find((f) => f.name === old)?.at ?? "";
+  const [row] = rows.sort((a, b) => left(b).localeCompare(left(a)));
+  if (!row || row.suspended_at || hiddenDemo(row.id)) return null;
+  if (viewerId === "guest" ? row.account_type === "person" : (await blockState(viewerId, row.id)).byThem) return null;
+  return row.username;
+}
+
+/** Links in alerts people already have should open the new name, even once someone else takes the old one. */
+async function renameInAlerts(tx: Tx, from: string, to: string) {
+  await tx.query(
+    `update notifications set url = '/' || split_part(url, '/', 2) || '/' || $2::text || substr(url, length(split_part(url, '/', 2)) + length($1::text) + 3)
+     where split_part(url, '/', 2) in ('u', 'messages', 'stories') and split_part(split_part(url, '?', 1), '/', 3) = $1::text`, [from, to]);
 }
 
 /** Give a new account a unique handle based on their name (they can change it later). */
@@ -140,15 +186,15 @@ export async function updateProfile(
     for (const [field, next, was] of changes) if (typeof next === "string" && next.trim() && next.trim() !== (was ?? "").trim()) await screenProfileText(userId, field, next);
   }
   const oldFiles: string[] = [];
+  let leftName: string | undefined;
   const saved = await (await db()).transaction(async (tx) => {
     const [row] = await tx.query("select * from users where id = $1 for update", [userId]);
     if (!row) throw new AppError(404, "Not found.");
     const p = toProfile(row);
-    if (typeof input.username === "string" && input.username.trim().toLowerCase() !== p.username) {
-      const u = input.username.trim().toLowerCase().replace(/^@/, "");
-      if (!USERNAME_RE.test(u)) throw new AppError(400, "Usernames are 3–24 characters: letters, numbers, dots and underscores.");
-      if (RESERVED.has(u)) throw new AppError(400, "That username is reserved.");
-      if ((await tx.query("select 1 from users where username = $1 and id <> $2", [u, userId])).length) throw new AppError(409, "That username is taken.");
+    if (typeof input.username === "string" && cleanUsername(input.username) !== p.username) {
+      const u = cleanUsername(input.username);
+      await requireFreeUsername(tx, userId, u);
+      leftName = p.username || undefined;
       p.username = u;
     }
     if (typeof input.name === "string" && input.name.trim()) p.name = input.name.trim().slice(0, 60);
@@ -169,10 +215,12 @@ export async function updateProfile(
     await tx.query("update users set username=$2, name=$3, bio=$4, website=$5, account_type=$6, avatar_url=$7 where id=$1", [
       userId, p.username, p.name, p.bio, p.website ?? null, p.accountType, p.avatarUrl ?? null,
     ]);
+    if (leftName) await renameInAlerts(tx, leftName, p.username);
     if (oldAvatar && ownsPath(userId, oldAvatar) && !p.avatarUrl?.endsWith(oldAvatar)) oldFiles.push(oldAvatar);
-    // Banner, pronouns and category live in profile_style (supabase/028); only touched when they change.
+    // Banner, pronouns, category and earlier usernames live in profile_style (supabase/028); only touched when they change.
     const was = styleOf(row.profile_style);
     const next: ProfileStyle = { ...was };
+    if (leftName) next.formerNames = [...(was.formerNames ?? []).filter((f) => f.name !== leftName && f.name !== p.username), { name: leftName, at: now() }].slice(-MAX_FORMER_NAMES);
     if (typeof input.pronouns === "string") next.pronouns = cleanPronouns(input.pronouns);
     if (typeof input.category === "string") next.category = cleanCategory(input.category);
     if (input.banner !== undefined) {
@@ -184,6 +232,10 @@ export async function updateProfile(
       return toProfile(out);
     }
     return p;
+  }).catch((e) => {
+    // Two people saved the same name at the same moment: the database lets only one have it.
+    if ((e as { code?: string }).code === "23505") throw new AppError(409, "That username is taken.");
+    throw e;
   });
   for (const f of oldFiles) await removeObject(f);
   return saved;

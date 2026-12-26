@@ -19,7 +19,9 @@ import { measureBoard } from "./board/measure";
 import { BOARD_ID, SQUARE_SHAPES, TITLE_ID, boardWidth, freeScope, freeWidth, type Area } from "@/lib/freeBoard";
 import ReelsBoard from "./board/ReelsBoard";
 import CardComposer from "./board/CardComposer";
-import { CardFace, CoverLayout, ScrapbookLayout, VisionLayout, type Piece } from "./board/Looks";
+import { NoteField, NoteMark, NoteSheet } from "./board/PhotoNote";
+import type { PhotoNote } from "@/lib/photoNoteKinds";
+import { CardFace, heardCard, CoverLayout, ScrapbookLayout, VisionLayout, type Piece } from "./board/Looks";
 import { CollageLayout, intoSpreads } from "./board/Collage";
 import Pieces, { PlansOverview } from "./board/Pieces";
 import { usePieces } from "./board/usePieces";
@@ -49,7 +51,7 @@ import { savablePhotos, type Placed } from "@/lib/savePhotos";
 import WhoSees, { type Shown, useAskInvite, useWhoSees, visIcon } from "./board/WhoSees";
 import { boardVars, canvasLook, flipped, rowsOf, themeVars } from "./board/vars";
 import Swatches, { Swatch } from "./board/Swatches";
-import { labelOf, ownSize, TileMedia, photoOf, themeLabel, openHref, fmtDate, countdown, daysUntil, tilt, type Item, sheetSize, spokenTitle } from "./board/media";
+import { labelOf, ownSize, TileMedia, photoOf, themeLabel, openHref, fmtDate, countdown, daysUntil, tilt, type Item, sheetSize, spokenTitle, heardTitle } from "./board/media";
 import { LABEL_MAX, shortName } from "@/lib/shortName";
 import type { JourneyPhoto } from "@/lib/journey";
 import { BOARD_STATES, BOARD_STATE_LABELS, CATEGORY_LABELS, type BoardItem, type BoardState, type Reflection } from "@/lib/types";
@@ -106,7 +108,7 @@ const NO_DRAFT = { title: "", theme: "", notes: "", photo: "", place: NO_PLACE, 
 export default function Board({
   placesOn = false, helper = false,
   initial, name, style: savedStyle, styleSaved, reflections: initialReflections, journeyPhotos = {}, uploads, design, journey, starter, share, shareToken, askShare, askSave, initialTab = "board",
-  boards: initialBoards = [], current = null, boardsOn = false, personalVisibility = "private", username = "", others: initialOthers = [], me = "", pieces: initialPieces = [], piecesOn = false, album: initialAlbum = [], albumOn = false, initialSection = null, askInvite = false, askDesign = false, askWho = false, askPics = false, askLook = false, journals = null, did = [], askJournal = null, trained: initialTrained = null, askBook = null,
+  boards: initialBoards = [], current = null, boardsOn = false, personalVisibility = "private", username = "", others: initialOthers = [], me = "", pieces: initialPieces = [], piecesOn = false, album: initialAlbum = [], photoNotes = {}, albumOn = false, initialSection = null, askInvite = false, askDesign = false, askWho = false, askPics = false, askLook = false, journals = null, did = [], askJournal = null, trained: initialTrained = null, askBook = null,
 }: {
   /** The AI helper is there for this person (lib/helper). */
   helper?: boolean;
@@ -125,6 +127,8 @@ export default function Board({
   /** Whether a save can carry a place of its own yet. */
   placesOn?: boolean;
   piecesOn?: boolean;
+  /** Notes on single photos, by the id of the piece. */
+  photoNotes?: Record<string, PhotoNote>;
   /** Your own photos on this board, and whether adding them is switched on. */
   album?: AlbumPhoto[];
   albumOn?: boolean;
@@ -197,7 +201,7 @@ export default function Board({
   const together = !!board && (board.role === "editor" || (board.editors?.length ?? 0) > 0);
   const [invite, setInvite] = useState<BoardPerson[] | null>(null);
   /** Starting a shared album: from one of your own, or an empty one. */
-  const [sharing, setSharing] = useState<{ key: string; name: string; photos: number } | "new" | null>(null);
+  const [sharing, setSharing] = useState<{ key: string; name: string; photos: number; noted?: boolean } | "new" | null>(null);
   const [composing, setComposing] = useState<BoardCard | "new" | null>(null);
   const [boardSettings, setBoardSettings] = useState(false);
   /** The kind of plan piece you're making, the one you have open, and the one to move the board to. */
@@ -214,6 +218,9 @@ export default function Board({
   const [openPhoto, setOpenPhoto] = useState<string | null>(null);
   const [comparing, setComparing] = useState(false);
   const [style, setStyle] = useState(savedStyle);
+  /** Kept apart from the look, so changing or undoing the look never touches them. */
+  const [notes, setNotes] = useState(photoNotes);
+  const [noting, setNoting] = useState<string | null>(null);
   const [reflections, setReflections] = useState(initialReflections);
   const [tab, openTab] = useState<Tab>(initialTab);
   /** Customizing: which part of the look is open, and the one piece being changed (either can be open alone). */
@@ -547,10 +554,29 @@ export default function Board({
     ...could.filter((i) => isOff(i.id)).map((i) => ({ id: i.id, name: i.title || "A photo" })),
     ...scopedCards.filter((c) => isOff(c.id)).map((c) => ({ id: c.id, name: c.text || (c.kind === "photo" ? "Your photo" : "A shape") })),
   ];
+  // ---------- notes on photos ----------
+  // A save of yours already carries a note only you can read. On a board you share, its photo gets one everyone on it can read instead.
+  const mayNote = (i: Item) => !i.section && !sheetSize(i);
+  const ownNote = (i: Item) => !i.own && !i.addedBy && !together && !notes[i.id];
+  const noteOn = (i: Item): PhotoNote | null => (ownNote(i) ? (i.notes ? { text: i.notes } : null) : notes[i.id] ?? null);
+  const allSee = `Everyone ${sharedAlbum ? "in this album" : "who edits this board"} can see this. Nobody else can.`, onlyYou = "Only you can see this, even when you share your board.";
+  const noteWho = (i: Item) => (together && (!i.own || ("shared" in i.own && i.own.shared)) ? allSee : onlyYou);
+  async function saveNote(id: string, text: string) {
+    try {
+      const { note } = await call<{ note: PhotoNote | null }>("/api/board/notes", { boardId: current, id, text });
+      setNotes(({ [id]: _, ...rest }) => (note ? { ...rest, [id]: note } : rest));
+    } catch (e) {
+      setToast({ text: (e as Error).message });
+      throw e;
+    }
+  }
+  const noteField = (i: Item, focus = false) => (ownNote(i)
+    ? <NoteField key={`own${i.id}`} note={noteOn(i)} who={onlyYou} max={2000} focus={focus} placeholder="Who to go with, what to bring, anything to remember" onSave={async (notes) => { if (!(await patch(i.id, { notes }))) throw new Error("Not saved"); }} />
+    : <NoteField key={i.id} note={noteOn(i)} who={noteWho(i)} focus={focus} onSave={(t) => saveNote(i.id, t)} />);
   const photos = { ...style.photos, ...secPhotos };
   const pieces: Piece[] = weave<Piece>(
-    onBoard.map((i): Piece => ({ kind: "item", id: i.id, item: style.labels[i.id] ? { ...i, label: style.labels[i.id] } : i })),
-    scopedCards.filter((c) => !isOff(c.id)).map((c): Piece => ({ kind: "card", id: c.id, card: c })),
+    onBoard.map((i): Piece => ({ kind: "item", id: i.id, item: { ...i, ...(style.labels[i.id] ? { label: style.labels[i.id] } : {}), noted: mayNote(i) && !!noteOn(i)?.text.trim() } })),
+    scopedCards.filter((c) => !isOff(c.id)).map((c): Piece => ({ kind: "card", id: c.id, card: c, noted: c.kind === "photo" && !!notes[c.id] })),
     style.order,
   );
   // What you can save from here: everyone's photos on this board, or in the section that's open, wherever they sit.
@@ -855,11 +881,12 @@ export default function Board({
     const { [id]: _, ...rest } = style.labels;
     await saveStyleNow({ labels: v ? { ...rest, [id]: v } : rest });
   }
-  function saveCard(c: BoardCard) {
+  function saveCard(c: BoardCard, note?: string) {
     if (changing) remember();
     const exists = style.cards.some((x) => x.id === c.id);
     if (!exists && cardsFull()) return;
     saveStyle({ cards: exists ? style.cards.map((x) => (x.id === c.id ? c : x)) : [c, ...style.cards] });
+    if (note !== undefined && note !== (notes[c.id]?.text ?? "")) void saveNote(c.id, note).catch(() => {});
     setComposing(null);
   }
   function deleteCard(id: string) {
@@ -1098,6 +1125,7 @@ export default function Board({
           {save && !done(i.state) && <span className="bt-state">{label}</span>}
           {done(i.state) && <Stamp date={triedAt(i)} small={size === "s" || layout === "grid"} />}
           {i.planDate && !done(i.state) && daysUntil(i.planDate) >= 0 && <span className="bt-date"><Icon name="calendar" size={12} /> {countdown(i.planDate)}</span>}
+          {i.noted && <NoteMark />}
           {over && !isNote && named && <span className="bt-title">{labelOf(i)}</span>}
         </div>
         {(layout === "checker" || (!over && named && !(isNote && layout !== "grid"))) && <span className="bt-caption">{labelOf(i) || spokenTitle(i)}</span>}
@@ -1109,7 +1137,7 @@ export default function Board({
     const rot = layout === "pinned" ? ({ "--tilt": `${tilt(i.id)}deg` } as CSSProperties) : undefined;
     if (!arranging) {
       return (
-        <button key={i.id} data-pid={i.id} className={cls} style={rot} data-piece={i.piece || i.own ? i.id : undefined} onClick={() => tapPiece(i)} aria-label={i.own ? spokenTitle(i) : !save ? `Open ${i.title}` : `${i.title}, ${label}`}>
+        <button key={i.id} data-pid={i.id} className={cls} style={rot} data-piece={i.piece || i.own ? i.id : undefined} onClick={() => tapPiece(i)} aria-label={i.own ? heardTitle(i) : !save ? `Open ${i.title}` : `${i.title}, ${label}${i.noted ? ", has a note" : ""}`}>
           {layout === "pinned" && <span className="bt-pin" />}
           {body}
         </button>
@@ -1139,14 +1167,14 @@ export default function Board({
     );
   }
 
-  function cardTile(c: BoardCard) {
+  function cardTile(c: BoardCard, noted = false) {
     const size: TileSize = style.sizes[c.id] ?? (c.kind === "photo" ? "t" : c.text.length > 60 ? "w" : "s");
     const rot = view.layout === "pinned" ? ({ "--tilt": `${tilt(c.id)}deg` } as CSSProperties) : undefined;
     if (!arranging) {
       return (
-        <button key={c.id} data-pid={c.id} className={`btile bcard sz-${size} ${isRowCard(c.kind) ? "is-row" : ""}`} style={rot} onClick={() => tapCard(c)} aria-label={c.text || "Your photo"}>
+        <button key={c.id} data-pid={c.id} className={`btile bcard sz-${size} ${isRowCard(c.kind) ? "is-row" : ""}`} style={rot} onClick={() => tapCard(c)} aria-label={heardCard({ card: c, noted })}>
           {view.layout === "pinned" && <span className="bt-pin" />}
-          <CardFace card={c} />
+          <CardFace card={c} />{noted && <NoteMark />}
         </button>
       );
     }
@@ -1209,7 +1237,7 @@ export default function Board({
           {pieces.length > 0 && view.layout !== "free" && view.layout !== "reels" && (!looksLayout || arranging) && (
             (() => { let n = 0; return rowsOf(pieces).map((group, g) => (
               <div key={g} {...canvasLook(view, looksLayout ? "grid" : view.layout)}>
-                {group.map((p, at) => (p.kind === "item" ? tile(p.item, n++, flipped(at)) : cardTile(p.card)))}
+                {group.map((p, at) => (p.kind === "item" ? tile(p.item, n++, flipped(at)) : cardTile(p.card, p.noted)))}
               </div>
             )); })()
           )}
@@ -1497,7 +1525,7 @@ export default function Board({
             <div className="bc-two">
               {collection !== REELS_KEY && !(sharedAlbum && pieces.length > 0) && <button className="bc-open round strong" onClick={() => setSheet("add")} aria-label="Add to this board"><Icon name="plus" size={18} /></button>}
               {sharedAlbum && pieces.length > 0 && <button className="bc-open strong" onClick={() => setAddPhotos(collection ?? "")}><Icon name="plus" size={16} /> Add photos</button>}
-              {canShare && here.length > 0 && <button className="bc-open" onClick={() => setSharing({ key: collection!, name: secLabel(collection!), photos: here.length })}><Icon name="adduser" size={16} /> Share album</button>}
+              {canShare && here.length > 0 && <button className="bc-open" onClick={() => setSharing({ key: collection!, name: secLabel(collection!), photos: here.length, noted: here.some((p) => notes[p.id]) })}><Icon name="adduser" size={16} /> Share album</button>}
               {collection !== REELS_KEY && <button className="bc-open" onClick={() => customize()}><Icon name="brush" size={16} /> Customize</button>}
               {mayShare && !collection && <button className="bc-open round" onClick={() => setPosting(true)} aria-label="Share your board"><Icon name="share" size={18} /></button>}
               {(together || sharedAlbum) && canKeep.photos.length > 0 && <button className="bc-open round" onClick={() => setKeeping({})} aria-label="Save photos"><Icon name="download" size={18} /></button>}
@@ -1593,6 +1621,7 @@ export default function Board({
       {seen && (
         <PhotoView photo={seen} all={album.filter((p) => p.section === seen.section)} together={together} album={sharedAlbum} owner={!!board && isOwner} seenBy={seenBy}
           places={[{ key: "", name: board ? board.name : "The board itself" }, ...sections.map(([k]) => ({ key: k, name: pathLabel(k) }))]}
+          note={noteField({ ...blank, id: seen.id, title: seen.caption, own: seen } as unknown as Item)} noted={!!notes[seen.id]}
           onGo={setOpenPhoto} onChange={(p) => setAlbum((xs) => sortPhotos(xs.map((x) => (x.id === p.id ? p : x))))}
           onRemove={(id) => { setOpenPhoto(null); setAlbum((xs) => xs.filter((x) => x.id !== id)); }} onSaveMany={() => { setOpenPhoto(null); setKeeping({ first: seen.id }); }} onClose={() => setOpenPhoto(null)} />
       )}
@@ -1786,11 +1815,12 @@ export default function Board({
             actions={[
               ...(it && (save || inner) ? [{ icon: "image", label: "Photo", go: () => setPicking(inner ? { kind: "section", key: inner } : { kind: "item", item: it }) }, { icon: "edit", label: "Name", go: () => setWording({ id: focus }) }] : []),
               ...(card ? [{ icon: "edit", label: "Edit", go: () => setComposing(card) }] : []),
+              ...((it && mayNote(it)) || card?.kind === "photo" ? [{ icon: "note", label: "Note", go: () => setNoting(focus) }] : []),
               { icon: "left", label: "Earlier", go: () => { remember(); nudge(focus, -1); }, off: at === 0 },
               { icon: "right", label: "Later", go: () => { remember(); nudge(focus, 1); }, off: at === pieces.length - 1 },
               { icon: "move", label: "Move", go: () => { moveFreely(); setPicked(focus); } },
               ...(pic ? [{ icon: "download", label: saveOne.at ? "Saving..." : saveOne.ready ? "Tap to save" : "Save photo", go: () => void saveOne.save([pic], pic.name), off: !!saveOne.at }] : []),
-              ...(it ? [{ icon: "note", label: "Open", go: () => { closePanel(); openPiece(it); } }] : []),
+              ...(it ? [{ icon: "resize", label: "Open", go: () => { closePanel(); openPiece(it); } }] : []),
               card ? { icon: "trash", label: "Delete", go: () => takeOffHere(focus, name) } : { icon: "minus", label: "Take off", go: () => takeOffHere(focus, name) },
             ]} />
         );
@@ -1826,6 +1856,17 @@ export default function Board({
         const p = pieces.find((x) => x.id === wording.id), it = p?.kind === "item" ? p.item : null;
         if (!it) return null;
         return <RenameBoard heading="Name on the board" name={it.section ? it.title : style.labels[it.id] ?? ""} usual={it.section ? undefined : shortName(it.title)} what="board" max={it.section ? 40 : LABEL_MAX} onSave={(v) => savePieceName(it.id, v)} onClose={() => setWording(null)} />;
+      })()}
+
+      {noting && (() => {
+        const p = pieces.find((x) => x.id === noting);
+        if (!p) return null;
+        const name = p.kind === "item" ? labelOf(p.item) || spokenTitle(p.item) : p.card.text || "Your photo";
+        return (
+          <NoteSheet name={name} picture={p.kind === "item" ? <TileMedia i={p.item} photos={photos} /> : p.card.photo && <img src={p.card.photo} alt="" referrerPolicy="no-referrer" />} onClose={() => setNoting(null)}>
+            {p.kind === "item" ? noteField(p.item, true) : <NoteField key={p.id} note={notes[p.id] ?? null} who={together ? allSee : onlyYou} focus onSave={(t) => saveNote(p.id, t)} />}
+          </NoteSheet>
+        );
       })()}
 
       {/* ---------- rename ---------- */}
@@ -1884,6 +1925,7 @@ export default function Board({
                 <div className="muted small">Added by {editing.addedBy}</div>
                 <h2 style={{ margin: "2px 0 0" }}>{editing.title}</h2>
               </div>
+              {noteField(editing)}
               <div className="row" style={{ flexWrap: "nowrap" }}>
                 {editing.cover && <Link href={editing.cover.href} className="btn dark" style={{ flex: 1 }}>{editing.cover.kind === "video" ? "Watch the video" : "View the post"}</Link>}
                 {editing.activityId && <Link prefetch={false} href={`/activity/${editing.activityId}`} className={`btn ${editing.cover ? "" : "dark"}`} style={{ flex: 1 }}>Open the idea</Link>}
@@ -1894,7 +1936,7 @@ export default function Board({
               </div>
               {nameField(editing)}
               {collageLayout && shapePicker(editing)}
-              <p className="muted small" style={{ margin: 0 }}>Their notes and dates stay private to them. Taking it off this board doesn't remove their save.</p>
+              <p className="muted small" style={{ margin: 0 }}>Their own notes and dates stay private to them. Taking it off this board doesn't remove their save.</p>
             </div>
           </div>
         </div>
@@ -1922,6 +1964,7 @@ export default function Board({
                   </form>
                 )}
               </div>
+              {noteField(editing)}
               <div className="state-steps" role="group" aria-label="Where you are with this">
                 {STEPS.map((s, n) => {
                   const at = editing.state === "ongoing" ? 3 : STEPS.indexOf(editing.state);
@@ -1999,7 +2042,7 @@ export default function Board({
               ) : placesOn ? (
                 <button className="btn block isheet-addplace" onClick={() => setPlacing(NO_PLACE)}><Icon name="pin" size={16} /> {editing.activity?.address ? "Going somewhere else for it? Add your own place" : "Add a place or address"}</button>
               ) : null}
-              <div className="field"><label htmlFor="is-notes">Notes</label><textarea id="is-notes" key={`n${editing.id}`} defaultValue={editing.notes} onBlur={(e) => e.target.value !== editing.notes && patch(editing.id, { notes: e.target.value }, "Notes saved")} placeholder="Who to go with, what to bring, questions to ask…" /></div>
+              {!ownNote(editing) && <div className="field"><label htmlFor="is-notes">Your private notes</label><textarea id="is-notes" key={`n${editing.id}`} defaultValue={editing.notes} onBlur={(e) => e.target.value !== editing.notes && patch(editing.id, { notes: e.target.value }, "Notes saved")} placeholder="Who to go with, what to bring, questions to ask…" /></div>}
               <div className="field"><label htmlFor="is-links">Links (one per line)</label><textarea id="is-links" key={`l${editing.id}`} style={{ minHeight: 60 }} defaultValue={editing.links.join("\n")} onBlur={(e) => e.target.value !== editing.links.join("\n") && patch(editing.id, { links: e.target.value.split("\n").map((s) => s.trim()).filter(Boolean) }, "Links saved")} placeholder="A menu, tickets, a video" /></div>
               <div className="row">
                 {!done(editing.state) && openHref(editing) && <button className="btn primary" onClick={() => { setReflecting(editing); setEditing(null); }}>I tried it</button>}
@@ -2152,6 +2195,8 @@ export default function Board({
           section={collection && collection !== REELS_KEY ? collection : null}
           sections={sections.map(([k]) => ({ key: k, label: secLabel(k) }))}
           uploads={uploads}
+          note={composing === "new" ? null : notes[composing.id] ?? null}
+          noteWho={together ? allSee : onlyYou}
           onSave={saveCard}
           onDelete={deleteCard}
           onClose={() => setComposing(null)}

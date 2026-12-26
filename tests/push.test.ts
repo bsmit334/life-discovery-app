@@ -28,7 +28,7 @@ async function person(name: string, alerts = true): Promise<P> {
   return { id: u.id, username: (u as unknown as P).username, token, session };
 }
 const befriend = async (a: P, b: P) => { await setFollow(a.id, b.username, true); await setFollow(b.id, a.username, true); };
-const sent = () => send.mock.calls.map((c) => JSON.parse(c[1] as string) as { title: string; body: string; url: string });
+const sent = () => send.mock.calls.map((c) => JSON.parse(c[1] as string) as { title: string; body: string; url: string; silent?: boolean; unread: number });
 const NOON = new Date("2026-12-22T17:00:00Z");
 const at = (iso: string) => vi.setSystemTime(new Date(iso));
 
@@ -121,7 +121,7 @@ describe("what buzzes", () => {
     expect(await sendPush(a.id, "messages", { title: "x" })).toBe(1);
   });
 
-  it("messages: says who, never what; once until they look; a request only once", async () => {
+  it("messages: says who, never what; one buzz until they look; a request only once", async () => {
     vi.useRealTimers(); // the database compares with its own clock
     const minutesPass = async (m: number) => {
       const d = await db();
@@ -141,15 +141,17 @@ describe("what buzzes", () => {
     await sendMessage(b.id, a.username, { text: "secret plans" });
     expect(sent()).toMatchObject([{ title: "Bo sent you a message", body: "", url: `/messages/${b.username}` }]);
     await minutesPass(5);
-    await sendMessage(b.id, a.username, { text: "and another" }); // still unread from 5 minutes ago
-    expect(send).toHaveBeenCalledTimes(1);
+    await sendMessage(b.id, a.username, { text: "and another" }); // still unread from 5 minutes ago: the same alert goes up, silently
+    expect(sent().map((m) => [m.title, m.silent, m.unread])).toEqual([["Bo sent you a message", false, 1], ["Bo sent you 2 messages", true, 2]]);
+    expect(JSON.stringify(sent())).not.toMatch(/secret|another/);
     await getThread(a.id, b.username); // Ann opens the chat
     await sendMessage(b.id, a.username, { text: "still there?" });
-    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledTimes(2);
     await getThread(a.id, b.username);
     await minutesPass(1); // and leaves
     await sendMessage(b.id, a.username, { text: "later" });
-    expect(send).toHaveBeenCalledTimes(2);
+    expect(send).toHaveBeenCalledTimes(3);
+    expect(sent().at(-1)).toMatchObject({ title: "Bo sent you a message", silent: false, unread: 1 });
   });
 });
 

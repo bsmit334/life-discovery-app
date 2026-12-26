@@ -66,7 +66,7 @@ describe("a fresh feed", () => {
 describe("Home's first video", () => {
   it("is never a post they've watched", () => {
     const post = (id: string, watched: boolean) => ({ kind: "post", key: id, watched, saved: false, skills: [], post: { id, createdAt: new Date().toISOString(), author: { id: "x" } } }) as never;
-    expect(mixMedia([post("old", true), post("new", false)], [], { viewerId: "me", today: "2026-12-23" })[0].key).toBe("new");
+    expect(mixMedia([post("old", true), post("new", false)], { viewerId: "me" })[0].key).toBe("new");
   });
 });
 

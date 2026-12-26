@@ -1151,3 +1151,34 @@ Brenden wants an AI in the app that can "adjust the boards, update things like m
 - **Any number of boards can be open to everyone.** That already worked, but nothing said so. The list on your profile and in Settings now changes each board on the spot.
 - **Every board can have its own public link**, only while it's open to everyone. Closing or deleting the board ends its link, and opening it again doesn't bring the link back until you copy it. The Life Board's link works as before.
 - **Pictures for other apps include your own photos** on a board where you chose to show them.
+
+## 126. Notes on single photos (Dec 26, 2026, Brenden: "Make it so you can add notes to individual photos on the board")
+
+- **Every photo on a board can carry a note:** your own photos, photos you placed as a card, and saves. Tap the photo and write; it saves by itself. Holding a photo has a Note button too. A small yellow mark on the tile shows which ones have one.
+- **Who reads them:** only you, or everyone who edits the board when it's shared. Visitors, profiles and public links never get them. A photo you keep to yourself on a shared board keeps its note to yourself too.
+- **A save already had private notes,** so on your own boards that is its note, now at the top of its sheet. On a board made with friends its photo gets a note everyone there can read, and "Your private notes" stays separate.
+- **No database change.** Notes sit under "notes" in the board's style row, but `cleanStyle` never reads them, so nothing that shows a board can pass them on. Only `lib/photoNotes.ts` reads and writes them. Any new query that saves a style must use `keepNotes`, or it wipes them.
+- A photo that goes back to its owner takes its note along. Photos moved into a shared album leave theirs behind, because friends would see them.
+
+
+## 127. Home shows Lively's own videos only (Dec 26, 2026, Brenden: "Don't have YouTube videos on the home, have a focus on the videos from Lively")
+
+- **No YouTube on Home,** not even while there are few posts. This replaces the official videos in 79 and the "two at most" in 100.
+- **Videos lead.** Home opens with somebody else's video, a new one if there is one, then goes two videos to a photo (`videosLead`, `mixMedia` in `lib/homeMix.ts`). A video they've already watched steps behind anything new.
+- **With few posts there are few videos.** The gaps are filled by things to do, never by outside or sample videos. With no posts at all, Home opens with a photo of the week's pick.
+- **Official videos remain only on some event cards in Swipe,** opened full screen, and only after pressing play. The trailers and the hockey clip were for Home, so they're gone.
+- **The round buttons at the top slide along by themselves** (Brenden: "Have the items at the top moving"), slowly, to the end and back, so people see there's more (`components/home/Drift.tsx`). A touch stops them for good, a mouse resting there pauses them, and they stay still with Reduce Motion on. Only on Home.
+
+## 128. How many messages are unread, on Lively's icon (Dec 26, 2026, Brenden's request)
+
+- **The number is unread messages,** not chats and not other notifications, so one message shows 1 and two show 2. Muted groups and blocked people don't count (`lib/unread.ts`). The numbers inside the app still count chats.
+- **Phone alerts carry it.** While Lively is closed, only an alert can change the icon, so it needs "Turn on phone alerts". Nothing is asked for anew.
+- **More messages in the same chat update the alert that's there** ("Bo sent you 3 messages") without a sound, where they used to send nothing for 10 minutes. The phone still buzzes once per chat until you look. A stranger's request still alerts once.
+- **It goes down as you read,** and alerts for chats you've read leave the lock screen. Logging out or switching accounts clears it.
+- **iPhones (iOS 16.4 and later, from the Home Screen) and computers show the number.** Android decides for itself: most phones show a dot while an alert is waiting.
+
+## 130. Changing your username (Dec 26, 2026, Brenden's request)
+
+- **Any free username, any time,** in Edit profile or from the sheet behind your username. The form says whether a name is free as you type; the database's unique index has the last word.
+- **Old links keep working.** Earlier names are kept in `profile_style.formerNames` (no database change). `/u/`, `/messages/` and `/stories/` send an old name to the new one (`movedTo`), unless someone else has taken it since. Someone you blocked isn't told the new name. Links in alerts people already have are rewritten.
+- An old name is free for others right away.

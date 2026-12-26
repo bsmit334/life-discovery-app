@@ -6,9 +6,10 @@
 import { useEffect, useImperativeHandle, useRef, useState, type CSSProperties, type ReactNode, type Ref } from "react";
 import type { FreePos, ShapeId } from "@/lib/boardTheme";
 import { SQUARE_SHAPES, TITLE_ID, freeDefault, layOf, nameSpot, pull, turnTo, typeSize, within, type Area } from "@/lib/freeBoard";
-import { CardFace, type Piece } from "./Looks";
+import { CardFace, heardCard, type Piece } from "./Looks";
+import { NoteMark } from "./PhotoNote";
 import { Shape } from "./Collage";
-import { labelOf, TileMedia, photoOf, sheetSize, spokenTitle, tilt, type Item } from "./media";
+import { labelOf, TileMedia, heardTitle, photoOf, sheetSize, spokenTitle, tilt, type Item } from "./media";
 import type { BoardCard } from "@/lib/boardTheme";
 
 export type Free = Record<string, FreePos>;
@@ -227,7 +228,7 @@ export default function FreeBoard({ pieces, photos, free, title, tagline, arrang
         const name = item ? labelOf(item, bare || sheet ? 48 : undefined) : "";
         const b = item && badge?.(item);
         const at = name && !bare && !sheet ? nameSpot(p.id, Object.fromEntries(Object.entries(places).filter(([, o]) => meets(o, { x: q.x, y: q.y, w: q.w, h }, 6)))) : 86;
-        return frame(p.id, item ? spokenTitle(item) : card?.text || "Your photo", () => (item ? onOpen(item) : onCard(card!)), (
+        return frame(p.id, p.kind === "item" ? heardTitle(p.item) : heardCard(p), () => (item ? onOpen(item) : onCard(card!)), (
           <>
             <Shape shape={shape} id={p.id} back={q.b}>
               {bare ? <span className="cl-wordtile" style={{ "--fs": typeSize(name, q.w * 0.8, h * 0.76, 0.56) * 0.8 } as CSSProperties}><b>{name}</b></span>
@@ -236,6 +237,7 @@ export default function FreeBoard({ pieces, photos, free, title, tagline, arrang
             </Shape>
             {name && !bare && !sheet && (shape !== "polaroid" || at !== 86) && <span className="fb-name" style={{ top: `${at}%` }}>{name}</span>}
             {b && <span className="fb-badge">{b}</span>}
+            {(item ? item.noted : p.kind === "card" && p.noted) && <NoteMark />}
           </>
         ), { square: SQUARE_SHAPES.includes(shape), cls: sheet ? "is-sheet" : "", tape: q.t === 1, piece: !!item && (!!item.piece || !!item.own) });
       })}

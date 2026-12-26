@@ -9,6 +9,7 @@ import Nav from "@/components/Nav";
 import Img from "@/components/Img";
 import PinGrid from "@/components/PinGrid";
 import PlanButton from "@/components/PlanButton";
+import Drift from "@/components/home/Drift";
 import EventCards from "@/components/home/EventCards";
 import HomeFeed from "@/components/home/HomeFeed";
 import FriendFinder from "@/components/home/FriendFinder";
@@ -77,8 +78,8 @@ export default async function Home() {
     listEvents(u.id, { city, from: wkFrom, to: wkTo, limit: 60 }).catch(() => [] as CityEventView[]),
     partnerEventsFor(u.id, city), // Lively partners' events (labelled), only for people whose interests match them.
     trustStatus(u.id), surveyStatus(u.id), storyRings(u.id), friendMatches(u.id, 8), getOwnProfile(u.id), getPreferences(u.id), friendPicks(u.id),
-    // Videos and photos: members' posts, topped up with official ones while there are few.
-    homeMedia(u.id, city, refreshed, from).catch((e) => { console.warn("home videos:", (e as Error).message); return [] as HomeMedia[]; }),
+    // Videos and photos: members' posts, never anything from outside Lively.
+    homeMedia(u.id, refreshed, from).catch((e) => { console.warn("home videos:", (e as Error).message); return [] as HomeMedia[]; }),
     allPublished(city), setAside(u.id), shownBefore(u.id, refreshed),
     suggestPeople(u.id).then((s) => [...s.followsYou, ...s.mayKnow].slice(0, PEOPLE)).catch((e) => { console.warn("home friends:", (e as Error).message); return []; }),
     myYear(u.id),
@@ -201,7 +202,7 @@ export default async function Home() {
         top={
           <>
             {stories.available
-              ? <StoriesBar initial={stories.rings} me={me} uploads={storageMode() !== "off"}><SectionCircles /></StoriesBar>
+              ? <StoriesBar initial={stories.rings} me={me} uploads={storageMode() !== "off"}><SectionCircles /><Drift /></StoriesBar>
               : <StoryRow />}
             {trust.available && trust.emailConfigured && !trust.emailVerified && u.role !== "admin" && <VerifyEmailBanner email={u.email} />}
           </>
