@@ -1,16 +1,19 @@
 // Your own photos in a section of the Life Board: memories, a trip, progress photos. The files are in
 // private storage and only ever leave through readPhoto, which checks who is asking. A photo is seen
 // by the person who added it, and, when they turn on sharing for it, by the people editing that board
-// with them. Visitors, profiles and share links never get them. Online the table arrives with
+// with them. Visitors never get them unless the board's owner turned on "Show my own photos too" for that
+// board (style.pics, set only from "Who can see it"), and then only the owner's own, only while that person
+// can see the board. Never a shared album's, a journal's, or a friend's on a board made together. Online the table arrives with
 // supabase/038_board_photos.sql; until then reads say available: false and albums stay hidden.
 import { db, newId, now } from "./db";
 import { AppError, missingTable, notSwitchedOn } from "./errors";
-import { sectionKey } from "./boardTheme";
+import { cleanStyle, sectionKey } from "./boardTheme";
+import { photoShown } from "./boardView";
 import { reach } from "./boards";
-import { notBlockedSql } from "./going";
+import { mutualSql, notBlockedSql } from "./going";
 import { notify } from "./notifications";
 import { getPrivate, putPrivate, removePrivate, storageMode } from "./storage";
-import type { AlbumPhoto } from "./albums";
+import type { AlbumPhoto, SharedPhoto } from "./albums";
 
 export const MAX_PHOTOS = 300;
 /** Everyone's photos together. The free plan holds 1 GB in all, so albums stop before posts and stories run out of room. */
@@ -113,6 +116,69 @@ async function find(userId: string, id: string): Promise<Record<string, any>> {
   return row;
 }
 
+/** The owner's own photos on a board, for people looking at it. Only call it when the owner chose to show them. */
+export async function photosForVisitors(ownerId: string, boardId: string | null): Promise<SharedPhoto[]> {
+  try {
+    const rows = await (await db()).query(
+      `select id, section, caption, w, h from board_photos where user_id = $1 and ${boardId ? "board_id = $2" : "board_id is null"} and section not like 'jr:%'
+        order by coalesce(taken_on, created_at::date) desc, created_at desc`, boardId ? [ownerId, boardId] : [ownerId]);
+    return rows.map((r) => ({ id: r.id, section: r.section, caption: r.caption, w: r.w, h: r.h }));
+  } catch (e) {
+    if (missingTable(e)) return [];
+    throw e;
+  }
+}
+
+/** Your own photos on each of your boards (null: your Life Board). */
+export async function photoCounts(userId: string): Promise<Map<string | null, { id: string; section: string }[]>> {
+  const out = new Map<string | null, { id: string; section: string }[]>();
+  try {
+    for (const r of await (await db()).query("select id, board_id, section from board_photos where user_id = $1 and section not like 'jr:%'", [userId])) {
+      const k = (r.board_id as string | null) ?? null;
+      out.set(k, [...(out.get(k) ?? []), { id: r.id, section: r.section }]);
+    }
+  } catch (e) {
+    if (!missingTable(e)) throw e;
+  }
+  return out;
+}
+
+/** A photo someone chose to show on a board this person can see. `null`: no account, so only by a board's public link. */
+async function onOpenBoard(viewerId: string | null, id: string): Promise<Record<string, any> | null> {
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) return null;
+  const viewer = viewerId ?? "guest";
+  let row;
+  try {
+    [row] = await (await db()).query(
+      `select ${COLS}, u.username, case when p.board_id is null then u.board_visibility else lb.visibility end as seen_by, case when p.board_id is null then bs.style else lb.style end as style,
+          ${mutualSql("$2", "p.user_id")} as friends, exists (select 1 from share_links s where s.user_id = p.user_id and s.kind = 'board' and s.target_id = coalesce(p.board_id, 'board') and s.active) as linked
+         from board_photos p join users u on u.id = p.user_id
+         left join life_boards lb on lb.id = p.board_id and lb.user_id = p.user_id
+         left join board_styles bs on bs.user_id = p.user_id and p.board_id is null
+        where p.id = $1 and p.section not like 'jr:%' and u.suspended_at is null and ${notBlockedSql("$2", "p.user_id")}`, [id, viewer]);
+  } catch (e) {
+    if (missingTable(e)) return null;
+    throw e;
+  }
+  if (!row?.style) return null;
+  const style = cleanStyle(typeof row.style === "string" ? JSON.parse(row.style) : row.style);
+  // Your Life Board only shows them as part of its design, never in the simple grid.
+  if (!style.pics || style.album || (!row.board_id && !style.look) || !photoShown(style, { id: row.id, section: row.section })) return null;
+  if (viewerId === null) return row.seen_by === "public" && row.linked ? row : null;
+  return row.seen_by === "public" || (row.seen_by === "friends" && row.friends) ? row : null;
+}
+
+/** A photo's file. `lasting`: this person has it for good, so their browser may keep it. A visitor's access can end any time. */
+export async function openPhoto(viewerId: string | null, id: string, size: string): Promise<{ data: Uint8Array; lasting: boolean }> {
+  if (viewerId) {
+    try { return { data: await readPhoto(viewerId, id, size), lasting: true }; } catch (e) { if (!(e instanceof AppError) || e.status !== 404) throw e; }
+  }
+  const row = await onOpenBoard(viewerId, id);
+  const data = row && (await getPrivate(file(row.user_id, row.id, size === "small" ? "small" : "full")));
+  if (!data) throw gone();
+  return { data, lasting: false };
+}
+
 export async function readPhoto(userId: string, id: string, size: string): Promise<Uint8Array> {
   const row = await find(userId, id).catch(async (e) => { const r = await reported(userId, id); if (!r) throw e; return r; });
   const data = await getPrivate(file(row.user_id, row.id, size === "small" ? "small" : "full"));
@@ -132,7 +198,7 @@ async function reported(userId: string, id: string): Promise<Record<string, any>
 
 /** Who added a photo you're allowed to see. */
 export async function readPhotoInfo(userId: string, id: string): Promise<{ id: string; userId: string; username: string }> {
-  const r = await find(userId, id);
+  const r = await find(userId, id).catch(async (e) => { const open = await onOpenBoard(userId, id); if (!open) throw e; return open; });
   return { id: r.id, userId: r.user_id, username: r.username };
 }
 

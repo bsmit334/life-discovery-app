@@ -4,5 +4,5 @@ import { boardLinkOn, getBoardVisibility, setBoardVisibility } from "@/lib/shari
 export const GET = api(async (u) => ({ ...(await getBoardVisibility(u.id)), link: await boardLinkOn(u.id) }));
 export const POST = api(async (u, req) => {
   const b = await body(req);
-  return setBoardVisibility(u.id, b.visibility, typeof b.look === "boolean" ? { look: b.look, plans: b.plans === true } : undefined);
+  return setBoardVisibility(u.id, b.visibility, typeof b.look === "boolean" ? { look: b.look, plans: b.plans === true, pics: b.pics === true } : undefined);
 });

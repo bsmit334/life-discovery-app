@@ -10,7 +10,7 @@ import { guidesBy } from "@/lib/creatorGuides";
 import { boardForViewer, getBoardVisibility } from "@/lib/sharing";
 import { cityToday, nightLabel, visiblePlansOf } from "@/lib/going";
 import { taggedPosts } from "@/lib/interact";
-import { boardsForViewer, designedBoard } from "@/lib/boards";
+import { boardAccess, boardsForViewer, designedBoard } from "@/lib/boards";
 import { officialPlacesOf } from "@/lib/business";
 import { nextDates, pageSections } from "@/lib/pages";
 import { highlightsFor } from "@/lib/highlights";
@@ -59,7 +59,7 @@ export default async function Page({ params, searchParams }: Props) {
   const tabFor = async () => sp.tab === "videos" ? "videos" : sp.tab === "archive" && data.isMe ? "archive" : sp.tab === "board" && ((await board) || (await shown()).length) ? "board" : sp.tab === "tagged" && u ? "tagged" : "posts";
   const openFor = async () => (sp.section && (await sectionsFor).some((s) => s.id === sp.section) ? sp.section : undefined);
   // Visitors who aren't signed in see posts and links only: boards and plans stay for members.
-  const [look, tiles, plans, visibility, allBoards, shownBoards, sections, tab, openSection, posts, officialFor, earning, guides, highlights, storyRing] = await Promise.all([
+  const [look, tiles, plans, visibility, allBoards, shownBoards, sections, tab, openSection, posts, officialFor, earning, guides, highlights, storyRing, access] = await Promise.all([
     // While your board is private, your profile shows you what you'd be sharing.
     u ? designedBoard(id, u.id).then(async (d) => d ?? (data.isMe && (await vis)?.visibility === "private" ? designedBoard(u.id, u.id, { plans: false }) : null)) : null,
     board, u ? visiblePlansOf(id, u.id) : [], vis, others, shown(), sectionsFor, tabFor(), openFor(),
@@ -69,8 +69,10 @@ export default async function Page({ params, searchParams }: Props) {
     creator ? guidesBy(id, u?.id ?? null) : [],
     highlightsFor(id, viewerId),
     u ? storyRingOf(u.id, name) : null,
+    u && data.isMe ? tabFor().then((t) => (t === "board" ? boardAccess(u.id) : null)) : null,
   ]);
   const myBoards = data.isMe ? allBoards.filter((b) => !b.style.album).map((b) => ({ id: b.id, name: b.name, visibility: b.visibility })) : [];
+  const keptPhotos = Object.fromEntries((access?.boards ?? []).filter((b) => b.photos > 0 && !b.pics && b.visibility !== "private").map((b) => [b.id ?? "", b.photos]));
   if (tab === "posts") afterPage(() => recordPageVisit("profile", id, id, u?.id ?? null));
   const disclosure = earning ? creatorDisclosure(name, links.map((l) => l.url), earning) : [];
   const today = cityToday();
@@ -79,7 +81,7 @@ export default async function Page({ params, searchParams }: Props) {
       <Nav admin={u?.role === "admin"} name={u?.name} guest={!u} />
       <ProfileView {...data} officialFor={officialFor} tab={tab} sections={sections} openSection={openSection} nextUp={nextDates(sections, 1)[0]}
         posts={posts}
-        board={tiles} designed={look} myBoards={myBoards} boardVisibility={visibility?.visibility} otherBoards={shownBoards} openBoard={sp.board} plans={plans.map((p) => ({ ...p, when: nightLabel(p.night, today) }))}
+        board={tiles} designed={look} myBoards={myBoards} keptPhotos={keptPhotos} boardVisibility={visibility?.visibility} otherBoards={shownBoards} openBoard={sp.board} plans={plans.map((p) => ({ ...p, when: nightLabel(p.night, today) }))}
         links={links} disclosure={disclosure} guest={!u}
         guides={guides.map((g) => ({ id: g.id, title: g.title, photo: g.stops.find((s) => s.photo)?.photo, stops: g.stops.length, kind: g.kind, draft: g.status !== "published" }))}
         highlights={highlights} storyRing={storyRing} uploads={storageMode() !== "off"} admin={u?.role === "admin"} />

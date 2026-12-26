@@ -1,7 +1,7 @@
 // How a board is put together: which saves gather into a section's photo, and the look each section
 // ends up with. Pure code, shared by the board itself and by what visitors get to see, so the two match.
 import { freeScope } from "./freeBoard";
-import { REELS_KEY, sectionTileId, type BoardSection, type BoardStyle } from "./boardTheme";
+import { REELS_KEY, isOff, sectionTileId, type BoardSection, type BoardStyle } from "./boardTheme";
 import { trackerNow, type Piece } from "./boardPieces";
 
 type Sections = BoardSection[];
@@ -64,6 +64,9 @@ export function hiddenSections(style: BoardStyle): Set<string> {
 }
 /** Whether a save filed under this section sits in one that was taken off the board (a section you made, or one that made itself). */
 export const inHidden = (style: BoardStyle, theme: string, hidden = hiddenSections(style)) => hidden.has(theme) || style.off.includes(sectionTileId(theme));
+
+/** Whether one of the owner's own photos is still on the board: not taken off it, and not in a section that was. */
+export const photoShown = (style: BoardStyle, p: { id: string; section: string }, hidden = hiddenSections(style)) => !isOff(style.off, p.id) && !(p.section && inHidden(style, p.section, hidden));
 
 /** The sections that show as a photo on a board. A part of your life becomes one once you make it one; on a fuller board, kinds of saves gather by themselves. */
 export function isFolder(style: BoardStyle, key: string, saves: { theme: string }[], planned = false): boolean {
