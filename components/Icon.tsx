@@ -64,6 +64,7 @@ const P: Record<string, string> = {
   up: "M12 3l7 7-1.4 1.4L13 6.8V16h-2V6.8L6.4 11.4 5 10zM4 19h16v2H4z",
   down: "M12 21l-7-7 1.4-1.4 4.6 4.6V8h2v9.2l4.6-4.6L19 14zM4 3h16v2H4z",
   copy: "M8 2h12v14H8zm2 2v10h8V4zM4 6h2v14h10v2H4z",
+  download: "M11 3h2v9.200l3.600-3.600L18 10l-6 6-6-6 1.400-1.400 3.600 3.600zM4 19h16v2H4z",
   fit: "M3 3h7v2H5v5H3zm11 0h7v7h-2V5h-5zM3 14h2v5h5v2H3zm16 0h2v7h-7v-2h5z",
   mic: "M12 2a4 4 0 0 1 4 4v5a4 4 0 0 1-8 0V6a4 4 0 0 1 4-4zm0 2a2 2 0 0 0-2 2v5a2 2 0 0 0 4 0V6a2 2 0 0 0-2-2zM5 11h2a5 5 0 0 0 10 0h2a7 7 0 0 1-6 6.9V22h-2v-4.1A7 7 0 0 1 5 11z",
   pause: "M6 4h4v16H6zm8 0h4v16h-4z",

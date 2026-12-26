@@ -146,8 +146,8 @@ export default function NewPost({ ideas, me, enabled, skill, place = "" }: { /**
   // Skills are for videos, once tagging is switched on.
   const skillsOn = !!skillData?.on && items[0]?.kind === "video";
   const tagged = skillsOn && pick.skills.length > 0;
-  // It has to be about something: a place, a topic or a skill.
-  const ready = rights && !morePhoto && !!(idea || topic || tagged) && (!tagged || !!pick.kind);
+  // A place, a topic and a skill are all optional.
+  const ready = rights && !morePhoto && (!tagged || !!pick.kind);
   const box = format === "reel" ? REEL_ASPECT : aspect;
   const patch = useCallback((p: Partial<Item>, i = cur) => setItems((xs) => xs.map((x, n) => (n === i ? { ...x, ...p } : x))), [cur]);
 
@@ -255,7 +255,7 @@ export default function NewPost({ ideas, me, enabled, skill, place = "" }: { /**
       if (stop.signal.aborted) throw new Stopped();
       setProgress(100);
       const post = await call<{ id: string }>("/api/posts", {
-        path: slides[0].path, slides, format, aspect: box, caption, activityId: idea || undefined, topic: topic || undefined, rightsConfirmed: rights, sponsored, more: isBlank(more) ? undefined : inputOf(more),
+        path: slides[0].path, slides, format, aspect: box, caption, activityId: idea || undefined, topic: (!idea && !tagged && topic) || undefined, rightsConfirmed: rights, sponsored, more: isBlank(more) ? undefined : inputOf(more),
       });
       if (tagged) await call(`/api/posts/${post.id}/skills`, pick).catch(() => {});
       // Tag friends after the post exists (a failed tag never loses the post).
@@ -455,7 +455,7 @@ export default function NewPost({ ideas, me, enabled, skill, place = "" }: { /**
               )}
               {!idea && !tagged && (
                 <div>
-                  <p className="ce-label" id="ce-topic">What&apos;s it about?</p>
+                  <p className="ce-label" id="ce-topic">What&apos;s it about? <span className="muted" style={{ fontWeight: 400 }}>(optional)</span></p>
                   <div className="row" role="group" aria-labelledby="ce-topic" style={{ gap: 6 }}>
                     {Object.entries(POST_TOPICS).map(([k, label]) => (
                       <button key={k} type="button" className={`chip ${topic === k ? "on" : ""}`} aria-pressed={topic === k} onClick={() => setTopic(topic === k ? "" : k)}>{label}</button>
@@ -493,7 +493,7 @@ export default function NewPost({ ideas, me, enabled, skill, place = "" }: { /**
               </button>
               {readying && <p className="muted small" style={{ margin: 0 }}>We&apos;re making it smaller so it uploads and plays faster. Keep Lively open.</p>}
               {progress !== null && (readying || progress < 100) && <button className="btn block" onClick={() => job.current?.abort()}>Cancel</button>}
-              {tagged && !pick.kind ? <p className="muted small" style={{ margin: 0 }}>Say what kind of video it is to share.</p> : !(idea || topic || tagged) ? <p className="muted small" style={{ margin: 0 }}>{skillsOn ? "Tag a skill or a place, or pick what it's about, to share." : "Tag a place or pick what it's about to share."}</p> : !rights && <p className="muted small" style={{ margin: 0 }}>Tick the box above to share.</p>}
+              {tagged && !pick.kind ? <p className="muted small" style={{ margin: 0 }}>Say what kind of video it is to share.</p> : !rights && <p className="muted small" style={{ margin: 0 }}>Tick the box above to share.</p>}
               <p className="muted small" style={{ margin: 0 }}>Posts are public to everyone signed in and appear on @{me.username}{format === "reel" ? " and in Reels" : ""}. If your account is new, a curator has a quick look before your posts reach Reels. Anyone can report a post; curators can remove it.</p>
             </div>
           )}
