@@ -2,6 +2,7 @@
 // only reads or writes that user's row. Online the table arrives with supabase/010_board_styles.sql;
 // until then reads say available: false and the board keeps the look on the device.
 import { db, now } from "./db";
+import { keepNotes } from "./photoNoteKinds";
 import { cleanStyle, DEFAULT_STYLE, type BoardStyle } from "./boardTheme";
 
 const missingTable = (e: unknown) => /does not exist|undefined_table|42P01/i.test(String((e as { message?: string })?.message ?? "") + String((e as { code?: string })?.code ?? ""));
@@ -28,7 +29,7 @@ export async function setShown(userId: string, shown: Shown): Promise<void> {
   const cur = await getBoardStyle(userId);
   if (!cur.available) return;
   await (await db()).query(
-    "insert into board_styles (user_id, style, updated_at) values ($1, $2::jsonb, $3) on conflict (user_id) do update set style = excluded.style",
+    `insert into board_styles (user_id, style, updated_at) values ($1, $2::jsonb, $3) on conflict (user_id) do update set style = ${keepNotes("excluded.style", "board_styles.style")}`,
     [userId, JSON.stringify(withShown(cur.style, { look: shown.look, plans: shown.look && shown.plans, pics: shown.look && shown.pics })), now()],
   );
 }
@@ -40,7 +41,7 @@ export async function saveBoardStyle(userId: string, patch: unknown): Promise<{ 
   // What others get to see is only changed from "Who can see it", never by saving how the board looks.
   const style = withShown(cleanStyle(patch, cur.style), cur.style);
   await (await db()).query(
-    "insert into board_styles (user_id, style, updated_at) values ($1, $2::jsonb, $3) on conflict (user_id) do update set style = excluded.style, updated_at = excluded.updated_at",
+    `insert into board_styles (user_id, style, updated_at) values ($1, $2::jsonb, $3) on conflict (user_id) do update set style = ${keepNotes("excluded.style", "board_styles.style")}, updated_at = excluded.updated_at`,
     [userId, JSON.stringify(style), now()],
   );
   return { available: true, style };

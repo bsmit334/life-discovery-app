@@ -1143,6 +1143,14 @@ Brenden wants an AI in the app that can "adjust the boards, update things like m
 - **You can share without a category, place or skill.** "What's it about?" is marked optional, and "Other" is there for anything that doesn't fit. Only the "I made this" tick is still needed.
 - **"Other" isn't a Reels filter,** because it says nothing about a post. Posts with "Other" or nothing show in the feeds as usual, just not when someone filters by topic.
 
+## 126. Notes on single photos (Dec 26, 2026, Brenden: "Make it so you can add notes to individual photos on the board")
+
+- **Every photo on a board can carry a note:** your own photos, photos you placed as a card, and saves. Tap the photo and write; it saves by itself. Holding a photo has a Note button too. A small yellow mark on the tile shows which ones have one.
+- **Who reads them:** only you, or everyone who edits the board when it's shared. Visitors, profiles and public links never get them. A photo you keep to yourself on a shared board keeps its note to yourself too.
+- **A save already had private notes,** so on your own boards that is its note, now at the top of its sheet. On a board made with friends its photo gets a note everyone there can read, and "Your private notes" stays separate.
+- **No database change.** Notes sit under "notes" in the board's style row, but `cleanStyle` never reads them, so nothing that shows a board can pass them on. Only `lib/photoNotes.ts` reads and writes them. Any new query that saves a style must use `keepNotes`, or it wipes them.
+- A photo that goes back to its owner takes its note along. Photos moved into a shared album leave theirs behind, because friends would see them.
+
 
 ## 127. Home shows Lively's own videos only (Dec 26, 2026, Brenden: "Don't have YouTube videos on the home, have a focus on the videos from Lively")
 
