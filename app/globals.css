@@ -2244,6 +2244,13 @@ button.bhero-lock { border: 0; font: inherit; font-size: 12px; font-weight: 600;
 .qs-dots { display: flex; gap: 6px; }
 .qs-dots i { width: 26px; height: 5px; border-radius: 999px; background: var(--soft-2); }
 .qs-dots i.on { background: var(--accent); }
+.qs-top .qs-back { order: -1; margin: -6px 6px -6px -8px; } .qs-top .qs-dots { margin-left: auto; }
+.al-drop.qs-drop { min-height: max(220px, 46svh); }
+.qs-bar { align-items: stretch; }
+.qs-lock { display: flex; align-items: center; justify-content: center; gap: 5px; margin: 12px 0 0; }
+.qs-bar label.btn { position: relative; overflow: hidden; } .qs-bar label.btn.off { opacity: .55; } .qs-bar label.btn:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.qs-file { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.qs-bar .qs-skip { flex: 1; max-width: 420px; }
 .qs-tiles { grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .qs-tiles .tile-pick span { font-size: 13px; line-height: 1.2; }
 .qs-tiles .tile-pick.on { box-shadow: 0 0 0 3px var(--accent); }

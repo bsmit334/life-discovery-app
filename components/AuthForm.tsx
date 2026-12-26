@@ -30,6 +30,8 @@ const linkStyle = { fontWeight: 600, color: "var(--ink)" } as const;
 export default function AuthForm({ mode, notice, here = [] }: { mode: "login" | "signup"; notice?: string; /** Accounts already signed in on this device. */ here?: DeviceAccount[] }) {
   const me = here.find((a) => a.current);
   const [form, setForm] = useState({ email: "", name: "", password: "", birthDate: "", acceptTerms: false, community: "", communityNote: "" });
+  const [again, setAgain] = useState("");
+  const [show, setShow] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [qs, setQs] = useState("");
@@ -43,6 +45,11 @@ export default function AuthForm({ mode, notice, here = [] }: { mode: "login" | 
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (mode === "signup" && form.password !== again) {
+      setError("The two passwords don't match. Type them again.");
+      document.getElementById("again")?.focus();
+      return;
+    }
     setBusy(true);
     setError("");
     try {
@@ -102,7 +109,7 @@ export default function AuthForm({ mode, notice, here = [] }: { mode: "login" | 
         </div>
         <div className="field">
           <label htmlFor="password">Password</label>
-          <input id="password" type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} autoComplete={mode === "signup" ? "new-password" : "current-password"} />
+          <input id="password" type={show ? "text" : "password"} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} autoComplete={mode === "signup" ? "new-password" : "current-password"} />
           {mode === "signup" && <p className="muted small" style={{ marginTop: 6 }}>At least 8 characters.</p>}
           {mode === "login" && (
             <p className="small" style={{ marginTop: 8, textAlign: "right" }}>
@@ -112,6 +119,16 @@ export default function AuthForm({ mode, notice, here = [] }: { mode: "login" | 
         </div>
         {mode === "signup" && (
           <>
+            <div className="field">
+              <label htmlFor="again">Type your password again</label>
+              <input id="again" type={show ? "text" : "password"} value={again} onChange={(e) => setAgain(e.target.value)} autoComplete="new-password" aria-describedby="again-note" />
+              <div className="row between" style={{ marginTop: 6, minHeight: 20 }}>
+                <span id="again-note" className="small" role="status" style={{ color: again && again === form.password ? "var(--accent)" : "var(--bad)" }}>
+                  {!again ? "" : again === form.password ? "They match." : form.password.startsWith(again) ? "" : "These don't match yet."}
+                </span>
+                <button type="button" className="linkish small" aria-pressed={show} onClick={() => setShow(!show)}>{show ? "Hide passwords" : "Show passwords"}</button>
+              </div>
+            </div>
             <BirthDate lastYear={new Date().getFullYear() - 18} onChange={(birthDate) => setForm((f) => ({ ...f, birthDate }))} />
             {!showCommunity ? (
               <button type="button" className="linkish small" style={{ marginTop: 14 }} onClick={() => setShowCommunity(true)}>Add your school or community (optional)</button>
