@@ -33,7 +33,7 @@ import { pieceTitle } from "./board/PlanFace";
 import { isVideo, PIECE_KINDS, type Piece as PlanPiece, type PieceKind } from "@/lib/boardPieces";
 import PlanIt, { niceDay } from "./board/PlanIt";
 import { isOff as takenOffBoard } from "@/lib/boardTheme";
-import { isFolder as folds, lookIn, placesIn, SHOWN_PIECES } from "@/lib/boardView";
+import { isFolder as folds, lookIn, photoShown, placesIn, SHOWN_PIECES } from "@/lib/boardView";
 import ShareAlbum from "./board/ShareAlbum";
 import CustomizePanel, { PiecePanel, lookPatch, type PanelTab } from "./board/CustomizePanel";
 import JournalBook from "./board/JournalBook";
@@ -44,10 +44,12 @@ import { isBook } from "@/lib/bookKinds";
 import type { WorkoutLog } from "@/lib/workoutKinds";
 import RenameBoard, { useAskRename } from "./board/RenameBoard";
 import ShareBoard from "./board/ShareBoard";
+import { useSavePhotos } from "./board/useSavePhotos";
+import { savablePhotos, type Placed } from "@/lib/savePhotos";
 import WhoSees, { type Shown, useAskInvite, useWhoSees, visIcon } from "./board/WhoSees";
 import { boardVars, canvasLook, flipped, rowsOf, themeVars } from "./board/vars";
 import Swatches, { Swatch } from "./board/Swatches";
-import { labelOf, TileMedia, photoOf, themeLabel, openHref, fmtDate, countdown, daysUntil, tilt, type Item, sheetSize, spokenTitle, heardTitle } from "./board/media";
+import { labelOf, ownSize, TileMedia, photoOf, themeLabel, openHref, fmtDate, countdown, daysUntil, tilt, type Item, sheetSize, spokenTitle, heardTitle } from "./board/media";
 import { LABEL_MAX, shortName } from "@/lib/shortName";
 import type { JourneyPhoto } from "@/lib/journey";
 import { BOARD_STATES, BOARD_STATE_LABELS, CATEGORY_LABELS, type BoardItem, type BoardState, type Reflection } from "@/lib/types";
@@ -60,6 +62,7 @@ import { SECTION_PHOTOS, sectionPhoto } from "@/lib/photos";
 // Workout plans, cookbooks and lists bring their own screens, so they only load when one is opened.
 const WorkoutBook = dynamic(() => import("./board/books/WorkoutBook"), { ssr: false });
 const CookbookBook = dynamic(() => import("./board/books/CookbookBook"), { ssr: false });
+const SavePhotos = dynamic(() => import("./board/SavePhotos"), { ssr: false });
 const CollectionBook = dynamic(() => import("./board/books/CollectionBook"), { ssr: false });
 /** Opens as a book of its own, and moves up instead of being deleted with the board around it. */
 const keeps = (k?: string) => k === "journal" || (!!k && isBook(k));
@@ -103,8 +106,8 @@ const NO_DRAFT = { title: "", theme: "", notes: "", photo: "", place: NO_PLACE, 
 
 export default function Board({
   placesOn = false, helper = false,
-  initial, name, style: savedStyle, styleSaved, reflections: initialReflections, journeyPhotos = {}, uploads, design, journey, starter, share, shareToken, askShare, initialTab = "board",
-  boards: initialBoards = [], current = null, boardsOn = false, personalVisibility = "private", username = "", others: initialOthers = [], me = "", pieces: initialPieces = [], piecesOn = false, album: initialAlbum = [], photoNotes = {}, albumOn = false, initialSection = null, askInvite = false, askDesign = false, askWho = false, askLook = false, journals = null, did = [], askJournal = null, trained: initialTrained = null, askBook = null,
+  initial, name, style: savedStyle, styleSaved, reflections: initialReflections, journeyPhotos = {}, uploads, design, journey, starter, share, shareToken, askShare, askSave, initialTab = "board",
+  boards: initialBoards = [], current = null, boardsOn = false, personalVisibility = "private", username = "", others: initialOthers = [], me = "", pieces: initialPieces = [], piecesOn = false, album: initialAlbum = [], photoNotes = {}, albumOn = false, initialSection = null, askInvite = false, askDesign = false, askWho = false, askPics = false, askLook = false, journals = null, did = [], askJournal = null, trained: initialTrained = null, askBook = null,
 }: {
   /** The AI helper is there for this person (lib/helper). */
   helper?: boolean;
@@ -134,6 +137,8 @@ export default function Board({
   askWho?: boolean;
   /** ...with the way you designed it already picked. */
   askLook?: boolean;
+  /** ...to show your own photos too. */
+  askPics?: boolean;
   /** Opens ready to arrange: a board you're starting from scratch. */
   askDesign?: boolean;
   /** The section to open first (from a link like /board?s=travel). */
@@ -155,6 +160,8 @@ export default function Board({
   shareToken?: string;
   /** Opened to share it (from search). */
   askShare?: boolean;
+  /** Opened to save photos from it (from search). */
+  askSave?: boolean;
   /** Your Journey (things you've tried, with your own photos), shown as a tab of the board. */
   journey?: ReactNode;
   /** First-visit picks ("save 3 things to start your board"), shown while the board is nearly empty. */
@@ -181,6 +188,9 @@ export default function Board({
   // Post a picture of the whole board in other apps. Not for albums or a friend's board.
   const mayShare = isOwner && !board?.album && items.length > 0;
   const [posting, setPosting] = useState(!!askShare);
+  /** Saving photos to your phone or computer: the list to pick from, with one of them maybe picked already. */
+  const [keeping, setKeeping] = useState<{ first?: string } | null>(askSave ? {} : null);
+  const saveOne = useSavePhotos();
   useWhoSees(() => setWho(true));
   const vis = board ? board.visibility : mainVis;
   const invited = board?.editors?.length ?? 0;
@@ -307,6 +317,7 @@ export default function Board({
     const t = setTimeout(() => setToast(null), toast.undo ? 8000 : 2600);
     return () => clearTimeout(t);
   }, [toast]);
+  useEffect(() => { if (saveOne.note || saveOne.error) setToast({ text: saveOne.error || saveOne.note }); }, [saveOne.note, saveOne.error]);
   const [dragId, setDragId] = useState<string | null>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -545,7 +556,7 @@ export default function Board({
   const ownNote = (i: Item) => !i.own && !i.addedBy && !together && !notes[i.id];
   const noteOn = (i: Item): PhotoNote | null => (ownNote(i) ? (i.notes ? { text: i.notes } : null) : notes[i.id] ?? null);
   const allSee = `Everyone ${sharedAlbum ? "in this album" : "who edits this board"} can see this. Nobody else can.`, onlyYou = "Only you can see this, even when you share your board.";
-  const noteWho = (i: Item) => (together && (!i.own || i.own.shared) ? allSee : onlyYou);
+  const noteWho = (i: Item) => (together && (!i.own || ("shared" in i.own && i.own.shared)) ? allSee : onlyYou);
   async function saveNote(id: string, text: string) {
     try {
       const { note } = await call<{ note: PhotoNote | null }>("/api/board/notes", { boardId: current, id, text });
@@ -564,8 +575,20 @@ export default function Board({
     scopedCards.filter((c) => !isOff(c.id)).map((c): Piece => ({ kind: "card", id: c.id, card: c, noted: c.kind === "photo" && !!notes[c.id] })),
     style.order,
   );
+  // What you can save from here: everyone's photos on this board, or in the section that's open, wherever they sit.
+  const inScope = (k: string | null) => !collection || (!!k && !!scopeKeys?.has(k));
+  const placed: Placed[] = [
+    ...style.cards.filter((c) => c.kind === "photo" && inScope(c.section) && !isOff(c.id)).map((c) => ({ id: c.id, url: c.photo, name: c.text })),
+    ...scopeItems.filter((i) => !isOff(i.id)).map((i) => ({ id: i.id, url: photoOf(i, style.photos, true), name: labelOf({ ...i, label: style.labels[i.id] }) })),
+    ...style.sections.filter((x) => inScope(x.key)).map((x) => ({ id: sectionTileId(x.key), url: x.cover, name: x.name })),
+    ...(collection ? [] : [{ id: "__cover", url: style.photos.__cover, name: title }, { id: "__bg", url: style.bgPhoto, name: title }]),
+  ];
+  const canKeep = savablePhotos(album.filter((p) => inScope(p.section) && !isOff(p.id)), placed, [{ id: me, name }, ...(board?.owner ? [board.owner] : []), ...(board?.editors ?? [])], me);
   const everyTile = [...sections.map(([k]) => sectionTileId(k)), sectionTileId(REELS_KEY), ...linkTiles.map((x) => x.id), ...plan.pieces.map((x) => x.id), PAIR_ID, ...album.map((x) => x.id)].map((id) => ({ id }));
   const allIds = weave<{ id: string }>([...everyTile, ...ordered], style.cards, style.order).map((x) => x.id);
+  // Your own photos that others see, or could.
+  const myShown = sharedAlbum ? 0 : album.filter((p) => p.mine && photoShown(style, p)).length;
+  const seenBy = !sharedAlbum && style.pics && vis !== "private" ? (vis === "public" ? "everyone" : "your friends") : "";
   const seen = openPhoto ? album.find((p) => p.id === openPhoto) : undefined;
   const myJournals = plan.pieces.flatMap((p) => (p.kind === "journal" && p.mine ? [p] : []));
   const reading = book ? myJournals.find((p) => p.id === book) : undefined;
@@ -887,14 +910,14 @@ export default function Board({
   }
   async function saveVisibility(v: OtherBoard["visibility"], alone: boolean, shown: Shown) {
     if (board) {
-      const b = await call<OtherBoard>(`/api/boards/${board.id}`, { visibility: v, alone, plans: shown.plans }, "PATCH");
+      const b = await call<OtherBoard>(`/api/boards/${board.id}`, { visibility: v, alone, plans: shown.plans, pics: shown.pics }, "PATCH");
       setBoards((xs) => xs.map((x) => (x.id === board.id ? { ...x, visibility: b.visibility, editors: b.editors, itemIds: b.itemIds } : x)));
     } else {
       await call("/api/me/board-visibility", { visibility: v, ...shown });
       setMainVis(v);
     }
     const on = v !== "private";
-    setStyle((cur) => ({ ...cur, look: !board && on && shown.look ? true : undefined, plans: on && shown.plans ? true : undefined }));
+    setStyle((cur) => ({ ...cur, look: !board && on && shown.look ? true : undefined, plans: on && shown.plans ? true : undefined, pics: on && shown.pics ? true : undefined }));
     router.refresh(); // the board names above and the share link
   }
   async function deleteThisBoard() {
@@ -1051,9 +1074,7 @@ export default function Board({
   function sizeOf(i: Item, n: number): TileSize {
     const k = i.piece?.of.kind;
     if (i.pair) return style.sizes[i.id] ?? "l";
-    // Your photos keep roughly their own shape.
-    if (i.own && view.layout !== "grid") return style.sizes[i.id] ?? (n % 5 === 0 ? "l" : i.own.h > i.own.w * 1.15 ? "t" : i.own.w > i.own.h * 1.15 ? "w" : "s");
-    if (i.own) return style.sizes[i.id] ?? "s";
+    if (i.own) return style.sizes[i.id] ?? ownSize(i.own, n, view.layout);
     return style.sizes[i.id] ?? (i.section || k === "flow" ? "l" : k ? (k === "list" || k === "note" ? "t" : k === "booking" || keeps(k) ? "w" : "s") : autoSize(n));
   }
   function cycleSize(i: Item, n: number) {
@@ -1093,7 +1114,7 @@ export default function Board({
       <>
         <div className="bt-media">
           <TileMedia i={i} photos={photos} large={size === "l"} />
-          {over && !isNote && named && <span className="bt-shade" />}
+          {over && !isNote && named && labelOf(i) && <span className="bt-shade" />}
           {i.cover?.kind === "video" && !style.photos[i.id] && <span className="bt-video"><Icon name="reels" size={16} /></span>}
           {save && !done(i.state) && <span className="bt-state">{label}</span>}
           {done(i.state) && <Stamp date={triedAt(i)} small={size === "s" || layout === "grid"} />}
@@ -1494,6 +1515,7 @@ export default function Board({
               {canShare && here.length > 0 && <button className="bc-open" onClick={() => setSharing({ key: collection!, name: secLabel(collection!), photos: here.length, noted: here.some((p) => notes[p.id]) })}><Icon name="adduser" size={16} /> Share album</button>}
               {collection !== REELS_KEY && <button className="bc-open" onClick={() => customize()}><Icon name="brush" size={16} /> Customize</button>}
               {mayShare && !collection && <button className="bc-open round" onClick={() => setPosting(true)} aria-label="Share your board"><Icon name="share" size={18} /></button>}
+              {(together || sharedAlbum) && canKeep.photos.length > 0 && <button className="bc-open round" onClick={() => setKeeping({})} aria-label="Save photos"><Icon name="download" size={18} /></button>}
               <button className="bc-open round" onClick={() => setSheet("more")} aria-label="More"><Icon name="dots" size={18} /></button>
             </div>
           )}
@@ -1510,7 +1532,7 @@ export default function Board({
             </div>
             {/* Four to start with. Everything else is one tap away. */}
             <div className="ps-kinds">
-              {albumOn ? <button onClick={() => { setSheet(null); setAddPhotos(collection ?? ""); }}><span><Icon name="image" size={18} /></span><b>{sharedAlbum ? "Photos" : "My photos"}</b><small>{sharedAlbum ? "Add a batch at once, for everyone in it" : together ? "Add a batch at once" : "Add a batch at once, private to you"}</small></button>
+              {albumOn ? <button onClick={() => { setSheet(null); setAddPhotos(collection ?? ""); }}><span><Icon name="image" size={18} /></span><b>{sharedAlbum ? "Photos" : "My photos"}</b><small>{sharedAlbum ? "Add a batch at once, for everyone in it" : together ? "Add a batch at once" : seenBy ? `Add a batch at once, shown to ${seenBy}` : "Add a batch at once, private to you"}</small></button>
                 : <button onClick={() => { setSheet(null); setComposing("new"); }}><span><Icon name="image" size={18} /></span><b>Photo or words</b><small>From your phone, or a quote</small></button>}
               {!board ? <button onClick={() => { setSheet(null); setDraft((d) => ({ ...d, theme: collection ? secLabel(collection) : d.theme })); setAdding(true); }}><span><Icon name="spark" size={18} /></span><b>My own idea</b><small>A goal, a dream trip, anything</small></button>
                 : <button onClick={() => { setSheet(null); setFilling(true); }}><span><Icon name="bookmark" size={18} /></span><b>Something I saved</b><small>Bring in saves from your {collection ? "board" : "personal board"}</small></button>}
@@ -1580,16 +1602,17 @@ export default function Board({
 
       {/* ---------- your own photos ---------- */}
       {addPhotos !== null && (
-        <AddPhotos section={addPhotos} name={addPhotos ? secLabel(addPhotos) : board ? board.name : "your board"} boardId={current} together={together} album={sharedAlbum ? inIt || "the people you invite" : null}
+        <AddPhotos section={addPhotos} name={addPhotos ? secLabel(addPhotos) : board ? board.name : "your board"} boardId={current} together={together} album={sharedAlbum ? inIt || "the people you invite" : null} seenBy={seenBy}
           onAdded={(p) => { setAlbum((xs) => sortPhotos([p, ...xs])); setState("all"); }} onClose={() => setAddPhotos(null)} />
       )}
       {seen && (
-        <PhotoView photo={seen} all={album.filter((p) => p.section === seen.section)} together={together} album={sharedAlbum} owner={!!board && isOwner}
+        <PhotoView photo={seen} all={album.filter((p) => p.section === seen.section)} together={together} album={sharedAlbum} owner={!!board && isOwner} seenBy={seenBy}
           places={[{ key: "", name: board ? board.name : "The board itself" }, ...sections.map(([k]) => ({ key: k, name: pathLabel(k) }))]}
           note={noteField({ ...blank, id: seen.id, title: seen.caption, own: seen } as unknown as Item)} noted={!!notes[seen.id]}
           onGo={setOpenPhoto} onChange={(p) => setAlbum((xs) => sortPhotos(xs.map((x) => (x.id === p.id ? p : x))))}
-          onRemove={(id) => { setOpenPhoto(null); setAlbum((xs) => xs.filter((x) => x.id !== id)); }} onClose={() => setOpenPhoto(null)} />
+          onRemove={(id) => { setOpenPhoto(null); setAlbum((xs) => xs.filter((x) => x.id !== id)); }} onSaveMany={() => { setOpenPhoto(null); setKeeping({ first: seen.id }); }} onClose={() => setOpenPhoto(null)} />
       )}
+      {keeping && canKeep.photos.length > 0 && <SavePhotos name={collection ? secLabel(collection) : title} photos={canKeep.photos} left={canKeep.left} first={keeping.first} onClose={() => setKeeping(null)} />}
       {sharing && <ShareAlbum from={sharing === "new" ? null : sharing} at={sharing === "new" && collection !== REELS_KEY ? collection ?? "" : ""} onClose={() => setSharing(null)} />}
       {comparing && pair && <CompareView photos={here.filter((p) => p.mine)} first={pair} onClose={() => setComparing(false)} />}
 
@@ -1649,6 +1672,7 @@ export default function Board({
                 <button onClick={() => { setSheet(null); setTab("plan"); }}><span><Icon name="flow" size={18} /></span><b>Plan{planCount > 0 ? ` (${planCount})` : ""}</b><small>Dates, flow charts and lists</small></button>
                 {!plain && <button onClick={() => { setSheet(null); moveFreely(); }}><span><Icon name="move" size={18} /></span><b>Move things around</b><small>Drag, resize, turn and layer</small></button>}
                 {helper && isOwner && !sharedAlbum && <button onClick={() => router.push(helperHref(board ? `board:${board.id}` : "board"))}><span><Icon name="spark" size={18} /></span><b>Change it by asking</b><small>You see it before it saves</small></button>}
+                {canKeep.photos.length > 0 && <button onClick={() => { setSheet(null); setKeeping({}); }}><span><Icon name="download" size={18} /></span><b>Save photos</b><small>One or many, to your phone or computer</small></button>}
                 {sharedAlbum && <button onClick={() => setSheet("add")}><span><Icon name="plus" size={18} /></span><b>Add something else</b><small>Words, shapes, plans</small></button>}
               </div>
             )}
@@ -1768,6 +1792,7 @@ export default function Board({
         const name = it ? labelOf(it) || spokenTitle(it) : card!.text || (card!.kind === "photo" ? "Your photo" : "Your card");
         const at = pieces.indexOf(focused), sized = sizesCount(view.layout) && !(focused.kind === "card" && isRowCard(focused.card.kind));
         const cardSize = (c: BoardCard): TileSize => style.sizes[c.id] ?? (c.kind === "photo" ? "t" : c.text.length > 60 ? "w" : "s");
+        const pic = canKeep.photos.find((p) => p.id === focus);
         const nth = pieces.slice(0, at).filter((p) => p.kind === "item").length;
         return (
           <PiecePanel key={focus} name={name} canUndo={past.length > 0} onUndo={undo} onDone={closePanel} onBack={panel ? () => setFocus(null) : undefined}
@@ -1781,6 +1806,7 @@ export default function Board({
               { icon: "left", label: "Earlier", go: () => { remember(); nudge(focus, -1); }, off: at === 0 },
               { icon: "right", label: "Later", go: () => { remember(); nudge(focus, 1); }, off: at === pieces.length - 1 },
               { icon: "move", label: "Move", go: () => { moveFreely(); setPicked(focus); } },
+              ...(pic ? [{ icon: "download", label: saveOne.at ? "Saving..." : saveOne.ready ? "Tap to save" : "Save photo", go: () => void saveOne.save([pic], pic.name), off: !!saveOne.at }] : []),
               ...(it ? [{ icon: "resize", label: "Open", go: () => { closePanel(); openPiece(it); } }] : []),
               card ? { icon: "trash", label: "Delete", go: () => takeOffHere(focus, name) } : { icon: "minus", label: "Take off", go: () => takeOffHere(focus, name) },
             ]} />
@@ -1842,7 +1868,7 @@ export default function Board({
       {/* ---------- who can see it ---------- */}
       {who && isOwner && (
         <WhoSees board={board ? { ...board, editors: board.editors ?? [] } : null} main={mainVis} saves={Math.min(items.filter((i) => !takenOffBoard(style.off, i.id)).length, board ? Infinity : 120)} username={username}
-          album={sharedAlbum} shown={{ look: !!style.look, plans: !!style.plans }} askLook={askLook} plansOn={plan.pieces.filter((p) => p.mine && (SHOWN_PIECES as readonly string[]).includes(p.kind) && !takenOffBoard(style.off, p.id)).length} onSave={saveVisibility} onInvite={() => void openInvite()} onClose={() => setWho(false)} />
+          album={sharedAlbum} shown={{ look: !!style.look, plans: !!style.plans, pics: !!style.pics }} askLook={askLook} askPics={askPics} photosOn={myShown} plansOn={plan.pieces.filter((p) => p.mine && (SHOWN_PIECES as readonly string[]).includes(p.kind) && !takenOffBoard(style.off, p.id)).length} onSave={saveVisibility} onInvite={() => void openInvite()} onClose={() => setWho(false)} />
       )}
 
       {/* ---------- invite friends to edit ---------- */}

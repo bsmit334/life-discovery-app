@@ -30,7 +30,7 @@ describe("notes on single photos", () => {
     await saveNote(ann, { id: p.id, text: "  First swim\n\n\n\nof the year " });
     await saveNote(ann, { id: q.id, text: "Two" });
     await saveBoardStyle(ann, { theme: "night", notes: { [p.id]: { text: "sneaky", by: ann } } });
-    await setShown(ann, { look: true, plans: false });
+    await setShown(ann, { look: true, plans: false, pics: false });
     expect(await listNotes(ann, null, [p.id, q.id])).toEqual({ [p.id]: { text: "First swim\n\nof the year" }, [q.id]: { text: "Two" } });
     expect((await getBoardStyle(ann)).style.look).toBe(true);
     expect(JSON.stringify(await getBoardStyle(ann))).not.toContain("First swim");
@@ -54,6 +54,7 @@ describe("notes on single photos", () => {
     expect(await listNotes(bo, b.id, [save.id, open.id])).toEqual({ [save.id]: { text: "secret tram", by: "ann" }, [open.id]: { text: "secret open" } });
     await updateBoard(bo, b.id, { style: { theme: "night" } });
     expect(Object.keys(await listNotes(ann, b.id, [save.id, open.id, kept.id])).length).toBe(3);
+    await updateBoard(ann, b.id, { visibility: "public", pics: true });
     const cy = await join("cy");
     expect(JSON.stringify(await boardsForViewer(ann, cy))).not.toContain("secret");
     expect(JSON.stringify(await listBoards(bo))).not.toContain("secret");

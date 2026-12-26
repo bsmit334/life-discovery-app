@@ -18,19 +18,19 @@ export async function getBoardStyle(userId: string): Promise<{ available: boolea
   }
 }
 
-/** What others see of a board: its design (your Life Board only) and the goals and plans on it. */
-export interface Shown { look: boolean; plans: boolean }
+/** What others see of a board: its design (your Life Board only), the goals and plans on it, and your own photos. */
+export interface Shown { look: boolean; plans: boolean; pics?: boolean }
 /** A look, with what others may see of it taken from somewhere else. */
-export function withShown(style: BoardStyle, from: { look?: boolean; plans?: boolean }): BoardStyle {
-  const { look: _l, plans: _p, ...rest } = style;
-  return { ...rest, ...(from.look ? { look: true as const } : {}), ...(from.plans ? { plans: true as const } : {}) };
+export function withShown(style: BoardStyle, from: { look?: boolean; plans?: boolean; pics?: boolean }): BoardStyle {
+  const { look: _l, plans: _p, pics: _o, ...rest } = style;
+  return { ...rest, ...(from.look ? { look: true as const } : {}), ...(from.plans ? { plans: true as const } : {}), ...(from.pics ? { pics: true as const } : {}) };
 }
 export async function setShown(userId: string, shown: Shown): Promise<void> {
   const cur = await getBoardStyle(userId);
   if (!cur.available) return;
   await (await db()).query(
     `insert into board_styles (user_id, style, updated_at) values ($1, $2::jsonb, $3) on conflict (user_id) do update set style = ${keepNotes("excluded.style", "board_styles.style")}`,
-    [userId, JSON.stringify(withShown(cur.style, { look: shown.look, plans: shown.look && shown.plans })), now()],
+    [userId, JSON.stringify(withShown(cur.style, { look: shown.look, plans: shown.look && shown.plans, pics: shown.look && shown.pics })), now()],
   );
 }
 

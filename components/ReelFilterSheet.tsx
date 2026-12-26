@@ -2,7 +2,7 @@
 import { useState } from "react";
 import Icon from "./Icon";
 import { filtersToString, forTab, NO_FILTERS, REEL_KINDS, type ReelFilters, type ReelFlag, type ReelKind, type ReelsTab } from "@/lib/reelFilters";
-import { POST_TOPICS, type PostTopic } from "@/lib/postTopics";
+import { FILTER_TOPICS, POST_TOPICS } from "@/lib/postTopics";
 
 const toggled = <T,>(xs: T[], x: T) => (xs.includes(x) ? xs.filter((y) => y !== x) : [...xs, x]);
 
@@ -39,7 +39,7 @@ export default function ReelFilterSheet({ value, tab, city, boardCount, busy, on
         <div role="group" aria-labelledby="rf-topics">
           <p className="rf-label" id="rf-topics">Topics</p>
           <div className="rf-chips">
-            {(Object.keys(POST_TOPICS) as PostTopic[]).map((k) => (
+            {FILTER_TOPICS.map((k) => (
               <button key={k} className={`chip ${f.topics.includes(k) ? "on" : ""}`} aria-pressed={f.topics.includes(k)} onClick={() => setF({ ...f, topics: toggled(f.topics, k) })}>{POST_TOPICS[k]}</button>
             ))}
           </div>
