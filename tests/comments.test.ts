@@ -116,6 +116,18 @@ describe("real people and real businesses", () => {
   beforeEach(freshDB);
   const inReels = async (viewer: string, id: string) => (await reelsFeed(viewer, { limit: 500 })).some((p) => p.id === id);
 
+  it("a post can say Other, or nothing, about what it is", async () => {
+    const [a, b] = [await join("ann"), await join("bob")];
+    await adminReviewAccount(await adminId(), a.username, true);
+    for (const topic of ["other", undefined]) {
+      const t = await createUpload(a.id, "image/jpeg", 10);
+      await writeLocal(t.path, new Uint8Array([1, 2, 3]));
+      const p = await createPost(a.id, { path: t.path, caption: "Sunday", rightsConfirmed: true, topic });
+      expect((await (await db()).query("select topic from posts where id = $1", [p.id]))[0].topic).toBe(topic ?? null);
+      expect(await inReels(b.id, p.id)).toBe(true);
+    }
+  });
+
   it("new accounts reach Reels after one look; clip pages don't", async () => {
     const [a, b, c] = [await join("ann"), await join("bob"), await join("cyd")];
     const admin = await adminId();
