@@ -32,8 +32,11 @@ export async function cardFor(key: unknown): Promise<SwipeCard> {
   return c;
 }
 
-/** Today's stack for one mix. Coming back later the same day carries on where they were. */
-export async function todayStack(userId: string, city: CityId, mix: Mix, feed?: Recommendation[]): Promise<TodayStack> {
+/**
+ * Today's stack for one mix. Coming back later the same day carries on where they were. `first` is the key of the card
+ * they were just looking at: Home's order depends on their last refresh, so this stack can come out differently.
+ */
+export async function todayStack(userId: string, city: CityId, mix: Mix, { feed, first }: { feed?: Recommendation[]; first?: unknown } = {}): Promise<TodayStack> {
   const size = STACK_SIZE;
   const d = await db();
   const rows = await off(() => d.query(`select card, mix, yes, ${TODAY} as today from swipe_seen where user_id = $1 and created_at > now() - interval '${REST_DAYS} days' order by created_at`, [userId, cityToday()]), null);
@@ -42,8 +45,14 @@ export async function todayStack(userId: string, city: CityId, mix: Mix, feed?: 
     today.length >= size ? [] : cardPool(userId, city, mix, new Set((rows ?? []).map((r) => r.card as string)), feed),
     cardsByKey(today.map((r) => r.card)),
   ]);
+  const room = Math.max(0, size - today.length);
+  let left = pickStack(pool, mix, room);
+  if (first && room && !rows?.some((r) => r.card === first)) {
+    const c = pool.find((x) => x.key === first) ?? await cardFor(first).catch(() => null);
+    if (c) left = [c, ...left.filter((x) => x.key !== c.key && x.photo !== c.photo)].slice(0, room);
+  }
   return {
-    mix, kept: !!rows, left: pickStack(pool, mix, Math.max(0, size - today.length)),
+    mix, kept: !!rows, left,
     answered: today.flatMap((r) => { const card = before.get(r.card); return card ? [{ card, yes: !!r.yes }] : []; }),
   };
 }

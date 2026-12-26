@@ -16,14 +16,16 @@ interface Props {
   onAnswer: (card: SwipeCard, yes: boolean) => void;
   onUndo?: () => void;
   yesLabel?: string;
-  /** Home: one short card that opens the full stack on a tap, and leaves the arrow keys alone unless it has focus. */
-  onOpen?: () => void;
+  /** Home: one short card. A tap opens that card's own page, and the arrow keys are left alone unless it has focus. */
+  onOpen?: (card: SwipeCard) => void;
+  /** Home: the last button opens the full stack, starting with the card on top. */
+  onFull?: (card: SwipeCard) => void;
   /** An extra button in the details, like "Choose boards". */
   extra?: (card: SwipeCard) => React.ReactNode;
 }
 type Going = { card: SwipeCard; way: 1 | -1; from: number };
 
-export default function Stack({ cards, at, total, onAnswer, onUndo, yesLabel = "Save", onOpen, extra }: Props) {
+export default function Stack({ cards, at, total, onAnswer, onUndo, yesLabel = "Save", onOpen, onFull, extra }: Props) {
   const [going, setGoing] = useState<Going[]>([]);
   const [said, setSaid] = useState("");
   const box = useRef<HTMLDivElement>(null);
@@ -66,14 +68,14 @@ export default function Stack({ cards, at, total, onAnswer, onUndo, yesLabel = "
       <div className="sw-stack">
         {shown.map((x) => (
           <Card key={x.card.key} card={x.card} role={x.role} going={"g" in x ? x.g : undefined} yesLabel={yesLabel} short={!!onOpen} extra={extra} progress={x.role === "top" ? { at, total } : undefined}
-            onGo={(yes, from) => go(x.card, yes, from)} onGone={() => setGoing((g) => g.filter((y) => y.card.key !== x.card.key))} onTap={() => (onOpen ? onOpen() : more())} />
+            onGo={(yes, from) => go(x.card, yes, from)} onGone={() => setGoing((g) => g.filter((y) => y.card.key !== x.card.key))} onTap={() => (onOpen ? onOpen(x.card) : more())} />
         ))}
       </div>
       <div className="sw-buttons">
         {onUndo && <button type="button" className="sw-btn small" onClick={undo} disabled={at === 0} aria-label="Take the last one back"><Icon name="undo" size={20} /></button>}
         <button type="button" className="sw-btn no" onClick={() => top && go(top, false)} disabled={!top} aria-label={top ? `Skip ${top.title}` : "Skip"}><Icon name="x" size={28} /></button>
         <button type="button" className="sw-btn yes" onClick={() => top && go(top, true)} disabled={!top} aria-label={top ? `${yesLabel} ${top.title}` : yesLabel}><Icon name={yesLabel === "Save" ? "bookmarked" : "heart"} size={28} /></button>
-        <button type="button" className="sw-btn small" onClick={() => (onOpen ? onOpen() : more())} disabled={!top} aria-label="More about this"><Icon name={onOpen ? "resize" : "down"} size={20} /></button>
+        <button type="button" className="sw-btn small" onClick={() => (onFull ? top && onFull(top) : more())} disabled={!top} aria-label={onFull ? "Swipe full screen" : "More about this"}><Icon name={onFull ? "resize" : "down"} size={20} /></button>
       </div>
       {!onOpen && <p className="sw-keys muted small">Arrow keys work too: right to {yesLabel.toLowerCase()}, left to skip, down for more.</p>}
       <span className="sr-only" role="status">{said}</span>

@@ -1126,3 +1126,8 @@ Brenden wants an AI in the app that can "adjust the boards, update things like m
 - **What can be saved:** photos added by the people on the board, and free stock photos. A business's photo, or a post by someone who isn't on the board, can't (`savablePhotos` in `lib/savePhotos.ts`).
 - **Only people on the board can save.** Visitors to a board that's open to friends or everyone get no save button. The words next to "share this photo" now say friends can save it too.
 - Saved photos are the size Lively keeps, at most 1600 pixels a side. No database change.
+
+## 125. A swipe card on Home opens what it shows (Dec 26, 2026, Brenden: "When I click on this it brings me to a different event")
+
+- **Why it happened:** a tap opened /swipe, which put its own ten cards together. Home orders its feed by what was shown before the last refresh and /swipe did not, so that stack could begin with something else.
+- **A tap on the card now opens that place's, event's or idea's own page.** The expand button opens the full-screen stack, starting with the same card (`/swipe?card=`).
