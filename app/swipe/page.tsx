@@ -11,12 +11,12 @@ import { myStacks, swipeTogetherOn } from "@/lib/swipeTogether";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Swipe through things to do · Lively", description: "Ten things to do a day. Swipe right to save, left to skip, or swipe with friends and see what you both pick." };
 
-/** Today's ten cards. ?mix= picks what kind, ?group= sends the stack to that group chat. */
-export default async function Page({ searchParams }: { searchParams: Promise<{ mix?: string; group?: string }> }) {
-  const { mix, group } = await searchParams;
+/** Today's ten cards. ?mix= picks what kind, ?card= is the one to start with, ?group= sends the stack to that group chat. */
+export default async function Page({ searchParams }: { searchParams: Promise<{ mix?: string; card?: string; group?: string }> }) {
+  const { mix, card, group } = await searchParams;
   const { user: u, id } = await pageViewer();
   const city = await currentCityId();
-  const [stack, together, stacks] = await Promise.all([todayStack(id, city, cleanMix(mix)), swipeTogetherOn(), u ? myStacks(u.id) : []]);
+  const [stack, together, stacks] = await Promise.all([todayStack(id, city, cleanMix(mix), { first: card }), swipeTogetherOn(), u ? myStacks(u.id) : []]);
   return (
     <main className="page swipe-page">
       <Nav admin={u?.role === "admin"} name={u?.name} guest={!u} />

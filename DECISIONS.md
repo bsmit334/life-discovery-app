@@ -1182,3 +1182,8 @@ Brenden wants an AI in the app that can "adjust the boards, update things like m
 - **Any free username, any time,** in Edit profile or from the sheet behind your username. The form says whether a name is free as you type; the database's unique index has the last word.
 - **Old links keep working.** Earlier names are kept in `profile_style.formerNames` (no database change). `/u/`, `/messages/` and `/stories/` send an old name to the new one (`movedTo`), unless someone else has taken it since. Someone you blocked isn't told the new name. Links in alerts people already have are rewritten.
 - An old name is free for others right away.
+
+## 131. A swipe card on Home opens what it shows (Dec 26, 2026, Brenden: "When I click on this it brings me to a different event")
+
+- **Why it happened:** a tap opened /swipe, which put its own ten cards together. Home orders its feed by what was shown before the last refresh and /swipe did not, so that stack could begin with something else.
+- **A tap on the card now opens that place's, event's or idea's own page.** The expand button opens the full-screen stack, starting with the same card (`/swipe?card=`).

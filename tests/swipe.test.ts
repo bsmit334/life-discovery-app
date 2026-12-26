@@ -82,6 +82,24 @@ describe("swiping alone", () => {
     expect((await exportMyData(a.id) as any).swiping.alone.length).toBe(STACK_SIZE);
   });
 
+  it("starts with the card they were looking at, once, and ignores a made-up one", async () => {
+    const a = await person("ann");
+    const usual = (await todayStack(a.id, "london", "all")).left;
+    const wanted = usual[6];
+    const s = await todayStack(a.id, "london", "all", { first: wanted.key });
+    expect(s.left[0].key).toBe(wanted.key);
+    expect(s.left.length).toBe(STACK_SIZE);
+    expect(new Set(s.left.map((c) => c.key)).size).toBe(STACK_SIZE);
+    // One that isn't in today's ten at all.
+    const other = (await todayStack(a.id, "london", "food")).left.find((c) => !usual.some((x) => x.key === c.key))!;
+    const o = await todayStack(a.id, "london", "all", { first: other.key });
+    expect([o.left[0].key, o.left.length]).toEqual([other.key, STACK_SIZE]);
+    expect((await todayStack(a.id, "london", "all", { first: "activity:nope" })).left.map((c) => c.key)).toEqual(usual.map((c) => c.key));
+    // Answered already: reloading the same address doesn't bring it back.
+    await answerCard(a.id, { card: wanted.key, yes: false, mix: "all" });
+    expect((await todayStack(a.id, "london", "all", { first: wanted.key })).left.some((c) => c.key === wanted.key)).toBe(false);
+  });
+
   it("never touches an older save, someone else's board or a made-up card", async () => {
     const a = await person("ann"), b = await person("bo");
     const c = (await todayStack(a.id, "london", "places")).left[0];

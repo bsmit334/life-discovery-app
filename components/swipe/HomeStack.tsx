@@ -25,7 +25,7 @@ export default function HomeStack({ initial, today }: { initial: TodayStack; tod
       <h2 className="section-title" id="swipe-home">Swipe to find something to do</h2>
       {s.left.length > 0 && <p className="muted small">Right to save it, left to skip. Ten new ones every day.</p>}
       {s.left.length ? (
-        <Stack cards={s.left} at={answers.length} total={answers.length + s.left.length} onAnswer={(c, yes) => { setErr(""); s.answer(c, yes); }} onUndo={() => s.back()} onOpen={() => visit("/swipe")} />
+        <Stack cards={s.left} at={answers.length} total={answers.length + s.left.length} onAnswer={(c, yes) => { setErr(""); s.answer(c, yes); }} onUndo={() => s.back()} onOpen={(c) => visit(c.href)} onFull={(c) => visit(`/swipe?card=${encodeURIComponent(c.key)}`)} />
       ) : (
         <div className="invite-nudge" style={{ margin: 0 }}><div><b>That&apos;s all for today</b><span className="muted small">See what you saved, or send the same cards to a friend.</span></div><Link href="/swipe" className="btn primary sm">See your picks</Link></div>
       )}
