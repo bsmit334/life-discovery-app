@@ -67,7 +67,7 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, follows
       setToast(next ? "Blocked. They can't see your profile, plans or board." : "Unblocked");
       setTimeout(() => setToast(""), 2400);
     } catch (e) {
-      setToast((e as Error).message);
+      flash((e as Error).message);
     }
   }
   const [confirmBlock, setConfirmBlock] = useState(false);
@@ -79,7 +79,7 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, follows
       setToast("Thanks. Our team will look at it.");
       setTimeout(() => setToast(""), 2400);
     } catch (e) {
-      setToast((e as Error).message);
+      flash((e as Error).message);
     }
   }
   const [following, setFollowing] = useState(isFollowing);
@@ -121,14 +121,17 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, follows
       setFollowers(r.followers);
       if (r.notice) flash(r.notice);
       router.refresh(); // so going back to Reels doesn't show the old button
-    } catch {
+    } catch (e) {
       setFollowing(!next);
+      setFollowers((n) => n + (next ? -1 : 1));
+      flash((e as Error).message);
     }
   }
   async function openList(type: "followers" | "following") {
     if (guest) return;
     setList({ title: type === "followers" ? "Followers" : "Following", people: null });
-    const people = await fetch(`/api/users/${profile.username}/follows?type=${type}`).then((r) => r.json());
+    const people = await fetch(`/api/users/${profile.username}/follows?type=${type}`).then((r) => r.json()).catch(() => null);
+    if (!people) { setList(null); return flash("Couldn't load that. Check your connection and try again."); }
     setList({ title: type === "followers" ? "Followers" : "Following", people: Array.isArray(people) ? people : [] });
   }
   const [sending, setSending] = useState(false);
@@ -190,7 +193,7 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, follows
             {!isMe && !guest && <button className="icon-btn" aria-label="More" onClick={() => setMenu("menu")}><Icon name="dots" size={22} /></button>}
           </div>
           <div className="profile-stats">
-            <span><b>{stats.posts}</b> posts</span>
+            <span><b>{stats.posts}</b> {stats.posts === 1 ? "post" : "posts"}</span>
             <button onClick={() => openList("followers")}><b>{followers}</b> {followers === 1 ? "follower" : "followers"}</button>
             <button onClick={() => openList("following")}><b>{stats.following}</b> following</button>
           </div>
@@ -317,12 +320,16 @@ export default function ProfileView({ profile, stats, isMe, isFollowing, follows
             <p className="muted center" style={{ padding: "40px 16px" }}>Nothing on this board yet.</p>
           ) : (
             <div className="shared-collage">
-              {board.map((b) => (
-                <Link prefetch={false} key={b.id} href={b.activity ? `/activity/${b.activity.id}` : "#"} className={`shared-tile ${b.activity || b.cover ? "" : "words"}`}>
-                  {b.cover ? (b.cover.kind === "video" ? <VideoStill s={{ kind: "video", url: b.cover.url, poster: b.cover.still }} /> : <img src={b.cover.url} alt="" loading="lazy" />) : b.activity ? <Img media={b.activity.media} alt={b.title} /> : <div className="fallback tile-text"><span>{b.title}</span></div>}
-                  <span className="shared-cap">{(b.activity || b.cover) && <b>{shortName(b.title)}</b>}<span>{STATE[b.state]}</span></span>
-                </Link>
-              ))}
+              {board.map((b) => {
+                const inside = (
+                  <>
+                    {b.cover ? (b.cover.kind === "video" ? <VideoStill s={{ kind: "video", url: b.cover.url, poster: b.cover.still }} /> : <img src={b.cover.url} alt="" loading="lazy" />) : b.activity ? <Img media={b.activity.media} alt={b.title} /> : <div className="fallback tile-text"><span>{b.title}</span></div>}
+                    <span className="shared-cap">{(b.activity || b.cover) && <b>{shortName(b.title)}</b>}<span>{STATE[b.state]}</span></span>
+                  </>
+                );
+                // Something they wrote themselves has no page of its own to open.
+                return b.activity ? <Link prefetch={false} key={b.id} href={`/activity/${b.activity.id}`} className={`shared-tile ${b.activity || b.cover ? "" : "words"}`}>{inside}</Link> : <div key={b.id} className={`shared-tile ${b.activity || b.cover ? "" : "words"}`}>{inside}</div>;
+              })}
             </div>
           )}
         </>

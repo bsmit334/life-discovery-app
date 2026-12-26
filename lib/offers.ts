@@ -3,6 +3,7 @@
 // dashboard when the person comes in. Lively bills the business a small fee per claim
 // (OFFER_CLAIM_CENTS) at the end of the month, by hand or by invoice. One claim per person per deal.
 // Behind the first_timer_offers switch, which starts OFF.
+import { TODAY_SQL } from "./dates";
 import { db, newId, now } from "./db";
 import { AppError, missingTable, notSwitchedOn } from "./errors";
 import { flagOn } from "./flags";
@@ -34,7 +35,7 @@ export async function claimOffer(userId: string, dealId: string): Promise<OfferC
   return guarded(async () => {
     const d = await db();
     const [deal] = await d.query(
-      "select b.*, a.business_id from business_deals b join activities a on a.id = b.activity_id where b.id = $1 and b.status = 'published' and (b.ends_on is null or b.ends_on >= current_date)",
+      `select b.*, a.business_id from business_deals b join activities a on a.id = b.activity_id where b.id = $1 and b.status = 'published' and (b.ends_on is null or b.ends_on >= ${TODAY_SQL})`,
       [dealId],
     );
     if (!deal?.first_timer) throw new AppError(404, "This offer has ended.");

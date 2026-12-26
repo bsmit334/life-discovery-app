@@ -24,8 +24,8 @@ type Props = { searchParams: Promise<{ claim?: string; paid?: string; cancelled?
 
 /** Business dashboard: claim your listing, post deals and clips, and see how it's doing. */
 export default async function Page({ searchParams }: Props) {
-  const u = await requirePageUser();
   const { claim, paid, cancelled } = await searchParams;
+  const u = await requirePageUser({ next: claim ? `/business?claim=${encodeURIComponent(claim)}` : "/business" });
   const [listings, claims, subs] = await Promise.all([myListings(u.id), myClaims(u.id), mySubmissions(u.id)]);
   const live = listings.filter((a) => a.status === "published");
   const panels = await Promise.all(

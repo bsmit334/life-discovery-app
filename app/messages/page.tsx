@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Messages · Lively" };
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
-  const u = await requirePageUser();
+  const u = await requirePageUser({ next: "/messages" });
   const { tab } = await searchParams;
   const data = { ...(await inbox(u.id)), groups: await listGroups(u.id) };
   return (

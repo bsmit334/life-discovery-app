@@ -1,4 +1,5 @@
 "use client";
+import { cityToday } from "@/lib/dates";
 import { useState } from "react";
 import Link from "next/link";
 import { call } from "@/lib/client";
@@ -26,7 +27,7 @@ export default function PromotePanel({ listings, orders: initial, payments, noti
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(notice ?? "");
   const p = AD_PRODUCTS[product];
-  const today = new Date().toISOString().slice(0, 10);
+  const today = cityToday();
 
   async function buy() {
     setBusy(true); setMsg("");

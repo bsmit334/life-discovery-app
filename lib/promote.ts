@@ -3,6 +3,7 @@
 // Stripe Checkout (or, before Stripe is connected, a request Brenden follows up by hand) ->
 // paid orders wait in Admin for a quick content check -> approved orders go live.
 // Everything is behind the business_promote switch, which starts OFF.
+import { TODAY_SQL, cityToday } from "./dates";
 import { db, newId, now, type Tx } from "./db";
 import { AppError, missingTable, notSwitchedOn } from "./errors";
 import { flagOn } from "./flags";
@@ -78,10 +79,10 @@ export async function startOrder(
     }
     if (product.needs === "event") {
       eventId = str(input.eventId, 80).replace(/^.*\/events\//, "").replace(/[?#].*$/, "");
-      const [e] = eventId ? await d.query("select id from city_events where id = $1 and status = 'published' and coalesce(ends_on, starts_on) >= current_date", [eventId]) : [];
+      const [e] = eventId ? await d.query(`select id from city_events where id = $1 and status = 'published' and coalesce(ends_on, starts_on) >= ${TODAY_SQL}`, [eventId]) : [];
       if (!e) throw new AppError(400, "Paste the link to your upcoming event on Lively (from What's on). Add it there first if it's missing.");
     }
-    const startsOn = DATE.test(str(input.startsOn, 10)) ? str(input.startsOn, 10) : new Date().toISOString().slice(0, 10);
+    const startsOn = DATE.test(str(input.startsOn, 10)) ? str(input.startsOn, 10) : cityToday();
     const interests = (Array.isArray(input.interests) ? input.interests : String(input.interests ?? "").split(","))
       .map((t) => String(t).trim().toLowerCase().slice(0, 40)).filter(Boolean).slice(0, 12);
     const paid = stripeConfigured();
@@ -179,7 +180,7 @@ export async function reviewOrder(adminId: string, orderId: string, approve: boo
       await tx.query("update ad_orders set status = 'rejected', review_note = $2, updated_at = now() where id = $1", [orderId, str(note, 400)]);
     } else {
       let placementId: string | null = null;
-      const startsOn = day(ord.starts_on) ?? new Date().toISOString().slice(0, 10);
+      const startsOn = day(ord.starts_on) ?? cityToday();
       if (ord.product === "sponsored") {
         const [a] = await tx.query("select title from activities where id = $1", [ord.activity_id]);
         placementId = newId("plc");

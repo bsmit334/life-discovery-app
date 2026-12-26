@@ -3,6 +3,7 @@
 // Sponsored; it carries a "Lively Pick" badge instead. Picks sit at their own positions (6, 16, ...)
 // so they never take a Sponsored slot (3, 13, ...). Guests see them too. Behind the lively_picks
 // switch, which starts OFF.
+import { TODAY_SQL, cityToday } from "./dates";
 import { db, newId, now } from "./db";
 import { AppError, missingTable, notSwitchedOn } from "./errors";
 import { flagOn } from "./flags";
@@ -31,7 +32,7 @@ async function livePicks(city: string): Promise<LivelyPick[]> {
   if (!(await flagOn("lively_picks"))) return [];
   try {
     const rows = await (await db()).query(
-      `select * from lively_picks where (starts_on is null or starts_on <= current_date) and (ends_on is null or ends_on >= current_date)
+      `select * from lively_picks where (starts_on is null or starts_on <= ${TODAY_SQL}) and (ends_on is null or ends_on >= ${TODAY_SQL})
          and (city is null or city = $1)`,
       [city],
     );
@@ -55,7 +56,7 @@ export function interleavePicks<T extends { activity: { id: string } }>(organic:
 export async function withPicks(recs: Recommendation[], viewerId: string, city: string): Promise<Recommendation[]> {
   const live = await livePicks(city);
   if (!live.length) return recs;
-  const seed = viewerId + new Date().toISOString().slice(0, 10);
+  const seed = viewerId + cityToday();
   const picked: Recommendation[] = [];
   for (const p of live.sort((a, b) => hash(seed + a.id) - hash(seed + b.id))) {
     const a = await getActivity(p.activityId, viewerId);

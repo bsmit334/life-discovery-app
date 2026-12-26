@@ -1,3 +1,4 @@
+import { cityToday } from "@/lib/dates";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { freshDB } from "./helpers";
 import { db } from "@/lib/db";
@@ -109,7 +110,7 @@ describe("featured placements", () => {
     const other = await signup({ email: "other@test.dev", name: "Other", password: "test-pass-1" });
     await savePreferences(other.id, { onboarded: true, interests: ["movement"] });
     const [food] = await (await db()).query("select id from activities where category = 'food' and status = 'published' order by id limit 1");
-    const today = new Date().toISOString().slice(0, 10);
+    const today = cityToday();
     await createPlacement(admin, { activityId: food.id, surfaces: ["home", "explore"], startsOn: today, endsOn: today, fee: 100 });
 
     expect((await allFlags()).featured_placements).toBe(false);

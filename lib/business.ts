@@ -2,6 +2,7 @@
 // Claims need proof and an admin's OK before anything changes, so nobody can take over a place that
 // isn't theirs. Once approved, the account shows on the location as its official account. Stats are totals only (views, saves, plans, link taps): a business never sees
 // who looked at their listing.
+import { TODAY_SQL } from "./dates";
 import crypto from "node:crypto";
 import { db, newId, now, type Tx } from "./db";
 import { AppError, missingTable, notSwitchedOn } from "./errors";
@@ -303,7 +304,7 @@ export async function addDeal(userId: string, activityId: string, input: { title
   return guard(async () => {
     const d = await db();
     if (!(await ownsListing(d, userId, activityId))) throw new AppError(403, "You can only post deals for listings you manage.");
-    const [{ n }] = await d.query("select count(*)::int as n from business_deals where activity_id = $1 and status = 'published' and (ends_on is null or ends_on >= current_date)", [activityId]);
+    const [{ n }] = await d.query(`select count(*)::int as n from business_deals where activity_id = $1 and status = 'published' and (ends_on is null or ends_on >= ${TODAY_SQL})`, [activityId]);
     if (n >= 5) throw new AppError(400, "You can have up to 5 live deals per listing. End one first.");
     const id = newId("deal");
     const [r] = await d.query(
@@ -336,7 +337,7 @@ export async function endDeal(userId: string, dealId: string) {
 export async function liveDeals(activityId: string): Promise<Deal[]> {
   try {
     const rows = await (await db()).query(
-      "select * from business_deals where activity_id = $1 and status = 'published' and (ends_on is null or ends_on >= current_date) order by created_at desc limit 5",
+      `select * from business_deals where activity_id = $1 and status = 'published' and (ends_on is null or ends_on >= ${TODAY_SQL}) order by created_at desc limit 5`,
       [activityId],
     );
     return rows.map(toDeal);

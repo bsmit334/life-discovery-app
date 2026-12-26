@@ -11,7 +11,7 @@ import { outHref, outRel } from "@/lib/affiliate";
 
 const when = (d: string) => {
   const n = daysUntil(d);
-  const label = new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+  const label = new Date(`${d}T12:00:00`).toLocaleDateString("en-CA", { month: "short", day: "numeric", year: "numeric" });
   return n < 0 ? `Target was ${label}` : n === 0 ? "Target is today" : `${n} days to go (${label})`;
 };
 

@@ -34,7 +34,9 @@ const coverOf = (p?: PostView) => (p ? { kind: p.mediaKind, url: p.mediaUrl, sti
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ s?: string; tab?: string; welcome?: string; b?: string; invite?: string; design?: string; who?: string; journal?: string; book?: string; share?: string; save?: string }> }) {
   const sp = await searchParams;
-  const u = await requirePageUser();
+  // A link to one board (an invite, a notification) still opens that board after logging in.
+  const asked = new URLSearchParams(Object.entries(sp).filter((x): x is [string, string] => typeof x[1] === "string")).toString();
+  const u = await requirePageUser({ next: `/board${asked ? `?${asked}` : ""}` });
   // Asked for all at once: one after another, each trip to the database made the page wait again.
   const boardsFor = listBoards(u.id);
   // Another of your boards, if you picked one; otherwise your personal board.

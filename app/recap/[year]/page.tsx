@@ -16,7 +16,7 @@ export const dynamic = "force-dynamic";
 export default async function Page({ params }: { params: Promise<{ year: string }> }) {
   const today = cityToday(), year = cleanYear((await params).year, today);
   if (!year) notFound();
-  const u = await requirePageUser();
+  const u = await requirePageUser({ next: `/recap/${year}` });
   const [data, photos, next] = await Promise.all([yearFor(u.id, u.name, year), listJourneyPhotos(u.id), year === YEAR - 1 ? myYear(u.id) : null]);
   return (
     <main className="page">

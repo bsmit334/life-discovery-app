@@ -72,6 +72,8 @@ export default function GuideEditor({ initial, uploads }: { initial: EditorGuide
     try {
       if (!g.id) {
         const made = await call<{ id: string; status: string }>("/api/guides", payload);
+        // It's saved now, so if publishing is refused the next try changes this guide instead of making another.
+        setG({ ...g, id: made.id, status: made.status });
         const out = status === "published" ? await call<{ status: string }>(`/api/guides/${made.id}`, { status }, "PATCH") : made;
         router.replace(`/studio/guides/${made.id}?saved=${out.status}`);
         return;

@@ -75,7 +75,7 @@ export default function PostCard({ initial, meId, isFollowing, guest, extra, chi
         </div>
         <div className="post-actions">
           <div className="row">
-            <button className={`icon-btn ${p.liked ? "liked" : ""}`} onClick={like} aria-label="Like"><Icon name={p.liked ? "heart" : "heartline"} size={26} /></button>
+            <button className={`icon-btn ${p.liked ? "liked" : ""}`} onClick={like} aria-label="Like" aria-pressed={!!p.liked}><Icon name={p.liked ? "heart" : "heartline"} size={26} /></button>
             <button className="icon-btn" aria-label="Send to a friend" onClick={() => (guest ? join() : setSending(true))}><Icon name="share" size={24} /></button>
             {!guest && <Link className="icon-btn" href={`/reels?start=${p.id}`} aria-label="Watch in Reels"><Icon name="reels" size={24} /></Link>}
             <button className="icon-btn" style={{ marginLeft: "auto" }} aria-label="Save to Life Board" onClick={async () => {

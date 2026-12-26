@@ -2,6 +2,7 @@
 // together. Friends are people who follow each other. You can only invite friends (or, from a
 // shared board, that board's members) so nobody gets invites from strangers. Anyone else joins
 // with the plan's or board's private invite link.
+import { TODAY_SQL } from "./dates";
 import crypto from "node:crypto";
 import { db, newId, now, type Tx } from "./db";
 import { AppError, missingTable, notSwitchedOn } from "./errors";
@@ -303,8 +304,8 @@ export async function listMyPlans(userId: string): Promise<{ available: boolean;
               (select count(*)::int from plan_members x where x.plan_id = g.id and x.status = 'in') as going,
               (select count(*)::int from plan_members x where x.plan_id = g.id and x.status in ('invited','maybe')) as invited
          from group_plans g join plan_members m on m.plan_id = g.id and m.user_id = $1
-        where g.plan_date is null or g.plan_date >= current_date - 14
-        order by (g.plan_date is null or g.plan_date < current_date), g.plan_date nulls last, g.created_at desc limit 100`,
+        where g.plan_date is null or g.plan_date >= ${TODAY_SQL} - 14
+        order by (g.plan_date is null or g.plan_date < ${TODAY_SQL}), g.plan_date nulls last, g.created_at desc limit 100`,
       [userId],
     );
     const dates = await askStates(await db(), rows.map((r) => r.id));

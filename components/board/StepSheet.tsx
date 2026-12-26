@@ -7,7 +7,7 @@ import { afterNode, childrenOf, couldNeed, flowId, tickTask, webLink, FLOW_COLOR
 import { twoBoxes } from "@/lib/ranges";
 
 export type Draft = { node: FlowNode; isNew: boolean; between: boolean };
-export const shortDay = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric", ...(d.slice(0, 4) === String(new Date().getFullYear()) ? {} : { year: "numeric" }) });
+export const shortDay = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("en-CA", { month: "short", day: "numeric", ...(d.slice(0, 4) === String(new Date().getFullYear()) ? {} : { year: "numeric" }) });
 
 const KINDS: { id: FlowKind; label: string; hint: string }[] = [
   { id: "step", label: "Step", hint: "Something to do." },

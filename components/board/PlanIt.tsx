@@ -39,7 +39,7 @@ export function quickNights(): { label: string; date: string }[] {
   const seen = new Set<string>();
   return out.filter((x) => (seen.has(x.date) ? false : (seen.add(x.date), true)));
 }
-export const niceDay = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
+export const niceDay = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString("en-CA", { weekday: "long", month: "short", day: "numeric" });
 
 export default function PlanIt({ item, onPlanned, onClose, backLabel = "Back to my board" }: { item: Pick<Item, "title" | "activityId" | "planDate"> & Partial<Pick<Item, "place" | "activity">>; backLabel?: string; onPlanned: (date: string) => Promise<void>; onClose: () => void }) {
   const nights = quickNights();

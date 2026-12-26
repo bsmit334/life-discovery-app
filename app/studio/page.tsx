@@ -15,6 +15,8 @@ function Stat({ n, label }: { n: number; label: string }) {
   return <div className="stat"><b>{n.toLocaleString()}</b><span className="muted small">{label}</span></div>;
 }
 
+const of = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
+
 /** Creator studio: how your posts are doing and the places you've featured. Totals only, never who. */
 export default async function Page() {
   const u = await requirePageUser({ next: "/studio" });
@@ -100,13 +102,13 @@ export default async function Page() {
               <span style={{ flex: 1, minWidth: 0 }}>
                 <span className="ellipsis" style={{ fontWeight: 600 }}>{p.caption.split("\n")[0] || "(no caption)"}</span>
                 <span className="muted small ellipsis">
-                  {new Date(p.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
+                  {new Date(p.createdAt).toLocaleDateString("en-CA", { month: "short", day: "numeric", timeZone: "America/Toronto" })}
                   {p.activityTitle ? ` · ${p.activityTitle}` : ""}
                   {p.sponsored ? " · Paid partnership" : ""}
                   {p.archived ? " · Archived" : ""}
                   {p.status === "hidden" ? " · Taken down" : ""}
                 </span>
-                <span className="small">{p.views30 + (reach?.postGuests[p.id] ?? 0)} views (30 days) · {p.likes} likes · {p.saves} saves · {p.plans} plans</span>
+                <span className="small">{of(p.views30 + (reach?.postGuests[p.id] ?? 0), "view")} (30 days) · {of(p.likes, "like")} · {of(p.saves, "save")} · {of(p.plans, "plan")}</span>
                 {more[p.id] && <span className="small" style={{ display: "block" }}>See more: {more[p.id].opens} opened · {more[p.id].taps} link taps</span>}
               </span>
             </Link>

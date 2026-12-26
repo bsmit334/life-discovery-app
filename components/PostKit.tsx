@@ -1,4 +1,5 @@
 "use client";
+import { copyText } from "@/lib/share";
 import { useState } from "react";
 import { KIT_SIZE, type KitFormat } from "@/lib/guideKit";
 
@@ -82,8 +83,8 @@ export default function PostKit({ id, frames, caption: initialCaption, url, publ
         <h2 style={{ margin: 0 }}>Caption</h2>
         <textarea value={caption} onChange={(e) => setCaption(e.target.value)} rows={12} style={{ fontSize: 13 }} />
         <div className="row">
-          <button className="btn sm dark" onClick={() => navigator.clipboard?.writeText(caption).then(() => flash("Caption copied"))}>Copy caption</button>
-          <button className="btn sm" onClick={() => navigator.clipboard?.writeText(url).then(() => flash("Link copied"))}>Copy guide link</button>
+          <button className="btn sm dark" onClick={async () => flash((await copyText(caption)) ? "Caption copied" : "Your browser didn't allow copying. Hold the caption to copy it.")}>Copy caption</button>
+          <button className="btn sm" onClick={async () => flash((await copyText(url)) ? "Link copied" : `Copy this link: ${url}`)}>Copy guide link</button>
         </div>
         <p className="muted small" style={{ margin: 0 }}>Edit it to sound like you. If a business paid you, gifted you something or gave you a discount, keep #ad at the top and use the platform&apos;s paid partnership label too.</p>
       </div>

@@ -6,6 +6,7 @@
 //  - it is always labelled "Sponsored" (Competition Bureau: a paid spot must say so in plain words);
 //  - the whole thing is behind the featured_placements switch, which is OFF until Brenden turns it on.
 // Businesses see impressions and taps as totals only, never who.
+import { TODAY_SQL, cityToday } from "./dates";
 import { db, newId, now } from "./db";
 import { AppError, missingTable } from "./errors";
 import { flagOn } from "./flags";
@@ -67,7 +68,7 @@ async function livePlacements(surface: Surface, city: string): Promise<Placement
   if (!(await flagOn("featured_placements"))) return [];
   try {
     const rows = await (await db()).query(
-      `select * from placements where status = 'active' and starts_on <= current_date and ends_on >= current_date
+      `select * from placements where status = 'active' and starts_on <= ${TODAY_SQL} and ends_on >= ${TODAY_SQL}
          and surfaces @> jsonb_build_array($1::text) and (city is null or city = $2)`,
       [surface, city],
     );
@@ -95,7 +96,7 @@ export async function withFeatured(recs: Recommendation[], viewerId: string, sur
   const live = (await livePlacements(surface, city)).filter((p) => p.activityId);
   if (!live.length) return recs;
   const prefs = await getPreferences(viewerId);
-  const seed = viewerId + new Date().toISOString().slice(0, 10);
+  const seed = viewerId + cityToday();
   const picked: Recommendation[] = [];
   for (const p of live.sort((a, b) => hash(seed + a.id) - hash(seed + b.id))) {
     const a = await getActivity(p.activityId!, viewerId);
@@ -233,7 +234,7 @@ export async function requestPlacement(userId: string, input: { activityId?: str
   );
   if (!own) throw new AppError(404, "Listing not found.");
   if ((await d.query("select 1 from placements where activity_id = $1 and status = 'requested'", [own.id])).length) throw new AppError(400, "You've already asked. We'll be in touch.");
-  const today = new Date().toISOString().slice(0, 10);
+  const today = cityToday();
   const [r] = await d.query(
     `insert into placements (id, activity_id, owner_user_id, advertiser, label, surfaces, interests, starts_on, ends_on, status, notes, created_at)
      values ($1,$2,$3,$4,'Sponsored','["home","explore"]','[]',$5,$5,'requested',$6,$7) returning *`,

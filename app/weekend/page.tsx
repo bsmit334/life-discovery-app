@@ -11,7 +11,7 @@ export const unstable_dynamicStaleTime = 300; // kept a while after a visit: lib
 
 /** "Your weekend picks": a few ideas from your feed plus what's on in London this Saturday and Sunday. */
 export default async function Page() {
-  const u = await requirePageUser();
+  const u = await requirePageUser({ next: "/weekend" });
   const today = localDate();
   const wd = weekday(today);
   const saturday = wd === 0 ? addDays(today, -1) : addDays(today, 6 - wd);

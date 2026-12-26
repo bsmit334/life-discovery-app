@@ -4,6 +4,7 @@
 // master-list places with note fragments ("Vinyl and CDs"). This rewrites them at read time,
 // so the live database doesn't need re-seeding. Only facts we already hold are used: the
 // kind of place, its area and city, and the notes from the research list.
+import { cityToday } from "./dates";
 import { festivalCost } from "./festivalCosts";
 import { prettyHours } from "./hours";
 import type { Activity } from "./types";
@@ -247,7 +248,7 @@ function eaterySummary(rest: string, city: string): string {
   return `An independent ${phrase} in ${area}.${tail}`.replace(/\s+/g, " ").trim();
 }
 
-export function refineListing(listing: Activity, today = new Date().toISOString().slice(0, 10)): Activity {
+export function refineListing(listing: Activity, today = cityToday()): Activity {
   return listing.permission === "listing" ? tidied(describe(listing, today)) : describe(listing, today);
 }
 

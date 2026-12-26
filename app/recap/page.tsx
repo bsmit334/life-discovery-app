@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 /** Your month on Lively: firsts, new places, saves and nights out, ready to share. */
 export default async function Page({ searchParams }: { searchParams: Promise<{ month?: string }> }) {
-  const u = await requirePageUser();
+  const u = await requirePageUser({ next: "/recap" });
   const thisMonth = cityToday().slice(0, 7);
   const month = cleanMonth((await searchParams).month, thisMonth);
   const r = await recapFor(u.id, month > thisMonth ? thisMonth : month);

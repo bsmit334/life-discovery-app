@@ -3,6 +3,7 @@ import { useState } from "react";
 import { call, uploadFile } from "@/lib/client";
 import ReflectionForm from "./ReflectionForm";
 import Img from "./Img";
+import When from "./When";
 import Icon from "./Icon";
 import FirstCardMaker from "./FirstCardMaker";
 import { defaultLabel } from "@/lib/firstLabel";
@@ -17,6 +18,9 @@ function PhotoView({ p, cover }: { p: JourneyPhoto; cover?: boolean }) {
   if (p.kind === "video") return <video src={p.url} muted loop playsInline autoPlay={cover} preload="metadata" />;
   return <img src={p.url} alt="" loading="lazy" />;
 }
+
+const dayNumber = (iso: string, timeZone?: string) => new Date(iso).toLocaleDateString("en-CA", { day: "numeric", timeZone });
+const monthYear = (iso: string, timeZone?: string) => new Date(iso).toLocaleDateString("en-CA", { month: "short", year: "numeric", timeZone });
 
 /** Your journal of firsts: each entry with your rating, your note and your own photos and videos. */
 export default function Journey({ reflections, photos: initialPhotos, photosOn, embedded }: { reflections: Row[]; photos: Record<string, JourneyPhoto[]>; photosOn: boolean; embedded?: boolean }) {
@@ -83,10 +87,9 @@ export default function Journey({ reflections, photos: initialPhotos, photosOn, 
       <ol className="jline">
         {reflections.map((r) => {
           const mine = photos[r.id] ?? [];
-          const d = new Date(r.createdAt);
           return (
             <li key={r.id} className="jentry">
-              <div className="jdate"><b>{d.toLocaleDateString(undefined, { day: "numeric" })}</b><span>{d.toLocaleDateString(undefined, { month: "short", year: "numeric" })}</span></div>
+              <div className="jdate"><b><When iso={r.createdAt} show={dayNumber} /></b><span><When iso={r.createdAt} show={monthYear} /></span></div>
               <article className="jcard">
                 {mine.length > 0 ? (
                   <div className={`jgallery n${Math.min(mine.length, 4)}`}>

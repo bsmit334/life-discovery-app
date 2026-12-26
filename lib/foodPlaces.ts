@@ -1,4 +1,5 @@
 // The restaurants, cafés, bars and bakeries on /food, in the order they're shown.
+import { cityToday } from "./dates";
 import type { EatCard } from "@/components/FoodGuide";
 import { everydayRank, isMainstreamEatery } from "./chains";
 import type { CityId } from "./cities";
@@ -14,7 +15,7 @@ const h = (s: string) => { let x = 2166136261; for (let i = 0; i < s.length; i++
 const kept = new Map<CityId, { day: string; photos: Map<string, string>; places: EatCard[] }>();
 
 export async function foodPlaces(city: CityId): Promise<EatCard[]> {
-  const day = new Date().toISOString().slice(0, 10), photos = await sitePhotoMap();
+  const day = cityToday(), photos = await sitePhotoMap();
   const last = kept.get(city);
   if (last && last.day === day && last.photos === photos) return last.places;
   const list = city === "toronto" ? TORONTO_EATERIES : EATERIES;

@@ -1,4 +1,5 @@
 "use client";
+import { copyText } from "@/lib/share";
 import { useEffect, useState } from "react";
 import { call } from "@/lib/client";
 import { CREATOR_PROGRAMS, MAX_LINKS, type EarningIds } from "@/lib/creatorEarn";
@@ -48,7 +49,7 @@ export default function CreatorLinks({ username, initialLinks, initialIds, click
         <p className="muted small" style={{ margin: 0 }}>Put this link in your Instagram or TikTok bio. Anyone can open it, signed in or not: your links, the spots you've posted and your posts.</p>
         <div className="row" style={{ flexWrap: "nowrap" }}>
           <input readOnly value={pageUrl} onFocus={(e) => e.target.select()} style={{ flex: 1 }} />
-          <button className="btn sm" onClick={() => navigator.clipboard?.writeText(pageUrl).then(() => setMsg("Link copied"))}>Copy</button>
+          <button className="btn sm" onClick={async () => setMsg((await copyText(pageUrl)) ? "Link copied" : "Your browser didn't allow copying. Hold the link to copy it.")}>Copy</button>
           <a className="btn sm" href={`/u/${username}`}>View</a>
         </div>
       </div>
