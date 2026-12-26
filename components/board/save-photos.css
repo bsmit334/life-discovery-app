@@ -1,0 +1,27 @@
+/* Saving photos off a board: the list to pick from (SavePhotos.tsx). The button stays in view under it. */
+.modal.sp-sheet { display: flex; flex-direction: column; padding: 0; max-width: 640px; max-height: min(88dvh, 860px); overflow: hidden; }
+.sp-sheet > header { padding: 20px 20px 10px; }
+.sp-pick { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
+.sp-pick > div { display: flex; gap: 8px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.sp-pick > div::-webkit-scrollbar { display: none; }
+.sp-pick button { flex: none; }
+.sp-pick .chip.on { background: #164a3a; border-color: #164a3a; color: #fff; }
+.sp-pick .sp-all { min-height: 40px; margin-left: auto; padding: 0 2px; font-size: 14px; font-weight: 600; }
+.sp-body { flex: 1 1 auto; min-height: 120px; overflow-y: auto; padding: 4px 20px 16px; overscroll-behavior: contain; }
+.sp-body h3 { margin: 18px 0 8px; font-size: 14px; font-weight: 600; color: var(--ink); }
+.sp-body > p { margin: 14px 0 0; }
+.sp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); gap: 6px; }
+.sp-grid button { position: relative; aspect-ratio: 1; padding: 0; border: 0; border-radius: 12px; overflow: hidden; background: var(--soft); cursor: pointer; }
+.sp-grid img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.sp-grid button.on { box-shadow: 0 0 0 3px #164a3a; }
+.sp-grid button:focus-visible { outline: 3px solid #2f6bff; outline-offset: 2px; }
+.sp-grid i { position: absolute; right: 6px; bottom: 6px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 2px solid #fff; background: rgba(0,0,0,.28); color: #fff; }
+.sp-grid .on i { background: #164a3a; }
+.sp-sheet > footer { display: grid; gap: 8px; padding: 12px 20px calc(16px + var(--safe-bottom, 0px)); border-top: 1px solid var(--line); }
+.sp-sheet > footer p { margin: 0; }
+.sp-how { text-align: center; }
+.sp-note { padding: 10px 14px; border-radius: 12px; background: #eef4dc; color: #164a3a; }
+.sp-one { margin-bottom: 10px; }
+.sp-one p { margin: 8px 0 0; }
+/* The smallest phones: the board's buttons drop the pictures beside their words, so all of them fit. */
+@media (max-width: 350px) { .bc-two .bc-open:not(.round) svg { display: none; } }
