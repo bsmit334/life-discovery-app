@@ -7,8 +7,8 @@ import SharedBoardView from "./SharedBoardView";
 import { call } from "@/lib/client";
 import type { SharedBoard } from "@/lib/boards";
 
-/** What visitors get beyond photos and names. */
-export interface Shown { look: boolean; plans: boolean }
+/** What visitors get beyond photos and names. `pics`: your own photos, which are private otherwise. */
+export interface Shown { look: boolean; plans: boolean; pics: boolean }
 
 export type Vis = "private" | "friends" | "public";
 /** "people": private, plus the friends you invited to add to it. */
@@ -47,7 +47,7 @@ const SEES: Record<Choice, string> = {
   public: "Everyone on Lively can see it now.",
 };
 
-export default function WhoSees({ board, main, saves, username, album, shown, askLook, plansOn, onSave, onInvite, onClose }: {
+export default function WhoSees({ board, main, saves, username, album, shown, askLook, askPics, plansOn, photosOn, onSave, onInvite, onClose }: {
   /** One of your other boards, or null for your main Life Board. */
   board: { id: string; name: string; visibility: Vis; editors: { id: string; name: string }[] } | null;
   main: Vis;
@@ -56,12 +56,16 @@ export default function WhoSees({ board, main, saves, username, album, shown, as
   username: string;
   /** A shared album is only ever for the people in it. */
   album?: boolean;
-  /** What others see of it now: its design (your Life Board only), and your goals and plans. */
+  /** What others see of it now: its design (your Life Board only), your goals and plans, and your own photos. */
   shown: Shown;
   /** Opened to switch to the designed look (from your profile). */
   askLook?: boolean;
+  /** Opened to show your own photos too (from your profile). */
+  askPics?: boolean;
   /** How many flow charts, checklists and progress goals of yours are on it. */
   plansOn: number;
+  /** How many photos of your own are on it. */
+  photosOn: number;
   onSave: (v: Vis, alone: boolean, shown: Shown) => Promise<void>;
   onInvite: () => void;
   onClose: () => void;
@@ -72,8 +76,10 @@ export default function WhoSees({ board, main, saves, username, album, shown, as
   const [pick, setPick] = useState<Choice>(now);
   const wasOpen = vis !== "private";
   // Someone opening their Life Board now most likely means the one they made. One that's already open stays as it was until they say so.
-  const [look, setLook] = useState(shown.look || !wasOpen || !!askLook);
+  const [look, setLook] = useState(shown.look || !wasOpen || !!askLook || !!askPics);
   const [plans, setPlans] = useState(shown.plans);
+  // Off until you say so: a photo can have other people in it.
+  const [pics, setPics] = useState(shown.pics || !!askPics);
   const [preview, setPreview] = useState<SharedBoard | null>(null);
   const [peeking, setPeeking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -96,8 +102,9 @@ export default function WhoSees({ board, main, saves, username, album, shown, as
   const open = pick === "friends" || pick === "public";
   const losing = pick === "only" && people.length > 0;
   const linkEnds = pick === "only" && link;
-  const show: Shown = { look, plans: (!!board || look) && plans && plansOn > 0 };
-  const reshown = open && ((!board && look !== shown.look) || show.plans !== (shown.plans && plansOn > 0));
+  const show: Shown = { look, plans: (!!board || look) && plans && plansOn > 0, pics: (!!board || look) && pics && photosOn > 0 };
+  const reshown = open && ((!board && look !== shown.look) || show.plans !== (shown.plans && plansOn > 0) || show.pics !== (shown.pics && photosOn > 0));
+  const some = `${photosOn === 1 ? "the photo" : `the ${photosOn} photos`} you added`;
   const same = pick === now && !linkEnds && !reshown;
   // Nothing to change: say it's on and offer a way out. A greyed-out button here read as "it won't let me".
   const settled = same && pick !== "people" && !busy;
@@ -106,7 +113,7 @@ export default function WhoSees({ board, main, saves, username, album, shown, as
     setPeeking(true);
     setError("");
     try {
-      setPreview(await call<SharedBoard>(`/api/board/preview?${board ? `board=${board.id}&` : ""}plans=${show.plans ? 1 : 0}`, undefined, "GET"));
+      setPreview(await call<SharedBoard>(`/api/board/preview?${board ? `board=${board.id}&` : ""}plans=${show.plans ? 1 : 0}&pics=${show.pics ? 1 : 0}`, undefined, "GET"));
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -168,6 +175,12 @@ export default function WhoSees({ board, main, saves, username, album, shown, as
             </div>
           </div>
         )}
+        {open && !saved && (board || look) && photosOn > 0 && (
+          <label className="who-plans">
+            <span><b>Show my own photos too</b><small>{`${some.replace(/^t/, "T")} from your phone, with ${photosOn === 1 ? "its caption" : "their captions"}. ${pick === "public" ? "Anyone who can see the board can open them" : "Your friends can open them"}, so ask the people in them first.`}{!pics && saves === 0 ? " Without them, this board looks empty to others." : ""}</small></span>
+            <input type="checkbox" role="switch" checked={pics} disabled={busy} onChange={(e) => setPics(e.target.checked)} />
+          </label>
+        )}
         {open && !saved && (board || look) && plansOn > 0 && (
           <label className="who-plans">
             <span><b>Show my goals and plans too</b><small>{`${plansOn === 1 ? "The flow chart, checklist or progress goal" : `The ${plansOn} flow charts, checklists and progress goals`} on this board: names and what's ticked off, never the notes, dates or costs inside.`}</small></span>
@@ -177,10 +190,10 @@ export default function WhoSees({ board, main, saves, username, album, shown, as
         {open && !saved && (
           <div className="who-note">
             <p><b>They&apos;ll see:</b> {board
-              ? <>the board as you designed it, with its {saves === 1 ? "one save" : `${saves} saves`}, your photos and words{people.length ? `, and what ${names(people.map((p) => p.name))} added` : ""}. It shows on your profile.</>
-              : look ? <>your Life Board on your profile, with {saves === 1 ? "the one thing" : `all ${saves} things`} you&apos;ve saved, your sections and words, and which ones you&apos;ve done.</>
+              ? <>the board as you designed it, with {saves > 0 && <>its {saves === 1 ? "one save" : `${saves} saves`}, </>}{show.pics && `${some}, `}your words and pictures{people.length ? `, and what ${names(people.map((p) => p.name))} added` : ""}. It shows on your profile.</>
+              : look ? <>your Life Board on your profile, with {saves > 0 && <>{saves === 1 ? "the one thing" : `all ${saves} things`} you&apos;ve saved, </>}{show.pics && `${some}, `}your sections and words, and which ones you&apos;ve done.</>
               : <>the photo and name of {saves === 1 ? "the one thing" : `all ${saves} things`} you&apos;ve saved, including what&apos;s on your other boards, and which ones you&apos;ve done. It shows on your profile as a simple grid.</>}</p>
-            <p><b>They won&apos;t see:</b> notes, dates, addresses, bookings, links, budgets, photo albums, records{(board || look) && plans && plansOn > 0 ? "" : ", goals, plans"} or your Journey{board || look ? "" : ", or words you've added to the board"}.</p>
+            <p><b>They won&apos;t see:</b> notes, dates, addresses, bookings, links, budgets, {show.pics ? "shared albums" : "your own photos"}, records{(board || look) && plans && plansOn > 0 ? "" : ", goals, plans"} or your Journey{board || look ? "" : ", or words you've added to the board"}.</p>
             <p>To keep one thing to yourself, take it off the board first.</p>
           </div>
         )}
