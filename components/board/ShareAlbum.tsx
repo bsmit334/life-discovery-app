@@ -7,7 +7,7 @@ import { call } from "@/lib/client";
 
 export default function ShareAlbum({ from, at, onClose }: {
   /** One of your own albums to share, with how many of your photos are in it. Null starts an empty one. */
-  from: { key: string; name: string; photos: number } | null;
+  from: { key: string; name: string; photos: number; /** Some of them have a note. */ noted?: boolean } | null;
   /** The part of the Life Board its picture goes on. */
   at: string;
   onClose: () => void;
@@ -40,7 +40,7 @@ export default function ShareAlbum({ from, at, onClose }: {
         <p className="muted" style={{ margin: 0 }}>Pick friends, and everyone adds their photos to one album. Only the people you invite can see it.</p>
         <div className="field"><label htmlFor="sa-n">Name</label><input id="sa-n" value={name} maxLength={60} placeholder="e.g. Cottage weekend, Maya's birthday" onChange={(e) => setName(e.target.value)} /></div>
         {n > 0 && (
-          <label className="tick"><input type="checkbox" checked={photos} disabled={busy} onChange={(e) => setPhotos(e.target.checked)} /> <span>Put my {n === 1 ? "photo" : `${n} photos`} from {from!.name} in it. {photos ? "Everyone you invite will see them." : `They stay in ${from!.name}, where only you see them.`}</span></label>
+          <label className="tick"><input type="checkbox" checked={photos} disabled={busy} onChange={(e) => setPhotos(e.target.checked)} /> <span>Put my {n === 1 ? "photo" : `${n} photos`} from {from!.name} in it. {photos ? `Everyone you invite will see them.${from!.noted ? " Notes you wrote on them don't come along." : ""}` : `They stay in ${from!.name}, where only you see them.`}</span></label>
         )}
         {error && <p className="error small" role="alert" style={{ margin: 0 }}>{error}</p>}
         <button className="btn primary block" disabled={busy || !name.trim()} onClick={start}>{busy ? "Starting..." : "Next: pick who's in it"}</button>

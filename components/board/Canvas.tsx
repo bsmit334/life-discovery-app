@@ -126,8 +126,11 @@ export default function Canvas({ children, layout, squares, blocks, pieces, wide
   useEffect(() => { own.current = wide; });
   /** How the board opens: filling the screen. One you arranged yourself never opens with its sides cut off. */
   const all = useRef(whole);
+  const few = useRef(pieces < 5);
+  useEffect(() => { few.current = pieces < 5; });
   const opening = (): View => {
-    if (all.current) return settled({ x: 0, y: 0, s: Math.min(1.5, fitAll(home(), screen(), room())) });
+    // With only a few things on it, filling the screen would zoom right past them.
+    if (all.current || (few.current && !own.current)) return settled({ x: 0, y: 0, s: Math.min(1.5, fitAll(home(), screen(), room())) });
     const at = home(), v = openView(at, screen(), room()), g = room(), fits = (screen().w - g.left - g.right) / at.w;
     return own.current && v.s > fits ? settled({ s: fits, x: g.left - at.x * fits, y: g.top - at.y * fits }) : v;
   };

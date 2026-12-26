@@ -3,9 +3,9 @@
 // Scrolling down on a card shows more about it, so up and down is left to the browser (touch-action: pan-y).
 import { useEffect, useRef, useState, type PointerEvent as Pointer } from "react";
 import { KIND_LABELS, letGo, type SwipeCard } from "@/lib/swipeKinds";
-import { OfficialPlayer } from "../home/MediaCard";
 import Icon from "../Icon";
 import SafetyNote from "../SafetyNote";
+import OfficialPlayer from "./OfficialPlayer";
 import "./swipe.css";
 
 interface Props {
@@ -151,7 +151,7 @@ function Card({ card: c, role, going, yesLabel, short, progress, extra, onGo, on
             {c.about && <p>{c.about}</p>}
             {c.video && role !== "next" && (
               <div>
-                <div className="sw-video"><OfficialPlayer v={c.video} active={role === "top"} auto={false} /></div>
+                <div className="sw-video"><OfficialPlayer v={c.video} active={role === "top"} /></div>
                 <p className="muted small" style={{ margin: 0 }}>{c.video.what} from <a href={`https://www.youtube.com/watch?v=${c.video.yt}`} target="_blank" rel="noopener" className="linkish">{c.video.by} on YouTube</a></p>
               </div>
             )}

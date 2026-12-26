@@ -2,7 +2,7 @@
 // Your own photos on a board: adding a batch, opening one, and seeing the first and latest side by side.
 // They're private: the pictures come from an address that only works for you (and, for a photo you
 // share, the friends editing that board with you).
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import Icon from "../Icon";
 import SaveOne from "./SaveOne";
@@ -134,8 +134,9 @@ export function ReportPhoto({ id, by = "They", more, onOpen }: { id: string; /**
   );
 }
 
-export function PhotoView({ photo: p, all, together, album = false, owner = false, seenBy = "", places, onGo, onChange, onRemove, onSaveMany, onClose }: {
+export function PhotoView({ photo: p, all, together, album = false, owner = false, seenBy = "", places, note, noted, onGo, onChange, onRemove, onSaveMany, onClose }: {
   photo: AlbumPhoto; all: AlbumPhoto[]; together: boolean; /** In a shared album, where everything is seen by everyone in it. */ album?: boolean; /** You made this board, so you can take other people's photos off it. */ owner?: boolean; /** Who else sees your own photos on this board: "everyone", "your friends", or nobody. */ seenBy?: string; places: { key: string; name: string }[];
+  /** The note on it. */ note: ReactNode; noted: boolean;
   onGo: (id: string) => void; onChange: (p: AlbumPhoto) => void; onRemove: (id: string) => void; /** Opens the list to save several from. */ onSaveMany?: () => void; onClose: () => void;
 }) {
   const [caption, setCaption] = useState(p.caption);
@@ -161,7 +162,7 @@ export function PhotoView({ photo: p, all, together, album = false, owner = fals
   const shut = () => { keepCaption(); onClose(); };
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if ((e.target as Element).closest?.("input, select")) return;
+      if ((e.target as Element).closest?.("input, select, textarea")) return;
       if (e.key === "Escape") shut();
       if (e.key === "ArrowLeft" && prev) go(prev.id);
       if (e.key === "ArrowRight" && next) go(next.id);
@@ -183,11 +184,12 @@ export function PhotoView({ photo: p, all, together, album = false, owner = fals
           {p.mine ? (
             <>
               <div className="field"><label htmlFor="al-c">Caption</label><input id="al-c" value={caption} maxLength={120} placeholder="Where, who, what happened" onChange={(e) => setCaption(e.target.value)} onBlur={keepCaption} /></div>
+              {note}
               <div className="pc-two">
                 <div className="field"><label htmlFor="al-d">Date</label><input id="al-d" type="date" max={cityToday()} value={photoDay(p)} onChange={(e) => { if (e.target.value) void save({ takenOn: e.target.value }); }} /></div>
                 <div className="field"><label htmlFor="al-s">On</label><select id="al-s" value={p.section} onChange={(e) => void save({ section: e.target.value })}>{places.map((x) => <option key={x.key} value={x.key}>{x.name}</option>)}</select></div>
               </div>
-              {together && !album && <label className="tick"><input type="checkbox" checked={p.shared} onChange={(e) => void save({ shared: e.target.checked })} /> <span>Friends editing this board can see and save it</span></label>}
+              {together && !album && <label className="tick"><input type="checkbox" checked={p.shared} onChange={(e) => void save({ shared: e.target.checked })} /> <span>Friends editing this board can see and save it{noted ? ", and read its note" : ""}</span></label>}
               <p className="muted small" style={{ margin: "4px 0 10px" }}><Icon name={seenBy ? "globe" : "lock"} size={12} /> {album ? "Everyone in this album can see and save it." : seenBy ? `Shows on your board to ${seenBy}.` : p.shared ? "You and the friends editing this board." : "Only you can see this."}</p>
               {saver}
               <Link className="btn sm" style={{ marginBottom: 10 }} href={`/stories/new?photo=${p.id}`}><Icon name="plus" size={14} /> Add to your story</Link>
@@ -196,6 +198,7 @@ export function PhotoView({ photo: p, all, together, album = false, owner = fals
               ) : <button className="btn sm" onClick={() => setSure(true)}><Icon name="trash" size={14} /> Delete photo</button>}
             </>
           ) : <><b>{p.caption || photoDate(p)}</b><p className="muted small">Added by {by}, {photoDate(p)}</p>
+            {note}
             {saver}
             <div className={reporting ? "" : "row"} style={{ marginTop: 8 }}>
                 {!reporting && owner && !sure && <button className="btn sm" onClick={() => setSure(true)}><Icon name="x" size={14} /> Take it out</button>}

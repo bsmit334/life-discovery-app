@@ -62,10 +62,10 @@ export async function setAside(userId: string): Promise<Set<string>> {
   return new Set(rows.map((r) => r.activity_id as string));
 }
 
-/** The next member's post, any age. No more official videos down here: the two at the top are enough. */
+/** The next member's post, any age, videos before photos. */
 async function nextMedia(userId: string, seen: Set<string>): Promise<HomeMedia | null> {
   const post = (await memberPosts(userId, { days: 3650, most: 1, skip: seen }))[0];
-  return post ? { kind: "post", key: post.key, item: post } : null;
+  return post ? { key: post.key, item: post } : null;
 }
 
 async function nextEvents(userId: string, city: CityId, seen: Set<string>): Promise<HomeEvent[]> {
