@@ -1144,7 +1144,7 @@ Brenden wants an AI in the app that can "adjust the boards, update things like m
 - **"Other" isn't a Reels filter,** because it says nothing about a post. Posts with "Other" or nothing show in the feeds as usual, just not when someone filters by topic.
 
 
-## 127. Who sees a board is on its own name (Dec 26, 2026, Brenden's design)
+## 129. Who sees a board is on its own name (Dec 26, 2026, Brenden's design)
 
 - **The separate "Everyone" button is gone.** Every board's name shows a lock, people or globe. Tap the board you're on for who can see it, Rename and Invite. Any other board's name opens it, and the arrow beside the name opens the same choices without leaving (`components/board/BoardAccess.tsx`).
 - **"New board" sits beside the names, never over them.** It's just the plus on phones once you have another board.
