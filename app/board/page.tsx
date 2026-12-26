@@ -19,6 +19,7 @@ import { journalPeeks } from "@/lib/journalStore";
 import { trainedDays } from "@/lib/workoutStore";
 import { cityToday } from "@/lib/dates";
 import { albumPeeks, listPhotos } from "@/lib/boardPhotos";
+import { listNotes } from "@/lib/photoNotes";
 import { REELS_KEY, sectionKey } from "@/lib/boardTheme";
 import { slidesOf } from "@/lib/postMedia";
 import { myYear } from "@/lib/yearBoards";
@@ -53,6 +54,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
   const section = sp.s === REELS_KEY ? REELS_KEY : typeof sp.s === "string" ? sectionKey(sp.s) || null : null;
   // On a board you share with friends, their saves on it too: titles, photos and the idea only.
   const theirs = current ? await othersOnBoard(u.id, current) : [];
+  // Notes on photos, for the pieces this person can see here.
+  const look = current ? current.style : style.style;
+  const notes = await listNotes(u.id, current?.id ?? null, [...(current ? current.itemIds : items.map((b) => b.id)), ...look.cards.map((c) => c.id), ...album.photos.map((p) => p.id)]);
   const theirCovers = await postCovers(theirs.flatMap((r) => r.post_id ?? []), u.id).catch(() => new Map<string, PostView>());
   const others = await Promise.all(theirs.map(async (r) => {
     const activity = r.activity_id ? await getActivity(r.activity_id, u.id).catch(() => null) : null;
@@ -100,6 +104,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
         placesOn={placesOn}
         helper={helper}
         album={album.photos}
+        photoNotes={notes}
         albumOn={album.available}
         askInvite={sp.invite === "1" && current?.role === "owner"}
         askDesign={sp.design === "1" && !!current}
@@ -113,7 +118,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
         username={u.username}
         initial={items}
         name={u.name}
-        style={current ? current.style : style.style}
+        style={look}
         styleSaved={style.available}
         reflections={reflections}
         journeyPhotos={journey.photos}

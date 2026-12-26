@@ -181,6 +181,7 @@ export async function deletePhoto(userId: string, id: string): Promise<{ ok: tru
   const row = await find(userId, id);
   if (row.user_id !== userId) {
     if ((await reach(userId, row.board_id)).role !== "owner") throw new AppError(403, "Only the person who added this photo, or who made the board, can remove it.");
+    await (await import("./photoNotes")).bringNotesHome(row.board_id, { photoId: row.id });
     await (await db()).query("update board_photos set board_id = null, shared = false, section = '' where id = $1 and board_id = $2", [row.id, row.board_id]);
     return { ok: true };
   }
@@ -192,6 +193,7 @@ export async function deletePhoto(userId: string, id: string): Promise<{ ok: tru
 /** When someone leaves a board (or it's deleted), their photos go back to their own personal board, private again. */
 export async function bringPhotosHome(boardId: string, userId?: string): Promise<void> {
   try {
+    await (await import("./photoNotes")).bringNotesHome(boardId, { userId });
     await (await db()).query(`update board_photos set board_id = null, shared = false where board_id = $1 ${userId ? "and user_id = $2" : ""}`, userId ? [boardId, userId] : [boardId]);
   } catch (e) {
     if (!missingTable(e)) throw e;

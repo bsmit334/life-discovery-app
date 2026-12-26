@@ -24,11 +24,16 @@ export type Item = BoardItem & { activity: Activity | null; cover?: { kind: "ima
   /** One of your own photos, in an album section. */
   own?: AlbumPhoto;
   /** Your first and latest photo, side by side. */
-  pair?: [AlbumPhoto, AlbumPhoto] };
+  pair?: [AlbumPhoto, AlbumPhoto];
+  /** There's a note on it (components/board/PhotoNote.tsx). */
+  noted?: boolean };
 
 /** Things on the board that are there to be read, so they're never cropped, covered or captioned. */
 export const sheetSize = (i: Item): "big" | "small" | null => (i.pair || i.piece?.of.kind === "flow" ? "big" : i.piece ? "small" : null);
 export const spokenTitle = (i: Item) => i.title || (i.own ? "Your photo" : "");
+
+/** The same for a screen reader, which can't see the mark for a note. */
+export const heardTitle = (i: Item) => `${spokenTitle(i)}${i.noted ? ", has a note" : ""}`;
 
 /** The words on its tile: the name you chose, or its title made short enough to show whole. */
 export const labelOf = (i: Item, max?: number) => i.label || (i.section ? i.title : shortName(i.title, max));

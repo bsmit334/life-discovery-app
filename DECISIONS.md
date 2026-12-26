@@ -1110,3 +1110,11 @@ Brenden wants an AI in the app that can "adjust the boards, update things like m
 - **"New board" stays at the right edge of the row of boards,** however many there are.
 - **First plans can really happen on the day.** Day trips follow the seasons in `lib/trips.ts` (`readiness`), festivals and home games are never suggested as a first plan because they run on their own dates, and tonight leaves out day trips and things named for another day (`forTonight`). The day starts on Saturday, or tomorrow, rather than tonight.
 - Not done yet, waiting on Brenden: making a board before signing up, asking new boards a question and filling them in, counting who finishes a first board.
+
+## 126. Notes on single photos (Dec 26, 2026, Brenden: "Make it so you can add notes to individual photos on the board")
+
+- **Every photo on a board can carry a note:** your own photos, photos you placed as a card, and saves. Tap the photo and write; it saves by itself. Holding a photo has a Note button too. A small yellow mark on the tile shows which ones have one.
+- **Who reads them:** only you, or everyone who edits the board when it's shared. Visitors, profiles and public links never get them. A photo you keep to yourself on a shared board keeps its note to yourself too.
+- **A save already had private notes,** so on your own boards that is its note, now at the top of its sheet. On a board made with friends its photo gets a note everyone there can read, and "Your private notes" stays separate.
+- **No database change.** Notes sit under "notes" in the board's style row, but `cleanStyle` never reads them, so nothing that shows a board can pass them on. Only `lib/photoNotes.ts` reads and writes them. Any new query that saves a style must use `keepNotes`, or it wipes them.
+- A photo that goes back to its owner takes its note along. Photos moved into a shared album leave theirs behind, because friends would see them.

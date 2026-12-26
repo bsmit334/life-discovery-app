@@ -684,6 +684,7 @@ export async function exportMyData(userId: string) {
     foodDiary: await (await import("./foodDiary")).exportDiary(userId),
     journeyPhotos: Object.values((await listJourneyPhotos(userId)).photos).flat(),
     boardPhotos: await (await import("./boardPhotos")).exportPhotos(userId),
+    photoNotes: await (await import("./photoNotes")).exportNotes(userId),
     // Loaded here because these files use this one: two files importing each other can break a server (tests/importCircles).
     ...(await (await import("./friends")).exportTogether(userId)),
     ...(await (await import("./messages")).exportMessages(userId)),
@@ -712,6 +713,7 @@ export async function deleteMyAccount(userId: string) {
     ...(await (await import("./boards")).boardUploads(userId)).flatMap((st) => ownUploadsIn(st, userId))];
   const album = await (await import("./boardPhotos")).photoFiles(userId);
   const { passOnYearBoards } = await import("./yearBoards");
+  const { forgetNotes } = await import("./photoNotes");
   await (await db()).transaction(async (tx) => {
     const [u] = await tx.query("select role from users where id = $1", [userId]);
     if (!u) throw new AppError(404, "Not found.");
@@ -728,6 +730,7 @@ export async function deleteMyAccount(userId: string) {
     // Everything the user owns (posts, follows, likes, board, reflections) cascades from the users row.
     await tx.query("delete from users where id = $1", [userId]);
   });
+  await forgetNotes(userId);
   // Group chats nobody is left in.
   await (await db()).query("delete from group_chats g where not exists (select 1 from group_chat_members m where m.chat_id = g.id and m.status = 'active')").catch(() => {});
   for (const p of [...paths, ...extra]) await removeObject(p);
