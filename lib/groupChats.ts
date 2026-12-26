@@ -267,23 +267,24 @@ export async function sendToGroup(me: string, chatId: string, input: Outgoing): 
 
 /**
  * Tell people's phones about a new message: who and which group, never what it says. Skipped for anyone who
- * muted the group, has it open, has blocked or been blocked by the sender, or was already told in the last
- * 10 minutes and hasn't looked yet.
+ * muted the group, has it open, or has blocked or been blocked by the sender. Anyone already told in the last
+ * 10 minutes who hasn't looked yet gets that alert and the number on their icon brought up to date, without a sound.
  */
 async function alertPhones(messageId: string) {
   const d = await db();
+  const unread = `e.group_id = x.group_id and e.event is null and e.deleted_at is null and e.sender_id <> m.user_id
+              and e.created_at >= m.visible_from and (m.read_at is null or e.created_at > m.read_at) and ${notBlocked("m.user_id", "e.sender_id")}`;
   const rows = await d.query(
-    `select m.user_id, x.group_id, g.title, u.name, u.username
+    `select m.user_id, x.group_id, g.title, u.name, u.username,
+            (select count(*)::int from messages e where ${unread}) as unread,
+            exists (select 1 from messages e where ${unread} and e.id <> x.id and e.created_at <= x.created_at and e.created_at > x.created_at - interval '10 minutes') as told
        from messages x join group_chats g on g.id = x.group_id join users u on u.id = x.sender_id
        join group_chat_members m on m.chat_id = x.group_id and m.status = 'active' and not m.muted and m.user_id <> x.sender_id
-      where x.id = $1 and (m.read_at is null or m.read_at < x.created_at - interval '15 seconds') and ${notBlocked("m.user_id", "x.sender_id")}
-        and not exists (select 1 from messages e where e.group_id = x.group_id and e.id <> x.id and e.event is null and e.sender_id <> m.user_id
-          and e.created_at >= m.visible_from and e.created_at <= x.created_at and e.created_at > x.created_at - interval '10 minutes'
-          and (m.read_at is null or e.created_at > m.read_at) and ${notBlocked("m.user_id", "e.sender_id")})`,
+      where x.id = $1 and (m.read_at is null or m.read_at < x.created_at - interval '15 seconds') and ${notBlocked("m.user_id", "x.sender_id")}`,
     [messageId],
   );
   await Promise.all(rows.map((r) => sendPush(r.user_id, "messages", {
-    title: `${r.name || r.username} sent a message ${r.title ? `in ${r.title}` : "in your group chat"}`, url: `/messages/g/${r.group_id}`, tag: `chat:${r.group_id}`,
+    title: `${r.unread > 1 ? `${r.unread} new messages` : `${r.name || r.username} sent a message`} in ${r.title || "your group chat"}`, silent: r.told, url: `/messages/g/${r.group_id}`, tag: `chat:${r.group_id}`,
   })));
 }
 

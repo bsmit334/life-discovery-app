@@ -14,6 +14,7 @@ import { cleanStyle, DEFAULT_STYLE, isOff, REELS_KEY, SECTION_PRESETS, sectionKe
 import { boardSetup, isBoardType } from "./boardTypes";
 import { cityToday } from "./dates";
 import { getBoardStyle, saveBoardStyle, withShown } from "./boardStyle";
+import { keepNotes } from "./photoNoteKinds";
 import { familyOf, hiddenSections, inHidden, isFolder, pathOf, photoShown, placesIn } from "./boardView";
 import type { Piece } from "./boardPieces";
 import { BOARD_VISIBILITIES, getBoardVisibility, mayView, type BoardVisibility } from "./sharing";
@@ -219,7 +220,7 @@ export async function updateBoard(userId: string, id: string, input: Record<stri
   // Taking something off a shared board never deletes anyone's save.
   if (typeof input.remove === "string") itemIds = itemIds.filter((x) => x !== input.remove);
   await (await db()).query(
-    "update life_boards set name = $2, visibility = $3, style = $4::jsonb, item_ids = $5::jsonb, updated_at = $6 where id = $1",
+    `update life_boards set name = $2, visibility = $3, style = ${keepNotes("$4::jsonb", "style")}, item_ids = $5::jsonb, updated_at = $6 where id = $1`,
     [id, name, visibility, JSON.stringify(style), JSON.stringify(itemIds), now()],
   );
   if (visibility !== "public" && cur.visibility === "public") await endLink(id);
@@ -265,27 +266,28 @@ export async function mayLink(userId: string, id: string): Promise<void> {
   if (b.visibility !== "public") throw new AppError(400, `Open ${b.name} to everyone first, then share its link.`);
 }
 
-/** All your boards and who can see each one, for setting them in one place. Albums and friends' boards aren't yours to open. */
+/** All your boards and who can see each one, for setting them from anywhere. Boards friends invited you to aren't yours to open. */
 export interface BoardAccess {
   /** null: your Life Board. */
-  id: string | null; name: string; visibility: BoardVisibility; people: string[];
+  id: string | null; name: string; visibility: BoardVisibility; album: boolean; people: BoardPerson[];
   look: boolean; plans: boolean; pics: boolean;
-  /** Your own photos on it that others could see. */
-  photos: number;
+  /** What others could see: your saves on it, your goals and plans, and your own photos. */
+  saves: number; plansOn: number; photos: number;
   /** Its public link is on. */
   link: boolean;
 }
 export async function boardAccess(userId: string): Promise<{ available: boolean; boards: BoardAccess[] }> {
-  const [vis, { style }, other, photos, links] = await Promise.all([
+  const [vis, { style }, other, photos, plans, saved, links] = await Promise.all([
     getBoardVisibility(userId), getBoardStyle(userId), listBoards(userId), import("./boardPhotos").then((m) => m.photoCounts(userId)),
+    import("./boardBlocks").then((m) => m.shownPieces(userId)), ownedIds(userId),
     db().then((d) => d.query("select target_id from share_links where user_id = $1 and kind = 'board' and active", [userId])).catch((e) => { if (missingTable(e)) return []; throw e; }),
   ]);
   const on = new Set(links.map((r) => r.target_id as string));
-  const row = (id: string | null, name: string, visibility: BoardVisibility, people: string[], s: BoardStyle): BoardAccess =>
-    ({ id, name, visibility, people, look: !id ? !!s.look : true, plans: !!s.plans, pics: !!s.pics, photos: (photos.get(id) ?? []).filter((p) => photoShown(s, p)).length, link: on.has(id ?? "board") });
+  const row = (id: string | null, name: string, visibility: BoardVisibility, people: BoardPerson[], s: BoardStyle, ids: string[]): BoardAccess =>
+    ({ id, name, visibility, people, album: !!s.album, saves: ids.filter((x) => !isOff(s.off, x)).length, plansOn: (plans.get(id) ?? []).filter((x) => !isOff(s.off, x)).length, look: !id ? !!s.look : true, plans: !!s.plans, pics: !!s.pics, photos: (photos.get(id) ?? []).filter((p) => photoShown(s, p)).length, link: on.has(id ?? "board") });
   return { available: vis.available, boards: [
-    row(null, style.title || "Life Board", vis.visibility, [], style),
-    ...other.boards.filter((b) => b.role === "owner" && !b.style.album).map((b) => row(b.id, b.name, b.visibility, b.editors.map((e) => e.name), b.style)),
+    row(null, style.title || "Life Board", vis.visibility, [], style, [...saved]),
+    ...other.boards.filter((b) => b.role === "owner").map((b) => row(b.id, b.name, b.visibility, b.editors, b.style, b.itemIds)),
   ] };
 }
 
@@ -321,6 +323,7 @@ export async function foldBoard(userId: string, id: string): Promise<{ section: 
   } catch (e) {
     if (!missingTable(e)) throw e;
   }
+  await (await import("./photoNotes")).foldNotes(userId, id);
   await (await import("./boardPhotos")).foldPhotos(userId, id, key, [...keep]);
   await deleteBoard(userId, id);
   return { section: key };

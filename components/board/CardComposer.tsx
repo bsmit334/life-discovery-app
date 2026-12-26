@@ -4,6 +4,7 @@ import { useState } from "react";
 import Icon from "../Icon";
 import PhotoPicker from "./PhotoPicker";
 import { CardFace } from "./Looks";
+import { NOTE_MAX, type PhotoNote } from "@/lib/photoNoteKinds";
 import { BOARD_SHAPES, CARD_COLORS, CARD_KINDS, DIVIDER_LINES, isRowCard, newCardId, type BoardCard, type CardKind, type DividerLine, type ShapeId } from "@/lib/boardTheme";
 
 const WORD_KINDS = (Object.keys(CARD_KINDS) as CardKind[]).filter((k) => k !== "photo" && k !== "shape");
@@ -11,20 +12,24 @@ const SHAPE_WORDS = ["2027", "Yes", "Go", "Soon", "Dream", "Now", "Love", "Grow"
 const IDEAS = ["Say yes to more firsts", "Less scrolling. More doing.", "Do one thing every week that scares you a little", "I am building a life I love", "Strong", "Travel more", "Live in the moment"];
 
 export default function CardComposer({
-  initial, sections, section, uploads, onSave, onDelete, onClose,
+  initial, sections, section, uploads, note, noteWho, onSave, onDelete, onClose,
 }: {
   initial?: BoardCard | null;
   sections: { key: string; label: string }[];
   /** The section you're looking at, so the card lands there. */
   section: string | null;
   uploads: boolean;
-  onSave: (c: BoardCard) => void;
+  /** The note on a photo of your own, and who can read it. */
+  note: PhotoNote | null;
+  noteWho: string;
+  onSave: (c: BoardCard, note: string) => void;
   onDelete?: (id: string) => void;
   onClose: () => void;
 }) {
   const [card, setCard] = useState<BoardCard>(initial ?? { id: newCardId(), kind: "quote", text: "", color: CARD_COLORS[0], photo: null, section });
   const [mode, setMode] = useState<"words" | "photo" | "shape">(initial?.kind === "photo" ? "photo" : initial?.kind === "shape" ? "shape" : "words");
   const [picking, setPicking] = useState(false);
+  const [noted, setNoted] = useState(note?.text ?? "");
   const set = (p: Partial<BoardCard>) => setCard((c) => ({ ...c, ...p }));
   const ready = card.kind === "photo" ? !!card.photo : card.kind === "shape" || card.kind === "divider" ? true : card.text.trim().length > 0;
   const preview: BoardCard = card.kind === "photo" || card.kind === "shape" || card.kind === "divider" || card.text.trim() ? card : { ...card, text: "Your words here" };
@@ -71,6 +76,13 @@ export default function CardComposer({
             </div>
           )}
         </div>
+        {mode === "photo" && (
+          <div className="field note-field">
+            <label htmlFor="cc-note"><Icon name="note" size={14} /> Note (optional)</label>
+            <textarea id="cc-note" rows={3} value={noted} maxLength={NOTE_MAX} placeholder="Anything you want to remember about it" onChange={(e) => setNoted(e.target.value)} />
+            <p className="muted small">{note?.by && noted === note.text ? `Written by ${note.by}. ` : ""}{noteWho}</p>
+          </div>
+        )}
         {mode === "shape" && (
           <div className="field">
             <label>Colour</label>
@@ -124,7 +136,7 @@ export default function CardComposer({
           </div>
         )}
         <div className="row">
-          <button className="btn primary" disabled={!ready} onClick={() => onSave({ ...card, text: card.text.trim() })}>{initial ? "Save" : "Place on board"}</button>
+          <button className="btn primary" disabled={!ready} onClick={() => onSave({ ...card, text: card.text.trim() }, card.kind === "photo" ? noted.trim() : note?.text ?? "")}>{initial ? "Save" : "Place on board"}</button>
           {initial && onDelete && <button className="btn" style={{ marginLeft: "auto", color: "var(--bad)", background: "transparent" }} onClick={() => onDelete(card.id)}>Remove</button>}
         </div>
       </div>

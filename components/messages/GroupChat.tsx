@@ -6,6 +6,7 @@ import { call } from "@/lib/client";
 import type { Failed, GroupMember, GroupMessage, GroupThread } from "@/lib/groupChats";
 import Avatar from "../Avatar";
 import Icon from "../Icon";
+import { recheckLive } from "../live";
 import { dayLabel, Faces, GROUP_NOTE, ReportMessage } from "./bits";
 import { cursorOf, merge, MessageMenu, PinnedBar, useChatKit, useStick } from "./ChatKit";
 import Composer from "./Composer";
@@ -46,6 +47,7 @@ export default function GroupChat({ initial, me }: { initial: GroupThread; me: s
     if (r) setT((cur) => ({ ...r, messages: full || !last ? r.messages : merge(cur.messages, r.messages) }));
   }, [api, last, router]);
 
+  useEffect(() => { void recheckLive(); }, []);
   useEffect(() => {
     const onShow = () => { if (document.visibilityState === "visible") refresh(); };
     const id = setInterval(onShow, POLL_MS);

@@ -42,11 +42,16 @@ self.addEventListener("fetch", (event) => {
 self.addEventListener("push", (event) => {
   let m = {};
   try { m = event.data.json(); } catch {}
+  // How many messages are unread, on the app's icon. Its own promise, so a phone that can't show it still gets the alert.
+  if (typeof m.unread === "number" && "setAppBadge" in self.navigator) {
+    event.waitUntil((m.unread ? self.navigator.setAppBadge(m.unread) : self.navigator.clearAppBadge()).catch(() => {}));
+  }
   event.waitUntil(self.registration.showNotification(m.title || "Lively", {
     body: m.body || "",
     icon: "/apple-icon.png",
     badge: "/brand/lively-mark.png",
-    ...(m.tag ? { tag: m.tag, renotify: true } : {}),
+    ...(m.tag ? { tag: m.tag, renotify: !m.silent } : {}),
+    ...(m.silent ? { silent: true } : {}),
     data: { url: m.url || "/notifications" },
   }));
 });

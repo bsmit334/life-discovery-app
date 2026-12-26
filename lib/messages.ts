@@ -216,10 +216,10 @@ export async function buildShare(tx: Tx, me: string, share: unknown, to?: string
     return { kind, id, title: g.title, url: `/g/${g.id}`, subtitle: `Guide by @${g.username}` };
   }
   if (kind === "board") {
-    // Your own Life Board, by the public link you turned on. Turning the link off closes this too.
-    const [b] = await tx.query("select s.token, u.name, u.username from share_links s join users u on u.id = s.user_id where s.token = $1 and s.user_id = $2 and s.kind = 'board' and s.active", [id, me]);
+    // One of your own boards, by the public link you turned on. Turning the link off closes this too.
+    const [b] = await tx.query("select s.token, u.name, u.username, lb.name as board from share_links s join users u on u.id = s.user_id left join life_boards lb on lb.id = s.target_id where s.token = $1 and s.user_id = $2 and s.kind = 'board' and s.active", [id, me]);
     if (!b) throw new AppError(404, "Turn on your board's link first.");
-    return { kind, id, title: `${b.name || b.username}'s Life Board`, url: `/s/${b.token}`, subtitle: "Life Board" };
+    return { kind, id, title: b.board || `${b.name || b.username}'s Life Board`, url: `/s/${b.token}`, subtitle: b.board ? `${b.name || b.username}'s board` : "Life Board" };
   }
   throw new AppError(400, "That can't be shared in a message.");
 }
@@ -303,28 +303,32 @@ export async function sendMessage(me: string, username: string, input: Outgoing)
 
 /**
  * Tell the other person's phone about a new message: who it's from, never what it says. Skipped when
- * they have the chat open (it checks in every few seconds), and when they already got an alert for this
- * chat in the last 10 minutes and haven't looked yet. A request from someone new buzzes for its first
- * message only, not at night, and only a few times a day.
+ * they have the chat open (it checks in every few seconds). When they already got an alert for this chat in
+ * the last 10 minutes and haven't looked yet, that alert and the number on the icon go up without a sound.
+ * A request from someone new alerts for its first message only, not at night, and only a few times a day.
  */
 async function alertPhone(messageId: string) {
   const [m] = await (await db()).query(
-    `select x.*, u.name, u.username from (
+    `select x.*, u.name, u.username,
+            exists (select 1 from messages e where e.conversation_id = x.conversation_id and e.sender_id = x.sender_id and e.id <> x.id and e.created_at <= x.created_at
+              and e.created_at > x.created_at - interval '10 minutes' and (x.read_at is null or e.created_at > x.read_at)) as told,
+            (select count(*)::int from messages e where e.conversation_id = x.conversation_id and e.sender_id = x.sender_id and e.deleted_at is null
+              and (x.read_at is null or e.created_at > x.read_at)) as unread
+       from (
        select m.id, m.conversation_id, m.sender_id, m.created_at, c.status,
               case when c.user_a = m.sender_id then c.user_b else c.user_a end as to_id,
               case when c.user_a = m.sender_id then c.b_read_at else c.a_read_at end as read_at
          from messages m join conversations c on c.id = m.conversation_id where m.id = $1) x
        join users u on u.id = x.sender_id
       where (x.read_at is null or x.read_at < x.created_at - interval '15 seconds')
-        and not exists (select 1 from messages e where e.conversation_id = x.conversation_id and e.sender_id = x.sender_id and e.id <> x.id and e.created_at <= x.created_at
-          and (x.status = 'request' or (e.created_at > x.created_at - interval '10 minutes' and (x.read_at is null or e.created_at > x.read_at))))`,
+        and not (x.status = 'request' and exists (select 1 from messages e where e.conversation_id = x.conversation_id and e.sender_id = x.sender_id and e.id <> x.id and e.created_at <= x.created_at))`,
     [messageId],
   );
   if (!m) return;
   const who = m.name || m.username;
   const request = m.status === "request";
   if (request && !(await strangerMayBuzz(m.to_id, m.conversation_id))) return;
-  await sendPush(m.to_id, "messages", { title: request ? `${who} wants to send you a message` : `${who} sent you a message`, url: `/messages/${m.username}`, tag: `chat:${m.conversation_id}`, quiet: request });
+  await sendPush(m.to_id, "messages", { title: request ? `${who} wants to send you a message` : `${who} sent you ${m.unread > 1 ? `${m.unread} messages` : "a message"}`, url: `/messages/${m.username}`, tag: `chat:${m.conversation_id}`, quiet: request, silent: m.told });
 }
 
 /** Send the same idea, post or plan to a few people at once, with an optional note. */

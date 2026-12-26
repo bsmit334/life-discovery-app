@@ -5,8 +5,8 @@ import { setFollow } from "@/lib/social";
 import { setBlock } from "@/lib/blocks";
 import { saveBoardStyle } from "@/lib/boardStyle";
 import { setBoardVisibility } from "@/lib/sharing";
-import { createShareLink } from "@/lib/growth";
-import { addEditor, boardAccess, boardsForViewer, createBoard, designedBoard, linkedBoard, previewBoard, updateBoard } from "@/lib/boards";
+import { createShareLink, getSharedPage } from "@/lib/growth";
+import { addEditor, boardAccess, boardsForViewer, createBoard, deleteBoard, designedBoard, linkedBoard, linkedOther, previewBoard, updateBoard } from "@/lib/boards";
 import { addPhoto, deletePhoto, openPhoto, updatePhoto } from "@/lib/boardPhotos";
 import { boardPicture } from "@/lib/boardPicture";
 import { reportPhoto } from "@/lib/sharedAlbums";
@@ -99,11 +99,45 @@ describe("showing your own photos on a shared board", () => {
     expect(await opens(cy.id, mine.id)).toBe("no");
   });
 
-  it("the preview tries it without turning it on, and pictures for other apps leave them out", async () => {
+  it("the preview tries it without turning it on, and pictures for other apps have them only once it's on", async () => {
     const p = await addPhoto(ann.id, pic());
     expect((await previewBoard(ann.id, null, false, true)).mine).toHaveLength(1);
     expect(await opens(cy.id, p.id)).toBe("no");
-    await setBoardVisibility(ann.id, "public", all);
     expect(JSON.stringify(await boardPicture(ann.id, null))).not.toContain(p.id);
+    await setBoardVisibility(ann.id, "public", all);
+    expect((await boardPicture(ann.id, null)).pieces.map((x) => x.id)).toEqual([p.id]);
+  });
+});
+
+describe("sharing several boards", () => {
+  beforeEach(freshDB);
+
+  it("any number of boards can be open to everyone, each with its own setting and its own link", async () => {
+    const ann = await person("Ann"), bo = await person("Bo"), cy = await person("Cy");
+    const [trip, food, quiet] = [await createBoard(ann.id, { name: "Trip", visibility: "public" }), await createBoard(ann.id, { name: "Food" }), await createBoard(ann.id, { name: "Quiet" })];
+    await updateBoard(ann.id, food.id, { visibility: "public" });
+    await setBoardVisibility(ann.id, "public", all);
+    expect((await boardsForViewer(ann.id, cy.id)).map((b) => b.name).sort()).toEqual(["Food", "Trip"]);
+    expect((await boardAccess(ann.id)).boards.map((b) => [b.name, b.visibility])).toEqual([["Life Board", "public"], ["Trip", "public"], ["Food", "public"], ["Quiet", "private"]]);
+
+    const [main, a, b] = [await createShareLink(ann.id, "board"), await createShareLink(ann.id, "board", trip.id), await createShareLink(ann.id, "board", food.id)];
+    expect(new Set([main.token, a.token, b.token]).size).toBe(3);
+    expect(await getSharedPage(a.token)).toMatchObject({ kind: "board", boardId: trip.id, name: "Trip" });
+    expect((await linkedOther(ann.id, trip.id, null))!.name).toBe("Trip");
+    await expect(createShareLink(ann.id, "board", quiet.id)).rejects.toThrow(/everyone first/);
+    await expect(createShareLink(bo.id, "board", trip.id)).rejects.toThrow();
+
+    // Closing one ends its link and leaves the others alone.
+    await updateBoard(ann.id, trip.id, { visibility: "friends" });
+    expect(await getSharedPage(a.token)).toBeNull();
+    await updateBoard(ann.id, trip.id, { visibility: "public" });
+    expect(await getSharedPage(a.token)).toBeNull();
+    await setBoardVisibility(ann.id, "private");
+    expect(await getSharedPage(main.token)).toBeNull();
+    expect(await getSharedPage(b.token)).not.toBeNull();
+    await setBlock(ann.id, cy.username, true);
+    expect(await linkedOther(ann.id, food.id, cy.id)).toBeNull();
+    await deleteBoard(ann.id, food.id);
+    expect(await getSharedPage(b.token)).toBeNull();
   });
 });

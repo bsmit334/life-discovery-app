@@ -1,20 +1,13 @@
 "use client";
-import Link from "next/link";
 import { useState } from "react";
 import { call } from "@/lib/client";
 import type { Profile } from "@/lib/types";
+import { BoardAccessList } from "./board/BoardAccess";
+import type { Vis } from "./board/WhoSees";
 import Avatar from "./Avatar";
 
-type Vis = "private" | "friends" | "public";
-const OPTIONS: { id: Vis; label: string; hint: string }[] = [
-  { id: "private", label: "Only me", hint: "Your board stays private, and its share link is turned off." },
-  { id: "friends", label: "Friends", hint: "People you follow who follow you back see it on your profile." },
-  { id: "public", label: "Everyone", hint: "Any member sees it on your profile." },
-];
-
-/** Who can see your Life Board, and the accounts you've blocked. */
-export default function SharingSettings({ initial, available, blocked: initialBlocked, username, findable: initialFindable }: { /** Shown in search and suggestions. */ findable: boolean; initial: Vis; available: boolean; blocked: Profile[]; username: string }) {
-  const [vis, setVis] = useState(initial);
+/** Who can see your boards, and the accounts you've blocked. */
+export default function SharingSettings({ boards, available, blocked: initialBlocked, username, findable: initialFindable }: { /** Shown in search and suggestions. */ findable: boolean; boards: { id: string | null; name: string; visibility: Vis; people?: number }[]; available: boolean; blocked: Profile[]; username: string }) {
   const [blocked, setBlocked] = useState(initialBlocked);
   const [msg, setMsg] = useState("");
   const [findable, setFindable] = useState(initialFindable);
@@ -30,18 +23,6 @@ export default function SharingSettings({ initial, available, blocked: initialBl
       setFindMsg((e as Error).message);
     }
   }
-  async function pick(v: Vis) {
-    const before = vis;
-    setVis(v);
-    setMsg("");
-    try {
-      await call("/api/me/board-visibility", { visibility: v });
-      setMsg("Saved");
-    } catch (e) {
-      setVis(before);
-      setMsg((e as Error).message);
-    }
-  }
   async function unblock(p: Profile) {
     try {
       await call(`/api/users/${p.username}/block`, { block: false });
@@ -55,18 +36,9 @@ export default function SharingSettings({ initial, available, blocked: initialBl
       <h2>Sharing and safety</h2>
       {!available && <p className="notice">Sharing switches on after a quick database update.</p>}
       <div>
-        <label>Who can see your Life Board</label>
-        <div className="vis-options">
-          {OPTIONS.map((o) => (
-            <button key={o.id} className={`vis-option ${vis === o.id ? "on" : ""}`} disabled={!available} onClick={() => pick(o.id)}>
-              <b>{o.label}</b><span className="muted small">{o.hint}</span>
-            </button>
-          ))}
-        </div>
-        <p className="muted small" style={{ margin: "6px 0 0" }}>
-          A shared board shows titles and photos only. Your notes, goals and Journey always stay private.{" "}
-          {vis !== "private" && <Link href={`/u/${username}?tab=board`} className="linkish">See how it looks</Link>}
-        </p>
+        <label>Who can see your boards</label>
+        <p className="muted small" style={{ margin: "0 0 6px" }}>Each board has its own setting. Tap one to change it. Your notes, dates and Journey always stay private.</p>
+        {available && <BoardAccessList boards={boards} username={username} />}
         {msg && <p className="small" style={{ margin: "6px 0 0" }}>{msg}</p>}
       </div>
       <div>

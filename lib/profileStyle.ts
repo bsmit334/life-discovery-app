@@ -9,6 +9,7 @@ export const BANNER_WIDTH = 1610;
 export const MAX_PINS = 3;
 export const MAX_ORDER = 300;
 export const MAX_HIGHLIGHTS = 20;
+export const MAX_FORMER_NAMES = 10;
 export const MAX_HIGHLIGHT_ITEMS = 50;
 export const MAX_HIGHLIGHT_TITLE = 20;
 
@@ -21,6 +22,8 @@ export interface ProfileStyle {
   order?: string[];
   /** Sections, colours and shapes for their posts (lib/profileDesign.ts). None: the standard grid. */
   design?: ProfileDesign;
+  /** Usernames they had before, oldest first, so old links still find them (movedTo in lib/social.ts). */
+  formerNames?: { name: string; at: string }[];
   /** Turned off "Show me in search and suggestions" (lib/people.ts). */ unlisted?: boolean;
 }
 

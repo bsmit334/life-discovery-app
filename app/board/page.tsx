@@ -19,6 +19,7 @@ import { journalPeeks } from "@/lib/journalStore";
 import { trainedDays } from "@/lib/workoutStore";
 import { cityToday } from "@/lib/dates";
 import { albumPeeks, listPhotos } from "@/lib/boardPhotos";
+import { listNotes } from "@/lib/photoNotes";
 import { REELS_KEY, sectionKey } from "@/lib/boardTheme";
 import { slidesOf } from "@/lib/postMedia";
 import { myYear } from "@/lib/yearBoards";
@@ -46,13 +47,16 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
         return { ...b, activity, cover: coverOf(b.postId ? (await covers).get(b.postId) : undefined) };
       }));
     }),
-    listGoals(u.id), getBoardStyle(u.id), listReflections(u.id), listJourneyPhotos(u.id), myShareLink(u.id, "board"), boardsFor, getBoardVisibility(u.id), myYear(u.id),
+    listGoals(u.id), getBoardStyle(u.id), listReflections(u.id), listJourneyPhotos(u.id), myShareLink(u.id, "board", sp.b || undefined), boardsFor, getBoardVisibility(u.id), myYear(u.id),
     picked(), picked().then((b) => listPieces(u.id, b?.id ?? null)), picked().then((b) => listPhotos(u.id, b?.id ?? null)), journalPeeks(u.id), trainedDays(u.id),
     boardsFor.then((o) => albumPeeks(u.id, o.boards.filter((b) => b.style.album).map((b) => b.id))), boardPlacesOn(), helperLink(u),
   ]);
   const section = sp.s === REELS_KEY ? REELS_KEY : typeof sp.s === "string" ? sectionKey(sp.s) || null : null;
   // On a board you share with friends, their saves on it too: titles, photos and the idea only.
   const theirs = current ? await othersOnBoard(u.id, current) : [];
+  // Notes on photos, for the pieces this person can see here.
+  const look = current ? current.style : style.style;
+  const notes = await listNotes(u.id, current?.id ?? null, [...(current ? current.itemIds : items.map((b) => b.id)), ...look.cards.map((c) => c.id), ...album.photos.map((p) => p.id)]);
   const theirCovers = await postCovers(theirs.flatMap((r) => r.post_id ?? []), u.id).catch(() => new Map<string, PostView>());
   const others = await Promise.all(theirs.map(async (r) => {
     const activity = r.activity_id ? await getActivity(r.activity_id, u.id).catch(() => null) : null;
@@ -85,7 +89,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
   return (
     <main className="page board-page">
       <Nav admin={u.role === "admin"} name={u.name} />
-      {other.available && <BoardSwitcher boards={other.boards.map((b) => ({ id: b.id, name: b.name, visibility: b.visibility, ownerName: b.role === "editor" ? b.owner.name : null, editors: b.editors.length, album: !!b.style.album }))} albumsOn={album.available} year={year.available ? year : null} current={current?.id ?? null} main={vis.visibility} mainName={style.style.title} />}
+      {other.available && <BoardSwitcher boards={other.boards.map((b) => ({ id: b.id, name: b.name, visibility: b.visibility, ownerName: b.role === "editor" ? b.owner.name : null, editors: b.editors.length, album: !!b.style.album }))} albumsOn={album.available} year={year.available ? year : null} current={current?.id ?? null} main={vis.visibility} mainName={style.style.title} username={u.username} />}
       <Board
         key={current?.id ?? "personal"}
         boards={other.boards.map((b) => ({ id: b.id, name: b.name, visibility: b.visibility, itemIds: b.itemIds, role: b.role, owner: b.owner, editors: b.editors, album: !!b.style.album, peek: peeks[b.id] ?? null }))}
@@ -100,6 +104,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
         placesOn={placesOn}
         helper={helper}
         album={album.photos}
+        photoNotes={notes}
         albumOn={album.available}
         askInvite={sp.invite === "1" && current?.role === "owner"}
         askDesign={sp.design === "1" && !!current}
@@ -114,7 +119,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
         username={u.username}
         initial={items}
         name={u.name}
-        style={current ? current.style : style.style}
+        style={look}
         styleSaved={style.available}
         reflections={reflections}
         journeyPhotos={journey.photos}

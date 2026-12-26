@@ -16,7 +16,7 @@ import PhoneAlerts from "@/components/PhoneAlerts";
 import MessageSettings from "@/components/messages/MessageSettings";
 import { getMessageSettings } from "@/lib/messages";
 import SharingSettings from "@/components/SharingSettings";
-import { getBoardVisibility } from "@/lib/sharing";
+import { boardAccess } from "@/lib/boards";
 import { listBlocked } from "@/lib/blocks";
 import { isFindable } from "@/lib/people";
 import { GetAppPanel } from "@/components/InstallTip";
@@ -34,7 +34,7 @@ export default async function Page() {
   const saved = (await listBoard(u.id)).length;
   const tried = (await listReflections(u.id)).length;
   const { available, ...reminders } = await getReminderSettings(u.id);
-  const [boardVis, blocked, own, findable] = await Promise.all([getBoardVisibility(u.id), listBlocked(u.id), getOwnProfile(u.id), isFindable(u.id)]);
+  const [boardVis, blocked, own, findable] = await Promise.all([boardAccess(u.id), listBlocked(u.id), getOwnProfile(u.id), isFindable(u.id)]);
   return (
     <main className="page">
       <Nav admin={u.role === "admin"} name={u.name} />
@@ -61,7 +61,7 @@ export default async function Page() {
         <p className="muted center">What you see first comes from these answers and from what you do: things you try, plan, save and skip. About 1 in 4 ideas is deliberately something different.</p>
         <PreferencesForm initial={await getPreferences(u.id)} />
         <LearnedList initial={await getLearned(u.id)} />
-        <section id="privacy" className="set-sec"><SharingSettings initial={boardVis.visibility} available={boardVis.available} blocked={blocked} username={own.username} findable={findable} /></section>
+        <section id="privacy" className="set-sec"><SharingSettings boards={boardVis.boards.filter((b) => !b.album).map((b) => ({ id: b.id, name: b.name, visibility: b.visibility, people: b.people.length }))} available={boardVis.available} blocked={blocked} username={own.username} findable={findable} /></section>
         <section id="alerts" className="set-sec stack"><PhoneAlerts />
         <RemindersForm initial={reminders} available={available} emailReady={emailConfigured()} /></section>
         <section id="messages" className="set-sec"><MessageSettings initial={await getMessageSettings(u.id)} /></section>

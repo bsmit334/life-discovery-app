@@ -3,9 +3,10 @@
 // with cut-out words. Pieces flow through hand-made "spreads", so it always looks designed.
 import type { CSSProperties, ReactNode } from "react";
 import type { BoardCard, OverlapLevel, ShapeId } from "@/lib/boardTheme";
-import { CardFace, SHAPE_CLIP, type Piece } from "./Looks";
+import { CardFace, SHAPE_CLIP, heardCard, type Piece } from "./Looks";
+import { NoteMark } from "./PhotoNote";
 import { hiddenPart } from "@/lib/freeBoard";
-import { TileMedia, labelOf, daysUntil, photoOf, type Item, sheetSize, spokenTitle } from "./media";
+import { TileMedia, labelOf, daysUntil, photoOf, type Item, sheetSize, heardTitle } from "./media";
 
 type Label = "cut" | "ransom" | "strip";
 type Tape = "top" | "tl" | "tr";
@@ -259,6 +260,8 @@ interface Placed {
   label?: Label;
   labelAt?: Corner;
   badgeAt?: Corner | null;
+  /** Where the mark for its note goes. */
+  markAt?: Corner;
   labelInset?: [number, number];
   badgeInset?: [number, number];
   caption: boolean;
@@ -397,6 +400,12 @@ export function CollageLayout({ layout, pieces, photos, shapes, overlap, onOpen,
             }
           }
         }
+        // The mark for a note goes in a clear corner too, or the top left when there isn't one.
+        for (const e of [...placed].sort((a, b) => b.rank - a.rank)) {
+          if (!(e.piece.kind === "item" ? e.piece.item.noted : e.piece.noted)) continue;
+          e.markAt = (["tl", "tr", "br", "bl"] as Corner[]).find((c) => clearOf(inCorner(e.rect, c, 6.5, 6.5, insetFor(e.shape, c, e.rect)), e)) ?? "tl";
+          texts.push(inCorner(e.rect, e.markAt, 6.5, 6.5, insetFor(e.shape, e.markAt, e.rect)));
+        }
         // A sticker only where it covers no text at all.
         const sticker = sp.sticker && group.length >= 4
           ? [sp.sticker, { x: 84, y: 2 }, { x: 1, y: 1 }].map((p) => ({ x: p.x, y: p.y, w: 15, h: 15 })).find((r) => !texts.some((t) => hit(r, t, 1)))
@@ -410,11 +419,13 @@ export function CollageLayout({ layout, pieces, photos, shapes, overlap, onOpen,
               const p = e.piece;
               const style = { ...pos(e.rect), zIndex: e.rank, "--r": `${(e.slot.r * spin).toFixed(2)}deg` } as CSSProperties;
               const tape = e.slot.tape && layout !== "shapes" ? <span className={`cl-tape t-${e.slot.tape}`} /> : null;
+              const mark = e.markAt && <span className="cl-mark" style={cornerStyle(e.rect, e.markAt, insetFor(e.shape, e.markAt, e.rect))}><NoteMark /></span>;
               if (p.kind === "card") {
                 const card = p.card;
                 return (
-                  <button key={p.id} data-pid={p.id} className={`cl-slot cl-card ${card.kind === "photo" ? "" : "cl-words"}`} style={style} onClick={() => onCard(card)} aria-label={card.text || "Your photo"}>
+                  <button key={p.id} data-pid={p.id} className={`cl-slot cl-card ${card.kind === "photo" ? "" : "cl-words"}`} style={style} onClick={() => onCard(card)} aria-label={heardCard(p)}>
                     {card.kind === "photo" ? <Shape shape={e.shape} id={p.id}><CardFace card={card} /></Shape> : <CardFace card={card} />}
+                    {mark}
                     {card.kind !== "shape" && tape}
                   </button>
                 );
@@ -424,11 +435,12 @@ export function CollageLayout({ layout, pieces, photos, shapes, overlap, onOpen,
               const back = layout === "shapes" ? BACKS[(si * 2 + k) % BACKS.length] : undefined;
               const b = e.badgeAt ? badge(i) : null;
               return (
-                <button key={p.id} data-pid={p.id} className={`cl-slot s-${e.shape} ${noPhoto ? "cl-nophoto" : ""} ${sheet ? `cl-sheet ${sheet}` : ""}`} data-piece={sheet || i.own ? i.id : undefined} style={style} onClick={() => onOpen(i)} aria-label={spokenTitle(i)}>
+                <button key={p.id} data-pid={p.id} className={`cl-slot s-${e.shape} ${noPhoto ? "cl-nophoto" : ""} ${sheet ? `cl-sheet ${sheet}` : ""}`} data-piece={sheet || i.own ? i.id : undefined} style={style} onClick={() => onOpen(i)} aria-label={heardTitle(i)}>
                   <Shape shape={e.shape} id={p.id} back={back}>
                     {noPhoto ? <span className="cl-wordtile"><b>{labelOf(i, 48)}</b></span> : <TileMedia i={i} photos={photos} large={e.rect.w * e.rect.h > 2000} />}
                     {e.shape === "polaroid" && <span className="cl-polcap" style={{ fontFamily: HAND }}>{e.caption ? labelOf(i) : ""}</span>}
                   </Shape>
+                  {mark}
                   {b && <span className="cl-badge" style={cornerStyle(e.rect, e.badgeAt!, e.badgeInset!)}>{b}</span>}
                   {e.label === "cut" && <span className={`cl-cut ${k % 2 ? "dark" : "light"}`} style={cornerStyle(e.rect, e.labelAt!, e.labelInset!)}>{nameOn(e)}</span>}
                   {e.label === "strip" && <span className="cl-strip" style={cornerStyle(e.rect, e.labelAt!, e.labelInset!)}>{nameOn(e)}</span>}

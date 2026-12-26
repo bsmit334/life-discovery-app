@@ -5,8 +5,8 @@ import { isSoldOut, listEvents, toCityEvent, type CityEvent } from "./cityEvents
 import { addDays, cityToday } from "./dates";
 import { db } from "./db";
 import { eventPhoto } from "./eventPhoto";
-import { officialVideos } from "./homeFeed";
 import { localizeActivity } from "./localize";
+import { officialVideos } from "./officialVideos";
 import { smallPhoto } from "./photoSize";
 import { inSeason, readiness } from "./quickstart";
 import { hasRealPhoto, NO_REASON, type Recommendation } from "./recommend";
@@ -60,8 +60,8 @@ export function eventCard(e: CityEvent, places: Activity[], used?: Set<string>, 
 async function withVideos(cards: SwipeCard[], city: CityId) {
   if (!cards.some((c) => c.kind === "event")) return;
   const videos = await officialVideos(city).catch(() => []);
-  for (const { about, yt, by, what, title } of videos) {
-    const c = about.kind === "event" && cards.find((x) => x.key === `event:${about.id}`);
+  for (const { eventId, yt, by, what, title } of videos) {
+    const c = cards.find((x) => x.key === `event:${eventId}`);
     if (c) c.video = { yt, by, what, title };
   }
 }

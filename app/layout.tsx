@@ -11,6 +11,8 @@ import "./trips.css";
 import "./more.css";
 import "./journal.css";
 import "./books.css";
+import "./board-sharing.css";
+import "./photo-notes.css";
 import "./devices.css";
 import type { Metadata, Viewport } from "next";
 import PhotoGuard from "@/components/PhotoGuard";

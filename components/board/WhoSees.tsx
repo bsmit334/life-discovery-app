@@ -1,6 +1,6 @@
 "use client";
 // Who can see a board: only you, people you pick, friends or everyone. The same sheet on every board, in any direction.
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import Icon from "../Icon";
 import SharedBoardView from "./SharedBoardView";
@@ -47,7 +47,7 @@ const SEES: Record<Choice, string> = {
   public: "Everyone on Lively can see it now.",
 };
 
-export default function WhoSees({ board, main, saves, username, album, shown, askLook, askPics, plansOn, photosOn, onSave, onInvite, onClose }: {
+export default function WhoSees({ board, main, saves, username, album, shown, askLook, askPics, plansOn, photosOn, actions, onSave, onInvite, onClose }: {
   /** One of your other boards, or null for your main Life Board. */
   board: { id: string; name: string; visibility: Vis; editors: { id: string; name: string }[] } | null;
   main: Vis;
@@ -66,6 +66,8 @@ export default function WhoSees({ board, main, saves, username, album, shown, as
   plansOn: number;
   /** How many photos of your own are on it. */
   photosOn: number;
+  /** Other things to do with this board: rename it, open it. */
+  actions?: ReactNode;
   onSave: (v: Vis, alone: boolean, shown: Shown) => Promise<void>;
   onInvite: () => void;
   onClose: () => void;
@@ -85,10 +87,10 @@ export default function WhoSees({ board, main, saves, username, album, shown, as
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
-  // Your Life Board can also have a public link, which works whatever you pick here.
+  // A public link: your Life Board's works whatever you pick here, another board's only while everyone can see it.
   const [link, setLink] = useState(false);
   useEffect(() => {
-    if (!board) call<{ link: boolean }>("/api/me/board-visibility", undefined, "GET").then((r) => setLink(r.link)).catch(() => {});
+    if (!album) call<{ link: boolean }>(`/api/me/board-visibility${board ? `?board=${board.id}` : ""}`, undefined, "GET").then((r) => setLink(r.link)).catch(() => {});
   }, []);
 
   const options: { id: Choice; icon: "lock" | "adduser" | "people" | "globe"; label: string; hint: string }[] = [
@@ -101,7 +103,7 @@ export default function WhoSees({ board, main, saves, username, album, shown, as
   ];
   const open = pick === "friends" || pick === "public";
   const losing = pick === "only" && people.length > 0;
-  const linkEnds = pick === "only" && link;
+  const linkEnds = link && (board ? pick !== "public" : pick === "only");
   const show: Shown = { look, plans: (!!board || look) && plans && plansOn > 0, pics: (!!board || look) && pics && photosOn > 0 };
   const reshown = open && ((!board && look !== shown.look) || show.plans !== (shown.plans && plansOn > 0) || show.pics !== (shown.pics && photosOn > 0));
   const some = `${photosOn === 1 ? "the photo" : `the ${photosOn} photos`} you added`;
@@ -127,7 +129,7 @@ export default function WhoSees({ board, main, saves, username, album, shown, as
     try {
       await onSave(open ? (pick as Vis) : "private", pick === "only", show);
       if (pick === "people" && !people.length) { onClose(); return onInvite(); }
-      if (pick === "only") setLink(false);
+      if (linkEnds) setLink(false);
       setSaved(true);
     } catch (e) {
       setError((e as Error).message);
@@ -153,6 +155,7 @@ export default function WhoSees({ board, main, saves, username, album, shown, as
           <h2 style={{ margin: 0 }}>Who can see {board ? board.name : "your Life Board"}</h2>
           <button className="icon-btn" aria-label="Close" onClick={onClose}><Icon name="x" size={18} /></button>
         </div>
+        {actions && <div className="who-acts">{actions}</div>}
         <div className="who-opts" role="radiogroup" aria-label="Who can see it">
           {options.map((o) => (
             <button key={o.id} role="radio" aria-checked={pick === o.id} className={pick === o.id ? "on" : ""} disabled={busy} onClick={() => { setPick(o.id); setSaved(false); setError(""); }}>
@@ -201,8 +204,8 @@ export default function WhoSees({ board, main, saves, username, album, shown, as
         {pick === "people" && board && people.length > 0 && now !== "people" && <div className="who-note"><p>It comes off your profile. {names(people.map((p) => p.name))} can still see it and add to it.</p></div>}
         {losing && <div className="who-note warn"><p>{names(people.map((p) => p.name))} will lose this {album ? "album" : "board"}, and what they added comes off it. {album ? "Their photos go back to them." : "Their own saves stay with them."}</p></div>}
         {linkEnds && <div className="who-note warn"><p>Your public share link is on, so anyone who has it can see the board. Choosing this turns the link off.</p></div>}
-        {link && open && !saved && <div className="who-note"><p>Your public share link is on too, so anyone who has it can look without an account. {pick === "public" && look ? "It shows your design too." : "It shows a simple grid."}</p></div>}
-        {!board && !saved && <p className="muted small" style={{ margin: 0 }}>To share with only certain people, make a new board and invite them to it.</p>}
+        {link && open && !linkEnds && !saved && <div className="who-note"><p>Your public share link is on too, so anyone who has it can look without an account. {board || (pick === "public" && look) ? "It shows your design too." : "It shows a simple grid."}</p></div>}
+        {!board && !saved && <p className="muted small" style={{ margin: 0 }}>To share with only certain people, make a new board and invite them to it. Each board has its own setting, so you can show as many as you like.</p>}
 
         {error && <p className="error small" style={{ margin: 0 }}>{error}</p>}
         {saved ? (
