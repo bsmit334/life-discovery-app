@@ -4,6 +4,7 @@
 //    Reactions, comments, stories and matches stay inside the app.
 //  - People you don't know yet (friend requests, message requests) get at most STRANGER_ALERTS_A_DAY buzzes a day between them.
 //  - The text of a message is never in the alert, only who it's from, because lock screens are public.
+//  - Every alert carries how many messages are unread, which public/sw.js puts on the app's icon.
 //  - Quiet from 11 p.m. to 8 a.m. for everything except messages. Quiet alerts still show in the app.
 // Free: the app signs alerts with its own key pair, made on first use and kept in app_state.
 import { generateVAPIDKeys, sendNotification } from "web-push";
@@ -11,6 +12,7 @@ import { db, newId, now } from "./db";
 import { AppError, missingTable, notSwitchedOn } from "./errors";
 import { sessionKeys } from "./password";
 import { siteUrl } from "./siteUrl";
+import { unreadTotal } from "./unread";
 
 export interface PushSettings { messages: boolean; plans: boolean; weekend: boolean }
 export type PushTopic = keyof PushSettings;
@@ -22,7 +24,7 @@ export interface PushState {
   on: boolean;
   settings: PushSettings;
 }
-export interface PushMessage { title: string; body?: string; url?: string; /** A newer alert with the same tag replaces the older one. */ tag?: string; /** Hold to the night-time quiet even where the topic doesn't. */ quiet?: boolean }
+export interface PushMessage { title: string; body?: string; url?: string; /** A newer alert with the same tag replaces the older one. */ tag?: string; /** Hold to the night-time quiet even where the topic doesn't. */ quiet?: boolean; /** Only brings the number and the words up to date: no sound or buzz. */ silent?: boolean }
 
 const DEFAULTS: PushSettings = { messages: true, plans: true, weekend: true };
 const MAX_DEVICES = 10;
@@ -149,8 +151,8 @@ export async function sendPush(userId: string, topic: PushTopic | "test", m: Pus
       [userId, only?.session ?? null],
     );
     if (!devices.length || (topic !== "test" && !(await settingsOf(userId))[topic])) return 0;
-    const keys = await vapidKeys();
-    const payload = JSON.stringify({ title: m.title.slice(0, 120), body: (m.body ?? "").slice(0, 300), url: m.url ?? "/notifications", tag: m.tag });
+    const [keys, unread] = await Promise.all([vapidKeys(), unreadTotal(userId)]);
+    const payload = JSON.stringify({ title: m.title.slice(0, 120), body: (m.body ?? "").slice(0, 300), url: m.url ?? "/notifications", tag: m.tag, silent: m.silent, unread });
     const results = await Promise.all(devices.map(async (s) => {
       try {
         await sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, {

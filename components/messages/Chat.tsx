@@ -6,6 +6,7 @@ import { call, timeAgo } from "@/lib/client";
 import type { Message, Thread } from "@/lib/messages";
 import Avatar from "../Avatar";
 import Icon from "../Icon";
+import { recheckLive } from "../live";
 import { dayLabel, ReportMessage } from "./bits";
 import { cursorOf, merge, MessageMenu, PinnedBar, useChatKit, useStick } from "./ChatKit";
 import Composer from "./Composer";
@@ -34,6 +35,7 @@ export default function Chat({ initial }: { initial: Thread }) {
   }, [api, t.messages]);
   const kit = useChatKit({ api, refresh, flash, to: { person: name }, nightUrl: `/plan/new?invite=${encodeURIComponent(name)}` });
 
+  useEffect(() => { void recheckLive(); }, []);
   useEffect(() => {
     const id = setInterval(() => document.visibilityState === "visible" && refresh(), POLL_MS);
     const onShow = () => document.visibilityState === "visible" && refresh();

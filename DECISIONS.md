@@ -1118,3 +1118,11 @@ Brenden wants an AI in the app that can "adjust the boards, update things like m
 - **What shows:** the owner's own photos that are still on the board, with captions. Never the day they were taken, one taken off the board or in a hidden section, a journal's, a shared album's, or a friend's on a board made together. On the Life Board they need "The way I designed it".
 - **Every photo is checked each time it's opened** (`openPhoto` in `lib/boardPhotos.ts`), by the same rules. Without an account, only while the board is open to everyone and its public link is on. A visitor's browser keeps a photo for five minutes, so turning it off works.
 - **Your profile says so** when a shared board has photos others can't see, with a button to show them. Members can report a photo they're shown.
+
+## 124. How many messages are unread, on Lively's icon (Dec 26, 2026, Brenden's request)
+
+- **The number is unread messages,** not chats and not other notifications, so one message shows 1 and two show 2. Muted groups and blocked people don't count (`lib/unread.ts`). The numbers inside the app still count chats.
+- **Phone alerts carry it.** While Lively is closed, only an alert can change the icon, so it needs "Turn on phone alerts". Nothing is asked for anew.
+- **More messages in the same chat update the alert that's there** ("Bo sent you 3 messages") without a sound, where they used to send nothing for 10 minutes. The phone still buzzes once per chat until you look. A stranger's request still alerts once.
+- **It goes down as you read,** and alerts for chats you've read leave the lock screen. Logging out or switching accounts clears it.
+- **iPhones (iOS 16.4 and later, from the Home Screen) and computers show the number.** Android decides for itself: most phones show a dot while an alert is waiting.

@@ -2,6 +2,7 @@
 // the page last asked, so it can be shown as a banner. The open page asks every 20 seconds.
 import { listGroups } from "./groupChats";
 import { inbox } from "./messages";
+import { unreadTotal } from "./unread";
 import { listNotifications, unreadCount, type NotifyKind } from "./notifications";
 
 /** Every kind of notification gets a banner. These carry someone's own words, which wait until you open them. */
@@ -14,7 +15,8 @@ const ICONS: Partial<Record<NotifyKind, LiveItem["icon"]>> = {
 const OVERLAP_MS = 5_000;
 
 export interface LiveItem { id: string; icon: "chat" | "adduser" | "people" | "board" | "compass" | "store" | "calendar" | "spark" | "bell"; kind: "message" | "alert"; title: string; body: string; url: string; at: string }
-export interface Live { now: string; messages: number; alerts: number; fresh: LiveItem[] }
+/** `messages` counts chats with something new. `unread` counts the messages in them, for the app's icon, and `waiting` names those chats. */
+export interface Live { now: string; messages: number; alerts: number; unread: number; waiting: string[]; fresh: LiveItem[] }
 
 export async function getLive(me: string, since?: string | null): Promise<Live> {
   const now = new Date().toISOString();
@@ -23,6 +25,7 @@ export async function getLive(me: string, since?: string | null): Promise<Live> 
   const [{ chats, requests }, groups, alerts] = await Promise.all([inbox(me), listGroups(me), unreadCount(me)]);
   const unread = [...chats, ...requests].filter((c) => c.unread);
   const unreadGroups = groups.filter((g) => g.unread && !g.muted);
+  const waiting = [...unread, ...unreadGroups].map((c) => c.id);
   const fresh: LiveItem[] = [];
   for (const c of unread) {
     if (!isNew(c.lastAt)) continue;
@@ -45,5 +48,5 @@ export async function getLive(me: string, since?: string | null): Promise<Live> 
     }
   }
   fresh.sort((a, b) => a.at.localeCompare(b.at));
-  return { now, messages: unread.length + unreadGroups.length, alerts, fresh };
+  return { now, messages: waiting.length, alerts, unread: waiting.length ? await unreadTotal(me) : 0, waiting, fresh };
 }
