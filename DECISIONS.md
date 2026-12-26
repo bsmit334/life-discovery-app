@@ -1159,3 +1159,11 @@ Brenden wants an AI in the app that can "adjust the boards, update things like m
 - **With few posts there are few videos.** The gaps are filled by things to do, never by outside or sample videos. With no posts at all, Home opens with a photo of the week's pick.
 - **Official videos remain only on some event cards in Swipe,** opened full screen, and only after pressing play. The trailers and the hockey clip were for Home, so they're gone.
 - **The round buttons at the top slide along by themselves** (Brenden: "Have the items at the top moving"), slowly, to the end and back, so people see there's more (`components/home/Drift.tsx`). A touch stops them for good, a mouse resting there pauses them, and they stay still with Reduce Motion on. Only on Home.
+
+## 128. How many messages are unread, on Lively's icon (Dec 26, 2026, Brenden's request)
+
+- **The number is unread messages,** not chats and not other notifications, so one message shows 1 and two show 2. Muted groups and blocked people don't count (`lib/unread.ts`). The numbers inside the app still count chats.
+- **Phone alerts carry it.** While Lively is closed, only an alert can change the icon, so it needs "Turn on phone alerts". Nothing is asked for anew.
+- **More messages in the same chat update the alert that's there** ("Bo sent you 3 messages") without a sound, where they used to send nothing for 10 minutes. The phone still buzzes once per chat until you look. A stranger's request still alerts once.
+- **It goes down as you read,** and alerts for chats you've read leave the lock screen. Logging out or switching accounts clears it.
+- **iPhones (iOS 16.4 and later, from the Home Screen) and computers show the number.** Android decides for itself: most phones show a dot while an alert is waiting.

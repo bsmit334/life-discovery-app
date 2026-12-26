@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useSyncExternalStore } from "react";
 import type { Live, LiveItem } from "@/lib/live";
+import { showOnIcon } from "./appIcon";
 import { sawVersion } from "./newVersion";
 
 // One place in the browser that knows what's new: the numbers in the top bar and the banners read from it.
@@ -10,6 +11,7 @@ const EVERY_MS = 20_000;
 const NONE = { messages: 0, alerts: 0 };
 
 let counts = NONE;
+let unread = 0; // messages, as on the app's icon
 let since: string | null = null;
 let askedAt = 0;
 let asking: Promise<void> | null = null;
@@ -43,6 +45,8 @@ export function refreshLive(): Promise<void> {
       sawVersion(live.version);
       askedAt = Date.now();
       since = live.now;
+      unread = live.unread;
+      showOnIcon(live.unread, live.waiting);
       if (live.messages !== counts.messages || live.alerts !== counts.alerts) counts = { messages: live.messages, alerts: live.alerts };
       const add = live.fresh.filter((f) => !shown.has(f.id) && decodeURIComponent(location.pathname) !== f.url);
       live.fresh.forEach((f) => shown.add(f.id));
@@ -54,7 +58,22 @@ export function refreshLive(): Promise<void> {
   return asking;
 }
 
+/** A chat was just opened, which marks it read: the numbers follow right away. An answer already on its way may be from before that. */
+export const recheckLive = () => (asking ? asking.then(refreshLive) : refreshLive());
+
 const whenSeen = () => { if (document.visibilityState === "visible") void refreshLive(); };
+
+/** Leaving the app: what was read in the last few seconds comes off the icon. Banners wait for the next real check. */
+async function whenLeft() {
+  if (document.visibilityState === "visible" || !unread) return;
+  try {
+    const r = await fetch(`/api/live?since=${encodeURIComponent(new Date().toISOString())}`, { keepalive: true });
+    if (!r.ok) return;
+    const live = (await r.json()) as Live;
+    unread = live.unread;
+    showOnIcon(live.unread, live.waiting);
+  } catch { /* the next time they open it */ }
+}
 
 /** The unread numbers, kept fresh while a signed-in page is open. `always`: this page changes them, so ask again on arrival. */
 export function useLiveCounts(on: boolean, always: boolean) {
@@ -64,11 +83,13 @@ export function useLiveCounts(on: boolean, always: boolean) {
     if (!bars++) {
       timer = setInterval(whenSeen, EVERY_MS);
       document.addEventListener("visibilitychange", whenSeen);
+      document.addEventListener("visibilitychange", whenLeft);
     }
     return () => {
       if (--bars) return;
       clearInterval(timer);
       document.removeEventListener("visibilitychange", whenSeen);
+      document.removeEventListener("visibilitychange", whenLeft);
     };
   }, [on]);
   useEffect(() => { if (on && (always || Date.now() - askedAt > EVERY_MS)) void refreshLive(); }, [on, always]);
@@ -77,7 +98,8 @@ export function useLiveCounts(on: boolean, always: boolean) {
 
 /** Signed out: the next person on this browser starts from nothing. */
 export function forgetLive() {
-  counts = NONE; since = null; askedAt = 0; queue = []; shown.clear();
+  counts = NONE; unread = 0; since = null; askedAt = 0; queue = []; shown.clear();
+  showOnIcon(0, []);
   changed();
 }
 
