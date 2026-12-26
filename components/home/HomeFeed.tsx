@@ -10,7 +10,7 @@ import PinGrid from "../PinGrid";
 import PullRefresh from "../PullRefresh";
 import EventCards from "./EventCards";
 import SectionCard from "./SectionCard";
-import { OfficialCard, PostedCard } from "./MediaCard";
+import { PostedCard } from "./MediaCard";
 
 const PostMenu = dynamic(() => import("../PostMenu"), { ssr: false });
 const MoreSheet = dynamic(() => import("../more/MoreSheet"), { ssr: false });
@@ -21,7 +21,7 @@ const SendTo = dynamic(() => import("../messages/SendTo"), { ssr: false });
 let kept: { page: string; more: HomeMore[] } | null = null;
 
 /**
- * Home as one feed: stories, a video or photo, then things to do and more videos, taking turns. It keeps going as you
+ * Home as one feed: stories, a video somebody posted on Lively, then things to do and more posts, taking turns. It keeps going as you
  * scroll, a piece at a time, until there's nothing in the city you haven't been shown.
  * Only the video in the middle of the screen plays, without sound, and never for people who asked their
  * device for less motion or less data.
@@ -30,7 +30,7 @@ export default function HomeFeed({ media, blocks, onPage, city, today, swipe, le
   media: HomeMedia[]; /** Shelves and cards between the videos. */ blocks: React.ReactNode[];
   /** Ids of the ideas and events in `blocks`. */ onPage: string[]; /** The city's name. */ city: string; today: string;
   /** The swipe card (components/swipe): one section among the others, a little way down. Its card carries data-media, so only one thing plays at a time. */ swipe?: React.ReactNode;
-  /** A big photo to open with, for a day with no videos or posts at all. */ lead: React.ReactNode;
+  /** A big photo to open with, until somebody has posted. */ lead: React.ReactNode;
   /** Opens the page: stories and sections. */ top: React.ReactNode; /** Only once everything has been shown. */ end: React.ReactNode; meId: string;
 }) {
   const root = useRef<HTMLDivElement>(null);
@@ -101,9 +101,9 @@ export default function HomeFeed({ media, blocks, onPage, city, today, swipe, le
   const later = more.map((m) => (m.media && !gone.has(m.media.key) ? m.media : null));
   const order = [...shown, ...later.filter((m) => m !== null)];
   const at = order.findIndex((m) => m.key === active);
-  const card = (m: HomeMedia, i: number) => m.kind === "official"
-    ? <OfficialCard key={m.key} v={m.video} active={active === m.key} auto={auto} first={i === 0} />
-    : <PostedCard key={m.key} item={m.item} active={active === m.key} near={i === 0 || Math.abs(i - Math.max(0, at)) <= 1} auto={auto} first={i === 0} muted={muted} onMute={() => setMuted((x) => !x)} onMenu={setMenu} more={teaser(m.item.post)} onMore={() => setOpened(m.item.post)} onSend={setSending} flash={flash} mine={m.item.post.author.id === meId} />;
+  const card = (m: HomeMedia, i: number) => (
+    <PostedCard key={m.key} item={m.item} active={active === m.key} near={i === 0 || Math.abs(i - Math.max(0, at)) <= 1} auto={auto} first={i === 0} muted={muted} onMute={() => setMuted((x) => !x)} onMenu={setMenu} more={teaser(m.item.post)} onMore={() => setOpened(m.item.post)} onSend={setSending} flash={flash} mine={m.item.post.author.id === meId} />
+  );
 
   const rows: React.ReactNode[] = [];
   for (let i = 1; i < Math.max(shown.length, blocks.length + 1); i++) {

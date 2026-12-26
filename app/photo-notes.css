@@ -1,0 +1,15 @@
+/* Notes on single photos of a board (components/board/PhotoNote.tsx). */
+.note-mark { position: absolute; z-index: 3; left: 8px; top: 8px; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 7px 7px 7px 2px; background: #fff3b0; color: #3b3312; box-shadow: 0 1px 4px rgba(0,0,0,.28); line-height: 0; }
+/* Beside the "Want to try" tag, which sits in the same corner. */
+.btile .bt-state:has(~ .note-mark) { left: 37px; }
+.layout-bubbles .note-mark, .layout-arches .note-mark { left: 50%; top: 44px; transform: translateX(-50%); }
+.layout-bubbles .btile .bt-state:has(~ .note-mark), .layout-arches .btile .bt-state:has(~ .note-mark) { left: 50%; }
+.cl-mark { position: absolute; z-index: 4; display: block; } .cl-mark .note-mark { position: static; }
+.note-field label { display: flex; align-items: center; gap: 6px; } .note-field label em { margin-left: auto; font-style: normal; font-weight: 500; font-size: 12px; color: var(--muted); }
+.note-field textarea { min-height: 64px; resize: none; background: #fff9da; color: #2b2610; border-color: #ecdf9c; } .note-field textarea::placeholder { color: #756b3d; opacity: 1; }
+.note-field p { margin: 6px 0 0; }
+.note-sheet h2 { margin: 0; flex: 1; min-width: 0; font-size: 19px; }
+.note-pic { position: relative; flex: none; width: 56px; height: 56px; border-radius: 12px; overflow: hidden; background: var(--soft); } .note-pic :is(img, video) { width: 100%; height: 100%; object-fit: cover; display: block; } .note-pic .tm-note > * { display: none; }
+.mc-pull { position: relative; }
+.fb .note-mark { left: 5%; top: 5%; width: clamp(24px, 15cqmin, 72px); height: clamp(24px, 15cqmin, 72px); } .fb .note-mark svg { width: 56%; height: 56%; }
+.al-side .note-field { margin: 14px 0; }

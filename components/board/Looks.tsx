@@ -6,9 +6,11 @@ import type { CSSProperties, ReactNode } from "react";
 import { CARD_COLORS, isDark, type BoardCard } from "@/lib/boardTheme";
 export { SHAPE_CLIP } from "@/lib/boardShapes";
 import { SHAPE_CLIP } from "@/lib/boardShapes";
-import { TileMedia, labelOf, photoOf, sheetSize, spokenTitle, tilt, type Item } from "./media";
+import { TileMedia, heardTitle, labelOf, photoOf, sheetSize, tilt, type Item } from "./media";
+import { NoteMark } from "./PhotoNote";
 
-export type Piece = { kind: "item"; id: string; item: Item } | { kind: "card"; id: string; card: BoardCard };
+export type Piece = { kind: "item"; id: string; item: Item } | { kind: "card"; id: string; card: BoardCard; noted?: boolean };
+export const heardCard = (p: { card: BoardCard; noted?: boolean }) => `${p.card.text || "Your photo"}${p.noted ? ", has a note" : ""}`;
 
 const HAND = '"Segoe Print", "Bradley Hand", "Chalkboard SE", "Marker Felt", "Comic Sans MS", cursive';
 const SERIF = '"Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif';
@@ -86,8 +88,8 @@ export function VisionLayout({ pieces, photos, onOpen, onCard, badge, title, yea
     if (p.kind === "card") {
       const [c, r] = cardSpan(p.card);
       cells.push(
-        <button key={p.id} data-pid={p.id} className="vb-cell vb-card" style={{ gridColumn: `span ${c}`, gridRow: `span ${r}` }} onClick={() => onCard(p.card)} aria-label={p.card.text || "Your photo"}>
-          <CardFace card={p.card} />
+        <button key={p.id} data-pid={p.id} className="vb-cell vb-card" style={{ gridColumn: `span ${c}`, gridRow: `span ${r}` }} onClick={() => onCard(p.card)} aria-label={heardCard(p)}>
+          <CardFace card={p.card} />{p.noted && <NoteMark />}
         </button>,
       );
       return;
@@ -106,17 +108,17 @@ export function VisionLayout({ pieces, photos, onOpen, onCard, badge, title, yea
     // Your own ideas with no photo become a word card, so the collage stays photos and words.
     if (!photoOf(i, photos) && i.cover?.kind !== "video") {
       cells.push(
-        <button key={p.id} data-pid={p.id} className={`vb-cell vb-text ${n % 2 ? "" : "alt"}`} style={{ gridColumn: `span ${Math.max(2, c)}`, gridRow: "span 2" }} onClick={() => onOpen(i)} aria-label={i.title}>
-          {badge(i)}
+        <button key={p.id} data-pid={p.id} className={`vb-cell vb-text ${n % 2 ? "" : "alt"}`} style={{ gridColumn: `span ${Math.max(2, c)}`, gridRow: "span 2" }} onClick={() => onOpen(i)} aria-label={heardTitle(i)}>
+          {badge(i)}{i.noted && <NoteMark />}
           <b>{labelOf(i, 48)}</b>
         </button>,
       );
       return;
     }
     cells.push(
-      <button key={p.id} data-pid={p.id} className="vb-cell vb-photo" style={{ gridColumn: `span ${c}`, gridRow: `span ${r}` }} onClick={() => onOpen(i)} aria-label={spokenTitle(i)}>
+      <button key={p.id} data-pid={p.id} className="vb-cell vb-photo" style={{ gridColumn: `span ${c}`, gridRow: `span ${r}` }} onClick={() => onOpen(i)} aria-label={heardTitle(i)}>
         <TileMedia i={i} photos={photos} large={c * r >= 8} />
-        {badge(i)}
+        {badge(i)}{i.noted && <NoteMark />}
         {!i.section && i.title && <span className={`vb-cut ${n % 2 ? "light" : "dark"} ${n % 3 === 0 ? "serif" : ""} ${c >= 3 ? "wide" : ""}`}>{labelOf(i, c >= 3 ? 28 : 20)}</span>}
       </button>,
     );
@@ -140,9 +142,9 @@ export function ScrapbookLayout({ pieces, photos, onOpen, onCard, badge }: Commo
         const rot = { "--tilt": `${tilt(p.id) * 1.4}deg` } as CSSProperties;
         if (p.kind === "card") {
           return (
-            <button key={p.id} data-pid={p.id} className={`sb-note ${p.card.kind === "photo" ? "sb-own-photo" : ""}`} style={rot} onClick={() => onCard(p.card)} aria-label={p.card.text || "Your photo"}>
+            <button key={p.id} data-pid={p.id} className={`sb-note ${p.card.kind === "photo" ? "sb-own-photo" : ""}`} style={rot} onClick={() => onCard(p.card)} aria-label={heardCard(p)}>
               <span className="sb-pin" />
-              <CardFace card={p.card} />
+              <CardFace card={p.card} />{p.noted && <NoteMark />}
             </button>
           );
         }
@@ -156,9 +158,9 @@ export function ScrapbookLayout({ pieces, photos, onOpen, onCard, badge }: Commo
           );
         }
         return (
-          <button key={p.id} data-pid={p.id} className="sb-pol" style={rot} onClick={() => onOpen(i)} aria-label={spokenTitle(i)}>
+          <button key={p.id} data-pid={p.id} className="sb-pol" style={rot} onClick={() => onOpen(i)} aria-label={heardTitle(i)}>
             <span className="sb-tape" />
-            <span className="sb-photo"><TileMedia i={i} photos={photos} />{badge(i)}</span>
+            <span className="sb-photo"><TileMedia i={i} photos={photos} />{badge(i)}{i.noted && <NoteMark />}</span>
             <span className="sb-cap" style={{ fontFamily: HAND }}>{i.section ? "" : labelOf(i)}</span>
           </button>
         );
@@ -211,14 +213,14 @@ export function CoverLayout({ pieces, photos, onOpen, onCard, badge, title, tagl
       <div className="mc-spreads">
         {pieces.map((p) =>
           p.kind === "card" ? (
-            <button key={p.id} data-pid={p.id} className="mc-pull" onClick={() => onCard(p.card)} aria-label={p.card.text || "Your photo"}><CardFace card={p.card} /></button>
+            <button key={p.id} data-pid={p.id} className="mc-pull" onClick={() => onCard(p.card)} aria-label={heardCard(p)}><CardFace card={p.card} />{p.noted && <NoteMark />}</button>
           ) : sheetSize(p.item) ? (
             <button key={p.id} data-pid={p.id} className={`mc-story mc-plan ${sheetSize(p.item) === "big" ? "big" : ""}`} data-piece={p.id} onClick={() => onOpen(p.item)} aria-label={`Open ${p.item.title}`}>
               <span className="mc-story-photo"><TileMedia i={p.item} photos={photos} /></span>
             </button>
           ) : (
-            <button key={p.id} data-pid={p.id} className="mc-story" onClick={() => onOpen(p.item)} aria-label={p.item.title ? undefined : "Your photo"}>
-              <span className="mc-story-photo"><TileMedia i={p.item} photos={photos} />{badge(p.item)}</span>
+            <button key={p.id} data-pid={p.id} className="mc-story" onClick={() => onOpen(p.item)} aria-label={p.item.title ? undefined : heardTitle(p.item)}>
+              <span className="mc-story-photo"><TileMedia i={p.item} photos={photos} />{badge(p.item)}{p.item.noted && <NoteMark />}</span>
               {!p.item.own && <small>{sectionLabel(p.item.theme)}</small>}
               <b>{labelOf(p.item, 48)}</b>
             </button>

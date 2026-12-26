@@ -1111,6 +1111,17 @@ Brenden wants an AI in the app that can "adjust the boards, update things like m
 - **First plans can really happen on the day.** Day trips follow the seasons in `lib/trips.ts` (`readiness`), festivals and home games are never suggested as a first plan because they run on their own dates, and tonight leaves out day trips and things named for another day (`forTonight`). The day starts on Saturday, or tomorrow, rather than tonight.
 - Not done yet, waiting on Brenden: making a board before signing up, asking new boards a question and filling them in, counting who finishes a first board.
 
+## 126. First boards start with your own photos (Dec 26, 2026, Brenden: "encouraged to make their first board with their own photos not random events", "allow them to skip any of the steps")
+
+- **Set-up is photos, interests, ideas, plan, and each step can be skipped.** Photos come first and become the board straight away, in one of four looks. They're filed like any other "My photos" (`board_photos`), so only their owner sees them unless they turn on showing them (123).
+- **Ideas are never put on a board for someone.** Five at a time are offered after the interests, and only the ones they tap are added. Skipping the interests skips the ideas too, because without them the ideas would be random.
+- **The plan step only appears if they picked something that can be planned.**
+- **Leaving halfway loses nothing:** photos are saved as they're added and show again next time.
+- **An empty board asks for photos first** and offers ideas underneath.
+- **Sign-up asks for the password twice,** says when they match, and can show them. The reset page already asked twice.
+- **A board with fewer than five things on it opens showing all of them,** instead of zooming in to fill the screen and past the photos.
+- **A team's games run on their own dates,** so they join festivals as things we never suggest as a first plan.
+
 ## 123. Your own photos on a shared board (Dec 26, 2026)
 
 - **Why:** Brenden's Life Board is made of their own photos, open to everyone, and looked empty on their profile. Photos added with "My photos" were never shown to visitors.
@@ -1132,7 +1143,24 @@ Brenden wants an AI in the app that can "adjust the boards, update things like m
 - **You can share without a category, place or skill.** "What's it about?" is marked optional, and "Other" is there for anything that doesn't fit. Only the "I made this" tick is still needed.
 - **"Other" isn't a Reels filter,** because it says nothing about a post. Posts with "Other" or nothing show in the feeds as usual, just not when someone filters by topic.
 
-## 126. How many messages are unread, on Lively's icon (Dec 26, 2026, Brenden's request)
+## 126. Notes on single photos (Dec 26, 2026, Brenden: "Make it so you can add notes to individual photos on the board")
+
+- **Every photo on a board can carry a note:** your own photos, photos you placed as a card, and saves. Tap the photo and write; it saves by itself. Holding a photo has a Note button too. A small yellow mark on the tile shows which ones have one.
+- **Who reads them:** only you, or everyone who edits the board when it's shared. Visitors, profiles and public links never get them. A photo you keep to yourself on a shared board keeps its note to yourself too.
+- **A save already had private notes,** so on your own boards that is its note, now at the top of its sheet. On a board made with friends its photo gets a note everyone there can read, and "Your private notes" stays separate.
+- **No database change.** Notes sit under "notes" in the board's style row, but `cleanStyle` never reads them, so nothing that shows a board can pass them on. Only `lib/photoNotes.ts` reads and writes them. Any new query that saves a style must use `keepNotes`, or it wipes them.
+- A photo that goes back to its owner takes its note along. Photos moved into a shared album leave theirs behind, because friends would see them.
+
+
+## 127. Home shows Lively's own videos only (Dec 26, 2026, Brenden: "Don't have YouTube videos on the home, have a focus on the videos from Lively")
+
+- **No YouTube on Home,** not even while there are few posts. This replaces the official videos in 79 and the "two at most" in 100.
+- **Videos lead.** Home opens with somebody else's video, a new one if there is one, then goes two videos to a photo (`videosLead`, `mixMedia` in `lib/homeMix.ts`). A video they've already watched steps behind anything new.
+- **With few posts there are few videos.** The gaps are filled by things to do, never by outside or sample videos. With no posts at all, Home opens with a photo of the week's pick.
+- **Official videos remain only on some event cards in Swipe,** opened full screen, and only after pressing play. The trailers and the hockey clip were for Home, so they're gone.
+- **The round buttons at the top slide along by themselves** (Brenden: "Have the items at the top moving"), slowly, to the end and back, so people see there's more (`components/home/Drift.tsx`). A touch stops them for good, a mouse resting there pauses them, and they stay still with Reduce Motion on. Only on Home.
+
+## 128. How many messages are unread, on Lively's icon (Dec 26, 2026, Brenden's request)
 
 - **The number is unread messages,** not chats and not other notifications, so one message shows 1 and two show 2. Muted groups and blocked people don't count (`lib/unread.ts`). The numbers inside the app still count chats.
 - **Phone alerts carry it.** While Lively is closed, only an alert can change the icon, so it needs "Turn on phone alerts". Nothing is asked for anew.
